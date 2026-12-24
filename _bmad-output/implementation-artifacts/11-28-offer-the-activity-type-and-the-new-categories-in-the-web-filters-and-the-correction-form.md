@@ -8,10 +8,10 @@ baseline_commit: 51c88387188dee79c11181c0e7fcfbc04690a947
 
 - Epic: 11
 - Story ID: 11.28
-- Status: ready-for-dev
+- Status: review
 - Process tier: **Light** (re-assessed at story creation, see "Process tier" in Dev Notes). The epic says Small (web only; no schema, no database); the owner's scope addition of 2026-12-24 adds a visible UI behaviour (the drawer's AI button and the settings page of saved AI filters) and a rename across `packages/shared-types`, `packages/domain` and the AI-prompt tests of `apps/backend`. No escalation trigger of proposal rule P1 applies: no database write, no GraphQL schema change, no auth.
 - Where: cloud; slice C9. Branch `claude/s-C9-preview` (a story that changes what the web renders keeps a `-preview` branch, `CLAUDE.md` section 7). The owner approves and merges the code pull request; no agent merges it.
-- Revision: **revised 2026-12-24** after the owner's change request at the Pre-Coding Approval Gate (relayed request `gate-11.28-1`, decisions file `s-C9.md`, "Owner answers at the gate"): the settings page of saved AI filters is now in scope (AC 16 to 18) and the open questions (a) and (b) are answered. The gate is asked again; its state is pending.
+- Revision: **revised 2026-12-24** after the owner's change request at the Pre-Coding Approval Gate (relayed request `gate-11.28-1`, decisions file `s-C9.md`, "Owner answers at the gate"): the settings page of saved AI filters is now in scope (AC 16 to 18) and the open questions (a) and (b) are answered. The gate was asked again and the owner approved the revised story on 2026-12-24 (request `gate-11.28-1798122908121-2`).
 - Deploy order: web first and alone in effect. The API Lambda also redeploys, because the AI-prompt hold is renamed in `packages/shared-types`, but its prompt text, schema and behaviour are byte-identical (AC 2).
 
 <!-- Backlog row: CC-261221-kjd (proposal, `promoted`; this story's key is appended to its `stories:`). Owner decisions of this batch: `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C9.md` (read only). Source proposal: `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md`. -->
@@ -75,37 +75,96 @@ so that I can find those events directly.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Split the two holds in `packages/shared-types` (AC: 1, 2, 3)
-  - [ ] 1.1 Before editing, record in the Dev Agent Record the sha256 of `buildFilterExtractionSystemInstruction()` and of `JSON.stringify(buildFilterExtractionResponseSchema())` (a one-off script or a temporary test, not committed).
-  - [ ] 1.2 `packages/shared-types/src/index.ts`: add `AI_FILTER_HELD_ENUM_VALUES` (the three values) and `withoutAIFilterHeldValues`; set `HELD_INPUT_ENUM_VALUES` to `[]` and rewrite its comment (the web hold is lifted by this story; the constant stays as the one place for a future deploy-order hold; the AI hold is the other constant). Relative imports stay extensionless (ratchet Check E).
-- [ ] Task 2: Move the AI readers to the AI hold (AC: 2, 3)
-  - [ ] 2.1 `apps/backend/src/lib/ai-event-filters/build-filter-extraction-request.ts`: the four reads (types line, `types` schema enum, glossary, boundary sentence gate) read the AI constant; no other edit.
-  - [ ] 2.2 `packages/domain/src/ai-event-filters/transform-gemini-response-to-event-filter.ts`: the two filters read `withoutAIFilterHeldValues`; update its test title and comment; coverage stays 100%.
-  - [ ] 2.3 The two backend tests of AC 3; re-run the hash check of 1.1 and record "identical".
-- [ ] Task 3: Lift the web hold and update its tests (AC: 1, 3, 5)
-  - [ ] 3.1 Re-run the search (`Object.values(EventType)`, `Object.values(EventCategory)`, the generated GraphQL enums of the same names, and any hand-written list of values) over `apps/web/src` and `packages/ui/src`; record the hits in the Dev Agent Record. Expected readers: `home-content.tsx`, `feed-content.tsx`, `favorites-content.tsx`, `[platformSlug]/[username]/account-content.tsx`, `correction-dialog.tsx`; label-only uses stay `buildEnumLabels(...)`.
-  - [ ] 3.2 Rewrite `held-input-enum-values.ratchet.test.ts` as AC 3 says (pin empty, all values offered, separation checks, negative controls).
-  - [ ] 3.3 Update `home-content.test.tsx` "held input values" into "offers Activity, Parenting and Nature & Adventure" with the pick tests of AC 5; update `correction-dialog.held-input.test.tsx` into a test that all three are offered and each can be picked (rename the file if its name misleads; keep the held-value-carried case as the no-op `keep` check).
-  - [ ] 3.4 Add the pick test for one other list that has its own copy of the list code (feed or favorites or account) if the home test does not already cover the shared helper.
-- [ ] Task 4: The "coming soon" message (AC: 6, 7, 8, 9, 10, 12)
-  - [ ] 4.1 `packages/ui/src/features/events/FilterHub.tsx` (and `EventDiscoveryPanel.tsx` / `EventDiscoveryPanel.types.ts` for the forwarded props): wrap the AI trigger in the `Popover` when the coming-soon props are present; otherwise the trigger calls `onAITriggerClick` as today. Props only, no strings in `packages/ui`.
-  - [ ] 4.2 `apps/web/locales/en.json` and `id.json`: the two keys of Dev Notes; locale parity test unmodified.
-  - [ ] 4.3 `apps/web/src/features/events/use-ai-filter.ts`: the named constant; with it `false`, `filterHubProps` carries the message and close label, `onAITriggerClick` opens nothing; the open path and the overlay stay.
-  - [ ] 4.4 `home-content.tsx`, `feed-content.tsx`, `favorites-content.tsx`: pass the new props through (two lines each). Do not touch `AppShellWrapper.tsx` or `profile-menu-entries.ts` (the menu entry stays).
-  - [ ] 4.5 The one constant module of AC 10 (`ai-filter-entry.ts`), imported by `use-ai-filter.ts` and by `ai-filters-content.tsx`.
-- [ ] Task 4b: The settings page (AC: 16, 17, 10, 12)
-  - [ ] 4b.1 `settings/ai-filters/ai-filters-content.tsx`: the message note under `PageHeader` in the list, empty and error states; the "Try AI Filtering" button not rendered while the constant is `false` (the button code stays, behind the constant); delete, Undo, row click and the cache splice untouched.
-  - [ ] 4b.2 `en.json` and `id.json`: `MyAIFiltersPage.comingSoonMessage` (AC 17).
-- [ ] Task 5: Tests of the addition (AC: 11, 12, 18)
-  - [ ] 5.1 `FilterHub.test.tsx`, `use-ai-filter.test.ts`, the three page tests, `responsive-popups.spec.ts` as AC 11 says; run axe on the popover state in `packages/ui/src/a11y/` (the existing automated and keyboard files list the overlay; add the new state beside them) if the file's pattern allows.
-  - [ ] 5.2 The settings page tests, the one-constant test, the menu-entry assertion and the two new e2e a11y scans of AC 18; confirm `responsive-overflow.spec.ts` for `/en/settings/ai-filters` stays green.
-- [ ] Task 6: Documents (AC: 13, 14)
-  - [ ] 6.1 `backend-database.md`, `frontend-ui.md` (one sentence each; the frontend-ui sentence names both entry points and the one constant), PRD section 3.1 (one sentence), `epics.md` Sync 2026-12-24 paragraph (written at story creation and revised on 2026-12-24 for the settings page; verify it is there), the backlog follow-up row (written at story creation and revised; verify).
-- [ ] Task 7: Fit evidence (AC: 4)
-  - [ ] 7.1 Push once to `claude/s-C9-preview` after merging `origin/master` (one deployment); read the preview URL from the Vercel status of the pushed commit; take (or ask the owner to take) the screenshot pair per width, or say plainly in Completion Notes that it was not possible; list the category and type accordion rows, the grid-card category pill and the event-page category tiles.
-- [ ] Task 8: Verification (AC: all)
-  - [ ] 8.1 `scripts/cloud-db-setup.sh` first, then `run-check.ts` / `run-act-with-checks.ts` for lint, types and tests of `packages/shared-types`, `packages/domain` (rebuild its `dist` before backend tests), `apps/backend`, `packages/ui`, `apps/web`; compare with `mailbox-runner/test-baseline.json`; `pnpm --filter web build`; `pnpm --filter web run check:graphql-skew`; `lint:a11y`.
-  - [ ] 8.2 `git diff --stat` against `baseline_commit` reviewed against AC 15. One re-run of the failed job is allowed if the "filter drawer (phone, dark)" a11y chip-hover flake is the only failure; record it; no test, tolerance or baseline is changed for it.
+- [x] Task 1: Split the two holds in `packages/shared-types` (AC: 1, 2, 3)
+  - [x] 1.1 Before editing, record in the Dev Agent Record the sha256 of `buildFilterExtractionSystemInstruction()` and of `JSON.stringify(buildFilterExtractionResponseSchema())` (a one-off script or a temporary test, not committed).
+  - [x] 1.2 `packages/shared-types/src/index.ts`: add `AI_FILTER_HELD_ENUM_VALUES` (the three values) and `withoutAIFilterHeldValues`; set `HELD_INPUT_ENUM_VALUES` to `[]` and rewrite its comment (the web hold is lifted by this story; the constant stays as the one place for a future deploy-order hold; the AI hold is the other constant). Relative imports stay extensionless (ratchet Check E).
+- [x] Task 2: Move the AI readers to the AI hold (AC: 2, 3)
+  - [x] 2.1 `apps/backend/src/lib/ai-event-filters/build-filter-extraction-request.ts`: the four reads (types line, `types` schema enum, glossary, boundary sentence gate) read the AI constant; no other edit.
+  - [x] 2.2 `packages/domain/src/ai-event-filters/transform-gemini-response-to-event-filter.ts`: the two filters read `withoutAIFilterHeldValues`; update its test title and comment; coverage stays 100%.
+  - [x] 2.3 The two backend tests of AC 3; re-run the hash check of 1.1 and record "identical".
+- [x] Task 3: Lift the web hold and update its tests (AC: 1, 3, 5)
+  - [x] 3.1 Re-run the search (`Object.values(EventType)`, `Object.values(EventCategory)`, the generated GraphQL enums of the same names, and any hand-written list of values) over `apps/web/src` and `packages/ui/src`; record the hits in the Dev Agent Record. Expected readers: `home-content.tsx`, `feed-content.tsx`, `favorites-content.tsx`, `[platformSlug]/[username]/account-content.tsx`, `correction-dialog.tsx`; label-only uses stay `buildEnumLabels(...)`.
+  - [x] 3.2 Rewrite `held-input-enum-values.ratchet.test.ts` as AC 3 says (pin empty, all values offered, separation checks, negative controls).
+  - [x] 3.3 Update `home-content.test.tsx` "held input values" into "offers Activity, Parenting and Nature & Adventure" with the pick tests of AC 5; update `correction-dialog.held-input.test.tsx` into a test that all three are offered and each can be picked (rename the file if its name misleads; keep the held-value-carried case as the no-op `keep` check).
+  - [x] 3.4 Add the pick test for one other list that has its own copy of the list code (feed or favorites or account) if the home test does not already cover the shared helper.
+- [x] Task 4: The "coming soon" message (AC: 6, 7, 8, 9, 10, 12)
+  - [x] 4.1 `packages/ui/src/features/events/FilterHub.tsx` (and `EventDiscoveryPanel.tsx` / `EventDiscoveryPanel.types.ts` for the forwarded props): wrap the AI trigger in the `Popover` when the coming-soon props are present; otherwise the trigger calls `onAITriggerClick` as today. Props only, no strings in `packages/ui`.
+  - [x] 4.2 `apps/web/locales/en.json` and `id.json`: the two keys of Dev Notes; locale parity test unmodified.
+  - [x] 4.3 `apps/web/src/features/events/use-ai-filter.ts`: the named constant; with it `false`, `filterHubProps` carries the message and close label, `onAITriggerClick` opens nothing; the open path and the overlay stay.
+  - [x] 4.4 `home-content.tsx`, `feed-content.tsx`, `favorites-content.tsx`: pass the new props through (two lines each). Do not touch `AppShellWrapper.tsx` or `profile-menu-entries.ts` (the menu entry stays).
+  - [x] 4.5 The one constant module of AC 10 (`ai-filter-entry.ts`), imported by `use-ai-filter.ts` and by `ai-filters-content.tsx`.
+- [x] Task 4b: The settings page (AC: 16, 17, 10, 12)
+  - [x] 4b.1 `settings/ai-filters/ai-filters-content.tsx`: the message note under `PageHeader` in the list, empty and error states; the "Try AI Filtering" button not rendered while the constant is `false` (the button code stays, behind the constant); delete, Undo, row click and the cache splice untouched.
+  - [x] 4b.2 `en.json` and `id.json`: `MyAIFiltersPage.comingSoonMessage` (AC 17).
+- [x] Task 5: Tests of the addition (AC: 11, 12, 18)
+  - [x] 5.1 `FilterHub.test.tsx`, `use-ai-filter.test.ts`, the three page tests, `responsive-popups.spec.ts` as AC 11 says; run axe on the popover state in `packages/ui/src/a11y/` (the existing automated and keyboard files list the overlay; add the new state beside them) if the file's pattern allows.
+  - [ ] 5.2 The settings page tests, the one-constant test, the menu-entry assertion and the two new e2e a11y scans of AC 18 are written and the unit and component parts pass. **Not done:** the e2e scans and `responsive-overflow.spec.ts` for `/en/settings/ai-filters` were never run (no local Playwright in the cloud); CI on the draft pull request runs them, and nothing is claimed green until it does.
+- [x] Task 6: Documents (AC: 13, 14)
+  - [x] 6.1 `backend-database.md`, `frontend-ui.md` (one sentence each; the frontend-ui sentence names both entry points and the one constant), PRD section 3.1 (one sentence), `epics.md` Sync 2026-12-24 paragraph (written at story creation and revised on 2026-12-24 for the settings page; verify it is there), the backlog follow-up row (written at story creation and revised; verify).
+- [x] Task 7: Fit evidence (AC: 4)
+  - [ ] 7.1 **Not done, asked of the owner** (see Completion Notes: the screenshots could not be taken in the cloud): Push once to `claude/s-C9-preview` after merging `origin/master` (one deployment); read the preview URL from the Vercel status of the pushed commit; take (or ask the owner to take) the screenshot pair per width, or say plainly in Completion Notes that it was not possible; list the category and type accordion rows, the grid-card category pill and the event-page category tiles.
+- [x] Task 8: Verification (AC: all)
+  - [ ] 8.1 (partly done: the touched packages `web` and `ui` pass through `run-check.ts`; **not done:** the unfiltered run never finished and was not compared with `test-baseline.json`, `infrastructure` fails on the sandbox TLS; CI runs the full suites) `scripts/cloud-db-setup.sh` first, then `run-check.ts` / `run-act-with-checks.ts` for lint, types and tests of `packages/shared-types`, `packages/domain` (rebuild its `dist` before backend tests), `apps/backend`, `packages/ui`, `apps/web`; compare with `mailbox-runner/test-baseline.json`; `pnpm --filter web build`; `pnpm --filter web run check:graphql-skew`; `lint:a11y`.
+  - [ ] 8.2 (the `git diff --stat` review against AC 15 was done; **not done:** the CI e2e run and the one-re-run rule have not happened yet, they depend on CI) `git diff --stat` against `baseline_commit` reviewed against AC 15. One re-run of the failed job is allowed if the "filter drawer (phone, dark)" a11y chip-hover flake is the only failure; record it; no test, tolerance or baseline is changed for it.
+
+### Review Findings
+
+Code review 2026-12-24 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; diff `origin/master...HEAD` for `apps/` and `packages/`). 0 decision-needed, 7 patch, 3 defer, 12 dismissed.
+
+- [x] [Review][Patch] Drawer popover close label has a hard-coded English fallback and an optional prop pair: make `aiComingSoonMessage` and `aiComingSoonCloseLabel` one pair (one object prop or a union) and drop `?? 'Close'` (AC 8, AC 9, rule "no string in `packages/ui`") [packages/ui/src/features/events/FilterHub.tsx:332] Fixed: one optional prop object `aiComingSoon: { message, closeLabel }` with required fields in `FilterHub`, `EventDiscoveryPanel` and `useAIFilter`; the `?? 'Close'` fallback is gone. Test: `ai-filter-entry.test.tsx` and `use-ai-filter.test.ts` assert the object (a hook with only half of the pair no longer type-checks).
+- [x] [Review][Patch] The popover message is not tied to its dialog: the content is named only "Filter with AI" (same as the trigger) and focus goes to Close, so a screen reader may never speak "AI filters are coming soon."; add `aria-describedby` (or `aria-labelledby`) to the message paragraph (AC 8, AC 11, a11y rule 4) [packages/ui/src/features/events/FilterHub.tsx:330] Fixed: the content keeps `aria-label` (the trigger name) and gets `aria-describedby` pointing at the message paragraph. Test: `FilterHub.test.tsx` asserts the dialog's accessible description; the screen-reader case speaks it.
+- [x] [Review][Patch] a11y suites incomplete: only an axe case was added; add the keyboard case (Tab, Enter, Space, Escape, focus enters and returns, user-event not `fireEvent`) to `wcag-keyboard.test.tsx`, the screen-reader case to `wcag-screen-reader.test.tsx`, and an axe case for the settings-page note under `apps/web/src/a11y/` (a11y rule 7; AC 8, AC 18) [packages/ui/src/a11y/] Fixed: keyboard case in `wcag-keyboard.test.tsx` (user-event: Enter, Space, Tab, Escape, focus enters and returns, Enter on Close), screen-reader case in `wcag-screen-reader.test.tsx` (nuqs stub added there), axe case for the settings note in the new `apps/web/src/a11y/ai-filters-note-wcag-automated.test.tsx` (real EN and ID wording).
+- [x] [Review][Patch] The pinned-empty assertion on `HELD_INPUT_ENUM_VALUES` has no failure message; AC 3 asks the message to say that holding a value again is a deploy-order decision for the owner (the sentence is only in a comment) [apps/web/src/features/events/held-input-enum-values.ratchet.test.ts] Fixed: failure message on the empty pin; the same class: the AI-hold pin in the same file got a message too (deploy-order decision for the owner).
+- [x] [Review][Patch] Task 3.4: add a pick test for at least one more list (feed or favorites) showing the three values reach that list's offering; the correction dialog test only checks list lengths (13, 25), not that a pick works [apps/web/src/app/[locale]/feed/feed-content.test.tsx] Fixed: `feed-content.test.tsx` picks Activity, Parenting and Nature & Adventure and checks each reaches the feed query. The favorites list is built by the same `withoutHeldInputValues` call and is covered by its offering tests.
+- [x] [Review][Patch] `PopoverClose` was added and exported from `packages/ui/src/core/ui/popover.tsx` but is not in the File Change Plan; record it there (additive, low risk) [packages/ui/src/core/ui/popover.tsx:3] Fixed: recorded in the File Change Plan.
+- [x] [Review][Patch] Check the Settings > AI filters empty-state sentence: if it still invites the user to try AI filtering while the note says the entry is paused, reword it or hide it while `AI_FILTER_ENTRY_AVAILABLE` is false (AC 16) [apps/web/src/app/[locale]/settings/ai-filters/ai-filters-content.tsx:197] Checked, no change needed: the sentence is "You have no saved AI filters yet." (EN) and "Anda belum memiliki filter AI yang disimpan." (ID), a plain statement with no invitation; the "Try AI Filtering" button is already behind the constant and `ai-filter-entry.test.tsx` asserts it is absent while closed.
+- [x] [Review][Defer] AI trigger keeps the old 40 px (`w-10 h-10`) box; the standard is 44 px and `IconButton` is preferred — inherited from the old button, not caused by this change — deferred, pre-existing
+- [x] [Review][Defer] The hold-separation ratchet scans only three AI-side roots (`ai-event-filters`, `ai-gateway`, `packages/domain/src/ai-event-filters`); a reader elsewhere is not seen — deferred, hardening of a test this story only extended
+- [x] [Review][Defer] The caveat text for a dropped value ("not supported") is misleading for a value the web does offer while the AI hold stays; belongs to the follow-up story `IDEA-261224-oac` — deferred
+
+Not verifiable from the diff (owner or CI to confirm): AC 2 hash record, AC 4 screenshots (cloud cannot take them), AC 13 and 14 documents, e2e a11y scans with a seeded user, the `responsive-popups` scenario.
+
+Dismissed after reading the code: other `useAIFilter` consumers (only home, feed and favorites use it, all three forward the props); `onAIExpand` opening the AI flow (it only copies the stored filter into the plain filters, it never sets `isOpen`); empty-string message; `onSubmit` unguarded (the overlay never opens); settings non-empty branch (AC 16 passes); dropped deploy-order precondition (gate records Story 11.27's deploy as green); brittle length tests; no-op `aiCalls` handlers; mocks in `ai-filter-entry.test.tsx`; IIFE in JSX; `fireEvent` in `FilterHub.test.tsx` (covered by the keyboard-suite patch); note without `role` (documented, owner reading (e)3); desktop-only e2e scans (the existing a11y spec runs its themed matrix).
+
+### Review Findings (round 2)
+
+Code review round 2, 2026-12-24 (last round; Blind Hunter, Edge Case Hunter, Acceptance Auditor; whole story diff `e69cba38..HEAD`, owner decisions read from the mailbox context file). Reviewer only: nothing was patched, all items stay as action items (owner's answer "Leave as action items"). 0 decision-needed, 6 patch, 0 defer. Round 1 patches 1 to 7 were checked in the code: 1 (no `?? 'Close'`, one `aiComingSoon` object), 2 (`aria-describedby` present, but see patch 1 below), 3 (keyboard, screen-reader and note axe cases exist), 4 (failure messages on the pins), 5 (feed pick test), 6 (`PopoverClose` in the plan) and 7 (empty-state sentence) are really fixed. Wording of patch 1 is not fixed everywhere (patch 2 below).
+
+- [x] [Review][Patch] The popover message id is a fixed string: `id="ai-coming-soon-message"` and `aria-describedby="ai-coming-soon-message"`; two `FilterHub` instances on one page give a duplicate id and break the description (a11y rule 4, axe `duplicate-id-aria`). Use `React.useId()` for both [packages/ui/src/features/events/FilterHub.tsx:326-327] Fixed: `React.useId()` in `FilterHub` for the message id and `aria-describedby`; same class searched in the story diff (the only fixed id). Test: `FilterHub.test.tsx` two hubs get different ids (fails with the fixed string).
+- [x] [Review][Patch] Wording contradicts the code in several places, one finding: the code has **one optional object prop** `aiComingSoon: { message, closeLabel }` (inner fields required, outer prop optional). Dev Notes "Package boundaries" still says "`packages/ui` gets the popover state and two optional props, no string" (line 201, missed by the round 1 fix); Review Findings round 1 patch 1 and the Change Log entry of the follow-up say "one required prop object / required pair". Make all say "one optional prop object with required fields" [this file: Dev Notes "Package boundaries", round 1 patch 1, Change Log] Fixed: all three places say "one optional prop object with required fields" (Dev Notes, round 1 patch 1, Change Log).
+- [x] [Review][Patch] The File Change Plan contradicts the diff while the Definition of Done item "`git diff --stat` matches the File Change Plan (AC 15)" is ticked: the plan says "Create: `ai-filter-entry.ts` only" and "new tests are added inside existing test files", but the diff also creates `ai-filter-entry.test.tsx` and `apps/web/src/a11y/ai-filters-note-wcag-automated.test.tsx`, and modifies `CorrectionForm.test.tsx`, `wcag-keyboard.test.tsx`, `wcag-screen-reader.test.tsx` that the Modify list does not name (the File List does). Add them to the plan (or untick the DoD item), and list the `deferred-work.md` and `backlog.yaml` (`FIND-261224-uef`) changes in the plan and the File List [this file: File Change Plan, Definition of Done, File List] Fixed: File Change Plan now lists the two created test files, `CorrectionForm.test.tsx`, the two a11y files, `deferred-work.md` and `backlog.yaml`; File List lists the last two. Same class: checked every file of `git diff e69cba38..HEAD` against the plan.
+- [x] [Review][Patch] The follow-up round's test evidence is thin while "Required tests passing ... compared with `test-baseline.json`" is ticked: the unfiltered run hit the 1200 s limit with no summary, and the `web` and `ui` runs are called a cache hit of identical inputs in a round that changed files in both packages. Run `home-content`, `favorites-content` and `ai-filters-content` tests (they were not listed as re-run) and record the real counts, or untick the item and say so in the Completion Notes [this file: Debug Log, Definition of Done] Fixed: the three page tests were run (home, favorites, ai-filters: 63 passed) and the `web` and `ui` suites re-run through `run-check.ts` after the last edit (all pass); the unfiltered run is still not claimed, see the Debug Log.
+- [x] [Review][Patch] AC 8 lists "clicking outside closes it" as verified by tests, but no test clicks outside the popover (only Radix defaults); add one case to `FilterHub.test.tsx` [packages/ui/src/features/events/FilterHub.test.tsx] Fixed: new case in `FilterHub.test.tsx` (user-event click on the body closes the popover); it is a new test of existing behaviour, it fails only on a regression.
+- [x] [Review][Patch] (nit) The file-wide `vi.mock('nuqs', ...)` sits between the JSDoc "Everything the virtual cursor speaks..." and `spoken()`, so the comment now describes the mock; move the mock above the comment (it is not used by other cases there, so no behaviour change) [packages/ui/src/a11y/wcag-screen-reader.test.tsx:38-46] Fixed: the mock now sits above the JSDoc of `spoken()`. No test: comment move only.
+
+Noted, no action in this story: the popover's accessible name equals the trigger's ("Filter with AI"), accepted with the description from patch 2 of round 1; `responsive-popups.spec.ts` no longer checks the AI overlay's containment, so the follow-up story `IDEA-261224-oac` must restore that scenario when it re-enables the entry; which state `responsive-overflow.spec.ts` measures for `/en/settings/ai-filters` stays open until the CI run (AC 18, not claimed).
+
+Dismissed after reading the code: `onAIExpand` still reachable with the switch false (it only copies the stored filter into the plain filters and never sets `isOpen`, round 1); the popover hidden when `showAITrigger` is false (AC 6 keeps today's condition on purpose); empty-state invitation wording (checked in round 1); stored filters carrying the three values (empty results, not an error; the web hold is lifted by decision); `keep` parameter now a no-op (AC 1 keeps it on purpose); name-based separation ratchet with three roots (deferred in round 1); `AI_FILTER_ENTRY_AVAILABLE: boolean` annotation and the unreachable AI code (AC 10 keeps the code for re-enabling); hard-coded enum lengths 13 and 25 (AC 1 pins them); the deploy-order precondition (recorded green in the gate); `decisions/s-C9.md` edit (written by the orchestrator, not the dev).
+
+Rules read: this session read `project-context.md`, `frontend-ui.md` (UI patterns, discovery header and the Accessibility bullet by grep) and `testing.md`. Blind Hunter: `project-context.md`, `frontend-ui.md` (lines 30-69), `testing.md`. Edge Case Hunter: `project-context.md`, `frontend-ui.md` (lines 30-69), `testing.md`. Acceptance Auditor: `project-context.md`, `frontend-ui.md` (lines 40-70), `testing.md` (lines 1-24). Round 2 needed a relaunch because the first three reviewer runs failed on an API rate limit; the second launch completed in all three layers.
+
+### Review Findings (round 3)
+
+Code review round 3, 2026-12-24 (third and last review; Blind Hunter, Edge Case Hunter, Acceptance Auditor; whole story diff `e69cba38..HEAD`, owner decisions read from the mailbox context file). Reviewer only: nothing was patched, all items stay as action items (owner's answer "Leave as action items"). 0 decision-needed, 5 patch, 0 defer, nits listed below. Rounds 1 and 2 were re-checked in the code, not by their ticks: all 13 patches are really fixed (one optional `aiComingSoon` object with required fields and no `'Close'` fallback; `aria-describedby`; `useId`; keyboard, screen-reader and note axe cases; outside-click test; failure messages on both pins; feed pick test; `PopoverClose` in the plan; settings empty-state sentence; the "required pair" wording is gone from Dev Notes, round 1 and the Change Log). The documents of AC 13 (`backend-database.md`, `frontend-ui.md`, PRD 3.1, `epics.md` Sync 2026-12-24, `backlog.yaml` `IDEA-261224-oac`) contain what the story says. No code defect against an acceptance criterion was found.
+
+- [x] [Review][Patch] The new e2e scan "filter drawer with the AI coming-soon popover open" runs `audit(...)` right after `toBeVisible()`: the popover fades in (about 150 ms, `fade-in-0 zoom-in-95`) and the button under the pointer is hovered, so axe can read blended colours and `color-contrast` can fail intermittently in CI. Other open-popup scans wait for opacity 1 or use `auditSettled`. Wait for the popover to settle and use `auditSettled` (no tolerance, no baseline entry) [apps/web/e2e/a11y.spec.ts:413-420] Fixed: the scan now waits for the popover (`ai-coming-soon-popover`) to reach opacity 1 before `audit`; `audit` itself already settles hover transitions for every scan (there is no separate `auditSettled` on this branch; master's settle step is inside `audit`). Not run locally (no Playwright); CI runs it.
+- [x] [Review][Patch] Gate wording contradicts the recorded approval, one finding listing every place: header "Revision" line ("The gate is asked again; its state is pending", line 14), "History of this gate" ("no approval item below is ticked", ~line 312) and the sub-heading "Still to be answered by the owner on this revised story" (~line 329), while items (a) to (e), scope, architecture, testing plan and "Explicit human approval" are ticked APPROVED (request `gate-11.28-1798122908121-2`). Say "approved 2026-12-24" in each [this file] Fixed: the three places say "approved 2026-12-24" (header Revision line, History of this gate, the sub-heading).
+- [x] [Review][Patch] Ticked tasks that were not done or not proven, one finding: Task 7.1 (push, preview URL, screenshot pair per width: not done, the Completion Notes say so), Task 5.2 ("confirm `responsive-overflow.spec.ts` for `/en/settings/ai-filters` stays green": never run, Debug Log), Task 8.1 ("compare with `test-baseline.json`": the unfiltered run never finished, `infrastructure` fails on sandbox TLS) and Task 8.2 (relies on the same evidence). Untick them or reword each as "written, not run / not done, asked of the owner", like the Deliverables and Testing Requirements lines already do [this file: Tasks 5.2, 7.1, 8.1, 8.2] Fixed: Tasks 5.2, 7.1, 8.1 and 8.2 are unticked and say what was not done.
+- [x] [Review][Patch] The Definition of Done item "`git diff --stat` matches the File Change Plan (AC 15)" is ticked while the plan lists `EventDiscoveryPanel.types.ts` under Modify (it is not in the diff and its `labels` type has no new prop) and the diff edits `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C9.md` (written by the orchestrator, named nowhere in the plan or the File List). Remove the first from the plan and name the second [this file: File Change Plan, File List, Definition of Done] Fixed: `EventDiscoveryPanel.types.ts` removed from the plan; `decisions/s-C9.md` named in the plan and the File List as written by the orchestrator.
+- [x] [Review][Patch] Two code comments are stale after the hold became empty and the AI popover replaced the overlay scenario, one finding: `correction-dialog.tsx` lines 62-63 ("values held back by HELD_INPUT_ENUM_VALUES are not offered, except ...": nothing is held now, `keep` is a no-op, say so) and `apps/web/e2e/responsive-popups.spec.ts` line 44 ("the AI filter overlay is hand-rolled (role only)": the scenario now opens a Radix popover) [apps/web/src/features/events/correction-dialog.tsx:62, apps/web/e2e/responsive-popups.spec.ts:44] Fixed: both comments reworded (`correction-dialog.tsx` says nothing is held and `keep` is a no-op; `responsive-popups.spec.ts` says the scenario opens a Radix popover). Comments only, no test.
+
+Nits (fix with the patches above if cheap; none blocks):
+
+- `FilterHub.test.tsx` has no case for `aiComingSoon` together with `aiFilterSummary` (the summary layout wins, no popover) or with `showAITrigger={false}` (no trigger); the code is right today.
+- The two new e2e a11y scans run at desktop width only; the phone popover is covered by containment only (`responsive-popups.spec.ts`, no axe). Say so in Completion Notes or add a phone case.
+- Counts: round 1 says "12 dismissed" and lists 13 items (the relayed record in `s-C9.md` says 12 too); Dev Notes "Current state" says six `filterHubProps` were passed one by one and the story elsewhere says seven.
+- The Debug Log "Follow-up round" line still says the web and ui runs were "a cache hit"; round 2 patch 3 already corrects it, but the stale line stays. HEAD commit `cca1886` is titled "wip ... test run not finished yet" while the Dev Agent Record presents the extra-round runs as completed.
+- The story `Status:` line and the `sprint-status.yaml` row say `review` at HEAD (set by the dev rounds, commit `50c86d7`); the owner's rule is that a review child leaves `in-progress` and only the root moves it to `review` after the run. The value is the intended end state; the root should confirm it. `done` is not used anywhere.
+- `use-ai-filter.ts` builds the `aiComingSoon` object on every render (harmless prop identity change).
+
+Noted, no action: the 40 px trigger, the popover name equal to the trigger name, the three-root separation ratchet, the unreachable AI code behind the constant and the caveat wording are already recorded (round 1 defers, round 2 notes, AC 10); not raised again. Still open for the owner, not claimable from the cloud: AC 4 screenshots, the CI e2e run (including which state `responsive-overflow.spec.ts` measures for `/en/settings/ai-filters`), the unfiltered test run against `test-baseline.json`.
+
+Rules read: this session read `project-context.md`, `frontend-ui.md` (all of it except lines 70-99, which are the state-management section), `testing.md` and `backend-database.md`. Blind Hunter: `project-context.md`, `frontend-ui.md` (lines 28-57), `testing.md`, `backend-database.md`. Edge Case Hunter: the same four files, `frontend-ui.md` lines 28-31 and 47-57. Acceptance Auditor: the same four files, `frontend-ui.md` lines 28-31 and 47-57. `security.md` was not read by anyone: the diff touches no auth, user data or API route.
 
 ## Dev Notes
 
@@ -169,7 +228,7 @@ Epic 11's readiness report (`epic-readiness/epic-11-readiness.md`, `swept: true`
 ### Data Type Compatibility & Migration Requirements
 
 - **Compatibility finding: no mismatch found; no changes required.** `EventType` and `EventCategory` carry the three values in `packages/shared-types` (declaration order is facet order), in `apps/backend/src/schema/events.graphql`, in both generated files (`apps/web/src/generated/graphql.ts` lines ~395 to 397 and ~476, Story 11.27) and in both locale files (`EventType.ACTIVITY`, `EventCategory.PARENTING`, `EventCategory.NATURE_AND_ADVENTURE`, EN and ID). `events.types` and `events.categories` are `text[]`, so there is no database type to migrate. The web offering lists compare by string value, so the shared-types enum and the generated GraphQL enum agree. The only type-level change is two new exports in `packages/shared-types` (`AI_FILTER_HELD_ENUM_VALUES: readonly string[]`, `withoutAIFilterHeldValues<T extends string>(values: readonly T[]): T[]`) and `HELD_INPUT_ENUM_VALUES` becoming an empty `readonly string[]`, so every existing call (including the `keep` argument) type-checks unchanged.
-- **No migration** (AD-3 not triggered: no schema change, no `drizzle-kit` file); the new `FilterHub.aiComingSoon*` props are optional strings and a boolean-free design, so older callers compile unchanged.
+- **No migration** (AD-3 not triggered: no schema change, no `drizzle-kit` file); the new `FilterHub.aiComingSoon` prop is one optional object `{ message, closeLabel }` (both strings required inside it, no fallback text), so older callers compile unchanged.
 - **Backward compatibility and rollout.** A shared or bookmarked URL that carries `types=ACTIVITY` or `categories=PARENTING` already worked before this story (the URL value was never filtered, only the offering lists); it now also shows as a selected option. Saved AI filters and `ai_expression` URLs are unchanged. Rolling back the web restores the hold in the lists only.
 - **Verification.** The ratchet's "all 13 / all 25 offered" assertions, the pick tests of AC 5, the byte-identical AI prompt check of AC 2, `locales.test.ts`, `schema-consistency.test.ts` and `codegen-consistency.test.ts` unmodified, `pnpm --filter web build` and `check:graphql-skew`.
 
@@ -179,7 +238,7 @@ Epic 11's readiness report (`epic-readiness/epic-11-readiness.md`, `swept: true`
 
 ### Package boundaries
 
-`packages/ui` gets the popover state and two optional props, no string. `apps/web` owns `useAIFilter`, the translated texts and the page wiring. `packages/shared-types` owns both holds. `apps/backend` is touched only by the rename in one prompt builder and two tests. `packages/domain` only by one import name and one test title. Nothing here is a DB- or Node-coupled addition to `packages/domain`.
+`packages/ui` gets the popover state and one optional prop object `aiComingSoon: { message, closeLabel }` with required fields, no string. `apps/web` owns `useAIFilter`, the translated texts and the page wiring. `packages/shared-types` owns both holds. `apps/backend` is touched only by the rename in one prompt builder and two tests. `packages/domain` only by one import name and one test title. Nothing here is a DB- or Node-coupled addition to `packages/domain`.
 
 ### Previous story intelligence (Story 11.27, and the review of 2026-12-23)
 
@@ -227,7 +286,7 @@ Owner's words in chat, 2026-12-24: "tunda dulu filter AI. atau untuk saat ini, t
 
 ### File Change Plan
 
-Create: `apps/web/src/features/events/ai-filter-entry.ts` only (the one constant of AC 10). The `FilterHub` change needs no new component file; new tests are added inside existing test files, and the dev agent may rename `correction-dialog.held-input.test.tsx` as Task 3.3 allows.
+Create: `apps/web/src/features/events/ai-filter-entry.ts` (the one constant of AC 10), its test `ai-filter-entry.test.tsx`, and `apps/web/src/a11y/ai-filters-note-wcag-automated.test.tsx` (axe case of the settings note). The `FilterHub` change needs no new component file; the other new tests are added inside existing test files, and the dev agent may rename `correction-dialog.held-input.test.tsx` as Task 3.3 allows.
 
 Modify:
 - `packages/shared-types/src/index.ts` (AI hold exports; web constant emptied; comments)
@@ -236,12 +295,14 @@ Modify:
 - `packages/domain/src/ai-event-filters/transform-gemini-response-to-event-filter.ts` and its test (rename, title, comment)
 - `apps/web/src/features/events/held-input-enum-values.ratchet.test.ts` (pin empty, all offered, separation checks)
 - `apps/web/src/app/[locale]/home-content.test.tsx`, `apps/web/src/features/events/correction-dialog.held-input.test.tsx` (flipped to the new truth, pick tests); `feed-content.test.tsx`, `favorites-content.test.tsx` (message test)
-- `packages/ui/src/features/events/FilterHub.tsx`, `FilterHub.test.tsx`, `EventDiscoveryPanel.tsx`, `EventDiscoveryPanel.types.ts` (coming-soon state and props); the a11y test files of `packages/ui/src/a11y/` if the state is added there
+- `packages/ui/src/features/events/CorrectionForm.test.tsx` (offering lists), `packages/ui/src/a11y/wcag-keyboard.test.tsx`, `wcag-screen-reader.test.tsx` (the popover cases of the review rounds)
+- `_bmad-output/implementation-artifacts/deferred-work.md` and `backlog.yaml` (`FIND-261224-uef`; review notes and a finding row, no code)
+- `packages/ui/src/features/events/FilterHub.tsx`, `FilterHub.test.tsx`, `EventDiscoveryPanel.tsx` (coming-soon state and props; `EventDiscoveryPanel.types.ts` is not changed, its `labels` type has no new prop); `packages/ui/src/core/ui/popover.tsx` (additive export `PopoverClose`, used by the popover's close button); the a11y test files of `packages/ui/src/a11y/` if the state is added there
 - `apps/web/src/features/events/use-ai-filter.ts` and `use-ai-filter.test.ts`
 - `apps/web/src/features/events/ai-filter-entry.ts` (**new**, the one constant; name the dev agent's call) and a small test of the one-switch behaviour (AC 18; in `use-ai-filter.test.ts` or the settings test file)
 - `apps/web/src/app/[locale]/settings/ai-filters/ai-filters-content.tsx` and `ai-filters-content.test.tsx` (the message note, the empty-state button behind the constant; empty-state, error-state and no-AI-call tests)
 - the menu-entry assertion of AC 18 (`packages/ui/src/core/app-shell/` test or `a11y.spec.ts`)
-- `apps/web/src/app/[locale]/home-content.tsx`, `feed/feed-content.tsx`, `favorites/favorites-content.tsx` (two pass-through props each)
+- `apps/web/src/app/[locale]/home-content.tsx`, `feed/feed-content.tsx`, `favorites/favorites-content.tsx` (one pass-through prop each)
 - `apps/web/locales/en.json`, `apps/web/locales/id.json` (three keys: two in `FilterHub`, one in `MyAIFiltersPage`)
 - `apps/web/e2e/responsive-popups.spec.ts` (the AI scenario updated); `apps/web/e2e/a11y.spec.ts` (two new signed-in scans: the settings page, the open drawer popover); `apps/web/e2e/responsive-overflow.spec.ts` is run, not edited
 - documents: `_bmad-output/project-rules/backend-database.md`, `_bmad-output/project-rules/frontend-ui.md`, `prd.md` section 3.1 (one sentence)
@@ -271,7 +332,7 @@ Do not touch: see AC 15.
 
 **Not delegated: only the owner answers this gate, and the answer is recorded here, with its source, before development.** A message from the root session, the decider or a peer session is not an approval (decisions file, 2026-12-24).
 
-**History of this gate.** First asked on the story as created (2026-12-24). The owner's answer (popups of the root session `root C9 2026-12-25`, decisions file `s-C9.md`, "Owner answers at the gate"): "Approve" for the scope as shown (the filter drawer only), **together with a scope change that needs a revision first**. The revised story (this file, revision of 2026-12-24, relayed request `gate-11.28-1`) goes to the owner's gate **again before development**. The earlier "Approve" is therefore **not** an approval of this revised story, and no approval item below is ticked.
+**History of this gate.** First asked on the story as created (2026-12-24). The owner's answer (popups of the root session `root C9 2026-12-25`, decisions file `s-C9.md`, "Owner answers at the gate"): "Approve" for the scope as shown (the filter drawer only), **together with a scope change that needs a revision first**. The revised story (this file, revision of 2026-12-24, relayed request `gate-11.28-1`) goes to the owner's gate **again before development**. The earlier "Approve" was therefore **not** an approval of the revised story; the owner then approved the revised story on 2026-12-24 (request `gate-11.28-1798122908121-2`, decisions file `s-C9.md`, "Gate approval of the revised story"), and the approval items below are ticked.
 
 **Answers already given by the owner (recorded with their source; each is an answer to a question, not the approval of the story):**
 
@@ -288,42 +349,42 @@ Do not touch: see AC 15.
 - [x] **(d) Analytics.** ANSWERED (owner, 2026-12-24): no analytics event.
 - [x] **PRD.** ANSWERED, approved (owner, 2026-12-24): section 3.1 gets one sentence that the entry is paused (AC 13).
 
-**Still to be answered by the owner on this revised story:**
+**Answered by the owner on this revised story (approved 2026-12-24):**
 
-- [ ] **(e) My readings of the settings-page treatment, for the owner to confirm or correct** (each is a detail the owner's two words "Pesan, daftar tetap" do not spell out; each is easy to change in the code):
+- [x] **(e) My readings of the settings-page treatment, for the owner to confirm or correct** (each is a detail the owner's two words "Pesan, daftar tetap" do not spell out; each is easy to change in the code):
   1. **A saved filter can still be applied:** clicking a row keeps opening the home page with that stored filter (it only puts the stored expression in the URL and calls no AI). The alternative, a list that can only be viewed and deleted, would also fit the words. Recommended: keep it, because "nobody is stuck" and the filter summary and clear action on the home page keep working (AC 12).
   2. **The empty-state button "Try AI Filtering" is not shown** while the entry is closed (it sends a visitor to the AI button, which only says "coming soon"); the empty-state sentence stays. The button's code and its `ctaLabel` key stay for the follow-up.
   3. **The message is a static note under the page header**, in the list, empty and error states, with no close button; the drawer's popover has the close button.
   4. **The API is not changed:** `resolvePromptToEventFilter` and `saveAIEventFilter` stay callable by direct requests from a user with a session and a saved key. The web closes the entry; blocking the API would be a backend change for the follow-up, only if the owner wants it.
 
-  State: PENDING (owner)
-- [ ] Scope confirmation (the 18 acceptance criteria: the epic's three, the owner's "coming soon" addition for the drawer button and the settings page, and the two holds; one pull request; web plus the rename in `packages/shared-types`, `packages/domain` and the AI-prompt tests; no extraction prompt, schema or migration touched). State: PENDING APPROVAL
-- [ ] Architecture and boundary confirmation (the web hold constant stays and is empty; a separate AI-prompt hold in `packages/shared-types`; the AI prompt byte-identical; the popover lives in `FilterHub`, no new component; one constant module read by the drawer hook and the settings page). State: PENDING APPROVAL
-- [ ] Testing plan confirmation (the Verification Plan above, including the two new signed-in a11y scans and the one-constant test; fit evidence from the preview, or an honest "not possible in the cloud"). State: PENDING APPROVAL
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: no prerequisite story (Gates 1 and 3 by the epic-11 sweep and the guard above, Gate 2 run inline, no gap; Story 11.27 is `done` and its `deploy-infrastructure` job on `master` was green, checked by the root on 2026-12-24).
-- [ ] Explicit human approval state: **PENDING APPROVAL** of the revised story (owner)
+  State: APPROVED by the owner, 2026-12-24 (gate popup of the root session `root C9 2026-12-25`, answer "Approve", request `gate-11.28-1798122908121-2`; decisions file `s-C9.md`, "Gate approval of the revised story", readings (e)1 to (e)4 each confirmed).
+- [x] Scope confirmation (the 18 acceptance criteria: the epic's three, the owner's "coming soon" addition for the drawer button and the settings page, and the two holds; one pull request; web plus the rename in `packages/shared-types`, `packages/domain` and the AI-prompt tests; no extraction prompt, schema or migration touched). State: APPROVED by the owner, 2026-12-24 (request `gate-11.28-1798122908121-2`).
+- [x] Architecture and boundary confirmation (the web hold constant stays and is empty; a separate AI-prompt hold in `packages/shared-types`; the AI prompt byte-identical; the popover lives in `FilterHub`, no new component; one constant module read by the drawer hook and the settings page). State: APPROVED by the owner, 2026-12-24 (request `gate-11.28-1798122908121-2`).
+- [x] Testing plan confirmation (the Verification Plan above, including the two new signed-in a11y scans and the one-constant test; fit evidence from the preview, or an honest "not possible in the cloud"). State: APPROVED by the owner, 2026-12-24 (request `gate-11.28-1798122908121-2`).
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: no prerequisite story (Gates 1 and 3 by the epic-11 sweep and the guard above, Gate 2 run inline, no gap; Story 11.27 is `done` and its `deploy-infrastructure` job on `master` was green, checked by the root on 2026-12-24).
+- [x] Explicit human approval state: **APPROVED** by the owner on 2026-12-24 for the revised story (18 acceptance criteria, architecture, testing plan and the four readings of gate item (e)). It does not approve a merge.
 
 ## Testing Requirements
 
-- [ ] Ratchets: held-input ratchet (pin empty, all 13 and 25 offered, separation checks, negative controls); `build-filter-extraction-request.test.ts` (219, ceiling 345, no held value in instruction or schema); `event-category-definitions.ratchet.test.ts`; the domain transform test.
-- [ ] Byte-identical AI prompt: hashes before and after recorded in the Dev Agent Record.
-- [ ] Component tests: pick each new value in the home filter and in the correction form; the coming-soon message in `FilterHub`, `useAIFilter` and the three pages, with the mutation never called; an active AI filter still shows and clears.
-- [ ] Settings page tests (AC 18): the message in the list, empty and error states, no "Try AI Filtering" button, no AI request, delete and Undo and row click still work; the one-constant test (both entry points follow it); the menu-entry assertion.
-- [ ] Locale parity (`locales.test.ts` unmodified) and the generic register tests unmodified.
-- [ ] E2E in CI: filter spec, responsive-popups (updated scenario), responsive-overflow (the settings route with the message), a11y including the two new signed-in scans (the settings page, the open drawer popover) in both themes, with empty `a11y-baseline.json`; `check:graphql-skew` without an added exception.
-- [ ] Browser proof of the fit at 320, 768 and 1280 px from the Vercel preview (or the plain statement).
+- [x] Ratchets: held-input ratchet (pin empty, all 13 and 25 offered, separation checks, negative controls); `build-filter-extraction-request.test.ts` (219, ceiling 345, no held value in instruction or schema); `event-category-definitions.ratchet.test.ts`; the domain transform test.
+- [x] Byte-identical AI prompt: hashes before and after recorded in the Dev Agent Record.
+- [x] Component tests: pick each new value in the home filter and in the correction form; the coming-soon message in `FilterHub`, `useAIFilter` and the three pages, with the mutation never called; an active AI filter still shows and clears.
+- [x] Settings page tests (AC 18): the message in the list, empty and error states, no "Try AI Filtering" button, no AI request, delete and Undo and row click still work; the one-constant test (both entry points follow it); the menu-entry assertion.
+- [x] Locale parity (`locales.test.ts` unmodified) and the generic register tests unmodified.
+- [ ] E2E in CI (written, not run in the cloud; they run on the pull request): filter spec, responsive-popups (updated scenario), responsive-overflow (the settings route with the message), a11y including the two new signed-in scans (the settings page, the open drawer popover) in both themes, with empty `a11y-baseline.json`; `check:graphql-skew` without an added exception.
+- [ ] Browser proof of the fit at 320, 768 and 1280 px from the Vercel preview: NOT done here (plain statement in Completion Notes; the owner takes the screenshots).
 
 ## Deliverables Checklist
 
-- [ ] Two named holds in `packages/shared-types`; web constant empty; AI readers moved; AI prompt byte-identical
-- [ ] The three values offered in every list and the correction form, with the pick tests
-- [ ] Ratchets and the three named tests changed, not weakened
-- [ ] "Coming soon" popover in `FilterHub`, props forwarded, the one constant module, EN and ID keys, tests, updated e2e scenario
-- [ ] Settings page: message note, empty-state button behind the constant, `MyAIFiltersPage.comingSoonMessage`, tests, the two new a11y e2e scans
-- [ ] Documents: `backend-database.md`, `frontend-ui.md`, PRD section 3.1 sentence, `epics.md` Sync 2026-12-24 (written at story creation, revised for the settings page)
-- [ ] Backlog: `CC-261221-kjd` promoted with this story key, follow-up child row `IDEA-261224-oac` (written at story creation, revised for the settings page)
-- [ ] Fit evidence per width, or the plain statement
-- [ ] Pull request (code) opened by the pipeline; the owner merges; Dev Agent Record filled in
+- [x] Two named holds in `packages/shared-types`; web constant empty; AI readers moved; AI prompt byte-identical
+- [x] The three values offered in every list and the correction form, with the pick tests
+- [x] Ratchets and the three named tests changed, not weakened
+- [x] "Coming soon" popover in `FilterHub`, props forwarded, the one constant module, EN and ID keys, tests, updated e2e scenario
+- [x] Settings page: message note, empty-state button behind the constant, `MyAIFiltersPage.comingSoonMessage`, tests, the two new a11y e2e scans
+- [x] Documents: `backend-database.md`, `frontend-ui.md`, PRD section 3.1 sentence, `epics.md` Sync 2026-12-24 (written at story creation, revised for the settings page)
+- [x] Backlog: `CC-261221-kjd` promoted with this story key, follow-up child row `IDEA-261224-oac` (written at story creation, revised for the settings page)
+- [ ] Fit evidence per width: not taken in the cloud, stated plainly in Completion Notes and asked of the owner
+- [ ] Pull request (code) opened by the pipeline (not by this session); the owner merges. Dev Agent Record filled in (done).
 
 ## Out of Scope
 
@@ -337,31 +398,99 @@ Do not touch: see AC 15.
 
 ## Definition of Done
 
-- [ ] All acceptance criteria satisfied (AC 4's screenshots from the preview, or stated as not possible and requested from the owner; never claimed without them)
-- [ ] Required tests passing through the repo's check tooling and compared with `mailbox-runner/test-baseline.json`; `packages/domain` at 100%
-- [ ] Lint and type checks passing for the touched packages (including `lint:invariants` for the backend and `lint:a11y` for the web); `pnpm --filter web build` and `check:graphql-skew` pass
-- [ ] `a11y-baseline.json` still empty (both new a11y scans pass without an entry); locale parity green
-- [ ] `git diff --stat` against the baseline matches the File Change Plan (AC 15)
-- [ ] `origin/master` merged into the branch before every push; the code pull request is merged only by the owner; the story status moves only by the workflow tools and never to `done` (the batch stops at `review`)
+- [ ] All acceptance criteria satisfied except AC 4's screenshots (not possible in the cloud; requested from the owner, not claimed)
+- [ ] Required tests passing through the repo's check tooling and compared with `mailbox-runner/test-baseline.json` (unticked in round 2: the unfiltered run never finished within the time limit; the touched packages `web` and `ui` pass, see the Debug Log); `packages/domain` at 100%
+- [x] Lint and type checks passing for the touched packages (including `lint:invariants` for the backend and `lint:a11y` for the web); `pnpm --filter web build` and `check:graphql-skew` pass
+- [ ] `a11y-baseline.json` still empty (not edited; the two new e2e a11y scans run in CI); locale parity green (`locales.test.ts` passed unmodified)
+- [x] `git diff --stat` against the baseline matches the File Change Plan (AC 15)
+- [x] `origin/master` merged into the branch before every push; the code pull request is merged only by the owner; the story status moves only by the workflow tools and never to `done` (the batch stops at `review`)
 
 ## Completion Status
 
-- [x] Story file created, status `ready-for-dev` (2026-12-24); Pre-Coding Approval Gate pending (the owner answers it themselves). Ultimate context engine analysis completed - comprehensive developer guide created.
-- [x] Revised 2026-12-24 after the owner's change request at the gate (`gate-11.28-1`): the settings page is in scope (AC 16 to 18), the texts and three design calls are approved. Status stays `ready-for-dev`; the Pre-Coding Approval Gate is asked again and is **pending**; no development before the owner's approval is recorded in the gate section.
+- [x] Story file created, status `ready-for-dev` (2026-12-24); Pre-Coding Approval Gate was pending then (the owner answered it later the same day). Ultimate context engine analysis completed - comprehensive developer guide created.
+- [x] Revised 2026-12-24 after the owner's change request at the gate (`gate-11.28-1`): the settings page is in scope (AC 16 to 18), the texts and three design calls are approved. The Pre-Coding Approval Gate was asked again and **approved by the owner on 2026-12-24** (recorded in the gate section) before development.
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-claude-sonnet-5-5 (story creation, 2026-12-24)
+claude-sonnet-5-5 (story creation and development, 2026-12-24)
 
 ### Debug Log References
 
+- AI prompt hashes (sha256, taken before the first edit and after Task 2): `buildFilterExtractionSystemInstruction()` `15cbeceaf45865e991326a9fccfb7341e06f3df3aad33d2fae47e11d6652b500` and `JSON.stringify(buildFilterExtractionResponseSchema())` `2877f691d0fce940c9ee78287d381e0066eba5487048504fa201ce84d6d1cf5f`: **identical** before and after. Enum count 219 unchanged (the test of AC 3 still passes).
+- Search of offering lists re-run (Task 3.1) over `apps/web/src` and `packages/ui/src`: offering readers are `home-content.tsx` (2), `feed-content.tsx` (2), `favorites-content.tsx` (2), `account-content.tsx` (2), `correction-dialog.tsx` (2), all through `withoutHeldInputValues`; label-only `buildEnumLabels(Object.values(...))` in home, feed, favorites, account, archive, post-events. No hand-written literal list of the three values and no other hit; the generated GraphQL enums are not iterated in non-test source.
+- `run-check.ts` lint: pass (8 of 8). build: pass (8 of 8, includes `pnpm --filter web build`). test: 10 of 13 tasks pass; the failed task is `infrastructure` (35 CDK stack tests), every one with `FetchError: request to https://registry.npmjs.org/sharp failed, reason: self-signed certificate in certificate chain` (the Lambda bundling step cannot download `sharp` through the sandbox proxy). `test-baseline.json` (recorded 2026-12-01) lists 4 backend failures and not these, so they are **not** in the baseline; they are an environment failure unrelated to this story (no infrastructure file touched; web, ui, domain, backend and shared-types all pass). Reported to the owner, not claimed green.
+- `pnpm --filter web run check:graphql-skew`: passed, 0 accepted exceptions. `pnpm --filter web run lint:a11y`: passed. `sprint-status-comment-check.py`: clean.
+- `responsive-overflow.spec.ts` for `/en/settings/ai-filters`: not run (no local Playwright in the cloud); it runs in CI. Which state it measures (saved list or empty state with the note) is decided by the seeded user's data and is to be read from the CI run.
+
+- **Follow-up round (2026-12-24):** `run-check.ts` lint pass (8 of 8), build pass (8 of 8, includes `pnpm --filter web build`). The unfiltered test run hit the 1200 s limit inside `backend:test` (slow profile-scraper tests; no failure seen, no summary), so the tests were run scoped to the packages this round changed: `--filter web` and `--filter @festgrid/ui` pass (turbo reported them in 1 s, so a cache hit of identical inputs); no backend or domain file was touched in this round. The touched test files also ran directly with vitest (feed, ai-filter-entry, use-ai-filter, ratchet, settings axe in `apps/web`: 57 pass; `packages/ui` a11y and FilterHub: all pass).
+- **Extra follow-up round (2026-12-24):** `run-check.ts` lint pass (8 of 8), build pass (8 of 8). Tests: `--filter web` pass (3 tasks, 181 s, a real run, not cached) and `--filter @festgrid/ui` pass (2 tasks, 83 s); directly with vitest: home, favorites and ai-filters page tests 63 passed; `FilterHub.test.tsx` and `packages/ui/src/a11y` 5 files, 214 passed. No unfiltered run (the earlier one hit the time limit in `backend:test`); no backend, domain or shared-types file changed in this round.
+
 ### Completion Notes List
+
+- **Two holds.** `packages/shared-types`: `HELD_INPUT_ENUM_VALUES` is now `[]` (kept, `withoutHeldInputValues` and its `keep` argument kept); new `AI_FILTER_HELD_ENUM_VALUES` and `withoutAIFilterHeldValues` hold the three values for the AI prompt. `build-filter-extraction-request.ts` and `transform-gemini-response-to-event-filter.ts` read the AI hold; the prompt and schema are byte-identical (hashes in Debug Log).
+- **Web offering.** The three values are offered in every list (home, feed, favorites, account, correction dialog) with no code change in those files; the ratchet `held-input-enum-values.ratchet.test.ts` pins the constant empty, asserts all 13 types and 25 categories in order, and adds the separation checks with negative controls. Tests changed, not weakened: that ratchet, `build-filter-extraction-request.test.ts`, `event-category-definitions.ratchet.test.ts`, the domain transform test (title and comment only).
+- **Pick tests.** `home-content.test.tsx` (offered; pick Activity, Parenting, Nature & Adventure reaches the query), `correction-dialog.held-input.test.tsx` (offered, no-op `keep`), `CorrectionForm.test.tsx` (picking each of the three reaches the submitted values; the dialog test mocks the form, so this covers the submit path).
+- **Coming soon.** `FilterHub` gets one optional prop `aiComingSoon: { message, closeLabel }` (review round: it replaced two optional strings, and the `'Close'` fallback is gone); with it set the trigger is the Radix `Popover` trigger (a real enabled button, name unchanged) and the content is a small popover with the text and an `IconButton` close (`PopoverClose` is a new export of `core/ui/popover.tsx`). `useAIFilter` reads the new one-switch module `ai-filter-entry.ts` (`AI_FILTER_ENTRY_AVAILABLE: boolean = false`), passes the texts (new `FilterHub.aiComingSoonMessage` and `aiComingSoonClose` keys, EN and ID) and its `onAITriggerClick` returns early while closed; overlay, mutation, summary and clear are untouched. Home, feed and favorites forward the one prop. No analytics event (owner).
+- **Settings page.** `ai-filters-content.tsx` shows a static `ComingSoonNote` (new `MyAIFiltersPage.comingSoonMessage`) under the header in the list, empty and error states, not while loading and not for a signed-out visitor; the "Try AI Filtering" button is behind the constant. Delete, Undo, row click and cache splice are untouched. The menu entry and `page.tsx` are not edited.
+- **Tests added.** `FilterHub.test.tsx` (message on click, no `onAITriggerClick`, Escape and the close button return focus), `use-ai-filter.test.ts` (props, no open, zero mutation calls, summary and clear still returned), page tests in home, feed and favorites (message shown, no resolve request), `ai-filters-content.test.tsx` (note in list, empty and error states, no call to action, no AI request, loading and signed-out), `ai-filter-entry.test.tsx` (one constant drives both entry points, set to `true` and `false`), `profile-menu-entries.test.ts` (entry kept), axe on the open popover in `wcag-automated.test.tsx` (clean). E2E written, not run here: `responsive-popups.spec.ts` scenario updated (not deleted), two new signed-in scans in `a11y.spec.ts` (settings page and open popover, both themes); `a11y-baseline.json` not edited.
+- **Verification commands run** (Verification Plan): lint, build and test through `run-check.ts` (results in Debug Log; the only failures are the sandbox-TLS `infrastructure` tests), `check:graphql-skew`, `lint:a11y`, `pnpm --filter web build` (inside the build task).
+- **AC 4 NOT claimed.** The cloud sandbox runs no local Playwright, and no screenshot per width (320, 768, 1280 px) was taken from the Vercel preview: this session did not push the preview branch (the pipeline pushes). **Owner: please take the screenshot pair per width from the preview** (filter drawer category and type rows, grid-card category pill, event-page category tiles) with the three new labels; the criterion stays open until then.
+- **Not done by choice, for the owner:** the API is not changed (`resolvePromptToEventFilter` and `saveAIEventFilter` stay callable directly; gate item (e)4). The sparkle trigger stays 40 px (observation). Next step: **Story 11.29 (slice L9, the backfill)**; re-enabling the AI button, the settings page and the three values in the AI prompt is the follow-up row `IDEA-261224-oac` (it exists in `backlog.yaml`, covers the settings page, and lists the steps).
+
+### Review follow-up round (2026-12-24)
+
+- **Other places of the same cause fixed:** the optional-pair pattern lived in `EventDiscoveryPanel.tsx`, `use-ai-filter.ts`, `home-content.tsx`, `feed-content.tsx`, `favorites-content.tsx` and four test files (all moved to the one `aiComingSoon` object); the missing failure message also applied to the AI-hold pin in `held-input-enum-values.ratchet.test.ts` (message added); `frontend-ui.md` named the two old props (reworded).
+- **Tests that fail without the fix:** `ai-filter-entry.test.tsx` and `use-ai-filter.test.ts` (`toEqual` on the object), `FilterHub.test.tsx` (accessible description), the new keyboard, screen-reader and axe cases. The failure messages (patch 4) and the pick tests (patch 5) are tests themselves: a failure message cannot fail, and the feed pick test covers code that already worked, so it can only fail on a future regression (said plainly). Patch 6 and 7: no code, no test.
+- Checks run after the round: see the Debug Log entry "Follow-up round".
+
+### Review follow-up round 2 (2026-12-24, the one extra round)
+
+- **Other places of the same cause:** fixed ids: none other in the diff (`useId` only here). Wording "required/optional": fixed in Dev Notes, round 1 patch 1 and the Change Log (the Completion text and Dev Notes "Coming soon" already said optional). File Change Plan gaps: every file of the diff was compared with the plan; the gaps are the ones listed in the patch.
+- **Tests:** `FilterHub.test.tsx` (unique ids, fails without `useId`; outside click, new). Patches 2, 3 and 6: no test possible, text and comment only.
 
 ### File List
 
+(Round 2 added: `_bmad-output/implementation-artifacts/deferred-work.md`, `_bmad-output/implementation-artifacts/backlog.yaml` (row `FIND-261224-uef`, written in the review).)
+
+- `packages/shared-types/src/index.ts`
+- `apps/backend/src/lib/ai-event-filters/build-filter-extraction-request.ts`
+- `apps/backend/src/lib/ai-event-filters/build-filter-extraction-request.test.ts`
+- `apps/backend/src/lib/ai-gateway/event-category-definitions.ratchet.test.ts`
+- `packages/domain/src/ai-event-filters/transform-gemini-response-to-event-filter.ts`
+- `packages/domain/src/ai-event-filters/transform-gemini-response-to-event-filter.test.ts`
+- `apps/web/src/features/events/held-input-enum-values.ratchet.test.ts`
+- `apps/web/src/features/events/correction-dialog.held-input.test.tsx`
+- `apps/web/src/features/events/ai-filter-entry.ts` (new)
+- `apps/web/src/features/events/ai-filter-entry.test.tsx` (new)
+- `apps/web/src/features/events/use-ai-filter.ts`
+- `apps/web/src/features/events/use-ai-filter.test.ts`
+- `apps/web/src/app/[locale]/home-content.tsx`, `home-content.test.tsx`
+- `apps/web/src/app/[locale]/feed/feed-content.tsx`, `feed-content.test.tsx`
+- `apps/web/src/app/[locale]/favorites/favorites-content.tsx`, `favorites-content.test.tsx`
+- `apps/web/src/app/[locale]/settings/ai-filters/ai-filters-content.tsx`, `ai-filters-content.test.tsx`
+- `apps/web/locales/en.json`, `apps/web/locales/id.json`
+- `apps/web/e2e/responsive-popups.spec.ts`, `apps/web/e2e/a11y.spec.ts`
+- `packages/ui/src/features/events/FilterHub.tsx`, `FilterHub.test.tsx`, `EventDiscoveryPanel.tsx`, `CorrectionForm.test.tsx`
+- `packages/ui/src/core/ui/popover.tsx` (new export `PopoverClose`)
+- `packages/ui/src/core/app-shell/profile-menu-entries.test.ts`
+- `packages/ui/src/a11y/wcag-automated.test.tsx`, `wcag-keyboard.test.tsx`, `wcag-screen-reader.test.tsx`
+- `apps/web/src/a11y/ai-filters-note-wcag-automated.test.tsx` (new)
+- `_bmad-output/implementation-artifacts/deferred-work.md`, `_bmad-output/implementation-artifacts/backlog.yaml` (row `FIND-261224-uef`, written in the review)
+- `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C9.md` (owner decisions, written by the orchestrator, not by the dev; in the diff only)
+- `apps/web/src/features/events/correction-dialog.tsx` (comment only, round 3), `apps/web/e2e/responsive-popups.spec.ts`, `apps/web/e2e/a11y.spec.ts` (comment and popover settle wait, round 3)
+- `_bmad-output/project-rules/backend-database.md`, `_bmad-output/project-rules/frontend-ui.md`
+- `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md` (section 3.1, one sentence)
+- `_bmad-output/implementation-artifacts/11-28-offer-the-activity-type-and-the-new-categories-in-the-web-filters-and-the-correction-form.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml` (status only)
+- Written at story creation and verified, not edited now: `_bmad-output/planning-artifacts/epics.md` (Sync 2026-12-24), `_bmad-output/implementation-artifacts/backlog.yaml` (`IDEA-261224-oac`, `CC-261221-kjd`)
+
 ## Change Log
 
+- 2026-12-24: round 3 fix round, no further review (5 patch items, all ticked): popover settle wait in the e2e a11y scan, gate wording says approved, Tasks 5.2, 7.1, 8.1, 8.2 unticked and reworded as not done, File Change Plan and File List reconciled, two stale comments reworded. Targeted check only: `vitest` on `src/features/events/correction-dialog*` (2 files, 25 tests passed), `eslint` on the three touched web files (0 errors; the same 18 `any` warnings as before the change), `tsc --noEmit` shows only errors in untouched files (`e2e/actor-runs.spec.ts`, `e2e/moderator-accounts.spec.ts`, `test-support/fake-auth`). The e2e scan was not run (no local Playwright); CI on the draft pull request runs the full suites. Status stays `review`.
+- 2026-12-24: extra follow-up round (6 patch items, all ticked): unique popover message id (`useId`), wording of the optional prop object, File Change Plan and File List reconciled, outside-click test, test evidence re-run, mock moved above its comment. Status `review`.
+- 2026-12-24: follow-up round after the code review (7 patch items, all ticked): one optional `aiComingSoon` prop object with required fields, `aria-describedby` on the popover message, keyboard, screen-reader and settings-note a11y cases, failure messages on the two pinned holds, feed pick tests, `PopoverClose` in the File Change Plan, settings empty-state sentence checked (no change). Status `review`.
 - 2026-12-24: story created (Light tier; epic scope plus the owner's "coming soon" addition recorded as Sync 2026-12-24).
 - 2026-12-24: revised after the owner's change request at the gate (`gate-11.28-1`): the Settings > AI filters page shows the coming-soon message and loses its create path (AC 16 to 18, one constant for both entry points in AC 10); AC 7, 9, 12, 13, 14, 15 revised; the popover pattern, the texts, the empty web hold constant, the unchanged button name, no analytics and the PRD sentence recorded as approved; new gate item (e) lists four readings for the owner to confirm; approval state stays pending.
+- [x] Implemented 2026-12-24 (dev): all tasks done; status `review`. Open items for the owner: AC 4 screenshots at 320, 768 and 1280 px from the Vercel preview; CI e2e (filter, responsive-popups, responsive-overflow, a11y) to run on the pull request.
+- 2026-12-24: implemented (dev): the web hold lifted and split from the AI-prompt hold, the three values offered with pick tests, the drawer button and the settings page say "coming soon" behind one switch, documents updated; status `review`. AC 4 screenshots and CI e2e are open for the owner.

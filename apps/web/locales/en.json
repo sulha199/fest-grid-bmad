@@ -569,6 +569,8 @@
     "locationLoginHint": "Sign in to choose a location",
     "clearLabel": "Clear filters",
     "aiTriggerTooltip": "Filter with AI",
+    "aiComingSoonMessage": "AI filters are coming soon.",
+    "aiComingSoonClose": "Close",
     "aiClearLabel": "Clear",
     "aiExpandLabel": "Edit / Expand",
     "aiOverlayTitle": "Filter with AI",
@@ -1050,7 +1052,8 @@
     "deleteButtonLabel": "Delete",
     "ctaLabel": "Try AI Filtering",
     "removedToast": "AI Filter deleted",
-    "undoLabel": "Undo"
+    "undoLabel": "Undo",
+    "comingSoonMessage": "AI filters are coming soon."
   },
   "MyCalendarPage": {
     "title": "My Calendar",

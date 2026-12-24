@@ -2,7 +2,7 @@
 title: "Architecture Spine: FestDaily"
 status: "draft"
 created: "2026-07-20T09:34:00Z"
-updated: "2026-11-27T00:00:00Z"
+updated: "2026-12-24T00:00:00Z"
 ---
 
 # Architecture Spine: FestDaily
@@ -4180,6 +4180,87 @@ This document defines the core architectural invariants for the FestDaily applic
 *   **Enforced by:** `packages/domain` unit tests (normaliser and detectors, 100%); a ratchet that only the group writer writes `event_groups` or `events.group_id`; the Story 11.13 exposure ratchet extended to the series key; the Story 13.2 blind check before its switch; the switch defaults (off) asserted in tests.
 
 ---
+
+### AD-64: A Discovery Bucket Is a Stored Ordering of Event IDs; One Pure Function Ranks Every Bucket [PLANNED: Personalized Discovery, PRD 3.21 and 3.22; NOT YET BUILT]
+
+*   **Binds:** table `discovery_buckets` (`id`; `user_id` nullable and unique, FK cascade; `anytime_ids`, `today_ids`, `next7_ids` as `uuid[]` of at most 200; `for_day`; `generated_at`; `daily_run_at`; `built_by` `DAILY | ON_DEMAND | INLINE`; `algo_version`); `packages/domain/src/discovery`; `apps/backend/src/lib/discovery`.
+*   **Prevents:** a second ranking in the worker, the resolver or the client; a bucket that bypasses visibility or a user's choices.
+*   **Rule:**
+    1.  A bucket orders events; it never decides visibility. Every Discovery read (stored ids, merged, anonymous, date continuation, personalization off) runs one pipeline: resolve merged ids to the winner, drop duplicates, drop the caller's `event_not_interested` events (a row on a merged event excludes its winner), then apply the default Discovery visibility rules (past events hidden at once, whatever the user's "hide after N days" setting), for `TODAY` and `NEXT_7_DAYS` the time window in the request timezone, and the series rules of AD-63 when Epic 13 ships them.
+    2.  The anonymous bucket is the one row with `user_id` null and a fixed id, always upserted on that id.
+    3.  `buildBucket`, `mergeBuckets`, `orderByProximity` and `isStale` are pure and 100% unit tested. Every share, cap, score and window lives in one `config`; a change that alters order bumps `algo_version`.
+    4.  `generated_at` is the time the inputs were read. A write wins only over an older `generated_at`, inside a transaction that locks the user's `user_discovery_state` row and rechecks that personalization is on and `reset_at` is not later than `generated_at`. Off and reset take the same lock.
+    5.  Candidate loading lives in one module of `apps/backend/src/lib/discovery`. Signals use categories and types only; `RELIGION_AND_SPIRITUALITY` and `HOLIDAY` add nothing from favorites, calendar, reads or Not interested. Subscriptions are not an input. The types of an event whose only categories are those two add nothing either.
+    6.  Account cap: at most 2 events of one account (the primary post's account) in any 10 cards, and 20 in a list. Caps and shares apply at build (and merge) time only, not to read-time filtering. Seen events rank below every unseen candidate of the list, except the PRD FR152 cases, so unseen events from beyond the first 200 enter the bucket.
+    7.  Distance uses the shared computation of AD-22.
+    8.  **Ranking rules (owner approved 2026-12-24; examples and slot orders in `discovery-ranking-examples-2026-12-24.md`):** an event's interest is the sum of the user's points (5, 2, 1, one per signal event) over signal events sharing a non-neutral category or type with it; "in area" means the venue is within a saved location's radius, or 30 km of the browser location. The match group is ordered by (interest and area), then interest, then area; inside each by interest, start date, id. "Starting soon" is by start date within 7 days; "newly posted" by post date; exploration takes events with no interest in an order seeded by user, day and event. A card that would break a cap is skipped while another candidate can take the slot; when none can, the caps give way rather than leaving the list short. The slot order of 10 cards is `M M S M N M S M X M`; the religion and holiday cap is at most 2 of any 10 cards; a lowered category halves the points of every signal event sharing it with the candidate; the merge order is `O N O N N O N O N N`. `orderByProximity` sorts by ISO week (Monday, viewer zone), then within 30 km, then original position.
+
+### AD-65: A Bucket Is Read Through `Query.events`; the Client Pins the Ordered IDs [PLANNED: Personalized Discovery, PRD 3.21 and 3.22; NOT YET BUILT]
+
+*   **Binds:** `Query.events`, `EventConnection`, the Discovery page, its client state, Next and Previous on the detail page.
+*   **Prevents:** a separate collection endpoint (AD-2); cards that move or repeat while the user reads; a personal order in URLs, analytics or logs.
+*   **Rule:**
+    1.  `Query.events` takes an optional `discovery` input: `list` (`ANYTIME | TODAY | NEXT_7_DAYS`), and optionally `ids`, `excludeIds`, `latitude`, `longitude`, `personalized` (default true; false returns `source: DATE`, for the control arm). With it only `limit` (at most 50), `offset` and `timezone` are accepted; any other argument is `BAD_USER_INPUT`. `ids` is at most 50 and `excludeIds` at most 1,000, all UUIDs.
+    2.  The first call sends no `ids`: the server returns the first page and `EventConnection.discovery` (`ids`, `generatedAt`, `stale`, `source`: `OWN | MERGED | ANONYMOUS | DATE`). Later pages send the next slice of `ids` with `offset` 0; the client advances by the ids sent, not by the events returned, so a short page is normal. A call with `ids` is never reordered.
+    3.  Past the last id the client asks in date order with `excludeIds`, and `offset` counts within that continuation; the server also excludes the merge winners of those ids. `hasMore` refers to the continuation only. The first call also returns `totalCount`: all visible events of the list's time window, shown in the title row as today.
+    4.  A visit is one page load. `ids` are pinned in one client store, under its own query key, keyed by user id (or anonymous), list and viewer day, never put in a URL, analytics property or log. Cards already shown never move. When a rebuild returns, later pages come from the new ids, leaving out those already shown; the whole list takes the new order only on pull-to-refresh or its button, a full page load, or a user change; no refetch on focus, reconnect or mount. Off, reset, sign-in and sign-out clear the store.
+    5.  Next and Previous read the same store; the link carries only `fromList=discovery`. A detail page opened directly has no Discovery list context.
+    6.  The only reorder at read time is `orderByProximity` for `ANONYMOUS` with a location (within each week, events within 30 km first), applied before the first response. A signed-in bucket takes a browser location only when it is built. A location is not stored.
+    7.  The field stays public (AD-7); the user id comes only from the context. Personalization off returns `source: DATE` and no ids.
+    8.  "Not interested" also removes the card from the pinned list at once; Undo puts it back in place.
+
+### AD-66: Rebuild Is Asked for by the Client; a Read Never Leaves Work Running [PLANNED: Personalized Discovery, PRD 3.21 and 3.22; NOT YET BUILT]
+
+*   **Binds:** `Mutation.refreshDiscoveryBucket(timezone, seenEventIds, latitude, longitude)`, the read path, pull-to-refresh.
+*   **Prevents:** work started after a Lambda response; a slow first screen; unbounded rebuilds; a bucket that stays stale for ever.
+*   **Rule:**
+    1.  `isStale` is true when: older than 6 hours; `for_day` differs from the viewer's day (resolved from the request timezone by the same function on read and mutation; the zone name itself is not compared); an active event was created after `generated_at`; `user_discovery_state.inputs_changed_at` (set by the location, settings, reset and clear-history writers) is after `generated_at`; `algo_version` differs; or `built_by` is `DAILY`.
+    2.  A read builds inline only when a signed-in user has no row, or for Today and Next 7 days after a day change when rule 3 does not apply. A failed build serves the old row, else date order, never an error.
+    3.  A user row older than the anonymous row's `daily_run_at` is returned merged with it (`source: MERGED`), without building.
+    4.  An anonymous row built for an earlier day (Asia/Jakarta) or another `algo_version` is rebuilt by the read that claims it (conditional update); other readers serve the old row. This never sets `daily_run_at`.
+    5.  On `stale` the client calls the mutation once per visit (AD-65), plus on pull-to-refresh. The mutation requires auth, rechecks staleness, takes at most 500 `seenEventIds`, used and never stored, and returns the new ids.
+    6.  **Rebuild budget:** at most one on-demand build per user per 30 minutes and 6 per day, claimed atomically; it covers the inline build, the mutation and next batches (not the daily run), so it also stops two builds at once. When refused, the old row is served, else date order. A day change, a reset and a change of locations or settings are exempt from the 30 minutes, not from the daily cap.
+    7.  The seen list is device storage keyed by user id (newest 500), recorded by one hook (60% of a card for 1 s) and cleared by reset. A build without it (inline or daily) is allowed.
+    8.  **Next batch:** when about 20 bucket cards remain, the client asks once for the next batch (`Mutation.nextDiscoveryBatch(list, timezone, excludeIds, seenEventIds, latitude, longitude)`, at most 1,000 `excludeIds`, auth required): up to 200 further ids ranked by `buildBucket`, excluding the pinned ones, returned and not stored; the client appends them to the pinned list. At most 2 batches per visit. It is under both limits of rule 6, the 30 minutes included; when refused or empty, the list continues in date order (AD-65 rule 3). It does not make the stored bucket stale.
+
+### AD-67: The Daily Run Is an Idempotent Cron Tick on the Notifier Lambda [PLANNED: Personalized Discovery, PRD 3.21 and 3.22; NOT YET BUILT]
+
+*   **Binds:** two prod-only EventBridge cron rules (`jobType: 'discovery-rebuild'`); the scraper's schedule; `apps/backend/src/lambdas/notifier.ts`; `user_discovery_state` (`user_id` primary key, FK cascade, `open_days` of at most 7, `last_opened_at`, `reset_at`, `inputs_changed_at`, rebuild counters).
+*   **Prevents:** a new queue or Lambda; a run before the day's scrape; a visit that cancels the run; one bad user blocking the rest; a silent failure.
+*   **Rule:**
+    1.  The story changes the scraper's `rate(1 day)` to a fixed cron at 03:15 UTC. The discovery rules fire every 5 minutes from 04:30 to 05:55 UTC, without automatic retry.
+    2.  A tick does nothing until 05:30 while today's `scraper_batch_runs` row is not complete, a `scraper_actor_runs` run started since then is pending, posts claimed for extraction in the last 24 hours are unextracted, or the ingestion queue is not empty.
+    3.  "Due" means `daily_run_at` is before 04:30 UTC today; only the run writes it. A build by a read or the mutation never satisfies the run. A tick builds the anonymous row first if due (inserting it when missing; this runs even with the server switch off), then, with the switch on, due users, using the stored timezone else Asia/Jakarta: the 500 (configurable) most recently seen among those not soft-deleted, with personalization on and at least 3 open days in the last 7. No cursor.
+    4.  Candidates are loaded once per tick. Each user is built in its own try/catch; a failed user is retried at most once that day. A tick starts no new build with under 30 s left.
+    5.  The Notifier Lambda gets 1024 MB (to be tuned from measurements). The branch returns before the daily notifier sweeps, logs counts and duration per build, and the last tick reports how many are left, with one alarm.
+    6.  View history older than 90 days is deleted by the existing daily notifier sweep, whatever the server switch says; readers filter by age too.
+    7.  `open_days` and `last_opened_at` are written at most once per user per day, only by a first Discovery call (no `ids`); a failure never fails the list. `reset_at` and `inputs_changed_at` are written by their own writers at any time; a missing `user_discovery_state` row is inserted before it is locked. A returning user's merged list holds at most 200 ids.
+
+### AD-68: View History, "Not Interested" and Personalization Settings Are Owner-Only Records [PLANNED: Personalized Discovery, PRD 3.21 and 3.22; NOT YET BUILT]
+
+*   **Binds:** `event_views` (`user_id`, `event_id`, `last_viewed_at`, `read_level` 0 to 2), `event_not_interested` (`user_id`, `event_id`, `created_at`), both one row per pair with both FKs `ON DELETE CASCADE`; `user_settings.personalization_enabled` and `keep_view_history` (default true, also with no settings row); one writer module.
+*   **Prevents:** two writers for one choice; cleared data coming back; data readable by another user or sent to analytics.
+*   **Rule:**
+    1.  Every table of AD-64 to AD-68 enables row level security in its migration. Every mutation here uses `requireAuth` and the context user id (AD-7).
+    2.  Writers: `recordEventView(eventId, level)`, `setNotInterested(eventId, value)` (false is Undo), `clearViewHistory`, `resetPersonalization` (sets `reset_at`, deletes the bucket and Not-interested rows; history stays) and the settings mutation (turning personalization off deletes the bucket in the same transaction).
+    3.  Only level 0 inserts and sets `last_viewed_at`; levels 1 and 2 update `read_level` upwards and write nothing if the row is gone. The client sends level 0 on open and at most one more call: at 10 seconds, or on leaving if 5 seconds were reached. With history off nothing is written.
+    4.  History is read through `Query.events` with an explicit `history: true` argument (not a DSL field): requires auth, keeps ended events, excludes deleted and hidden ones, orders by `last_viewed_at DESC, event_id`, shows a merged pair once at the later view, and only rows of the last 90 days. The cursor is a `historyCursor` argument and each item returns `lastViewedAt`. It pages by a cursor on that order; the client freezes the order for the visit (`fromList=history`) and puts no id in a URL.
+    5.  Merge does not move rows of these two tables; reads resolve `merged_into_event_id`.
+    6.  Both tables are deleted, not soft-deleted (log-like, outside AD-8). Account soft delete keeps them unused; hard delete removes them.
+    7.  Category lowering is computed at build time; nothing is stored for it.
+    8.  The History page carries `ph-no-capture`.
+    9.  History does not depend on the server switch (owner, 2026-12-24): it ships with its privacy text, its keep switch and the retention delete.
+
+### AD-69: Personalized Discovery Ships Behind a Server Switch and a Comparison Flag [PLANNED: Personalized Discovery, PRD 3.21 and 3.22; NOT YET BUILT]
+
+*   **Binds:** `DISCOVERY_PERSONALIZATION_ENABLED` on the API and Notifier Lambdas; one PostHog flag; one impression event (AD-5).
+*   **Prevents:** profiles built before the legal review; a comparison with no control arm; story-by-story gating.
+*   **Rule:**
+    1.  The server switch is off by default. The API tells the web through a read-only `mySettings.personalizationAvailable`. Off means no personal build, no daily run for users and `source: DATE` for signed-in users; the Settings controls and "Not interested" are hidden. The anonymous bucket and view history are not under it. It is turned on only after the PRD's counsel review.
+    2.  The control arm is a PostHog flag read by the web, which then sends `personalized: false`, so "Not interested" still applies. If the flag has not loaded in 1 second, the page uses date order.
+    3.  An impression is 60% of a card for 1 second and carries `position` and `source` (`OWN | MERGED | ANONYMOUS | DATE`). Favorite and calendar events from Discovery carry the same two, and turning personalization off is an event. All ship in the same release as the personalized list. No id list is sent.
+    4.  Speed budgets (PRD: 500 ms read, 2 s build, 95%) are server durations, checked from the request log lines as a story acceptance item.
+    5.  The API is deployed before the web. Ratchet tests pin that `discovery` reads run the AD-64 pipeline and that every new table has row level security. Throttling of the public read beyond the input limits is deferred until traffic shows a need.
 
 ## Related Documents
 

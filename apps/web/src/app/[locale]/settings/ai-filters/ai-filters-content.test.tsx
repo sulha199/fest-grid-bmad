@@ -83,6 +83,7 @@ const mockFilters = [
 ];
 
 let deleteCalls: { id: string; action: string }[] = [];
+const aiCalls: string[] = [];
 
 const server = setupServer(
   graphql.query('getMyAIEventFilters', () => {
@@ -91,6 +92,15 @@ const server = setupServer(
         myAIEventFilters: mockFilters,
       },
     });
+  }),
+  // Story 11.28: nothing on this page may call the AI. These handlers only record a call (and answer with an error).
+  graphql.mutation('resolvePromptToEventFilter', () => {
+    aiCalls.push('resolvePromptToEventFilter');
+    return HttpResponse.json({ errors: [{ message: 'must not be called' }] });
+  }),
+  graphql.mutation('saveAIEventFilter', () => {
+    aiCalls.push('saveAIEventFilter');
+    return HttpResponse.json({ errors: [{ message: 'must not be called' }] });
   }),
   graphql.mutation('deleteAIEventFilter', ({ variables }) => {
     deleteCalls.push({ id: variables.id, action: variables.action });
@@ -108,6 +118,8 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   deleteCalls = [];
+  aiCalls.length = 0;
+  mockAuthLoading = false;
 });
 afterAll(() => server.close());
 
@@ -258,5 +270,67 @@ describe('AiFiltersContent', () => {
     await waitFor(() => {
       expect(deleteCalls).toContainEqual({ id: 'filter-1', action: 'RESTORE' });
     });
+  });
+});
+
+// Story 11.28 (AC 16, 18): the entry is closed. The page shows the coming-soon note, keeps the list, offers no way to create a filter.
+describe('AiFiltersContent - coming soon (Story 11.28)', () => {
+  const NOTE = 'AI filters are coming soon.';
+
+  it('shows the note under the header, above a saved list that stays usable, and calls no AI mutation', async () => {
+    mockSession = { user: { id: 'user-1' } };
+    renderWithProviders(<AiFiltersContent />);
+    await waitFor(() => expect(screen.getByText(/free rock concerts/i)).toBeInTheDocument());
+
+    const note = screen.getByTestId('ai-filters-coming-soon');
+    expect(note).toHaveTextContent(NOTE);
+    const heading = screen.getByRole('heading', { name: enMessages.MyAIFiltersPage.title });
+    expect(heading.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const firstRow = screen.getByText(/free rock concerts/i);
+    expect(note.compareDocumentPosition(firstRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Not a button or a dialog: a static note with no close button.
+    expect(note.querySelector('button')).toBeNull();
+    expect(screen.queryByRole('button', { name: enMessages.MyAIFiltersPage.ctaLabel })).not.toBeInTheDocument();
+
+    // A saved filter can still be applied, with no AI call.
+    fireEvent.click(screen.getByText(/free rock concerts/i).closest('.cursor-pointer')!);
+    expect(mockRouterPush).toHaveBeenCalledTimes(1);
+    expect(aiCalls).toEqual([]);
+  });
+
+  it('shows the note with the empty state and does not render the "Try AI Filtering" button', async () => {
+    mockSession = { user: { id: 'user-1' } };
+    server.use(graphql.query('getMyAIEventFilters', () => HttpResponse.json({ data: { myAIEventFilters: [] } })));
+    renderWithProviders(<AiFiltersContent />);
+    await waitFor(() => expect(screen.getByText(enMessages.MyAIFiltersPage.emptyState)).toBeInTheDocument());
+
+    expect(screen.getByTestId('ai-filters-coming-soon')).toHaveTextContent(NOTE);
+    expect(screen.queryByRole('button', { name: enMessages.MyAIFiltersPage.ctaLabel })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(mockRouterPush).not.toHaveBeenCalled();
+    expect(aiCalls).toEqual([]);
+  });
+
+  it('shows the note in the error state', async () => {
+    mockSession = { user: { id: 'user-1' } };
+    server.use(graphql.query('getMyAIEventFilters', () => HttpResponse.json({ errors: [{ message: 'boom' }] })));
+    renderWithProviders(<AiFiltersContent />);
+    await waitFor(() => expect(screen.getByText(enMessages.MyAIFiltersPage.errorState)).toBeInTheDocument());
+    expect(screen.getByTestId('ai-filters-coming-soon')).toHaveTextContent(NOTE);
+    expect(aiCalls).toEqual([]);
+  });
+
+  it('shows no note while loading, and nothing for a signed-out visitor', async () => {
+    mockSession = { user: { id: 'user-1' } };
+    mockAuthLoading = true;
+    const { unmount } = renderWithProviders(<AiFiltersContent />);
+    expect(screen.queryByTestId('ai-filters-coming-soon')).not.toBeInTheDocument();
+    unmount();
+
+    mockAuthLoading = false;
+    mockSession = null;
+    renderWithProviders(<AiFiltersContent />);
+    expect(screen.queryByTestId('ai-filters-coming-soon')).not.toBeInTheDocument();
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
   });
 });
