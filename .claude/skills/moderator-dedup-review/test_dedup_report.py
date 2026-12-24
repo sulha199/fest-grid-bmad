@@ -49,7 +49,8 @@ def pair(suggestion_id=A, tier='mid', candidate=None, new=None, undone=0):
         'suggestionId': suggestion_id, 'status': 'pending', 'storedScore': 0.5,
         'signals': {'tier': tier, 'scoredTier': tier, 'score': 0.5, 'promotedByRule': False, 'promotionRule': None,
                     'stubRepeat': False, 'venueMatch': True, 'nameSimilarity': 0.6, 'minDayDiff': 0,
-                    'organizerMatch': True, 'sharedLink': False},
+                    'organizerMatch': True, 'sharedLink': False,
+                    'coreNameSimilarity': 0.4, 'coreLift': False},
         'sameAccount': True, 'undoneMergeCount': undone,
         'candidate': candidate or event(), 'newEvent': new or event('Example Run 10 K'), 'evidenceHash': HASH,
     }
@@ -1739,6 +1740,21 @@ class ExportContractTests(Base):
             self.assertEqual(code, dr.EXIT_BAD_REPORT, key)
             self.assertIn("'%s'" % key, err)
             self.assertIn('predates this reader', err)
+
+    def test_a_pair_without_the_core_name_signals_is_refused(self):
+        for key in ('coreNameSimilarity', 'coreLift'):
+            bad = pair(A)
+            del bad['signals'][key]
+            code, _, err = self.load(export_payload([bad]))
+            self.assertEqual(code, dr.EXIT_BAD_REPORT, key)
+            self.assertIn(key, err)
+        wrong = pair(A)
+        wrong['signals']['coreLift'] = 'yes'
+        self.assertEqual(self.load(export_payload([wrong]))[0], dr.EXIT_BAD_REPORT)
+
+    def test_core_name_only_is_a_floor_reason(self):
+        self.assertIn('core-name-only', dr.FLOOR_REASONS)
+        self.assertIn('core-name-only', dr.ALL_REASONS)
 
     def test_the_sum_of_pending_and_resolved_must_be_the_number_of_ids_sent(self):
         payload = export_payload(skip_resolved=[skip_row(B)])

@@ -5,7 +5,7 @@ import type { EventInsertValues, ScheduleInsertValues } from '@festgrid/domain/e
 import {
   DATE_WINDOW_DAYS,
   SHARED_LINK_DATE_WINDOW_DAYS,
-  decideMatchTier,
+  decideMatchTierWithCoreName,
   RACE_PACK_DATE_WINDOW_DAYS,
   hasSharedEventLink,
   isRacePackEvent,
@@ -13,11 +13,16 @@ import {
   minScheduleDayDifference,
   normalizeEventLinkUrl,
   selectRacePackNameInput,
+  type CoreNameGate,
+  type CoreNameMatchDecision,
+  type CoreNameMatchInput,
   type MatchTier,
   type PromotionRule,
 } from '@festgrid/domain/events';
 import type { DbExecutor } from './set-event-primary-post.js';
 import { buildEventAccountMatchCondition } from './event-account-match.js';
+import { buildCoreNameCondition, coreNameSimilarityExpression } from './core-name-condition.js';
+import { isDedupCoreNameClueOn } from '../../env.js';
 
 type EventRow = typeof events.$inferSelect;
 type ScheduleRow = typeof schedules.$inferSelect;
@@ -88,6 +93,31 @@ export interface MatchResult {
 }
 
 /**
+ * Story 11.30: what the core-name clue found, for the `event_dedup_decision` line. Numbers, ids and codes only (AD-60 Rule 5).
+ * With the switch off the clue is the shadow decision (computed, logged, not used); with it on, it describes the decision used.
+ */
+export interface CoreNameClueData {
+  coreNameClue: 'off' | 'on';
+  /** The final tier of the with-clue decision; `none` when it found no candidate. */
+  shadowTier: MatchTier | 'none';
+  /** The with-clue candidate, only when it is not the candidate used; otherwise `null`. */
+  shadowCandidateEventId: string | null;
+  /** pg_trgm similarity of the core inputs of the with-clue candidate; `null` when none or not measured. */
+  coreNameSimilarity: number | null;
+  /** True when the with-clue candidate was admitted by the core leg alone (its raw similarity is not above the floor). */
+  coreAdmitted: boolean;
+  /** True when the with-clue decision is above today's (a higher tier, or a different candidate that is not `low`). */
+  coreLift: boolean;
+  /** The first failing gate of the pair that decided, `shadow-error` when the shadow failed, `null` otherwise. */
+  coreGate: CoreNameGate | 'shadow-error' | null;
+}
+
+export interface MatchWithClue {
+  match: MatchResult | null;
+  clue: CoreNameClueData;
+}
+
+/**
  * AC1's candidate query + scoring pass. Called by `processIngestionJob` (Task 4) between
  * `buildEventInsertValues()` and the insert, on a genuine idempotency-lookup miss. Returns the
  * single best-scoring candidate (by composite score, ties broken by the SQL query's own
@@ -104,6 +134,24 @@ export async function findMatchingEvent(
   sourcePost: MatchSourcePost,
   organizerHandle: string | undefined
 ): Promise<MatchResult | null> {
+  return (await findMatchingEventWithClue(tx, newEvent, newSchedules, sourcePost, organizerHandle)).match;
+}
+
+/**
+ * `findMatchingEvent` plus the core-name clue data for the decision log (Story 11.30). With the switch (`DEDUP_CORE_NAME_CLUE`) off
+ * the match is today's, from today's unchanged candidate query, and the with-clue decision is computed beside it in a savepoint and
+ * only logged. With it on, the candidate query has the raw leg and the core leg and the with-clue decision is the one used.
+ * `options.coreNameClueOn` overrides the environment (tests, the evaluation mode).
+ */
+export async function findMatchingEventWithClue(
+  tx: DbExecutor,
+  newEvent: EventInsertValues,
+  newSchedules: ScheduleInsertValues[],
+  sourcePost: MatchSourcePost,
+  organizerHandle: string | undefined,
+  options: { coreNameClueOn?: boolean } = {}
+): Promise<MatchWithClue> {
+  const clueOn = options.coreNameClueOn ?? isDedupCoreNameClueOn();
   const usableNewDates = newSchedules
     .map((s) => s.eventStartDate)
     .filter((d): d is string => Boolean(d));
@@ -112,17 +160,37 @@ export async function findMatchingEvent(
     // AC1's candidate query is schedule-date-driven; with no usable date on the new item there
     // is no date window to search within, so there can be no candidate (matches today's
     // behavior of always falling through to a plain insert when nothing anchors a comparison).
-    return null;
+    return { match: null, clue: neutralClue(null, clueOn) };
   }
 
   const organizerHandleAccountId = await resolveOrganizerHandleAccountId(tx, organizerHandle);
   const racePackNew = isRacePackEvent(newEvent.activityType);
+  const context: EvaluationContext = { tx, newEvent, newSchedules, sourcePost, organizerHandleAccountId };
 
   // Story 11.10 (AC 1, 6): a race-pack pickup is searched against main events first, with its own name input and window. Only a
   // usable (mid or high) result ends the search here; none, or only `low`, falls through to today's search unchanged.
+  // The clue does not apply to this search (it already reads the core name): today's decision in both modes.
   if (racePackNew) {
     const racePackMatch = await findRacePackMatch(tx, newEvent, newSchedules, usableNewDates, sourcePost, organizerHandleAccountId);
-    if (racePackMatch && racePackMatch.tier !== 'low') return racePackMatch;
+    if (racePackMatch && racePackMatch.tier !== 'low') return { match: racePackMatch, clue: neutralClue(racePackMatch, clueOn) };
+  }
+
+  // A standard-path `high` against a main event of a pickup still takes the additive, keep-primary write (AC 7).
+  const scoring = { windowDays: DATE_WINDOW_DAYS, markRacePackLink: racePackNew };
+
+  if (clueOn) {
+    const rows = await selectCoreNameRows(tx, newEvent, usableNewDates, sourcePost, true);
+    const evaluated = await evaluateCandidates(context, rows);
+    const used = pickBest(evaluated, 'withClue');
+    // "Today's" candidate, read from the rows the raw leg admitted (an approximation: the log is diagnostic, the used decision is exact).
+    const todayBest = pickBest(
+      evaluated.filter((e) => e.rawSim > NAME_SIMILARITY_FLOOR),
+      'today'
+    );
+    return {
+      match: used ? toMatchResult(used, 'withClue', scoring) : null,
+      clue: describeClue(evaluated, todayBest ? toMatchResult(todayBest, 'today', scoring) : null, 'on'),
+    };
   }
 
   // Candidate SELECT: events joined to schedules, soft-delete/merge-excluded, within the date
@@ -151,11 +219,14 @@ export async function findMatchingEvent(
     .orderBy(desc(sql`similarity(${events.eventName}, ${newEvent.eventName})`), asc(events.createdAt), asc(events.id))
     .limit(CANDIDATE_LIMIT);
 
-  return scoreCandidates(tx, newEvent, newSchedules, sourcePost, organizerHandleAccountId, candidateRows, {
-    windowDays: DATE_WINDOW_DAYS,
-    // A standard-path `high` against a main event of a pickup still takes the additive, keep-primary write (AC 7).
-    markRacePackLink: racePackNew,
-  });
+  const todayEvaluated = await evaluateCandidates(
+    context,
+    candidateRows.map((row) => ({ eventId: row.eventId, rawSim: row.nameSim, coreSim: null }))
+  );
+  const todayBest = pickBest(todayEvaluated, 'today');
+  const match = todayBest ? toMatchResult(todayBest, 'today', scoring) : null;
+  const clue = await runCoreNameShadow(context, usableNewDates, todayEvaluated, match);
+  return { match, clue };
 }
 
 /**
@@ -185,7 +256,7 @@ export async function findRacePackMatch(
         activeOnly(events),
         isNull(events.mergedIntoEventId),
         sql`(${events.activityType} IS NULL OR ${events.activityType} = 'NONE')`,
-        buildRacePackNameCondition(nameInput),
+        buildCoreNameCondition(nameInput),
         // The similarity filter may wrap the columns (it is not the index leg); the `%` leg above may not.
         sql`similarity(${candidateName}, ${nameInput}) > ${NAME_SIMILARITY_FLOOR}`,
         buildDateAndLinkAdmission(newEvent, usableNewDates, RACE_PACK_DATE_WINDOW_DAYS),
@@ -195,19 +266,13 @@ export async function findRacePackMatch(
     .orderBy(desc(sql`similarity(${candidateName}, ${nameInput})`), asc(events.createdAt), asc(events.id))
     .limit(CANDIDATE_LIMIT);
 
-  return scoreCandidates(tx, newEvent, newSchedules, sourcePost, organizerHandleAccountId, candidateRows, {
-    windowDays: RACE_PACK_DATE_WINDOW_DAYS,
-    markRacePackLink: true,
-  });
-}
-
-/**
- * Story 11.10 (AC 3): the name leg of the race-pack candidate query, built in one place so the index-shape test reads the SQL the
- * query runs. Bare indexed columns on the left of `%` (the GIN trigram indexes `idx_events_core_event_name_trgm` and
- * `idx_events_event_name_trgm` serve the column, never a function over it); a stored event without a core name (NULL or empty) is matched on its raw name.
- */
-export function buildRacePackNameCondition(nameInput: string): SQL {
-  return sql`(${events.coreEventName} % ${nameInput} OR ((${events.coreEventName} IS NULL OR ${events.coreEventName} = '') AND ${events.eventName} % ${nameInput}))`;
+  const evaluated = await evaluateCandidates(
+    { tx, newEvent, newSchedules, sourcePost, organizerHandleAccountId },
+    candidateRows.map((row) => ({ eventId: row.eventId, rawSim: row.nameSim, coreSim: null })),
+    RACE_PACK_DATE_WINDOW_DAYS
+  );
+  const best = pickBest(evaluated, 'today');
+  return best ? toMatchResult(best, 'today', { windowDays: RACE_PACK_DATE_WINDOW_DAYS, markRacePackLink: true }) : null;
 }
 
 /** The organizer-handle leg (AC1, Design Decision 4): `(platform, username)` against `social_media_account_profiles`, case-insensitive, `@` stripped. */
@@ -284,97 +349,285 @@ function buildSameSourcePostGuard(postId: string): SQL {
         )`;
 }
 
+interface EvaluationContext {
+  tx: DbExecutor;
+  newEvent: EventInsertValues;
+  newSchedules: ScheduleInsertValues[];
+  sourcePost: MatchSourcePost;
+  organizerHandleAccountId: string | null;
+}
+
+/** One candidate event as the searches see it: the similarity of its raw name and, when measured, of its core input. */
+interface CandidateRow {
+  eventId: string;
+  rawSim: number;
+  coreSim: number | null;
+}
+
+/** One candidate with both decisions the helper returns; the caller picks which one it acts on. */
+interface EvaluatedCandidate {
+  event: EventRow;
+  rawSim: number;
+  coreSim: number | null;
+  input: CoreNameMatchInput;
+  decision: CoreNameMatchDecision;
+}
+
+type DecisionKind = 'today' | 'withClue';
+
 /**
- * The scoring loop both searches share: loads each candidate, resolves the signals and asks `decideMatchTier` (never a second tier
- * derivation), then picks the best by tier rank, then score. `windowDays` is the window the search admitted with; `markRacePackLink`
- * marks `racePackLink` when the candidate is a main event (the new event is a pickup).
+ * A candidate the raw name leg did not admit (its raw similarity is not above the floor) exists only because of the core leg. Today's
+ * decision never saw it, so the clue may only make it a `mid` suggestion (D1: never `high`), and only when every gate holds.
  */
-async function scoreCandidates(
-  tx: DbExecutor,
-  newEvent: EventInsertValues,
-  newSchedules: ScheduleInsertValues[],
-  sourcePost: MatchSourcePost,
-  organizerHandleAccountId: string | null,
-  candidateRows: Array<{ eventId: string; nameSim: number }>,
-  options: { windowDays: number; markRacePackLink: boolean }
-): Promise<MatchResult | null> {
-  if (candidateRows.length === 0) {
-    return null;
-  }
+function admittedByCoreLegOnly(candidate: EvaluatedCandidate): boolean {
+  return candidate.coreSim !== null && candidate.rawSim <= NAME_SIMILARITY_FLOOR;
+}
 
-  // Dedup by event id (a candidate may have matched on multiple schedules), keeping the
-  // highest name_sim seen and the original (name_sim DESC) ordering for tie-breaking.
-  const nameSimByEventId = new Map<string, number>();
-  const orderedEventIds: string[] = [];
+/** A with-clue candidate may be used unless it is a core-leg-only admission that failed a gate (nothing lifts it into the list). */
+function usableWithClue(candidate: EvaluatedCandidate): boolean {
+  return !admittedByCoreLegOnly(candidate) || candidate.decision.coreGate === null;
+}
+
+function tierOf(candidate: EvaluatedCandidate, kind: DecisionKind): MatchTier {
+  if (kind === 'today') return candidate.decision.today.tier;
+  const tier = candidate.decision.withClue.tier;
+  return admittedByCoreLegOnly(candidate) && TIER_RANK[tier] > TIER_RANK.mid ? 'mid' : tier;
+}
+
+function scoreOf(candidate: EvaluatedCandidate, kind: DecisionKind): number {
+  return kind === 'today' ? candidate.decision.today.score : candidate.decision.withClue.score;
+}
+
+/** The same decision with another core similarity (the helper is pure; the signals stay). */
+function redecide(candidate: EvaluatedCandidate, coreSim: number): EvaluatedCandidate {
+  const input = { ...candidate.input, coreNameSimilarity: coreSim };
+  return { ...candidate, coreSim, input, decision: decideMatchTierWithCoreName(input) };
+}
+
+/**
+ * Best candidate by tier rank, then score; the first in the query's order wins a tie. Rank by the final tier first, so a
+ * date-distant shared-link candidate whose raw score is higher can never displace an in-window `high` candidate.
+ */
+function pickBest(candidates: EvaluatedCandidate[], kind: DecisionKind): EvaluatedCandidate | null {
+  let best: EvaluatedCandidate | null = null;
+  for (const candidate of candidates) {
+    if (kind === 'withClue' && !usableWithClue(candidate)) continue;
+    if (!best || TIER_RANK[tierOf(candidate, kind)] > TIER_RANK[tierOf(best, kind)] || (tierOf(candidate, kind) === tierOf(best, kind) && scoreOf(candidate, kind) > scoreOf(best, kind))) {
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+function toMatchResult(candidate: EvaluatedCandidate, kind: DecisionKind, options: { windowDays: number; markRacePackLink: boolean }): MatchResult {
+  const today = candidate.decision.today;
+  return {
+    candidate: candidate.event,
+    score: scoreOf(candidate, kind),
+    tier: tierOf(candidate, kind),
+    signals: {
+      scoredTier: today.scoredTier,
+      promotedByRule: today.promotedByRule,
+      promotionRule: today.promotionRule,
+      stubRepeat: today.stubRepeat,
+      nameSimilarity: candidate.rawSim,
+      minDayDiff: candidate.input.minDayDiff,
+      organizerMatch: candidate.input.organizerMatch,
+      sharedLink: candidate.input.sharedLink,
+      venueMatch: today.venueMatch,
+      venueConflict: today.venueConflict,
+      racePackLink: options.markRacePackLink && isRacePackMainCandidate(candidate.event.activityType),
+      windowDays: options.windowDays,
+    },
+  };
+}
+
+/**
+ * The scoring loop every search shares: loads each candidate, resolves the signals and asks the one helper
+ * (`decideMatchTierWithCoreName`, which calls `decideMatchTier`; never a second tier derivation). A row without a core similarity
+ * is not evaluated for the clue, so its `withClue` equals `today`. Rows are deduplicated by event id (a candidate may have matched
+ * on several schedules), keeping the highest similarities and the query's order.
+ */
+async function evaluateCandidates(
+  context: EvaluationContext,
+  candidateRows: CandidateRow[],
+  windowDays: number = DATE_WINDOW_DAYS
+): Promise<EvaluatedCandidate[]> {
+  const { tx, newEvent, newSchedules, sourcePost, organizerHandleAccountId } = context;
+  const merged = new Map<string, CandidateRow>();
   for (const row of candidateRows) {
-    if (!nameSimByEventId.has(row.eventId)) {
-      orderedEventIds.push(row.eventId);
+    const existing = merged.get(row.eventId);
+    if (!existing) {
+      merged.set(row.eventId, { ...row });
+      continue;
     }
-    const existing = nameSimByEventId.get(row.eventId);
-    if (existing === undefined || row.nameSim > existing) {
-      nameSimByEventId.set(row.eventId, row.nameSim);
-    }
+    if (row.rawSim > existing.rawSim) existing.rawSim = row.rawSim;
+    if (row.coreSim !== null && (existing.coreSim === null || row.coreSim > existing.coreSim)) existing.coreSim = row.coreSim;
   }
 
-  let best: MatchResult | null = null;
-
-  for (const candidateEventId of orderedEventIds) {
-    const [candidateEvent] = await tx.select().from(events).where(eq(events.id, candidateEventId)).limit(1);
+  const evaluated: EvaluatedCandidate[] = [];
+  for (const row of merged.values()) {
+    const [candidateEvent] = await tx.select().from(events).where(eq(events.id, row.eventId)).limit(1);
     if (!candidateEvent) continue; // defensive -- deleted between the two queries
 
     const candidateSchedules: ScheduleRow[] = await tx
       .select()
       .from(schedules)
-      .where(eq(schedules.eventId, candidateEventId))
+      .where(eq(schedules.eventId, row.eventId))
       .orderBy(asc(schedules.eventStartDate));
 
-    const organizerMatch = await resolveOrganizerMatch(tx, candidateEventId, sourcePost.accountId, organizerHandleAccountId);
-    const sharedLink = hasSharedEventLink(newEvent.links, candidateEvent.links);
-    const minDayDiff = minScheduleDayDifference(newSchedules, candidateSchedules);
-    const nameSimilarity = nameSimByEventId.get(candidateEventId) ?? 0;
-
-    // The tier decision (weights, thresholds, mid-to-high promotion, window cap) is one pure
-    // function shared with the backlog drain script, so the two can never disagree.
-    const { score, tier, scoredTier, promotedByRule, promotionRule, stubRepeat, venueMatch, venueConflict } = decideMatchTier({
+    const organizerMatch = await resolveOrganizerMatch(tx, row.eventId, sourcePost.accountId, organizerHandleAccountId);
+    const input: CoreNameMatchInput = {
       organizerMatch,
-      sharedLink,
-      nameSimilarity,
-      minDayDiff,
+      sharedLink: hasSharedEventLink(newEvent.links, candidateEvent.links),
+      nameSimilarity: row.rawSim,
+      minDayDiff: minScheduleDayDifference(newSchedules, candidateSchedules),
       newEventName: newEvent.eventName,
       candidateEventName: candidateEvent.eventName,
       newVenues: newSchedules,
       candidateVenues: candidateSchedules,
-      windowDays: options.windowDays,
+      windowDays,
       newIsStub: sourcePost.isStub ?? false,
       candidateIsStub: candidateEvent.detailLevel === 'stub',
-    });
-
-    // Rank by the final tier first, so a date-distant shared-link candidate whose raw
-    // score is higher can never displace an in-window `high` candidate.
-    if (!best || TIER_RANK[tier] > TIER_RANK[best.tier] || (tier === best.tier && score > best.score)) {
-      best = {
-        candidate: candidateEvent,
-        score,
-        tier,
-        signals: {
-          scoredTier,
-          promotedByRule,
-          promotionRule,
-          stubRepeat,
-          nameSimilarity,
-          minDayDiff,
-          organizerMatch,
-          sharedLink,
-          venueMatch,
-          venueConflict,
-          racePackLink: options.markRacePackLink && isRacePackMainCandidate(candidateEvent.activityType),
-          windowDays: options.windowDays,
-        },
-      };
-    }
+      newCoreName: newEvent.coreEventName,
+      candidateCoreName: candidateEvent.coreEventName,
+      newActivityType: newEvent.activityType,
+      candidateActivityType: candidateEvent.activityType,
+      coreNameSimilarity: row.coreSim,
+    };
+    evaluated.push({ event: candidateEvent, rawSim: row.rawSim, coreSim: row.coreSim, input, decision: decideMatchTierWithCoreName(input) });
   }
+  return evaluated;
+}
 
-  return best;
+/**
+ * Story 11.30 (AC 4): the candidate query with the core leg. Raw leg and core leg are both `%` on bare indexed columns (the
+ * similarity filter may wrap them, the `%` may not); date and link admission, exclusions and the same-source-post guard as today's;
+ * grouped per event so the limit counts events, not event-by-schedule rows. `includeRawLeg` false is the shadow query (core leg only).
+ */
+export async function selectCoreNameRows(
+  tx: DbExecutor,
+  newEvent: EventInsertValues,
+  usableNewDates: string[],
+  sourcePost: MatchSourcePost,
+  includeRawLeg: boolean
+): Promise<CandidateRow[]> {
+  const query = buildCoreNameRowsQuery(tx, newEvent, usableNewDates, sourcePost, includeRawLeg);
+  if (query === null) return [];
+  const rows = await query;
+  return rows.map((row) => ({ eventId: row.eventId, rawSim: Number(row.rawSim), coreSim: Number(row.coreSim) }));
+}
+
+/** The query of `selectCoreNameRows`, not yet run, so a test can read the SQL (`.toSQL()`). `null` when the new event has no name input. */
+export function buildCoreNameRowsQuery(
+  tx: DbExecutor,
+  newEvent: EventInsertValues,
+  usableNewDates: string[],
+  sourcePost: MatchSourcePost,
+  includeRawLeg: boolean
+) {
+  const coreInput = selectRacePackNameInput(newEvent);
+  if (coreInput.length === 0) return null;
+  const rawSimilarity = sql`similarity(${events.eventName}, ${newEvent.eventName})`;
+  const coreSimilarity = coreNameSimilarityExpression(coreInput);
+  const coreLeg = and(buildCoreNameCondition(coreInput), sql`${coreSimilarity} > ${NAME_SIMILARITY_FLOOR}`);
+  const rawLeg = and(sql`${events.eventName} % ${newEvent.eventName}`, sql`${rawSimilarity} > ${NAME_SIMILARITY_FLOOR}`);
+
+  return tx
+    .select({
+      eventId: events.id,
+      rawSim: sql<number>`max(${rawSimilarity})`,
+      coreSim: sql<number>`max(${coreSimilarity})`,
+    })
+    .from(events)
+    .innerJoin(schedules, eq(schedules.eventId, events.id))
+    .where(
+      and(
+        activeOnly(events),
+        isNull(events.mergedIntoEventId),
+        includeRawLeg ? or(rawLeg, coreLeg) : coreLeg,
+        buildDateAndLinkAdmission(newEvent, usableNewDates, DATE_WINDOW_DAYS),
+        buildSameSourcePostGuard(sourcePost.postId)
+      )
+    )
+    .groupBy(events.id, events.createdAt)
+    .orderBy(desc(sql`greatest(max(${rawSimilarity}), max(${coreSimilarity}))`), asc(events.createdAt), asc(events.id))
+    .limit(CANDIDATE_LIMIT);
+}
+
+function neutralClue(match: MatchResult | null, clueOn: boolean): CoreNameClueData {
+  return {
+    coreNameClue: clueOn ? 'on' : 'off',
+    shadowTier: match?.tier ?? 'none',
+    shadowCandidateEventId: null,
+    coreNameSimilarity: null,
+    coreAdmitted: false,
+    coreLift: false,
+    coreGate: null,
+  };
+}
+
+/** `none` ranks below `low`: a candidate where there was none counts as a lift only when it is not `low`. */
+function describeClue(evaluated: EvaluatedCandidate[], todayMatch: MatchResult | null, mode: 'on' | 'off'): CoreNameClueData {
+  const withClue = pickBest(evaluated, 'withClue');
+  if (!withClue) {
+    // No usable candidate: report the gate that refused the closest core-leg-only candidate, so the gate counts stay readable.
+    const refused = evaluated
+      .filter((candidate) => !usableWithClue(candidate))
+      .sort((a, b) => (b.coreSim ?? 0) - (a.coreSim ?? 0))[0];
+    return {
+      ...neutralClue(null, mode === 'on'),
+      coreNameClue: mode,
+      coreNameSimilarity: refused?.coreSim ?? null,
+      coreAdmitted: refused !== undefined,
+      coreGate: refused?.decision.coreGate ?? null,
+    };
+  }
+  const tier = tierOf(withClue, 'withClue');
+  const differs = todayMatch === null || todayMatch.candidate.id !== withClue.event.id;
+  const higher = todayMatch === null ? tier !== 'low' : TIER_RANK[tier] > TIER_RANK[todayMatch.tier];
+  return {
+    coreNameClue: mode,
+    shadowTier: tier,
+    shadowCandidateEventId: mode === 'off' && differs ? withClue.event.id : null,
+    coreNameSimilarity: withClue.coreSim,
+    coreAdmitted: withClue.coreSim !== null && withClue.rawSim <= NAME_SIMILARITY_FLOOR && withClue.coreSim > NAME_SIMILARITY_FLOOR,
+    coreLift: higher || (differs && tier !== 'low'),
+    coreGate: withClue.decision.coreGate,
+  };
+}
+
+/**
+ * Story 11.30 (AC 3): with the switch off, the with-clue decision is computed beside today's and only logged. The core-leg query and
+ * the evaluation run in a nested transaction, which the driver (postgres.js) makes a savepoint: a failed statement rolls back to it and
+ * the error reaches this function alone. (A bare `SAVEPOINT` statement is NOT enough with this driver: it remembers any failed query of
+ * a transaction and rethrows it when the outer scope ends, which would abort the whole ingestion.) Any failure is caught and logged as
+ * `coreGate: 'shadow-error'` and never changes the ingestion. A candidate that today's query found and the core leg did not has a core
+ * similarity at or below the floor, cannot gain from the clue, and keeps its `today` decision.
+ */
+async function runCoreNameShadow(
+  context: EvaluationContext,
+  usableNewDates: string[],
+  todayEvaluated: EvaluatedCandidate[],
+  usedMatch: MatchResult | null
+): Promise<CoreNameClueData> {
+  const { newEvent, sourcePost } = context;
+  try {
+    return await (context.tx as unknown as { transaction: <T>(fn: (inner: DbExecutor) => Promise<T>) => Promise<T> }).transaction(async (inner) => {
+      const coreRows = await selectCoreNameRows(inner, newEvent, usableNewDates, sourcePost, false);
+      const coreById = new Map(coreRows.map((row) => [row.eventId, row]));
+      const union: EvaluatedCandidate[] = todayEvaluated.map((candidate) => {
+        const row = coreById.get(candidate.event.id);
+        return row && row.coreSim !== null ? redecide(candidate, row.coreSim) : candidate;
+      });
+      const known = new Set(todayEvaluated.map((candidate) => candidate.event.id));
+      const coreOnly = coreRows.filter((row) => !known.has(row.eventId));
+      union.push(...(await evaluateCandidates({ ...context, tx: inner }, coreOnly)));
+      return describeClue(union, usedMatch, 'off');
+    });
+  } catch {
+    return { ...neutralClue(null, false), coreGate: 'shadow-error' };
+  }
 }
 
 /**

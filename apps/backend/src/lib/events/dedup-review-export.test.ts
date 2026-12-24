@@ -177,6 +177,16 @@ test('buildDedupReviewExport (AI dedup review, piece B1)', async (t) => {
     assert.strictEqual(first.signals.minDayDiff, 0);
   });
 
+  await t.test('Story 11.30: the evidence carries the core-name similarity (a number) and the lift flag, never a core name', async () => {
+    const report = await buildDedupReviewExport(db, base);
+    for (const pair of report.pairs) {
+      assert.strictEqual(typeof pair.signals.coreNameSimilarity, 'number');
+      assert.ok(Number.isFinite(pair.signals.coreNameSimilarity) && pair.signals.coreNameSimilarity >= 0 && pair.signals.coreNameSimilarity <= 1);
+      assert.strictEqual(typeof pair.signals.coreLift, 'boolean');
+      assert.ok(!JSON.stringify(pair).includes('coreEventName'));
+    }
+  });
+
   await t.test('same account is a boolean over the posts of both events, and a different account is false', async () => {
     const report = await buildDedupReviewExport(db, base);
     const byId = new Map(report.pairs.map((p) => [p.suggestionId, p]));

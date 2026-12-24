@@ -1,6 +1,6 @@
 import type { EventInsertValues, ExtractedEventMessage, ScheduleInsertValues } from '@festgrid/domain/events';
 import { buildEventInsertValues } from '@festgrid/domain/events';
-import { findMatchingEvent, type MatchResult } from '../events/match-event-to-existing.js';
+import { findMatchingEventWithClue, type CoreNameClueData, type MatchResult } from '../events/match-event-to-existing.js';
 import type { DbExecutor } from '../events/set-event-primary-post.js';
 import { warnDroppedScheduleTimes } from '../events/warn-dropped-schedule-times.js';
 import { isOrganizerAuthoredPost } from '../posts/is-organizer-authored-post.js';
@@ -21,6 +21,8 @@ export interface IngestionMatchEvaluation {
   isStub: boolean;
   /** `null` when no source post row exists (nothing to anchor a match on) or no candidate passed. */
   match: MatchResult | null;
+  /** Story 11.30: what the core-name clue found, for the decision log. Absent means "not evaluated" (a hand-built evaluation). */
+  coreNameClue?: CoreNameClueData;
 }
 
 /**
@@ -44,7 +46,7 @@ export async function resolveStubSource(
 /**
  * The single source of truth for "what does ingestion decide about this extracted item": the
  * stub rule (AD-30 Rule 10), the roundup/curator organizer discount (BUG-058, IDEA-068) and the
- * candidate search + scoring (`findMatchingEvent`). `processIngestionJob` acts on the result;
+ * candidate search + scoring (`findMatchingEventWithClue`). `processIngestionJob` acts on the result;
  * the moderator re-extract preview (AD-40) reports it without acting. Performs no writes.
  *
  * Preview-only options (ingestion never sets either):
@@ -86,8 +88,8 @@ export async function evaluateIngestionMatch(
   const organizerHandleForMatching = isRoundupSourced || isCuratorSourced ? undefined : message.organizerHandle;
 
   const canMatch = sourcePost !== null || options.matchWithoutSourcePost === true;
-  const match = canMatch
-    ? await findMatchingEvent(
+  const matchWithClue = canMatch
+    ? await findMatchingEventWithClue(
         tx,
         event,
         scheduleValues,
@@ -105,5 +107,5 @@ export async function evaluateIngestionMatch(
       )
     : null;
 
-  return { event, scheduleValues, isStub, match };
+  return { event, scheduleValues, isStub, match: matchWithClue?.match ?? null, coreNameClue: matchWithClue?.clue };
 }

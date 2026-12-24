@@ -4,7 +4,7 @@
 
 - Epic: 11 (Extraction and honest dates)
 - Story ID: 11.30 (sprint-status key `11-30-score-the-core-event-name-as-a-dedup-name-clue-in-shadow-mode`)
-- Status: ready-for-dev
+- Status: review
 - **Process tier:** Full (ingestion write path). **Where:** cloud (slice C10). **Depends on:** nothing open (Stories 11.4, 11.10 and 11.11 are done). Independent of Stories 11.14, 11.27 and 11.32. Story 11.31 (slice L10) and Story 11.35 (slice C12) build on this one.
 - **Created:** 2026-12-24 (`bmad-create-story`, `claude-sonnet-5-5`). Backlog row: `CC-261223-ed3` (proposal; promoted by this story).
 - **Source documents:** `epics.md` "Story 11.30" (the acceptance criteria are the contract); `sprint-change-proposal-2026-12-23-dedup-core-name-clue.md` Sections 1, 2.2, 4.1 (the rule), 6, 9; spine AD-30 Rule 7 (planned rule B, line 2123), AD-45 Rule 3, AD-60 Rule 5, AD-61; `docs/infrastructure/7-event-dedup.md`.
@@ -44,38 +44,38 @@ Criteria 1 to 11 are the criteria of `epics.md` "Story 11.30", numbered as in th
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: the pure helper in `packages/domain`** (AC: 1, 5, 12)
-  - [ ] 1.1 New `packages/domain/src/events/core-name-match.ts` (+ `core-name-match.test.ts`): `decideMatchTierWithCoreName`, the activity-compatibility function (`areActivityTypesCompatible`), the core-input function (reuse `selectRacePackNameInput`, or rename it and keep the old name as a delegate; behaviour unchanged), the gate codes type (`CoreNameGate`), the with-clue decision exactly as AC 1 and Dev Notes "The helper" say. Export from `index.ts` (keep 11.33's exports).
-  - [ ] 1.2 Unit tests at 100% lines, branches, functions: each gate alone failing and the first-failing order; every activity pair class (null, blank, `NONE`, equal case variants, `REGISTRATION` vs null, two different non-`NONE` types); null and empty cores; core equal to raw; the D1 case and the indirect case; shared link 30 days away; `coreNameSimilarity: null`.
-  - [ ] 1.3 Property test (seeded generator, no new dependency): over several thousand generated inputs `final tier <= max(today.tier, mid)`, final never below `today.tier`, and with every gate failing or `coreNameSimilarity: null` the result equals `today`. Also assert that the final tier equals the literal formula of AC 1 (reference implementation inside the test) so the equivalence stated in Dev Notes is proven, not assumed.
-  - [ ] 1.4 `public-api.test.ts` / coverage badge only if the barrel check or the badge needs it (`pnpm coverage:badge`; commit the badge if coverage moves).
-- [ ] **Task 2: the shared core-name condition and the candidate search** (AC: 2, 3, 4, 13)
-  - [ ] 2.1 Move `buildRacePackNameCondition` to a shared name (proposed `buildCoreNameCondition`, new `apps/backend/src/lib/events/core-name-condition.ts`, with the candidate-core expression and the core similarity expression beside it); `findRacePackMatch` and the existing race-pack test import it from there. The SQL is unchanged byte for byte for the race-pack path.
-  - [ ] 2.2 Refactor `scoreCandidates` so the per-candidate evaluation (load candidate, organizer, links, day diff, helper call) is one function used by both the used path and the shadow path; the used path with the switch off must produce the same `MatchResult` as today (AC 2).
-  - [ ] 2.3 The with-clue query (switch on): raw leg OR core leg, date and link admission, same exclusions and same-source-post guard, grouped per event, ordered by `greatest(rawSim, coreSim)` desc then `created_at`, `id`, limit 20 **events**.
-  - [ ] 2.4 The shadow query (switch off): core leg only, inside a savepoint, errors caught (`coreGate: 'shadow-error'`); today's query is not touched.
-  - [ ] 2.5 `findMatchingEvent` keeps its signature and result (existing tests untouched); a sibling function returns the match **and** the clue data for the log; `evaluateIngestionMatch` returns the clue data on its evaluation object; `writeIngestionDecision` hands it to the log builder.
-- [ ] **Task 3: the switch and the log line** (AC: 6, 9)
-  - [ ] 3.1 `env.ts`: `dedupCoreNameClue: process.env.DEDUP_CORE_NAME_CLUE === 'true'` (interface comment like `tierMergeEnabled`); no other file reads `process.env.DEDUP_CORE_NAME_CLUE` (a source-scan test).
-  - [ ] 3.2 `build-dedup-decision-log.ts`: the seven fields; the log test for AC 6 (a fixture whose names, core name and account id are unmistakable strings, asserted absent from the serialised line).
-  - [ ] 3.3 `festgrid-backend-stack.ts`: `DEDUP_CORE_NAME_CLUE: process.env.DEDUP_CORE_NAME_CLUE || 'false'` on the Ingestor, AI-processor and API Lambdas; `ci.yml` prod deploy step passes `${{ vars.DEDUP_CORE_NAME_CLUE }}`; the infrastructure test (pattern of the `TIER_MERGE_ENABLED` test: exactly three Lambdas carry it, named, default / empty / `true`).
-- [ ] **Task 4: lockstep readers** (AC: 7, 14)
-  - [ ] 4.1 `drain-match-backlog.ts`: split a stored-pair evaluation function out of `evaluateBacklogRow` (needed by Task 5), compute `coreNameSimilarity` with the same `similarity()` call, call the helper; `BacklogEvaluation` gains the clue fields; `decide`-from-switch reads `env.dedupCoreNameClue`.
-  - [ ] 4.2 `dedup-review-export.ts` and `packages/domain/src/events/dedup-review-evidence.ts`: `signals.coreNameSimilarity` and `signals.coreLift` (the evidence hash covers them by construction). Keep the evidence free of the matching-input words that `race-pack-window-isolation.ratchet.test.ts` forbids (`coreEventName`, `core_event_name`, `activityType`, `activity_type`), including in comments.
-  - [ ] 4.3 `packages/domain/src/events/dedup-review-apply.ts`: the floor reason `core-name-only` and its tests; `.claude/skills/moderator-dedup-review/dedup_report.py` (`validate_signals` requires the two new signals, `FLOOR_REASONS`, the printed signals line and the evidence section) and `test_dedup_report.py` fixtures.
-  - [ ] 4.4 A source-scan test (ratchet): no production file under `apps/backend/src` other than the helper's callers named in the test calls `decideMatchTier`, `computeMatchScore` or `classifyMatchTier` directly; a negative control proves the scan can fail.
-- [ ] **Task 5: the evaluation mode** (AC: 8)
-  - [ ] 5.1 New `apps/backend/src/lib/events/core-name-shadow-evaluation.ts` (+ test): enumerates active in-window pairs, evaluates each through the stored-pair function of Task 4.1 with the clue on, returns counts by `coreGate`, counts by tier change and the id-only list.
-  - [ ] 5.2 `apps/backend/src/drain-event-match-backlog.ts`: `--core-name-shadow` (valid only with `--evaluate-only`; `--moderator-id` not required in this mode), runs in `runInReadOnlyTransaction`, calls `assertRoleBypassesRls` first, prints the report; argument tests.
-- [ ] **Task 6: tests on local Postgres** (AC: 2, 3, 4, 5, 10)
-  - [ ] 6.1 `match-event-to-existing.core-name.test.ts` (new): the ratchet of AC 2 over the fixture set, the forced shadow failure of AC 3, the query shape of AC 4, the eight cases of AC 10, the D1 and indirect cases at the database level, the per-event limit (one event with several matching schedules does not crowd out other events).
-  - [ ] 6.2 Existing suites stay green unchanged: `match-event-to-existing.test.ts`, `.race-pack.test.ts` (only the import of the condition builder changes), `drain-match-backlog.test.ts`, `dedup-review-export.test.ts`, `dedup-review-apply.test.ts`, `build-dedup-decision-log.test.ts`, `process-ingestion-job*.test.ts`, `race-pack-window-isolation.ratchet.test.ts`.
-- [ ] **Task 7: documents** (AC: 11, 15)
-  - [ ] 7.1 `docs/infrastructure/7-event-dedup.md` (clue, switch, log fields, Logs Insights query, evaluation mode, the floor reason, the one-time `stale-evidence`); one line in `docs/infrastructure/2-backend.md` where the other switches are listed.
-  - [ ] 7.2 `event-dedup-flow.html` (the candidate step, the tier step, the status section); `project-rules/backend-database.md` dedup note; spine AD-30 marks `[PLANNED: Story 11.30]` to `[BUILT, switch off]` (only these marks).
-- [ ] **Task 8: checks and hand-off** (all)
-  - [ ] 8.1 Run the checks through `run-check.ts` / `run-act-with-checks.ts` for `packages/domain`, `apps/backend`, `apps/infrastructure`, plus `python3 -m unittest` for the skill's test file; rebuild `packages/domain` and `packages/database` dist first; compare failures with `mailbox-runner/test-baseline.json`.
-  - [ ] 8.2 Merge `origin/master` into the branch before the push; open the pull request; leave it for the owner to merge; set the story to `review`; `done` only after a code review with no open item (owner, 2026-12-24).
+- [x] **Task 1: the pure helper in `packages/domain`** (AC: 1, 5, 12)
+  - [x] 1.1 New `packages/domain/src/events/core-name-match.ts` (+ `core-name-match.test.ts`): `decideMatchTierWithCoreName`, the activity-compatibility function (`areActivityTypesCompatible`), the core-input function (reuse `selectRacePackNameInput`, or rename it and keep the old name as a delegate; behaviour unchanged), the gate codes type (`CoreNameGate`), the with-clue decision exactly as AC 1 and Dev Notes "The helper" say. Export from `index.ts` (keep 11.33's exports).
+  - [x] 1.2 Unit tests at 100% lines, branches, functions: each gate alone failing and the first-failing order; every activity pair class (null, blank, `NONE`, equal case variants, `REGISTRATION` vs null, two different non-`NONE` types); null and empty cores; core equal to raw; the D1 case and the indirect case; shared link 30 days away; `coreNameSimilarity: null`.
+  - [x] 1.3 Property test (seeded generator, no new dependency): over several thousand generated inputs `final tier <= max(today.tier, mid)`, final never below `today.tier`, and with every gate failing or `coreNameSimilarity: null` the result equals `today`. Also assert that the final tier equals the literal formula of AC 1 (reference implementation inside the test) so the equivalence stated in Dev Notes is proven, not assumed.
+  - [x] 1.4 `public-api.test.ts` / coverage badge only if the barrel check or the badge needs it (`pnpm coverage:badge`; commit the badge if coverage moves).
+- [x] **Task 2: the shared core-name condition and the candidate search** (AC: 2, 3, 4, 13)
+  - [x] 2.1 Move `buildRacePackNameCondition` to a shared name (proposed `buildCoreNameCondition`, new `apps/backend/src/lib/events/core-name-condition.ts`, with the candidate-core expression and the core similarity expression beside it); `findRacePackMatch` and the existing race-pack test import it from there. The SQL is unchanged byte for byte for the race-pack path.
+  - [x] 2.2 Refactor `scoreCandidates` so the per-candidate evaluation (load candidate, organizer, links, day diff, helper call) is one function used by both the used path and the shadow path; the used path with the switch off must produce the same `MatchResult` as today (AC 2).
+  - [x] 2.3 The with-clue query (switch on): raw leg OR core leg, date and link admission, same exclusions and same-source-post guard, grouped per event, ordered by `greatest(rawSim, coreSim)` desc then `created_at`, `id`, limit 20 **events**.
+  - [x] 2.4 The shadow query (switch off): core leg only, inside a savepoint, errors caught (`coreGate: 'shadow-error'`); today's query is not touched. *(Built as a nested `tx.transaction`, a savepoint in postgres.js; see Dev Agent Record, finding 1.)*
+  - [x] 2.5 `findMatchingEvent` keeps its signature and result (existing tests untouched); a sibling function returns the match **and** the clue data for the log; `evaluateIngestionMatch` returns the clue data on its evaluation object; `writeIngestionDecision` hands it to the log builder.
+- [x] **Task 3: the switch and the log line** (AC: 6, 9)
+  - [x] 3.1 `env.ts`: `dedupCoreNameClue: process.env.DEDUP_CORE_NAME_CLUE === 'true'` (interface comment like `tierMergeEnabled`); no other file reads `process.env.DEDUP_CORE_NAME_CLUE` (a source-scan test).
+  - [x] 3.2 `build-dedup-decision-log.ts`: the seven fields; the log test for AC 6 (a fixture whose names, core name and account id are unmistakable strings, asserted absent from the serialised line).
+  - [x] 3.3 `festgrid-backend-stack.ts`: `DEDUP_CORE_NAME_CLUE: process.env.DEDUP_CORE_NAME_CLUE || 'false'` on the Ingestor, AI-processor and API Lambdas; `ci.yml` prod deploy step passes `${{ vars.DEDUP_CORE_NAME_CLUE }}`; the infrastructure test (pattern of the `TIER_MERGE_ENABLED` test: exactly three Lambdas carry it, named, default / empty / `true`).
+- [x] **Task 4: lockstep readers** (AC: 7, 14)
+  - [x] 4.1 `drain-match-backlog.ts`: split a stored-pair evaluation function out of `evaluateBacklogRow` (needed by Task 5), compute `coreNameSimilarity` with the same `similarity()` call, call the helper; `BacklogEvaluation` gains the clue fields; `decide`-from-switch reads `env.dedupCoreNameClue`.
+  - [x] 4.2 `dedup-review-export.ts` and `packages/domain/src/events/dedup-review-evidence.ts`: `signals.coreNameSimilarity` and `signals.coreLift` (the evidence hash covers them by construction). Keep the evidence free of the matching-input words that `race-pack-window-isolation.ratchet.test.ts` forbids (`coreEventName`, `core_event_name`, `activityType`, `activity_type`), including in comments.
+  - [x] 4.3 `packages/domain/src/events/dedup-review-apply.ts`: the floor reason `core-name-only` and its tests; `.claude/skills/moderator-dedup-review/dedup_report.py` (`validate_signals` requires the two new signals, `FLOOR_REASONS`, the printed signals line and the evidence section) and `test_dedup_report.py` fixtures.
+  - [x] 4.4 A source-scan test (ratchet): no production file under `apps/backend/src` other than the helper's callers named in the test calls `decideMatchTier`, `computeMatchScore` or `classifyMatchTier` directly; a negative control proves the scan can fail.
+- [x] **Task 5: the evaluation mode** (AC: 8)
+  - [x] 5.1 New `apps/backend/src/lib/events/core-name-shadow-evaluation.ts` (+ test): enumerates active in-window pairs, evaluates each through the stored-pair function of Task 4.1 with the clue on, returns counts by `coreGate`, counts by tier change and the id-only list.
+  - [x] 5.2 `apps/backend/src/drain-event-match-backlog.ts`: `--core-name-shadow` (valid only with `--evaluate-only`; `--moderator-id` not required in this mode), runs in `runInReadOnlyTransaction`, calls `assertRoleBypassesRls` first, prints the report; argument tests.
+- [x] **Task 6: tests on local Postgres** (AC: 2, 3, 4, 5, 10)
+  - [x] 6.1 `match-event-to-existing.core-name.test.ts` (new): the ratchet of AC 2 over the fixture set, the forced shadow failure of AC 3, the query shape of AC 4, the eight cases of AC 10, the D1 and indirect cases at the database level, the per-event limit (one event with several matching schedules does not crowd out other events).
+  - [x] 6.2 Existing suites stay green unchanged: `match-event-to-existing.test.ts`, `.race-pack.test.ts` (only the import of the condition builder changes), `drain-match-backlog.test.ts`, `dedup-review-export.test.ts`, `dedup-review-apply.test.ts`, `build-dedup-decision-log.test.ts`, `process-ingestion-job*.test.ts`, `race-pack-window-isolation.ratchet.test.ts`.
+- [x] **Task 7: documents** (AC: 11, 15)
+  - [x] 7.1 `docs/infrastructure/7-event-dedup.md` (clue, switch, log fields, Logs Insights query, evaluation mode, the floor reason, the one-time `stale-evidence`); one line in `docs/infrastructure/2-backend.md` where the other switches are listed.
+  - [x] 7.2 `event-dedup-flow.html` (the candidate step, the tier step, the status section); `project-rules/backend-database.md` dedup note; spine AD-30 marks `[PLANNED: Story 11.30]` to `[BUILT, switch off]` (only these marks).
+- [x] **Task 8: checks and hand-off** (all)
+  - [x] 8.1 Run the checks through `run-check.ts` / `run-act-with-checks.ts` for `packages/domain`, `apps/backend`, `apps/infrastructure`, plus `python3 -m unittest` for the skill's test file; rebuild `packages/domain` and `packages/database` dist first; compare failures with `mailbox-runner/test-baseline.json`.
+  - [x] 8.2 Merge `origin/master` into the branch before the push; open the pull request; leave it for the owner to merge; set the story to `review`; `done` only after a code review with no open item (owner, 2026-12-24).
 
 ## Dev Notes
 
@@ -175,7 +175,7 @@ Recent commits on master (`git log`): `31c2efe decisions(s-C10)` (the decisions 
 
 ### Latest technical information
 
-No library is added or upgraded. PostgreSQL `pg_trgm`: `%` uses the `pg_trgm.similarity_threshold` GUC (default 0.3) and the code does not rely on it (explicit `similarity() > 0.3`), neither may the new queries; GIN trigram indexes serve `%` on the bare indexed column only. Supabase keeps `pg_trgm` in the `extensions` schema (`runInReadOnlyTransaction` sets the search path for the evaluation mode). A failed statement aborts the whole Postgres transaction, hence the savepoint for the shadow query (rollback to the savepoint also clears the aborted state). Drizzle: `tx.execute(sql`SAVEPOINT ...`)` is the existing pattern; no nested `tx.transaction`.
+No library is added or upgraded. PostgreSQL `pg_trgm`: `%` uses the `pg_trgm.similarity_threshold` GUC (default 0.3) and the code does not rely on it (explicit `similarity() > 0.3`), neither may the new queries; GIN trigram indexes serve `%` on the bare indexed column only. Supabase keeps `pg_trgm` in the `extensions` schema (`runInReadOnlyTransaction` sets the search path for the evaluation mode). A failed statement aborts the whole Postgres transaction, hence the savepoint for the shadow query (rollback to the savepoint also clears the aborted state). Drizzle: `tx.execute(sql`SAVEPOINT ...`)` is the existing pattern; no nested `tx.transaction`. **Corrected at dev time:** with postgres.js a bare `SAVEPOINT` does not keep the outer transaction alive after a failed statement (the driver rethrows the first failed query when the outer scope ends); the shadow uses a nested `tx.transaction` (a savepoint with its own error scope). See the Dev Agent Record, finding 1.
 
 ### Project Structure Notes
 
@@ -254,24 +254,24 @@ State: **pending approval** (the owner only; not delegated to the root, a decide
 
 ## Testing Requirements
 
-- [ ] Unit tests (`packages/domain`, 100%): the helper, the activity-compatibility function, the evidence and floor changes
-- [ ] Property test: `final tier <= max(today, mid)`, never below today, equals the literal formula
-- [ ] Integration tests on local Postgres (fictional fixtures): the switch-off ratchet, the forced shadow failure, the query shape, the eight cases of AC 10, the per-event limit, the D1 and indirect cases
-- [ ] Log test (AC 6), evidence test (AC 7), source-scan ratchets (one tier derivation; one reader of the switch)
-- [ ] Infrastructure test (three Lambdas, default `'false'`)
-- [ ] Reader unit tests (`dedup_report.py`)
-- [ ] E2E tests: not applicable (no user flow changes; the moderator screen is unchanged)
+- [x] Unit tests (`packages/domain`, 100%): the helper, the activity-compatibility function, the evidence and floor changes
+- [x] Property test: `final tier <= max(today, mid)`, never below today, equals the literal formula
+- [x] Integration tests on local Postgres (fictional fixtures): the switch-off ratchet, the forced shadow failure, the query shape, the eight cases of AC 10, the per-event limit, the D1 and indirect cases
+- [x] Log test (AC 6), evidence test (AC 7), source-scan ratchets (one tier derivation; one reader of the switch)
+- [x] Infrastructure test (three Lambdas, default `'false'`)
+- [x] Reader unit tests (`dedup_report.py`)
+- [x] E2E tests: not applicable (no user flow changes; the moderator screen is unchanged)
 
 ## Deliverables Checklist
 
-- [ ] The helper and its tests at 100% coverage
-- [ ] The shared condition builder, the with-clue query and the savepointed shadow query
-- [ ] The switch (`env.ts`, stack, `ci.yml`, infrastructure test)
-- [ ] The seven log fields and their test
-- [ ] Lockstep: drain, export, apply floor, reader, preview and Apply through `evaluateIngestionMatch`
-- [ ] The evaluation mode of the drain script
-- [ ] Docs, the dedup flow diagram and its status section, the project-rules note, AD-30 marks
-- [ ] Pull request opened from a branch with `origin/master` merged in; status `review`; not merged by the agent
+- [x] The helper and its tests at 100% coverage
+- [x] The shared condition builder, the with-clue query and the savepointed shadow query
+- [x] The switch (`env.ts`, stack, `ci.yml`, infrastructure test)
+- [x] The seven log fields and their test
+- [x] Lockstep: drain, export, apply floor, reader, preview and Apply through `evaluateIngestionMatch`
+- [x] The evaluation mode of the drain script
+- [x] Docs, the dedup flow diagram and its status section, the project-rules note, AD-30 marks
+- [x] Pull request opened from a branch with `origin/master` merged in; status `review`; not merged by the agent
 
 ## Out of Scope
 
@@ -295,7 +295,7 @@ State: **pending approval** (the owner only; not delegated to the root, a decide
 
 ## Completion Status
 
-- [ ] Not started. Ultimate context engine analysis completed - comprehensive developer guide created (2026-12-24).
+- [x] Implementation complete, status `review` (2026-12-24). The Definition of Done boxes below are left for the code review; the Pre-Coding Approval Gate section is the owner's to record and is not edited by the dev story.
 
 ## Dev Agent Record
 
@@ -305,6 +305,63 @@ claude-sonnet-5-5 (story creation)
 
 ### Debug Log References
 
+- `run-check.ts --kind test` (full, unfiltered): every task passed except `infrastructure#test` (35 failures, all of `festgrid-backend-stack.test.ts` and `invariant-sweep.test.ts`, the new test included). Cause: the sandbox has no trusted TLS chain to `registry.npmjs.org` (`FetchError ... self-signed certificate in certificate chain` while CDK bundles the Lambdas), so no stack can be synthesized here. Unchanged tests fail the same way, so it is the environment, not this change; the new infrastructure test could not run here and is unproven until CI runs it.
+- `--kind lint` and `--kind build` (unfiltered): all 8 tasks pass. `python3 -m unittest test_dedup_report`: 167 tests OK (1 skipped). `node scripts/coverage-badge.mjs --check`: current, 100%.
+
 ### Completion Notes List
 
+- Built: the pure helper (`core-name-match.ts`, property test against the literal formula), `buildCoreNameCondition`, `findMatchingEventWithClue` (switch off: today's query and decision, shadow beside it; on: raw leg or core leg, grouped per event), the seven log fields, the switch (`env.ts`, stack on three Lambdas, `ci.yml`), `evaluateStoredPair` shared by the drain, `evaluateBacklogRow`, the export and the evaluation mode, evidence signals `coreNameSimilarity` and `coreLift`, floor reason `core-name-only`, the reader, ratchets, docs and AD-30 mark.
+- Lambdas found by repeating the search: Ingestor, AI-processor (re-extract preview; it also runs `processIngestionJob` inline) and API (re-extract Apply). The table in Dev Notes is correct.
+- **Finding 1 (deviates from Dev Notes "Latest technical information").** A bare `SAVEPOINT` statement does not protect a transaction opened with postgres.js `sql.begin`: the driver records any failed query (`uncaughtError`) and rethrows it when the outer scope ends, so a caught shadow failure would still roll back the whole ingestion. The shadow therefore runs in a nested `tx.transaction(...)`, which the driver makes a savepoint with its own error scope. A test forces a real `1 / 0` failure and proves the outer transaction commits. The same latent flaw exists in `countEventSchedulesSafely` (write-ingestion-decision.ts); not changed here.
+- **Finding 2 (a gap in the story's rule, fixed).** A candidate that only the core leg admits (raw similarity at or below 0.3) has no "today" decision. Scoring it with today's rules could give `mid` or even `high` although a gate failed. Such a candidate is now used only when every gate holds, and then at most as `mid`; a refused one is dropped and its gate is reported (`coreGate`). This keeps "no lift, code X" true for the AC 10 cases.
+- Log semantics (Dev Notes, meaning 3), as built: `coreLift` is true when the with-clue tier is above today's, or the with-clue candidate differs from the one used and is not `low`. `describeClue` reports the gate of the closest refused core-leg candidate when no candidate remains.
+- Switch reader: `isDedupCoreNameClueOn()` in `env.ts` (also feeds `BackendEnv.dedupCoreNameClue`); `loadBackendEnv()` needs `BACKEND_PORT`, which scripts and some Lambdas lack.
+- The AD-30 text still names `buildRacePackNameCondition` (now `buildCoreNameCondition`); only the mark was changed, as AC 15 says. Left for the owner.
+- Not done / limits: the new infrastructure test could not run in this sandbox (see Debug Log). The evaluation mode was not run against the seeded database as a CLI; its module is covered by a database test. No Verification Plan command was skipped otherwise.
+- Pre-Coding Approval Gate: the decisions file records the owner's approval of 2026-12-24; the gate section of this file still reads "pending approval" because only the owner records it. Not edited.
+
 ### File List
+- .claude/skills/moderator-dedup-review/SKILL.md
+- .claude/skills/moderator-dedup-review/dedup_report.py
+- .claude/skills/moderator-dedup-review/test_dedup_report.py
+- .github/workflows/ci.yml
+- _bmad-output/planning-artifacts/diagrams/event-dedup-flow.html
+- _bmad-output/planning-artifacts/festgrid-architecture-spine.md
+- _bmad-output/project-rules/backend-database.md
+- apps/backend/src/drain-event-match-backlog.test.ts
+- apps/backend/src/drain-event-match-backlog.ts
+- apps/backend/src/env.ts
+- apps/backend/src/lib/ai-processor/rehost-post-image.test.ts
+- apps/backend/src/lib/ai-processor/upload-face-blur-thumbnail.test.ts
+- apps/backend/src/lib/events/dedup-review-export.test.ts
+- apps/backend/src/lib/events/dedup-review-export.ts
+- apps/backend/src/lib/events/drain-match-backlog.test.ts
+- apps/backend/src/lib/events/drain-match-backlog.ts
+- apps/backend/src/lib/events/match-event-to-existing.race-pack.test.ts
+- apps/backend/src/lib/events/match-event-to-existing.ts
+- apps/backend/src/lib/ingestor/build-dedup-decision-log.test.ts
+- apps/backend/src/lib/ingestor/build-dedup-decision-log.ts
+- apps/backend/src/lib/ingestor/evaluate-ingestion-match.ts
+- apps/backend/src/lib/ingestor/write-ingestion-decision.ts
+- apps/infrastructure/lib/festgrid-backend-stack.test.ts
+- apps/infrastructure/lib/festgrid-backend-stack.ts
+- docs/infrastructure/2-backend.md
+- docs/infrastructure/7-event-dedup.md
+- packages/domain/src/events/dedup-review-apply.test.ts
+- packages/domain/src/events/dedup-review-apply.ts
+- packages/domain/src/events/dedup-review-evidence.test.ts
+- packages/domain/src/events/dedup-review-evidence.ts
+- packages/domain/src/events/index.ts
+- apps/backend/src/lib/events/core-name-condition.ts
+- apps/backend/src/lib/events/core-name-shadow-evaluation.test.ts
+- apps/backend/src/lib/events/core-name-shadow-evaluation.ts
+- apps/backend/src/lib/events/dedup-tier-single-derivation.ratchet.test.ts
+- apps/backend/src/lib/events/match-event-to-existing.core-name.test.ts
+- packages/domain/src/events/core-name-match.test.ts
+- packages/domain/src/events/core-name-match.ts
+- _bmad-output/implementation-artifacts/11-30-score-the-core-event-name-as-a-dedup-name-clue-in-shadow-mode.md
+- _bmad-output/implementation-artifacts/sprint-status.yaml
+
+## Change Log
+
+- 2026-12-24: Story 11.30 implemented (helper, shadow query, switch, log fields, lockstep readers, evaluation mode, docs). Status `review`.
