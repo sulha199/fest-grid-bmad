@@ -334,3 +334,27 @@ for (const scenario of scenarios) {
     });
   });
 }
+
+// BUG-261224-bo3: a select inside a dialog lost its clicks to the dialog, like the event popup's menu did.
+test.describe('a select inside the Subscribe dialog', () => {
+  const state = process.env.E2E_AUTH_USER_STORAGE_STATE;
+  test.skip(!state, 'Set E2E_FAKE_AUTH=1 (or a storage state) to run signed-in popups.');
+  if (state) test.use({ storageState: state });
+
+  test('takes a click, and Escape closes the list only', async ({ page }) => {
+    await page.goto('/en/settings/account?tab=subscriptions');
+    await page.getByRole('button', { name: 'Subscribe to an Account' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Subscribe to a Social Media Account' });
+    const select = dialog.getByRole('combobox').first();
+    const options = page.getByRole('option');
+    await select.click();
+    await expect(options.first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(options).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await select.click();
+    await options.first().click();
+    await expect(options).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+  });
+});

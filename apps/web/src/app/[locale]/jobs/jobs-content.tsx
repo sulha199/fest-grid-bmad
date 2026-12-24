@@ -4,8 +4,8 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { Checkbox, PageContainer, PageHeader, PaginationControls, getJobSignature, useJobClock, useListPaginationController } from '@festgrid/ui';
 import { useAuthSession } from '@/components/providers/auth-session-provider';
+import { useRequireSession } from '@/features/auth/use-require-session';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { useRouter } from '@/i18n/navigation';
 import { JobsScope, useMeQuery } from '@/generated/graphql';
 import { graphqlClient } from '@/lib/graphql-client';
 import { useJobAnnouncer } from '@/features/jobs/job-announcer-provider';
@@ -31,15 +31,12 @@ type FilterKey = { scope: JobsScope; includeSystem: boolean };
  */
 export function JobsContent() {
   const t = useTranslations('Jobs');
-  const router = useRouter();
   const { session, isLoading: authLoading } = useAuthSession();
   const announcer = useJobAnnouncer();
   const { labels, format, tr, titleOf, announcementOf } = useJobLabels();
 
-  // Redirect to login when signed out.
-  useEffect(() => {
-    if (!authLoading && !session) router.push('/login');
-  }, [authLoading, session, router]);
+  // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
+  useRequireSession();
 
   const me = useMeQuery(graphqlClient, undefined, { enabled: !!session && !authLoading });
   const isModerator = me.data?.me?.role?.toLowerCase() === 'moderator';

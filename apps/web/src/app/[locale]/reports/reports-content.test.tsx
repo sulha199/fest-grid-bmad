@@ -40,6 +40,11 @@ vi.mock("@/components/providers/auth-session-provider", () => ({
   }),
 }));
 
+const mockRequestLogin = vi.fn((): Promise<boolean> => new Promise<boolean>(() => undefined));
+vi.mock('@/components/providers/login-prompt-provider', () => ({
+  useLoginPrompt: () => ({ requestLogin: mockRequestLogin }),
+}));
+
 const MOCK_REPORTS = [
   {
     id: "rep-1",
@@ -133,12 +138,12 @@ describe("ReportsContent Integration", () => {
     );
   };
 
-  it("redirects unauthenticated users to /login and does not fetch data", async () => {
+  it("asks signed-out visitors to sign in, without leaving the page, and fetches nothing", async () => {
     mockSession = null;
     renderWithProviders();
 
     await waitFor(() => {
-      expect(mockRouterPush).toHaveBeenCalledWith("/login");
+      expect(mockRequestLogin).toHaveBeenCalled();
     });
   });
 

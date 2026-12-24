@@ -8,7 +8,7 @@ baseline_commit: b74a3da149ff7d512c1aa22a491d32e579fd9ddc
 
 - Epic: 11
 - Story ID: 11.27
-- Status: review
+- Status: done
 - Process tier: Full (GraphQL schema change; extraction prompt and schema change)
 - Where: local (the replay gate runs real posts with images on the owner's key; the dev agent never makes a live call and never asks for a key)
 - Slice: L8 (this story only; it needs Story 11.2, which is `done`). Branch `claude/p-11-27`. The owner merges; no agent merges (a merge to master deploys production).

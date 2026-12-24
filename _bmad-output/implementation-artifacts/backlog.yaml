@@ -4307,3 +4307,25 @@ items:
      impact: user-visible, effort: m,
      title: "A Public Service event type for announcements: mobile SIM service, road closures, vehicle tax discounts, toll road openings",
      note: "Owner's idea. Set it from the second call, not the main prompt (see Story 11.27). Open product question: shown mixed with events or apart. Few such posts found in production by keyword."}
+
+  BUG-261224-bo3:
+    {type: bug, status: done, created: 2026-12-24,
+     impact: user-visible, effort: s,
+     title: "Event popup three-dot menu cannot be clicked or focused: no Report or Correct data there",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events, pkg:ui],
+     note: "Deferred from: quick-dev login-gates popup (2026-12-24)."}
+  BUG-261224-65i:
+    {type: bug, status: backlog, created: 2026-12-24,
+     impact: user-visible, effort: s,
+     title: "Focus drops to the page body after the Report or Correct data dialog closes",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: quick-dev overlay single copy (2026-12-24)."}
+  BUG-261224-6mh:
+    {type: bug, status: backlog, created: 2026-12-24,
+     impact: user-visible, effort: s,
+     title: "After reporting from the event popup, the only button goes to the home page",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: quick-dev overlay single copy (2026-12-24)."}
