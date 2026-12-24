@@ -68,3 +68,11 @@ These settle the two questions that were open, and replace the slice prompt's re
 - Question: Pre-Coding Approval Gate: change requested
 - Answer: Change request from the owner (2026-12-24), see decisions/s-C9.md 'Owner answers at the gate'. Revise the story, then the gate is asked again. (1) Scope also closes the user-menu entry 'AI filters' / Settings > AI filters page: the menu entry stays; the settings page shows the coming-soon message at the top; saved filters stay visible and deletable; there is no way to create a new one and nothing on that page calls the AI. Replace the recommendation that the settings page is unchanged (AC 7, AC 15, Out of Scope, File Change Plan, tests including e2e/a11y for that page, PRD sentence, epics.md Sync 2026-12-24, the follow-up backlog row so that re-enabling covers the settings page too). (2) Message text approved: ID 'Fitur filter AI akan segera hadir.', EN 'AI filters are coming soon.', close label ID 'Tutup', EN 'Close'. (3) Approved: web hold constant kept and empty; drawer message as a small popover; button name stays 'Filter with AI'; no analytics event; one PRD sentence in section 3.1. Record these in the gate section; the gate state stays pending until the owner approves the revised story.
 - Request: gate-11.28-1
+
+### Gate approval of the revised story, 2026-12-24 (owner)
+
+- Pre-Coding Approval Gate for Story 11.28: **approved by the owner** on 2026-12-24 (popup of the root session `root C9 2026-12-25`, answer "Approve"; request `gate-11.28-1798122908121-2`). It covers the revised story (18 acceptance criteria), the architecture, the testing plan and the four readings of "Pesan, daftar tetap" below. Record it in the story file's gate section before dev starts. It does not approve a merge.
+- (e)1: a saved filter can still be applied (a row click opens the home page with the stored filter; no AI call). (owner, 2026-12-24)
+- (e)2: the empty-state button "Try AI Filtering" is not shown while the entry is closed. (owner, 2026-12-24)
+- (e)3: the settings-page message is a static note with no close button. (owner, 2026-12-24)
+- (e)4: the API is not changed; `resolvePromptToEventFilter` and `saveAIEventFilter` stay callable directly, only the web entry is closed. (owner, 2026-12-24)
