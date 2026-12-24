@@ -64,7 +64,7 @@ async function removeAllAdded(page: Page, icons: ReturnType<Page["getByRole"]>) 
 }
 
 test.describe("Add to calendar -- batch mutation and calendar choices (seed: " + EVENT_SLUG + ")", () => {
-  test("per-schedule icon: one batched request per click, toggle-on offers the calendar choices, others stay added", async ({ page }) => {
+  test("per-schedule icon: one batched request per click, a schedule is added only when a calendar choice is pressed, others stay added", async ({ page }) => {
     test.skip(!storageStatePath, "Set E2E_FAKE_AUTH=1 (or E2E_AUTH_USER_STORAGE_STATE) to run the signed-in calendar flow.");
 
     const icons = await openEvent(page);
@@ -79,6 +79,8 @@ test.describe("Add to calendar -- batch mutation and calendar choices (seed: " +
     await expect(sheet).toBeVisible();
     await expect(sheet.getByRole("listitem")).toHaveCount(1);
     expect(downloads).toHaveLength(0);
+    // Opening the sheet records nothing.
+    expect(operations).toHaveLength(0);
 
     // Google and Outlook are first-party routes that redirect to the filled-in form of the service.
     for (const [name, host] of [["Google Calendar", "https://calendar.google.com/"], ["Outlook.com", "https://outlook.live.com/"]]) {
@@ -102,11 +104,21 @@ test.describe("Add to calendar -- batch mutation and calendar choices (seed: " +
     await closeSheet(page);
     // (The page behind the modal sheet is hidden from role queries, so its state is read once the sheet is closed.)
     await expect(icons.nth(0)).toHaveAttribute("aria-pressed", "true");
+    expect(operations).toHaveLength(1);
 
-    // 2. Toggle schedule 2 ON: choices for it alone, and schedule 1 must still be added (regression: the icon
-    // used to send only [thisScheduleId], which un-added every other added schedule).
+    // 2. Toggle schedule 2 ON and close without choosing: it stays off.
+    await icons.nth(1).click();
+    await closeSheet(page);
+    await expect(icons.nth(1)).toHaveAttribute("aria-pressed", "false");
+    expect(operations).toHaveLength(1);
+
+    // Again, now choosing: it is added, and schedule 1 must still be added (regression: the icon used to send only
+    // [thisScheduleId], which un-added every other added schedule).
     await icons.nth(1).click();
     await expect(sheet.getByRole("listitem")).toHaveCount(1);
+    const second = page.waitForEvent("download");
+    await sheet.getByRole("link", { name: /^Download file/ }).click();
+    await second;
     await closeSheet(page);
     await expect(icons.nth(1)).toHaveAttribute("aria-pressed", "true");
     await expect(icons.nth(0)).toHaveAttribute("aria-pressed", "true");
@@ -117,9 +129,9 @@ test.describe("Add to calendar -- batch mutation and calendar choices (seed: " +
     await expect(icons.nth(1)).toHaveAttribute("aria-pressed", "true");
     await page.waitForTimeout(1500);
     await expect(sheet).toBeHidden();
-    expect(downloads).toHaveLength(1);
+    expect(downloads).toHaveLength(2);
 
-    // Every click was exactly one batch request; the old per-schedule mutation is never used.
+    // Every recorded change was exactly one batch request; the old per-schedule mutation is never used.
     expect(operations.map((o) => o.name)).toEqual(["setCalendarAdditions", "setCalendarAdditions", "setCalendarAdditions"]);
 
     // 4. The server really persisted it: a fresh load shows schedule 2 added, schedule 1 not.
@@ -151,6 +163,7 @@ test.describe("Add to calendar -- batch mutation and calendar choices (seed: " +
     const sheet = sheetOf(page);
     await expect(sheet.getByRole("listitem")).toHaveCount(2);
     await expect(dialog).toBeHidden();
+    expect(operations).toHaveLength(0);
 
     const download = page.waitForEvent("download");
     await sheet.getByRole("link", { name: "Download all schedules (.ics)" }).click();

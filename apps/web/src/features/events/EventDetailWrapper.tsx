@@ -106,6 +106,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   // The sheet of calendar choices that follows an add: which event and schedules, and what had focus when it opened.
   const [calendarExport, setCalendarExport] = useState<{ eventId: string; scheduleIds: string[]; platform: CalendarPlatform } | null>(null)
   const calendarExportOpenerRef = useRef<HTMLElement | null>(null)
+  const savingCalendarIdsRef = useRef(new Set<string>())
   // Story 12.6: the sheet of registration options is mounted ONCE here (three panels, one visible), like the calendar dialog. Its open flag
   // holds the event id it was opened for, so it can never show another event's options; the opener is kept for the focus return.
   const [registrationSheetEventId, setRegistrationSheetEventId] = useState<string | null>(null)
@@ -941,9 +942,33 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     setCalendarExport({ eventId, scheduleIds, platform: detectCalendarPlatform(navigator.userAgent, navigator.maxTouchPoints) })
   }
 
-  const handleCalendarExportSelect = (target: CalendarExportTarget, scheduleIds: string[]) => {
+  // Pressing a calendar choice is what adds the schedule to the visitor's calendar. The link itself is followed by the
+  // browser; the save runs beside it.
+  const handleCalendarExportSelect = async (target: CalendarExportTarget, scheduleIds: string[]) => {
     posthog.capture("calendar_export_selected", { eventId, scheduleIds, target })
     if (target === "apple" || target === "file") posthog.capture("calendar_ics_downloaded", { eventId, scheduleIds })
+
+    // Already added, or being saved by an earlier press: a second choice for the same schedule records nothing more.
+    const changes = (data?.eventBySlug?.schedules || [])
+      .filter((s) => scheduleIds.includes(s.id) && !s.isAddedToCalendar && !savingCalendarIdsRef.current.has(s.id))
+      .map((s) => ({ scheduleId: s.id, isAddedToCalendar: true }))
+    if (changes.length === 0) return
+    if (!session) {
+      void requestLogin()
+      return
+    }
+
+    changes.forEach((c) => savingCalendarIdsRef.current.add(c.scheduleId))
+    try {
+      await setCalendarAdditions({ eventId, changes })
+      // At the top: at the bottom it would cover the choices on a phone.
+      toast.success(t("addToCalendarSuccessAnnouncement"), { position: "top-center" })
+    } catch {
+      console.error("Failed to update calendar additions", { scheduleIds: changes.map((c) => c.scheduleId) })
+      toast.error(t("calendarErrorAnnouncement"))
+    } finally {
+      changes.forEach((c) => savingCalendarIdsRef.current.delete(c.scheduleId))
+    }
   }
 
   const handleShare = async () => {
@@ -1138,44 +1163,36 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
 
     if (!eventId) return
 
-    const changes: { scheduleId: string; isAddedToCalendar: boolean }[] = []
+    const removals: { scheduleId: string; isAddedToCalendar: boolean }[] = []
     const addedIds: string[] = []
 
     ;(data?.eventBySlug?.schedules || []).forEach((s) => {
       const isCurrentlyAdded = !!s.isAddedToCalendar
       const isNewlySelected = selectedIds.includes(s.id)
-      if (isCurrentlyAdded !== isNewlySelected) {
-        changes.push({ scheduleId: s.id, isAddedToCalendar: isNewlySelected })
-        if (isNewlySelected) {
-          addedIds.push(s.id)
-        }
-      }
+      if (isCurrentlyAdded && !isNewlySelected) removals.push({ scheduleId: s.id, isAddedToCalendar: false })
+      if (!isCurrentlyAdded && isNewlySelected) addedIds.push(s.id)
     })
 
-    if (changes.length === 0) {
-      // Confirming the dialog unchanged: the visitor wants the calendar choices again.
-      if (isCalendarDialogOpen && selectedIds.length > 0) openCalendarExport(selectedIds)
-      return
-    }
-
-    // Every toggle-ON offers the calendar choices at once: the entries are built from the event's own data (the
-    // /api/calendar routes never read calendar state), so they neither need nor wait for the save, and stay on offer if it
-    // fails (the error announcement/rollback below covers the save itself).
+    // A toggle-on only offers the calendar choices: nothing is recorded as added until one is pressed
+    // (handleCalendarExportSelect), so closing the sheet leaves the schedule as it was.
     if (addedIds.length > 0) openCalendarExport(addedIds)
+    // Confirming the dialog unchanged: the visitor wants the calendar choices again.
+    else if (removals.length === 0 && isCalendarDialogOpen && selectedIds.length > 0) openCalendarExport(selectedIds)
+
+    if (removals.length === 0) return
 
     try {
-      await setCalendarAdditions({ eventId, changes })
+      await setCalendarAdditions({ eventId, changes: removals })
     } catch (err) {
       // The mutation's own onError already announced the failure and rolled back the optimistic
       // flip. Re-throw so the dialog's awaited onConfirm keeps itself open instead of closing on
       // a false-success basis, and so no success toast is shown.
-      console.error("Failed to update calendar additions", { scheduleIds: changes.map((c) => c.scheduleId) })
+      console.error("Failed to update calendar additions", { scheduleIds: removals.map((c) => c.scheduleId) })
       // The dialog has already given way to the sheet, so the failure is also said on screen.
       if (addedIds.length > 0) toast.error(t("calendarErrorAnnouncement"))
       throw err
     }
 
-    // At the top while the sheet is open: at the bottom it would cover the choices on a phone.
     toast.success(t("addToCalendarSuccessAnnouncement"), addedIds.length > 0 ? { position: "top-center" } : undefined)
   }
 

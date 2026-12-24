@@ -80,3 +80,8 @@ Google and Outlook buttons point at first-party routes that answer 302 to a fixe
 **Commands:**
 - `pnpm --filter @festgrid/domain test` -- 100% coverage
 - `pnpm --filter web test`, `pnpm --filter web lint`, `pnpm --filter web build` -- green
+
+## Owner change (2026-12-24, after the first preview)
+
+"User harus mengklik tombol opsi kalender baru dia di-track sebagai menambahkan kalender." Opening the sheet records nothing; pressing a calendar choice saves the addition and fires its analytics. This replaces the frozen line "Saving to My Calendar ... does not wait for, or block, the sheet" and the "Save fails" row: a failed addition shows a toast, the sheet stays open.
+
