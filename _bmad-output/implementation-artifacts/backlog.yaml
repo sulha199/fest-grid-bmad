@@ -4319,7 +4319,7 @@ items:
   IDEA-261224-oac:
     {type: idea, status: backlog, created: 2026-12-24, parent: CC-261221-kjd,
      impact: user-visible, effort: s,
-     title: "Re-enable the AI filter button and offer ACTIVITY, PARENTING and NATURE_AND_ADVENTURE to the AI filter prompt",
+     title: "Re-enable the AI filter button and the AI filters settings page, and offer ACTIVITY, PARENTING and NATURE_AND_ADVENTURE to the AI filter prompt",
      ref: [implementation-artifacts/11-28-offer-the-activity-type-and-the-new-categories-in-the-web-filters-and-the-correction-form.md],
      touches: [web:events, pkg:ui, pkg:shared-types, pkg:domain, app:backend, cross:ai-extraction, cross:i18n],
-     note: "Owner paused the AI filter 2026-12-24 (Story 11.28: button says coming soon). Do after Story 11.29 backfill and the owner's check of its counts; steps in Story 11.28 AC 14 and Out of Scope."}
+     note: "Owner paused AI filters 2026-12-24 (Story 11.28: drawer button and settings page say coming soon). Do after Story 11.29 and the owner's check of its counts; one switch, steps in Story 11.28 AC 14."}
