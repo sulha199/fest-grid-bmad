@@ -319,7 +319,9 @@ export type Event = {
   durableImageUrl?: Maybe<Scalars['String']['output']>;
   durableThumbnailUrl?: Maybe<Scalars['String']['output']>;
   eventName: Scalars['String']['output'];
+  eventTiers: Array<EventTier>;
   favoriteCount: Scalars['Int']['output'];
+  fromPrice?: Maybe<Scalars['Int']['output']>;
   hasPrivateContact: Scalars['Boolean']['output'];
   hashtags?: Maybe<Array<Scalars['String']['output']>>;
   highlight?: Maybe<Scalars['String']['output']>;
@@ -453,6 +455,35 @@ export type EventSourcePost = {
   sourcePostUrl?: Maybe<Scalars['String']['output']>;
   title?: Maybe<Scalars['String']['output']>;
 };
+
+/** One ticket tier of an event. Price is whole rupiah. `lowConfidence` is true when the amount is not in the caption text (it came from the poster). */
+export type EventTier = {
+  __typename?: 'EventTier';
+  audience: EventTierAudience;
+  conditions?: Maybe<Scalars['String']['output']>;
+  endDate?: Maybe<Scalars['String']['output']>;
+  kind: EventTierKind;
+  label: Scalars['String']['output'];
+  lowConfidence: Scalars['Boolean']['output'];
+  price?: Maybe<Scalars['Int']['output']>;
+  startDate?: Maybe<Scalars['String']['output']>;
+};
+
+export type EventTierAudience =
+  | 'CHILD'
+  | 'GROUP'
+  | 'LOCAL_RESIDENT'
+  | 'MEMBER'
+  | 'OTHER'
+  | 'PUBLIC'
+  | 'SPONSOR'
+  | 'STUDENT'
+  | 'VENDOR';
+
+export type EventTierKind =
+  | 'OTHER'
+  | 'TIME_WINDOW'
+  | 'VARIANT';
 
 export type EventType =
   | 'ACTIVITY'
@@ -2361,6 +2392,9 @@ export type ResolversTypes = ResolversObject<{
   EventLinkInput: EventLinkInput;
   EventQueryConditionInput: EventQueryConditionInput;
   EventSourcePost: ResolverTypeWrapper<Omit<EventSourcePost, 'account' | 'coauthors'> & { account?: Maybe<ResolversTypes['SocialMediaAccountProfile']>, coauthors: Array<ResolversTypes['SocialMediaAccountProfile']> }>;
+  EventTier: ResolverTypeWrapper<EventTier>;
+  EventTierAudience: EventTierAudience;
+  EventTierKind: EventTierKind;
   EventType: EventType;
   ExtractEventDataFromUrlResult: ResolverTypeWrapper<ExtractEventDataFromUrlResult>;
   ExtractionErrorCode: ExtractionErrorCode;
@@ -2543,6 +2577,7 @@ export type ResolversParentTypes = ResolversObject<{
   EventLinkInput: EventLinkInput;
   EventQueryConditionInput: EventQueryConditionInput;
   EventSourcePost: Omit<EventSourcePost, 'account' | 'coauthors'> & { account?: Maybe<ResolversParentTypes['SocialMediaAccountProfile']>, coauthors: Array<ResolversParentTypes['SocialMediaAccountProfile']> };
+  EventTier: EventTier;
   ExtractEventDataFromUrlResult: ExtractEventDataFromUrlResult;
   ExtractionJobStatus: ExtractionJobStatus;
   ExtractionQuota: ExtractionQuota;
@@ -2803,7 +2838,9 @@ export type EventResolvers<ContextType = GraphQLContext, ParentType extends Reso
   durableImageUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   durableThumbnailUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   eventName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  eventTiers?: Resolver<Array<ResolversTypes['EventTier']>, ParentType, ContextType>;
   favoriteCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  fromPrice?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   hasPrivateContact?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   hashtags?: Resolver<Maybe<Array<ResolversTypes['String']>>, ParentType, ContextType>;
   highlight?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -2883,6 +2920,18 @@ export type EventSourcePostResolvers<ContextType = GraphQLContext, ParentType ex
   postedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   sourcePostUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   title?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type EventTierResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['EventTier'] = ResolversParentTypes['EventTier']> = ResolversObject<{
+  audience?: Resolver<ResolversTypes['EventTierAudience'], ParentType, ContextType>;
+  conditions?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  endDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  kind?: Resolver<ResolversTypes['EventTierKind'], ParentType, ContextType>;
+  label?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  lowConfidence?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  price?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  startDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -3723,6 +3772,7 @@ export type Resolvers<ContextType = GraphQLContext> = ResolversObject<{
   EventLink?: EventLinkResolvers<ContextType>;
   EventLinkDescriptor?: EventLinkDescriptorResolvers<ContextType>;
   EventSourcePost?: EventSourcePostResolvers<ContextType>;
+  EventTier?: EventTierResolvers<ContextType>;
   ExtractEventDataFromUrlResult?: ExtractEventDataFromUrlResultResolvers<ContextType>;
   ExtractionJobStatus?: ExtractionJobStatusResolvers<ContextType>;
   ExtractionQuota?: ExtractionQuotaResolvers<ContextType>;

@@ -7,7 +7,7 @@ import { EventTitleBlock } from './EventTitleBlock';
 import { EventHighlightCallout } from './EventHighlightCallout';
 import { EventScheduleTimeline } from './EventScheduleTimeline';
 import { EventSourcePosts } from './EventSourcePosts';
-import { computeMonthDateBox, computeRelatedEventDateBox, selectAndSortRelatedEvents, type EventStatusLabels } from './format-event-date';
+import { computeMonthDateBox, computeRelatedEventDateBox, selectAndSortRelatedEvents, formatScheduleDateRange, type EventStatusLabels } from './format-event-date';
 import { EventCardCompact } from './EventCardCompact';
 import { OVERLAY_MODAL_Z } from '../../core/overlay-z';
 import { useScopedTimezone } from '../../hooks/useScopedLocale';
@@ -124,47 +124,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
     );
   }
 
-  // Schedule dates/times are venue wall-clock values (`date` / `time` columns, e.g. "2026-10-12"
-  // and "19:00:00"), not instants. They are combined into one UTC-anchored Date and formatted
-  // with `timeZone: 'UTC'` so the browser's own timezone can neither shift the day nor invent a
-  // time of day for a date-only value.
-  const formatScheduleDate = (schedule: ScheduleDetail) => {
-    try {
-      const wallClockTime = /^(\d{1,2}):(\d{2})(?::\d{2})?$/;
-      const toWallClockDate = (date: string, time?: string | null): Date => {
-        const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T00:00:00Z` : date);
-        const m = time ? wallClockTime.exec(time.trim()) : null;
-        if (m) {
-          d.setUTCHours(Number(m[1]), Number(m[2]), 0, 0);
-        }
-        return d;
-      };
-      const hasStartTime = !!schedule.eventStartTime && wallClockTime.test(schedule.eventStartTime.trim());
-      const hasEndTime = !!schedule.eventEndTime && wallClockTime.test(schedule.eventEndTime.trim());
-      const dateOptions: Intl.DateTimeFormatOptions = {
-        weekday: 'short',
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        timeZone: 'UTC',
-      };
-      const timeOptions: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' };
-
-      const startDate = toWallClockDate(schedule.eventStartDate, schedule.eventStartTime);
-      let dateString = new Intl.DateTimeFormat(locale, hasStartTime ? { ...dateOptions, ...timeOptions } : dateOptions).format(startDate);
-
-      if (schedule.eventEndDate && schedule.eventEndDate !== schedule.eventStartDate) {
-        const endDate = toWallClockDate(schedule.eventEndDate, schedule.eventEndTime);
-        dateString += ` - ${new Intl.DateTimeFormat(locale, hasEndTime ? { ...dateOptions, ...timeOptions } : dateOptions).format(endDate)}`;
-      } else if (hasEndTime && hasStartTime) {
-        dateString += ` - ${new Intl.DateTimeFormat(locale, timeOptions).format(toWallClockDate(schedule.eventStartDate, schedule.eventEndTime))}`;
-      }
-      return dateString;
-    } catch {
-      // Fallback if date is invalid
-      return schedule.eventStartDate;
-    }
-  };
+  const formatScheduleDate = (schedule: ScheduleDetail) => formatScheduleDateRange(schedule, locale);
 
   const place = hasEventLocation ? location : null;
   const hasInformation = !!hasPrivateContact || !!contactInfo || (!!links && links.length > 0);

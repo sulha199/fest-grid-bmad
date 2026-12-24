@@ -122,3 +122,9 @@ Slice C11 (`epic-11-12-execution-slices.md`), branch `claude/s-C11-partb-preview
 - Question: the last review was not clean, so "done after a clean review" does not apply. What status, and a pull request?
 - Answer: "done + buka PR": after green tests, lint and build set Story 11.33 to `done`, merge `origin/master`, open the pull request to `master`; the owner merges it. The pull request text says there was no fourth review.
 - Request: askuser-root-partb-status-pr
+
+### Relayed answer 2026-12-24 (owner): code conflicts when merging master before the pull request
+
+- Question: merging `origin/master` (pull requests 438 and 441, Story 12.6 and the per-device calendar choices) conflicts in the calendar `.ics` route and its test, `queries.graphql`, `EventDetailView.tsx`, `fix-codegen.js`, the generated types and `deferred-work.md`. May the root resolve it?
+- Answer: "Selesaikan, lalu PR": keep both behaviours, leave month rows out of the new calendar choices too, run tests, lint and build again, then open the pull request.
+- Request: askuser-root-partb-merge-conflicts

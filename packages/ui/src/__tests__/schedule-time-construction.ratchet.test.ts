@@ -56,12 +56,6 @@ const ALLOWLIST: AllowlistEntry[] = [
       'Compares two bare dates that are parsed identically (both UTC midnight); no instant is ever formed or displayed, so the zone cancels out.',
   },
   {
-    file: 'apps/web/src/lib/calendar/buildIcsCalendar.ts',
-    rules: ['local-getter'],
-    reason:
-      'All-day ICS end date: pure calendar arithmetic (local Date built from Y/M/D, +1 day via setDate, read back with the same local getters). Never compared with or formatted as an instant.',
-  },
-  {
     file: 'packages/ui/src/core/WeekPicker.tsx',
     rules: ['local-getter'],
     reason:

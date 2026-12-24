@@ -6,7 +6,7 @@ import { graphqlClient } from "@/lib/graphql-client"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { useLoginPrompt } from "@/components/providers/login-prompt-provider"
-import { BottomBarSlot, EventActionPanel, EventActionsMenu, EventHeaderActions, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, getEventActionLiveEnd, getOpenRegistrationWindow, getRegistrationWindowStatus, RegistrationSheet, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
+import { BottomBarSlot, EventActionPanel, EventActionsMenu, EventHeaderActions, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, getEventActionLiveEnd, getOpenRegistrationWindow, getRegistrationWindowStatus, RegistrationSheet, formatScheduleDateRange, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
 import { mapGraphQLEventToDetailViewProps, useEventDetailViewLabels, useEventActionPanelLabels, useRegistrationSheetLabels, ResolvedInstagramEmbed } from "./mapper"
 import { buildEventSharePayload, shareEvent } from "./share-event"
 import { useViewerTimezoneState } from "./use-viewer-timezone"
@@ -27,6 +27,8 @@ import { ModeratorSourcePostsPanel } from "@/features/moderation/moderator-sourc
 import { Carousel, CarouselContent, CarouselItem, CarouselPrevious, CarouselNext, type CarouselApi } from "@/components/ui/carousel"
 import { EventPreviewCard } from "./event-preview-card"
 import { RegistrationContacts } from "./RegistrationContacts"
+import { CalendarExportSheet, type CalendarExportTarget } from "./CalendarExportSheet"
+import { detectCalendarPlatform, type CalendarPlatform } from "@/lib/calendar/detectCalendarPlatform"
 import { useRegisterOptions } from "./use-registration-contact-options"
 import { buildDestinationCaution } from "./destination-caution"
 import { getPlatformSlug } from "@festgrid/domain/scraper"
@@ -101,6 +103,10 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   const [pendingCoauthorAccountId, setPendingCoauthorAccountId] = useState<string | null>(null)
   const [isCalendarDialogOpen, setIsCalendarDialogOpen] = useState(false)
   const calendarTriggerRef = useRef<HTMLButtonElement | null>(null)
+  // The sheet of calendar choices that follows an add: which event and schedules, and what had focus when it opened.
+  const [calendarExport, setCalendarExport] = useState<{ eventId: string; scheduleIds: string[]; platform: CalendarPlatform } | null>(null)
+  const calendarExportOpenerRef = useRef<HTMLElement | null>(null)
+  const savingCalendarIdsRef = useRef(new Set<string>())
   // Story 12.6: the sheet of registration options is mounted ONCE here (three panels, one visible), like the calendar dialog. Its open flag
   // holds the event id it was opened for, so it can never show another event's options; the opener is kept for the focus return.
   const [registrationSheetEventId, setRegistrationSheetEventId] = useState<string | null>(null)
@@ -883,23 +889,10 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     setRegistrationSheetEventId(eventId)
   }
 
-  // Focus returns to the control that opened the sheet when it is still on screen; the bar and the side card swap at `lg`, so a hidden opener
-  // hands focus to the visible sibling, then to the page heading, never to <body> (Safari does not focus a button on click).
-  const handleRegistrationSheetCloseAutoFocus = (event: Event) => {
-    event.preventDefault()
-    const isVisible = (el: HTMLElement | null): el is HTMLElement => !!el && el.isConnected && el.getClientRects().length > 0
-    const opener = registrationOpenerRef.current
-    if (isVisible(opener)) {
-      opener.focus()
-      return
-    }
-    // Only this event's own buttons (they carry its id), and only its own heading (the popup's scrolling region, else the page's <main>): a
-    // trigger or an h1 of the page BEHIND the popup, or of another mounted wrapper, is never a focus target (review 2026-12-24).
-    const sibling = Array.from(document.querySelectorAll<HTMLElement>("[data-registration-options-trigger]")).find((el) => el.getAttribute("data-registration-options-trigger") === eventId && isVisible(el))
-    if (sibling) {
-      sibling.focus()
-      return
-    }
+  const isVisibleElement = (el: HTMLElement | null): el is HTMLElement => !!el && el.isConnected && el.getClientRects().length > 0
+
+  // The fallback of a closing sheet: this event's own heading, never <body> and never a heading of the page behind the popup.
+  const focusPageHeading = (options?: FocusOptions) => {
     const scope: ParentNode = modalScrollRef.current ?? document.querySelector("main") ?? document
     const heading = scope.querySelector<HTMLElement>("h1")
     if (heading) {
@@ -908,7 +901,73 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
         heading.tabIndex = -1
         heading.addEventListener("blur", () => heading.removeAttribute("tabindex"), { once: true })
       }
-      heading.focus()
+      heading.focus(options)
+    }
+  }
+
+  // Focus returns to the control that opened the sheet when it is still on screen; the bar and the side card swap at `lg`, so a hidden opener
+  // hands focus to the visible sibling, then to the page heading, never to <body> (Safari does not focus a button on click).
+  const handleRegistrationSheetCloseAutoFocus = (event: Event) => {
+    event.preventDefault()
+    const opener = registrationOpenerRef.current
+    if (isVisibleElement(opener)) {
+      opener.focus()
+      return
+    }
+    // Only this event's own buttons (they carry its id), and only its own heading (the popup's scrolling region, else the page's <main>): a
+    // trigger or an h1 of the page BEHIND the popup, or of another mounted wrapper, is never a focus target (review 2026-12-24).
+    const sibling = Array.from(document.querySelectorAll<HTMLElement>("[data-registration-options-trigger]")).find((el) => el.getAttribute("data-registration-options-trigger") === eventId && isVisibleElement(el))
+    if (sibling) {
+      sibling.focus()
+      return
+    }
+    focusPageHeading()
+  }
+
+  const handleCalendarExportCloseAutoFocus = (event: Event) => {
+    event.preventDefault()
+    const opener = calendarExportOpenerRef.current
+    if (isVisibleElement(opener)) {
+      opener.focus()
+      return
+    }
+    focusPageHeading({ preventScroll: true })
+  }
+
+  const openCalendarExport = (scheduleIds: string[]) => {
+    const focused = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
+    calendarExportOpenerRef.current = isCalendarDialogOpen ? calendarTriggerRef.current : focused
+    // The choices replace the selection dialog: two modals are never stacked.
+    setIsCalendarDialogOpen(false)
+    setCalendarExport({ eventId, scheduleIds, platform: detectCalendarPlatform(navigator.userAgent, navigator.maxTouchPoints) })
+  }
+
+  // Pressing a calendar choice is what adds the schedule to the visitor's calendar. The link itself is followed by the
+  // browser; the save runs beside it.
+  const handleCalendarExportSelect = async (target: CalendarExportTarget, scheduleIds: string[]) => {
+    posthog.capture("calendar_export_selected", { eventId, scheduleIds, target })
+    if (target === "apple" || target === "file") posthog.capture("calendar_ics_downloaded", { eventId, scheduleIds })
+
+    // Already added, or being saved by an earlier press: a second choice for the same schedule records nothing more.
+    const changes = (data?.eventBySlug?.schedules || [])
+      .filter((s) => scheduleIds.includes(s.id) && !s.isAddedToCalendar && !savingCalendarIdsRef.current.has(s.id))
+      .map((s) => ({ scheduleId: s.id, isAddedToCalendar: true }))
+    if (changes.length === 0) return
+    if (!session) {
+      void requestLogin()
+      return
+    }
+
+    changes.forEach((c) => savingCalendarIdsRef.current.add(c.scheduleId))
+    try {
+      await setCalendarAdditions({ eventId, changes })
+      // At the top: at the bottom it would cover the choices on a phone.
+      toast.success(t("addToCalendarSuccessAnnouncement"), { position: "top-center" })
+    } catch {
+      console.error("Failed to update calendar additions", { scheduleIds: changes.map((c) => c.scheduleId) })
+      toast.error(t("calendarErrorAnnouncement"))
+    } finally {
+      changes.forEach((c) => savingCalendarIdsRef.current.delete(c.scheduleId))
     }
   }
 
@@ -1017,6 +1076,60 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     />
   )
 
+  // Next and Previous close the sheet for good (set during render, like the registration sheet below).
+  if (calendarExport !== null && calendarExport.eventId !== eventId) setCalendarExport(null)
+  const calendarStages: Partial<Record<string, string>> = {
+    event: t("stageMainEvent"),
+    registration: t("stageRegistration"),
+    submission: t("stageSubmission"),
+    announcement: t("stageAnnouncement"),
+    preparation: t("stagePreparation"),
+  }
+  const calendarRows = detailSchedules.flatMap((schedule, index) =>
+    calendarExport?.scheduleIds.includes(schedule.id)
+      ? [{
+          id: schedule.id,
+          heading:
+            schedule.title ||
+            (schedule.stage && schedule.stage !== "event" ? calendarStages[schedule.stage] : undefined) ||
+            `${labels.defaultScheduleTitle} ${index + 1}`,
+          dateText: formatScheduleDateRange(schedule, locale),
+          title: schedule.title,
+          stage: schedule.stage,
+        }]
+      : [],
+  )
+  const calendarSheet = (
+    <CalendarExportSheet
+      open={calendarExport !== null && calendarExport.eventId === eventId && calendarRows.length > 0}
+      onOpenChange={(next) => {
+        if (!next) setCalendarExport(null)
+      }}
+      onCloseAutoFocus={handleCalendarExportCloseAutoFocus}
+      platform={calendarExport?.platform ?? "desktop"}
+      eventId={eventId}
+      eventSlug={data?.eventBySlug?.slug ?? ""}
+      locale={locale}
+      schedules={calendarRows}
+      onSelect={handleCalendarExportSelect}
+      labels={{
+        title: t("calendarSheetTitle"),
+        hints: { ios: t("calendarSheetHintIos"), android: t("calendarSheetHintAndroid"), desktop: t("calendarSheetHintDesktop") },
+        options: {
+          apple: t("calendarOptionApple"),
+          google: t("calendarOptionGoogle"),
+          outlook: t("calendarOptionOutlook"),
+          file: t("calendarOptionFile"),
+        },
+        allApple: t("calendarAllApple"),
+        allFile: t("calendarAllFile"),
+        close: t("calendarSheetClose"),
+        opensNewTab: labels.linkOpensNewTabLabel,
+        stages: calendarStages,
+      }}
+    />
+  )
+
   const panelProps = panelActions
     ? {
         statusLine,
@@ -1050,7 +1163,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
 
     if (!eventId) return
 
-    const changes: { scheduleId: string; isAddedToCalendar: boolean }[] = []
+    const removals: { scheduleId: string; isAddedToCalendar: boolean }[] = []
     const addedIds: string[] = []
 
     ;(data?.eventBySlug?.schedules || []).forEach((s) => {
@@ -1059,47 +1172,31 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       if (s.datePrecision === "month") return
       const isCurrentlyAdded = !!s.isAddedToCalendar
       const isNewlySelected = selectedIds.includes(s.id)
-      if (isCurrentlyAdded !== isNewlySelected) {
-        changes.push({ scheduleId: s.id, isAddedToCalendar: isNewlySelected })
-        if (isNewlySelected) {
-          addedIds.push(s.id)
-        }
-      }
+      if (isCurrentlyAdded && !isNewlySelected) removals.push({ scheduleId: s.id, isAddedToCalendar: false })
+      if (!isCurrentlyAdded && isNewlySelected) addedIds.push(s.id)
     })
 
-    if (changes.length === 0) return
+    // A toggle-on only offers the calendar choices: nothing is recorded as added until one is pressed
+    // (handleCalendarExportSelect), so closing the sheet leaves the schedule as it was.
+    if (addedIds.length > 0) openCalendarExport(addedIds)
+    // Confirming the dialog unchanged: the visitor wants the calendar choices again.
+    else if (removals.length === 0 && isCalendarDialogOpen && selectedIds.length > 0) openCalendarExport(selectedIds)
 
-    // Every toggle-ON always downloads its .ics, started right away: the file is built from the
-    // event's own data (the /api/calendar/ics route never reads calendar state), so it neither
-    // needs nor waits for the mutation -- the user is not held up by the save, and still gets the
-    // file if the save fails (the error announcement/rollback below covers the save itself).
-    // Navigating to an attachment response does not unload the page, so the in-flight mutation
-    // below is unaffected.
-    if (addedIds.length > 0) {
-      const queryParams = new URLSearchParams()
-      queryParams.set("eventId", eventId)
-      addedIds.forEach((id) => {
-        queryParams.append("scheduleId", id)
-      })
-      window.location.assign(`/api/calendar/ics?${queryParams.toString()}`)
-
-      posthog.capture("calendar_ics_downloaded", {
-        eventId,
-        scheduleIds: addedIds,
-      })
-    }
+    if (removals.length === 0) return
 
     try {
-      await setCalendarAdditions({ eventId, changes })
+      await setCalendarAdditions({ eventId, changes: removals })
     } catch (err) {
       // The mutation's own onError already announced the failure and rolled back the optimistic
       // flip. Re-throw so the dialog's awaited onConfirm keeps itself open instead of closing on
       // a false-success basis, and so no success toast is shown.
-      console.error("Failed to update calendar additions", { scheduleIds: changes.map((c) => c.scheduleId) })
+      console.error("Failed to update calendar additions", { scheduleIds: removals.map((c) => c.scheduleId) })
+      // The dialog has already given way to the sheet, so the failure is also said on screen.
+      if (addedIds.length > 0) toast.error(t("calendarErrorAnnouncement"))
       throw err
     }
 
-    toast.success(t("addToCalendarSuccessAnnouncement"))
+    toast.success(t("addToCalendarSuccessAnnouncement"), addedIds.length > 0 ? { position: "top-center" } : undefined)
   }
 
   // Story 3.6u (Task 6, AC6) — groups built from the already-loaded `sourcePosts` account data
@@ -1451,6 +1548,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
         ))}
         {/* Story 12.6: inside this tree, so inside the popup's DialogContent: Escape closes the sheet only (Radix layer stack). */}
         {registrationSheet}
+        {calendarSheet}
       </>
     )
   }
@@ -1503,6 +1601,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       {asideNode && <div className="mb-6 lg:self-stretch">{asideNode}</div>}
       </div>
       {registrationSheet}
+      {calendarSheet}
     </PageContainer>
     </>
   )

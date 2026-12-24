@@ -1,144 +1,44 @@
-import { createEvents, EventAttributes, DateArray } from 'ics';
-import { fromZonedTime } from 'date-fns-tz';
-import { isUnfilledValue, LOCATION_NOT_SPECIFIED } from '@festgrid/domain/events';
-import { IcsEventInput, IcsScheduleInput } from './types';
+import { createEvents, type DateArray, type EventAttributes } from 'ics';
+import type { CalendarEntry } from '@festgrid/domain/events';
+import { DEFAULT_DURATION_HOURS, toCalendarDates } from './instants';
 
-export * from './types';
+const dayArray = (day: string): DateArray => {
+  const [year, month, date] = day.split('-').map(Number);
+  return [year, month, date];
+};
 
-export function buildIcsCalendar(event: IcsEventInput, schedules: IcsScheduleInput[]): string {
-  const events: EventAttributes[] = schedules.map((schedule) => {
-    const title = schedule.title ? `${event.eventName}: ${schedule.title}` : event.eventName;
-    const description = event.description || undefined;
-    // Story 11.19 (AC 11a): the stored "Location not specified" placeholder is not a place,
-    // so it never becomes an ICS LOCATION line.
-    const realLocation = (value: string | null | undefined) =>
-      value && !isUnfilledValue(value, [LOCATION_NOT_SPECIFIED]) ? value : undefined;
-    const location =
-      realLocation(schedule.locationDetails?.formattedAddress) ||
-      realLocation(schedule.location) ||
-      realLocation(event.location) ||
-      undefined;
-    const url = event.url || undefined;
-    const uid = `${schedule.id}@festdaily.app`;
+const timeArray = (value: Date): DateArray => [
+  value.getUTCFullYear(),
+  value.getUTCMonth() + 1,
+  value.getUTCDate(),
+  value.getUTCHours(),
+  value.getUTCMinutes(),
+];
 
-    const hasStartTime = Boolean(schedule.eventStartTime);
-    const hasEndTime = Boolean(schedule.eventEndTime);
+function toIcsEvent(entry: CalendarEntry): EventAttributes {
+  const base = {
+    uid: `${entry.scheduleId}@festdaily.app`,
+    productId: 'FestDaily',
+    title: entry.title,
+    description: entry.description,
+    location: entry.location,
+    url: entry.url,
+  };
+  const dates = toCalendarDates(entry.timing);
+  if (dates.allDay) return { ...base, start: dayArray(dates.startDate), end: dayArray(dates.endDate) };
+  // 'utc' writes `...Z`; 'local' writes the wall-clock digits as they are.
+  const type = dates.utc ? ('utc' as const) : ('local' as const);
+  const start = { start: timeArray(dates.start), startInputType: type, startOutputType: type };
+  return dates.end
+    ? { ...base, ...start, end: timeArray(dates.end), endInputType: type, endOutputType: type }
+    : { ...base, ...start, duration: { hours: DEFAULT_DURATION_HOURS } };
+}
 
-    let start: DateArray;
-    let end: DateArray | undefined = undefined;
-    let duration: { hours: number } | undefined = undefined;
-    let startInputType: 'local' | 'utc' | undefined = undefined;
-    let startOutputType: 'local' | 'utc' | undefined = undefined;
-    let endInputType: 'local' | 'utc' | undefined = undefined;
-    let endOutputType: 'local' | 'utc' | undefined = undefined;
-
-    if (!hasStartTime) {
-      // All day event
-      const [sy, sm, sd] = schedule.eventStartDate.split('-').map(Number);
-      start = [sy, sm, sd];
-      if (schedule.eventEndDate) {
-        const [ey, em, ed] = schedule.eventEndDate.split('-').map(Number);
-        const d = new Date(ey, em - 1, ed);
-        d.setDate(d.getDate() + 1);
-        end = [d.getFullYear(), d.getMonth() + 1, d.getDate()];
-      } else {
-        const d = new Date(sy, sm - 1, sd);
-        d.setDate(d.getDate() + 1);
-        end = [d.getFullYear(), d.getMonth() + 1, d.getDate()];
-      }
-    } else {
-      // Has start time
-      const [sy, sm, sd] = schedule.eventStartDate.split('-').map(Number);
-      const [sh, smi] = schedule.eventStartTime!.split(':').map(Number);
-      const localStartDateStr = `${schedule.eventStartDate}T${schedule.eventStartTime}:00`;
-      
-      let useTimezone = false;
-      if (schedule.timezone) {
-        try {
-          const tzTest = fromZonedTime(localStartDateStr, schedule.timezone);
-          if (!isNaN(tzTest.getTime())) {
-            useTimezone = true;
-          }
-        } catch {
-          useTimezone = false;
-        }
-      }
-
-      if (useTimezone) {
-        const utcStartDate = fromZonedTime(localStartDateStr, schedule.timezone!);
-        start = [
-          utcStartDate.getUTCFullYear(),
-          utcStartDate.getUTCMonth() + 1,
-          utcStartDate.getUTCDate(),
-          utcStartDate.getUTCHours(),
-          utcStartDate.getUTCMinutes()
-        ];
-        startInputType = 'utc';
-        startOutputType = 'utc';
-      } else {
-        start = [sy, sm, sd, sh, smi];
-        startInputType = 'local';
-        startOutputType = 'local';
-      }
-
-      if (hasEndTime) {
-        const endDateStr = schedule.eventEndDate || schedule.eventStartDate;
-        const localEndDateStr = `${endDateStr}T${schedule.eventEndTime}:00`;
-        const [ey, em, ed] = endDateStr.split('-').map(Number);
-        const [eh, emi] = schedule.eventEndTime!.split(':').map(Number);
-
-        if (useTimezone) {
-          const utcEndDate = fromZonedTime(localEndDateStr, schedule.timezone!);
-          end = [
-            utcEndDate.getUTCFullYear(),
-            utcEndDate.getUTCMonth() + 1,
-            utcEndDate.getUTCDate(),
-            utcEndDate.getUTCHours(),
-            utcEndDate.getUTCMinutes()
-          ];
-          endInputType = 'utc';
-          endOutputType = 'utc';
-        } else {
-          end = [ey, em, ed, eh, emi];
-          endInputType = 'local';
-          endOutputType = 'local';
-        }
-      } else {
-        duration = { hours: 2 };
-      }
-    }
-
-    const base = {
-      uid,
-      title,
-      description,
-      location,
-      url,
-      start,
-      ...(startInputType ? { startInputType } : {}),
-      ...(startOutputType ? { startOutputType } : {}),
-    };
-
-    if (end) {
-      return {
-        ...base,
-        end,
-        ...(endInputType ? { endInputType } : {}),
-        ...(endOutputType ? { endOutputType } : {}),
-      } as EventAttributes;
-    } else {
-      return {
-        ...base,
-        duration,
-      } as EventAttributes;
-    }
-  });
-
-  const { error, value } = createEvents(events);
+export function buildIcsCalendar(entries: CalendarEntry[]): string {
+  const { error, value } = createEvents(entries.map(toIcsEvent));
   if (error || !value) {
     console.error('ICS ValidationError:', error);
     throw error || new Error('Failed to generate ICS');
   }
-
   return value;
 }

@@ -342,7 +342,9 @@ export type Event = {
   durableImageUrl?: Maybe<Scalars['String']['output']>;
   durableThumbnailUrl?: Maybe<Scalars['String']['output']>;
   eventName: Scalars['String']['output'];
+  eventTiers: Array<EventTier>;
   favoriteCount: Scalars['Int']['output'];
+  fromPrice?: Maybe<Scalars['Int']['output']>;
   hasPrivateContact: Scalars['Boolean']['output'];
   hashtags?: Maybe<Array<Scalars['String']['output']>>;
   highlight?: Maybe<Scalars['String']['output']>;
@@ -471,6 +473,37 @@ export type EventSourcePost = {
   sourcePostUrl?: Maybe<Scalars['String']['output']>;
   title?: Maybe<Scalars['String']['output']>;
 };
+
+/** One ticket tier of an event. Price is whole rupiah. `lowConfidence` is true when the amount is not in the caption text (it came from the poster). */
+export type EventTier = {
+  __typename?: 'EventTier';
+  audience: EventTierAudience;
+  conditions?: Maybe<Scalars['String']['output']>;
+  endDate?: Maybe<Scalars['String']['output']>;
+  kind: EventTierKind;
+  label: Scalars['String']['output'];
+  lowConfidence: Scalars['Boolean']['output'];
+  price?: Maybe<Scalars['Int']['output']>;
+  startDate?: Maybe<Scalars['String']['output']>;
+};
+
+export enum EventTierAudience {
+  Child = 'CHILD',
+  Group = 'GROUP',
+  LocalResident = 'LOCAL_RESIDENT',
+  Member = 'MEMBER',
+  Other = 'OTHER',
+  Public = 'PUBLIC',
+  Sponsor = 'SPONSOR',
+  Student = 'STUDENT',
+  Vendor = 'VENDOR'
+}
+
+export enum EventTierKind {
+  Other = 'OTHER',
+  TimeWindow = 'TIME_WINDOW',
+  Variant = 'VARIANT'
+}
 
 export enum EventType {
   Activity = 'ACTIVITY',
@@ -2651,7 +2684,7 @@ export type GetEventForIcsExportQueryVariables = Exact<{
 }>;
 
 
-export type GetEventForIcsExportQuery = { event: { id: string, eventName: string, slug: string, description: string | null, location: string | null, locationKeywords: Array<string> | null, schedules: Array<{ id: string, datePrecision: DatePrecision, eventStartDate: string, eventEndDate: string | null, eventStartTime: string | null, eventEndTime: string | null, timezone: string | null, location: string | null, locationKeywords: Array<string> | null, locationDetails: { formattedAddress: string | null } | null }> } | null };
+export type GetEventForIcsExportQuery = { event: { id: string, eventName: string, slug: string, description: string | null, highlight: string | null, organizerName: string | null, location: string | null, schedules: Array<{ id: string, title: string | null, stage: ScheduleStage, eventStartDate: string, eventEndDate: string | null, eventStartTime: string | null, eventEndTime: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, datePrecision: DatePrecision, displayIsDummy: boolean, performers: Array<string> | null, ticketPrice: string | null, applicableDaysOfWeek: Array<DayOfWeek> | null, location: string | null, locationDetails: { formattedAddress: string | null } | null }> } | null };
 
 export type GetEventsForCalendarQueryVariables = Exact<{
   limit?: number | null | undefined;
@@ -4667,18 +4700,25 @@ export const GetEventForIcsExportDocument = new TypedDocumentString(`
     eventName
     slug
     description
+    highlight
+    organizerName
     location
-    locationKeywords
     schedules {
       id
-      datePrecision
+      title
+      stage
       eventStartDate
       eventEndDate
       eventStartTime
       eventEndTime
       timezone
+      timezoneStatus
+      datePrecision
+      displayIsDummy
+      performers
+      ticketPrice
+      applicableDaysOfWeek
       location
-      locationKeywords
       locationDetails {
         formattedAddress
       }

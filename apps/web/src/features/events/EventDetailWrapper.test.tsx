@@ -86,6 +86,7 @@ vi.mock("@festgrid/analytics", () => ({
 vi.mock("sonner", () => ({
   toast: {
     success: vi.fn(),
+    error: vi.fn(),
   },
 }))
 
@@ -599,15 +600,15 @@ describe("EventDetailWrapper", () => {
     it("saving the calendar sends nothing for a month row marked as added (Story 11.33 part B review)", async () => {
       // The API refuses a month id, and one refused id fails the whole batch.
       setSchedules(
-        { id: "sched_day", eventStartDate: "2026-09-01" },
+        { id: "sched_day", eventStartDate: "2026-09-01", isAddedToCalendar: true },
         { id: "sched_month", eventStartDate: "2026-09-01", eventEndDate: "2026-09-30", datePrecision: "month", isAddedToCalendar: true },
       )
       renderIn()
       await screen.findByRole("heading", { name: "Test Event" })
       await waitFor(() => expect(capturedEventDetailViewProps.onAddToCalendar).toBeDefined())
-      await capturedEventDetailViewProps.onAddToCalendar(["sched_day"])
+      await capturedEventDetailViewProps.onAddToCalendar([])
       await waitFor(() => expect(setCalendarAdditionsCalls).toHaveLength(1))
-      expect(setCalendarAdditionsCalls[0].changes).toEqual([{ scheduleId: "sched_day", isAddedToCalendar: true }])
+      expect(setCalendarAdditionsCalls[0].changes).toEqual([{ scheduleId: "sched_day", isAddedToCalendar: false }])
     })
 
     it("directions open is captured with the event id only", async () => {
@@ -2332,10 +2333,15 @@ describe("EventDetailWrapper", () => {
     });
   })
 
-  it("handles add to calendar flow: ONE batched request with only the changed schedule, ICS download and analytics", async () => {
-    const assignMock = vi.fn()
-    vi.stubGlobal("location", { assign: assignMock })
+  const calendarSheetName = "EventDetailsPage.calendarSheetTitle"
+  const calendarSheetLinks = async () => within(await screen.findByRole("dialog", { name: calendarSheetName })).getAllByRole("link")
+  // A portal still mounted when the outer afterEach empties the body cannot be removed, so each test closes its sheet.
+  const closeCalendarSheet = async () => {
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: calendarSheetName })).toBeNull())
+  }
 
+  it("handles add to calendar flow: the schedule is recorded as added only when a calendar choice is pressed, in ONE request, with analytics", async () => {
     renderComponent()
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
@@ -2346,35 +2352,38 @@ describe("EventDetailWrapper", () => {
     // leaving sched_2's already-checked box checked.
     await capturedEventDetailViewProps.onAddToCalendar(["sched_1", "sched_2"])
 
-    // Exactly one request, carrying only sched_1 (changed) -- not sched_2 (unchanged)
-    expect(setCalendarAdditionsCalls).toEqual([
-      { eventId: "evt_1", changes: [{ scheduleId: "sched_1", isAddedToCalendar: true }] },
+    // Choices only for sched_1 (transitioned false -> true); jsdom reads as a desktop: Google, Outlook.com, file.
+    const links = await calendarSheetLinks()
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([
+      "/api/calendar/google?eventId=evt_1&scheduleId=sched_1&locale=en",
+      "/api/calendar/outlook?eventId=evt_1&scheduleId=sched_1&locale=en",
+      expect.stringMatching(/^\/api\/calendar\/ics\/[a-z0-9-]+\.ics\?eventId=evt_1&scheduleId=sched_1&locale=en$/),
     ])
+    // The open sheet alone records nothing.
+    expect(setCalendarAdditionsCalls).toEqual([])
+    expect(mockPosthogCapture).not.toHaveBeenCalledWith("event_added_to_calendar", expect.anything())
 
-    // Download only for sched_1 (transitioned false -> true)
-    await waitFor(() => {
-      expect(assignMock).toHaveBeenCalledWith(expect.stringContaining("/api/calendar/ics?eventId=evt_1&scheduleId=sched_1"))
-    })
-    expect(assignMock).toHaveBeenCalledTimes(1)
+    fireEvent.click(links[0])
+    expect(mockPosthogCapture).toHaveBeenCalledWith("calendar_export_selected", { eventId: "evt_1", scheduleIds: ["sched_1"], target: "google" })
+    // A second choice while the first is being saved adds nothing more.
+    fireEvent.click(links[2])
+    expect(mockPosthogCapture).toHaveBeenCalledWith("calendar_ics_downloaded", { eventId: "evt_1", scheduleIds: ["sched_1"] })
 
-    // Analytics capture
     await waitFor(() => {
       expect(mockPosthogCapture).toHaveBeenCalledWith("event_added_to_calendar", {
         eventId: "evt_1",
         scheduleId: "sched_1",
       })
-      expect(mockPosthogCapture).toHaveBeenCalledWith("calendar_ics_downloaded", {
-        eventId: "evt_1",
-        scheduleIds: ["sched_1"],
-      })
     })
-    expect(toast.success).toHaveBeenCalled()
+    // Exactly one request, carrying only sched_1 -- not sched_2 (unchanged)
+    expect(setCalendarAdditionsCalls).toEqual([
+      { eventId: "evt_1", changes: [{ scheduleId: "sched_1", isAddedToCalendar: true }] },
+    ])
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    await closeCalendarSheet()
   })
 
-  it("sends a multi-schedule confirm (adds and removals together) as ONE request and downloads only the toggled-on schedules", async () => {
-    const assignMock = vi.fn()
-    vi.stubGlobal("location", { assign: assignMock })
-
+  it("a confirm with adds and removals saves the removals at once and offers the calendar choices for the toggled-on schedules", async () => {
     renderComponent()
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
@@ -2383,14 +2392,11 @@ describe("EventDetailWrapper", () => {
     await capturedEventDetailViewProps.onAddToCalendar(["sched_1"])
 
     expect(setCalendarAdditionsCalls).toHaveLength(1)
-    expect(setCalendarAdditionsCalls[0].changes).toEqual([
-      { scheduleId: "sched_1", isAddedToCalendar: true },
-      { scheduleId: "sched_2", isAddedToCalendar: false },
-    ])
+    expect(setCalendarAdditionsCalls[0].changes).toEqual([{ scheduleId: "sched_2", isAddedToCalendar: false }])
 
-    expect(assignMock).toHaveBeenCalledTimes(1)
-    expect(assignMock).toHaveBeenCalledWith(expect.stringContaining("scheduleId=sched_1"))
-    expect(assignMock).not.toHaveBeenCalledWith(expect.stringContaining("scheduleId=sched_2"))
+    const hrefs = (await calendarSheetLinks()).map((a) => a.getAttribute("href"))
+    expect(hrefs.every((href) => href?.includes("scheduleId=sched_1"))).toBe(true)
+    expect(hrefs.some((href) => href?.includes("scheduleId=sched_2"))).toBe(false)
 
     await waitFor(() => {
       expect(mockPosthogCapture).toHaveBeenCalledWith("event_removed_from_calendar", {
@@ -2398,12 +2404,10 @@ describe("EventDetailWrapper", () => {
         scheduleId: "sched_2",
       })
     })
+    await closeCalendarSheet()
   })
 
-  it("never downloads an .ics for a removal-only change", async () => {
-    const assignMock = vi.fn()
-    vi.stubGlobal("location", { assign: assignMock })
-
+  it("offers no calendar choices for a removal-only change", async () => {
     renderComponent()
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
@@ -2412,7 +2416,7 @@ describe("EventDetailWrapper", () => {
     await capturedEventDetailViewProps.onAddToCalendar([])
 
     expect(setCalendarAdditionsCalls).toHaveLength(1)
-    expect(assignMock).not.toHaveBeenCalled()
+    expect(screen.queryByRole("dialog", { name: calendarSheetName })).toBeNull()
     // Let the mutation's onSuccess settle before the test ends (this file never unmounts trees).
     await waitFor(() => {
       expect(mockPosthogCapture).toHaveBeenCalledWith("event_removed_from_calendar", {
@@ -2423,33 +2427,24 @@ describe("EventDetailWrapper", () => {
     expect(mockPosthogCapture).not.toHaveBeenCalledWith("calendar_ics_downloaded", expect.anything())
   })
 
-  it("starts the .ics download immediately on toggle-on, without waiting for the save to finish", async () => {
-    const assignMock = vi.fn()
-    vi.stubGlobal("location", { assign: assignMock })
-
+  it("opens the choices at once on toggle-on, and closing them records nothing", async () => {
     renderComponent()
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
 
-    // Not awaited: the download must already have fired synchronously, before any network round trip.
-    const pending = capturedEventDetailViewProps.onAddToCalendar(["sched_1", "sched_2"])
-    expect(assignMock).toHaveBeenCalledWith(expect.stringContaining("/api/calendar/ics?eventId=evt_1&scheduleId=sched_1"))
-    expect(setCalendarAdditionsCalls).toHaveLength(0)
-    await pending
-    expect(setCalendarAdditionsCalls).toHaveLength(1)
-    // Let the mutation's onSuccess settle before the test ends (this file never unmounts trees).
-    await waitFor(() => {
-      expect(mockPosthogCapture).toHaveBeenCalledWith("event_added_to_calendar", {
-        eventId: "evt_1",
-        scheduleId: "sched_1",
-      })
+    act(() => {
+      void capturedEventDetailViewProps.onAddToCalendar(["sched_1", "sched_2"])
     })
+    expect(screen.getByRole("dialog", { name: calendarSheetName })).toBeInTheDocument()
+    await closeCalendarSheet()
+
+    expect(setCalendarAdditionsCalls).toHaveLength(0)
+    expect(mockPosthogCapture).not.toHaveBeenCalledWith("event_added_to_calendar", expect.anything())
+    expect(mockPosthogCapture).not.toHaveBeenCalledWith("calendar_export_selected", expect.anything())
+    expect(toast.success).not.toHaveBeenCalled()
   })
 
-  it("a failed batch is atomic: error announced and rejected (dialog stays open), no success toast -- but every toggled-on schedule still downloads its .ics (BUG-007)", async () => {
-    const assignMock = vi.fn()
-    vi.stubGlobal("location", { assign: assignMock })
-
+  it("a failed batch is atomic: error announced and shown, no success toast -- and every toggled-on schedule stays on offer (BUG-007)", async () => {
     currentMockEvent.schedules = [
       {
         id: "sched_ok",
@@ -2479,25 +2474,42 @@ describe("EventDetailWrapper", () => {
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
 
-    // Real UI usage (AddToCalendarDialog's handleConfirm) awaits onAddToCalendar inside a
-    // try/catch and keeps the dialog open on rejection, so the promise must reject.
-    await expect(capturedEventDetailViewProps.onAddToCalendar(["sched_ok", "sched_fail"])).rejects.toThrow()
+    await act(() => capturedEventDetailViewProps.onAddToCalendar(["sched_ok", "sched_fail"]))
+    const links = await calendarSheetLinks()
+    const all = links.find((a) => {
+      const href = a.getAttribute("href") ?? ""
+      return href.includes("scheduleId=sched_ok") && href.includes("scheduleId=sched_fail")
+    })
+    fireEvent.click(all!)
 
     await waitFor(() => {
       expect(screen.getByText("EventDetailsPage.calendarErrorAnnouncement")).toBeInTheDocument()
     })
-
-    // Both toggled-on schedules downloaded in one file request, whatever the save did.
-    expect(assignMock).toHaveBeenCalledTimes(1)
-    expect(assignMock).toHaveBeenCalledWith(expect.stringContaining("scheduleId=sched_ok"))
-    expect(assignMock).toHaveBeenCalledWith(expect.stringContaining("scheduleId=sched_fail"))
+    expect(toast.error).toHaveBeenCalledWith("EventDetailsPage.calendarErrorAnnouncement")
+    // The choices stay on offer, so the visitor can still fill their own calendar and press again.
+    expect(screen.getByRole("dialog", { name: calendarSheetName })).toBeInTheDocument()
 
     // Nothing was reported as added, and no success toast.
     expect(mockPosthogCapture).not.toHaveBeenCalledWith("event_added_to_calendar", expect.anything())
     expect(toast.success).not.toHaveBeenCalled()
+    await closeCalendarSheet()
   })
 
-  it("surfaces an error and keeps the dialog open when add to calendar mutation fails", async () => {
+  it("offers the calendar choices again when the dialog is confirmed unchanged, and saves nothing", async () => {
+    renderComponent()
+
+    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    act(() => capturedEventDetailViewProps.addToCalendarDialog.onOpenChange(true))
+
+    await act(() => capturedEventDetailViewProps.onAddToCalendar(["sched_2"]))
+
+    const hrefs = (await calendarSheetLinks()).map((a) => a.getAttribute("href"))
+    expect(hrefs.every((href) => href?.includes("scheduleId=sched_2"))).toBe(true)
+    expect(setCalendarAdditionsCalls).toHaveLength(0)
+    await closeCalendarSheet()
+  })
+
+  it("surfaces an error and keeps the choices open when saving the addition fails", async () => {
     currentMockEvent.schedules = [
       {
         id: "sched_fail",
@@ -2516,16 +2528,17 @@ describe("EventDetailWrapper", () => {
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
 
-    // Directly invoke onAddToCalendar (Story 1.6f Task 7) instead of driving the
-    // removed button/dialog UI -- real usage swallows the rejection the same way.
-    await capturedEventDetailViewProps.onAddToCalendar(["sched_fail"]).catch(() => {})
+    // Directly invoke onAddToCalendar (Story 1.6f Task 7), then press a calendar choice: that press saves.
+    await act(() => capturedEventDetailViewProps.onAddToCalendar(["sched_fail"]))
+    fireEvent.click((await calendarSheetLinks())[0])
 
     await waitFor(() => {
       expect(screen.getByText("EventDetailsPage.calendarErrorAnnouncement")).toBeInTheDocument()
     })
+    await closeCalendarSheet()
   })
 
-  it("surfaces an error and keeps the dialog open when setCalendarAdditions succeeds with null data (BUG-009)", async () => {
+  it("surfaces an error and keeps the choices open when setCalendarAdditions succeeds with null data (BUG-009)", async () => {
     currentMockEvent.schedules = [
       {
         id: "sched_null_data",
@@ -2544,9 +2557,9 @@ describe("EventDetailWrapper", () => {
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
 
-    // Directly invoke onAddToCalendar (Story 1.6f Task 7) instead of driving the
-    // removed button/dialog UI.
-    await capturedEventDetailViewProps.onAddToCalendar(["sched_null_data"]).catch(() => {})
+    // Directly invoke onAddToCalendar (Story 1.6f Task 7), then press a calendar choice: that press saves.
+    await act(() => capturedEventDetailViewProps.onAddToCalendar(["sched_null_data"]))
+    fireEvent.click((await calendarSheetLinks())[0])
 
     // A null-data "success" response must not be mistaken for a real success: no
     // false-success toast (this is the rejection contract that handleAddToCalendar
@@ -2555,6 +2568,7 @@ describe("EventDetailWrapper", () => {
       expect(screen.getByText("EventDetailsPage.calendarErrorAnnouncement")).toBeInTheDocument()
     })
     expect(toast.success).not.toHaveBeenCalled()
+    await closeCalendarSheet()
   })
 
   // A toggle is never run by itself after sign-in (it could undo a favorite the signed-out page did not know about).
