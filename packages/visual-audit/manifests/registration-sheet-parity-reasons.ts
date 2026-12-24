@@ -4,10 +4,6 @@
  */
 
 export const R = {
-  SUB:
-    'The "Mulai dari Rp X" line under the title is Story 12.6 Part B (tiers and `fromPrice` are not served by the API yet). Owner delivery order A, C, B (relayed answer 2026-12-23, decisions/s-C6.md): the difference is an OPEN parity entry until Part B closes it.',
-  SUB_DERIVED:
-    'The title sits higher in the prototype only because the "Mulai dari" line is stacked under it in the same header (Who-wins rule 5: closes with its root cause, the open subtitle entry; Part B).',
   CHIPS:
     'Per-option price and eligibility chips: `registration_options` holds no price or eligibility and the API serves none. Owner answer 2026-12-23 (decisions/s-C6.md, "Served data only"): no per-row price or eligibility chip; the difference is accepted; per-option price, eligibility and deadline are in the backlog (handoff D3 slice 3).',
   CLOSED_TEXT:
@@ -46,12 +42,12 @@ export const R = {
     'The bar button has the 4 px hard ink shadow of the Register primary (Story 12.6 AC 1: the same look as the Register primary; frame `detail-mobile`, gate `event-action-bar-neobrutalism-prototype-parity.ts`); this frame draws the small 2 px shadow. Two frames of the owner disagree. Owner answer 2026-12-24 (decisions/s-C6.md, "Match #2 only": keep this as built; the dashed low-confidence box is the one difference matched).',
   DARKINK:
     'In the dark theme the hard shadow is drawn in the project token `ink` (#edebd4, `apps/web` globals.css, DESIGN.md "Neobrutalist theme" dark mapping, owner decision 2026-12-20: tokens, never a per-screen value); the frame\'s own dark theme uses #fdfcf0. The live value also lists two empty ring layers of Tailwind\'s box-shadow variables first (format, Who-wins rule 4). Same offset and blur on both sides.',
-  FROM:
-    'The "Mulai dari Rp X" line of the side card is Story 12.6 Part B (tiers and `fromPrice` are not served by the API yet). Owner delivery order A, C, B (relayed answer 2026-12-23, decisions/s-C6.md): an OPEN parity entry until Part B closes it.',
+  FROM_ORDER:
+    'The "Mulai dari Rp X" line of the side card (Story 12.6 Part B, the API\'s `fromPrice`) follows the frame\'s order inside the status block: after the caption and the status text. Only the block\'s own place differs: the frame draws it above the button, here it sits under the button at 12 px (owner decision 2026-12-23, Story 12.5a, `frontend-ui.md` "Register"), so the line\'s y follows from that decision (Who-wins rule 5). The text, size, weight, line height and colour are compared and match the frame (regular weight, 18 px line, token colour, no opacity; the decision of 2026-12-24 under the autopilot delegation of the owner).',
   ASIDE_PAD:
     'The side card shipped with Story 12.5 has 16 px padding (the frame draws 20 px). Story 12.6 does not change the card\'s frame; the width of the button and its position follow from it (Who-wins rule 5). Owner answer 2026-12-24 (decisions/s-C6.md, "Match #2 only": keep this as built; the dashed low-confidence box is the one difference matched).',
   ASIDE_HEIGHT:
-    'The card is shorter than the frame\'s: the status block sits under the button at 12 px (owner decision 2026-12-23, Story 12.5a, `frontend-ui.md` "Register"), the "Mulai dari" line is open until Part B, the padding is as built (owner answer 2026-12-24) and the card has one row of three short buttons. It closes with those root causes (Who-wins rule 5) and stays OPEN with them.',
+    'The card is shorter than the frame\'s: the status block sits under the button at 12 px (owner decision 2026-12-23, Story 12.5a, `frontend-ui.md` "Register"), the "Mulai dari" line is part of that block (`FROM_ORDER`), the padding is as built (owner answer 2026-12-24) and the card has one row of three short buttons. It closes with those root causes (Who-wins rule 5) and stays OPEN with them.',
   ASIDE_STATUS_SIZE:
     'The side card\'s status is 12 px bold under the button (owner decision 2026-12-23, Story 12.5a, `frontend-ui.md` "Register": the status is at 12 px, the text floor of the project for small text); the frame draws the caption at 11 px and the status at 16 px above the button.',
   ASIDE_STATUS_STYLE:

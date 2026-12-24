@@ -62,6 +62,7 @@ const CTA_MOTION_CLASS = 'font-bold uppercase tracking-wide motion-safe:animate-
  */
 export function EventActionPanel({
   variant,
+  fromPriceText = null,
   actions,
   directionsHref,
   favorite,
@@ -297,9 +298,14 @@ export function EventActionPanel({
           <>
             {primary}
             {trustLine}
+            {/* The "Mulai dari" line follows the frame's order inside the status block under the button; without that block it stands alone. */}
+            {!(!pending && actions.primary === 'REGISTER' && registration) && fromPriceText && (
+              <p data-from-price className="font-mono text-xs font-normal leading-normal text-foreground">{fromPriceText}</p>
+            )}
             {!pending && actions.primary === 'REGISTER' && registration && (
               <RegistrationStatusBlock
                 variant="aside"
+                fromPriceText={fromPriceText}
                 status={registration.status}
                 hostText={multiOptions ? null : registration.hostText}
                 caution={multiOptions ? null : registration.caution}

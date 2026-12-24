@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { CONTACT_EVENT_PATH, CONTACT_NUMBER, mockContactApi } from './registration-contact-mock';
 import { SHEET_EVENT_PATH, mockRegistrationSheetApi } from './registration-sheet-mock';
 
+import { settleLayout } from '@festgrid/visual-audit/page-overflow';
 import { openFilterDrawer } from './helpers/filters';
 import { removeLeftoverBlock } from './helpers/link-blocks';
 /**
@@ -32,6 +33,21 @@ const VIEWPORTS = {
   phone: { width: 375, height: 812 },
 } as const;
 const THEMES = ['light', 'dark'] as const;
+
+/**
+ * Opens the event popup of the seeded fictional event the way `responsive-popups.spec.ts` opens its modal scenarios: wait for hydration, ONE click on
+ * the card title, wait for the intercepted route. (A click repeated inside `toPass` can toggle or navigate twice; Story 12.6 review round 2.)
+ */
+async function openSeededEventModal(page: Page) {
+  await page.goto('/en');
+  await page.locator('main').waitFor();
+  await settleLayout(page);
+  await page.locator('article h3', { hasText: 'Ongoing Culture Fest 2026-2027' }).first().click();
+  await page.waitForURL(/\/en\/events\//);
+  const popup = page.getByRole('dialog').first();
+  await expect(popup).toBeVisible({ timeout: 15000 });
+  return popup;
+}
 
 /**
  * next-themes reads the `theme` key from localStorage before the first paint and rewrites the <html> class on hydration,
@@ -245,17 +261,38 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await audit(page, `registration sheet open page ${vpName} ${theme}`);
       });
 
+      // Story 12.6 Part B: the "Price" section of the seeded fictional event (five tiers: collapsed to two rows by default). The collapsed page is
+      // audited by the plain event-detail scenarios; here the toggle is pressed so the vendor and ended rows are audited too. Written for CI.
+      test('event detail page (price section expanded)', async ({ page }) => {
+        await useTheme(page, theme);
+        await page.goto(SHEET_EVENT_PATH);
+        const toggle = page.getByRole('button', { name: 'Show all prices (5)' });
+        await expect(toggle).toBeVisible({ timeout: 15000 });
+        await toggle.scrollIntoViewIfNeeded();
+        await toggle.click();
+        await expect(page.getByRole('button', { name: 'Show less' })).toBeVisible();
+        await expect(page.getByText('Pre-sale')).toBeVisible();
+        await audit(page, `price section expanded page ${vpName} ${theme}`);
+      });
+
+      // Story 12.6 Part B (review): the same section inside the popup (the seeded, unmocked event), collapsed and then expanded. Written for CI.
+      test('event detail modal (price section: collapsed, expanded)', async ({ page }) => {
+        await useTheme(page, theme);
+        const popup = await openSeededEventModal(page);
+        const toggle = popup.getByRole('button', { name: 'Show all prices (5)' });
+        await expect(toggle).toBeVisible({ timeout: 15000 });
+        await toggle.scrollIntoViewIfNeeded();
+        await audit(page, `price section collapsed modal ${vpName} ${theme}`);
+        await toggle.click();
+        await expect(popup.getByRole('button', { name: 'Show less' })).toBeVisible();
+        await expect(popup.getByText('Pre-sale')).toBeVisible();
+        await audit(page, `price section expanded modal ${vpName} ${theme}`);
+      });
+
       test('event detail modal (registration sheet: button, open sheet)', async ({ page }) => {
         await useTheme(page, theme);
         await mockRegistrationSheetApi(page, { lowConfidence: true });
-        await page.goto('/en');
-        const card = page.locator('article').filter({ hasText: 'Ongoing Culture Fest 2026-2027' }).first();
-        await expect(card).toBeVisible({ timeout: 15000 });
-        await expect(async () => {
-          if (!(await page.getByRole('dialog').isVisible())) await card.click();
-          await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5000 });
-        }).toPass({ timeout: 40000 });
-        const popup = page.getByRole('dialog').first();
+        const popup = await openSeededEventModal(page);
         const button = popup.getByRole('button', { name: /^Choose registration \(3\)/ }).filter({ visible: true }).first();
         await expect(button).toBeVisible({ timeout: 15000 });
         await audit(page, `registration sheet button modal ${vpName} ${theme}`);
