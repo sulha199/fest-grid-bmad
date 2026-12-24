@@ -50,6 +50,7 @@ This document outlines the product requirements for FestDaily, a platform design
 *   **3.2.2. Dedicated Favorite Events Page:** A dedicated page will show all favorited events.
 *   **3.2.3. Dedicated Added Events Page:** A dedicated page will show all events the user has added to their calendar.
 *   **3.2.4. Personalized Discovery (FR148 to FR155):** **[PLANNED: Personalized Discovery, epic to be set; not yet built]** Favorites and calendar additions also shape the default Discovery list (Section 3.21).
+*   **3.2.5. Viewed Events History (FR156):** **[PLANNED: Personalized Discovery, epic to be set; not yet built]** A signed-in user can see the events whose detail page they opened (Section 3.22).
 
 ### 3.3 Saved Location Preferences
 *   Users can save multiple named locations (e.g., "Home", "Work").
@@ -481,6 +482,14 @@ Each time a signed-in user opens the app, the default Discovery list shows a sel
 *   **Signed-Out Visitors (FR154):** No bucket is kept. The list is in date order, with events near the visitor first when browser location is granted. The location is used for that request and not stored.
 *   **Measurement (FR155):** Card impressions in Discovery are recorded with the list position and whether the card came from the bucket or the date order, so personalized and date order can be compared behind a feature flag. The bucket's list of events and the user's interests are not sent. Measurement ships with the personalized list, not after it.
 *   **Not in Version 1:** onboarding interest chips (version 1.1), ordering by the event's target audience area (version 2), and a push or email digest.
+
+### 3.22 Viewed Events History (added 2026-12-24; FR156) **[PLANNED: Personalized Discovery, epic to be set; not yet built]**
+
+*   **What Is Recorded:** when a signed-in user opens an event's detail page, by any route (a list, Next or Previous, or a direct link), the event and the time are saved on the server. There is one entry per event, moved to the top when the event is opened again. A card that only appeared in a list is not recorded here (that is the device-only "seen" list of FR152). Nothing is recorded for signed-out visitors.
+*   **History Page:** reached from the user menu, for signed-in users only. It lists viewed events, latest view first, with infinite scroll, skeleton loading and the usual detail navigation (Section 3.12). Ended events stay listed. Deleted or hidden events are left out, and a merged event shows as the event it was merged into.
+*   **Independent of Personalization:** history is recorded whether personalization is on or off, and a personalization reset does not clear it `[ASSUMPTION]`. It is not an interest signal for the bucket `[ASSUMPTION]`.
+*   **Control and Retention:** the user can clear the whole history `[ASSUMPTION]`. No automatic expiry `[ASSUMPTION]`.
+*   **Data:** readable only by its owner, never sent to analytics or logs as a list, never part of sellable data (Section 5). On account deletion it follows the account's own rule: kept while the account is only soft-deleted, deleted when the account is permanently deleted.
 
 ## 4. Event Data Schema
 

@@ -31,6 +31,7 @@ A plan, not a PRD, architecture decision or story. It changes no code. New requi
 - **Not interested (2026-12-24):** stored per event; after 3 in one category that category is lowered (not hidden), restored by a new favorite; religion and holiday are never lowered.
 - **Reset** keeps favorites and calendar additions. **Account deletion:** bucket data follows the account's own rule (kept while soft-deleted).
 - **Starting targets:** personalized at least 10% better than date order; fewer than 5% turn it off.
+- **Viewed events history (2026-12-24, PRD 3.22):** for signed-in users, events opened on the detail page are saved on the server and listed on a History page in the user menu. Separate from the device-only seen list.
 - Step 1 and step 2 are planned now. A separate read Lambda is not.
 
 Every number below (200 IDs, 6 hours, 60 days, 3 days, 14 days, the quotas) is an untested starting value.
@@ -126,6 +127,7 @@ Every new table enables row level security in its migration (`row-level-security
 | E | Settings: on or off, reset; privacy text | B |
 | F | Signed-out: date order, area first when location is granted | A |
 | G | Measurement: impressions with rank position and source, behind a PostHog flag | D |
+| H | Viewed events history: table with row level security, record on detail page, History page in the user menu | architecture |
 
 Privacy for G: send position and source, not the bucket's ID list or the user's interests.
 
