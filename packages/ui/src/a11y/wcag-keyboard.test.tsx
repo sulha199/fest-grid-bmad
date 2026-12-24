@@ -900,7 +900,7 @@ describe('contact the organizer (Story 12.10 part B): keyboard', () => {
     render(<ContactSectionHarness options={[whatsAppOption]} />);
     const trigger = screen.getByRole('button', { name: 'Message on WhatsApp' });
     await user.click(trigger);
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
     expect(dialog.contains(document.activeElement)).toBe(true);
     for (let i = 0; i < 6; i++) {
       await user.tab();
@@ -910,7 +910,7 @@ describe('contact the organizer (Story 12.10 part B): keyboard', () => {
     open.focus();
     expect(open).toHaveFocus();
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Preview your message' })).toBeNull());
     expect(trigger).toHaveFocus();
   });
   it('Cancel is operable with Enter and Space', async () => {
@@ -920,7 +920,7 @@ describe('contact the organizer (Story 12.10 part B): keyboard', () => {
     const cancel = await screen.findByRole('button', { name: 'Cancel' });
     cancel.focus();
     await user.keyboard('{Enter}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Preview your message' })).toBeNull());
   });
   it('after a refused reveal the focus is never lost to <body>', async () => {
     const user = userEvent.setup();
@@ -963,11 +963,11 @@ describe('contact the organizer (Story 12.10 part B): keyboard', () => {
       const cancel = await screen.findByRole('button', { name: 'Cancel' });
       cancel.focus();
       await user.keyboard(key);
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Preview your message' })).toBeNull());
       expect(trigger).toHaveFocus();
     }
     await user.click(trigger);
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
     const open = within(dialog).getByRole('link', { name: /Open WhatsApp/ });
     expect(open).toHaveAttribute('href', expect.stringMatching(/^\/go\/ro_/));
     open.focus();
@@ -998,16 +998,59 @@ describe('contact the organizer (Story 12.10 part B): keyboard', () => {
     };
     render(<Harness />);
     await user.click(screen.getAllByRole('button', { name: 'Message on WhatsApp' })[0]);
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
     const show = within(dialog).getByRole('button', { name: 'Show number' });
     show.focus();
     await user.keyboard('{Enter}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Preview your message' })).toBeNull());
     const [remaining] = screen.getAllByRole('listitem');
     await waitFor(() => expect(remaining.contains(document.activeElement)).toBe(true));
     expect(document.body).not.toHaveFocus();
     await user.keyboard('{Enter}');
     const heading = await screen.findByRole('heading', { level: 2, name: 'Contact the organizer' });
     await waitFor(() => expect(heading).toHaveFocus());
+  });
+  it('"Contacts (N)": Enter and Space open the sheet, Tab stays inside it, Escape closes it and focus returns to the button', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness open={false} options={[phoneOption, whatsAppOption]} />);
+    const button = screen.getByRole('button', { name: 'Contacts (2)' });
+    for (const key of ['{Enter}', ' ']) {
+      button.focus();
+      await user.keyboard(key);
+      const sheet = await screen.findByRole('dialog', { name: 'Contact the organizer' });
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      for (let i = 0; i < 8; i++) {
+        await user.tab();
+        expect(sheet.contains(document.activeElement)).toBe(true);
+      }
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+      expect(button).toHaveFocus();
+    }
+  });
+  it('Escape on the message preview closes the preview and leaves the contact sheet open', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    await screen.findByRole('dialog', { name: 'Preview your message' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Preview your message' })).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'Contact the organizer' })).toBeInTheDocument();
+  });
+  it('the preview Close button is focusable and closes the preview with Enter and with Space', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    const trigger = screen.getByRole('button', { name: 'Message on WhatsApp' });
+    for (const key of ['{Enter}', ' ']) {
+      await user.click(trigger);
+      const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
+      const close = within(dialog).getByRole('button', { name: 'Close' });
+      close.focus();
+      expect(close).toHaveFocus();
+      await user.keyboard(key);
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Preview your message' })).toBeNull());
+      expect(trigger).toHaveFocus();
+    }
   });
 });
