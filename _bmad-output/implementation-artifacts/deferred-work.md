@@ -1338,3 +1338,25 @@ Not implemented here per this investigation's explicit scope (investigation only
 - Registration-stage month row passes the whole-month containment on its last day alone (`display_start_date` of a `registration` row is its end date): Differences item 3 of the story, Story 11.34 (read `event_start_date`/`event_end_date` for a month row).
 - Notification is transition-only: a month teaser whose first day row comes from a non-organizer post, `submitCorrection`, the re-extract apply, the drain, the stub scan or the AI-review apply is never announced later; the moderator-accept send after commit swallows errors. Assumption 1 and the owner's AI-review decision; Stories 11.34 / 11.35.
 - Month rows in scoring and primary selection, latent until 11.34 writes them: two month rows of one month score 0 days (a full date-proximity weight; AC 8 text, a 11.35 scoring question); `hasCompleteDateAndLocation` counts a month row as a complete date; a month-only post inserts month rows beside a stored same-month day row on every enrich; `normalizeMonthSchedule` accepts `2027-13-05`.
+
+## Deferred from: code review of story-11.30 (2026-12-24)
+
+- Clue gate list has no venue-conflict gate (organizer match at a different venue queues a `mid`); promotion and the AI floor both refuse venue conflicts. Spec question for the Story 11.31 sample.
+- Evaluation mode (`core-name-shadow-evaluation.ts` `listPairs`) self-joins `events` with `similarity()` as a function (no trigram index) and its cap keeps the oldest pairs; fix before the first production run.
+- `evaluateStoredPair` reads `DEDUP_CORE_NAME_CLUE` from the script's own environment; once Story 11.31 switches the Lambdas on, a clue-queued pair exports as `tier: low` and the floor answers `low-tier` before `core-name-only`.
+- Core input trimmed three ways (SQL `btrim`, the `%` leg's `= ''`, JS `.trim()`): a whitespace-only core can differ between admission and scoring.
+- `dedup-tier-single-derivation.ratchet.test.ts` is shallow (regex comment strip, `process.cwd()`, only `apps/backend/src`, misses a destructured env read).
+- Spine AD-30 amended paragraph still names `buildRacePackNameCondition` (now `buildCoreNameCondition`).
+
+## Deferred from: slice review 1 of C10 (Story 11.30) (2026-12-24)
+
+- `match-event-to-existing.ts` `runCoreNameShadow`: with the switch off every ingest opens a nested transaction and evaluates every core-only candidate (about 4 round trips each, up to 20); bound or batch before the shadow runs at volume.
+- `core-name-match.ts` `coreTokenCount`: a core in a script without spaces, or one normalising to one token, is always `short-core`; measure in the Story 11.31 sample.
+- `coreNameSimilarity` (a float) sits in `evidenceHash`: a core-name backfill between export and apply makes a pair `stale-evidence`; `coreLift` alone would serve the floor.
+- `core-name-shadow-evaluation.ts`: `NAME_SIMILARITY_FLOOR`, the core expression, the organizer and stub logic and `TIER_RANK` are written a second time; one derivation, one constant.
+- `core-name-shadow-evaluation.test.ts`: `listPairs` cap (`LIMIT 5001`, oldest first) makes the test environment-dependent; add a `statement_timeout` before the first owner run.
+- The shadow error goes to `console.error` with the error class name only, not to the decision line; a SQLSTATE code would tell failures apart; document the line.
+- `dedup_report.py` `validate_signals`: `coreNameSimilarity` has no 0..1 or finiteness check.
+- `env.ts` `BackendEnv.dedupCoreNameClue` is never read in production (dead surface).
+- `7-event-dedup.md` Logs Insights query for `coreLift` and `coreGate` is not verified to run.
+- AC 9 is proven only by CI (infrastructure test did not run in the sandbox, `dev` stage only; `ci.yml` passes the variable on the prod deploy only).

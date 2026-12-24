@@ -204,6 +204,8 @@ export async function buildDedupReviewPair(
       minDayDiff: toDedupReviewDayDiff(evaluation.minDayDiff),
       organizerMatch: evaluation.organizerMatch,
       sharedLink: evaluation.sharedLink,
+      coreNameSimilarity: evaluation.coreNameSimilarity,
+      coreLift: evaluation.coreLift,
     },
     sameAccount: [...candidate.accountIds].some((id) => newEvent.accountIds.has(id)),
     undoneMergeCount: Number(undone),
