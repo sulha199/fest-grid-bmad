@@ -23,7 +23,7 @@ const NOW = new Date('2090-06-05T00:00:00.000Z');
 const MARK = 'zqmark';
 
 function sched(start: string, over: Partial<M.MonthSchedule> = {}): M.MonthSchedule {
-  return { start, end: null, startTime: null, stage: 'event', location: null, latitude: null, longitude: null, ...over };
+  return { start, end: null, precision: 'day', startTime: null, stage: 'event', location: null, latitude: null, longitude: null, ...over };
 }
 
 function row(over: Partial<M.MonthEventRow> = {}): M.MonthEventRow {
@@ -132,6 +132,30 @@ test('D1: rows and distinct events, split by state, source, stage and start time
   // two rows of one event: two rows, one event
   const two = M.countWholeMonthRows([row({ id: 'z', schedules: [sched('2090-01-01', { end: '2090-01-31' }), sched('2090-02-01', { end: '2090-02-28' })] })]);
   assert.deepStrictEqual(get(two.single, 'total'), [2, 1]);
+});
+
+test('D1 and D6: a row already marked month is counted apart, not as a whole-month row stored as day', () => {
+  const month = (start: string, end: string) => sched(start, { end, precision: 'month' });
+  const rows = [
+    row({ id: 'asDay', sourceKind: 'roundup', schedules: [sched('2090-06-01', { end: '2090-06-30' })] }),
+    row({ id: 'marked', schedules: [month('2090-07-01', '2090-07-31'), month('2090-08-01', '2090-08-31')] }),
+    row({ id: 'both', schedules: [sched('2090-06-01', { end: '2090-06-30' }), month('2090-09-01', '2090-09-30')] }),
+    row({ id: 'markedPast', active: false, schedules: [month('2020-03-01', '2020-03-31')] }),
+    ...Array.from({ length: 97 }, (_, i) => row({ id: `n${i}` })),
+  ];
+  const d1 = M.countWholeMonthRows(rows);
+  assert.deepStrictEqual(get(d1.single, 'total'), [2, 2]);
+  assert.deepStrictEqual([get(d1.marked, 'total'), get(d1.marked, 'state=active'), get(d1.marked, 'state=past')], [[4, 3], [3, 2], [1, 1]]);
+  const m = M.measure(rows, new Map(), [], 0);
+  assert.deepStrictEqual([m.d6.d1ActiveEvents, m.d6.sharePercent, m.d6.above], [2, 2, true]);
+  assert.deepStrictEqual([m.d6WithMarked.d1ActiveEvents, m.d6WithMarked.sharePercent], [3, 3]); // 'both' counts once
+  const text = M.formatMeasurement(m).join('\n');
+  assert.ok(text.includes('rows already marked month (not counted above)'));
+  assert.ok(text.includes('D6 with the events already marked month added: 3.0%'));
+  assert.ok(text.includes('AD-63 note threshold: 1%: look-alikes only above; with marked month events above'));
+  // the two verdicts differ when only marked events pass the line
+  const onlyMarked = M.measure([row({ id: 'm', schedules: [month('2090-07-01', '2090-07-31')] })], new Map(), [], 0);
+  assert.deepStrictEqual([onlyMarked.d6.above, onlyMarked.d6WithMarked.above], [false, true]);
 });
 
 test('D2: day of month, the filters, both bases, the excess on day 1 (positive, zero mean, negative)', () => {
@@ -358,7 +382,7 @@ test('D6: the two terms, the share, an event counted by both terms, the 1% line 
   assert.strictEqual(m.activeEvents, 99);
   assert.deepStrictEqual([m.d6.d1ActiveEvents, m.d6.d2ActiveExcess], [1, 1 - 0 / 27]);
   const text = M.formatMeasurement(m).join('\n');
-  assert.ok(text.includes('AD-63 note threshold: 1%: above') && text.includes('whole-month row 1 + day 1 excess on the active base 1.0, over 99 active events'));
+  assert.ok(text.includes('AD-63 note threshold: 1%: look-alikes only above') && text.includes('whole-month row stored as day 1 + day 1 excess on the active base 1.0, over 99 active events'));
   assert.ok(M.formatMeasurement(M.measure([], new Map(), [], 0)).join('\n').includes('D6 share of month-only look-alikes among active events: n/a'));
 });
 
@@ -751,7 +775,7 @@ test('decide through runMonthDates over written files; a file inside the reposit
   }
 });
 
-test('source scan: no write statement, no writer import, no top-level client import, no .env.local, no precision column read', () => {
+test('source scan: no write statement, no writer import, no top-level client import, no .env.local, the precision column is only read', () => {
   const source = fs.readFileSync(path.join(__dirname, 'measure-month-dates.ts'), 'utf8');
   const code = source
     .split('\n')
@@ -762,7 +786,8 @@ test('source scan: no write statement, no writer import, no top-level client imp
   assert.ok(!/resolve-suggested-match|merge-events|resolveSuggestedMatch|mergeEvents/.test(code), 'no writer import');
   assert.ok(!/from '\.\.\/src\/db\/client/.test(code) && !/^import .*\/db\/client/m.test(code), 'no top-level database client import');
   assert.ok(!/\.env\.local|dotenv/.test(code), 'no .env.local read');
-  assert.ok(!/date_precision|datePrecision/.test(source), 'the precision column is not read (Meaning 9)');
+  assert.ok(code.includes('precision: schedules.datePrecision'), 'the precision column is read (owner decision 2026-12-25)');
+  assert.ok(!/date_precision\s*=|datePrecision\s*:/.test(code), 'and never written');
   assert.ok(!/isNull\(events\.deletedAt\)/.test(code), 'soft delete only through activeOnly');
   assert.ok(/require\.main === module/.test(code) && /openProductionConnection/.test(code));
   for (const forbidden of ['normalizeEventNameForMatch', 'hasVenueMatch', 'venueTextsSamePlace', 'isWholeMonthRange', 'buildActiveEventCondition']) assert.ok(code.includes(forbidden), forbidden);
@@ -814,7 +839,7 @@ test('integration: the readers, every count, both samples, decide, privacy and t
     extraPosts?: Array<{ id: string }>;
     ordinal?: number;
     detail?: 'stub' | 'full';
-    scheds: Array<{ start: string; end?: string; time?: string; stage?: string; location?: string; lat?: number; lng?: number }>;
+    scheds: Array<{ start: string; end?: string; precision?: 'month'; time?: string; stage?: string; location?: string; lat?: number; lng?: number }>;
     deleted?: boolean;
     mergedInto?: string;
   }): Promise<string> {
@@ -840,6 +865,7 @@ test('integration: the readers, every count, both samples, decide, privacy and t
         eventId: r.id,
         eventStartDate: s.start,
         eventEndDate: s.end ?? null,
+        datePrecision: s.precision ?? 'day',
         eventStartTime: s.time ?? null,
         stage: (s.stage ?? 'event') as 'event',
         location: s.location ?? null,
@@ -868,6 +894,7 @@ test('integration: the readers, every count, both samples, decide, privacy and t
   await ev({ key: 'deleted', name: `${MARK} Harbor Fest Night`, deleted: true, scheds: [{ start: '2090-06-16' }, { start: '2090-06-01', end: '2090-06-30' }] });
   const mergedInto = idOf.get('datedLate')!;
   await ev({ key: 'merged', name: `${MARK} Harbor Fest Night`, mergedInto, scheds: [{ start: '2090-06-17' }, { start: '2090-06-01', end: '2090-06-30' }] });
+  await ev({ key: 'markedMonth', name: `${MARK} Marked Calendar Item`, scheds: [{ start: '2090-10-01', end: '2090-10-31', precision: 'month' }] });
   await ev({ key: 'noSchedule', name: `${MARK} No Schedule`, scheds: [] });
 
   const [user] = await db.insert(users).values({ email: `m36-${suffix}@example.test`, name: 'Fixture', role: 'moderator' }).returning({ id: users.id });
@@ -882,7 +909,7 @@ test('integration: the readers, every count, both samples, decide, privacy and t
   await t.test('readLiveEvents: live set, source kind, active flag, schedules, post links', async () => {
     const rows = await readOurs();
     const byKey = (key: string) => rows.find((r) => r.id === idOf.get(key))!;
-    assert.strictEqual(rows.length, 8); // the deleted and the merged event are not read; the one with no schedule is live
+    assert.strictEqual(rows.length, 9); // the deleted and the merged event are not read; the one with no schedule is live
     assert.ok(!rows.some((r) => r.id === idOf.get('deleted') || r.id === idOf.get('merged')));
     assert.strictEqual(byKey('proxyRound').sourceKind, 'roundup');
     assert.strictEqual(byKey('cur').sourceKind, 'curator');
@@ -895,6 +922,7 @@ test('integration: the readers, every count, both samples, decide, privacy and t
     assert.deepStrictEqual(byKey('datedEarly').postIds.sort(), [pLinked.id, pLinked2.id].sort());
     assert.strictEqual(byKey('proxyRound').primaryPostId, pRound.id);
     assert.strictEqual(byKey('datedLate').schedules[0].location, 'harbor hall');
+    assert.deepStrictEqual([byKey('markedMonth').schedules[0].precision, byKey('datedLate').schedules[0].precision], ['month', 'day']);
   });
 
   await t.test('the counts over the fixture rows (D1 to D6, D4 and D5, the ledger) and the whole run', async () => {
@@ -903,6 +931,7 @@ test('integration: the readers, every count, both samples, decide, privacy and t
     assert.deepStrictEqual(get(d1.single, 'total'), [2, 2]); // proxyRound June, pastCur March
     assert.deepStrictEqual([get(d1.single, 'state=active'), get(d1.single, 'state=past'), get(d1.single, 'start time=with')], [[1, 1], [1, 1], [1, 1]]);
     assert.deepStrictEqual(get(d1.multi, 'total'), [1, 1]);
+    assert.deepStrictEqual(get(d1.marked, 'total'), [1, 1]); // markedMonth October, not in the single-month table
     const d2 = M.countFirstDayExcess(rows, false);
     assert.deepStrictEqual([d2.byDay[1], d2.byDay[28]], [2, 1]); // proxyRound 07-01, cur 06-01 (end = start); the whole-month row is not a day row
     const proxies = M.findMonthProxies(rows);

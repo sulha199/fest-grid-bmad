@@ -14,8 +14,9 @@
  * repository or under a folder named `private/`, and prints the sha256 of each. The script reads `DATABASE_URL` from the environment only,
  * runs in a `REPEATABLE READ, READ ONLY` transaction, refuses a role that cannot bypass row level security, and holds no write statement.
  *
- * Limit (Meaning 9): the precision column of a schedule is not read. Run before Story 11.34 writes any month row, every stored row is a day
- * row; re-run later, month rows would be counted in D1 as "stored as day".
+ * Precision (owner decision 2026-12-25, replaces Meaning 9 of the story): `schedules.date_precision` is read. D1 counts only whole-month
+ * rows stored as `day`; rows already marked `month` are counted apart. D6 is printed twice: month-only look-alikes alone, and the
+ * look-alikes together with the events already marked `month`.
  *
  * D1 and D2 are separate functions that do not depend on the name-rule code, so the "day precision only" fallback would be a deletion.
  * This module imports no database connection at load: the entry point wires the real one (`openProductionConnection`).
@@ -27,7 +28,7 @@ import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { eventMatchCandidates, eventMerges, eventPosts, events, posts, schedules } from '@festgrid/database';
 import { activeOnly, buildActiveEventCondition } from '@festgrid/graphql-select';
 import { hasVenueMatch, isWholeMonthRange, normalizeEventNameForMatch, normalizeMonthSchedule, venueTextsSamePlace } from '@festgrid/domain/events';
-import { SCHEDULE_STAGES } from '@festgrid/shared-types';
+import { SCHEDULE_STAGES, type DatePrecision } from '@festgrid/shared-types';
 import { DedupReviewRoleError } from '../src/lib/events/dedup-review-errors.js';
 import { describeUnexpectedFailure } from '../src/lib/events/dedup-review-failure.js';
 import type { DbExecutor } from '../src/lib/events/set-event-primary-post.js';
@@ -64,6 +65,7 @@ const KNOWN_STATUSES = ['pending', 'accepted', 'rejected', 'expired'] as const;
 export interface MonthSchedule {
   start: string;
   end: string | null;
+  precision: DatePrecision;
   startTime: string | null;
   stage: string;
   location: string | null;
@@ -179,8 +181,11 @@ export interface CountRow {
 }
 
 export interface WholeMonthCounts {
+  /** Whole-month ranges stored as `day`. */
   single: CountRow[];
   multi: CountRow[];
+  /** Rows already marked `month`, of any range. */
+  marked: CountRow[];
 }
 
 const D1_KEYS = [
@@ -196,8 +201,13 @@ const D1_KEYS = [
 export function countWholeMonthRows(rows: readonly MonthEventRow[]): WholeMonthCounts {
   const tables = { single: new Map<string, Counter>(), multi: new Map<string, Counter>() };
   for (const key of D1_KEYS) for (const table of Object.values(tables)) table.set(key, { rows: 0, ids: new Set() });
+  const marked = new Map<string, Counter>(['total', 'state=active', 'state=past'].map((key) => [key, { rows: 0, ids: new Set() }]));
   for (const row of rows) {
     for (const s of row.schedules) {
+      if (s.precision === 'month') {
+        for (const key of ['total', `state=${row.active ? 'active' : 'past'}`]) bump(marked, key, row.id);
+        continue;
+      }
       const cls = classifyMonthRange(s.start, s.end);
       if (!cls) continue;
       const table = tables[cls];
@@ -207,7 +217,7 @@ export function countWholeMonthRows(rows: readonly MonthEventRow[]): WholeMonthC
     }
   }
   const out = (table: Map<string, Counter>): CountRow[] => [...table.entries()].map(([key, c]) => ({ key, rows: c.rows, events: c.ids.size }));
-  return { single: out(tables.single), multi: out(tables.multi) };
+  return { single: out(tables.single), multi: out(tables.multi), marked: out(marked) };
 }
 
 /* ----------------------------------------------------------------------------------------------------------------------------------- */
@@ -474,7 +484,10 @@ export interface Measurement {
   d3All: NameQuality;
   proxies: number;
   pairs: PairCounts;
+  /** Month-only look-alikes only (D1 rows stored as day plus the D2 excess). */
   d6: ShareResult;
+  /** The same, with the active events already marked `month` added; each event is counted once in the first term. */
+  d6WithMarked: ShareResult;
 }
 
 export function measure(rows: readonly MonthEventRow[], ledger: Ledger, pairs: readonly MonthPair[], proxies: number): Measurement {
@@ -483,6 +496,7 @@ export function measure(rows: readonly MonthEventRow[], ledger: Ledger, pairs: r
   const d2Active = countFirstDayExcess(rows, true);
   const activeEvents = rows.filter((r) => r.active).length;
   const d1ActiveEvents = d1.single.find((r) => r.key === 'state=active')!.events;
+  const lookAlikeOrMarked = rows.filter((r) => r.active && r.schedules.some((s) => s.precision === 'month' || classifyMonthRange(s.start, s.end) === 'single')).length;
   return {
     liveEvents: rows.length,
     activeEvents,
@@ -494,6 +508,7 @@ export function measure(rows: readonly MonthEventRow[], ledger: Ledger, pairs: r
     proxies,
     pairs: countPairs(pairs, ledger),
     d6: countShare(activeEvents, d1ActiveEvents, d2Active.excess),
+    d6WithMarked: countShare(activeEvents, lookAlikeOrMarked, d2Active.excess),
   };
 }
 
@@ -526,7 +541,14 @@ function formatQuality(title: string, q: NameQuality): string[] {
   return lines;
 }
 
+function formatShare(title: string, firstTerm: string, d: ShareResult): string {
+  const share = d.sharePercent === null ? 'n/a' : `${d.sharePercent.toFixed(1)}%`;
+  const clamped = d.d2ActiveExcess < 0 ? '; a negative day 1 excess is counted as 0' : '';
+  return `${title}: ${share} (distinct active events with ${firstTerm} ${d.d1ActiveEvents} + day 1 excess on the active base ${oneDecimal(d.d2ActiveExcess)}, over ${d.activeEvents} active events; an event counted by both terms makes it slightly high${clamped})`;
+}
+
 export function formatMeasurement(m: Measurement): string[] {
+  const verdict = (d: ShareResult) => (d.above ? 'above' : 'not above');
   const p = m.pairs;
   const block = (title: string, rows: Array<[string, number]>) => [title, ...rows.map(([key, n]) => `  ${key}: ${n}`)];
   return [
@@ -534,6 +556,7 @@ export function formatMeasurement(m: Measurement): string[] {
     'D1 whole-month rows stored as day (first to last day of one month), rows and distinct events',
     ...formatCountRows('  single month', m.d1.single),
     ...formatCountRows('  multi month (first day of a month to the last day of a later month)', m.d1.multi),
+    ...formatCountRows('  rows already marked month (not counted above)', m.d1.marked),
     ...formatExcess('D2 invented first days, roundup- and curator-sourced, no time, no end after the start: all not deleted', m.d2All),
     ...formatExcess('D2 invented first days: active base', m.d2Active),
     ...formatQuality('D3 name quality of roundup- and curator-sourced events: active base', m.d3Active),
@@ -545,8 +568,9 @@ export function formatMeasurement(m: Measurement): string[] {
     ...block('  by case and name relation', p.byCaseRelation),
     ...block('  by existing suggestion status (newest, either direction)', p.bySuggestion),
     ...block('  by existing merge (not undone, or only undone)', p.byMerge),
-    `D6 share of month-only look-alikes among active events: ${m.d6.sharePercent === null ? 'n/a' : `${m.d6.sharePercent.toFixed(1)}%`} (distinct active events with a whole-month row ${m.d6.d1ActiveEvents} + day 1 excess on the active base ${oneDecimal(m.d6.d2ActiveExcess)}, over ${m.d6.activeEvents} active events; an event counted by both terms makes it slightly high${m.d6.d2ActiveExcess < 0 ? '; a negative day 1 excess is counted as 0' : ''})`,
-    `AD-63 note threshold: ${AD63_THRESHOLD_PERCENT}%: ${m.d6.above ? 'above' : 'not above'}`,
+    formatShare('D6 share of month-only look-alikes among active events', 'a whole-month row stored as day', m.d6),
+    formatShare('D6 with the events already marked month added', 'a whole-month row stored as day or a row marked month', m.d6WithMarked),
+    `AD-63 note threshold: ${AD63_THRESHOLD_PERCENT}%: look-alikes only ${verdict(m.d6)}; with marked month events ${verdict(m.d6WithMarked)}`,
   ];
 }
 
@@ -1027,6 +1051,7 @@ export async function readLiveEvents(executor: DbExecutor, now: Date): Promise<M
       eventId: schedules.eventId,
       start: schedules.eventStartDate,
       end: schedules.eventEndDate,
+      precision: schedules.datePrecision,
       startTime: schedules.eventStartTime,
       stage: schedules.stage,
       location: schedules.location,
@@ -1044,7 +1069,7 @@ export async function readLiveEvents(executor: DbExecutor, now: Date): Promise<M
   const scheduleBy = new Map<string, MonthSchedule[]>();
   for (const s of scheduleRows) {
     const list = scheduleBy.get(s.eventId) ?? [];
-    list.push({ start: String(s.start), end: s.end === null ? null : String(s.end), startTime: s.startTime === null ? null : String(s.startTime), stage: String(s.stage), location: s.location, latitude: s.latitude, longitude: s.longitude });
+    list.push({ start: String(s.start), end: s.end === null ? null : String(s.end), precision: s.precision, startTime: s.startTime === null ? null : String(s.startTime), stage: String(s.stage), location: s.location, latitude: s.latitude, longitude: s.longitude });
     scheduleBy.set(s.eventId, list);
   }
   const postsBy = new Map<string, string[]>();
