@@ -1596,9 +1596,36 @@ describe("EventDetailWrapper", () => {
           withOptions(two())
           renderIn()
           await screen.findByRole("heading", { name: "Test Event" })
-          await new Promise((r) => setTimeout(r, 150))
+          // A positive signal, not a fixed wait: every request has settled before the absence is asserted.
+          await waitFor(() => expect(queryClient.isFetching()).toBe(0))
           expect(screen.queryByRole("button", { name: /registrationChooseButton/ })).toBeNull()
           expect(screen.queryByRole("dialog")).toBeNull()
+        })
+
+        sheetIt("a failed options read gives no sheet button and no sheet (an error is no option)", async () => {
+          upcoming()
+          server.use(api.query("GetRegistrationContactOptions", () => HttpResponse.json({ errors: [{ message: "boom" }] })))
+          renderIn()
+          await screen.findByRole("heading", { name: "Test Event" })
+          await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+          expect(screen.queryByRole("button", { name: /registrationChooseButton/ })).toBeNull()
+          expect(screen.queryByRole("dialog")).toBeNull()
+        })
+
+        sheetIt("when a refetch leaves fewer than two options while the sheet is open, the sheet closes and its opener is gone", async () => {
+          upcoming()
+          let current: unknown[] = two()
+          server.use(api.query("GetRegistrationContactOptions", () => HttpResponse.json({ data: { registrationOptions: current } })))
+          renderIn()
+          await openFromAside()
+          await screen.findByRole("dialog")
+          current = [option()]
+          await act(async () => {
+            await queryClient.invalidateQueries()
+          })
+          await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+          expect(screen.queryByRole("button", { name: /registrationChooseButton/ })).toBeNull()
+          expect(document.body.style.pointerEvents).not.toBe("none")
         })
 
         sheetIt("a click inside the sheet does not reach the page behind it", async () => {

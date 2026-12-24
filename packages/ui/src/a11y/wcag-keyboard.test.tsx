@@ -694,6 +694,19 @@ describe('keyboard: the sheet of registration options (Story 12.6)', () => {
       stops.push(document.activeElement as HTMLElement);
     }
     expect(stops.every((el) => dialog.contains(el))).toBe(true);
+    // The order itself: focus opens on Close, then each row top to bottom (the post link of a low-confidence row before that row's action),
+    // then the trap wraps back to Close (review 2026-12-24).
+    expect(stops.map((el) => el.getAttribute('href'))).toEqual([
+      '/go/ro_00000000-0000-4000-8000-000000000001',
+      '/go/ro_00000000-0000-4000-8000-000000000002',
+      'https://posts.example/p/1',
+      '/go/ro_00000000-0000-4000-8000-000000000003',
+      '/go/ro_00000000-0000-4000-8000-000000000004',
+      null,
+    ]);
+    expect(stops[2]).toHaveAccessibleName(/View original post/);
+    expect(stops[4].getAttribute('aria-label')).toMatch(/^Open link anyway/);
+    expect(stops[5]).toHaveAccessibleName('Close');
     const names = stops.map((el) => el.getAttribute('aria-label') ?? el.textContent);
     expect(names.some((n) => n?.startsWith('Open link anyway'))).toBe(true);
     expect(new Set(names).size).toBe(names.length);

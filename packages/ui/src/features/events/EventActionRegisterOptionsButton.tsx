@@ -14,6 +14,8 @@ export interface EventActionRegisterOptionsButtonProps {
   /** Receives the clicked control, so the host can return focus to it when the sheet closes. */
   onOpen: (trigger: HTMLButtonElement) => void;
   setRef?: (node: HTMLElement | null) => void;
+  /** Names the event this trigger belongs to (the attribute value), so the host finds its OWN siblings and never another event's. */
+  triggerKey?: string;
 }
 
 const CTA_MOTION_CLASS = 'font-bold uppercase tracking-wide motion-safe:animate-cta-stamp hover:animate-none motion-safe:data-[wiggle=true]:animate-cta-wiggle';
@@ -22,7 +24,7 @@ const CTA_MOTION_CLASS = 'font-bold uppercase tracking-wide motion-safe:animate-
  * Story 12.6 Part A: the primary action when an event has two or more registration options. A button, not an anchor: it opens a dialog and
  * does not leave the page (so no external-link icon). Same look as `EventActionRegisterPrimary` (the Register anchor stays the one-option case).
  */
-export function EventActionRegisterOptionsButton({ variant, label, expanded, onOpen, setRef }: EventActionRegisterOptionsButtonProps) {
+export function EventActionRegisterOptionsButton({ variant, label, expanded, onOpen, setRef, triggerKey }: EventActionRegisterOptionsButtonProps) {
   return (
     <button
       ref={setRef}
@@ -30,7 +32,7 @@ export function EventActionRegisterOptionsButton({ variant, label, expanded, onO
       aria-haspopup="dialog"
       aria-expanded={expanded}
       data-variant={variant}
-      data-registration-options-trigger=""
+      data-registration-options-trigger={triggerKey ?? ''}
       onClick={(event) => onOpen(event.currentTarget)}
       className={cn(
         CTA_MOTION_CLASS,
@@ -38,7 +40,6 @@ export function EventActionRegisterOptionsButton({ variant, label, expanded, onO
         variant === 'bar' && 'px-5 text-xs shadow sm:text-sm',
         'rounded-md bg-brand text-brand-foreground hover:bg-highlight hover:text-highlight-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-[transform,box-shadow,background-color,color] motion-reduce:transition-none',
         BUTTON_PRESS_CLASS,
-        variant === 'bar' && 'shadow',
         // Last: `text-xs` above would otherwise drop it (tailwind-merge). The frames inherit the 1.5 line height.
         'leading-normal sm:leading-normal',
       )}

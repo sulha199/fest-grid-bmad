@@ -65,4 +65,10 @@ describe("selectRegisterOptions (Story 12.6)", () => {
     expect(two).toEqual({ optionId: "ro_2", title: null, host: null, kind: "DIRECT", lowConfidence: false })
     expect(Object.keys(one).sort()).toEqual(["host", "kind", "lowConfidence", "optionId", "title"])
   })
+
+  it("a whitespace-only label is no label: the title is null; a label is trimmed", () => {
+    const [a, b] = selectRegisterOptions([row({ id: "ro_1", label: "   ", destinationHost: "a.example" }), row({ id: "ro_2", label: "  Early bird ", destinationHost: "b.example" })])
+    expect(b).toMatchObject({ optionId: "ro_1", title: null })
+    expect(a).toMatchObject({ optionId: "ro_2", title: "Early bird" })
+  })
 })

@@ -28,6 +28,30 @@ function renderRow(over: Partial<RegistrationOptionRowProps> = {}) {
 }
 
 describe('RegistrationOptionRow', () => {
+  it('a low-confidence row draws the frame\'s dashed box: the mark at the start, the post link at the end, a sibling of the /go/ action', () => {
+    const { container } = renderRow({ lowConfidence: { markText: 'Read from an image', postHref: 'https://posts.example/p/1', postLinkLabel: 'View original post' } });
+    const box = container.querySelector('[data-registration-lowconf-box]')!;
+    expect(box).toHaveClass('border-dashed', 'border-ink', 'bg-background', 'justify-between');
+    expect(box).toHaveTextContent('Read from an image');
+    const post = screen.getByRole('link', { name: 'View original post' });
+    expect(box.contains(post)).toBe(true);
+    expect(post).toHaveAttribute('href', 'https://posts.example/p/1');
+    const action = container.querySelector('a[href^="/go/"]')!;
+    expect(action.contains(post)).toBe(false);
+    expect(post.contains(action)).toBe(false);
+  });
+
+  it('a low-confidence mark without a post address shows the box and no link', () => {
+    const { container } = renderRow({ lowConfidence: { markText: 'Read from an image', postHref: null, postLinkLabel: 'View original post' } });
+    expect(container.querySelector('[data-registration-lowconf-box]')).not.toBeNull();
+    expect(screen.queryByRole('link', { name: 'View original post' })).toBeNull();
+  });
+
+  it('a long unbroken title wraps anywhere, so the sheet never scrolls sideways', () => {
+    renderRow({ title: 'x'.repeat(120) });
+    expect(screen.getByRole('heading', { level: 3 })).toHaveClass('min-w-0', '[overflow-wrap:anywhere]');
+  });
+
   it('a plain row: title, chip, host line and one /go/ anchor that opens a new tab safely', () => {
     const { container } = renderRow();
     expect(screen.getByRole('heading', { level: 3, name: 'Early bird' })).toBeInTheDocument();

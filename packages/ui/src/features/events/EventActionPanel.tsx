@@ -73,6 +73,7 @@ export function EventActionPanel({
   registrationPending = false,
   onOpenRegistrationSheet,
   registrationSheetExpanded = false,
+  registrationTriggerKey,
   labels,
   className,
 }: EventActionPanelProps) {
@@ -131,6 +132,7 @@ export function EventActionPanel({
           label={registration.optionsButtonLabel!}
           expanded={registrationSheetExpanded}
           onOpen={onOpenRegistrationSheet!}
+          triggerKey={registrationTriggerKey}
           setRef={setPrimaryRef}
         />
       );

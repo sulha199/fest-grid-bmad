@@ -71,6 +71,7 @@ export function ResponsiveSheet({
           </div>
           <div
             data-sheet-header=""
+            role="presentation"
             onKeyDown={stopKey}
             onClick={stop}
             className={cn(
@@ -94,6 +95,7 @@ export function ResponsiveSheet({
           <Dialog.Description className="sr-only">{description}</Dialog.Description>
           <div
             data-sheet-body=""
+            role="presentation"
             onKeyDown={stopKey}
             onClick={stop}
             className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"

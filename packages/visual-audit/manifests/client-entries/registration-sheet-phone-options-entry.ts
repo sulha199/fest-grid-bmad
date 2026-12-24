@@ -32,11 +32,19 @@ const props = {
   open: true,
   onOpenChange: noop,
 } as unknown as Parameters<typeof RegistrationSheet>[0];
-void noop;
 
 createRoot(document.getElementById('root') as HTMLElement).render(React.createElement(RegistrationSheet, props));
 
+// A sheet that never mounts (a render error, no rows) must not hang the run until the harness timeout: after this many frames the page says so.
+const MAX_FRAMES = 600;
+let frames = 0;
 const flagWhenMounted = (): void => {
+  frames += 1;
+  if (frames > MAX_FRAMES) {
+    document.body.setAttribute('data-ready-error', 'the sheet did not mount');
+    document.body.setAttribute('data-ready', '');
+    return;
+  }
   if (document.querySelector('[data-responsive-sheet] [data-sheet-body] > *')) {
     // Radix focuses the close button on open (focus trap, by design); the prototype frame has no focus state, so the harness
     // drops the focus ring before measuring (the gate does not cover focus states).

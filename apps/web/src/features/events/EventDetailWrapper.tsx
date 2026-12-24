@@ -883,15 +883,14 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       opener.focus()
       return
     }
-    // Scoped to this event's own surface (the popup's dialog, the scrolling region, else the page's <main>): a trigger or an h1 of the page
-    // BEHIND the popup, or of another mounted wrapper, is never a focus target (review 2026-12-24).
-    const scope: ParentNode =
-      (opener?.isConnected ? opener.closest<HTMLElement>('[role="dialog"], main') : null) ?? modalScrollRef.current?.closest<HTMLElement>('[role="dialog"]') ?? document.querySelector("main") ?? document
-    const sibling = Array.from(scope.querySelectorAll<HTMLElement>("[data-registration-options-trigger]")).find(isVisible)
+    // Only this event's own buttons (they carry its id), and only its own heading (the popup's scrolling region, else the page's <main>): a
+    // trigger or an h1 of the page BEHIND the popup, or of another mounted wrapper, is never a focus target (review 2026-12-24).
+    const sibling = Array.from(document.querySelectorAll<HTMLElement>("[data-registration-options-trigger]")).find((el) => el.getAttribute("data-registration-options-trigger") === eventId && isVisible(el))
     if (sibling) {
       sibling.focus()
       return
     }
+    const scope: ParentNode = modalScrollRef.current ?? document.querySelector("main") ?? document
     const heading = scope.querySelector<HTMLElement>("h1")
     if (heading) {
       const hadTabIndex = heading.hasAttribute("tabindex")
@@ -1011,6 +1010,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
         registrationPending,
         onOpenRegistrationSheet: handleOpenRegistrationSheet,
         registrationSheetExpanded: sheetOpen,
+        registrationTriggerKey: eventId,
         actions: panelActions,
         directionsHref,
         favorite: {

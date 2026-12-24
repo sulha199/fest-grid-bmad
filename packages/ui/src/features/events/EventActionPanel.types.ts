@@ -65,6 +65,8 @@ export interface EventActionPanelProps {
   onOpenRegistrationSheet?: (trigger: HTMLButtonElement) => void;
   /** Story 12.6: the sheet is open (`aria-expanded` of the options button). */
   registrationSheetExpanded?: boolean;
+  /** Story 12.6 review: the event id, written on the options button so the host finds only its own buttons when it returns focus. */
+  registrationTriggerKey?: string;
   /** Story 12.5a: the options are still being read: the primary slot is a skeleton (bar and side card). */
   registrationPending?: boolean;
   labels: EventActionPanelLabels;

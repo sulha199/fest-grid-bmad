@@ -24,7 +24,8 @@ export interface SheetMockOptions {
 export async function mockRegistrationSheetApi(page: Page, opts: SheetMockOptions = {}): Promise<void> {
   await page.route('**/api/graphql', async (route) => {
     const body = route.request().postData() ?? '';
-    if (!/GetRegistrationContactOptions/.test(body)) return route.fallback();
+    // Only the one operation, by its `query` definition, in a POST: a batched body or another operation that merely mentions the name is left alone.
+    if (route.request().method() !== 'POST' || !/query\s+GetRegistrationContactOptions\b/.test(body)) return route.fallback();
     const option = (id: string, label: string | null, destinationHost: string | null, lowConfidence = false) => ({
       __typename: 'RegistrationOptionDescriptor',
       id,

@@ -212,4 +212,10 @@ describe('EventActionPanel: several registration options (Story 12.6)', () => {
     expect(screen.getByRole('status', { name: 'Loading registration' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Choose registration/ })).toBeNull();
   });
+
+  it('two options but no visible label for the options button: the single Register anchor stays (a button without a name is never drawn)', () => {
+    setup({ registration: { ...plain, optionCount: 2, optionsButtonLabel: '' }, onOpenRegistrationSheet: vi.fn() });
+    expect(document.querySelector('[data-registration-options-trigger]')).toBeNull();
+    expect(screen.getAllByRole('link', { hidden: true }).some((a) => a.getAttribute('href')?.startsWith('/go/'))).toBe(true);
+  });
 });

@@ -61,7 +61,7 @@ export function RegistrationOptionRow({
           <DestinationCaution kind={caution.kind} label={caution.label} className="font-bold leading-normal text-pastel-foreground [overflow-wrap:anywhere]" />
         </div>
       )}
-      {lowConfidence && <RegistrationStatusBlock variant="aside" status={null} hostText={null} caution={null} lowConfidence={lowConfidence} />}
+      {lowConfidence && <RegistrationStatusBlock variant="sheet" status={null} hostText={null} caution={null} lowConfidence={lowConfidence} />}
       <a
         href={`/go/${optionId}`}
         target="_blank"
