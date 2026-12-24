@@ -14,9 +14,9 @@ import type { DbExecutor } from './set-event-primary-post.js';
  * to its first displayed `day` row (`gainedFirstDayRowFromMonth`: the event must have held a `month` row), or made it organizer-authored
  * (the rule before this story), never for an old organizer-authored event whose `notified_at` is null for another reason (a released
  * claim, BUG-073; events stored before migration 0065; an event with no displayed row at all).
- * Change from before this story, on the enrich path: the send is also refused for a stub, for an event with `notified_at` set and for a
- * primary post that is not organizer-authored, whichever trigger fired (before, `becameOrganizerAuthored` alone decided; `notifyNewEvent`
- * claims `notified_at` atomically, so the `notified_at` check only avoids a pointless claim).
+ * The `becameOrganizerAuthored` trigger decides alone, as before this story (still not for a month-only event); the stub, `notified_at`
+ * and organizer-authored checks apply only to the month-origin trigger (`gainedFirstDisplayedDayRow`). `notifyNewEvent` claims
+ * `notified_at` atomically, so a repeated send is harmless.
  */
 
 /** A schedule row as the eligibility reads it. */
@@ -72,10 +72,15 @@ export interface NotificationTransition {
 
 /**
  * After an enrich or a merge, in the caller's transaction (the send itself stays after the commit): is a notification owed for this
- * event? Needs a transition, a day to announce (not month-only), an organizer-authored primary post, a non-stub event and `notified_at` null.
+ * event? Two triggers, two rules (owner, 2026-12-24):
+ * - `becameOrganizerAuthored` decides alone, as before Story 11.33 (a roundup stub taken over by an organizer post, or an event with
+ *   `notified_at` set, is still passed on; `notifyNewEvent` claims `notified_at` atomically). The only addition: not for a month-only event.
+ * - `gainedFirstDisplayedDayRow` (new, month origin) also needs a non-stub event, `notified_at` null, an organizer-authored primary post
+ *   and a displayed day row.
  */
 export async function isNotificationOwedAfterWrite(executor: DbExecutor, eventId: string, transition: NotificationTransition): Promise<boolean> {
-  if (!transition.becameOrganizerAuthored && !transition.gainedFirstDisplayedDayRow) return false;
+  if (transition.becameOrganizerAuthored) return !(await readIsMonthOnly(executor, eventId));
+  if (!transition.gainedFirstDisplayedDayRow) return false;
   const [event] = await executor
     .select({ postId: events.postId, notifiedAt: events.notifiedAt, detailLevel: events.detailLevel })
     .from(events)

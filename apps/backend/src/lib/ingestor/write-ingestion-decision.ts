@@ -17,7 +17,7 @@ export interface WriteIngestionDecisionResult {
   inserted: boolean;
   /** The event that was created, or the existing one a `high` match enriched. */
   event: EventRow | null;
-  /** Whether a new-event notification is owed (never for a stub, never for an event with no displayed `day` row). */
+  /** Whether a new-event notification is owed (the `becameOrganizerAuthored` trigger decides alone as before Story 11.33, never for a month-only event; the stub, `notified_at` and organizer checks apply to the month-origin trigger only). */
   shouldNotify: boolean;
   /** Logged by the caller only after its transaction commits. */
   dedupDecisionLog: DedupDecisionLog | null;
@@ -97,7 +97,7 @@ export async function writeIngestionDecision(
     return {
       inserted: true,
       event: enrichedEvent,
-      // Story 11.33 (AD-30 planned amendment 5): transition based, and never for an event with no displayed `day` row.
+      // Story 11.33 (AD-30 planned amendment 5): two triggers (see `isNotificationOwedAfterWrite`); neither fires for a month-only event.
       shouldNotify: await isNotificationOwedAfterWrite(tx, enrichedEvent.id, { becameOrganizerAuthored, gainedFirstDisplayedDayRow }),
       dedupDecisionLog: buildDedupDecisionLog(match, null, message.postId, isRacePackEvent(event.activityType)),
     };

@@ -12,8 +12,9 @@ import {
  * `decideMatchTier` and `evaluateStubRepeat` are run on a grid of day-row fixtures, once with `datePrecision` absent and once with it
  * explicitly `day`, and compared with the REFERENCE: the whole of `match-scoring.ts` as it was before Story 11.33, frozen in
  * `__tests__/match-scoring.pre-11-33.reference.ts` (the three reference functions and every helper they call). A tier, a score, a signal,
- * a promotion rule, a stub-repeat reason or a distance that moves for an all-`day` input fails this test, wherever in `decideMatchTier`,
- * `pairDayDifference`, the stub repeat or the distance function the change sits. Fictional dates only (May 2093).
+ * a promotion rule, a stub-repeat reason or a distance that moves for an all-`day` input fails this test on this fixed grid, wherever in the
+ * functions of `match-scoring.ts` the change sits. The venue helper `../venue-text-match.js` is imported LIVE by the frozen copy, so it is NOT
+ * frozen. The grid is new (rule-0-style cases of this story), not the existing fixtures. Fictional dates only (May 2093).
  */
 const DATES = ['2093-05-01', '2093-05-02', '2093-05-03', '2093-05-10', '2093-06-01', null, 'not-a-date'] as const;
 /** Same place, no venue text, and two different places (the venue-conflict branch reads the date distance of each schedule pair). */

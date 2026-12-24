@@ -130,18 +130,25 @@ test('notifications owed after an ingestion write (Story 11.33)', async (t) => {
     assert.strictEqual(later.shouldNotify, false, 'it gained a displayed day row, but it never held a month row');
   });
 
-  await t.test('the organizer-authored trigger on the enrich path: a curator event that an organizer post takes over notifies once; a stub or an event with notified_at set does not', async () => {
+  await t.test('the organizer-authored trigger decides alone, as before Story 11.33: a curator event, a roundup stub or an event with notified_at set that an organizer post takes over is passed on', async () => {
     const fromCurator = async (tag: string) => insertNew(tag, `Nel Curated ${tag} ${suffix}`, [day('2093-09-10')], false, curator);
     const control = await fromCurator('g');
     const promoted = await enrich('g2', control.written.event!.id, [day('2093-09-10')]);
     assert.strictEqual(promoted.shouldNotify, true, 'positive control: the primary flipped to an organizer-authored post');
 
-    const notified = await fromCurator('h');
-    await db.update(events).set({ notifiedAt: new Date('2093-05-02T00:00:00Z') }).where(eq(events.id, notified.written.event!.id));
-    assert.strictEqual((await enrich('h2', notified.written.event!.id, [day('2093-09-10')])).shouldNotify, false, 'notified_at is set');
-
     const stub = await fromCurator('i');
     await db.update(events).set({ detailLevel: 'stub' }).where(eq(events.id, stub.written.event!.id));
-    assert.strictEqual((await enrich('i2', stub.written.event!.id, [day('2093-09-10')])).shouldNotify, false, 'a stub is never announced');
+    assert.strictEqual((await enrich('i2', stub.written.event!.id, [day('2093-09-10')])).shouldNotify, true, 'a roundup stub taken over by an organizer post notifies, as before the story');
+
+    // notified_at is not checked by this trigger: notifyNewEvent claims it atomically, so the send is a no-op for a notified event.
+    const notified = await fromCurator('h');
+    await db.update(events).set({ notifiedAt: new Date('2093-05-02T00:00:00Z') }).where(eq(events.id, notified.written.event!.id));
+    assert.strictEqual((await enrich('h2', notified.written.event!.id, [day('2093-09-10')])).shouldNotify, true, 'decides alone, as before the story');
+  });
+
+  await t.test('the organizer-authored trigger is still refused for a month-only event', async () => {
+    const monthCurated = await insertNew('j', `Nel Curated Month ${suffix}`, [month()], false, curator);
+    const enriched = await enrich('j2', monthCurated.written.event!.id, [month()]);
+    assert.strictEqual(enriched.shouldNotify, false, 'an organizer post took over, but the event has no day to announce');
   });
 });
