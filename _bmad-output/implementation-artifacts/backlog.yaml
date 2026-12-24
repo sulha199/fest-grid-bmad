@@ -4240,6 +4240,14 @@ items:
      impact: internal, effort: s,
      note: "Deferred from: code review of story-11.33, round 3 (2026-12-24). Latent until 11.34 writes month rows; 1 batched row."}
 
+  FIND-261224-dk3:
+    {type: finding, status: backlog, created: 2026-12-24,
+     title: "Story 11.33 part B round 2 review deferrals: malformed month row read differently by readers, related-events order of a month row",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui],
+     impact: internal, effort: s,
+     note: "Deferred from: code review of story-11.33 part B, round 2 (2026-12-24). Latent until 11.34 writes month rows; 2 findings."}
+
   IDEA-261223-p6s:
     {type: idea, status: backlog, created: 2026-12-23, parent: CC-261124-vjh,
      impact: user-visible, effort: l,

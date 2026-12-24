@@ -1414,3 +1414,8 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/spec-bug-261224-bo3-overlay-single-copy.md`
   summary: After a report sent from the event popup, the "hidden" card's only button goes to the home page, so a popup opened over a filtered list or an account page loses that place.
   evidence: `EventDetailWrapper.tsx` calls `router.push("/")` on that card, which the popup can reach now that its menu works. Read from the code, not run.
+
+## Deferred from: code review of story-11.33 part B, round 2 (2026-12-24)
+
+- A malformed `month` row (not one whole month) or a month row with no `monthDateSentence` label is read differently by different readers: the card, the timeline badge and the compact card use `getMonthDateParts` (null gives the normal day line, so a "Now" badge), while the action panel, the remind button and the calendar dialog test `datePrecision !== 'month'` alone. No malformed row can be written; Story 11.34 decides whether such a row reads as `day` everywhere or `month` everywhere.
+- `selectAndSortRelatedEvents` sorts a `month` row by its placeholder first day (before a real day row later in the month), and `EventDetailView` builds the related box from the event's main row, not the displayed row. The same undecided question as the mixed-list difference of the part B follow-up; Story 11.34, owner decides.
