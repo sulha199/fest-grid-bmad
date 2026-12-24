@@ -46,3 +46,18 @@ Status after review: in-progress
 
 - Question: The owner wrote "ensure story is done as well" with Parts C and B not built. Finish C and B then set `done`, set `done` now and move them out, or set `done` now and drop them?
 - Answer: Finish C and B, then done: the story is set to `done` after the last part is merged; each code pull request is merged by the owner or on the owner's word. (owner, popup of the root session, 2026-12-24)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Part C gate item 1: where do the contacts appear: restyle today's "Contact the organizer" section, or a button there that opens a sheet?
+- Answer: Button opens a sheet (Recommended): a "Kontak (N)" button in the section opens the contact rows in a sheet on Part A's shared shell, as drawn. (owner, popup of the root session, 2026-12-24)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Part C gate item 2: row names: as drawn, or today's role words plus "Utama"?
+- Answer: As drawn (Recommended): "Pendaftaran via WhatsApp" marked "Utama", then "Kontak 2", "Kontak 3"; a phone-only first row reads "Pendaftaran via telepon". "Utama" goes to a registration contact first, WhatsApp before phone. A phone-only row gets no WhatsApp button. (owner, popup of the root session, 2026-12-24)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Part C gate item 3: the trust line (the number row is deleted 1 day after the event, Story 12.8; the post text is blanked after 30 days, Story 12.8a)?
+- Answer: At most 30 days (Recommended): "Nomor dari postingan publik penyelenggara. Dihapus dari FestDaily paling lambat 30 hari setelah acara." (and the EN equivalent). (owner, popup of the root session, 2026-12-24)
