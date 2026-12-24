@@ -7658,6 +7658,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** month-only events follow AD-64 rule 9 (FR147): not "starting soon", not moved by the 3-day rule, after dated events of the same week or date; tested.
 *   **And** shares are 6/2/1/1 in every 10 cards; at most 2 of one account in 10 and 20 per list; at most 20% religion or holiday; religion-only and holiday-only events add no interest; scores 5, 2, 1, each event once; a read does not count once the event is Not interested; 3 marks in 7 days halve a category for 2 weeks, restored by a favorite or a calendar addition; seen events rank below unseen ones except the PRD FR152 cases; no signal gives area and date order, then date order.
 *   **And** `mergeBuckets` (4 old, 6 anonymous in every 10, at most 200, no repeats), `orderByProximity` and `isStale` are pure; caps give way only when no other event can take the place (AD-64 rule 8); 100% test coverage with fictional fixtures.
+*   **And** the module is exported as `@festgrid/domain/discovery`, and its candidate input type `DiscoveryCandidate` has exactly these fields, so that the loader of Story 15.4, built in parallel, fits it without mapping: `id`, `categories`, `types`, `accountId` (the primary post's account, or null), `postedAt` (ISO post date, or null), `startDate` (`yyyy-mm-dd`, the display start date the list sorts by), `datePrecision` (`'day' | 'month'`) and `venues` (`{ latitude, longitude }[]`).
 
 **Depends on:** none.
 
@@ -7669,6 +7670,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** the migration, **then** `discovery_buckets`, `user_discovery_state`, `event_views` and `event_not_interested` exist as in AD-64, AD-67 and AD-68, `user_settings` has `personalization_enabled` and `keep_view_history` (default true, also with no row), and `row-level-security.test.ts` passes.
 *   **And** `DISCOVERY_PERSONALIZATION_ENABLED` exists on the API and Notifier Lambdas, default off.
+*   **And** the deploy job in `.github/workflows/ci.yml` passes the repository variable `DISCOVERY_PERSONALIZATION_ENABLED` to the CDK deploy, as it does for the other switches, so that the owner can turn it on without a code change.
 
 **Depends on:** none.
 
@@ -7693,6 +7695,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** `Query.events` with a `discovery` input, **then** the AD-65 contract holds for sources `OWN` and `DATE`: input limits, `personalized: false`, ids, later slices, the date continuation with `excludeIds` (at most 1,000), `mySettings.personalizationAvailable`, the total count of the time window, and the AD-64 rule 1 pipeline including the time window, reusing the list query's date condition (AD-64 rule 9).
 *   **And** signed-out callers, the switch off and personalization off get `DATE`; a ratchet test pins the pipeline.
+*   **And** the visibility rules, the date condition and the field map they need move out of the `events` resolver into a shared module that the list query and `apps/backend/src/lib/discovery` both call; they are not copied, and list results do not change.
+*   **And** the candidate loader returns objects with exactly the fields of `DiscoveryCandidate` (Story 15.1): `id`, `categories`, `types`, `accountId` (the primary post's account, or null), `postedAt` (ISO post date, or null), `startDate` (`yyyy-mm-dd`, the display start date the list sorts by), `datePrecision` (`'day' | 'month'`) and `venues` (`{ latitude, longitude }[]`). This story adds nothing under `packages/domain/src/discovery` and returns `stale: false`; Story 15.5 wires `isStale`.
+*   **And** the read pipeline takes the stored ids from two separate files, one for the signed-in bucket (filled by Story 15.5) and one for the anonymous bucket (filled by Story 15.6), so that the two parallel stories do not edit the same file.
 
 **Depends on:** 15.2.
 
@@ -7715,6 +7720,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Acceptance Criteria:**
 
 *   **Given** a signed-out visitor, **then** the one anonymous bucket is served (`ANONYMOUS`), built without personal signals, rebuilt on read after a day change, whatever the server switch says; with a location, events within 30 km come first within each week; nothing is kept per visitor.
+*   **And** a missing anonymous row is treated as one built for an earlier day: the read that claims it builds it (the daily run of Story 15.11 may not have run yet).
 
 **Depends on:** 15.1, 15.4.
 
@@ -7727,6 +7733,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Given** the default list or the Today or Next 7 days filter, **then** the page shows the served order and the total count; search and other filters behave as today; shown cards never move; after a rebuild later pages use the new ids; ids appear in no URL, analytics property or log.
 *   **And** Next and Previous follow the same order; pull-to-refresh (stiff and cancellable) and the title-row menu item "Segarkan" always apply the returned ids from the top (the "Belum ada yang baru" toast only when they equal the list on screen); off, reset, sign-in and sign-out clear the pinned list, which has its own query key while favorite changes still update it; pull-to-refresh is off while the filter drawer or a menu is open and its browser rule is removed on leaving Discovery; card menu and refresh show only on the default list and its time filter; location is used only when already granted.
 *   **And** impressions, favorite and calendar events carry position and source, and the PostHog control arm works (AD-69).
+*   **And** the control arm flag is read through a helper added to `@festgrid/analytics` (none exists today; AD-5 rule 1: features do not call the PostHog SDK directly).
+*   **And** "60% of a card for 1 second" is one hook, which Story 15.9 reuses for the seen list (AD-66 rule 7).
 
 **Depends on:** 15.5, 15.6; UX.
 
