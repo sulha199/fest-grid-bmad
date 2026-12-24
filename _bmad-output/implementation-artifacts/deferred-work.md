@@ -1320,3 +1320,11 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `packages/domain/src/events/select-card-display-schedule.ts` and `EventCard.tsx`: `getDummyDateLabelParts`, `localDay` and `Intl.DateTimeFormat('en-CA')` are rebuilt per row per render with no cache (Blind Hunter 7); the card's `labels` object changes identity per render at six call sites (Blind Hunter 14).
 - `packages/visual-audit/manifests-proof.spec.ts` ("only the distance is cut" check is conditional on `metaClipped`; no negative canary for the new entry) and `event-card-grid-dummy-date-label.ts` has `rules: []`, so only the spec proves anything and CI has not yet run it (Blind Hunter 10, Acceptance Auditor 4). The sandbox-pinned widths stay in FIND-261223-53x.
 - Stale planned-text outside the diff: `EXPERIENCE.md:455-472` ("PLANNED, draft [ASSUMPTION]"), PRD FR136 (EN "Register by 6 Nov", shipped "Reg. by Nov 6"), `epics.md` lines "planned, not yet built" (about 1504, 2210), `docs/infrastructure/3-database.md` lines 60 and 67. The PRD and the UX source are the owner's documents; the next `bmad-ux` / PRD run syncs them. (Acceptance Auditor)
+
+## Deferred from: code review of story-11.33 (2026-12-24)
+
+- AI-review evidence (`dedup-review-export.ts`) has no date precision; adding it changes `evidenceHash`. Owner: belongs to Story 11.35.
+- Call sites that omit `datePrecision` or compare start dates alone (`tier-merge.ts` `mainRowOf`, re-extract preview, `apply-post-reextraction.ts` pairing, `shouldNewPostBecomePrimary` completeness, `withoutSupersededMonthRows` month-only comparison): harmless while every row is `day`; Story 11.34 closes them when it writes the first month rows.
+- A negated date filter includes month rows (the exclusion is inside the positive `overlaps` only): Story 11.34, owner decides.
+- Paths that give a month-only organizer event its first day row but never notify (`submitCorrection`, moderator date edit, re-extract apply): accepted gap.
+- The month-write ratchet is a regex scan with known blind spots; the extraction story owns the one allowed writer.

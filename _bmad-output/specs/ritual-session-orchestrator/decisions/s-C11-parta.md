@@ -54,3 +54,25 @@ Part B (web) is its own batch and pull request, started only after part A is mer
 - Question: Story 11.33 AC 7 / Dev Notes "Notification trigger": after a MERGE, an organizer-authored event that just gained its first displayed day row should notify once. The moderator accept (resolveSuggestedEventMatch in resolvers.ts) can do this post-commit. The AI-review apply script (dedup-review-apply.ts) runs in a restricted write role in a locked transaction loop; adding a notify there changes its contract (the Dev Notes say stop and ask). What should I do for the AI-review apply path?
 - Answer: Skip it, record the gap. Owner's decision: in part A the AI-review apply path (dedup-review-apply) does not notify; do not change that script, its role grants or its workflow. Wire the moderator accept (resolveSuggestedEventMatch, post-commit) and the enrich path. mergeEvents returns the fact (gainedFirstDayRow) so a later story can hook the apply script. Record the gap in the story file (AC 7, the Dev Notes and assumption 2), with the narrow case: after Story 11.34, an organizer month teaser that gets its date from a roundup merged by the AI review is not notified.
 - Request: 1ffe1c38-c2ab-4ae5-adaf-af89597042e2
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: the code review of Story 11.33 reported 10 findings in its final message but wrote none to the story file, so the pipeline stopped ("changed nothing"). How are the findings handled?
+- Answer: "Catat lalu perbaiki" (record, then fix). The review writes its findings into the story file's Review Findings section as `[Review][Patch]`, `[Review][Decision]` or `[Review][Defer]` items; then one follow-up fix round (findings 1 and 2, the missing tests, the corrections of the dev record, and every other finding that proves true); then a second review. An unverified finding is verified first and dismissed with its reason if it does not hold. Finding 6 (precision in the AI-review evidence) belongs to Story 11.35. Finding 10 is not a problem: the edits of this decisions file are the root's and the pipeline's record of the owner's answers.
+- Request: askuser-root-review-findings
+
+### Owner instruction 2026-12-24 (typed in the root session)
+
+- "Claude merge PR 419". The root merged the status pull request 419 (story file and one `sprint-status.yaml` row) with a merge commit after its two required checks were green; only the non-required Vercel status had failed ("Deployment rate limited"). This covers pull request 419 only; the code pull request is merged by the owner.
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: a later post that enriches an event deletes a stored schedule row it does not mention; this now applies to `month` rows too, and a post that names only a month can delete a confirmed day row. Which rule?
+- Answer: "Lindungi tanggal pasti" (protect the confirmed date). A post that names only a month never deletes a stored `day` row. A post with a `day` row may still replace a stored `month` row it does not mention, as day rows are replaced today.
+- Request: askuser-root-enrich-month-rows
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: merging `master` into the batch branch conflicts on the story file of 11.33 (added on both sides; `master` holds the copy of pull request 419, byte-identical to an earlier commit of this branch). May the branch version be kept?
+- Answer: "Pakai versi branch". Keep the branch version of the story file; `sprint-status.yaml` is resolved by the usual rule (later `last_updated`, higher status per row). This covers this conflict only.
+- Request: askuser-root-story-file-conflict

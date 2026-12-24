@@ -4213,3 +4213,11 @@ items:
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
      touches: [cross:ai-extraction],
      note: "value: loses most items of a calendar post and the dedup goal; owner chose option A (2026-12-23) and confirmed that month-only items are stored (Q-l answered)."}
+
+  FIND-261224-0w2:
+    {type: finding, status: backlog, created: 2026-12-24,
+     title: "Story 11.33 review deferrals: month-precision call sites, evidence precision, negated filter",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     impact: internal, effort: s,
+     note: "Deferred from: code review of story-11.33 (2026-12-24). Latent until 11.34 writes month rows; evidence precision goes to 11.35."}
