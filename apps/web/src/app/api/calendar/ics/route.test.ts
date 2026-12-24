@@ -156,4 +156,12 @@ describe('ICS Route Handler', () => {
     const res = await GET(new NextRequest('http://localhost:3000/api/calendar/ics?eventId=evt-1'));
     expect(res.status).toBe(404);
   });
+
+  it('answers 404, not an empty 200 file, for an event with no schedule at all and no scheduleId (Story 11.33 part B, round 2)', async () => {
+    vi.mocked(graphqlClient.request).mockResolvedValueOnce({
+      event: { id: 'evt-1', eventName: 'Test', slug: 'test', schedules: [] }
+    });
+    const res = await GET(new NextRequest('http://localhost:3000/api/calendar/ics?eventId=evt-1'));
+    expect(res.status).toBe(404);
+  });
 });

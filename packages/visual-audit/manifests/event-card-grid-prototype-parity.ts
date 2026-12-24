@@ -152,8 +152,8 @@ export const EVENT_CARD_GRID_DUMMY_ENTRY_NAME = 'event-card-grid:prototype-parit
 export const gridCardDummyDateEntry = buildEventCardGridParityEntry('mobile-2col-dummy-date', DUMMY_DATE_LEDGER, DUMMY_DATE_PROPS);
 registerManifestEntry(EVENT_CARD_GRID_DUMMY_ENTRY_NAME, gridCardDummyDateEntry);
 
-// Story 11.33 part B (AC B5): the month-date state. No prototype frame shows it, so this entry renders the SAME frame with a `month` row (a month after the frozen clock of
-// 2026-10-01, so the pill says "Akan Datang") and records, as accepted, the differences that are the state itself. The ledger values below are the measured ones.
+// Story 11.33 part B (AC B5): the month-date state. No prototype frame shows it, so this entry renders the SAME frame with a `month` row (two months after the frozen clock of
+// 2026-10-01: December, so the pill says "Akan Datang") and records, as accepted, the differences that are the state itself. The ledger values below are the measured ones.
 const MONTH_DATE_PROPS: Record<string, unknown> = {
   ...PROPS,
   monthDate: { stage: 'event', month: '2026-12-01', lastDay: '2026-12-31' },

@@ -15,7 +15,7 @@ export interface RegistrationWindowSchedule {
   timezone?: string | null;
   timezoneStatus?: string | null;
   /** Story 11.33: a `month` row states only a month, never a running window. Absent means `day`. */
-  datePrecision?: 'day' | 'month' | null;
+  datePrecision?: string | null;
 }
 
 export interface OpenRegistrationWindow {

@@ -1362,6 +1362,8 @@ describe('EventCard month-date line and pill (Story 11.33 part B)', () => {
     const { container } = renderCard({ monthDate: { ...MAY, stage: 'registration' } }, 'id', 'id-ID');
     expect(meta(container).querySelector('[aria-hidden="true"]')).toHaveTextContent(/^Daftar Mei 2027 · tgl menyusul$/);
     expect(meta(container).textContent).not.toMatch(/\b1\b|\b31\b/);
+    // The spoken text for a stage row is the stage-less sentence (the owner-approved copy; the visible stage word is `aria-hidden`).
+    expect(meta(container).querySelector('.sr-only')).toHaveTextContent(/^Tanggal pastinya belum diumumkan; dijadwalkan Mei 2027\.$/);
   });
 
   it('has priority over a dummy-date label and keeps the distance after it', () => {

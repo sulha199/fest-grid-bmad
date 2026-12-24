@@ -178,6 +178,16 @@ describe('screen reader: event list', () => {
     expect(log.some((p) => p.includes('date TBC'))).toBe(false);
   });
 
+  it('card: a registration-stage month row is spoken as the stage-less sentence, the visible stage word is hidden (Story 11.33 part B, round 2)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2999-05-10T05:00:00Z'));
+    const { container } = render(<EventCard eventName="Summer Music Festival" startDate="2999-05-01" endDate="2999-05-31" locale="en-US" timezone="UTC" monthDate={{ stage: 'registration', month: '2999-05-01', lastDay: '2999-05-31' }} labels={{ monthDateLabel: (_stage, m) => `Reg. ${m} · date TBC`, monthDateSentence: (m) => `The exact date has not been announced; planned for ${m}.`, statusThisMonth: 'This month' }} href="/en/events/summer" />);
+    expect(container.querySelector('[data-event-card-meta] [aria-hidden="true"]')).toHaveTextContent('Reg. May 2999 · date TBC');
+    const log = await spoken(container);
+    expect(log.some((p) => p.includes('The exact date has not been announced; planned for May 2999.'))).toBe(true);
+    expect(log.some((p) => p.includes('Reg.') || p.includes('date TBC'))).toBe(false);
+  });
+
   it('schedule rail: a month row is spoken as the sentence and the "This month" badge, with no day and no calendar toggle for it (Story 11.33 part B review)', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2999-05-12T05:00:00Z'));

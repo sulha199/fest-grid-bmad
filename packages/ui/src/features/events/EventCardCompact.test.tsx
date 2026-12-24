@@ -272,7 +272,7 @@ describe('EventCardCompact (Story 3.6ua)', () => {
       at('2027-05-01T12:00:00Z');
       render(<EventCardCompact {...monthProps} monthDate={undefined} />);
       expect(screen.queryByText('This month')).toBeNull();
-      expect(screen.getByText('PROBE')).toBeInTheDocument();
+      expect(screen.getByText('Now')).toBeInTheDocument();
     });
     it('a monthDate that is not a real day gives the normal pill', () => {
       at('2027-05-10T12:00:00Z');
