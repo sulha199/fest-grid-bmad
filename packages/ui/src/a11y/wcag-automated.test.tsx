@@ -22,7 +22,7 @@ import { EventTitleBlock } from '../features/events/EventTitleBlock';
 import { EventHeaderActions } from '../features/events/EventHeaderActions';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { DestinationCaution } from '../features/events/DestinationCaution';
-import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations } from './event-action-support';
+import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations, multiRegistration, RegistrationSheetHarness, sheetRows } from './event-action-support';
 import { LocationNotSpecifiedLabelProvider } from '../features/events/LocationNotSpecifiedLabel';
 import { SearchBar } from '../features/events/SearchBar';
 import { TemporalFilterToggle } from '../features/events/TemporalFilterToggle';
@@ -398,6 +398,38 @@ describe('WCAG automated ratchet', () => {
     it('a single item', async () => {
       render(<EventActionsMenu items={[items[1]!]} triggerLabel="More actions" />);
       fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+      await expectNoViolations(document.body);
+    });
+  });
+
+  describe('registration options sheet (Story 12.6)', () => {
+    const base = { favorite: { isFavorited: false, count: 3, onToggle: vi.fn() }, onAddToCalendar: vi.fn(), onShare: vi.fn(), labels: panelLabels, onOpenRegistrationSheet: vi.fn() };
+    it('the "Choose registration (N)" button on the bar, the side card and the footer, closed and expanded', async () => {
+      for (const expanded of [false, true]) {
+        for (const variant of ['bar', 'aside', 'footer'] as const) {
+          const { container, unmount } = render(<EventActionPanel {...base} variant={variant} actions={registerActions} registration={multiRegistration} registrationSheetExpanded={expanded} />);
+          await expectNoViolations(container);
+          unmount();
+        }
+      }
+    });
+    it('the open sheet with every row kind (plain, shortener, low-confidence, closed)', async () => {
+      render(<RegistrationSheetHarness />);
+      fireEvent.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
+      await screen.findByRole('dialog', { name: 'Choose registration' });
+      await expectNoViolations(document.body);
+    });
+    it('each row kind on its own, and the loading state', async () => {
+      for (const row of Object.values(sheetRows)) {
+        const { unmount } = render(<RegistrationSheetHarness rows={[row]} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
+        await screen.findByRole('dialog');
+        await expectNoViolations(document.body);
+        unmount();
+      }
+      render(<RegistrationSheetHarness loading />);
+      fireEvent.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
+      expect(await screen.findByRole('status', { name: 'Loading registration options' })).toBeInTheDocument();
       await expectNoViolations(document.body);
     });
   });

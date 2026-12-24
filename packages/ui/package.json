@@ -56,6 +56,10 @@
     "./discovery-empty-state": {
       "types": "./src/features/events/DiscoveryEmptyState.tsx",
       "default": "./src/features/events/DiscoveryEmptyState.tsx"
+    },
+    "./features/events/RegistrationSheet": {
+      "types": "./src/features/events/RegistrationSheet.tsx",
+      "default": "./src/features/events/RegistrationSheet.tsx"
     }
   },
   "dependencies": {

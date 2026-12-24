@@ -704,6 +704,24 @@ describe('EventDetailViewLabels locale parity ratchet', () => {
     for (const key of panelKeys) expect(mapperSource).toContain(`${key}: t('${key}')`);
   });
 
+  // Story 12.6: the sheet's own label interface follows the same rule; the wrapper-only keys exist in both locales too.
+  it('every RegistrationSheetLabels key exists in both locales and is read by useRegistrationSheetLabels', () => {
+    const source = readFileSync(join(__dirname, '../../../../../packages/ui/src/features/events/RegistrationSheet.types.ts'), 'utf-8');
+    const keys = extractInterfacePropertyNames(source, 'RegistrationSheetLabels');
+    expect(keys.length).toBe(4);
+    expect(findMissingKeys(keys, enLocale.EventDetailsPage)).toEqual([]);
+    expect(findMissingKeys(keys, idLocale.EventDetailsPage)).toEqual([]);
+    const mapperSource = readFileSync(join(__dirname, 'mapper.ts'), 'utf-8');
+    for (const key of keys) expect(mapperSource).toContain(`${key}: t('${key}')`);
+    const wrapperKeys = ['registrationChooseButton', 'registrationOptionFallbackTitle', 'registrationOptionAction', 'registrationOptionUntilChip', 'registrationOptionOpenChip', 'registrationOptionClosedChip', 'registrationOptionClosedText', 'registrationOptionClosedAction'];
+    for (const key of wrapperKeys) {
+      expect(enLocale.EventDetailsPage, `en.json ${key}`).toHaveProperty(key);
+      expect(idLocale.EventDetailsPage, `id.json ${key}`).toHaveProperty(key);
+    }
+    expect(enLocale.EventDetailsPage.registrationChooseButton).toContain('{count}');
+    expect(idLocale.EventDetailsPage.registrationChooseButton).toContain('{count}');
+  });
+
   // Story 11.25: the page-body keys that the label interface reaches through a resolver or a map.
   it('mapper wires the Story 11.25 keys: each exists in en and id, and is read by useEventDetailViewLabels', () => {
     const keys = [

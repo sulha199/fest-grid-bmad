@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { selectRegisterPrimary } from "./registration-primary"
+import { selectRegisterOptions, selectRegisterPrimary } from "./registration-primary"
 import { RegistrationOptionType } from "@/generated/graphql"
 
 // Story 12.5a: the descriptor to the bar's primary. Fictional hosts only.
@@ -35,5 +35,40 @@ describe("selectRegisterPrimary", () => {
 
   it("a null label and host from the API are tolerated", () => {
     expect(selectRegisterPrimary([row({ label: null, destinationHost: null })])).not.toBeNull()
+  })
+})
+
+describe("selectRegisterOptions (Story 12.6)", () => {
+  it("none, or no LINK option: an empty list", () => {
+    expect(selectRegisterOptions([])).toEqual([])
+    expect(selectRegisterOptions([row({ type: RegistrationOptionType.Phone })])).toEqual([])
+  })
+
+  it("every LINK option in the domain order, first is the primary; WhatsApp and phone are left out", () => {
+    const list = selectRegisterOptions([
+      row({ id: "ro_c", label: null, destinationHost: "z.example" }),
+      row({ id: "ro_w", type: RegistrationOptionType.Whatsapp }),
+      row({ id: "ro_b", lowConfidence: true }),
+      row({ id: "ro_a", destinationHost: "a.example" }),
+    ])
+    expect(list.map((o) => o.optionId)).toEqual(["ro_a", "ro_c", "ro_b"])
+    expect(list[0].optionId).toBe(selectRegisterPrimary([
+      row({ id: "ro_c", label: null, destinationHost: "z.example" }),
+      row({ id: "ro_b", lowConfidence: true }),
+      row({ id: "ro_a", destinationHost: "a.example" }),
+    ])!.optionId)
+  })
+
+  it("maps to the sheet's names and never carries a URL or a number; a missing or empty label is null, a missing host is DIRECT", () => {
+    const [one, two] = selectRegisterOptions([row({ id: "ro_1", label: "Early bird", destinationHost: "bit.ly" }), row({ id: "ro_2", label: "", destinationHost: null })])
+    expect(one).toEqual({ optionId: "ro_1", title: "Early bird", host: "bit.ly", kind: "SHORTENER", lowConfidence: false })
+    expect(two).toEqual({ optionId: "ro_2", title: null, host: null, kind: "DIRECT", lowConfidence: false })
+    expect(Object.keys(one).sort()).toEqual(["host", "kind", "lowConfidence", "optionId", "title"])
+  })
+
+  it("a whitespace-only label is no label: the title is null; a label is trimmed", () => {
+    const [a, b] = selectRegisterOptions([row({ id: "ro_1", label: "   ", destinationHost: "a.example" }), row({ id: "ro_2", label: "  Early bird ", destinationHost: "b.example" })])
+    expect(b).toMatchObject({ optionId: "ro_1", title: null })
+    expect(a).toMatchObject({ optionId: "ro_2", title: "Early bird" })
   })
 })

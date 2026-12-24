@@ -1339,6 +1339,25 @@ Not implemented here per this investigation's explicit scope (investigation only
 - Notification is transition-only: a month teaser whose first day row comes from a non-organizer post, `submitCorrection`, the re-extract apply, the drain, the stub scan or the AI-review apply is never announced later; the moderator-accept send after commit swallows errors. Assumption 1 and the owner's AI-review decision; Stories 11.34 / 11.35.
 - Month rows in scoring and primary selection, latent until 11.34 writes them: two month rows of one month score 0 days (a full date-proximity weight; AC 8 text, a 11.35 scoring question); `hasCompleteDateAndLocation` counts a month row as a complete date; a month-only post inserts month rows beside a stored same-month day row on every enrich; `normalizeMonthSchedule` accepts `2027-13-05`.
 
+## Deferred from: code review of story 12-6 Part A (2026-12-24)
+
+- `EventDetailWrapper.tsx:329`: the low-confidence post link is the event's `originalPostUrl`, not the option's own source (no per-option source in the descriptor). Pre-existing from Story 12.5a.
+- `registration-window-state.ts` and `formatStatusDate`: an unparseable date counts as running or can throw a `RangeError`; the API serves ISO dates only today.
+- `EventDetailWrapper.tsx:985`: the sheet's `loading` skeleton cannot show in the app (`sheetOpen` needs `!registrationPending`); decide in Part B.
+- `EventDetailWrapper.tsx:931`: the window status is `UNKNOWN` until timezone and `nowMs` settle, and a vendor-audience event can show every row closed (the web cannot read `registrationAudience`).
+- Parity entries use missing-element canary selectors (`[data-no-status-on-the-bar]`, `[data-from-price]`) and inconsistent `secondary` anchors; revisit in Part B.
+- `packages/ui/package.json` export `./features/events/RegistrationSheet` exists for the visual-audit harness only.
+
+## Deferred from: slice review of C6, story 12-6 Part A (2026-12-24)
+
+- `packages/ui/src/core/responsive-sheet.tsx:49-54`: the overlay stops touch events only; mouse or pen pointermove and pointerup still bubble through the React tree to the wrapper (AC 3 names pointer and touch). Deliberate trade-off so an overlay click closes the sheet; no test pins it.
+- `apps/web/e2e/registration-sheet-mock.ts` and `responsive-popups.spec.ts:247-257`: no closed-event case (the dimmed row and "Open link anyway" are never axe-checked in a browser), no source post (the low-confidence post link is never painted), and the sheet inside the popup is not measured at 320 x 568. CI is the proof (owner rule); the browser suites have not run on the final code after the review patches.
+- `packages/ui/src/core/responsive-sheet.tsx` (`headerTone` card branch, `subtitle`): props no Part A caller uses (Part C and Part B scaffolding); only the library test covers them.
+- `apps/web/src/features/events/EventDetailWrapper.tsx:690-698`: the focus-return fallback adds `tabindex=-1` and a blur listener to the h1; if `focus()` is refused the attribute stays.
+- `apps/web/src/features/events/EventDetailWrapper.test.tsx`: the whole file is re-indented into a `describe` (about 2,600 lines of diff), which hides the real changes from review; avoid wrapping existing tests in a new block.
+- `apps/web/src/features/events/registration-primary.test.ts:48-60`: destructured names `[a, b]` are the reverse of the order asserted.
+- `registration-window-state.ts`: one ended registration row plus one not yet started gives UNKNOWN (no chip, no hint); a registration row with no start date counts as qualifying.
+
 ## Deferred from: code review of story-11.30 (2026-12-24)
 
 - Clue gate list has no venue-conflict gate (organizer match at a different venue queues a `mid`); promotion and the AI floor both refuse venue conflicts. Spec question for the Story 11.31 sample.

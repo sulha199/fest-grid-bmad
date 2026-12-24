@@ -3,6 +3,7 @@ import { checkPopupContainment, measurePopup, settleLayout } from '@festgrid/vis
 import { FIXTURE_JOB_IDS } from '../../../packages/database/seed';
 import { blockReextractWrites } from './reextract-guard';
 import { CONTACT_EVENT_PATH, mockContactApi } from './registration-contact-mock';
+import { SHEET_EVENT_PATH, mockRegistrationSheetApi } from './registration-sheet-mock';
 
 import { openFilterDrawer } from './helpers/filters';
 import { profileMenuTrigger } from './helpers/profile-menu';
@@ -241,6 +242,18 @@ const scenarios: PopupScenario[] = [
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.getByRole('button', { name: 'Message on WhatsApp' }).click();
       return page.getByRole('dialog', { name: 'Preview your message' });
+    },
+  },
+  {
+    // Story 12.6 Part A: the sheet of registration options with three rows (one low-confidence) and a long fictional label; it must fit the
+    // viewport (a bottom sheet below lg, a dialog from lg) and scroll inside itself so the last row is reachable on 320 x 568.
+    name: 'event page: the registration sheet (three options, long label)',
+    route: SHEET_EVENT_PATH,
+    open: async (page) => {
+      await mockRegistrationSheetApi(page, { lowConfidence: true, longLabel: true });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: /^Choose registration \(3\)/ }).filter({ visible: true }).first().click();
+      return page.getByRole('dialog', { name: 'Choose registration' });
     },
   },
   {

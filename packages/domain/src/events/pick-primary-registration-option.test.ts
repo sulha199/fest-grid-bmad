@@ -33,6 +33,7 @@ test('a high-confidence option beats a low-confidence one, whatever the rest', (
 test('a safe label beats no label', () => {
   assert.equal(pickPrimaryRegistrationOption([opt({ id: 'ro_a', label: null }), opt({ id: 'ro_z', label: 'Go' })])?.id, 'ro_z');
   assert.equal(pickPrimaryRegistrationOption([opt({ id: 'ro_a', label: '' }), opt({ id: 'ro_z', label: 'Go' })])?.id, 'ro_z');
+  assert.equal(pickPrimaryRegistrationOption([opt({ id: 'ro_a', label: '   ' }), opt({ id: 'ro_z', label: 'Go' })])?.id, 'ro_z');
   assert.equal(pickPrimaryRegistrationOption([opt({ id: 'ro_z', label: 'Go' }), opt({ id: 'ro_a', label: null })])?.id, 'ro_z');
 });
 

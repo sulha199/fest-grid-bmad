@@ -101,3 +101,8 @@ Part B (web) is its own batch and pull request, started only after part A is mer
 - Question: the third and last review of Story 11.33 left 4 patch items (the enrich-path notification changed with every row `day`; the dedup diagram and doc do not say "same precision"; some document sentences say more than the code; the failing scraper tests were never measured on a clean `master`). The decider had answered "Restore old rule" for the first one. How does the batch end?
 - Answer: "Pulihkan, lalu PR" (restore, then the pull request). The owner confirms the restore: the `becameOrganizerAuthored` notification trigger behaves as before this story (still not for a month-only event); the stub, `notified_at` and organizer-authored checks apply only to the new month-origin trigger. Fix the documents, measure the failing scraper tests on a clean `master`, run lint, build and tests, then open the pull request. No fourth review and no end-of-slice review; the pull request text says so.
 - Request: askuser-root-final-patches
+
+### Root question 2026-12-24 (owner), PR 426 merge conflicts
+
+- Question: `master` moved while PR 426 was open and conflicted in `backlog.yaml` and `deferred-work.md` (both sides appended entries). Merge and keep both sides?
+- Answer: "Gabung, juga berikutnya" (merge, and the next times too). Scope: PR 426, append-only conflicts in those two files are resolved by keeping both sides without asking; a conflict in code is still asked. The owner approved the first such merge (with `write-ingestion-decision.ts`) earlier the same day.
