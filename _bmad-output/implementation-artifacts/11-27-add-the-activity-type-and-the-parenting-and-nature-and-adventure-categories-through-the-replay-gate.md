@@ -474,3 +474,11 @@ Changed after the gate (2026-12-23): `apps/backend/src/lib/ai-processor/extracti
 
 - **Amended 2026-12-23 (owner):** the main extraction prompt and schema do not offer `ACTIVITY` (`CODE_DERIVED_EVENT_TYPES`). Code sets it from the post-extraction call's `participationMode` (`applyParticipationModeToTypes`, `packages/domain`): `move` makes the event `ACTIVITY` and removes `COMPETITION`; `compete` makes it `COMPETITION` and never `ACTIVITY`; another mode, or a failed call, leaves the types. Reason: with the type in the main prompt a post of several competitions came back as one event. The `EVENT_TYPE_BOUNDARIES` sentence stays for the AI-filter prompt only.
 - Implemented; the fingerprint files are back to the released values until a gate passes. Arm B of the new runs is `f1931011ae1f` (the "categories only" variant of the investigation).
+
+#### Re-gate with the `participationMode` design (2026-12-24, arm B `f1931011ae1f`)
+
+- First set (22 posts, 264 cells, 482 requests): `PASS`. No lost runs or cap hits in either arm; composer precision 80.0% to 81.3%. After the rule, `ACTIVITY` on 4 of 4 labelled events and on 0 of 22 competition events.
+- Second set (16 posts, 192 cells, 318 requests): `FAIL`. Arm B had more truncated answers on two posts (1 and 2 runs against 0). Pooled lost runs A 7 / B 9, cap hits A 1 / B 3. No answered run of the 3-competition post came back with fewer than 3 events.
+- Cause of every truncated answer: the model repeats `"other"` in `slideRoles` (the post-plan field) until the 8192 token cap. It happens in the production prompt too (both arms, both second-set runs); this story does not touch that field.
+- After the rule, second set: `ACTIVITY` on 10 of 12 labelled events (one call per post), and on 1 of 12 competition events. `PARENTING` 6 of 6 and `NATURE_AND_ADVENTURE` 18 of 18 runs on their posts.
+- No `release` was run and no fingerprint recorded. Owner decision pending.
