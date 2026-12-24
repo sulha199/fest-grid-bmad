@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   ContactSectionHarness,
@@ -28,7 +28,8 @@ const deferred = () => {
 describe('RegistrationContactSection / Tile', () => {
   it('renders nothing for an empty list', () => {
     const { container } = render(<ContactSectionHarness options={[]} />);
-    expect(container).toBeEmptyDOMElement();
+    expect(container.querySelector('section')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('shows the mask and no number before the reveal (text, attributes, names)', () => {
@@ -338,6 +339,88 @@ describe('RegistrationContactSection / Tile', () => {
 
 // Story 12.10 part B, review round 1 patches (focus, scoping, no-message fallback, guards).
 describe('RegistrationContactTile: review patches', () => {
+  it('Show number is 13 px as a phone-only main action and in the preview dialog, 12 px only as the second action beside a primary', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<ContactSectionHarness options={[phoneOption]} />);
+    expect(screen.getByRole('button', { name: 'Show number' }).className).toContain('text-[13px]');
+    expect(screen.getByRole('button', { name: 'Show number' }).className).not.toContain('text-xs');
+    unmount();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    const second = screen.getByRole('button', { name: 'Show number' });
+    expect(second).toHaveAttribute('data-reveal-origin', 'secondary');
+    expect(second.className).toContain('text-xs');
+    expect(second.className).toContain('leading-normal');
+    await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const inDialog = within(await screen.findByRole('dialog', { name: PREVIEW })).getByRole('button', { name: 'Show number' });
+    expect(inDialog).toHaveAttribute('data-reveal-origin', 'dialog');
+    expect(inDialog.className).toContain('text-[13px]');
+    expect(inDialog.className).not.toContain('text-xs');
+  });
+
+  it('a harness started closed shows no sheet until a real click on "Contacts (N)" opens it', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness open={false} options={[phoneOption]} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Contacts (1)' }));
+    expect(await screen.findByRole('dialog', { name: 'Contact the organizer' })).toBeInTheDocument();
+  });
+
+  it('Escape on the preview closes the preview only: the contact sheet stays open and focus returns to the preview trigger', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    const trigger = screen.getByRole('button', { name: 'Message on WhatsApp' });
+    await user.click(trigger);
+    await screen.findByRole('dialog', { name: PREVIEW });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: PREVIEW })).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'Contact the organizer' })).toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('preview: Show number pressed, Tab to Close while the reveal is pending, the revealed number does not steal focus from Close', async () => {
+    const user = userEvent.setup();
+    let release: () => void = () => undefined;
+    render(
+      <ContactSectionHarness
+        options={[whatsAppOption]}
+        reveal={() => new Promise((resolve) => (release = () => resolve({ outcome: 'REVEALED', phoneE164: FIXTURE_NUMBER })))}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const dialog = await screen.findByRole('dialog', { name: PREVIEW });
+    const close = within(dialog).getByRole('button', { name: 'Close' });
+    expect(close).toHaveAttribute('data-dialog-initial-focus');
+    const show = within(dialog).getByRole('button', { name: 'Show number' });
+    show.focus();
+    await user.keyboard('{Enter}');
+    // Tab walks to Close while the answer is pending: the visitor's own move.
+    for (let i = 0; i < 6 && document.activeElement !== close; i++) await user.tab();
+    expect(close).toHaveFocus();
+    await act(async () => release());
+    await within(dialog).findByText(FIXTURE_NUMBER);
+    expect(close).toHaveFocus();
+    expect(within(dialog).getByRole('group', { name: 'Phone number' })).not.toHaveFocus();
+  });
+
+  it('a key press or a pointer press inside the preview clears the initial-focus marker of Close', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const dialog = await screen.findByRole('dialog', { name: PREVIEW });
+    const close = within(dialog).getByRole('button', { name: 'Close' });
+    expect(close).toHaveAttribute('data-dialog-initial-focus');
+    await user.keyboard('{Tab}');
+    expect(close).not.toHaveAttribute('data-dialog-initial-focus');
+    cleanup();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const dialog2 = await screen.findByRole('dialog', { name: PREVIEW });
+    const close2 = within(dialog2).getByRole('button', { name: 'Close' });
+    expect(close2).toHaveAttribute('data-dialog-initial-focus');
+    await user.click(within(dialog2).getByText(/Hello, I would like/));
+    expect(close2).not.toHaveAttribute('data-dialog-initial-focus');
+  });
+
   it('Hide after the number was revealed in the dialog and the dialog was closed: focus goes to the secondary control, not <body>', async () => {
     const user = userEvent.setup();
     render(<ContactSectionHarness options={[whatsAppOption]} />);

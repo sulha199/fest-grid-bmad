@@ -636,4 +636,24 @@ describe('screen reader: contact the organizer (Story 12.10 part B)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Kirim pesan WhatsApp' }));
     expect(await screen.findByRole('dialog', { name: 'Pratinjau pesanmu' })).toBeInTheDocument();
   });
+  it('the closed trigger "Contacts (N)" is announced as a button with a dialog popup, collapsed, then expanded once the sheet is open', async () => {
+    render(<ContactSectionHarness open={false} options={[phoneOption, whatsAppOption]} />);
+    const trigger = screen.getByRole('button', { name: 'Contacts (2)' });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    const closedLog = await spoken(trigger.parentElement as HTMLElement);
+    expect(has(closedLog, 'Contacts (2)')).toBe(true);
+    fireEvent.click(trigger);
+    await screen.findByRole('dialog', { name: 'Contact the organizer' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  });
+  it('the preview dialog is announced by its name and its Close button by its label', async () => {
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    const log = await spoken(dialog);
+    expect(has(log, 'Preview your message')).toBe(true);
+    expect(has(log, 'Close')).toBe(true);
+  });
 });

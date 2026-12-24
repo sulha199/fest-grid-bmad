@@ -97,11 +97,11 @@ test.describe('signed out', () => {
   describeRoutes('signed out', ['/en', '/en/login', EVENT_ROUTE, '/en/events/past-jazz-night-2025-fixed', '/en/events/upcoming-family-workshop-2027-fixed', '/en/test-swipe', ...(process.env.E2E_FAKE_AUTH === '1' ? ['/en/test-bottom-bar'] : [])]);
 });
 
-// Story 12.10 part B (B7.5): the contact section with a very long fictional label must not widen the page at any width, idle or revealed.
+// Story 12.10 part B (B7.5): the contact section with a very long fictional message and masked number must not widen the page at any width, idle or revealed.
 test.describe('event page contact section (Story 12.10 part B)', () => {
-  test(`${EVENT_ROUTE}: a long contact label has no overflow at 320 to 1440 px, idle and revealed`, async ({ page }) => {
+  test(`${EVENT_ROUTE}: a long contact message and number have no overflow at 320 to 1440 px, idle and revealed`, async ({ page }) => {
     const pageErrors = trackPageErrors(page);
-    await mockContactApi(page, { longLabel: true });
+    await mockContactApi(page, { longContent: true });
     await gotoRoute(page, EVENT_ROUTE);
     const section = page.getByRole('region', { name: 'Contact the organizer' });
     await expect(section).toBeVisible({ timeout: 15_000 });

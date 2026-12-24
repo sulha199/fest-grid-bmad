@@ -15,6 +15,8 @@ export interface RegistrationContactSheetHarnessInput {
   options: unknown[];
   /** Plain strings and `{count}` / `{n}` templates; the entry turns the templates into the label functions. */
   labels: Record<string, string>;
+  /** Also press the first row's WhatsApp action, so the message preview dialog (with its own "Show number") is open when the page is ready. */
+  openPreview?: boolean;
 }
 
 declare global {
@@ -55,6 +57,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(React.createEl
 const MAX_FRAMES = 600;
 let frames = 0;
 let pressed = false;
+let previewPressed = false;
 const flagWhenMounted = (): void => {
   frames += 1;
   if (frames > MAX_FRAMES) {
@@ -66,6 +69,27 @@ const flagWhenMounted = (): void => {
   if (trigger && !pressed) {
     pressed = true;
     trigger.click();
+  }
+  if (input.openPreview) {
+    // The preview dialog replaces the sheet's own readiness: wait for its reveal control, press the WhatsApp action once the rows are there.
+    if (!previewPressed) {
+      const action = [...document.querySelectorAll<HTMLButtonElement>('[data-responsive-sheet] [data-sheet-body] li button')].find(
+        (b) => b.textContent === input.labels.whatsAppAction,
+      );
+      if (action) {
+        previewPressed = true;
+        action.click();
+      }
+    }
+    if (document.querySelector('[data-registration-contact-dialog] [data-reveal-origin="dialog"]')) {
+      requestAnimationFrame(() => {
+        (document.activeElement as HTMLElement | null)?.blur();
+        document.body.setAttribute('data-ready', '');
+      });
+    } else {
+      requestAnimationFrame(flagWhenMounted);
+    }
+    return;
   }
   if (document.querySelector('[data-responsive-sheet] [data-sheet-body] li')) {
     // Radix focuses the close button on open; the frames have no focus state, so the harness drops the ring before measuring.

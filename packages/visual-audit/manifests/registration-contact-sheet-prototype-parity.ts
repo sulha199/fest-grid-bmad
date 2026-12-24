@@ -22,7 +22,7 @@ function documentTemplate(dark: boolean) {
     `<body class="bg-background text-foreground font-sans" style="margin:0"><div>${bodyHtml}</div></body></html>`;
 }
 
-const LABELS: Record<string, string> = {
+export const CONTACT_LABELS: Record<string, string> = {
   sectionHeading: 'Hubungi penyelenggara',
   contactsButton: 'Kontak ({count})',
   sheetSubtitle: '{count} kontak tersedia',
@@ -61,10 +61,18 @@ const LABELS: Record<string, string> = {
 };
 
 const MESSAGE = 'Halo, saya ingin mendaftar Festival Komedi Contoh 2026. Nama: [Nama], jumlah peserta: [Jumlah]';
-const OPTIONS = [
+export const CONTACT_OPTIONS = [
   { id: 'ro_00000000-0000-4000-8000-000000000001', type: 'WHATSAPP', label: 'Register', maskedPhone: '+62 8** **** 12', whatsAppMessage: MESSAGE },
   { id: 'ro_00000000-0000-4000-8000-000000000002', type: 'WHATSAPP', label: 'Contact', maskedPhone: '+62 8** **** 34', whatsAppMessage: MESSAGE },
   { id: 'ro_00000000-0000-4000-8000-000000000003', type: 'WHATSAPP', label: 'Contact', maskedPhone: '+62 8** **** 56', whatsAppMessage: MESSAGE },
+];
+
+// A phone-only row (no WhatsApp message): the frames have none, so its main "Show number" button is held to the 13 px WhatsApp main button of row 1
+// (owner 2026-12-24, slice review of C6). The third row of this fixture is that row; rows 1 and 2 stay as in the frames.
+const PHONE_ONLY_OPTIONS = [
+  CONTACT_OPTIONS[0],
+  CONTACT_OPTIONS[1],
+  { id: 'ro_00000000-0000-4000-8000-000000000003', type: 'PHONE', label: 'Contact', maskedPhone: '+62 8** **** 56', whatsAppMessage: null },
 ];
 
 const TEXT = ['font-size', 'font-weight', 'line-height', 'color'];
@@ -86,6 +94,23 @@ function rowAnchors(n: number): PrototypeParityRule['anchors'] {
   return out;
 }
 
+function phoneOnlyRowAnchors(n: number): PrototypeParityRule['anchors'] {
+  const live = `[data-sheet-body] ul > li:nth-child(${n}) > div`;
+  const ref = `#sheetBody > div > div:nth-child(${n})`;
+  return [
+    { name: `row${n}`, selector: live, referenceSelector: ref, properties: [...SKIN, ...PAD] },
+    { name: `row${n}-title`, selector: `${live} h3`, referenceSelector: `${ref} h3`, measure: 'text', compareBox: ['y', 'height'], properties: TEXT },
+    { name: `row${n}-mask`, selector: `${live} h3 + p`, referenceSelector: `${ref} h3 + p`, compareBox: ['y', 'height'], properties: [...TEXT, 'font-family'] },
+    {
+      name: `row${n}-phone-main`,
+      selector: `${live} > div:nth-child(2) button`,
+      referenceSelector: '#sheetBody > div > div:nth-child(1) > div:nth-child(2) > button:nth-child(1)',
+      compareBox: ['height'],
+      properties: [...SKIN, 'font-size', 'font-weight', 'line-height'],
+    },
+  ];
+}
+
 const SHELL: PrototypeParityRule['anchors'] = [
   { name: 'sheet', selector: ':scope', referenceSelector: ':scope', properties: SKIN },
   { name: 'handle', selector: '[data-sheet-handle]', referenceSelector: '#sheetDragHandle', properties: ['background-color', 'padding-top', 'padding-bottom'] },
@@ -104,11 +129,14 @@ export interface ContactSheetVariant {
   dark: boolean;
   viewport: { width: number; height: number };
   layout?: 'bottom' | 'dialog';
+  /** The third row is a phone-only row (see `PHONE_ONLY_OPTIONS`). */
+  phoneOnly?: boolean;
 }
 
 export const CONTACT_SHEET_VARIANTS: ContactSheetVariant[] = [
   { id: 'phone-contacts-light', frame: 'sheet-phone-contacts', dark: false, viewport: { width: 390, height: 844 } },
   { id: 'phone-contacts-dark', frame: 'sheet-phone-contacts-dark', dark: true, viewport: { width: 390, height: 844 } },
+  { id: 'phone-only-light', frame: 'sheet-phone-contacts', dark: false, viewport: { width: 390, height: 844 }, phoneOnly: true },
   { id: 'desktop-contacts-light', frame: 'sheet-desktop-contacts', dark: false, viewport: { width: 1280, height: 800 }, layout: 'dialog' },
 ];
 
@@ -123,7 +151,7 @@ export function buildRegistrationContactSheetEntry(v: ContactSheetVariant, accep
     render: {
       kind: 'client-bundle',
       entryFile: ENTRY_FILE,
-      beforeScript: `window.__REGISTRATION_CONTACT_SHEET__ = ${JSON.stringify({ options: OPTIONS, labels: LABELS })};`,
+      beforeScript: `window.__REGISTRATION_CONTACT_SHEET__ = ${JSON.stringify({ options: v.phoneOnly ? PHONE_ONLY_OPTIONS : CONTACT_OPTIONS, labels: CONTACT_LABELS })};`,
       waitForSelector: 'body[data-ready]',
       documentTemplate: documentTemplate(v.dark),
     },
@@ -136,7 +164,7 @@ export function buildRegistrationContactSheetEntry(v: ContactSheetVariant, accep
         referenceViewport: v.viewport,
         properties: SKIN,
         tolerancePx: 0.25,
-        anchors: [...shell, ...[1, 2, 3].flatMap(rowAnchors)],
+        anchors: [...shell, ...[1, 2].flatMap(rowAnchors), ...(v.phoneOnly ? phoneOnlyRowAnchors(3) : rowAnchors(3))],
         acceptedDeviations,
       },
     ],

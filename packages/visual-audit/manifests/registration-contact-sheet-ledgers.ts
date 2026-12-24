@@ -152,3 +152,13 @@ export const REGISTRATION_CONTACT_SHEET_LEDGERS: Record<string, Ledger> = {
     { anchor: "row3-second", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 2px 2px 0px 0px", reference: "rgb(17, 17, 17) 2px 2px 0px 0px", reason: R.SHADOW },
   ],
 };
+
+// The phone-only fixture shares the shell and rows 1 and 2 with `phone-contacts-light`; its third row is a phone-only row (no WhatsApp action).
+const PHONE_ONLY_ROW3: Ledger = [
+  { anchor: "row3-phone-main", property: "background-color", live: "rgb(255, 255, 255)", reference: "rgb(255, 222, 89)", reason: R.C_PHONE_ONLY },
+  { anchor: "row3-phone-main", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 2px 2px 0px 0px", reference: "rgb(17, 17, 17) 2px 2px 0px 0px", reason: R.SHADOW },
+];
+REGISTRATION_CONTACT_SHEET_LEDGERS["phone-only-light"] = [
+  ...REGISTRATION_CONTACT_SHEET_LEDGERS["phone-contacts-light"].filter((e) => !/^row3-(icon|whatsapp|second)$/.test(e.anchor)),
+  ...PHONE_ONLY_ROW3,
+];

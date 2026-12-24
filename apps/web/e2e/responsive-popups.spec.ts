@@ -238,7 +238,7 @@ const scenarios: PopupScenario[] = [
     name: 'event page: the WhatsApp preview dialog (long message)',
     route: CONTACT_EVENT_PATH,
     open: async (page) => {
-      await mockContactApi(page, { longLabel: true });
+      await mockContactApi(page, { longContent: true });
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.getByRole('button', { name: /^Contacts \(\d+\)$/ }).click();
       await page.getByRole('button', { name: 'Message on WhatsApp' }).click();
@@ -246,11 +246,11 @@ const scenarios: PopupScenario[] = [
     },
   },
   {
-    // Story 12.6 Part C: the contact sheet (a long fictional label); a bottom sheet below lg, a dialog from lg, scrolling inside itself.
-    name: 'event page: the contact sheet (long label)',
+    // Story 12.6 Part C: the contact sheet (a long fictional message and masked number); a bottom sheet below lg, a dialog from lg, scrolling inside itself.
+    name: 'event page: the contact sheet (long message and number)',
     route: CONTACT_EVENT_PATH,
     open: async (page) => {
-      await mockContactApi(page, { longLabel: true });
+      await mockContactApi(page, { longContent: true });
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.getByRole('button', { name: /^Contacts \(\d+\)$/ }).click();
       return page.getByRole('dialog', { name: 'Contact the organizer' });

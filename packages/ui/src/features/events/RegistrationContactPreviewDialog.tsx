@@ -33,6 +33,11 @@ function MessageText({ message }: { message: string }) {
   );
 }
 
+// A key or pointer press inside the dialog is the visitor's own: the close button no longer counts as "still on Radix's initial focus".
+function clearInitialFocusMark(event: React.SyntheticEvent<HTMLElement>) {
+  event.currentTarget.querySelector('[data-dialog-initial-focus]')?.removeAttribute('data-dialog-initial-focus');
+}
+
 /**
  * The WhatsApp message preview (Story 12.10 part B, B5; look of Story 12.6 Part C, frames `sheet-phone-message-preview` and
  * `sheet-desktop-message-preview`). Radix Dialog like `ConfirmActionDialog`: focus trap, Escape and overlay click close, focus returns to the
@@ -40,10 +45,6 @@ function MessageText({ message }: { message: string }) {
  * shown as text, byte for byte as received, with square-bracket placeholders marked. "Open WhatsApp" is a plain anchor to the first-party
  * `/go/{id}` address (never next/link, never `wa.me`, no text in the address).
  */
-function clearInitialFocusMark(event: React.SyntheticEvent<HTMLElement>) {
-  event.currentTarget.querySelector('[data-dialog-initial-focus]')?.removeAttribute('data-dialog-initial-focus');
-}
-
 export function RegistrationContactPreviewDialog({
   contentRef,
   open,

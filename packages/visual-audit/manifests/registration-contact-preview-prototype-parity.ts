@@ -11,9 +11,11 @@
 import { registerManifestEntry, type ManifestEntry, type PrototypeParityRule } from '../src/manifest.js';
 import { getParityCss } from '../src/render.js';
 import { REGISTRATION_CONTACT_PREVIEW_LEDGERS } from './registration-contact-preview-ledgers.js';
+import { CONTACT_LABELS, CONTACT_OPTIONS } from './registration-contact-sheet-prototype-parity.js';
 
 const FRAMES = 'design-artifacts/UX-festgrid-run-1/prototypes/neobrutalism/frames/';
 const ENTRY_FILE = 'manifests/client-entries/registration-contact-preview-entry.ts';
+const SHEET_ENTRY_FILE = 'manifests/client-entries/registration-contact-sheet-entry.ts';
 
 function documentTemplate(dark: boolean) {
   return (bodyHtml: string): string =>
@@ -40,6 +42,18 @@ const SKIN = ['border-top-width', 'border-top-left-radius', 'background-color', 
 const PAD = ['padding-top', 'padding-left'];
 const REF = '#previewModalOverlay > div';
 
+// The dialog's own "Tampilkan nomor" (shown beside a WhatsApp primary, origin `dialog`): the frames have none, so it is held to the 13 px, weight and
+// line height of the frame's Cancel button (owner 2026-12-24, slice review of C6: the preview dialog's reveal button takes 13 px).
+const REVEAL_ANCHORS: PrototypeParityRule['anchors'] = [
+  {
+    name: 'reveal',
+    selector: '[data-reveal-origin="dialog"]',
+    referenceSelector: `${REF} > div:nth-child(2) > div:nth-child(3) > button`,
+    compareBox: ['height'],
+    properties: ['font-size', 'font-weight', 'line-height'],
+  },
+];
+
 const ANCHORS: PrototypeParityRule['anchors'] = [
   { name: 'dialog', selector: ':scope', referenceSelector: ':scope', properties: SKIN },
   { name: 'header', selector: ':scope > div:nth-child(1)', referenceSelector: `${REF} > div:nth-child(1)`, properties: [...SKIN, ...PAD, 'justify-content', 'align-items'] },
@@ -58,11 +72,14 @@ export interface PreviewVariant {
   frame: string;
   dark: boolean;
   viewport: { width: number; height: number };
+  /** Open the preview from the real contact sheet, so the dialog carries its "Show number" (`REVEAL_ANCHORS`). */
+  withReveal?: boolean;
 }
 
 export const PREVIEW_VARIANTS: PreviewVariant[] = [
   { id: 'phone-preview-light', frame: 'sheet-phone-message-preview', dark: false, viewport: { width: 390, height: 844 } },
   { id: 'phone-preview-dark', frame: 'sheet-phone-message-preview-dark', dark: true, viewport: { width: 390, height: 844 } },
+  { id: 'phone-preview-reveal-light', frame: 'sheet-phone-message-preview', dark: false, viewport: { width: 390, height: 844 }, withReveal: true },
   { id: 'desktop-preview-light', frame: 'sheet-desktop-message-preview', dark: false, viewport: { width: 1280, height: 800 } },
 ];
 
@@ -75,8 +92,10 @@ export function buildRegistrationContactPreviewEntry(v: PreviewVariant, accepted
     mode: 'rule',
     render: {
       kind: 'client-bundle',
-      entryFile: ENTRY_FILE,
-      beforeScript: `window.__REGISTRATION_CONTACT_PREVIEW__ = ${JSON.stringify({ props: PROPS })};`,
+      entryFile: v.withReveal ? SHEET_ENTRY_FILE : ENTRY_FILE,
+      beforeScript: v.withReveal
+        ? `window.__REGISTRATION_CONTACT_SHEET__ = ${JSON.stringify({ options: CONTACT_OPTIONS.slice(0, 1), labels: CONTACT_LABELS, openPreview: true })};`
+        : `window.__REGISTRATION_CONTACT_PREVIEW__ = ${JSON.stringify({ props: PROPS })};`,
       waitForSelector: 'body[data-ready]',
       documentTemplate: documentTemplate(v.dark),
     },
@@ -89,7 +108,8 @@ export function buildRegistrationContactPreviewEntry(v: PreviewVariant, accepted
         referenceViewport: v.viewport,
         properties: SKIN,
         tolerancePx: 0.25,
-        anchors: ANCHORS,
+        // The reveal entry holds only the reveal button: the extra row and the shorter sheet description move the dialog's own geometry, which the three full entries cover.
+        anchors: v.withReveal ? REVEAL_ANCHORS : ANCHORS,
         acceptedDeviations,
       },
     ],

@@ -109,23 +109,29 @@ export function ContactSectionHarness({
   messageLang = 'en',
   open = true,
 }: Partial<React.ComponentProps<typeof RegistrationContactSection>> & {
-  /** Press "Contacts (N)" once after the first render, so a test starts with the sheet open (the real path: a click on the button). */
+  /**
+   * Press "Contacts (N)" once after the first render, so a test starts with the sheet open (the real path: a click on the button).
+   * Pass `open={false}` to start closed and open it with a real click in the test. The press is scoped to this harness's own root.
+   */
   open?: boolean;
 }) {
+  const rootRef = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
-    if (open) document.querySelector<HTMLButtonElement>('section[aria-labelledby] > button[aria-haspopup="dialog"][aria-expanded="false"]')?.click();
+    if (open) rootRef.current?.querySelector<HTMLButtonElement>('section[aria-labelledby] > button[aria-haspopup="dialog"][aria-expanded="false"]')?.click();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only the first render opens the sheet
   }, []);
   return (
-    <RegistrationContactSection
-      options={options}
-      labels={labels}
-      reveal={reveal}
-      onRevealed={onRevealed}
-      onUnavailable={onUnavailable}
-      goHref={(id) => `/go/${id}?lang=${messageLang}`}
-      isCoarsePointer={isCoarsePointer}
-      messageLang={messageLang}
-    />
+    <div ref={rootRef}>
+      <RegistrationContactSection
+        options={options}
+        labels={labels}
+        reveal={reveal}
+        onRevealed={onRevealed}
+        onUnavailable={onUnavailable}
+        goHref={(id) => `/go/${id}?lang=${messageLang}`}
+        isCoarsePointer={isCoarsePointer}
+        messageLang={messageLang}
+      />
+    </div>
   );
 }

@@ -16,8 +16,10 @@ const TILE = 'flex min-w-0 flex-col gap-2.5 rounded-lg border-2 border-ink bg-ca
 // The action look of the frames: 44 px, 13 px bold. The first registration contact's main action is the yellow brand fill.
 const ACTION_BASE = 'min-h-11 font-bold leading-normal';
 const ACTION = `${ACTION_BASE} text-[13px]`;
-// The reveal control ("Show number") is 12 px as in the frames (owner 2026-12-24, review of Part C): no 13 px to merge away.
-const REVEAL_ACTION = `${ACTION_BASE} text-xs`;
+// The second action beside a primary ("Show number" next to the WhatsApp button) is 12 px as in the frames (owner 2026-12-24, review of Part C).
+// The phone-only main row and the preview dialog's reveal button take the 13 px of ACTION (owner 2026-12-24, slice review of C6).
+// The size comes first: tailwind-merge drops an earlier `leading-*` when a later `text-*` size follows it, which made the line 16 px instead of 18 px.
+const REVEAL_SECONDARY_ACTION = `text-xs ${ACTION_BASE}`;
 
 /**
  * One WhatsApp or phone option (Story 12.10 part B, B3.1, U3). The number lives only in this component's `useState`: it is cleared by
@@ -147,7 +149,7 @@ export function RegistrationContactTile({
       aria-busy={busy}
       aria-describedby={lineId}
       data-reveal-origin={from}
-      className={cn(REVEAL_ACTION, from === 'primary' && 'w-full')}
+      className={cn(from === 'secondary' ? REVEAL_SECONDARY_ACTION : ACTION, from === 'primary' && 'w-full')}
       onClick={() => void press(from)}
     >
       {busy && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}

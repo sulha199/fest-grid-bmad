@@ -1010,4 +1010,47 @@ describe('contact the organizer (Story 12.10 part B): keyboard', () => {
     const heading = await screen.findByRole('heading', { level: 2, name: 'Contact the organizer' });
     await waitFor(() => expect(heading).toHaveFocus());
   });
+  it('"Contacts (N)": Enter and Space open the sheet, Tab stays inside it, Escape closes it and focus returns to the button', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness open={false} options={[phoneOption, whatsAppOption]} />);
+    const button = screen.getByRole('button', { name: 'Contacts (2)' });
+    for (const key of ['{Enter}', ' ']) {
+      button.focus();
+      await user.keyboard(key);
+      const sheet = await screen.findByRole('dialog', { name: 'Contact the organizer' });
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      for (let i = 0; i < 8; i++) {
+        await user.tab();
+        expect(sheet.contains(document.activeElement)).toBe(true);
+      }
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+      expect(button).toHaveFocus();
+    }
+  });
+  it('Escape on the message preview closes the preview and leaves the contact sheet open', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    await screen.findByRole('dialog', { name: 'Preview your message' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Preview your message' })).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'Contact the organizer' })).toBeInTheDocument();
+  });
+  it('the preview Close button is focusable and closes the preview with Enter and with Space', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    const trigger = screen.getByRole('button', { name: 'Message on WhatsApp' });
+    for (const key of ['{Enter}', ' ']) {
+      await user.click(trigger);
+      const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
+      const close = within(dialog).getByRole('button', { name: 'Close' });
+      close.focus();
+      expect(close).toHaveFocus();
+      await user.keyboard(key);
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Preview your message' })).toBeNull());
+      expect(trigger).toHaveFocus();
+    }
+  });
 });

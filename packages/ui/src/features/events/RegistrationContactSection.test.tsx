@@ -43,7 +43,8 @@ describe('RegistrationContactSection: review patches', () => {
 
   it('an empty list that never had a tile still renders nothing (no placeholder)', () => {
     const { container } = render(<ContactSectionHarness options={[]} />);
-    expect(container).toBeEmptyDOMElement();
+    expect(container.querySelector('section')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('the heading has a visible focus ring replacement, never a bare outline-none', () => {
@@ -74,7 +75,7 @@ describe('RegistrationContactSection: review round 2, last tile gone', () => {
     expect(observed).not.toContain(true);
   });
 
-  it('a background refetch that shrinks the list does not pull focus into the section', async () => {
+  it('a background refetch that shrinks the list leaves focus on the sheet Close button the visitor is on', async () => {
     // The sheet is modal: the background read shrinks the list without any click (the setter is called from outside).
     let shrink: () => void = () => undefined;
     function Probe() {
@@ -83,16 +84,15 @@ describe('RegistrationContactSection: review round 2, last tile gone', () => {
       return <ContactSectionHarness options={options} />;
     }
     render(<Probe />);
-    (document.activeElement as HTMLElement | null)?.blur();
+    const close = within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Close' })[0];
+    act(() => close.focus());
+    expect(close).toHaveFocus();
     act(() => shrink());
-    (document.activeElement as HTMLElement | null)?.blur();
     await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
-    // Radix's trap may park focus on the sheet itself or leave it on <body>; nothing else: no pull into a row, the heading or the opener.
-    expect([document.body, screen.getByRole('dialog')]).toContain(document.activeElement);
+    expect(close).toHaveFocus();
   });
 
-  it('a visitor who focused another control keeps focus there when a background refetch shrinks the list', async () => {
-    const user = userEvent.setup();
+  it('a visitor who focused a row action keeps focus on it when a background refetch removes ANOTHER row', async () => {
     let shrink: () => void = () => undefined;
     function Probe() {
       const [options, setOptions] = React.useState([phoneOption, whatsAppOption]);
@@ -100,11 +100,12 @@ describe('RegistrationContactSection: review round 2, last tile gone', () => {
       return <ContactSectionHarness options={options} />;
     }
     render(<Probe />);
-    // The visitor puts focus on the sheet's title (a control other than a row).
-    await user.click(within(screen.getByRole('dialog')).getByRole('heading', { level: 2 }));
+    const kept = within(screen.getAllByRole('listitem')[0]).getByRole('button', { name: 'Show number' });
+    act(() => kept.focus());
+    expect(kept).toHaveFocus();
     act(() => shrink());
     await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
-    expect(screen.getByRole('list').contains(document.activeElement)).toBe(false);
+    expect(kept).toHaveFocus();
   });
 
   it('after the list emptied (Next/Previous or the last row gone) a refill does not open the sheet by itself', async () => {
