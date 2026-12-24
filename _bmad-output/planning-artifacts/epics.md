@@ -7649,7 +7649,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** candidates, signals, the current time and a `config`, **then** `buildBucket` returns the Anytime, Today and Next 7 days lists (at most 200 each) by the rules of AD-64 rules 3 to 8, with a worked example per rule confirmed by the owner before development.
+*   **Given** candidates, signals, the current time and a `config`, **then** `buildBucket` returns the Anytime, Today and Next 7 days lists (at most 200 each) by the rules of AD-64 rules 3 to 8, following the worked examples the owner approved (`discovery-ranking-examples-2026-12-24.md`), which the tests reproduce.
 *   **And** shares are 6/2/1/1 in every 10 cards; at most 2 of one account in 10 and 20 per list; at most 20% religion or holiday; religion-only and holiday-only events add no interest; scores 5, 2, 1, each event once; a read does not count once the event is Not interested; 3 marks in 7 days halve a category for 2 weeks, restored by a favorite or a calendar addition; seen events rank below unseen ones except the PRD FR152 cases; no signal gives area and date order, then date order.
 *   **And** `mergeBuckets` (4 old, 6 anonymous in every 10, at most 200, no repeats), `orderByProximity` and `isStale` are pure; caps give way only when no other event can take the place (AD-64 rule 8); 100% test coverage with fictional fixtures.
 

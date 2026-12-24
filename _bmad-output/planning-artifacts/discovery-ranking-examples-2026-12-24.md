@@ -1,6 +1,6 @@
 # Discovery ranking: worked examples (Story 15.1, AD-64 rule 8)
 
-Status: **waiting for the owner's confirmation.** Fictional events. "Proposed" marks a detail that no rule stated before.
+Status: **approved by the owner 2026-12-24.** Fictional events. The items marked "proposed" are approved too.
 
 ## User
 Saved location with a 10 km radius. Signals: favorite "Konser Rekaan" (Music, Concert) = 5; 12 s read "Kelas Gamelan" (Music, Workshop) = 2; 6 s read "Lari Pagi" (Sports, Race) = 1; calendar "Pengajian Contoh" (Religion only) = 0.
