@@ -118,6 +118,13 @@ export type ScheduleStageSource = 'default' | 'model' | 'rule_v2' | 'moderator';
 export const SCHEDULE_STAGES = ['event', 'registration', 'submission', 'announcement', 'preparation', 'other'] as const;
 
 /**
+ * Story 11.33 (AD-58 planned amendment 1): how exact a schedule's date is. `month` rows run from the first to the last day of one month
+ * (`schedules.date_precision` CHECK). Only the extraction story (11.34) writes `month`; every row is `day` until then.
+ */
+export const DATE_PRECISIONS = ['day', 'month'] as const;
+export type DatePrecision = (typeof DATE_PRECISIONS)[number];
+
+/**
  * Who a registration is open to (AD-60, Story 11.4): the closed list of the `events.registration_audience` CHECK. Matching input only,
  * never exposed through GraphQL.
  */

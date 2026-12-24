@@ -37,6 +37,7 @@ export async function readHighlightEntriesForEvents(eventIds: readonly string[])
       id: schedules.id,
       eventId: schedules.eventId,
       stage: schedules.stage,
+      datePrecision: schedules.datePrecision,
       title: schedules.title,
       eventStartDate: schedules.eventStartDate,
       eventEndDate: schedules.eventEndDate,

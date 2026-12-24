@@ -58,6 +58,7 @@ export async function findDisplayFlagDrift(executor: DbExecutor, eventIds: reado
       id: schedules.id,
       eventId: schedules.eventId,
       stage: schedules.stage,
+      datePrecision: schedules.datePrecision,
       title: schedules.title,
       eventStartDate: schedules.eventStartDate,
       eventEndDate: schedules.eventEndDate,
