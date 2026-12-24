@@ -62,3 +62,8 @@ Status after review: in-progress
 
 - Question: Part B API code review, round 1: 6 patches (tier price outside GraphQL `Int`, timezone choice for `fromPrice`, empty or invalid zone, a test that can pass without asserting, untested API paths, generated web types and the skew check), applied by the follow-up round. Keep?
 - Answer: Apply all 6 (Recommended). Story status stays `in-progress`. (owner, popup of the root session, 2026-12-24)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Slice review of the Part B API: 6 patches (7 deferred, `FIND-261224-yey`), applied by the script's one fix round. Keep?
+- Answer: Keep all 6 (Recommended). (owner, popup of the root session, 2026-12-24)
