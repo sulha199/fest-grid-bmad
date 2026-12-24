@@ -6,6 +6,7 @@ import type { EventActionPanelLabels, EventActionRegistration } from '../feature
 import { RegistrationSheet } from '../features/events/RegistrationSheet';
 import type { RegistrationSheetLabels } from '../features/events/RegistrationSheet.types';
 import type { RegistrationOptionRowProps } from '../features/events/RegistrationOptionRow.types';
+import type { EventTiersSectionProps } from '../features/events/EventTiersSection.types';
 
 export const panelLabels: EventActionPanelLabels = {
   actionRegionLabel: 'Event actions',
@@ -117,7 +118,7 @@ export const sheetRows: Record<'plain' | 'caution' | 'lowConfidence' | 'closed',
 };
 
 /** Stands in for the page host (Story 12.6): the panel's button opens the sheet, and focus returns to the opener on close. */
-export function RegistrationSheetHarness({ rows = Object.values(sheetRows), loading = false, variant = 'aside' }: { rows?: RegistrationOptionRowProps[]; loading?: boolean; variant?: 'bar' | 'aside' }) {
+export function RegistrationSheetHarness({ rows = Object.values(sheetRows), loading = false, variant = 'aside', fromPriceText = 'From Rp50.000' }: { rows?: RegistrationOptionRowProps[]; loading?: boolean; variant?: 'bar' | 'aside'; fromPriceText?: string | null }) {
   const [open, setOpen] = React.useState(false);
   const opener = React.useRef<HTMLButtonElement | null>(null);
   return (
@@ -126,6 +127,7 @@ export function RegistrationSheetHarness({ rows = Object.values(sheetRows), load
         variant={variant}
         actions={registerActions}
         registration={multiRegistration}
+        fromPriceText={fromPriceText}
         registrationSheetExpanded={open}
         onOpenRegistrationSheet={(trigger) => {
           opener.current = trigger;
@@ -144,8 +146,31 @@ export function RegistrationSheetHarness({ rows = Object.values(sheetRows), load
         }}
         loading={loading}
         rows={rows}
+        fromPriceText={fromPriceText}
         labels={sheetLabels}
       />
     </>
   );
 }
+
+/** Story 12.6 Part B: the "Harga" section with every kind of row (active, unpriced, low-confidence, vendor, ended); fictional data. */
+export const tiersSectionProps: EventTiersSectionProps = {
+  fromPriceText: 'From Rp50.000',
+  labels: {
+    pricesHeading: 'Price',
+    pricesVendorGroup: 'For vendors & sponsors',
+    pricesEndedGroup: 'Ended',
+    pricesEndedBadge: 'Over',
+    pricesFree: 'Free',
+    pricesLowConfidenceMark: 'Read from the image, please check',
+    pricesShowAll: (count) => `Show all prices (${count})`,
+    pricesShowLess: 'Show less',
+  },
+  rows: [
+    { id: '0', label: 'Early bird', conditions: 'Until 1 March', priceText: 'Rp50.000', lowConfidence: false, group: 'active' },
+    { id: '1', label: 'Regular', conditions: null, priceText: 'Rp75.000', lowConfidence: true, group: 'active' },
+    { id: '2', label: 'Open to all', conditions: null, priceText: null, lowConfidence: false, group: 'active' },
+    { id: '3', label: 'Booth', conditions: 'One table', priceText: 'Rp500.000', lowConfidence: false, group: 'vendor' },
+    { id: '4', label: 'Pre-sale', conditions: null, priceText: 'Rp30.000', lowConfidence: false, group: 'ended' },
+  ],
+};

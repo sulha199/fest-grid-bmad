@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { settleLayout } from '@festgrid/visual-audit/page-overflow';
 import { mockContactApi } from './registration-contact-mock';
+import { SHEET_EVENT_PATH } from './registration-sheet-mock';
 import {
   EVENT_ROUTE,
   OVERFLOW_TEST_TIMEOUT_MS,
@@ -36,6 +37,24 @@ test.describe('event page contact section (Story 12.10 part B)', () => {
     await expect(sheet.getByRole('group', { name: 'Phone number' }).last()).toBeVisible();
     await settleLayout(page);
     expect(await overflowAtEveryWidth(page, `${EVENT_ROUTE} contact (revealed)`), 'overflowing widths, revealed').toEqual([]);
+    await expectHealthyPage(page, pageErrors);
+  });
+});
+
+// Story 12.6 Part B (review): the "Price" section of the seeded fictional event (five tiers) must not widen the page at any width, collapsed
+// (two rows) or expanded (vendor and ended rows too). Never passes by skipping: the toggle must exist on the fixture.
+test.describe('event page price section (Story 12.6 Part B)', () => {
+  test(`${SHEET_EVENT_PATH}: no overflow at 320 to 1440 px, collapsed and expanded`, async ({ page }) => {
+    const pageErrors = trackPageErrors(page);
+    await gotoRoute(page, SHEET_EVENT_PATH);
+    const toggle = page.getByRole('button', { name: 'Show all prices (5)' });
+    await expect(toggle).toBeVisible({ timeout: 15_000 });
+    await settleLayout(page);
+    expect(await overflowAtEveryWidth(page, `${SHEET_EVENT_PATH} price (collapsed)`), 'overflowing widths, collapsed').toEqual([]);
+    await toggle.click();
+    await expect(page.getByRole('button', { name: 'Show less' })).toBeVisible();
+    await settleLayout(page);
+    expect(await overflowAtEveryWidth(page, `${SHEET_EVENT_PATH} price (expanded)`), 'overflowing widths, expanded').toEqual([]);
     await expectHealthyPage(page, pageErrors);
   });
 });

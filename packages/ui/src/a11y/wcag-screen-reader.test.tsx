@@ -20,7 +20,8 @@ import { EventTitleBlock } from '../features/events/EventTitleBlock';
 import { EventHeaderActions } from '../features/events/EventHeaderActions';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { DestinationCaution } from '../features/events/DestinationCaution';
-import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations, multiRegistration, RegistrationSheetHarness } from './event-action-support';
+import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations, multiRegistration, RegistrationSheetHarness, tiersSectionProps } from './event-action-support';
+import { EventTiersSection } from '../features/events/EventTiersSection';
 import { EventDetailSkeleton } from '../features/events/EventDetailSkeleton';
 import { TemporalFilterToggle } from '../features/events/TemporalFilterToggle';
 import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilterToggle';
@@ -432,6 +433,22 @@ describe('screen reader: event detail', () => {
       expect(log.some((p) => p.includes('Registration closed'))).toBe(true);
       expect(log.some((p) => p.includes('Opens another page via bit.ly'))).toBe(true);
     });
+    it('the "from" line is spoken once in the side card (after the button, inside the status block) and under the sheet title, and the bar never speaks it', async () => {
+      const { container, unmount } = render(<RegistrationSheetHarness />);
+      const sideLog = await spoken(container, 40);
+      // The virtual cursor repeats a text phrase while it enters and leaves it, so "once" is the one distinct phrase on exactly one element.
+      expect([...new Set(sideLog.filter((p) => p.includes('From Rp50.000')))]).toEqual(['From Rp50.000']);
+      expect(container.querySelectorAll('[data-from-price]')).toHaveLength(1);
+      expect(sideLog.findIndex((p) => p.includes('From Rp50.000'))).toBeGreaterThan(sideLog.findIndex((p) => p.startsWith('button, Choose registration (2)')));
+      fireEvent.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Choose registration' });
+      const sheetLog = await spoken(dialog, 40);
+      expect(sheetLog.some((p) => p.includes('From Rp50.000'))).toBe(true);
+      unmount();
+      const bar = render(<RegistrationSheetHarness variant="bar" />);
+      const barLog = await spoken(bar.container, 40);
+      expect(barLog.some((p) => p.includes('From Rp50.000'))).toBe(false);
+    });
     it('the loading state is one status with a localized label and no links', async () => {
       render(<RegistrationSheetHarness loading />);
       fireEvent.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
@@ -728,5 +745,32 @@ describe('screen reader: contact the organizer (Story 12.10 part B)', () => {
     const log = await spoken(dialog);
     expect(has(log, 'Preview your message')).toBe(true);
     expect(has(log, 'Close')).toBe(true);
+  });
+});
+
+describe('screen reader: the price section (Story 12.6 Part B)', () => {
+  it('speaks the heading, the "from" line, two rows and the collapsed toggle; the hidden rows are never spoken', async () => {
+    const { container } = render(<EventTiersSection {...tiersSectionProps} />);
+    const log = await spoken(container, 60);
+    expect(log.some((p) => p.startsWith('heading, Price, level 2'))).toBe(true);
+    expect([...new Set(log.filter((p) => p.includes('From Rp50.000')))]).toEqual(['From Rp50.000']);
+    expect(screen.getAllByText('From Rp50.000')).toHaveLength(1);
+    expect(log.some((p) => p.includes('Early bird'))).toBe(true);
+    expect(log.some((p) => p.includes('Regular'))).toBe(true);
+    expect(log.some((p) => p.includes('Read from the image, please check'))).toBe(true);
+    expect(log.some((p) => p.includes('Booth') || p.includes('Pre-sale'))).toBe(false);
+    // The whole phrase of the toggle: role, name and the state-free `aria-controls` count ("1 control"), no state word (the changing name is the one signal of the state).
+    expect([...new Set(log.filter((p) => p.includes('Show all prices')))]).toEqual(['button, Show all prices (5), 1 control']);
+  });
+  it('expanded: the vendor and ended rows are spoken with their captions and the ended badge in words', async () => {
+    const { container } = render(<EventTiersSection {...tiersSectionProps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show all prices (5)' }));
+    const log = await spoken(container, 90);
+    expect(log.some((p) => p.includes('For vendors & sponsors'))).toBe(true);
+    expect(log.some((p) => p.includes('Booth'))).toBe(true);
+    expect(log.some((p) => p.includes('Pre-sale'))).toBe(true);
+    expect(log.some((p) => p.includes('Over'))).toBe(true);
+    expect([...new Set(log.filter((p) => p.includes('Show less')))]).toEqual(['button, Show less, 1 control']); // role, name and the state-free `aria-controls` count; no expanded/collapsed word
+    expect(log.some((p) => p.includes('Show all prices'))).toBe(false);
   });
 });

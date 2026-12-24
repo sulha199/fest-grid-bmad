@@ -24,6 +24,8 @@ export interface EventActionPanelHarnessInput {
   /** Story 12.5a: the Register state (fictional data), `variant` defaults to `bar`. */
   registration?: React.ComponentProps<typeof EventActionPanel>['registration'];
   registrationPending?: boolean;
+  /** Story 12.6 Part B: the "Mulai dari" line (fictional price). */
+  fromPriceText?: string | null;
   variant?: 'bar' | 'aside';
   /** The modal mounts the bar with `lg:flex` (it overrides the bar's `lg:hidden`). */
   className?: string;
@@ -69,6 +71,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
     // Story 12.6: a registration with two or more options renders the "Choose registration (N)" button, which needs the opener.
     onOpenRegistrationSheet: noop,
     registrationPending: input.registrationPending ?? false,
+    fromPriceText: input.fromPriceText ?? null,
     labels: { registerLoadingLabel: 'Memuat pendaftaran', ...input.labels },
   })
 );

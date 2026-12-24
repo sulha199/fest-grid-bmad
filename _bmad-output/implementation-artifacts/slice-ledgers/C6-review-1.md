@@ -1,18 +1,16 @@
-# Slice review 1 of C6 (Story 12.6, Part B API, diff `origin/master...HEAD`)
+# Slice review 1 of C6 (Story 12.6, Part B web, diff `origin/master...HEAD`)
 
-Mode: full (spec: the Story 12.6 file). Diff: 19 files, +732 / -17 (Parts A and C are already on master; this diff is the tiers API, `s-C6-partb-api`). Layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor.
-Rules read: this session: `_bmad-output/project-context.md`, `project-rules/backend-database.md`, `project-rules/security.md`, `project-rules/testing.md` (`frontend-ui.md` not needed: the only `apps/web` file is a generated one). Blind Hunter, Edge Case Hunter and Acceptance Auditor: each reported all four files.
-Owner decisions applied from `C6_review1.md`: the gate approval of Part B (tiers include `VENDOR` and `SPONSOR` for the detail page; the "from" rule; spine wording only).
-Cross-story check: no web or UI code on master reads `eventTiers`, `fromPrice` or `EventTier` yet (only the regenerated `graphql.ts`), so Parts A and C do not contradict this API. Per-story review's six patches were checked as applied.
+Mode: full (spec: the Story 12.6 file). Diff: 51 files, +1387 / -81 (Parts A, C and B API are already on master; this diff is the web pull request `s-C6-partb-web`: the "Harga" section, "Mulai dari" in the sheet and the side card). Layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor (each a separate subagent; the first run stopped on a rate limit and was resumed).
+Rules read: this session: `_bmad-output/project-context.md`, `project-rules/frontend-ui.md` (all of it, in parts), `testing.md`, `security.md`. Blind Hunter: project-context, frontend-ui, testing. Edge Case Hunter: project-context, frontend-ui (lines 1-40 only), testing (lines 1-24): partial, said so. Acceptance Auditor: project-context and testing only; its `frontend-ui.md` read failed on size and was not retried, so that layer did not check the diff against it (I did, in this session).
+Owner decisions applied from `C6_review1.md`: the toggle has no `aria-expanded` (root decision under the autopilot delegation, marked as not an owner answer); the "ended" zone difference is recorded; the hashtags stay under Sources; the "Mulai dari" line follows the frame's order inside the status block. No decision of that file is contradicted.
+Cross-story check: `orderRegistrationOptions` and `ResponsiveSheet` (Part A), `RegistrationStatusBlock` (Parts A and B) and the API fields (Part B API) are used consistently; the API turns a negative, fractional or out-of-range price into "no price" (`toServedEventTiers`), so the web needs no second guard. The toggle is remounted per event (`key={slug}` on `EventDetailView`). The schedule query selects every field `pickEventTierZone` reads.
 
 ## Patches
 
-1. `packages/graphql-select/optimized-select.ts:~115` (the `dependencies` loop, via `getRequestedFieldNames` which reads `Object.keys(fields)`): the keys of `fieldsByTypeName` are response aliases, not field names. `{ cheapest: fromPrice }` never selects `eventTiers` or `fromPriceTimezone`, so `Event.fromPrice` returns `null` silently (and aliasing another field as `fromPrice` selects the dependencies for nothing). Fix: read `ResolveTree.name` for the dependency lookup and add a test with an aliased `fromPrice` in `optimized-select.test.ts` and one resolver test.
-2. `apps/backend/src/schema/resolvers.ts:~5331` (`Event.fromPrice`) and `events-graphql-event-tiers.test.ts:146,167,190`: the resolver calls `new Date()` although `resolveRequestNow(context)` (`resolvers.ts:209`) is the existing seam that pins "now" under `NODE_ENV=test`. The three tests bracket the real clock instead of pinning `context.now` (testing.md "Time in Tests"). Fix: use `resolveRequestNow(context)` (pass the context to `resolveFromPriceToday`) and pin `context.now` in the tests.
-3. `packages/domain/src/events/event-from-price.ts:~19` (`tier.endDate < todayISO`) fed by `readStoredEventTiers` (`event-tiers.ts:~207`, which accepts any string): an empty, unpadded or non-ISO `endDate` compares wrongly (`""` is "ended", `2026-12-5` and `30/12/2026` compare lexically). Fix: treat an `endDate` that does not match `YYYY-MM-DD` as "no end date" (the same `DATE_RE` the extraction uses) and add the cases to `event-from-price.test.ts` (100% domain coverage).
-4. `apps/backend/src/schema/events-graphql-event-tiers.test.ts:230-270`: values of `eventTiers` and `fromPrice` are asserted only through `Query.eventBySlug`; for `Query.events` (flat and windowed `perDayLimit` branch), `Query.event`, `Report.event`, `restoreEvent`, `undoEventMerge` and the batched path the tests assert only an unchanged SELECT count, which stays equal when the field silently returns `[]` or `null`. The source-scan test (`buildOptimizedDrizzleSelect\(\s*events\b` plus a 600-character window) can pass a call without the options when `EVENT_SELECT_OPTIONS` appears in the next call. Fix: one value assertion each for the flat list, the windowed list and `event(id)`; make the scan check the arguments of each call.
-5. `_bmad-output/planning-artifacts/festgrid-architecture-spine.md:~4131` (AD-60 rule 2 amendment): says "the first RESOLVED schedule timezone, main schedule first"; the code (`resolvers.ts:359`) also needs a non-empty zone and orders `is_display DESC, stage = 'event' DESC, is_main_schedule DESC, event_start_date, id`. Fix: update the spine text (the story Dev Notes already match the code); the comment above the subquery in `resolvers.ts:~355` ("display and event stage before main") is right, keep it.
-6. `apps/backend/src/schema/event-tiers-list-documents.ratchet.test.ts:35`: `id.split('#')[1] in ALLOWED_DOCUMENTS` on a plain object also matches prototype keys. Fix: `Object.hasOwn(ALLOWED_DOCUMENTS, name)`.
+1. `packages/ui/src/features/events/EventActionPanel.types.ts:52`: the doc comment of `fromPriceText` says the line is "Drawn above the call to action in the side card". The code (`EventActionPanel.tsx:302`, `RegistrationStatusBlock.tsx:46`), the tests, `frontend-ui.md` and the gate put it under the button, inside the status block. Fix: reword the comment (found by Blind Hunter and Acceptance Auditor).
+2. `apps/web/e2e/a11y.spec.ts:37-40`: the new `openSeededEventModal` docblock was inserted between the next-themes docblock and the function it describes, so that comment now sits above the wrong function. Fix: move the new docblock below the next-themes one's function (keep each docblock directly above its own function).
+3. `packages/ui/src/features/events/EventTiersSection.tsx:88`: an ended row uses `border-ink/60` on `bg-muted`; `token-contrast.test.ts` has only `ink` on `background` and on `card` (lines 56-57), so this border pair is unchecked (frontend-ui.md Neobrutalist tokens: "add a new token pair there"). Fix: add the pair (`ink/60` on `muted`, UI 3:1 if the border is the only outline) or use the solid `border-ink` token.
+4. `packages/ui/src/features/events/EventActionPanel.tsx:302` (standalone "Mulai dari" branch) and `EventActionPanel.register.test.tsx` (the side-card case at the diff's lines 1473-1503): only REGISTER with the registration present is tested. The standalone branch (a non-REGISTER primary, a pending read, or a failed read with `fromPriceText` set) has no case, so a double or missing line there would pass. Fix: add one case each for pending, failed read and a non-REGISTER primary, asserting exactly one `data-from-price`.
 
 ## Decisions needed
 
@@ -20,24 +18,26 @@ None open.
 
 ## Deferred
 
-Written to `deferred-work.md`, section "Deferred from: slice review 1 of C6 (Story 12.6 Part B API) (2026-12-24)"; backlog row `FIND-261224-yey` (7 findings; `backlog-check.py --only 17` clean, no failure names the row beyond the board's older truth-debt line it shares with every row).
+Written to `deferred-work.md`, section "Deferred from: slice review 1 of C6 (Story 12.6 Part B web) (2026-12-24)"; backlog row `FIND-261224-ej3` (7 findings; `backlog-check.py --only 17` clean; the full run names the row only in the board's old truth-debt list, which every row shares).
 
-- `resolvers.ts` `EVENT_FIELD_DEPENDENCIES.fromPrice`, ratchet scope: the only guard against `fromPrice` on list paths is a scan of `apps/web/src/**/*.graphql`; inline `gql` strings and `packages/ui` are not scanned, the server accepts the field on a 1000-row list, and an index on `schedules (event_id)` was not checked.
-- `resolvers.ts:359` `fromPriceTimezone`: only `RESOLVED` zones count (fallback Asia/Jakarta, off by 1 to 2 hours for WITA/WIT at the day boundary); `is_display DESC` sorts before `stage = 'event'`.
-- `resolvers.ts` `toServedEventTiers`: a dropped out-of-range price is not logged.
-- `resolvers.ts:5329-5331`: tiers parsed twice per row and `new Date()` read per row when both fields are requested.
-- `computeFromPrice` and `computeDisplayFromPrice` share a concept name with different rules; PRD 4.23 and `epics.md` Stories 11.4 and 11.8 still describe only the PUBLIC rule (the gate named the spine only: owner to say whether to add a pointer).
-- `EventTier.label` and `conditions`: free caption text on an uncached public field with no phone-number check or retention window; not verified that extraction can put a number there.
-- `slice-ledgers/C6.md`, Part B entry: "Shared surfaces touched" omits `packages/graphql-select`, and the range ends before `56b141b1` (pipeline-written).
+- `EventDetailWrapper.tsx` `tiersToday` hold: the "Harga" section is missing from server HTML and appears after hydration (layout shift on a cold open); the "ended" zone can differ from the API's for a few hours a day (recorded).
+- `EventTiersSection.tsx` toggle count "(N)" includes ended rows; focus is not scrolled into view after "Ringkas"; the Free chip sorts first (addition to the gate).
+- `todayIsoInZone` relies on `en-CA` giving `YYYY-MM-DD`; `startDate` is requested and never read.
+- The "Mulai dari" paragraph exists in two copies (panel and status block) with the same class string, coupled by a negated condition.
+- Test gaps: wrapper cases only for the page route (popup covered only by e2e that was not run), the sheet header line only from the side card, no `seed.ts` assertion of the five tiers three e2e specs wait for, loose label-parity checks in `mapper.test.ts`.
+- Process: browser proof and the owner's screenshots (AC 13) were not run in the sandbox; setting `done` should wait for a green CI run.
 
 ## Dismissed
 
-- `Event.eventTiers` serves `VENDOR` and `SPONSOR` tiers (price, conditions) on a public field (Blind Hunter 2): the owner approved exactly this at the Pre-Coding Approval Gate of Part B (`decisions/s-C6-partb-api.md:46`, "vendor and sponsor tiers included, for the detail page only", answer "Approve").
-- Mutations that return an `Event` from `db.select().from(events)` (`resolvers.ts:1745,2044,2155,2346`) get the default zone for `fromPrice` (Blind Hunter 1): those sites do not return an `Event` selection to a client; every Event-returning select (`event`, `eventBySlug`, `events` flat and windowed, `restoreEvent`, `undoEventMerge`, `Report.event`, `batchEventRowsForIds`) takes the dependencies (Edge Case Hunter verified each).
-- Unqualified `${events.id}` inside the `schedules` subquery: all Event selects join `posts`, so the column is qualified; the two-zone DB tests would catch it.
-- `dependencies` keyed by field name only, with `if (!(alias in select))` order dependence (Blind Hunter 5): `eventTiers` is the same column under the same key and `fromPriceTimezone` is not a GraphQL field; no collision exists today.
-- `startDate` and `endDate` typed `String` (Blind Hunter 10): the same as the other date fields of the schema.
-- `resolveFromPriceToday` `isValidIanaTimezone` against the `resolveTodayISO` fallback (Edge Case Hunter 6): an `Intl` throw for a zone the validator accepts is not reachable in practice.
-- Per-row `isValidIanaTimezone` cost (Blind Hunter 9): negligible next to the row select, and the field is detail-only by the ratchet.
+- Toggle state not reset when the event changes (Edge Case Hunter 1, Blind Hunter 6): `EventDetailView` has `key={slug}` (`EventDetailWrapper.tsx:1481`), so the section remounts with every event.
+- `pickEventTierZone` may lack schedule fields (Edge Case Hunter 4): `queries.graphql` selects `stage`, `isDisplay`, `isMainSchedule` and `timezoneStatus` on the event's schedules.
+- Negative, NaN or fractional price (Edge Case Hunter 2, Blind Hunter 8): the API drops them to "no price" before the web sees them (`toServedEventTiers`, recorded in the Part B API review).
+- Invalid or non-ISO `endDate` treated as no end (Edge Case Hunter 3): the same rule as `computeDisplayFromPrice` and the API; the section and "Mulai dari" agree.
+- "Mulai dari" also in the "Harga" card header (Acceptance Auditor 2): it is part of the mockup the owner approved at the Part B web gate ("A: 2 baris", `decisions/s-C6-partb-web.md`, "The mockup the gate saw").
+- Toggle name changes with no `aria-expanded` (Blind Hunter checked, no finding): the root's recorded decision under rule 3 of Accessibility.
+- Long label or price chip at 320 px (Edge Case Hunter 9): label and conditions use `break-words`, the row is `min-w-0`; the extreme case needs a price of ten digits, which the API range check forbids.
+- Class-name assertions in the "from" line tests (Blind Hunter 4): jsdom cannot read computed style; the prototype-parity run is the real check.
+- `git status` shows the previous `C6-review-1.md` (Part B API review) deleted in the working tree (Acceptance Auditor 8): this file replaces it at the path the prompt names; the old text stays in git history.
+- `fix-codegen.js` and `seed.ts` changes: justified, fictional data only.
 
 Result: patches
