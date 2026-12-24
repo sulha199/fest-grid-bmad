@@ -95,59 +95,95 @@ test.describe("Event Details", () => {
 
   // BUG-261224-bo3: the menu inside the event popup took neither a click nor a key, because the popup and the menu
   // loaded two copies of the Radix overlay internals.
-  test.describe("the More actions menu in the event popup", () => {
-    const openEventPopup = async (page: Page) => {
-      await page.goto("/en")
-      await page.locator("article", { hasText: "Ongoing Culture Fest" }).first().click()
-      await expect(page).toHaveURL(/\/en\/events\/[a-z0-9-]+/)
-      const kebab = page.getByRole("button", { name: "More actions" })
-      await expect(kebab).toBeVisible()
-      return kebab
-    }
+  for (const [viewportName, viewport] of Object.entries({ desktop: { width: 1280, height: 720 }, phone: { width: 390, height: 844 } })) {
+    test.describe(`the More actions menu in the event popup (${viewportName})`, () => {
+      test.use({ viewport })
 
-    test.describe("signed out", () => {
-      test.use({ storageState: { cookies: [], origins: [] } })
+      // The full event page has the same button and URL, so the popup itself is what each test starts from.
+      const openEventPopup = async (page: Page) => {
+        await page.goto("/en")
+        await page.locator("article", { hasText: "Ongoing Culture Fest" }).first().click()
+        const popup = page.getByRole("dialog").filter({ has: page.getByTestId("event-modal-scroll") })
+        const kebab = popup.getByRole("button", { name: "More actions" })
+        await expect(kebab).toBeVisible()
+        await expect(page).toHaveURL(/\/en\/events\/[a-z0-9-]+/)
+        return { popup, kebab }
+      }
 
-      test("is picked with the mouse", async ({ page }) => {
-        const kebab = await openEventPopup(page)
-        await kebab.click()
-        await page.getByRole("menuitem", { name: "Report" }).click()
-        await expect(page.getByTestId("login-prompt")).toBeVisible()
-        // The menu fades out: until it is gone, and the popup has focus, Escape is not the popup's yet.
-        await expect(page.getByRole("menu")).toHaveCount(0)
-        await expect(page.getByTestId("login-prompt").getByRole("button", { name: /google/i })).toBeFocused()
-        await page.keyboard.press("Escape")
-        await expect(page.getByTestId("login-prompt")).toHaveCount(0)
-        await expect(kebab).toBeFocused()
+      test.describe("signed out", () => {
+        test.use({ storageState: { cookies: [], origins: [] } })
+
+        test("is picked with the mouse", async ({ page }) => {
+          const { popup, kebab } = await openEventPopup(page)
+          await kebab.click()
+          await page.getByRole("menuitem", { name: "Report" }).click()
+          await expect(page.getByTestId("login-prompt")).toBeVisible()
+          // The menu fades out: until it is gone, and the sign-in popup has focus, Escape is not that popup's yet.
+          await expect(page.getByRole("menu")).toHaveCount(0)
+          await expect(page.getByTestId("login-prompt").getByRole("button", { name: /google/i })).toBeFocused()
+          await page.keyboard.press("Escape")
+          await expect(page.getByTestId("login-prompt")).toHaveCount(0)
+          await expect(popup).toBeVisible()
+          await expect(kebab).toBeFocused()
+        })
+
+        test("is used with the keyboard: arrows stay in the menu and Escape closes the menu only", async ({ page }) => {
+          const { popup, kebab } = await openEventPopup(page)
+          const eventUrl = page.url()
+          await kebab.focus()
+          await page.keyboard.press("Enter")
+          await expect(page.getByRole("menuitem", { name: "Correct Data" })).toBeFocused()
+          await page.keyboard.press("ArrowDown")
+          await expect(page.getByRole("menuitem", { name: "Report" })).toBeFocused()
+          // The popup's carousel turns Left and Right into the previous and next event; from the menu they must not.
+          await page.keyboard.press("ArrowRight")
+          // Nothing to wait for when nothing should happen: give a route change time to show up.
+          await page.waitForTimeout(1000)
+          await expect(page).toHaveURL(eventUrl)
+          await page.keyboard.press("Escape")
+          await expect(page.getByRole("menu")).toHaveCount(0)
+          await expect(popup).toBeVisible()
+          await expect(kebab).toBeFocused()
+          await expect(page).toHaveURL(eventUrl)
+        })
       })
 
-      test("is used with the keyboard, and Escape closes the menu only", async ({ page }) => {
-        const kebab = await openEventPopup(page)
-        await kebab.focus()
-        await page.keyboard.press("Enter")
-        await expect(page.getByRole("menuitem", { name: "Correct Data" })).toBeFocused()
-        await page.keyboard.press("ArrowDown")
-        await expect(page.getByRole("menuitem", { name: "Report" })).toBeFocused()
-        await page.keyboard.press("Escape")
-        await expect(page.getByRole("menu")).toHaveCount(0)
-        await expect(kebab).toBeFocused()
-        await expect(page).toHaveURL(/\/en\/events\//)
+      test.describe("signed in", () => {
+        const userState = process.env.E2E_AUTH_USER_STORAGE_STATE ?? storageStatePath
+        test.skip(!userState, "Set E2E_FAKE_AUTH=1 (or E2E_AUTH_USER_STORAGE_STATE) to run the signed-in menu flow.")
+        test.use({ storageState: userState as string })
+
+        test("Report opens a dialog that takes input, and Escape closes that dialog only", async ({ page }) => {
+          const { popup, kebab } = await openEventPopup(page)
+          await kebab.click()
+          await page.getByRole("menuitem", { name: "Report" }).click()
+          const report = page.getByRole("dialog", { name: "Report Event" })
+          await expect(report).toBeVisible()
+          const submit = report.getByRole("button", { name: "Submit Report" })
+          await expect(submit).toBeDisabled()
+          // Picking a reason proves the dialog is on top and takes a click. Nothing is submitted.
+          await report.getByText("Personal", { exact: true }).click()
+          await expect(submit).toBeEnabled()
+          await page.keyboard.press("Escape")
+          await expect(report).toHaveCount(0)
+          await expect(popup).toBeVisible()
+        })
+
+        test("Correct Data is picked with Enter, and Escape closes that dialog only", async ({ page }) => {
+          const { popup, kebab } = await openEventPopup(page)
+          await kebab.focus()
+          await page.keyboard.press("Enter")
+          await expect(page.getByRole("menuitem", { name: "Correct Data" })).toBeFocused()
+          await page.keyboard.press("Enter")
+          const correction = page.getByRole("dialog", { name: "Correct Event Data" })
+          await expect(correction).toBeVisible()
+          await page.keyboard.press("Escape")
+          await expect(correction).toHaveCount(0)
+          await expect(popup).toBeVisible()
+        })
       })
     })
-
-    test.describe("signed in", () => {
-      const userState = process.env.E2E_AUTH_USER_STORAGE_STATE ?? storageStatePath
-      test.skip(!userState, "Set E2E_FAKE_AUTH=1 (or E2E_AUTH_USER_STORAGE_STATE) to run the signed-in menu flow.")
-      test.use({ storageState: userState as string })
-
-      test("Report opens its dialog above the event popup", async ({ page }) => {
-        const kebab = await openEventPopup(page)
-        await kebab.click()
-        await page.getByRole("menuitem", { name: "Report" }).click()
-        await expect(page.getByRole("dialog", { name: /report/i })).toBeVisible()
-      })
-    })
-  })
+  }
 
   test("should support deep-link direct navigation to event detail view", async ({ page }) => {
     // Navigate directly to the deep link for ongoing culture fest

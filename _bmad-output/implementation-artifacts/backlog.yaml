@@ -4300,3 +4300,17 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:events, pkg:ui],
      note: "Deferred from: quick-dev login-gates popup (2026-12-24)."}
+  BUG-261224-65i:
+    {type: bug, status: backlog, created: 2026-12-24,
+     impact: user-visible, effort: s,
+     title: "Focus drops to the page body after the Report or Correct data dialog closes",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: quick-dev overlay single copy (2026-12-24)."}
+  BUG-261224-6mh:
+    {type: bug, status: backlog, created: 2026-12-24,
+     impact: user-visible, effort: s,
+     title: "After reporting from the event popup, the only button goes to the home page",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: quick-dev overlay single copy (2026-12-24)."}
