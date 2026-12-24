@@ -338,8 +338,19 @@ Approved by the owner on 2026-12-23 (answered "Approve" to the root session's qu
 - [x] Migration applied on the local database only; nothing run against production, AWS or Gemini
 - [x] Committed on `claude/s-C11-parta` (never on master, never merged by the agent); sprint status moved by the workflow tools; the batch stops at `review`, never `done`
 
+## Manual visual check (2026-12-25, production, Chrome)
+
+Run on the owner's word, with `month` rows now in production (106 rows, all `event` stage, months February to December 2027).
+
+- **Card:** short month label with its marker (`Okt 2027 · tgl menyusul`) and the pill `Akan Datang`; the full sentence is present as screen-reader text.
+- **Phone width (390 px, checked in a same-page frame):** the label wraps to its own line under the pill and is not cut.
+- **Detail page, ID and EN:** the full sentence for the month, the badge `Akan Datang` / `Upcoming`, no calendar toggle.
+- **Not observable in production:** the `THIS_MONTH` and `ENDED` words, the stage words, and a month row on the compact related card (pinned by tests only). Dark mode was not looked at.
+- **Seen, outside the part B criteria:** the compact related cards show English status words on the `/id` page (`BUG-261224-wu4`); a moderator sees the time zone clarification box on the two month rows opened (the rows have no location; ordinary viewers do not get the box).
+
 ## Completion Status
 
+- [x] 2026-12-25: the manual visual check of the card and the detail page was done (section above); the "NOT done" notes below are the state before it.
 - [x] `done` (owner, 2026-12-24, with the part B pull request; the last review was not clean and its 3 patch items were fixed by hand, no fourth review). Checks on the tree merged with `master`: unfiltered test (13 of 13 tasks), lint, build, `check:graphql-skew`, `packages/ui` `test:tz` and the coverage badge all passed. NOT done: the manual visual check of the card and the rail card.
 - [x] Last patch round of part B (2026-12-24, by hand, after the third review): the 3 patch items fixed, no fourth review (owner). Still NOT done: the manual visual check of the card and the rail card.
 - [x] Part B follow-up round done (2026-12-24, the one round): the 8 patch items fixed; Task B6b and gaps 1 and 2 of the search record closed (owner decisions of 2026-12-24); status `review`, `done` only after a clean review (owner, at the gate). Still NOT done: the manual visual check of the card and the rail card (nobody looked at it).
