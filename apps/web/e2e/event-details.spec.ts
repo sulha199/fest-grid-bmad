@@ -113,6 +113,9 @@ test.describe("Event Details", () => {
         await kebab.click()
         await page.getByRole("menuitem", { name: "Report" }).click()
         await expect(page.getByTestId("login-prompt")).toBeVisible()
+        // The menu fades out: until it is gone, and the popup has focus, Escape is not the popup's yet.
+        await expect(page.getByRole("menu")).toHaveCount(0)
+        await expect(page.getByTestId("login-prompt").getByRole("button", { name: /google/i })).toBeFocused()
         await page.keyboard.press("Escape")
         await expect(page.getByTestId("login-prompt")).toHaveCount(0)
         await expect(kebab).toBeFocused()

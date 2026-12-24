@@ -2,7 +2,7 @@
 title: 'Menus and selects inside a dialog work again'
 type: 'bugfix'
 created: '2026-12-24'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: 'fe70855'
 review_loop_iteration: 0
 context:
@@ -51,10 +51,10 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `apps/web/package.json`, `packages/ui/package.json`, `pnpm-lock.yaml` -- `@radix-ui/react-dialog` `^1.1.23` -- one copy of the internals
-- [ ] `packages/ui/src/core/ui/overlay-single-copy.ratchet.test.ts` (new) -- read the lockfile; fail on a second version of the three modules
-- [ ] `apps/web/e2e/event-details.spec.ts` -- in the event popup, pick a menu item by mouse and by keyboard
-- [ ] `_bmad-output/implementation-artifacts/backlog.yaml` -- set BUG-261224-bo3 to `done`
+- [x] `apps/web/package.json`, `packages/ui/package.json`, `pnpm-lock.yaml` -- `@radix-ui/react-dialog` `^1.1.23` -- one copy of the internals
+- [x] `packages/ui/src/core/ui/overlay-single-copy.ratchet.test.ts` (new) -- read the lockfile; fail on a second version of the three modules
+- [x] `apps/web/e2e/event-details.spec.ts` -- in the event popup, pick a menu item by mouse and by keyboard
+- [x] `_bmad-output/implementation-artifacts/backlog.yaml` -- set BUG-261224-bo3 to `done`
 
 **Acceptance Criteria:**
 - Given the event popup on a phone or desktop viewport, when the visitor uses "More actions" by mouse or keyboard, then every item can be reached and picked.
