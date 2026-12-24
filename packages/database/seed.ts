@@ -813,6 +813,15 @@ export const FIXTURE_EVENTS = [
     sourceSocialMediaAccountId: FIXTURE_SOCIAL_MEDIA_ACCOUNT_PROFILES[0].accountId,
     postId: FIXTURE_POSTS[1].id,
     extractionOrdinal: 0,
+    // Story 12.6 Part B: fictional tiers for the real-browser axe and responsive specs of the "Harga" section (an active tier with a condition, a
+    // read-from-image tier, a tier without a price, a vendor tier, and one that ended long ago so it stays ended). None has a future end date.
+    eventTiers: [
+      { label: 'Early bird', kind: 'TIME_WINDOW', audience: 'PUBLIC', conditions: 'First 100 tickets', price: 50000, lowConfidence: false },
+      { label: 'Regular ticket', kind: 'VARIANT', audience: 'PUBLIC', price: 75000, lowConfidence: true },
+      { label: 'Children under 5', kind: 'VARIANT', audience: 'CHILD', lowConfidence: false },
+      { label: 'Vendor booth', kind: 'VARIANT', audience: 'VENDOR', conditions: 'One table, two chairs', price: 500000, lowConfidence: false },
+      { label: 'Pre-sale', kind: 'TIME_WINDOW', audience: 'PUBLIC', price: 30000, endDate: '2026-01-01', lowConfidence: false },
+    ] satisfies NonNullable<typeof events.$inferInsert.eventTiers>,
   },
   {
     id: '40000000-0000-0000-0000-000000000003',

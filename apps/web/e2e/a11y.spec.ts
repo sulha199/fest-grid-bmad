@@ -245,6 +245,20 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await audit(page, `registration sheet open page ${vpName} ${theme}`);
       });
 
+      // Story 12.6 Part B: the "Price" section of the seeded fictional event (five tiers: collapsed to two rows by default). The collapsed page is
+      // audited by the plain event-detail scenarios; here the toggle is pressed so the vendor and ended rows are audited too. Written for CI.
+      test('event detail page (price section expanded)', async ({ page }) => {
+        await useTheme(page, theme);
+        await page.goto(SHEET_EVENT_PATH);
+        const toggle = page.getByRole('button', { name: 'Show all prices (5)' });
+        await expect(toggle).toBeVisible({ timeout: 15000 });
+        await toggle.scrollIntoViewIfNeeded();
+        await toggle.click();
+        await expect(page.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.getByText('Pre-sale')).toBeVisible();
+        await audit(page, `price section expanded page ${vpName} ${theme}`);
+      });
+
       test('event detail modal (registration sheet: button, open sheet)', async ({ page }) => {
         await useTheme(page, theme);
         await mockRegistrationSheetApi(page, { lowConfidence: true });

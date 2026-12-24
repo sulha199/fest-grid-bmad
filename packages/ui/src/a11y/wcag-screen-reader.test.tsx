@@ -20,7 +20,8 @@ import { EventTitleBlock } from '../features/events/EventTitleBlock';
 import { EventHeaderActions } from '../features/events/EventHeaderActions';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { DestinationCaution } from '../features/events/DestinationCaution';
-import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations, multiRegistration, RegistrationSheetHarness } from './event-action-support';
+import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations, multiRegistration, RegistrationSheetHarness, tiersSectionProps } from './event-action-support';
+import { EventTiersSection } from '../features/events/EventTiersSection';
 import { EventDetailSkeleton } from '../features/events/EventDetailSkeleton';
 import { TemporalFilterToggle } from '../features/events/TemporalFilterToggle';
 import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilterToggle';
@@ -655,5 +656,29 @@ describe('screen reader: contact the organizer (Story 12.10 part B)', () => {
     const log = await spoken(dialog);
     expect(has(log, 'Preview your message')).toBe(true);
     expect(has(log, 'Close')).toBe(true);
+  });
+});
+
+describe('screen reader: the price section (Story 12.6 Part B)', () => {
+  it('speaks the heading, the "from" line, two rows and the collapsed toggle; the hidden rows are never spoken', async () => {
+    const { container } = render(<EventTiersSection {...tiersSectionProps} />);
+    const log = await spoken(container, 60);
+    expect(log.some((p) => p.startsWith('heading, Price, level 2'))).toBe(true);
+    expect(log.some((p) => p.includes('From Rp50.000'))).toBe(true);
+    expect(log.some((p) => p.includes('Early bird'))).toBe(true);
+    expect(log.some((p) => p.includes('Regular'))).toBe(true);
+    expect(log.some((p) => p.includes('Read from the image, please check'))).toBe(true);
+    expect(log.some((p) => p.includes('Booth') || p.includes('Pre-sale'))).toBe(false);
+    expect(log.some((p) => p.startsWith('button, Show all prices (5)') && p.includes('not expanded'))).toBe(true);
+  });
+  it('expanded: the vendor and ended rows are spoken with their captions and the ended badge in words', async () => {
+    const { container } = render(<EventTiersSection {...tiersSectionProps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show all prices (5)' }));
+    const log = await spoken(container, 90);
+    expect(log.some((p) => p.includes('For vendors & sponsors'))).toBe(true);
+    expect(log.some((p) => p.includes('Booth'))).toBe(true);
+    expect(log.some((p) => p.includes('Pre-sale'))).toBe(true);
+    expect(log.some((p) => p.includes('Over'))).toBe(true);
+    expect(log.some((p) => p.startsWith('button, Show less') && p.includes('expanded'))).toBe(true);
   });
 });

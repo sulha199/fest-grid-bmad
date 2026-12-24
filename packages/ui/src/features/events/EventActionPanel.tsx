@@ -62,6 +62,7 @@ const CTA_MOTION_CLASS = 'font-bold uppercase tracking-wide motion-safe:animate-
  */
 export function EventActionPanel({
   variant,
+  fromPriceText = null,
   actions,
   directionsHref,
   favorite,
@@ -295,6 +296,7 @@ export function EventActionPanel({
           <p className="text-base font-semibold text-foreground">{labels.eventEndedLabel}</p>
         ) : (
           <>
+            {fromPriceText && <p className="font-mono text-xs font-bold text-foreground">{fromPriceText}</p>}
             {primary}
             {trustLine}
             {!pending && actions.primary === 'REGISTER' && registration && (

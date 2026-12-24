@@ -1,5 +1,5 @@
 import { GetEventBySlugQuery, GetMySubscriptionsQuery } from '@/generated/graphql';
-import { EventDetailViewProps, ScheduleDetail, EventDetailViewLabels, EventActionPanelLabels, RegistrationSheetLabels, EventDetailViewCoauthor, EventDetailViewSourcePost } from '@festgrid/ui';
+import { EventDetailViewProps, ScheduleDetail, EventDetailViewLabels, EventActionPanelLabels, RegistrationSheetLabels, EventTiersSectionLabels, EventDetailViewCoauthor, EventDetailViewSourcePost } from '@festgrid/ui';
 import { useTranslations } from 'next-intl';
 import { buildAccountHref } from '@festgrid/domain/scraper';
 
@@ -47,6 +47,20 @@ export function useRegistrationSheetLabels(): RegistrationSheetLabels {
     registrationSheetDescription: t('registrationSheetDescription'),
     registrationSheetClose: t('registrationSheetClose'),
     registrationSheetLoadingLabel: t('registrationSheetLoadingLabel'),
+  };
+}
+
+/** Story 12.6 Part B: the "Harga" section. Every key equals its `EventDetailsPage` locale key (parity test in `mapper.test.ts`). */
+export function useEventTiersSectionLabels(): EventTiersSectionLabels {
+  const t = useTranslations('EventDetailsPage');
+  return {
+    pricesHeading: t('pricesHeading'),
+    pricesVendorGroup: t('pricesVendorGroup'),
+    pricesEndedGroup: t('pricesEndedGroup'),
+    pricesEndedBadge: t('pricesEndedBadge'),
+    pricesLowConfidenceMark: t('pricesLowConfidenceMark'),
+    pricesShowAll: (count: number) => t('pricesShowAll', { count }),
+    pricesShowLess: t('pricesShowLess'),
   };
 }
 

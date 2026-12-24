@@ -1,4 +1,5 @@
 import type { Ref, RefObject, ReactNode } from 'react';
+import type { EventTiersSectionProps } from './EventTiersSection.types';
 import type { DayOfWeek as DomainDayOfWeek } from '@festgrid/domain/events';
 
 /**
@@ -329,6 +330,8 @@ export interface EventDetailViewProps {
   labels: EventDetailViewLabels;
   /** Story 12.10 part B: the "Contact the organizer" section, rendered after "Information and files". No hook inside the view. */
   registrationContacts?: ReactNode;
+  /** Story 12.6 Part B: the "Harga" section (between "About" and "Information and files"); omitted or an empty `rows` draws nothing. */
+  tiersSection?: EventTiersSectionProps | null;
 
   // Handlers (AC11)
   isAddedToCalendar?: boolean;

@@ -22,7 +22,8 @@ import { EventTitleBlock } from '../features/events/EventTitleBlock';
 import { EventHeaderActions } from '../features/events/EventHeaderActions';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { DestinationCaution } from '../features/events/DestinationCaution';
-import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations, multiRegistration, RegistrationSheetHarness, sheetRows } from './event-action-support';
+import { EventTiersSection } from '../features/events/EventTiersSection';
+import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations, multiRegistration, RegistrationSheetHarness, sheetRows, tiersSectionProps } from './event-action-support';
 import { LocationNotSpecifiedLabelProvider } from '../features/events/LocationNotSpecifiedLabel';
 import { SearchBar } from '../features/events/SearchBar';
 import { TemporalFilterToggle } from '../features/events/TemporalFilterToggle';
@@ -575,5 +576,18 @@ describe('contact the organizer (Story 12.10 part B): axe, every state', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Show number' }));
     await within(dialog).findByText(FIXTURE_NUMBER);
     await expectNoViolations(dialog);
+  });
+});
+
+describe('axe: the price section (Story 12.6 Part B)', () => {
+  it('collapsed and expanded, with every kind of row, has no violations', async () => {
+    const { container } = render(<EventTiersSection {...tiersSectionProps} />);
+    await expectNoViolations(container);
+    fireEvent.click(screen.getByRole('button', { name: 'Show all prices (5)' }));
+    await expectNoViolations(container);
+  });
+  it('the side card with the "from" line has no violations', async () => {
+    const { container } = render(<EventActionPanel variant="aside" actions={registerActions} favorite={{ isFavorited: false, onToggle: vi.fn() }} onShare={vi.fn()} labels={panelLabels} fromPriceText="From Rp50.000" registration={registrations.plain} />);
+    await expectNoViolations(container);
   });
 });

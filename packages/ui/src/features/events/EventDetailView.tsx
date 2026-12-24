@@ -7,6 +7,7 @@ import { EventTitleBlock } from './EventTitleBlock';
 import { EventHighlightCallout } from './EventHighlightCallout';
 import { EventScheduleTimeline } from './EventScheduleTimeline';
 import { EventSourcePosts } from './EventSourcePosts';
+import { EventTiersSection } from './EventTiersSection';
 import { computeRelatedEventDateBox, selectAndSortRelatedEvents, formatScheduleDateRange } from './format-event-date';
 import { EventCardCompact } from './EventCardCompact';
 import { OVERLAY_MODAL_Z } from '../../core/overlay-z';
@@ -89,6 +90,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   locale = 'en-US',
   labels,
   registrationContacts,
+  tiersSection,
   onAddToCalendar,
   addToCalendarDialog,
   endedNotice,
@@ -166,6 +168,9 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           </div>
         </section>
       )}
+
+      {/* Prices (Story 12.6 Part B, owner gate 2026-12-24): collapsed to two rows by default; nothing is drawn without tiers. */}
+      {tiersSection && <EventTiersSection {...tiersSection} />}
 
       {/* Information and files (PB6). The contact line (Story 3.6i: the private-contact fallback message takes precedence over a stored
           contactInfo value) is the first tile. Event links (Story 12.4 part B, AD-57): every link is a plain anchor to the first-party

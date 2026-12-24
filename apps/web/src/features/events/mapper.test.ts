@@ -722,6 +722,23 @@ describe('EventDetailViewLabels locale parity ratchet', () => {
     expect(idLocale.EventDetailsPage.registrationChooseButton).toContain('{count}');
   });
 
+  // Story 12.6 Part B: the price section's own label interface follows the same rule; the wrapper-only keys exist in both locales too.
+  it('every EventTiersSectionLabels key exists in both locales and is read by useEventTiersSectionLabels', () => {
+    const source = readFileSync(join(__dirname, '../../../../../packages/ui/src/features/events/EventTiersSection.types.ts'), 'utf-8');
+    const keys = extractInterfacePropertyNames(source, 'EventTiersSectionLabels');
+    expect(keys.length).toBe(7);
+    expect(findMissingKeys(keys, enLocale.EventDetailsPage)).toEqual([]);
+    expect(findMissingKeys(keys, idLocale.EventDetailsPage)).toEqual([]);
+    const mapperSource = readFileSync(join(__dirname, 'mapper.ts'), 'utf-8');
+    for (const key of keys) expect(mapperSource).toContain(`${key}:`);
+    for (const key of ['pricesShowAll', 'priceFromText']) {
+      expect(enLocale.EventDetailsPage[key]).toContain(key === 'priceFromText' ? '{price}' : '{count}');
+      expect(idLocale.EventDetailsPage[key]).toContain(key === 'priceFromText' ? '{price}' : '{count}');
+    }
+    expect(idLocale.EventDetailsPage.pricesHeading).toBe('Harga');
+    expect(idLocale.EventDetailsPage.priceFromText).toBe('Mulai dari {price}');
+  });
+
   // Story 11.25: the page-body keys that the label interface reaches through a resolver or a map.
   it('mapper wires the Story 11.25 keys: each exists in en and id, and is read by useEventDetailViewLabels', () => {
     const keys = [

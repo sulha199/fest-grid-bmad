@@ -107,6 +107,20 @@ describe('EventDetailView page body (Story 11.25)', () => {
     }
   });
 
+  it('Part B: the price section sits between About and Information, and is omitted without a tiers prop', () => {
+    const tiersSection = {
+      rows: [{ id: '0', label: 'Early bird', conditions: null, priceText: 'Rp50.000', lowConfidence: false, group: 'active' as const }],
+      fromPriceText: 'From Rp50.000',
+      labels: { pricesHeading: 'Price', pricesVendorGroup: 'V', pricesEndedGroup: 'E', pricesEndedBadge: 'B', pricesLowConfidenceMark: 'M', pricesShowAll: (n: number) => `All ${n}`, pricesShowLess: 'Less' },
+    };
+    view({ tiersSection });
+    const order = [screen.getByRole('heading', { name: 'About this event' }), screen.getByRole('heading', { name: 'Price' }), screen.getByRole('heading', { name: 'Information and files' }), screen.getByRole('heading', { name: 'Schedule and stages' })];
+    for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING, `block ${i}`).toBeTruthy();
+    cleanup();
+    view({ tiersSection: null });
+    expect(screen.queryByRole('heading', { name: 'Price' })).toBeNull();
+  });
+
   it('PB1: no media/details grid, and no poster or embed above the title or anywhere before the expand', () => {
     const { container } = view({ imageUrl: 'https://example.com/p.jpg', instagramEmbedStatus: 'AVAILABLE', instagramEmbedHtml: '<blockquote class="instagram-media">x</blockquote>' });
     expect(container.querySelector('img')).toBeNull();

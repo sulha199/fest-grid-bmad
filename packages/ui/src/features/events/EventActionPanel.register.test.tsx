@@ -218,4 +218,29 @@ describe('EventActionPanel: several registration options (Story 12.6)', () => {
     expect(document.querySelector('[data-registration-options-trigger]')).toBeNull();
     expect(screen.getAllByRole('link', { hidden: true }).some((a) => a.getAttribute('href')?.startsWith('/go/'))).toBe(true);
   });
+
+  // Story 12.6 Part B: the "from" line sits in the side card only; buttons carry no price.
+  it('side card: the "from" line above the call to action; the bar and the footer never draw it, and no button name carries it', () => {
+    setup({ variant: 'aside', fromPriceText: 'From Rp50.000' });
+    const region = screen.getByRole('region', { name: 'Event actions' });
+    const line = within(region).getByText('From Rp50.000');
+    const register = within(region).getByRole('link', { name: /Register/ });
+    expect(line.compareDocumentPosition(register) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+    for (const variant of ['bar', 'footer'] as const) {
+      setup({ variant, fromPriceText: 'From Rp50.000' });
+      expect(screen.queryByText('From Rp50.000')).toBeNull();
+      cleanup();
+    }
+    setup({ variant: 'aside', fromPriceText: 'From Rp50.000' });
+    for (const control of [...screen.getAllByRole('button'), ...screen.getAllByRole('link')]) expect(control.textContent).not.toContain('Rp');
+  });
+
+  it('side card: no line without a "from" price, and none for an ended event', () => {
+    setup({ variant: 'aside' });
+    expect(screen.queryByText(/From/)).toBeNull();
+    cleanup();
+    setup({ variant: 'aside', actions: ended, fromPriceText: 'From Rp50.000' });
+    expect(screen.queryByText('From Rp50.000')).toBeNull();
+  });
 });
