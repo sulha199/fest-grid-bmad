@@ -128,3 +128,7 @@ Slice C11 (`epic-11-12-execution-slices.md`), branch `claude/s-C11-partb-preview
 - Question: merging `origin/master` (pull requests 438 and 441, Story 12.6 and the per-device calendar choices) conflicts in the calendar `.ics` route and its test, `queries.graphql`, `EventDetailView.tsx`, `fix-codegen.js`, the generated types and `deferred-work.md`. May the root resolve it?
 - Answer: "Selesaikan, lalu PR": keep both behaviours, leave month rows out of the new calendar choices too, run tests, lint and build again, then open the pull request.
 - Request: askuser-root-partb-merge-conflicts
+
+### Owner instruction 2026-12-24 (typed in the root session): merge the pull request
+
+- "merge PR saat nanti hijau". The root merges the part B pull request with a merge commit once its required checks are green and it has no conflict. This covers this pull request only and replaces "the owner merges it" for it. A code conflict or a red required check still goes to the owner.
