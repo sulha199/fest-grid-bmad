@@ -151,3 +151,24 @@ export const DUMMY_DATE_LEDGER: NonNullable<PrototypeParityRule['acceptedDeviati
 export const EVENT_CARD_GRID_DUMMY_ENTRY_NAME = 'event-card-grid:prototype-parity-mobile-2col-dummy-date:390x300';
 export const gridCardDummyDateEntry = buildEventCardGridParityEntry('mobile-2col-dummy-date', DUMMY_DATE_LEDGER, DUMMY_DATE_PROPS);
 registerManifestEntry(EVENT_CARD_GRID_DUMMY_ENTRY_NAME, gridCardDummyDateEntry);
+
+// Story 11.33 part B (AC B5): the month-date state. No prototype frame shows it, so this entry renders the SAME frame with a `month` row (a month after the frozen clock of
+// 2026-10-01, so the pill says "Akan Datang") and records, as accepted, the differences that are the state itself. The ledger values below are the measured ones.
+const MONTH_DATE_PROPS: Record<string, unknown> = {
+  ...PROPS,
+  monthDate: { stage: 'event', month: '2026-12-01', lastDay: '2026-12-31' },
+  labels: { ...(PROPS.labels as object), statusUpcoming: 'Akan Datang', statusThisMonth: 'Bulan ini', statusEnded: 'Berakhir' },
+};
+const MONTHPILL =
+  "Live-only state (owner decision 2026-12-24, Story 11.33 part B, Q-f): no prototype frame shows a month-only date. Before its month the status pill says 'Akan Datang' in the neutral `default` variant (white, no countdown), not the frame's yellow 'Berlangsung', so its box and fill differ from the frame. Accepted by the owner's decision; no new colour pair.";
+const MONTHMETA =
+  "Live-only state (Story 11.33 part B, AC B1, owner decision 2026-12-24): no prototype frame shows a month-only date. The line 'Des 2026 · tgl menyusul' replaces the date part of the mono line and the distance follows it, so the text run is wider than the frame's 's.d. 11 Nov'. The line is cut by the CSS ellipsis like today (width measured in the browser at 175, 160 and 140 px by 'grid card month-date line'); never a widened tolerance.";
+export const MONTH_DATE_LEDGER: NonNullable<PrototypeParityRule['acceptedDeviations']> = [
+  ...LEDGER,
+  { anchor: "status", property: "box.width", status: 'accepted', live: "79.77px", reference: "89.77px", reason: MONTHPILL },
+  { anchor: "status", property: "background-color", status: 'accepted', live: "rgb(255, 255, 255)", reference: "rgb(255, 222, 89)", reason: MONTHPILL },
+  { anchor: "meta", property: "box.width", status: 'accepted', live: "172.81px", reference: "108.02px", reason: MONTHMETA },
+];
+export const EVENT_CARD_GRID_MONTH_ENTRY_NAME = 'event-card-grid:prototype-parity-mobile-2col-month-date:390x300';
+export const gridCardMonthDateEntry = buildEventCardGridParityEntry('mobile-2col-month-date', MONTH_DATE_LEDGER, MONTH_DATE_PROPS);
+registerManifestEntry(EVENT_CARD_GRID_MONTH_ENTRY_NAME, gridCardMonthDateEntry);

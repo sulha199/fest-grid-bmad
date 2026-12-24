@@ -1432,6 +1432,27 @@ describe('EventCard month-date line and pill (Story 11.33 part B)', () => {
     expect(meta(nullLabel.container).textContent).not.toContain('TBC');
   });
 
+  it('a malformed lastDay gives the normal line and pill, never "This month" for ever (review)', () => {
+    at('2027-09-15T05:00:00Z');
+    for (const lastDay of ['soon', '2027-02-31', '', undefined as unknown as string]) {
+      const { container, unmount } = renderCard({ monthDate: { stage: 'event', month: '2027-05-01', lastDay } });
+      expect(meta(container).textContent).not.toContain('TBC');
+      expect(pill(container)).not.toHaveTextContent('This month');
+      unmount();
+    }
+  });
+
+  it('uses the short month name on the line and the long one in the sentence (August: Aug / August, Agu / Agustus)', () => {
+    const aug = { stage: 'event', month: '2027-08-01', lastDay: '2027-08-31' };
+    const en = renderCard({ monthDate: aug, startDate: '2027-08-01', endDate: '2027-08-31' });
+    expect(meta(en.container).querySelector('[aria-hidden="true"]')).toHaveTextContent('Aug 2027 · date TBC');
+    expect(meta(en.container).querySelector('.sr-only')).toHaveTextContent('planned for August 2027.');
+    en.unmount();
+    const id = renderCard({ monthDate: aug, startDate: '2027-08-01', endDate: '2027-08-31' }, 'id', 'id-ID');
+    expect(meta(id.container).querySelector('[aria-hidden="true"]')).toHaveTextContent('Agu 2027 · tgl menyusul');
+    expect(meta(id.container).querySelector('.sr-only')).toHaveTextContent('dijadwalkan Agustus 2027.');
+  });
+
   it('without a sentence resolver the short label is the text and there is no sr-only duplicate', () => {
     const { container } = renderCard({ labels: { monthDateLabel: labelsFor('en').monthDateLabel } });
     expect(meta(container)).toHaveTextContent('May 2027 · date TBC');

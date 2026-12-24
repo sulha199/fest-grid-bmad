@@ -247,6 +247,7 @@ const handlers = [
         {
           id: `${id}-schedule`,
           isMainSchedule: true,
+          datePrecision: id === "evt_3" ? "month" : "day",
           eventStartDate: new Date().toISOString(),
           ticketPrice: null,
         },
@@ -571,6 +572,18 @@ describe("EventDetailWrapper", () => {
       await screen.findByRole("heading", { name: "Test Event" })
       const aside = await waitFor(() => regions().find((el) => el.className.includes("lg:w-[352px]"))!)
       expect(await within(aside).findByRole("button", { name: "EventDetailsPage.addToCalendarButtonLabel" })).toBeInTheDocument()
+      expect(within(aside).queryByRole("button", { name: "EventDetailsPage.actionCalendarLabel" })).toBeNull()
+    })
+
+    it("a month-only event during its month is not LIVE and offers no add-to-calendar control (Story 11.33 part B review)", async () => {
+      // `live()` dates are 2026-07-31 to 08-03, so the suite's clock is inside August 2026.
+      setSchedules({ eventStartDate: "2026-08-01", eventEndDate: "2026-08-31", datePrecision: "month" })
+      renderIn()
+      await screen.findByRole("heading", { name: "Test Event" })
+      const aside = await waitFor(() => regions().find((el) => el.className.includes("lg:w-[352px]"))!)
+      await waitFor(() => expect(within(aside).queryAllByRole("button").length + within(aside).queryAllByRole("link").length).toBeGreaterThan(0))
+      expect(within(aside).queryByText("EventDetailsPage.liveStatusUntil")).toBeNull()
+      expect(within(aside).queryByRole("button", { name: "EventDetailsPage.addToCalendarButtonLabel" })).toBeNull()
       expect(within(aside).queryByRole("button", { name: "EventDetailsPage.actionCalendarLabel" })).toBeNull()
     })
 
@@ -3560,6 +3573,25 @@ describe("EventDetailWrapper", () => {
       expect(capturedEventDetailViewProps.relatedEventGroups[0].events).toEqual([
         expect.objectContaining({ id: "evt_2", slug: "second-event" }),
       ])
+    })
+
+    it("passes the date precision of a related event's main schedule on, so its compact card can show a month (Story 11.33 part B review)", async () => {
+      currentMockEvent.sourcePosts = [
+        {
+          postId: "post-1",
+          isPrimary: true,
+          account: { accountId: "acct-1", platform: "instagram", username: "acct_one", displayName: "Acct One", profileImageUrl: null },
+        },
+      ]
+      currentMockRelatedEventGroups = [{ postId: "post-1", eventIds: ["evt_2", "evt_3"] }]
+      renderComponent()
+      expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+      triggerSentinelVisible()
+      await waitFor(() => {
+        expect(capturedEventDetailViewProps.relatedEventGroups?.[0]?.events).toHaveLength(2)
+      })
+      const byId = Object.fromEntries(capturedEventDetailViewProps.relatedEventGroups[0].events.map((e: any) => [e.id, e.datePrecision]))
+      expect(byId).toEqual({ evt_2: "day", evt_3: "month" })
     })
 
     it("never delays or blocks the primary eventBySlug render while the related-events queries are pending", async () => {

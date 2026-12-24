@@ -300,7 +300,8 @@ export function EventCard({
   // Story 11.33 part B: a `month` row (the date is only a month) has priority over the dummy-date label. The line says the month and a
   // text marker ("May 2027 · date TBC"), the accessible text is the full sentence. Pill (owner Q-f, 2026-12-24): before the month "Upcoming",
   // during it (first to last day) "This month", after its last day "Ended"; never a countdown, never "Today", never live.
-  const monthShort = monthDate && labels.monthDateLabel ? formatMonthYear(activeLocale, monthDate.month, 'short') : null;
+  // A `lastDay` that is not a real day (like a bad `month`) gives the normal line and pill: a string compare against it would read "This month" for ever.
+  const monthShort = monthDate && labels.monthDateLabel && isRealCalendarDay(monthDate.lastDay) ? formatMonthYear(activeLocale, monthDate.month, 'short') : null;
   const monthDateLabelText = monthShort ? (labels.monthDateLabel?.(monthDate?.stage ?? 'event', monthShort) ?? null) : null;
   const monthLong = monthDateLabelText && monthDate ? formatMonthYear(activeLocale, monthDate.month, 'long') : null;
   const monthSentence = monthLong ? (labels.monthDateSentence?.(monthLong) ?? null) : null;
@@ -403,7 +404,12 @@ export function EventCard({
             />
           </div>
           {metaLine && (
-            <span data-event-card-meta="" className={`min-w-0 truncate font-mono font-bold text-muted-foreground ${EVENT_CARD_META_TEXT_SIZE_CLASS}`}>
+            // `relative` only for a spoken month line: its `sr-only` span is absolutely positioned and would otherwise sit at the end of the cut
+            // line, outside the card, and give the card a horizontal scroll width (found by the 140 px width check, Story 11.33 part B).
+            <span
+              data-event-card-meta=""
+              className={`min-w-0 truncate font-mono font-bold text-muted-foreground ${metaLineSpoken ? 'relative ' : ''}${EVENT_CARD_META_TEXT_SIZE_CLASS}`}
+            >
               {metaLineSpoken ? (
                 <>
                   <span aria-hidden="true">{metaLine}</span>

@@ -237,4 +237,60 @@ describe('EventCardCompact (Story 3.6ua)', () => {
       expect(onClick).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('month row (Story 11.33 part B review)', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    const monthProps = {
+      ...defaultProps,
+      dateBoxMonth: 'May',
+      dateBoxDay: '2027',
+      eventStartDate: '2027-05-01',
+      eventStartTime: null,
+      eventEndDate: '2027-05-31',
+      eventEndTime: null,
+      monthDate: { month: '2027-05-01', lastDay: '2027-05-31' },
+      statusLabels: { statusUpcoming: 'Upcoming', statusThisMonth: 'This month', statusEnded: 'Ended' },
+    };
+    const at = (iso: string) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(iso));
+    };
+    it.each([
+      ['2027-04-30T12:00:00Z', 'Upcoming'],
+      ['2027-05-01T00:30:00Z', 'This month'],
+      ['2027-05-31T12:00:00Z', 'This month'],
+      ['2027-06-01T00:30:00Z', 'Ended'],
+    ])('on %s the pill says %s, never a live status', (iso, expected) => {
+      at(iso);
+      render(<EventCardCompact {...monthProps} />);
+      expect(screen.getByText(expected)).toBeInTheDocument();
+      expect(screen.queryByText(/Ends|Happening|Starts|In \d/i)).toBeNull();
+    });
+    it('the same dates without monthDate read live on the 1st (the behaviour a day row keeps)', () => {
+      at('2027-05-01T12:00:00Z');
+      render(<EventCardCompact {...monthProps} monthDate={undefined} />);
+      expect(screen.queryByText('This month')).toBeNull();
+    });
+    it('a monthDate that is not a real day gives the normal pill', () => {
+      at('2027-05-10T12:00:00Z');
+      render(<EventCardCompact {...monthProps} monthDate={{ month: '2027-13-01', lastDay: '2027-05-31' }} />);
+      expect(screen.queryByText('This month')).toBeNull();
+    });
+    it('falls back to English words when no labels are given', () => {
+      at('2027-05-10T12:00:00Z');
+      render(<EventCardCompact {...monthProps} statusLabels={undefined} />);
+      expect(screen.getByText('This month')).toBeInTheDocument();
+    });
+    it('falls back to English words before and after the month when no labels are given', () => {
+      at('2027-04-01T12:00:00Z');
+      const { unmount } = render(<EventCardCompact {...monthProps} statusLabels={undefined} />);
+      expect(screen.getByText('Upcoming')).toBeInTheDocument();
+      unmount();
+      at('2027-07-01T12:00:00Z');
+      render(<EventCardCompact {...monthProps} statusLabels={undefined} />);
+      expect(screen.getByText('Ended')).toBeInTheDocument();
+    });
+  });
 });

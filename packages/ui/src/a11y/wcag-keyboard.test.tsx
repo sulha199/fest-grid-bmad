@@ -368,6 +368,41 @@ describe('keyboard: schedule calendar toggle (Story 11.25, rule A-11)', () => {
   });
 });
 
+describe('keyboard: the schedule rail with a month row (Story 11.33 part B review)', () => {
+  it('only the day row has a calendar toggle in the Tab order; the month row adds no stop', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2999-05-12T05:00:00Z'));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const onAddToCalendar = vi.fn();
+    const props = {
+      ...detailProps,
+      onAddToCalendar,
+      labels: { ...detailLabels, scheduleRemindLabel: 'Remind me', scheduleStatusUpcoming: 'Upcoming', scheduleStatusMonthUpcoming: 'Upcoming', scheduleStatusThisMonth: 'This month', scheduleStatusMonthEnded: 'Ended', monthDateSentence: (m: string) => `The exact date has not been announced; planned for ${m}.` },
+      schedules: [
+        { id: 's1', eventStartDate: '2999-05-10T10:00:00Z', title: 'Morning Session', isAddedToCalendar: false },
+        { id: 'm1', title: 'Month plan', eventStartDate: '2999-05-01', eventEndDate: '2999-05-31', datePrecision: 'month', stage: 'event' },
+      ],
+    } as unknown as DetailProps;
+    render(<EventDetailView {...props} />);
+    expect(screen.getByText('The exact date has not been announced; planned for May 2999.')).toBeInTheDocument();
+    const toggles = screen.getAllByRole('button', { name: 'Remind me: Add to Calendar' });
+    expect(toggles).toHaveLength(1);
+    const stops: Element[] = [];
+    for (let i = 0; i < 20; i++) {
+      await user.tab();
+      const el = document.activeElement;
+      if (!el || el === document.body || stops.includes(el)) break;
+      stops.push(el);
+    }
+    expect(stops).toContain(toggles[0]);
+    // No stop sits inside the month row (its list item holds the sentence).
+    const monthItem = screen.getByText('The exact date has not been announced; planned for May 2999.').closest('li') as HTMLElement;
+    expect(stops.filter((el) => monthItem.contains(el))).toEqual([]);
+    await user.keyboard('{Enter}');
+    expect(onAddToCalendar).not.toHaveBeenCalledWith(expect.arrayContaining(['m1']));
+  });
+});
+
 describe('keyboard: category and type filter tiles (Story 11.25, rule 7)', () => {
   it('each tile is a Tab stop in reading order, Enter and Space each pick its own filter value, and the focus stays on it', async () => {
     const user = userEvent.setup();

@@ -25,9 +25,11 @@ export async function GET(req: NextRequest) {
 
     if (scheduleIds && scheduleIds.length > 0) {
       schedulesToInclude = datedSchedules.filter(s => scheduleIds.includes(s.id));
-      if (schedulesToInclude.length === 0) {
-        return NextResponse.json({ error: 'No matching schedules found' }, { status: 404 });
-      }
+    }
+
+    // Nothing to put in the calendar (no id matched, or every row is a `month` row): not an empty 200 file.
+    if (schedulesToInclude.length === 0) {
+      return NextResponse.json({ error: 'No matching schedules found' }, { status: 404 });
     }
 
     const eventInput: IcsEventInput = {

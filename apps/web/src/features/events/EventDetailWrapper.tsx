@@ -840,7 +840,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   const registerOptions = registerRead.data ?? []
   const registerPrimary = registerOptions[0] ?? null
   const panelActions = timeState
-    ? resolveEventActions({ timeState, hasPlace: directionsHref !== null, canAddToCalendar: detailSchedules.length > 0, hasRegisterOption: registerPrimary !== null })
+    ? resolveEventActions({ timeState, hasPlace: directionsHref !== null, canAddToCalendar: detailSchedules.some((s) => s.datePrecision !== "month"), hasRegisterOption: registerPrimary !== null })
     : null
   // "Loading": the event query is pending, or the event is here but `now` or the viewer zone is not settled yet. An error is neither.
   const isPanelLoading = !error && (isPending || (!!mappedEventDetailProps && panelActions === null))
@@ -1131,6 +1131,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
               isFavorited: e.isFavorited,
               favoriteCount: e.favoriteCount,
               isMainSchedule: mainSchedule?.isMainSchedule ?? false,
+              datePrecision: mainSchedule?.datePrecision,
               eventStartDate: mainSchedule?.eventStartDate ?? "",
               eventStartTime: mainSchedule?.eventStartTime,
               eventEndDate: mainSchedule?.eventEndDate,

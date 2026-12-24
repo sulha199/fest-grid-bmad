@@ -148,4 +148,12 @@ describe('ICS Route Handler', () => {
     const res = await GET(new NextRequest('http://localhost:3000/api/calendar/ics?eventId=evt-1&scheduleId=sched-month'));
     expect(res.status).toBe(404);
   });
+
+  it('answers 404, not an empty 200 file, when no scheduleId is given and every row is a month row (Story 11.33 part B review)', async () => {
+    vi.mocked(graphqlClient.request).mockResolvedValueOnce({
+      event: { id: 'evt-1', eventName: 'Test', slug: 'test', schedules: [{ id: 'sched-month', eventStartDate: '2027-05-01', eventEndDate: '2027-05-31', datePrecision: 'month' }] }
+    });
+    const res = await GET(new NextRequest('http://localhost:3000/api/calendar/ics?eventId=evt-1'));
+    expect(res.status).toBe(404);
+  });
 });

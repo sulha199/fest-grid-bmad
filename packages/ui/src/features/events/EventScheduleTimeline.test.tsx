@@ -364,6 +364,14 @@ describe('EventScheduleTimeline month rows (Story 11.33 part B)', () => {
     expect(screen.queryByText('Now')).toBeNull();
   });
 
+  it('writes the long month name in the sentence (August: the short and the long name differ)', () => {
+    renderMonth('2027-07-20T05:00:00Z', [may({ eventStartDate: '2027-08-01', eventEndDate: '2027-08-31' })]);
+    expect(screen.getByText('The exact date has not been announced; planned for August 2027.')).toBeInTheDocument();
+    cleanup();
+    renderMonth('2027-07-20T05:00:00Z', [may({ eventStartDate: '2027-08-01', eventEndDate: '2027-08-31' })], { locale: 'id-ID' });
+    expect(screen.getByText('The exact date has not been announced; planned for Agustus 2027.')).toBeInTheDocument();
+  });
+
   it('Indonesian words: Akan Datang, Bulan ini, Berakhir', () => {
     const idLabels = { ...monthLabels, scheduleStatusThisMonth: 'Bulan ini', scheduleStatusMonthUpcoming: 'Akan Datang', scheduleStatusMonthEnded: 'Berakhir' } as unknown as EventDetailViewLabels;
     for (const [iso, text] of [['2027-04-01T00:00:00Z', 'Akan Datang'], ['2027-05-10T00:00:00Z', 'Bulan ini'], ['2027-07-01T00:00:00Z', 'Berakhir']] as const) {

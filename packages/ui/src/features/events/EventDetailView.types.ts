@@ -206,6 +206,8 @@ export interface EventDetailViewRelatedEvent {
   favoriteCount?: number;
   isAddedToCalendar?: boolean;
   isMainSchedule: boolean;
+  /** Story 11.33: `month` when the date is only a month (the compact card then shows the month and year, never a day, and never reads live). Absent means `day`. */
+  datePrecision?: string | null;
   eventStartDate: string;
   eventStartTime?: string | null;
   eventEndDate?: string | null;
