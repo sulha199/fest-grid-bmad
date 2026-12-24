@@ -1566,8 +1566,6 @@
   },
   "RegistrationContact": {
     "sectionHeading": "Contact the organizer",
-    "labelRegister": "Register",
-    "labelContact": "Contact",
     "typeWhatsApp": "WhatsApp",
     "typePhone": "Phone",
     "numberHidden": "Number hidden",
@@ -1592,7 +1590,16 @@
     "previewMessageLabel": "Message",
     "openWhatsApp": "Open WhatsApp",
     "opensInNewTab": "Opens in a new tab",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "contactsButton": "Contacts ({count})",
+    "sheetSubtitle": "{count, plural, one {# contact available} other {# contacts available}}",
+    "sheetDescription": "Phone and WhatsApp contacts of the organizer. A number is shown only when you press Show number.",
+    "sheetClose": "Close",
+    "primaryMark": "Main",
+    "primaryWhatsApp": "Registration via WhatsApp",
+    "primaryPhone": "Registration by phone",
+    "numbered": "Contact {n}",
+    "trustLine": "Numbers come from the organizer's public post. Removed from FestDaily at most 30 days after the event."
   },
   "GoUnavailable": {
     "title": "This link is no longer available",
