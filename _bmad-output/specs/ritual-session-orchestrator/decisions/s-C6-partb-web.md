@@ -56,3 +56,7 @@ Status after review: in-progress
 ## The mockup the gate saw (a sketch, not a design contract)
 
 - Section card titled with a "HARGA" badge and "Mulai dari Rp X"; each row: tier label (bold), its conditions below, price chip right; low-confidence mark "Dibaca dari gambar, mohon dicek" as a dashed chip; group "Untuk vendor & sponsor"; group "Sudah berakhir" with struck label and "BERAKHIR"; full-width 44 px toggle button ("Lihat semua harga (N)" / "Ringkas", `aria-expanded`). Placed between "Tentang Acara" and the schedule. Hidden rows are not focusable or read when collapsed.
+
+### Relayed instruction 2026-12-24 (owner)
+
+- "Pull master too, because the hashtag location has moved (so that this change is not reverted)." Pull request #430 (`cbafa861`) put the hashtags under the Sources header and the distance in every place pill; #432 opens the sign-in popup on every login gate. Keep all of it: the `sheet-*.html` frames and the gate mockup still draw hashtags under the title, which is the OLD position and is never restored; do not move or re-add them in `EventTitleBlock`, the detail view or any parity manifest. Merge `origin/master` before editing and before every push. (owner, chat, 2026-12-24)
