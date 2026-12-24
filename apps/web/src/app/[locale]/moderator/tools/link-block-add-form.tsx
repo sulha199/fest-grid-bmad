@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@festgrid/ui';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { validateBlockInput, type BlockKind, type ErrorKey, type FieldProblem, type ValidatedInput } from './link-blocks-model';
@@ -56,18 +56,19 @@ export function LinkBlockAddForm({
   const reasonError = problem?.field === 'reason' ? labels.errors[problem.key] : null;
   const formError = problem?.field === 'form' ? labels.errors[problem.key] : null;
 
-  const focusProblem = (p: NonNullable<SubmitResult>) => {
-    // After the error text has rendered; the first invalid field takes focus.
-    // A form-level message (refused, generic) is not tied to a field: focus the message itself.
-    setTimeout(() => (p.field === 'form' ? formErrorRef.current : p.field === 'reason' ? reasonRef.current : valueRef.current)?.focus(), 0);
-  };
+  // The first invalid field takes focus; a form-level message (refused, generic) is not tied to a field, so the message itself does. An effect,
+  // not a timer (FIND-261224-tm2): it runs after the error text is in the page, while a `setTimeout(0)` can run before React has rendered it and
+  // then focuses nothing. Every submit makes a new `problem` object, so the same refusal twice focuses twice.
+  useEffect(() => {
+    if (!problem) return;
+    (problem.field === 'form' ? formErrorRef : problem.field === 'reason' ? reasonRef : valueRef).current?.focus();
+  }, [problem]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     const checked = validateBlockInput(kind, value, reason);
     if (!checked.ok) {
       setProblem(checked.problem);
-      focusProblem(checked.problem);
       return;
     }
     // A second Enter or click before the request returns must not send a second request (state is not updated yet in the same tick).
@@ -87,8 +88,6 @@ export function LinkBlockAddForm({
       setValue('');
       setReason('');
       setTimeout(() => valueRef.current?.focus(), 0);
-    } else {
-      focusProblem(result);
     }
   };
 

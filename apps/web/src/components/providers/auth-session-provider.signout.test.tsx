@@ -1,0 +1,217 @@
+import { describe, it, expect, vi, beforeAll, afterAll, afterEach, beforeEach } from 'vitest';
+import { render, waitFor, act, screen, cleanup } from '@testing-library/react';
+import { graphql, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import type { Session } from '@supabase/supabase-js';
+import { AuthSessionProvider, useAuthSession } from './auth-session-provider';
+import { graphqlClient } from '@/lib/graphql-client';
+
+// Sign-out must empty the in-memory query cache (a shared device must not show the previous user's answers).
+// Uses the REAL graphql-client so the automatic sign-out on UNAUTHENTICATED is exercised end to end.
+
+const { mockGetSession, mockOnAuthStateChange, mockSignOut, mockToastError } = vi.hoisted(() => ({
+  mockGetSession: vi.fn(),
+  mockOnAuthStateChange: vi.fn(),
+  mockSignOut: vi.fn(),
+  mockToastError: vi.fn(),
+}));
+
+vi.mock('@/lib/supabase/client', () => {
+  const client = { auth: { getSession: mockGetSession, onAuthStateChange: mockOnAuthStateChange, signOut: mockSignOut } };
+  return { getSupabaseBrowserClient: () => client };
+});
+vi.mock('sonner', () => ({ toast: { error: mockToastError, success: vi.fn() } }));
+
+function makeSession(userId: string): Session {
+  return {
+    access_token: `token-${userId}`,
+    refresh_token: 'refresh',
+    expires_in: 3600,
+    token_type: 'Bearer',
+    user: { id: userId, aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
+  } as Session;
+}
+
+let authCallback: (event: string, session: Session | null) => void = () => undefined;
+let meCalls = 0;
+let guardedCalls = 0;
+let publicCalls = 0;
+
+const server = setupServer(
+  graphql.mutation('updateUserTimezone', () => HttpResponse.json({ data: { updateUserTimezone: true } })),
+  graphql.query('me', () => {
+    meCalls++;
+    return HttpResponse.json({ data: { me: { id: 'user-a', email: 'a@example.test', role: 'user' } } });
+  }),
+  graphql.query('guardedUserList', ({ request }) => {
+    guardedCalls++;
+    if (!request.headers.get('authorization')) {
+      return HttpResponse.json({ errors: [{ message: 'no', extensions: { code: 'UNAUTHENTICATED' } }], data: null });
+    }
+    return HttpResponse.json({ data: { list: ['user-a-secret'] } });
+  }),
+  graphql.query('publicList', () => {
+    publicCalls++;
+    return HttpResponse.json({ data: { list: ['public-item'] } });
+  }),
+);
+
+beforeAll(() => server.listen());
+afterAll(() => server.close());
+
+let client: QueryClient;
+
+/** A page that needs a user: disabled while signed out, like every `use*Query` that is user-specific. */
+function ProtectedPage() {
+  const { session } = useAuthSession();
+  const q = useQuery({
+    queryKey: ['guarded-user-list'],
+    enabled: !!session,
+    retry: false,
+    queryFn: () => graphqlClient.request<{ list: string[] }>('query guardedUserList { list }'),
+  });
+  return <div data-testid="guarded">{q.data?.list.join(',') ?? 'none'}</div>;
+}
+
+/** A discovery list: public, always enabled, carries per-user fields when a token is sent. */
+function PublicList() {
+  const q = useQuery({
+    queryKey: ['public-list'],
+    retry: false,
+    queryFn: () => graphqlClient.request<{ list: string[] }>('query publicList { list }'),
+  });
+  return <div data-testid="public">{q.data?.list.join(',') ?? 'none'}</div>;
+}
+
+function mount(children: React.ReactNode = <><ProtectedPage /><PublicList /></>) {
+  return render(
+    <QueryClientProvider client={client}>
+      <AuthSessionProvider>{children}</AuthSessionProvider>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 }, mutations: { retry: false } } });
+  meCalls = 0;
+  guardedCalls = 0;
+  publicCalls = 0;
+  mockGetSession.mockResolvedValue({ data: { session: makeSession('user-a') } });
+  mockOnAuthStateChange.mockImplementation((cb: typeof authCallback) => {
+    authCallback = cb;
+    return { data: { subscription: { unsubscribe: vi.fn() } } };
+  });
+  // The real Supabase client emits SIGNED_OUT after a successful signOut(); the provider's listener is the one place that reacts.
+  mockSignOut.mockImplementation(async () => {
+    authCallback('SIGNED_OUT', null);
+    return { error: null };
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  server.resetHandlers();
+  vi.clearAllMocks();
+});
+
+async function signedInAndLoaded() {
+  mount();
+  await waitFor(() => expect(screen.getByTestId('guarded').textContent).toBe('user-a-secret'));
+  await waitFor(() => expect(client.getQueryData(['me'])).toBeDefined());
+}
+
+describe('AuthSessionProvider sign-out clears the query cache', () => {
+  it('an event from another tab (SIGNED_OUT) removes the previous user\u2019s cached answers', async () => {
+    await signedInAndLoaded();
+    act(() => authCallback('SIGNED_OUT', null));
+    await waitFor(() => expect(screen.getByTestId('guarded').textContent).toBe('none'));
+    expect(client.getQueryData(['me'])).toBeUndefined();
+    expect(client.getQueryData(['guarded-user-list'])).toBeUndefined();
+  });
+
+  it('the explicit signOut() reaches the same clear', async () => {
+    let signOut: () => Promise<void> = async () => undefined;
+    function Grab() {
+      signOut = useAuthSession().signOut;
+      return null;
+    }
+    mount(<><Grab /><ProtectedPage /></>);
+    await waitFor(() => expect(screen.getByTestId('guarded').textContent).toBe('user-a-secret'));
+    await act(async () => {
+      await signOut();
+    });
+    expect(client.getQueryData(['guarded-user-list'])).toBeUndefined();
+    expect(client.getQueryData(['me'])).toBeUndefined();
+  });
+
+  it('the automatic sign-out on UNAUTHENTICATED (graphql-client) reaches the same clear', async () => {
+    await signedInAndLoaded();
+    server.use(
+      graphql.query('guardedUserList', () =>
+        HttpResponse.json({ errors: [{ message: 'expired', extensions: { code: 'UNAUTHENTICATED' } }], data: null }),
+      ),
+    );
+    await act(async () => {
+      await client.refetchQueries({ queryKey: ['guarded-user-list'] });
+    });
+    await waitFor(() => expect(mockSignOut).toHaveBeenCalled());
+    await waitFor(() => expect(client.getQueryData(['guarded-user-list'])).toBeUndefined());
+    expect(client.getQueryData(['me'])).toBeUndefined();
+  });
+
+  it('cancels an in-flight query so a late answer for the old user cannot repopulate the cache', async () => {
+    await signedInAndLoaded();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    void client.fetchQuery({
+      queryKey: ['late-user-data'],
+      queryFn: async () => {
+        await gate;
+        return 'old-user-late-answer';
+      },
+    }).catch(() => undefined);
+    await waitFor(() => expect(client.isFetching({ queryKey: ['late-user-data'] })).toBe(1));
+    act(() => authCallback('SIGNED_OUT', null));
+    release();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(client.getQueryData(['late-user-data'])).toBeUndefined();
+  });
+
+  it('a protected page that stays mounted does not refetch without a token: no UNAUTHENTICATED, no "Session expired" toast', async () => {
+    await signedInAndLoaded();
+    const guardedBefore = guardedCalls;
+    act(() => authCallback('SIGNED_OUT', null));
+    await new Promise((r) => setTimeout(r, 150));
+    expect(guardedCalls).toBe(guardedBefore);
+    expect(screen.getByTestId('guarded').textContent).toBe('none');
+    expect(mockToastError).not.toHaveBeenCalled();
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(client.getQueryData(['me'])).toBeUndefined();
+  });
+
+  it('an active public list is refetched without the old user\u2019s data after the clear', async () => {
+    await signedInAndLoaded();
+    await waitFor(() => expect(screen.getByTestId('public').textContent).toBe('public-item'));
+    const before = publicCalls;
+    act(() => authCallback('SIGNED_OUT', null));
+    await waitFor(() => expect(publicCalls).toBeGreaterThan(before));
+    await waitFor(() => expect(screen.getByTestId('public').textContent).toBe('public-item'));
+  });
+
+  it('a different account signing in without a SIGNED_OUT event (another tab) still drops the first account\u2019s cache', async () => {
+    await signedInAndLoaded();
+    client.setQueryData(['marker-a'], 'a');
+    act(() => authCallback('SIGNED_IN', makeSession('user-b')));
+    expect(client.getQueryData(['marker-a'])).toBeUndefined();
+  });
+
+  it('the same account refreshing its token keeps the cache', async () => {
+    await signedInAndLoaded();
+    client.setQueryData(['marker-a'], 'a');
+    act(() => authCallback('TOKEN_REFRESHED', makeSession('user-a')));
+    expect(client.getQueryData(['marker-a'])).toBe('a');
+  });
+});

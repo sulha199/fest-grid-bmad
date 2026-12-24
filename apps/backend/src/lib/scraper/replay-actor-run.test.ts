@@ -98,11 +98,11 @@ test('replay-actor-run tests (Bright Data)', async (t) => {
   await t.test('Apify replay persists discovered social_media_account_profiles rows for ownerId/coauthorProducers (Story 3.14)', async () => {
     const ownerId = 'discovered-owner-replay-' + Date.now();
     const coauthorId = 'discovered-coauthor-replay-' + Date.now();
-    const postUrl = 'https://www.instagram.com/p/apify-replay-attribution/';
+    const postUrl = `https://www.instagram.com/p/apify-replay-attribution-${Date.now()}/`;
 
     const rawOutput = [
       {
-        url: 'https://www.instagram.com/p/apify-replay-attribution/',
+        url: postUrl,
         caption: 'Apify replay with attribution',
         timestamp: '2026-08-08T00:00:00Z',
         displayUrl: 'https://example.com/img.jpg',

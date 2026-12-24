@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-23"
+last_updated: "2026-12-24"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -1416,12 +1416,12 @@ items:
      note: "Deferred from: code review of 0-40-replace-idle-sqs-lambda-pollers-with-scheduled-poll-and-drain (2026-09-19). Untested 'harmless no-op duplicate' IAM-grant claim; low-value, no correctness impact. See deferred-work.md and the story's own Review Findings section."}
 
   FIND-043:
-    {type: finding, status: backlog, created: 2026-09-19,
+    {type: finding, status: done, fixed: 2026-12-24, created: 2026-09-19,
      impact: internal, effort: s,
      title: "queryModeratorAccountProfiles's unfiltered first:50 page makes resolvers.test.ts flaky as social_media_account_profiles grows",
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
-     note: "Deferred from: full `pnpm test` gate during bmad-quick-dev FIND-017 (2026-09-18). Confirmed 2026-09-19: 103 rows now push seeded test rows past the unfiltered page-1 LIMIT 50. Same fix shape as BUG-037."}
+     note: "Fixed 2026-12-24 with FIND-261224-tm2: the test pages through the list until it finds its account."}
 
   # ── 2026-09-19 (user-reported, live-reproduced against production via Playwright) ──
   BUG-038:
@@ -2927,7 +2927,7 @@ items:
      title: "Scraper integration tests skip post_account_associations rows, clean up four ways and flaked once",
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
-     note: "Deferred from: code review of 3-15-post-account-association-table-lossless-migration.md Story 3.14 scraper-test regression fix (2026-10-02, CC-024 Wave 2B batch-end gate, `bmad-quick-dev`). 3 findings."}
+     note: "Deferred from: code review of 3-15-post-account-association-table-lossless-migration.md Story 3.14 scraper-test regression fix (2026-10-02, CC-024 Wave 2B batch-end gate, `bmad-quick-dev`). 2 left."}
 
   FIND-261102-gmw:
     {type: finding, status: backlog, created: 2026-11-02,
@@ -3037,12 +3037,12 @@ items:
      note: "Deferred from: bmad-quick-dev review of spec-backlog-collision-safe-ids (2026-11-08). 3 findings."}
 
   FIND-261109-lwy:
-    {type: finding, status: backlog, created: 2026-11-09,
+    {type: finding, status: done, fixed: 2026-12-24, created: 2026-11-09,
      impact: internal, effort: xs,
      title: "Bright Data trigger test fails whenever a local .env sets cheaper pricing or budget",
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
-     note: "Deferred from: bmad-quick-dev gate run of spec-backlog-collision-safe-ids: Bright Data trigger test depends on a local .env (2026-11-09). 1 finding."}
+     note: "Fixed 2026-12-24 with FIND-261224-tm2: the test pins the prices and budget."}
 
 
   FIND-261109-cfb:
@@ -3604,12 +3604,12 @@ items:
      note: "Owner accepted the direction 2026-12-09; thresholds and the Epic 11 or 12 slot still open. Measured in findings.md 12.11."}
 
   FIND-261211-f4o:
-    {type: finding, status: backlog, created: 2026-12-11,
+    {type: finding, status: done, fixed: 2026-12-24, created: 2026-12-11,
      impact: latent, effort: xs,
      title: "Two scraper tests fail when the database holds no never-scraped profile: they ignore the 1 h scheduled margin",
      ref: [backlog/FIND-261211-f4o-scraper-cutoff-test-fails-when-every-profile-has-been-scraped.md],
      touches: [app:backend],
-     note: "Found by the Story 0.57 spike. Expected cutoff 2000-01-01T00:00Z, code gives 1999-12-31T23:00Z. Baselined in the pipeline's test-baseline.json."}
+     note: "Fixed 2026-12-24 with FIND-261224-tm2: the test expects the event time minus the margin."}
 
   FIND-261211-23c:
     {type: finding, status: promoted, created: 2026-12-11,
@@ -4329,3 +4329,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:events],
      note: "Deferred from: quick-dev overlay single copy (2026-12-24)."}
+
+  FIND-261224-tm2:
+    {type: finding, status: done, created: 2026-12-24, fixed: 2026-12-24,
+     impact: internal, effort: s,
+     title: "CI flakes of 2026-12-17 to 24: triage of the week and the five open causes",
+     ref: [backlog/FIND-261224-tm2-ci-flakes-of-the-week-2026-12-17-to-24.md],
+     touches: [web:events, app:backend, cross:process],
+     note: "Five causes fixed (axe mid-transition, doubled header, sub-pixel height, 100 ms test budget, focus timer)."}
