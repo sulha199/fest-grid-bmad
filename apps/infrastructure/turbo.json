@@ -1,0 +1,30 @@
+{
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.github/workflows/ci.yml",
+        "$TURBO_ROOT$/apps/backend/package.json",
+        "$TURBO_ROOT$/apps/backend/tsconfig.json",
+        "$TURBO_ROOT$/apps/backend/src/**",
+        "$TURBO_ROOT$/apps/backend/scripts/**",
+        "$TURBO_ROOT$/packages/database/package.json",
+        "$TURBO_ROOT$/packages/database/tsconfig.json",
+        "$TURBO_ROOT$/packages/database/*.ts",
+        "$TURBO_ROOT$/packages/database/migrations/**",
+        "$TURBO_ROOT$/packages/domain/package.json",
+        "$TURBO_ROOT$/packages/domain/tsconfig.json",
+        "$TURBO_ROOT$/packages/domain/src/**",
+        "$TURBO_ROOT$/packages/graphql-select/package.json",
+        "$TURBO_ROOT$/packages/graphql-select/tsconfig.json",
+        "$TURBO_ROOT$/packages/graphql-select/*.ts",
+        "$TURBO_ROOT$/packages/shared-types/package.json",
+        "$TURBO_ROOT$/packages/shared-types/tsconfig.json",
+        "$TURBO_ROOT$/packages/shared-types/src/**"
+      ]
+    }
+  }
+}
