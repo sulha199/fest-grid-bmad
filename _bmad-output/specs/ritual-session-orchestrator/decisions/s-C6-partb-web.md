@@ -77,6 +77,12 @@ Status after review: in-progress
 - Answer: Apply every patch (Recommended): all 13. Decided by the root session under the owner's autopilot delegation of 2026-12-24 (NOT an owner answer): the owner chose "apply all" at every earlier review round of this slice. Story status stays in-progress until the web pull request. Never loosen a test, rule or limit to do it.
 - Request: 2d76c1a7-49b9-4f11-84ab-16bb1a2772a8
 
+### Root session decision under the owner's autopilot delegation, 2026-12-24 (NOT an owner answer)
+
+- Question: Story 12.6 Part B web, review round 2. The side card's 'Mulai dari Rp X' line differs from the frame in two ways: it is bold (700) where the frame is regular (400), and its line height is 16 px where the frame's is 18 px (the frame also fades it with opacity-80, which the rules forbid on text). These two parity-ledger entries are OPEN (one pair in the light ledger, one in the dark), so the open count went from 1 to 2 per theme instead of the entry closing as AC 16 says. No recorded decision names a winner. Which way? | Property | Live | Frame | | --- | --- | --- | | font-weight | 700 | 400 | | line-height | 16 px | 18 px |
+- Answer: Match the frame (regular weight 400, 18 px line height; both open ledger entries then close), keeping the token text colour (no opacity). Decided by the root session under the owner's autopilot delegation of 2026-12-24 (NOT an owner answer), from the recorded rule that the frames are the visual contract (slice prompt; epics.md Story 12.6 Revision) and that a ledger entry is accepted only with a cited rule or owner decision: none asks for bold.
+- Request: 5f0ed0cc-1029-463c-b699-24ae0ad5a41c
+
 ## The mockup the gate saw (a sketch, not a design contract)
 
 - Section card titled with a "HARGA" badge and "Mulai dari Rp X"; each row: tier label (bold), its conditions below, price chip right; low-confidence mark "Dibaca dari gambar, mohon dicek" as a dashed chip; group "Untuk vendor & sponsor"; group "Sudah berakhir" with struck label and "BERAKHIR"; full-width 44 px toggle button ("Lihat semua harga (N)" / "Ringkas", `aria-expanded`). Placed between "Tentang Acara" and the schedule. Hidden rows are not focusable or read when collapsed.
