@@ -346,6 +346,7 @@ pnpm exec tsx scripts/measure-core-name-dedup.ts route --labels <repo>\private\c
 - 2026-12-23: story created from `sprint-change-proposal-2026-12-23-dedup-core-name-clue.md` Section 7 (bmad-create-story).
 - 2026-12-23: built `measure-core-name-dedup.ts` (counts, sample, route) and its 19 tests; status `review` (bmad-dev-story). Owner steps and the review of the production-reading script remain open.
 - 2026-12-24: code review (3 layers): route floor of 5 labels (owner) and 7 patches applied; status stays `review`; owner steps O1 to O5 open.
+- 2026-12-24: after O1 and O2 gave 0 eligible pairs (NOT MATERIAL), the owner asked for a TEST switch: `counts` and `sample` accept `--include-ended`, which puts ended (live, not deleted, not merged) registration and announcement events into the pair base so the sample, labelling and route flow can be exercised on real shapes. The scores header gets ` scope=ended-included`, and `route` on such a file prints the label counts, `TEST RUN` and `NO ROUTE` (never a route, never document changes). M1 stays on the active base. It is not part of the D2 measurement; the real O1 to O5 stay as written. (owner, typed in the cloud session, 2026-12-24)
 
 ### Review Findings
 

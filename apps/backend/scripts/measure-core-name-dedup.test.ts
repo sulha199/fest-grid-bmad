@@ -299,6 +299,32 @@ test('the printed document changes are the Section 7 table, verbatim', () => {
   assert.ok(merge.includes(M.ROUTE_DOCUMENT_CHANGES.MERGE.ad30) && merge.includes(M.ROUTE_DOCUMENT_CHANGES.MERGE.followUp));
 });
 
+test('--include-ended is a TEST switch: argument rules, header marker, and no route (owner, 2026-12-24)', () => {
+  assert.deepStrictEqual(M.parseArgs(['counts', '--include-ended']), { mode: 'counts', includeEnded: true });
+  assert.deepStrictEqual(M.parseArgs(['counts']), { mode: 'counts', includeEnded: false });
+  assert.deepStrictEqual(M.parseArgs(['sample', '--seed', '7', '--include-ended', '--out', 'x']), { mode: 'sample', seed: 7, out: 'x', includeEnded: true });
+  assert.throws(() => M.parseArgs(['route', '--labels', 'a', '--scores', 'b', '--include-ended']), /only for counts and sample/);
+  assert.throws(() => M.parseArgs(['counts', '--include-ended', '--include-ended']), /repeated/);
+  const pair = fakePair('1', 'REGISTRATION');
+  const normal = M.buildSampleFiles([pair], { url: new Map(), matcher: new Map() }, { seed: 1, eligible: 1, generated: NOW });
+  const test = M.buildSampleFiles([pair], { url: new Map(), matcher: new Map() }, { seed: 1, eligible: 1, generated: NOW, includeEnded: true });
+  assert.ok(!normal.scores.split('\n')[0].includes('scope='));
+  assert.ok(test.scores.split('\n')[0].endsWith(' scope=ended-included'));
+  assert.strictEqual(M.parseScoresFile(normal.scores).includeEnded, false);
+  assert.strictEqual(M.parseScoresFile(test.scores).includeEnded, true);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'core-name-test-'));
+  try {
+    const labels = path.join(dir, 'l.tsv');
+    const scores = path.join(dir, 's.tsv');
+    fs.writeFileSync(labels, test.labels.replace(/\n$/, '').split('\n').map((l, i) => (i === 0 ? l : `${l}SAME`)).join('\n'));
+    fs.writeFileSync(scores, test.scores);
+    const out = M.runRoute({ labels, scores }, '/nonexistent-repo-root').join('\n');
+    assert.ok(out.includes('TEST RUN') && out.includes('NO ROUTE') && !out.includes('ROUTE: MERGE'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('the sample files, their parsers and the directory rule (AC 2, AC 3)', () => {
   const pair = fakePair('1', 'REGISTRATION');
   pair.a.name = `${MARK}\tName\nWith\rBreaks`;
@@ -653,6 +679,19 @@ test('integration: readers, pairing, counts, sample and the privacy of the outpu
     const counts = M.countPairs(mine);
     assert.deepStrictEqual([counts.eligible, counts.samePostExact, counts.eligibleAEventsWithMany], [2, 1, 0]);
     assert.deepStrictEqual(counts.otherTypes, [['AWARDING EXACT', 1]]);
+  });
+
+  await t.test('TEST run: --include-ended adds the ended registration and announcement events to the pair base only', async () => {
+    const normal = await db.transaction((tx) => M.loadPairing(tx, NOW), { isolationLevel: 'repeatable read', accessMode: 'read only' });
+    const withEnded = await db.transaction((tx) => M.loadPairing(tx, NOW, true), { isolationLevel: 'repeatable read', accessMode: 'read only' });
+    const names = (run: M.PairingRun) => new Set(run.pairs.filter((p) => keyOf.has(p.a.id)).map((p) => keyOf.get(p.a.id)));
+    assert.ok(!names(normal).has('pastA'));
+    assert.ok(names(withEnded).has('pastSchedA') && names(withEnded).has('reg'));
+    assert.ok(![...names(withEnded)].includes('awarding')); // still only REGISTRATION and ANNOUNCEMENT as A
+    for (const key of names(normal)) if (key !== 'awarding') assert.ok(names(withEnded).has(key), key);
+    const ended = await db.transaction((tx) => M.readLiveActivityEvents(tx), { isolationLevel: 'repeatable read', accessMode: 'read only' });
+    const endedKeys = ended.map((r) => keyOf.get(r.id)).filter(Boolean);
+    assert.ok(endedKeys.includes('pastA') && !endedKeys.includes('deletedMain') && !endedKeys.includes('mergedMain'));
   });
 
   await t.test('the bulk account read equals buildEventAccountMatchCondition on the fixtures', async () => {

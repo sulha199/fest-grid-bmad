@@ -54,6 +54,9 @@ export const NOT_MATERIAL_BELOW = 5;
 export const MIN_CLASS_LABELS = 5;
 /** Fewest decidable labels (without UNSURE) a route needs (owner, 2026-12-24, review of Story 11.32). */
 export const MIN_DECIDABLE_LABELS = 5;
+/** Marker on the scores header of a TEST run (`--include-ended`): ended events are in the pair base, so the result is never the D2 route. */
+export const SCOPE_SUFFIX = ' scope=ended-included';
+export const TEST_RUN_NOTE = 'TEST RUN (--include-ended): ended registration and announcement events are in the pair base; M1 stays on the active base. This is not the D2 measurement and never gives a route.';
 const CHUNK = 500;
 const SIMILARITY_CHUNK = 1000;
 const DAY_MS = 86_400_000;
@@ -539,10 +542,10 @@ export interface SamplePost {
   matcher: Map<string, string>;
 }
 
-export function buildSampleFiles(sample: readonly MeasuredPair[], info: SamplePost, meta: { seed: number; eligible: number; generated: Date }): { labels: string; scores: string } {
+export function buildSampleFiles(sample: readonly MeasuredPair[], info: SamplePost, meta: { seed: number; eligible: number; generated: Date; includeEnded?: boolean }): { labels: string; scores: string } {
   const urlOf = (row: MeasureEventRow) => info.url.get(row.id) ?? NO_POST;
   const labels = [LABELS_HEADER.join('\t')];
-  const scores = [`# seed=${meta.seed} eligible=${meta.eligible} sampled=${sample.length} generated=${meta.generated.toISOString()}`, SCORES_HEADER.join('\t')];
+  const scores = [`# seed=${meta.seed} eligible=${meta.eligible} sampled=${sample.length} generated=${meta.generated.toISOString()}${meta.includeEnded ? SCOPE_SUFFIX : ''}`, SCORES_HEADER.join('\t')];
   sample.forEach((pair, i) => {
     const index = i + 1;
     labels.push([index, urlOf(pair.a), pair.a.name, urlOf(pair.m), pair.m.name, ''].map((v) => cell(String(v))).join('\t'));
@@ -629,6 +632,8 @@ export interface ScoresFile {
   seed: number;
   eligible: number;
   sampled: number;
+  /** True for a TEST run (`--include-ended`): the route mode refuses to give a route for it. */
+  includeEnded: boolean;
   rows: ScoreRow[];
 }
 
@@ -652,7 +657,7 @@ export function parseLabelsFile(text: string): Map<number, Label> {
 
 export function parseScoresFile(text: string): ScoresFile {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((line) => line.trim() !== '');
-  const meta = /^# seed=(\d+) eligible=(\d+) sampled=(\d+) generated=\S+$/.exec(lines[0] ?? '');
+  const meta = /^# seed=(\d+) eligible=(\d+) sampled=(\d+) generated=\S+( scope=ended-included)?$/.exec(lines[0] ?? '');
   if (!meta) throw new RefusalError('Refused: the scores file first line is not the expected one.');
   if (lines[1] !== SCORES_HEADER.join('\t')) throw new RefusalError('Refused: the scores file header is not the expected one.');
   const rows: ScoreRow[] = [];
@@ -671,7 +676,7 @@ export function parseScoresFile(text: string): ScoresFile {
   if (sampledCount > eligibleCount || sampledCount !== Math.min(eligibleCount, SAMPLE_TOTAL)) {
     throw new RefusalError('Refused: the scores file first line is inconsistent (sampled does not follow from eligible).');
   }
-  return { seed: Number(meta[1]), eligible: Number(meta[2]), sampled: Number(meta[3]), rows };
+  return { seed: Number(meta[1]), eligible: Number(meta[2]), sampled: Number(meta[3]), includeEnded: meta[4] !== undefined, rows };
 }
 
 export interface LabelledPair {
@@ -814,6 +819,14 @@ export async function readActiveEvents(executor: DbExecutor, now: Date): Promise
   return executor.select(baseColumns).from(events).where(buildActiveEventCondition(now.toISOString(), events));
 }
 
+/** TEST ONLY (`--include-ended`): live registration and announcement events, ended ones included (not deleted, not merged). */
+export async function readLiveActivityEvents(executor: DbExecutor): Promise<BaseEvent[]> {
+  return executor
+    .select(baseColumns)
+    .from(events)
+    .where(and(activeOnly(events), isNull(events.mergedIntoEventId), sql`upper(trim(${events.activityType})) IN ('REGISTRATION', 'ANNOUNCEMENT')`));
+}
+
 /** Live events (not deleted, not merged) created since the earlier of the two fill-rate periods. */
 export async function readLiveRecentCores(executor: DbExecutor, now: Date): Promise<LiveCoreRow[]> {
   const from = new Date(Math.min(Date.parse(FILL_RATE_SINCE), now.getTime() - FILL_RATE_RECENT_DAYS * DAY_MS));
@@ -947,8 +960,8 @@ export interface PairingRun {
   pairs: MeasuredPair[];
 }
 
-export async function loadPairing(executor: DbExecutor, now: Date): Promise<PairingRun> {
-  const activeBase = await readActiveEvents(executor, now);
+export async function loadPairing(executor: DbExecutor, now: Date, includeEnded = false): Promise<PairingRun> {
+  const activeBase = includeEnded ? await readLiveActivityEvents(executor) : await readActiveEvents(executor, now);
   const activity = activeBase.filter((row) => ACTIVITY_PAIR_TYPES.includes(canonicalActivityType(row.activityType) ?? ''));
   const main = await readMainEvents(executor, activity);
   const hydrated = await hydrateEvents(executor, [...activity, ...main]);
@@ -1002,15 +1015,23 @@ export async function readSampleInfo(executor: DbExecutor, sample: readonly Meas
 /* ----------------------------------------------------------------------------------------------------------------------------------- */
 
 export type Command =
-  | { mode: 'counts' }
-  | { mode: 'sample'; seed: number; out: string }
+  | { mode: 'counts'; includeEnded: boolean }
+  | { mode: 'sample'; seed: number; out: string; includeEnded: boolean }
   | { mode: 'route'; labels: string; scores: string };
 
 export function parseArgs(argv: readonly string[]): Command {
-  const [mode, ...rest] = argv;
+  const [mode, ...allRest] = argv;
+  let rest = allRest;
   const flags = new Map<string, string>();
+  // `--include-ended` is a switch without a value (counts and sample only): a TEST run, never the real route
+  const includeEnded = rest.includes('--include-ended');
+  if (includeEnded) {
+    if (mode !== 'counts' && mode !== 'sample') throw new UsageError('--include-ended is only for counts and sample.');
+    if (rest.filter((arg) => arg === '--include-ended').length > 1) throw new UsageError('Unknown, repeated or incomplete argument for ' + mode + '.');
+    rest = rest.filter((arg) => arg !== '--include-ended');
+  }
   const allowed: Record<string, string[]> = { counts: [], sample: ['--seed', '--out'], route: ['--labels', '--scores'] };
-  if (!mode || !Object.hasOwn(allowed, mode)) throw new UsageError('Usage: counts | sample --seed <integer> --out <directory> | route --labels <file> --scores <file>');
+  if (!mode || !Object.hasOwn(allowed, mode)) throw new UsageError('Usage: counts [--include-ended] | sample --seed <integer> --out <directory> [--include-ended] | route --labels <file> --scores <file>');
   for (let i = 0; i < rest.length; i += 2) {
     const flag = rest[i];
     const value = rest[i + 1];
@@ -1018,11 +1039,11 @@ export function parseArgs(argv: readonly string[]): Command {
     flags.set(flag, value);
   }
   for (const flag of allowed[mode]) if (!flags.has(flag)) throw new UsageError(`Missing ${flag} for ${mode}.`);
-  if (mode === 'counts') return { mode: 'counts' };
+  if (mode === 'counts') return { mode: 'counts', includeEnded };
   if (mode === 'sample') {
     const seed = flags.get('--seed')!;
     if (!/^\d{1,10}$/.test(seed) || Number(seed) > 4294967295) throw new UsageError('--seed must be an integer from 0 to 4294967295.');
-    return { mode: 'sample', seed: Number(seed), out: flags.get('--out')! };
+    return { mode: 'sample', seed: Number(seed), out: flags.get('--out')!, includeEnded };
   }
   return { mode: 'route', labels: flags.get('--labels')!, scores: flags.get('--scores')! };
 }
@@ -1038,31 +1059,32 @@ export interface RunIO {
   readOnly<T>(url: string, work: (executor: DbExecutor) => Promise<T>): Promise<T>;
 }
 
-export async function runCounts(executor: DbExecutor, now: Date): Promise<string[]> {
+export async function runCounts(executor: DbExecutor, now: Date, includeEnded = false): Promise<string[]> {
   const [activeBase, liveRecent, ledger] = await Promise.all([readActiveEvents(executor, now), readLiveRecentCores(executor, now), readLedger(executor, now)]);
   const core = measureCoreContent(
     activeBase.map((row) => ({ ...row, postIds: [], accountIds: [], schedules: [] })),
     liveRecent,
     now
   );
-  const pairing = await loadPairing(executor, now);
+  const pairing = await loadPairing(executor, now, includeEnded);
   // keyed by the canonical (trim, upper-case) type, as the pair totals beside it are, so spelling variants are included
   const activeByType = new Map<string, number>();
   for (const [key, n] of core.activityActive) {
     const type = /^variant of ([A-Z_]+):/.exec(key)?.[1] ?? key;
     activeByType.set(type, (activeByType.get(type) ?? 0) + n);
   }
-  return [...formatCoreContent(core), ...formatLedger(ledger), ...formatPairCounts(countPairs(pairing.pairs), activeByType)];
+  const lines = [...formatCoreContent(core), ...formatLedger(ledger), ...formatPairCounts(countPairs(pairing.pairs), activeByType)];
+  return includeEnded ? [TEST_RUN_NOTE, ...lines] : lines;
 }
 
-export async function runSample(executor: DbExecutor, now: Date, command: { seed: number; out: string }, repoRoot: string): Promise<string[]> {
-  const pairing = await loadPairing(executor, now);
+export async function runSample(executor: DbExecutor, now: Date, command: { seed: number; out: string; includeEnded?: boolean }, repoRoot: string): Promise<string[]> {
+  const pairing = await loadPairing(executor, now, command.includeEnded === true);
   const eligible = pairing.pairs.filter(isEligible);
   const sample = drawSample(eligible, command.seed);
   const info = await readSampleInfo(executor, sample);
-  const files = buildSampleFiles(sample, info, { seed: command.seed, eligible: eligible.length, generated: now });
+  const files = buildSampleFiles(sample, info, { seed: command.seed, eligible: eligible.length, generated: now, includeEnded: command.includeEnded === true });
   const { labelsSha, scoresSha } = writeSampleFiles(command.out, files, repoRoot);
-  return [`seed: ${command.seed}`, `eligible pairs: ${eligible.length}, sampled: ${sample.length}`, `${LABELS_FILE} sha256: ${labelsSha}`, `${SCORES_FILE} sha256: ${scoresSha}`, 'Label the labels file BEFORE opening the scores file; record the labels sha256 in the story first.'];
+  return [...(command.includeEnded ? [TEST_RUN_NOTE] : []), `seed: ${command.seed}`, `eligible pairs: ${eligible.length}, sampled: ${sample.length}`, `${LABELS_FILE} sha256: ${labelsSha}`, `${SCORES_FILE} sha256: ${scoresSha}`, 'Label the labels file BEFORE opening the scores file; record the labels sha256 in the story first.'];
 }
 
 export function runRoute(command: { labels: string; scores: string }, repoRoot: string): string[] {
@@ -1071,6 +1093,11 @@ export function runRoute(command: { labels: string; scores: string }, repoRoot: 
   }
   const scores = parseScoresFile(fs.readFileSync(command.scores, 'utf8'));
   const labelled = joinLabels(parseLabelsFile(fs.readFileSync(command.labels, 'utf8')), scores);
+  if (scores.includeEnded) {
+    const counts = { SAME: 0, ACTIVITY: 0, UNRELATED: 0, UNSURE: 0 } as Record<string, number>;
+    for (const row of labelled) counts[row.label] = (counts[row.label] ?? 0) + 1;
+    return [TEST_RUN_NOTE, `labels: SAME ${counts.SAME}, ACTIVITY ${counts.ACTIVITY}, UNRELATED ${counts.UNRELATED}, UNSURE ${counts.UNSURE}`, 'NO ROUTE: a test run is never the D2 route; no document changes.'];
+  }
   return formatRoute(decideD2Route(labelled, scores.eligible), scores.eligible);
 }
 
@@ -1090,7 +1117,7 @@ export async function runMeasure(io: RunIO): Promise<number> {
     const now = io.now();
     let lines: string[];
     if (command.mode === 'route') lines = runRoute(command, io.repoRoot);
-    else if (command.mode === 'counts') lines = await io.readOnly(io.env.DATABASE_URL!.trim(), (executor) => runCounts(executor, now));
+    else if (command.mode === 'counts') lines = await io.readOnly(io.env.DATABASE_URL!.trim(), (executor) => runCounts(executor, now, command.includeEnded));
     else {
       const sampleCommand = command;
       lines = await io.readOnly(io.env.DATABASE_URL!.trim(), (executor) => runSample(executor, now, sampleCommand, io.repoRoot));
