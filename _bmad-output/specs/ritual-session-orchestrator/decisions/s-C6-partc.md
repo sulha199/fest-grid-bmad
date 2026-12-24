@@ -93,3 +93,16 @@ Status after review: in-progress
 
 - Question: Part C code review, round 1: 7 patches (4 deferred, 14 dismissed). Apply, leave, or walk through?
 - Answer: Apply every patch. Story status stays `in-progress`. (owner, popup of the root session, 2026-12-24)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Slice review of C6 (Part C): the 12 px of the second action also applies to the full-width "Tampilkan nomor" of a phone-only row. 13 px like the WhatsApp main button, or 12 px everywhere?
+- Answer: 13 px (Recommended): a phone-only main button and the preview dialog's reveal button take 13 px; 12 px stays only for the second action beside a primary; a phone-only parity fixture is added. (owner, popup of the root session, 2026-12-24)
+
+## Story C6
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Slice C6 review (Story 12.6, Part C contact sheet). In `RegistrationContactTile.tsx` the 12 px size you chose on 2026-12-24 ("keep 12 px for the second action of a contact row") is applied to every 'Show number' button, including the main action of a row that is phone-only. That row's full-width primary button then reads 12 px next to a 13 px WhatsApp primary in the same sheet. No parity fixture covers it because every fixture row is WhatsApp. Which size should the phone-only primary 'Show number' have?
+- Answer: 13 px like WhatsApp primary (Recommended): 12 px stays only for the second action beside a primary; a phone-only main row and the preview dialog's reveal button take 13 px; add a phone-only parity fixture. (owner, popup of the root session, 2026-12-24)
+- Request: bc1563d3-408a-4a0c-88fb-5a5d84edbe26
