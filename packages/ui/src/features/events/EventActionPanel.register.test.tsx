@@ -224,6 +224,8 @@ describe('EventActionPanel: several registration options (Story 12.6)', () => {
     setup({ variant: 'aside', fromPriceText: 'From Rp50.000' });
     const region = screen.getByRole('region', { name: 'Event actions' });
     const line = within(region).getByText('From Rp50.000');
+    // The parity anchor of the side card (`registration-sheet-aside-prototype-parity.ts`) selects this marker.
+    expect(line).toHaveAttribute('data-from-price');
     const register = within(region).getByRole('link', { name: /Register/ });
     expect(line.compareDocumentPosition(register) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     cleanup();
