@@ -3,6 +3,7 @@ import { render, screen, cleanup } from '@testing-library/react';
 import { describe, it, expect, afterEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { EventPlaceChip } from './EventPlaceChip';
+import { ViewerCoordinateProvider } from '../../hooks/useViewerCoordinate';
 
 afterEach(cleanup);
 
@@ -73,5 +74,43 @@ describe('EventPlaceChip (owner request 2026-12-23)', () => {
       expect(container).toBeEmptyDOMElement();
       cleanup();
     }
+  });
+});
+
+describe('EventPlaceChip distance (owner request 2026-12-24)', () => {
+  const withDistance = { ...labels, distanceFromYouLabel: 'from your location' };
+  // About 1.2 km north of the viewer: 0.0108 degrees of latitude.
+  const viewer = { latitude: -7.8, longitude: 110.36 };
+  const near = { lat: -7.8 + 0.0108, lng: 110.36 };
+  const renderChip = (props: Partial<React.ComponentProps<typeof EventPlaceChip>>, coordinate = viewer as typeof viewer | null) =>
+    render(
+      <ViewerCoordinateProvider coordinate={coordinate}>
+        <EventPlaceChip place={FULL} labels={withDistance} className="inline-flex items-center" {...props} />
+      </ViewerCoordinateProvider>,
+    );
+
+  it('shows "name • 1.2 km" with the distance never cut, and speaks "from your location" right after the visible text', () => {
+    renderChip({ coordinate: near });
+    const link = screen.getByRole('link');
+    expect(link.querySelector('span.truncate')).toHaveTextContent(/^Balai Contoh Yogyakarta$/);
+    const distance = link.querySelector('[data-place-distance]') as HTMLElement;
+    expect(distance).toHaveTextContent('1.2 km');
+    expect(distance).toHaveClass('shrink-0');
+    expect(link).toHaveAccessibleName(`Balai Contoh Yogyakarta 1.2 km from your location${FULL.slice('Balai Contoh Yogyakarta'.length)}. Opens Google Maps, opens in a new tab`);
+  });
+
+  it('no viewer position, or no place coordinate: exactly as before (no distance, no placeholder)', () => {
+    const { unmount } = renderChip({ coordinate: near }, null);
+    expect(screen.getByRole('link').querySelector('[data-place-distance]')).toBeNull();
+    expect(screen.getByRole('link')).toHaveAccessibleName(`${FULL}. Opens Google Maps, opens in a new tab`);
+    unmount();
+    renderChip({ coordinate: null });
+    expect(screen.getByRole('link').querySelector('[data-place-distance]')).toBeNull();
+  });
+
+  it('an online-only place has no distance', () => {
+    renderChip({ place: 'Zoom', keywords: ['Zoom'], coordinate: near });
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(document.querySelector('[data-place-distance]')).toBeNull();
   });
 });

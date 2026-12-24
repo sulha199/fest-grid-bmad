@@ -27,7 +27,7 @@ const PLACE = 'Ramayana Ballet Purawisata';
 const PROPS: Record<string, unknown> = {
   schedules: [
     { id: 's1', title: 'Periode Pendaftaran', stage: 'registration', eventStartDate: '2026-09-16', eventEndDate: '2026-11-11' },
-    { id: 's2', title: 'Technical Meeting', stage: 'preparation', eventStartDate: '2026-11-12', eventEndDate: '2026-11-12', location: 'Taman Budaya Yogyakarta' },
+    { id: 's2', title: 'Technical Meeting', stage: 'preparation', eventStartDate: '2026-11-12', eventEndDate: '2026-11-12', location: 'Taman Budaya Yogyakarta', locationDetails: { coordinates: { lat: -7.8 + 0.0108, lng: 110.36 } } },
     { id: 's3', title: 'Babak Penyisihan Pertama', stage: 'submission', eventStartDate: '2026-11-22', eventEndDate: '2026-11-22' },
     { id: 's4', title: 'Babak Grand Final', stage: 'event', eventStartDate: '2026-12-01', eventEndDate: '2026-12-31' },
   ],
@@ -46,6 +46,7 @@ const PROPS: Record<string, unknown> = {
     stageLabels: { event: 'Puncak Acara', registration: 'Pendaftaran', submission: 'Pengumpulan', announcement: 'Pengumuman', preparation: 'Persiapan' },
   },
   place: PLACE,
+  placeCoordinate: { lat: -7.8 + 0.0108, lng: 110.36 },
   hasEventLocation: true,
   location: PLACE,
   viewerTimezone: 'UTC',
@@ -88,7 +89,7 @@ function cardAnchors(n: number, tag: string): PrototypeParityRule['anchors'] {
 
 const ANCHORS: PrototypeParityRule['anchors'] = [
   { name: 'root', selector: ':scope', referenceSelector: ':scope', properties: [] },
-  { name: 'pill', selector: ':scope > div:first-child span[aria-hidden="true"]', referenceSelector: ':scope > div:first-child h2 > span' },
+  { name: 'pill', selector: ':scope > div:first-child > div:first-child > span[aria-hidden="true"]', referenceSelector: ':scope > div:first-child h2 > span' },
   { name: 'heading', selector: ':scope h2', referenceSelector: ':scope h2', measure: 'text', properties: [] },
   { name: 'place-chip', selector: ':scope > div:first-child > a:last-child', referenceSelector: ':scope > div:first-child > a' },
   ...cardAnchors(1, 'running'),
@@ -108,9 +109,9 @@ const BADGETEXT =
 const CARDH =
   "Follows from the owner's layout (2026-12-21: pills beside the 44 px remind button, title and date below at full width) and from the 11 px pill text. The cards are taller than the prototype's 110 px; the owner saw the measured heights (about 20 to 25 px above the prototype's per card) in the A/B screenshot comparison and chose this layout.";
 const CHIPICON =
-  "Harness: FontAwesome is not loaded in the prototype render, so its pin and arrow `<i>` have no box while their gaps stay; the live pin is a 12 px SVG and there is no trailing arrow (Who-wins rule 4).";
+  "Owner revision 2026-12-24 (distance `• 1.2 km` beside the place name, in both): the same text on both sides, so the difference below is unchanged by it. Harness: FontAwesome is not loaded in the prototype render, so its pin and arrow `<i>` have no box while their gaps stay; the live pin is a 12 px SVG and there is no trailing arrow (Who-wins rule 4).";
 const CHIPMARK =
-  "Markup: the live place chip is a flex row (`w-fit`, 6 px gap, text-[11px] with `leading-normal`); the prototype's is an `inline-flex` link with the same gap and padding. The box differs only by the FontAwesome icons' gaps that the harness cannot draw, and the live pin (rule 4).";
+  "Owner revision 2026-12-24 (distance `• 1.2 km` beside the place name, in both): the same text on both sides, so the difference below is unchanged by it. Markup: the live place chip is a flex row (`w-fit`, 6 px gap, text-[11px] with `leading-normal`); the prototype's is an `inline-flex` link with the same gap and padding. The box differs only by the FontAwesome icons' gaps that the harness cannot draw, and the live pin (rule 4).";
 const DATECOLOR =
   "Token: the date text uses the ink `text-foreground` (rgb 17,17,17, 15:1 on the card); the prototype's `neutral-700` (64,64,64) is not a project token. Contrast is higher, weight is the prototype's 400 (rule 4, token).";
 const DATEMARK =
@@ -145,7 +146,7 @@ const LEDGER: NonNullable<PrototypeParityRule['acceptedDeviations']> = [
   { anchor: "heading", property: "box.y", live: "4.25px", reference: "6px", reason: HEADING },
   { anchor: "heading", property: "box.width", live: "190.91px", reference: "252.95px", reason: HEADING },
   { anchor: "place-chip", property: "box.y", live: "32.5px", reference: "36px", reason: ROWWRAP },
-  { anchor: "place-chip", property: "box.width", live: "204.75px", reference: "217.75px", reason: CHIPICON },
+  { anchor: "place-chip", property: "box.width", live: "258.31px", reference: "271.31px", reason: CHIPICON },
   { anchor: "place-chip", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 2px 2px 0px 0px", reference: "rgb(17, 17, 17) 2px 2px 0px 0px", reason: SHADOW },
   { anchor: "running-card", property: "box.y", live: "72.5px", reference: "80px", reason: LAYOUT },
   { anchor: "running-card", property: "box.height", live: "140px", reference: "111px", reason: CARDH },
@@ -193,9 +194,9 @@ const LEDGER: NonNullable<PrototypeParityRule['acceptedDeviations']> = [
   { anchor: "upcoming-badge", property: "font-size", live: "11px", reference: "10px", reason: BADGETEXT },
   { anchor: "upcoming-badge", property: "line-height", live: "16px", reference: "15px", reason: BADGETEXT },
   { anchor: "upcoming-title", property: "box.y", live: "292.5px", reference: "256px", reason: LAYOUT },
-  { anchor: "upcoming-title", property: "box.width", live: "302px", reference: "185.28px", reason: LAYOUT },
+  { anchor: "upcoming-title", property: "box.width", live: "302px", reference: "235.39px", reason: LAYOUT },
   { anchor: "upcoming-date", property: "box.y", live: "320.5px", reference: "284px", reason: LAYOUT },
-  { anchor: "upcoming-date", property: "box.width", live: "302px", reference: "185.28px", reason: LAYOUT },
+  { anchor: "upcoming-date", property: "box.width", live: "302px", reference: "235.39px", reason: LAYOUT },
   { anchor: "upcoming-date", property: "display", live: "flex", reference: "block", reason: DATEMARK },
   { anchor: "upcoming-date", property: "column-gap", live: "6px", reference: "normal", reason: DATEMARK },
   { anchor: "upcoming-date", property: "row-gap", live: "6px", reference: "normal", reason: DATEMARK },
@@ -238,7 +239,7 @@ const LEDGER: NonNullable<PrototypeParityRule['acceptedDeviations']> = [
   { anchor: "climax-remind", property: "padding-bottom", live: "0px", reference: "6px", reason: REMIND },
   { anchor: "climax-remind", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 2px 2px 0px 0px", reference: "rgb(17, 17, 17) 2px 2px 0px 0px", reason: SHADOW },
   { anchor: "upcoming-place", property: "box.y", live: "346.5px", reference: "308px", reason: LAYOUT },
-  { anchor: "upcoming-place", property: "box.width", live: "194.78px", reference: "185.28px", reason: CHIPMARK },
+  { anchor: "upcoming-place", property: "box.width", live: "244.89px", reference: "235.39px", reason: CHIPMARK },
   { anchor: "upcoming-place", property: "display", live: "flex", reference: "inline-flex", reason: CHIPMARK },
 ];
 
@@ -252,7 +253,7 @@ export function buildEventScheduleTimelineParityEntry(id: string, acceptedDeviat
     render: {
       kind: 'client-bundle',
       entryFile: ENTRY_FILE,
-      beforeScript: `window.__EVENT_SCHEDULE_TIMELINE__ = ${JSON.stringify({ props: PROPS, nowIso: NOW_ISO, dateText: DATE_TEXT })};`,
+      beforeScript: `window.__EVENT_SCHEDULE_TIMELINE__ = ${JSON.stringify({ props: PROPS, nowIso: NOW_ISO, dateText: DATE_TEXT, viewer: { latitude: -7.8, longitude: 110.36 } })};`,
       waitForSelector: 'body[data-ready]',
       documentTemplate,
     },
