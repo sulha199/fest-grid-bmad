@@ -1329,3 +1329,16 @@ Not implemented here per this investigation's explicit scope (investigation only
 - Core input trimmed three ways (SQL `btrim`, the `%` leg's `= ''`, JS `.trim()`): a whitespace-only core can differ between admission and scoring.
 - `dedup-tier-single-derivation.ratchet.test.ts` is shallow (regex comment strip, `process.cwd()`, only `apps/backend/src`, misses a destructured env read).
 - Spine AD-30 amended paragraph still names `buildRacePackNameCondition` (now `buildCoreNameCondition`).
+
+## Deferred from: slice review 1 of C10 (Story 11.30) (2026-12-24)
+
+- `match-event-to-existing.ts` `runCoreNameShadow`: with the switch off every ingest opens a nested transaction and evaluates every core-only candidate (about 4 round trips each, up to 20); bound or batch before the shadow runs at volume.
+- `core-name-match.ts` `coreTokenCount`: a core in a script without spaces, or one normalising to one token, is always `short-core`; measure in the Story 11.31 sample.
+- `coreNameSimilarity` (a float) sits in `evidenceHash`: a core-name backfill between export and apply makes a pair `stale-evidence`; `coreLift` alone would serve the floor.
+- `core-name-shadow-evaluation.ts`: `NAME_SIMILARITY_FLOOR`, the core expression, the organizer and stub logic and `TIER_RANK` are written a second time; one derivation, one constant.
+- `core-name-shadow-evaluation.test.ts`: `listPairs` cap (`LIMIT 5001`, oldest first) makes the test environment-dependent; add a `statement_timeout` before the first owner run.
+- The shadow error goes to `console.error` with the error class name only, not to the decision line; a SQLSTATE code would tell failures apart; document the line.
+- `dedup_report.py` `validate_signals`: `coreNameSimilarity` has no 0..1 or finiteness check.
+- `env.ts` `BackendEnv.dedupCoreNameClue` is never read in production (dead surface).
+- `7-event-dedup.md` Logs Insights query for `coreLift` and `coreGate` is not verified to run.
+- AC 9 is proven only by CI (infrastructure test did not run in the sandbox, `dev` stage only; `ci.yml` passes the variable on the prod deploy only).

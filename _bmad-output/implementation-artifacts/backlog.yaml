@@ -4221,3 +4221,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, pkg:domain],
      note: "Deferred from: code review of story-11.30 (2026-12-24). 6 findings."}
+
+  FIND-261224-nqz:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 11.30 slice review deferrals: shadow cost bound, evidence float, duplicated constants, reader range check",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     note: "Deferred from: slice review 1 of C10 (Story 11.30) (2026-12-24). 10 findings."}
