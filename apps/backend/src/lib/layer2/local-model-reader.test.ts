@@ -226,8 +226,8 @@ test('a CLI budget stop or error result carries its cost on the error', async ()
 
 test('a command line over the Windows limit is refused before spawning', { skip: process.platform !== 'win32' }, async () => {
   const runs: FakeRun[] = [];
-  const reader = new ClaudeCliReader(options(fakeSpawn(() => undefined, runs)));
-  await assert.rejects(reader.read({ ...request, systemInstruction: 'x'.repeat(33_000) }), (e: LocalModelError) => e.kind === 'too-long');
+  const reader = new ClaudeCliReader(options(fakeSpawn(() => undefined, runs), { model: 'x'.repeat(33_000) }));
+  await assert.rejects(reader.read(request), (e: LocalModelError) => e.kind === 'too-long');
   assert.equal(runs.length, 0);
 });
 
@@ -241,13 +241,26 @@ test('the command-line length counts what Windows really takes: quotes escaped o
   assert.equal(commandLineLength('bin', ['-p', 'a b']), 3 + 1 + 2 + 1 + 5);
 });
 
-test('the REAL production request (frozen prompt, category glossary, schema) fits the Windows limit with room to spare', async () => {
+test('a long system text goes to a file in the temporary folder, not onto the command line', async () => {
+  const long = 'x "quoted" '.repeat(5_000);
+  const seen: { args?: readonly string[]; system?: string } = {};
+  const spawn: SpawnFn = (_c, args) => {
+    seen.args = args;
+    seen.system = fs.readFileSync(args[args.indexOf('--system-prompt-file') + 1] as string, 'utf8');
+    throw new Error('stop here');
+  };
+  await assert.rejects(new ClaudeCliReader(options(spawn)).read({ ...request, systemInstruction: long, responseSchema: undefined }), (e: LocalModelError) => e.kind === 'spawn');
+  assert.equal(seen.system, long);
+  assert.ok(!seen.args?.includes('--system-prompt'));
+});
+
+test('the command line of the REAL production request stays short, whatever the prompt grows to', async () => {
   const built = await buildGeminiExtractionRequest(
     { postId: 'p', accountId: '', content: 'Fictional caption', postUrl: '', publishedAt: '2031-01-01T00:00:00.000Z' },
     { blurFacesBeforeAi: { isOwnerOptedIn: false }, maxCarouselImages: 3, slidesWhenCoverFails: true, coverExpiresAt: null },
   );
-  const args = buildCliArgs('fake-model', 0.5, { systemInstruction: built.request.systemInstruction ?? '', text: 'x', images: [], responseSchema: built.request.responseSchema });
-  const length = commandLineLength('claude', args);
-  assert.ok(length < MAX_COMMAND_LINE_CHARS, `the real command line is ${length} characters, the guard is ${MAX_COMMAND_LINE_CHARS}`);
-  assert.ok(length > 20_000, 'the probe really measured the long system text');
+  const system = buildSystemText({ systemInstruction: built.request.systemInstruction ?? '', text: 'x', images: [], responseSchema: built.request.responseSchema });
+  assert.ok(system.length > 20_000, 'the probe really built the long system text');
+  const length = commandLineLength('claude', buildCliArgs('fake-model', 0.5, 'C:/Users/someone/AppData/Local/Temp/layer2-cli-abc123/system-prompt.txt'));
+  assert.ok(length < MAX_COMMAND_LINE_CHARS / 10, `the real command line is ${length} characters`);
 });

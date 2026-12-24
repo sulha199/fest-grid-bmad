@@ -1,7 +1,9 @@
 /**
  * Story 11.15 -- the adapter seam for the local model of the layer 2 re-read (project rule "Adapter Pattern"): one request in, text and cost
  * out. The one real implementation spawns the owner's installed Claude CLI (`claude -p`) in an EMPTY temporary working directory, so no
- * project or user instruction leaks into the reading; images travel as base64 blocks on stdin, never on disk. Every test uses the fake.
+ * project or user instruction leaks into the reading; images travel as base64 blocks on stdin, never on disk. The system text (prompt and
+ * schema, no caption) is written to a file in that folder and passed with `--system-prompt-file`: since Story 11.27 it no longer fits a
+ * Windows command line. Every test uses the fake.
  * Node-only: no Lambda imports this folder (ratchet test). Never logs a caption, a prompt or the CLI's stderr.
  *
  * UNVERIFIED against the real CLI (Task 1's one made-up-data call was not run, see the story's Dev Agent Record): the stream-json input
@@ -126,15 +128,17 @@ export function commandLineLength(bin: string, args: readonly string[]): number 
   return args.reduce((sum, arg) => sum + 1 + windowsArgLength(arg), windowsArgLength(bin));
 }
 
-/** The CLI arguments of one call: the system text is the long one (the schema is in it). Exported so a test can measure the real request. */
-export function buildCliArgs(model: string, budgetUsd: number, request: LocalModelRequest): string[] {
+export const SYSTEM_PROMPT_FILE = 'system-prompt.txt';
+
+/** The CLI arguments of one call. The system text is not among them: it is in `systemPromptFile`. Exported so a test can measure them. */
+export function buildCliArgs(model: string, budgetUsd: number, systemPromptFile: string): string[] {
   return [
     '-p',
     '--model', model,
     '--input-format', 'stream-json',
     '--output-format', 'stream-json',
     '--verbose',
-    '--system-prompt', buildSystemText(request),
+    '--system-prompt-file', systemPromptFile,
     '--tools', '',
     '--setting-sources', '',
     '--disable-slash-commands',
@@ -192,7 +196,14 @@ export class ClaudeCliReader implements LocalModelReader {
 
   private run(request: LocalModelRequest, cwd: string): Promise<LocalModelResponse> {
     const budgetUsd = request.maxBudgetUsd ?? this.options.maxBudgetUsd;
-    const args = buildCliArgs(this.options.model, budgetUsd, request);
+    const systemPromptFile = path.join(cwd, SYSTEM_PROMPT_FILE);
+    try {
+      fs.writeFileSync(systemPromptFile, buildSystemText(request), 'utf8');
+    } catch {
+      // Nothing was started, so nothing was spent.
+      return Promise.reject(new LocalModelError('spawn'));
+    }
+    const args = buildCliArgs(this.options.model, budgetUsd, systemPromptFile);
     if (process.platform === 'win32' && commandLineLength(this.bin, args) > MAX_COMMAND_LINE_CHARS) return Promise.reject(new LocalModelError('too-long'));
     const content: unknown[] = [{ type: 'text', text: request.text }];
     for (const image of request.images) {

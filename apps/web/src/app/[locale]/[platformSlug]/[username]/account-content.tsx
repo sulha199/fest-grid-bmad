@@ -4,7 +4,7 @@ import { useMemo, useEffect } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { useInfiniteQuery, InfiniteData, useQueryClient } from "@tanstack/react-query";
 import { EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AccountAvatar, formatLocalizedNearbyBadgeDistance } from "@festgrid/ui";
-import { EventCategory, EventType } from "@festgrid/shared-types";
+import { EventCategory, EventType, withoutHeldInputValues } from "@festgrid/shared-types";
 import { GetEventsDocument, GetEventsQuery, useToggleFavoriteMutation } from "@/generated/graphql";
 import { graphqlClient } from "@/lib/graphql-client";
 import { useQueryState, parseAsString, parseAsArrayOf } from "nuqs";
@@ -118,7 +118,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
 
   const typesOptions = useMemo(
     () =>
-      Object.values(EventType).map((value) => ({
+      withoutHeldInputValues(Object.values(EventType)).map((value) => ({
         value,
         label: typeLabels[value] || value,
       })),
@@ -127,7 +127,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
 
   const categoriesOptions = useMemo(
     () =>
-      Object.values(EventCategory).map((value) => ({
+      withoutHeldInputValues(Object.values(EventCategory)).map((value) => ({
         value,
         label: categoryLabels[value] || value,
       })),

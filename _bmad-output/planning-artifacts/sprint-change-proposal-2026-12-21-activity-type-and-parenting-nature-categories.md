@@ -211,6 +211,8 @@ prompts, see 4.2)
 
 > `ACTIVITY: participants take part in the activity itself and no winners are ranked (a fun run, fun bike or fun walk, a mass workout or senam, hiking, camping, a clean-up). COMPETITION: a race or contest with ranked results, prizes for winners, or race categories. An event that has both (a fun run beside a ranked race) may carry both types.`
 
+*Superseded 2026-12-23 (owner, Story 11.27): the gate showed this wording collapsed a multi-event post; the shipped sentence is the one in `EVENT_TYPE_BOUNDARIES` in `event-category-definitions.ts`. Do not copy the text above.*
+
 The file header comment changes from "the 23-value taxonomy" to the 25-value taxonomy and names Story 11.27's two additions and the
 type boundaries export.
 

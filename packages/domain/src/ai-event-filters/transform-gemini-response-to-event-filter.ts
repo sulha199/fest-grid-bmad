@@ -1,4 +1,4 @@
-import { EventType, EventCategory } from '@festgrid/shared-types';
+import { EventType, EventCategory, withoutHeldInputValues } from '@festgrid/shared-types';
 import {
   DateAnchor,
   DateOffsetUnit,
@@ -45,7 +45,7 @@ export function transformGeminiResponseToEventFilter(
   // 2. types
   if (Array.isArray(source.types)) {
     const validTypes = source.types.filter((t: unknown): t is EventType =>
-      Object.values(EventType).includes(t as EventType)
+      withoutHeldInputValues(Object.values(EventType)).includes(t as EventType)
     );
     if (validTypes.length < source.types.length) {
       dropped('Some event types in your prompt are not supported and were ignored.');
@@ -58,7 +58,7 @@ export function transformGeminiResponseToEventFilter(
   // 3. categories
   if (Array.isArray(source.categories)) {
     const validCategories = source.categories.filter((c: unknown): c is EventCategory =>
-      Object.values(EventCategory).includes(c as EventCategory)
+      withoutHeldInputValues(Object.values(EventCategory)).includes(c as EventCategory)
     );
     if (validCategories.length < source.categories.length) {
       dropped('Some event categories in your prompt are not supported and were ignored.');

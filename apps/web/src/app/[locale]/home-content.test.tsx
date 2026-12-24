@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { render, screen, waitFor, cleanup, act, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -785,5 +786,25 @@ describe('HomeContent - Story 9.4a (AI filter expression wiring)', () => {
 
     const secondQuery = mockRequestSpy.mock.calls[mockRequestSpy.mock.calls.length - 1][1].query;
     expect(secondQuery).not.toEqual(firstQuery);
+  });
+});
+
+describe('HomeContent - Story 11.27 (held input values)', () => {
+  it('offers neither Activity, Parenting nor Nature & Adventure as a filter option, but still offers the old ones', async () => {
+    const user = userEvent.setup();
+    renderWithProviders();
+    await waitFor(() => expect(screen.getByText('Event Home 1')).toBeInTheDocument());
+
+    // The filters sit in the collapsed drawer of the discovery header.
+    await user.click(screen.getByTestId('filter-drawer-toggle'));
+    await user.click(screen.getByRole('button', { name: /^Type/ }));
+    expect(await screen.findByText('Competition')).toBeInTheDocument();
+    expect(screen.queryByText('Activity')).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: /^Category/ }));
+    expect(await screen.findByText('Family & Kids')).toBeInTheDocument();
+    expect(screen.queryByText('Parenting')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nature & Adventure')).not.toBeInTheDocument();
   });
 });

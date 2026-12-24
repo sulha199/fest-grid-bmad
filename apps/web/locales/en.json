@@ -800,6 +800,7 @@
     "PROMOTION": "Promotion",
     "FUNDRAISER": "Fundraiser",
     "CIVIC": "Civic",
+    "ACTIVITY": "Activity",
     "OTHER": "Other"
   },
   "EventCategory": {
@@ -825,6 +826,8 @@
     "FINANCE_AND_INVESTMENT": "Finance & Investment",
     "GADGETS_AND_DEVICES": "Gadgets & Devices",
     "SCIENCE_AND_ENGINEERING": "Science & Engineering",
+    "PARENTING": "Parenting",
+    "NATURE_AND_ADVENTURE": "Nature & Adventure",
     "OTHER": "Other"
   },
   "EventCard": {

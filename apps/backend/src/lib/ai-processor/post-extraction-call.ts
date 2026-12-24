@@ -1,6 +1,7 @@
 import type { GeminiEventPayload } from '@festgrid/domain';
 import {
   TIER_CALL_GENERAL_EVENT,
+  applyParticipationModeToTypes,
   decideEventTiers,
   normalizeCountryCode,
   normalizeLocationKeywords,
@@ -232,7 +233,11 @@ function setNaming(event: GeminiEventPayload, raw: unknown): boolean {
   if (naming.coreEventName !== null) event.coreEventName = naming.coreEventName;
   if (naming.activityType !== null) event.activityType = naming.activityType;
   if (naming.registrationAudience !== null) event.registrationAudience = naming.registrationAudience;
-  if (naming.participationMode !== null) event.participationMode = naming.participationMode;
+  if (naming.participationMode !== null) {
+    event.participationMode = naming.participationMode;
+    // Story 11.27: ACTIVITY comes from the mode, not from the main prompt.
+    event.types = applyParticipationModeToTypes(event.types ?? [], naming.participationMode);
+  }
   return Object.values(naming).some((value) => value !== null);
 }
 
