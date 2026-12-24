@@ -12,7 +12,7 @@
   - **D1** (owner, 2026-12-23): the clue lifts a pair at most to `mid`, never to `high`: `final tier = max(todayTier, min(tierWithClue, mid))`.
   - Proposal Section 9, answered "setuju semua rekomendasi A": Q-a the AI review export carries numbers only (`coreNameSimilarity`, `coreLift`), never the core text; Q-d stage 2 (exact core to `high`) is a backlog row only (`IDEA-261223-roc`) and is NOT built; Q-f the AI floor refuses a pair whose `mid` came only from the clue until Story 11.31 lifts it; Q-j the merge route's restage rule is not part of this story.
   - Weights, thresholds, `MID_PROMOTION_MAX_DAY_DIFF`, the stub repeat, both date windows and the race-pack path do NOT change. Today's candidate query, its row-based limit of 20 included, is NOT edited: the core leg exists only when the switch is on.
-  - **Delivery rules** (owner, standing): one code pull request, never merged by an agent, no auto-merge; no production database, no AWS, no writer credential, no paid scrape, no Gemini run; the repository is public (fictional fixtures only, no real post URLs, captions, account or event names in any committed file or PR text; stage named files only); use the repo's check tooling (`run-check.ts`, `run-act-with-checks.ts`), rebuild `packages/domain` and `packages/database` dist before backend tests, compare failures with `mailbox-runner/test-baseline.json`; merge `origin/master` (never rebase) before every push; the story stops at `review`, **never `done`**.
+  - **Delivery rules** (owner, standing): one code pull request, never merged by an agent, no auto-merge; no production database, no AWS, no writer credential, no paid scrape, no Gemini run; the repository is public (fictional fixtures only, no real post URLs, captions, account or event names in any committed file or PR text; stage named files only); use the repo's check tooling (`run-check.ts`, `run-act-with-checks.ts`), rebuild `packages/domain` and `packages/database` dist before backend tests, compare failures with `mailbox-runner/test-baseline.json`; merge `origin/master` (never rebase) before every push; the dev story leaves the story at `review`; it is set `done` after a code review with no open `[Review][Patch]` or `[Review][Decision]` item (owner, chat in the root session, 2026-12-24: "set done saat nanti selesai"; this replaces the earlier "never `done`").
   - **Parallel story 11.33 (slice C11)** edits `minScheduleDayDifference`, `buildDateAndLinkAdmission` and the ±2-day admission path. On a conflict in those files keep BOTH sides; an overlap of logic goes to the root session. In the barrel `packages/domain/src/events/index.ts` keep both sides' exports.
   - **The Pre-Coding Approval Gate is not delegated.** Only the owner answers it; a message from the root, a decider or a peer is not an approval.
 
@@ -75,7 +75,7 @@ Criteria 1 to 11 are the criteria of `epics.md` "Story 11.30", numbered as in th
   - [ ] 7.2 `event-dedup-flow.html` (the candidate step, the tier step, the status section); `project-rules/backend-database.md` dedup note; spine AD-30 marks `[PLANNED: Story 11.30]` to `[BUILT, switch off]` (only these marks).
 - [ ] **Task 8: checks and hand-off** (all)
   - [ ] 8.1 Run the checks through `run-check.ts` / `run-act-with-checks.ts` for `packages/domain`, `apps/backend`, `apps/infrastructure`, plus `python3 -m unittest` for the skill's test file; rebuild `packages/domain` and `packages/database` dist first; compare failures with `mailbox-runner/test-baseline.json`.
-  - [ ] 8.2 Merge `origin/master` into the branch before the push; open the pull request; leave it for the owner to merge; set the story to `review`, never `done`.
+  - [ ] 8.2 Merge `origin/master` into the branch before the push; open the pull request; leave it for the owner to merge; set the story to `review`; `done` only after a code review with no open item (owner, 2026-12-24).
 
 ## Dev Notes
 
@@ -291,7 +291,7 @@ State: **pending approval** (the owner only; not delegated to the root, a decide
 - [ ] `packages/domain` at 100% coverage and the coverage badge current
 - [ ] The row-count ratchet passes (no test leaves rows)
 - [ ] The documents of AC 11 are updated in the same pull request
-- [ ] Status set to `review` by the dev story; never `done`
+- [ ] Status set to `review` by the dev story; `done` after a code review with no open item (owner, 2026-12-24)
 
 ## Completion Status
 
