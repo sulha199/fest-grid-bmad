@@ -22,8 +22,12 @@ export function RegistrationSheet({ open, onOpenChange, onCloseAutoFocus, loadin
       headerTone="brand"
     >
       {loading ? (
-        <div role="status" aria-busy="true" aria-label={labels.registrationSheetLoadingLabel}>
-          <ul className="flex flex-col gap-3.5">
+        <div role="status" aria-busy="true" aria-label={labels.registrationSheetLoadingLabel} className="flex flex-col gap-3">
+          {/* The visible caption of frame `sheet-phone-states`; the container's `aria-label` is the one spoken name. */}
+          <p aria-hidden="true" className="font-mono text-xs font-bold uppercase leading-normal tracking-wider text-muted-foreground">
+            {labels.registrationSheetLoadingLabel}
+          </p>
+          <ul className="flex flex-col gap-3">
             {SKELETON_ROWS.map((n) => (
               <RegistrationOptionRowSkeleton key={n} />
             ))}

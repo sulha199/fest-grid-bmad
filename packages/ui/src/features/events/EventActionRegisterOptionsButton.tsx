@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { ChevronUp } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { BUTTON_PRESS_CLASS } from '../../core/ui/button';
 
@@ -34,15 +34,17 @@ export function EventActionRegisterOptionsButton({ variant, label, expanded, onO
       onClick={(event) => onOpen(event.currentTarget)}
       className={cn(
         CTA_MOTION_CLASS,
-        'inline-flex min-h-11 w-full min-w-0 items-center justify-center gap-2 px-4 py-2 text-sm leading-4',
+        'inline-flex min-h-11 w-full min-w-0 items-center justify-center gap-2 px-4 py-2 text-sm',
         variant === 'bar' && 'px-5 text-xs shadow sm:text-sm',
         'rounded-md bg-brand text-brand-foreground hover:bg-highlight hover:text-highlight-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-[transform,box-shadow,background-color,color] motion-reduce:transition-none',
         BUTTON_PRESS_CLASS,
         variant === 'bar' && 'shadow',
+        // Last: `text-xs` above would otherwise drop it (tailwind-merge). The frames inherit the 1.5 line height.
+        'leading-normal sm:leading-normal',
       )}
     >
       <span className="min-w-0 text-center">{label}</span>
-      <ChevronUp aria-hidden="true" className="h-4 w-4 shrink-0" />
+      <ArrowRight aria-hidden="true" className={cn('shrink-0', variant === 'bar' ? 'h-3.5 w-3.5' : 'h-4 w-4')} />
     </button>
   );
 }

@@ -16,8 +16,8 @@ import type { ResponsiveSheetProps } from './responsive-sheet.types';
 const CONTENT_CLASS = [
   'ph-no-capture fixed inset-x-0 bottom-0 mx-auto flex w-full max-w-lg min-w-0 flex-col overflow-hidden',
   'max-h-[85dvh] rounded-t-xl border-x-2 border-t-2 border-ink bg-card text-card-foreground',
-  'lg:inset-x-auto lg:bottom-auto lg:start-1/2 lg:top-1/2 lg:mx-0 lg:w-[480px] lg:max-w-[480px] lg:max-h-[calc(100dvh-4rem)]',
-  'lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-xl lg:border-2 lg:shadow-lg rtl:lg:translate-x-1/2',
+  'lg:inset-x-auto lg:bottom-auto lg:start-1/2 lg:top-1/2 lg:mx-0 lg:w-[480px] lg:max-w-[480px]',
+  'lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-xl lg:border-2 lg:shadow rtl:lg:translate-x-1/2',
 ].join(' ');
 
 // The sheet is rendered inside the host's React tree, so React events bubble to the page's swipe navigation and visibility handlers.
@@ -60,7 +60,7 @@ export function ResponsiveSheet({
         >
           {/* A decorative handle: the sheet is not draggable (Escape, the close button and the overlay close it). */}
           <div aria-hidden="true" data-sheet-handle="" className={cn('flex shrink-0 justify-center pb-1 pt-2.5 lg:hidden', brand ? 'bg-brand' : 'bg-card')}>
-            <div className="h-1.5 w-10 rounded-full bg-ink/35" />
+            <div className="h-1.5 w-10 rounded-full bg-brand-foreground/35" />
           </div>
           <div
             data-sheet-header=""
