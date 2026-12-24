@@ -2,7 +2,6 @@ import test from 'node:test';
 import * as assert from 'node:assert';
 import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
-import { PgDialect } from 'drizzle-orm/pg-core';
 import { db } from '../../db/client.js';
 import {
   socialMediaAccountProfiles,
@@ -16,7 +15,7 @@ import {
 } from '@festgrid/database';
 import { activeOnly } from '@festgrid/graphql-select';
 import type { EventInsertValues, ScheduleInsertValues } from '@festgrid/domain/events';
-import { DATE_WINDOW_DAYS, decideMatchTier, hasSharedEventLink, minScheduleDayDifference } from '@festgrid/domain/events';
+import { areNamesAutoLinkable, DATE_WINDOW_DAYS, decideMatchTier, hasSharedEventLink, minScheduleDayDifference, normalizeEventLinkUrl } from '@festgrid/domain/events';
 import { insertEventWithPrimaryPost } from './set-event-primary-post.js';
 import { buildCoreNameRowsQuery, findMatchingEventWithClue, resolveOrganizerMatch, type MatchResult } from './match-event-to-existing.js';
 
@@ -32,6 +31,11 @@ test('findMatchingEventWithClue: the core-name clue (Story 11.30)', async (t) =>
   const [account] = await db
     .insert(socialMediaAccountProfiles)
     .values({ accountId: 'acc-cn-main-' + suffix, platform: 'instagram', displayName: 'CN Organizer', username: 'cn_organizer_' + suffix, accountType: 'ORGANIZER_VENUE_EVENT', accountTypeStatus: 'CONFIRMED' })
+    .returning();
+
+  const [otherAccount] = await db
+    .insert(socialMediaAccountProfiles)
+    .values({ accountId: 'acc-cn-other-' + suffix, platform: 'instagram', displayName: 'CN Other', username: 'cn_other_' + suffix, accountType: 'ORGANIZER_VENUE_EVENT', accountTypeStatus: 'CONFIRMED' })
     .returning();
 
   const postIds: string[] = [];
@@ -51,7 +55,7 @@ test('findMatchingEventWithClue: the core-name clue (Story 11.30)', async (t) =>
       await db.delete(postAccountAssociations).where(inArray(postAccountAssociations.postId, postIds));
       await db.delete(posts).where(inArray(posts.id, postIds));
     }
-    await db.delete(socialMediaAccountProfiles).where(eq(socialMediaAccountProfiles.id, account.id));
+    await db.delete(socialMediaAccountProfiles).where(inArray(socialMediaAccountProfiles.id, [account.id, otherAccount.id]));
   });
 
   async function makeStoredEvent(opts: {
@@ -63,20 +67,23 @@ test('findMatchingEventWithClue: the core-name clue (Story 11.30)', async (t) =>
     location?: string | null;
     links?: { url: string }[] | null;
     scheduleDates?: string[];
+    detailLevel?: 'stub' | 'full';
+    ownerAccountId?: string;
   }) {
     const [post] = await db
       .insert(posts)
-      .values({ accountId: account.id, platform: 'instagram', postUrl: `https://instagram.example/p/cn-${opts.tag}-${suffix}`, publishedAt: new Date('2032-01-01T00:00:00Z') })
+      .values({ accountId: opts.ownerAccountId ?? account.id, platform: 'instagram', postUrl: `https://instagram.example/p/cn-${opts.tag}-${suffix}`, publishedAt: new Date('2032-01-01T00:00:00Z') })
       .returning();
     postIds.push(post.id);
-    await db.insert(postAccountAssociations).values({ postId: post.id, accountId: account.id, role: 'PUBLISHER' });
+    await db.insert(postAccountAssociations).values({ postId: post.id, accountId: opts.ownerAccountId ?? account.id, role: 'PUBLISHER' });
     const inserted = await insertEventWithPrimaryPost(db, {
       eventName: opts.eventName,
       location: 'Stored Location',
       hasPrivateContact: false,
       postId: post.id,
-      sourceSocialMediaAccountId: account.id,
+      sourceSocialMediaAccountId: opts.ownerAccountId ?? account.id,
       coreEventName: opts.coreEventName ?? null,
+      ...(opts.detailLevel ? { detailLevel: opts.detailLevel } : {}),
       activityType: opts.activityType ?? null,
       links: opts.links ?? null,
     } as never);
@@ -102,11 +109,11 @@ test('findMatchingEventWithClue: the core-name clue (Story 11.30)', async (t) =>
       ...overrides,
     }) as EventInsertValues;
   const schedule = (date: string, overrides: Partial<ScheduleInsertValues> = {}): ScheduleInsertValues => ({ isMainSchedule: true, eventStartDate: date, location: 'Harbor Hall', ...overrides });
-  const source = () => ({ postId: UNRELATED_POST_ID, accountId: account.id, groupingReason: null });
-  const run = (event: EventInsertValues, dates: string[], on: boolean, placeOverride?: string | null) =>
+  const source = (overrides: Record<string, unknown> = {}) => ({ postId: UNRELATED_POST_ID, accountId: account.id as string | undefined, groupingReason: null, ...overrides });
+  const run = (event: EventInsertValues, dates: string[], on: boolean, placeOverride?: string | null, extra: { source?: Record<string, unknown>; organizerHandle?: string } = {}) =>
     // A real transaction, as in ingestion: the shadow's savepoint needs one.
     db.transaction((tx) =>
-      findMatchingEventWithClue(tx as unknown as typeof db, event, dates.map((d) => schedule(d, placeOverride === undefined ? {} : { location: placeOverride })), source(), undefined, { coreNameClueOn: on })
+      findMatchingEventWithClue(tx as unknown as typeof db, event, dates.map((d) => schedule(d, placeOverride === undefined ? {} : { location: placeOverride })), source(extra.source) as never, extra.organizerHandle, { coreNameClueOn: on })
     );
   const rawSimilarity = async (a: string, b: string) => Number(((await db.execute(sql`SELECT similarity(${a}, ${b}) AS s`)) as unknown as Array<{ s: number }>)[0]!.s);
 
@@ -205,7 +212,7 @@ test('findMatchingEventWithClue: the core-name clue (Story 11.30)', async (t) =>
 
   await t.test('a shared-link candidate 30 days away: no lift, code outside-window', async () => {
     const url = `https://tickets.example/${TAG}-deadline`;
-    const stored = await makeStoredEvent({ tag: 'p8', eventName: `Grand Closing Gala Showcase Evening Mixed ${TAG}`, coreEventName: `Orchard Run ${TAG}`, links: [{ url }], startDate: '2032-12-10' });
+    await makeStoredEvent({ tag: 'p8', eventName: `Grand Closing Gala Showcase Evening Mixed ${TAG}`, coreEventName: `Orchard Run ${TAG}`, links: [{ url }], startDate: '2032-12-10' });
     const incoming = newEvent({ eventName: `Opening Speeches Welcome Orchard ${TAG}`, coreEventName: `Orchard Run ${TAG}`, links: [{ url, type: 'registration' }] as never });
     const off = await run(incoming, ['2032-11-10'], false, null);
     assert.strictEqual(off.clue.coreGate, 'outside-window');
@@ -214,22 +221,36 @@ test('findMatchingEventWithClue: the core-name clue (Story 11.30)', async (t) =>
     const on = await run(incoming, ['2032-11-10'], true, null);
     assert.strictEqual(on.match, null);
     assert.strictEqual(on.clue.coreGate, 'outside-window');
-    assert.ok(stored.id);
   });
 
   // --- the ratchet of AC 2 -----------------------------------------------------------------------------
+  // The fixtures below each find a match today (non-null on both sides), through the paths the refactor moved: the plain name leg,
+  // the shared-link admission, the stub repeat, the organizer handle, and a displaced candidate (more than 20 admitted).
+  const ratchetBase = `Ferry Night Market ${TAG}`;
+  await makeStoredEvent({ tag: 'rt-plain', eventName: `Meadow Picnic Social ${TAG}`, coreEventName: null, startDate: '2034-02-10' });
+  const linkUrl = `https://tickets.example/${TAG}-ratchet`;
+  await makeStoredEvent({ tag: 'rt-link', eventName: `Ratchet Link Parade ${TAG}`, coreEventName: null, links: [{ url: linkUrl }], startDate: '2034-03-10' });
+  await makeStoredEvent({ tag: 'rt-stub', eventName: `Pebble Beach Cleanup ${TAG}`, coreEventName: null, detailLevel: 'stub', ownerAccountId: otherAccount.id, startDate: '2034-05-10' });
+  await makeStoredEvent({ tag: 'rt-handle', eventName: `Handle Gathering Evening ${TAG}`, coreEventName: null, startDate: '2034-06-10' });
+  for (let i = 0; i < 21; i++) {
+    await makeStoredEvent({ tag: `rt-many${i}`, eventName: `${ratchetBase} ${'x'.repeat(i)}`, coreEventName: null, startDate: '2034-07-10' });
+  }
+
   await t.test('switch off: the used decision equals a test-local copy of today\'s query and decideMatchTier, field by field', async () => {
-    const cases: Array<{ incoming: EventInsertValues; dates: string[] }> = [
-      { incoming: newEvent({ eventName: `Meadow Picnic Social ${TAG}`, coreEventName: null }), dates: ['2032-09-10'] },
-      { incoming: newEvent({ eventName: `Harbor Lights ${TAG} Day 1` }), dates: ['2032-04-10'] },
-      { incoming: newEvent({ eventName: `Sunrise Open ${TAG} (Morning)`, coreEventName: null }), dates: ['2032-05-10'] },
-      { incoming: newEvent(), dates: ['2032-03-10'] },
-      { incoming: newEvent({ eventName: `Nothing Similar Anywhere ${TAG}`, coreEventName: null }), dates: ['2032-03-10'] },
+    const cases: Array<{ label: string; incoming: EventInsertValues; dates: string[]; extra?: { source?: Record<string, unknown>; organizerHandle?: string }; expectMatch: boolean }> = [
+      { label: 'plain name leg', incoming: newEvent({ eventName: `Meadow Picnic Social ${TAG}`, coreEventName: null }), dates: ['2034-02-10'], expectMatch: true },
+      { label: 'shared link 31 days away', incoming: newEvent({ eventName: `Ratchet Link Parade ${TAG}`, coreEventName: null, links: [{ url: linkUrl, type: 'registration' }] as never }), dates: ['2034-04-10'], expectMatch: true },
+      { label: 'stub repeat from another account', incoming: newEvent({ eventName: `Pebble Beach Cleanup ${TAG}`, coreEventName: null }), dates: ['2034-05-10'], extra: { source: { accountId: otherAccount.id, isStub: true } }, expectMatch: true },
+      { label: 'organizer handle of a curator-sourced item', incoming: newEvent({ eventName: `Handle Gathering Evening ${TAG}`, coreEventName: null }), dates: ['2034-06-10'], extra: { source: { accountId: undefined }, organizerHandle: `@${account.username!.toUpperCase()}` }, expectMatch: true },
+      { label: 'displaced candidate (21 admitted, 20 kept)', incoming: newEvent({ eventName: ratchetBase, coreEventName: null }), dates: ['2034-07-10'], expectMatch: true },
+      { label: 'no candidate', incoming: newEvent({ eventName: `Nothing Similar Anywhere ${TAG}`, coreEventName: null }), dates: ['2034-02-10'], expectMatch: false },
     ];
-    for (const { incoming, dates } of cases) {
-      const reference = await referenceTodayMatch(incoming, dates.map((d) => schedule(d)));
-      const actual = (await run(incoming, dates, false)).match;
-      assert.deepStrictEqual(summarize(actual), summarize(reference));
+    for (const { label, incoming, dates, extra, expectMatch } of cases) {
+      const handleAccountId = extra?.organizerHandle ? account.id : null;
+      const reference = await referenceTodayMatch(incoming, dates.map((d) => schedule(d)), { sourceAccountId: extra?.source && 'accountId' in extra.source ? (extra.source.accountId as string | undefined) : account.id, isStub: Boolean(extra?.source?.isStub), handleAccountId });
+      const actual = (await run(incoming, dates, false, undefined, extra)).match;
+      assert.strictEqual(actual !== null, expectMatch, `${label}: a match is expected: ${expectMatch}`);
+      assert.deepStrictEqual(summarize(actual), summarize(reference), label);
     }
   });
 
@@ -237,15 +258,30 @@ test('findMatchingEventWithClue: the core-name clue (Story 11.30)', async (t) =>
     return match === null ? null : { id: match.candidate.id, score: match.score, tier: match.tier, signals: match.signals };
   }
 
-  async function referenceTodayMatch(incoming: EventInsertValues, newSchedules: ScheduleInsertValues[]): Promise<MatchResult | null> {
-    // A copy of today's candidate query (the date window; no shared link in these fixtures) and today's single `decideMatchTier` call.
+  async function referenceTodayMatch(
+    incoming: EventInsertValues,
+    newSchedules: ScheduleInsertValues[],
+    ctx: { sourceAccountId: string | undefined; isStub: boolean; handleAccountId: string | null }
+  ): Promise<MatchResult | null> {
+    // A copy of today's candidate query (date window or shared-link window, same-source guard, limit 20) and today's single `decideMatchTier` call.
     const usable = newSchedules.map((s) => s.eventStartDate).filter((d): d is string => Boolean(d));
-    const dateConditions = usable.map((d) => sql`${schedules.eventStartDate} BETWEEN (${d}::date - INTERVAL '2 days') AND (${d}::date + INTERVAL '2 days')`);
+    const conditions = usable.map((d) => sql`${schedules.eventStartDate} BETWEEN (${d}::date - INTERVAL '2 days') AND (${d}::date + INTERVAL '2 days')`);
+    const newLinkUrls = Array.from(new Set((incoming.links ?? []).map((link) => link.url).filter((url): url is string => Boolean(url)).map(normalizeEventLinkUrl)));
+    if (newLinkUrls.length > 0) {
+      conditions.push(
+        sql`(${or(...usable.map((d) => sql`${schedules.eventStartDate} BETWEEN (${d}::date - INTERVAL '90 days') AND (${d}::date + INTERVAL '90 days')`))} AND EXISTS (
+          SELECT 1 FROM jsonb_path_query(
+            CASE WHEN jsonb_typeof(${events.links}) = 'array' THEN ${events.links}
+                 WHEN jsonb_typeof(${events.links}) = 'string' AND (${events.links} #>> '{}') LIKE '[%' THEN (${events.links} #>> '{}')::jsonb
+                 ELSE '[]'::jsonb END, '$[*].url') AS link_url(value)
+          WHERE regexp_replace(split_part(lower(btrim(link_url.value #>> '{}')), '?', 1), '/$', '') IN (${sql.join(newLinkUrls.map((url) => sql`${url}`), sql`, `)})))`
+      );
+    }
     const rows = await db
       .select({ eventId: events.id, nameSim: sql<number>`similarity(${events.eventName}, ${incoming.eventName})` })
       .from(events)
       .innerJoin(schedules, eq(schedules.eventId, events.id))
-      .where(and(activeOnly(events), isNull(events.mergedIntoEventId), sql`${events.eventName} % ${incoming.eventName}`, sql`similarity(${events.eventName}, ${incoming.eventName}) > 0.3`, or(...dateConditions), sql`NOT EXISTS (SELECT 1 FROM event_posts ep_self WHERE ep_self.event_id = ${events.id} AND ep_self.post_id = ${UNRELATED_POST_ID})`))
+      .where(and(activeOnly(events), isNull(events.mergedIntoEventId), sql`${events.eventName} % ${incoming.eventName}`, sql`similarity(${events.eventName}, ${incoming.eventName}) > 0.3`, or(...conditions), sql`NOT EXISTS (SELECT 1 FROM event_posts ep_self WHERE ep_self.event_id = ${events.id} AND ep_self.post_id = ${UNRELATED_POST_ID})`))
       .orderBy(desc(sql`similarity(${events.eventName}, ${incoming.eventName})`), asc(events.createdAt), asc(events.id))
       .limit(20);
     const rank = { low: 0, mid: 1, high: 2 } as const;
@@ -255,7 +291,7 @@ test('findMatchingEventWithClue: the core-name clue (Story 11.30)', async (t) =>
     for (const [eventId, nameSimilarity] of seen) {
       const [candidate] = await db.select().from(events).where(eq(events.id, eventId));
       const candidateSchedules = await db.select().from(schedules).where(eq(schedules.eventId, eventId)).orderBy(asc(schedules.eventStartDate));
-      const organizerMatch = await resolveOrganizerMatch(db, eventId, account.id, null);
+      const organizerMatch = await resolveOrganizerMatch(db, eventId, ctx.sourceAccountId, ctx.handleAccountId);
       const d = decideMatchTier({
         organizerMatch,
         sharedLink: hasSharedEventLink(incoming.links, candidate!.links),
@@ -266,7 +302,7 @@ test('findMatchingEventWithClue: the core-name clue (Story 11.30)', async (t) =>
         newVenues: newSchedules,
         candidateVenues: candidateSchedules,
         windowDays: DATE_WINDOW_DAYS,
-        newIsStub: false,
+        newIsStub: ctx.isStub,
         candidateIsStub: candidate!.detailLevel === 'stub',
       });
       if (!best || rank[d.tier] > rank[best.tier] || (d.tier === best.tier && d.score > best.score)) {
@@ -316,7 +352,10 @@ test('findMatchingEventWithClue: the core-name clue (Story 11.30)', async (t) =>
       const result = await findMatchingEventWithClue(failing, incoming, [schedule('2032-09-10')], source(), undefined, { coreNameClueOn: false });
       assert.ok(broke, 'the failure was injected');
       assert.strictEqual(result.clue.coreGate, 'shadow-error');
-      assert.strictEqual(result.clue.shadowTier, 'none');
+      // The match used is today's: the line keeps its tier and carries no clue numbers, so a failed shadow is not read as "the clue would lose a match".
+      assert.strictEqual(result.clue.shadowTier, expected.tier);
+      assert.strictEqual(result.clue.coreNameSimilarity, null);
+      assert.strictEqual(result.clue.coreLift, false);
       assert.strictEqual(result.match?.candidate.id, expected.candidate.id);
       assert.strictEqual(result.match?.tier, expected.tier);
       assert.strictEqual(result.match?.score, expected.score);
@@ -328,16 +367,25 @@ test('findMatchingEventWithClue: the core-name clue (Story 11.30)', async (t) =>
 
   // --- the query shape and the per-event limit (AC 4) ---------------------------------------------------
   await t.test('the with-clue query keeps bare indexed columns left of % on both legs, and the core-only query has no raw leg', async () => {
-    const both = buildCoreNameRowsQuery(db, newEvent(), ['2032-03-10'], source(), true)!.toSQL().sql;
-    assert.match(both, /"events"\."event_name" % \$/);
-    assert.match(both, /"core_event_name" % \$/);
-    assert.ok(!/(coalesce|lower|unaccent|btrim)\([^)]*\) % /i.test(both), 'no function wraps a column on the left of %');
+    const operators = (text: string) => [...text.matchAll(/(.{12}) % \$\d+/g)].map((m) => m[1]!);
+    const both = buildCoreNameRowsQuery(db, newEvent(), ['2032-03-10'], source() as never, true)!.toSQL().sql;
+    const coreOnly = buildCoreNameRowsQuery(db, newEvent(), ['2032-03-10'], source() as never, false)!.toSQL().sql;
+    for (const text of [both, coreOnly]) {
+      const lefts = operators(text);
+      assert.ok(lefts.length > 0);
+      for (const left of lefts) assert.ok(left.endsWith('"'), `the operand left of % is a bare quoted column, got "${left}"`);
+      assert.ok(!/\)\s% \$\d+/.test(text), 'no `)` directly left of %: no function or expression wraps the column');
+    }
+    // The raw leg is `event_name % $`; the null-core fallback inside the core condition is the other `event_name %`. Both legs: two; core leg only: one.
+    const rawLeg = /"events"\."event_name" % \$\d+/g;
+    const coreLeg = /"events"\."core_event_name" % \$\d+/g;
+    assert.strictEqual((both.match(rawLeg) ?? []).length, 2, 'raw leg plus the null-core fallback');
+    assert.strictEqual((coreOnly.match(rawLeg) ?? []).length, 1, 'only the null-core fallback');
+    assert.strictEqual((both.match(coreLeg) ?? []).length, 1);
+    assert.strictEqual((coreOnly.match(coreLeg) ?? []).length, 1);
     assert.match(both, /group by/i);
     assert.match(both, /limit \$/i);
-    const coreOnly = buildCoreNameRowsQuery(db, newEvent(), ['2032-03-10'], source(), false)!.toSQL().sql;
-    assert.match(coreOnly, /"core_event_name" % \$/);
-    assert.strictEqual(buildCoreNameRowsQuery(db, newEvent({ eventName: '', coreEventName: '' }), ['2032-03-10'], source(), true), null);
-    assert.ok(new PgDialect().sqlToQuery(sql`select 1`).sql.length > 0);
+    assert.strictEqual(buildCoreNameRowsQuery(db, newEvent({ eventName: '', coreEventName: '' }), ['2032-03-10'], source() as never, true), null);
   });
 
   await t.test('the limit of 20 counts events, not event-by-schedule rows', async () => {
@@ -345,7 +393,7 @@ test('findMatchingEventWithClue: the core-name clue (Story 11.30)', async (t) =>
     const many = await makeStoredEvent({ tag: 'lim0', eventName: `${crowd} Alpha`, coreEventName: `${crowd} Alpha`, startDate: '2033-01-10', scheduleDates: Array.from({ length: 25 }, () => '2033-01-10') });
     const others: string[] = [];
     for (let i = 1; i <= 3; i++) others.push((await makeStoredEvent({ tag: `lim${i}`, eventName: `${crowd} Beta${'x'.repeat(i)}`, coreEventName: `${crowd} Beta${'x'.repeat(i)}`, startDate: '2033-01-10' })).id);
-    const found = await buildCoreNameRowsQuery(db, newEvent({ eventName: crowd, coreEventName: crowd }), ['2033-01-10'], source(), true)!;
+    const found = await buildCoreNameRowsQuery(db, newEvent({ eventName: crowd, coreEventName: crowd }), ['2033-01-10'], source() as never, true)!;
     const ids = found.map((row) => row.eventId);
     assert.strictEqual(new Set(ids).size, ids.length, 'one row per event');
     assert.ok(ids.includes(many.id));
@@ -353,17 +401,52 @@ test('findMatchingEventWithClue: the core-name clue (Story 11.30)', async (t) =>
   });
 
   // --- D1 and the indirect case at the database level --------------------------------------------------
-  await t.test('indirect case: the clue lifts a pair today leaves out to mid, and the same pair is still mid when the raw names would pass areNamesAutoLinkable', async () => {
+  await t.test('indirect case (AC 5): raw leg admits the pair, the raw names pass areNamesAutoLinkable, today is low, the clue gives mid', async () => {
     const core = `Quarry Lanterns ${TAG}`;
-    const stored = await makeStoredEvent({ tag: 'ind', eventName: `Quarry Lanterns Grand Midwinter Procession And Gathering Of Friends Neighbours Families Cooks Singers Drummers Dancers Poets Painters Weavers Bakers Gardeners Carvers`, coreEventName: core, startDate: '2033-02-10', location: null });
+    const storedName = `${core} (Opening Weekend Special Programme Tickets Now)`;
+    // Same account, two days apart (date proximity 0): today scores 0.4 + raw / 2 * 0.25, which is below 0.45 for a raw similarity under 0.4.
+    const stored = await makeStoredEvent({ tag: 'ind', eventName: storedName, coreEventName: core, startDate: '2033-02-10', location: null });
     const incoming = newEvent({ eventName: core, coreEventName: core });
-    const incomingSchedules = [schedule('2033-02-10', { location: null })];
-    const off = await findMatchingEventWithClue(db, incoming, incomingSchedules, source(), undefined, { coreNameClueOn: false });
-    const on = await findMatchingEventWithClue(db, incoming, incomingSchedules, source(), undefined, { coreNameClueOn: true });
-    assert.notStrictEqual(off.match?.candidate.id === stored.id ? off.match.tier : null, 'mid', 'today does not reach mid for this pair');
+    const raw = await rawSimilarity(storedName, core);
+    assert.ok(raw > 0.3 && raw < 0.4, `fixture: the raw leg admits the pair (above 0.3) and today stays low (under 0.4), got ${raw}`);
+    assert.strictEqual(areNamesAutoLinkable(core, storedName, raw), true, 'fixture: the raw names are equal once the bracket text is dropped');
+    const off = await run(incoming, ['2033-02-12'], false, null);
+    const on = await run(incoming, ['2033-02-12'], true, null);
+    assert.strictEqual(off.match?.candidate.id, stored.id, 'today finds the pair through the raw leg');
+    assert.strictEqual(off.match?.tier, 'low');
+    assert.strictEqual(off.clue.shadowTier, 'mid');
+    assert.strictEqual(off.clue.coreLift, true);
     assert.strictEqual(on.match?.candidate.id, stored.id);
     assert.strictEqual(on.match?.tier, 'mid', 'the clue lifts at most to mid (D1)');
   });
-});
 
-void UNRELATED_POST_ID;
+  await t.test('more than 20 admitted candidates: core-only admissions never push out today\'s candidate (AC 1, 4)', async () => {
+    const date = '2034-01-10';
+    const decoyCore = `Dune Lanterns ${TAG}`;
+    const incoming = newEvent({ eventName: `Dune Lanterns Procession ${TAG}`, coreEventName: decoyCore });
+    const decoyIds: string[] = [];
+    // 21 core-only admissions (same core, REGISTRATION against the incoming main event: the race-pack shape, the gate `activity-mismatch`), older than the target.
+    for (let i = 0; i < 21; i++) {
+      const name = `Grand Closing Gala Showcase Evening Mixed${String.fromCharCode(97 + i)} ${TAG}`;
+      decoyIds.push((await makeStoredEvent({ tag: `crowd${i}`, eventName: name, coreEventName: decoyCore, activityType: 'REGISTRATION', startDate: date })).id);
+    }
+    const target = await makeStoredEvent({ tag: 'crowd-target', eventName: incoming.eventName, coreEventName: null, startDate: date });
+    assert.ok((await rawSimilarity(`Grand Closing Gala Showcase Evening Mixedu ${TAG}`, incoming.eventName)) <= 0.3, 'fixture: the decoys are core-only');
+
+    const rows = await buildCoreNameRowsQuery(db, incoming, [date], source() as never, true)!;
+    assert.strictEqual(rows.length, 20, 'the limit is full');
+    assert.ok(rows.some((row) => row.eventId === target.id), 'today\'s candidate keeps its slot');
+
+    const off = await run(incoming, [date], false);
+    const on = await run(incoming, [date], true);
+    assert.strictEqual(off.match?.candidate.id, target.id);
+    assert.strictEqual(on.match?.candidate.id, target.id, 'the used decision is not worse than today\'s');
+    assert.strictEqual(on.match?.tier, off.match?.tier);
+    assert.strictEqual(on.match?.score, off.match?.score);
+    // The shadow sees the same 20 events as the switch-on query: it does not report a lift today's own candidate rules out.
+    assert.strictEqual(off.clue.shadowCandidateEventId, null);
+    assert.strictEqual(off.clue.coreLift, false);
+    assert.strictEqual(off.clue.shadowTier, off.match?.tier);
+    assert.ok(decoyIds.length === 21);
+  });
+});

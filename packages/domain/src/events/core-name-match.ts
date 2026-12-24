@@ -59,7 +59,7 @@ export interface CoreNameClueDecision {
 export interface CoreNameMatchDecision {
   /** Exactly what `decideMatchTier` returns for the input. */
   today: MatchDecision;
-  /** The final tier after the D1 cap, with the score the clue gave (today's when the clue did not apply). */
+  /** The final tier after the D1 cap. The score is the clue's only when the final tier is above today's; otherwise it is today's score. */
   withClue: CoreNameClueDecision;
   /** The first failing gate, `null` when every gate holds (or the clue is not evaluated). */
   coreGate: CoreNameGate | null;
@@ -85,7 +85,7 @@ function firstFailingGate(input: CoreNameMatchInput, today: MatchDecision, newCo
  *
  * Gates, in order, the first failing one returned as `coreGate`: `short-core`, `contradiction`, `activity-mismatch`,
  * `no-anchor` (organizer, shared link or venue), `outside-window`. When all hold, the score is recomputed with the greater
- * of the raw and the core similarity, and `final tier = max(today, min(clueTier, mid))`. Promotion and the stub repeat are
+ * of the raw and the core similarity, and `final tier = max(today, min(clueTier, mid))`; the clue's score is kept only when it lifts. Promotion and the stub repeat are
  * today's (they ran on the raw names and the raw similarity inside `today`). Weights and thresholds are not changed.
  */
 export function decideMatchTierWithCoreName(input: CoreNameMatchInput): CoreNameMatchDecision {
@@ -106,11 +106,13 @@ export function decideMatchTierWithCoreName(input: CoreNameMatchInput): CoreName
     venueMatch: today.venueMatch,
   });
   const capped: MatchTier = clueTier === 'high' ? 'mid' : clueTier;
-  const finalTier = TIER_RANK[capped] > TIER_RANK[today.tier] ? capped : today.tier;
+  const lifted = TIER_RANK[capped] > TIER_RANK[today.tier];
+  const finalTier = lifted ? capped : today.tier;
+  // The clue only lifts (AC 1, 13): a pair whose tier does not change keeps today's score, so the in-tier tie-break and the stored score are today's.
   return {
     today,
-    withClue: { tier: finalTier, score },
+    withClue: { tier: finalTier, score: lifted ? score : today.score },
     coreGate: null,
-    coreLift: TIER_RANK[finalTier] > TIER_RANK[today.tier],
+    coreLift: lifted,
   };
 }

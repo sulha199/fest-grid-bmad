@@ -3,7 +3,7 @@ import { events, posts } from '@festgrid/database';
 import { DATE_WINDOW_DAYS } from '@festgrid/domain/events';
 import type { MatchTier } from '@festgrid/domain/events';
 import { evaluateStoredPair } from './drain-match-backlog.js';
-import { resolveOrganizerMatch } from './match-event-to-existing.js';
+import { CANDIDATE_LIMIT, resolveOrganizerMatch } from './match-event-to-existing.js';
 import type { DbExecutor } from './set-event-primary-post.js';
 
 /**
@@ -46,23 +46,40 @@ function bump(counts: Record<string, number>, key: string): void {
 
 /** The candidate pairs: two active, unmerged events with schedules inside the window, raw names or core inputs trigram-similar, not from one source post. The newer event plays "new". */
 async function listPairs(executor: DbExecutor, cap: number): Promise<Array<{ newId: string; candidateId: string }>> {
+  // Per new event only the candidates the switch-on query would keep: today's raw-admitted ones first in today's order (raw similarity,
+  // oldest, id), then the core-only ones by core similarity, at most `CANDIDATE_LIMIT` (AC 4). The same ordering as `buildCoreNameRowsQuery`.
+  const coreOf = (alias: string) => sql.raw(`COALESCE(NULLIF(btrim(${alias}.core_event_name), ''), ${alias}.event_name)`);
   const rows = (await executor.execute(sql`
-    SELECT DISTINCT n.id AS new_id, c.id AS candidate_id, n.created_at AS new_created_at
-    FROM events n
-    JOIN events c ON (n.created_at, n.id) > (c.created_at, c.id)
-    JOIN schedules ns ON ns.event_id = n.id
-    JOIN schedules cs ON cs.event_id = c.id
-    WHERE n.deleted_at IS NULL AND n.merged_into_event_id IS NULL
-      AND c.deleted_at IS NULL AND c.merged_into_event_id IS NULL
-      AND ns.event_start_date BETWEEN (cs.event_start_date - INTERVAL '${sql.raw(String(DATE_WINDOW_DAYS))} days') AND (cs.event_start_date + INTERVAL '${sql.raw(String(DATE_WINDOW_DAYS))} days')
-      AND (
-        similarity(n.event_name, c.event_name) > ${NAME_SIMILARITY_FLOOR}
-        OR similarity(COALESCE(NULLIF(btrim(n.core_event_name), ''), n.event_name), COALESCE(NULLIF(btrim(c.core_event_name), ''), c.event_name)) > ${NAME_SIMILARITY_FLOOR}
-      )
-      AND NOT EXISTS (
-        SELECT 1 FROM event_posts a JOIN event_posts b ON a.post_id = b.post_id WHERE a.event_id = n.id AND b.event_id = c.id
-      )
-    ORDER BY n.created_at, n.id, c.id
+    WITH pairs AS (
+      SELECT DISTINCT n.id AS new_id, c.id AS candidate_id, n.created_at AS new_created_at, c.created_at AS candidate_created_at,
+        similarity(n.event_name, c.event_name) AS raw_sim,
+        similarity(${coreOf('n')}, ${coreOf('c')}) AS core_sim
+      FROM events n
+      JOIN events c ON (n.created_at, n.id) > (c.created_at, c.id)
+      JOIN schedules ns ON ns.event_id = n.id
+      JOIN schedules cs ON cs.event_id = c.id
+      WHERE n.deleted_at IS NULL AND n.merged_into_event_id IS NULL
+        AND c.deleted_at IS NULL AND c.merged_into_event_id IS NULL
+        AND ns.event_start_date BETWEEN (cs.event_start_date - INTERVAL '${sql.raw(String(DATE_WINDOW_DAYS))} days') AND (cs.event_start_date + INTERVAL '${sql.raw(String(DATE_WINDOW_DAYS))} days')
+        AND (
+          similarity(n.event_name, c.event_name) > ${NAME_SIMILARITY_FLOOR}
+          OR similarity(${coreOf('n')}, ${coreOf('c')}) > ${NAME_SIMILARITY_FLOOR}
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM event_posts a JOIN event_posts b ON a.post_id = b.post_id WHERE a.event_id = n.id AND b.event_id = c.id
+        )
+    ), ranked AS (
+      SELECT *, row_number() OVER (
+        PARTITION BY new_id
+        ORDER BY (raw_sim > ${NAME_SIMILARITY_FLOOR}) DESC,
+          CASE WHEN raw_sim > ${NAME_SIMILARITY_FLOOR} THEN raw_sim ELSE core_sim END DESC,
+          candidate_created_at, candidate_id
+      ) AS rn
+      FROM pairs
+    )
+    SELECT new_id, candidate_id FROM ranked
+    WHERE rn <= ${CANDIDATE_LIMIT}
+    ORDER BY new_created_at, new_id, candidate_id
     LIMIT ${cap + 1}
   `)) as unknown as Array<{ new_id: string; candidate_id: string }>;
   return rows.map((row) => ({ newId: row.new_id, candidateId: row.candidate_id }));

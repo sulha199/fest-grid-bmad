@@ -30,7 +30,8 @@ type ScheduleRow = typeof schedules.$inferSelect;
 // AC1 -- cap the candidate set so a busy trigram/date window never turns one ingestion job into
 // an unbounded scan; ordered by name similarity descending (the SQL query's own ORDER BY) so a
 // truncation drops only the weakest name matches.
-const CANDIDATE_LIMIT = 20;
+/** The most candidates one search evaluates (also the limit the evaluation mode of Story 11.30 models per new event). */
+export const CANDIDATE_LIMIT = 20;
 // AC1 -- do not rely on the mutable `pg_trgm.similarity_threshold` GUC; filter explicitly.
 const NAME_SIMILARITY_FLOOR = 0.3;
 // AC1 / BUG-063 -- the date windows live in the domain (`DATE_WINDOW_DAYS`: candidates within +/-2 days
@@ -106,7 +107,7 @@ export interface CoreNameClueData {
   coreNameSimilarity: number | null;
   /** True when the with-clue candidate was admitted by the core leg alone (its raw similarity is not above the floor). */
   coreAdmitted: boolean;
-  /** True when the with-clue decision is above today's (a higher tier, or a different candidate that is not `low`). */
+  /** True when the with-clue decision is above today's: its tier is higher than the tier today's decision used, or today found no candidate and the with-clue tier is not `low`. */
   coreLift: boolean;
   /** The first failing gate of the pair that decided, `shadow-error` when the shadow failed, `null` otherwise. */
   coreGate: CoreNameGate | 'shadow-error' | null;
@@ -420,17 +421,25 @@ function pickBest(candidates: EvaluatedCandidate[], kind: DecisionKind): Evaluat
   return best;
 }
 
+/** A core-only candidate whose with-clue tier was `high` and is reported as `mid` (D1): today's promotion and stub signals do not describe it. */
+function cappedByCoreLimit(candidate: EvaluatedCandidate, kind: DecisionKind): boolean {
+  return kind === 'withClue' && admittedByCoreLegOnly(candidate) && TIER_RANK[candidate.decision.withClue.tier] > TIER_RANK.mid;
+}
+
 function toMatchResult(candidate: EvaluatedCandidate, kind: DecisionKind, options: { windowDays: number; markRacePackLink: boolean }): MatchResult {
   const today = candidate.decision.today;
+  const capped = cappedByCoreLimit(candidate, kind);
+  const tier = tierOf(candidate, kind);
   return {
     candidate: candidate.event,
     score: scoreOf(candidate, kind),
-    tier: tierOf(candidate, kind),
+    tier,
     signals: {
-      scoredTier: today.scoredTier,
-      promotedByRule: today.promotedByRule,
-      promotionRule: today.promotionRule,
-      stubRepeat: today.stubRepeat,
+      // A capped core-only candidate reports the tier it was capped to and no promotion or stub repeat (the line must not show `tier: mid` with `promotionRule: stub-repeat`).
+      scoredTier: capped ? tier : today.scoredTier,
+      promotedByRule: capped ? false : today.promotedByRule,
+      promotionRule: capped ? null : today.promotionRule,
+      stubRepeat: capped ? false : today.stubRepeat,
       nameSimilarity: candidate.rawSim,
       minDayDiff: candidate.input.minDayDiff,
       organizerMatch: candidate.input.organizerMatch,
@@ -504,7 +513,7 @@ async function evaluateCandidates(
 /**
  * Story 11.30 (AC 4): the candidate query with the core leg. Raw leg and core leg are both `%` on bare indexed columns (the
  * similarity filter may wrap them, the `%` may not); date and link admission, exclusions and the same-source-post guard as today's;
- * grouped per event so the limit counts events, not event-by-schedule rows. `includeRawLeg` false is the shadow query (core leg only).
+ * grouped per event so the limit counts events, not event-by-schedule rows. The raw-leg admissions come first in today's order, so the limit never displaces one of today's candidates. `includeRawLeg` false is the core leg only.
  */
 export async function selectCoreNameRows(
   tx: DbExecutor,
@@ -552,7 +561,14 @@ export function buildCoreNameRowsQuery(
       )
     )
     .groupBy(events.id, events.createdAt)
-    .orderBy(desc(sql`greatest(max(${rawSimilarity}), max(${coreSimilarity}))`), asc(events.createdAt), asc(events.id))
+    // Today's candidates first, in today's order (raw similarity, oldest, id), then the core-only admissions: the 20 slots can never
+    // push out a candidate today's query would have kept, so the used decision stays `max(today, clue)` (AC 1, 4).
+    .orderBy(
+      desc(sql`(max(${rawSimilarity}) > ${NAME_SIMILARITY_FLOOR})`),
+      desc(sql`CASE WHEN max(${rawSimilarity}) > ${NAME_SIMILARITY_FLOOR} THEN max(${rawSimilarity}) ELSE max(${coreSimilarity}) END`),
+      asc(events.createdAt),
+      asc(events.id)
+    )
     .limit(CANDIDATE_LIMIT);
 }
 
@@ -616,21 +632,23 @@ async function runCoreNameShadow(
   const { newEvent, sourcePost } = context;
   try {
     return await (context.tx as unknown as { transaction: <T>(fn: (inner: DbExecutor) => Promise<T>) => Promise<T> }).transaction(async (inner) => {
-      const coreRows = await selectCoreNameRows(inner, newEvent, usableNewDates, sourcePost, false);
+      // The same query the switch-on path runs (both legs, the same limit), so the shadow sees the candidates the used decision would.
+      const coreRows = await selectCoreNameRows(inner, newEvent, usableNewDates, sourcePost, true);
       const coreById = new Map(coreRows.map((row) => [row.eventId, row]));
       const union: EvaluatedCandidate[] = todayEvaluated.map((candidate) => {
         const row = coreById.get(candidate.event.id);
         return row && row.coreSim !== null ? redecide(candidate, row.coreSim) : candidate;
       });
       const known = new Set(todayEvaluated.map((candidate) => candidate.event.id));
-      const coreOnly = coreRows.filter((row) => !known.has(row.eventId));
-      union.push(...(await evaluateCandidates({ ...context, tx: inner }, coreOnly)));
+      const added = coreRows.filter((row) => !known.has(row.eventId));
+      union.push(...(await evaluateCandidates({ ...context, tx: inner }, added)));
       return describeClue(union, usedMatch, 'off');
     });
   } catch (error) {
     // The error class name only: a message can carry text (AD-60 Rule 5), the name tells a systematic failure from a one-off.
     console.error('core_name_shadow_error', error instanceof Error ? error.name : 'unknown');
-    return { ...neutralClue(null, false), coreGate: 'shadow-error' };
+    // The match used is today's, so the line keeps its tier and says only that the shadow failed.
+    return { ...neutralClue(usedMatch, false), coreGate: 'shadow-error' };
   }
 }
 

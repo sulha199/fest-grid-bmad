@@ -49,7 +49,7 @@ export interface DedupDecisionLog {
   coreNameSimilarity: number | null;
   /** The with-clue candidate was admitted by the core leg alone. */
   coreAdmitted: boolean;
-  /** The with-clue decision is above today's. */
+  /** The with-clue tier is above the tier today's decision used (or today found no candidate and the with-clue tier is not `low`). */
   coreLift: boolean;
   /** The first failing gate (`short-core`, `contradiction`, `activity-mismatch`, `no-anchor`, `outside-window`), `shadow-error`, or `null`. */
   coreGate: CoreNameClueData['coreGate'];
