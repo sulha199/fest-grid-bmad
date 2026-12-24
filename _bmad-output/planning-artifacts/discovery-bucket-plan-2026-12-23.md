@@ -22,6 +22,7 @@ A plan, not a PRD, architecture decision or story. It changes no code. New requi
 - Personalization uses only what the user does or chooses. No inferred age, gender, religion, health or politics.
 - Onboarding interest chips move to version 1.1 (2026-12-23). Until then a new user with no favorites or calendar additions gets area and date order.
 - **D2 (2026-12-23):** no category or type is treated as sensitive; all count as interest, and there is no opt-in. Reason given by the owner: even `RELIGION_AND_SPIRITUALITY` does not tell a person's religion, and `HEALTH_AND_WELLNESS` does not tell a health condition. This replaces the rule in pull request 87 (revision 9) that kept such events out of the profile.
+- **D2 amended (2026-12-24):** `RELIGION_AND_SPIRITUALITY` and `HOLIDAY` are **neutral for interest**: a favorite or calendar addition does not raise other events through these two categories (the event's other categories still count). Events in them still appear by area and date. Together they take at most 20% of a bucket. Why: neither category says which religion, and `HOLIDAY` holds both Christmas and Eid, so one would push the other. No per-religion sub-tag is added.
 - **Subscriptions (2026-12-23):** subscribed accounts are **not** an interest signal for now. They may become one only once sensitive accounts (for example a single religious institution) can be detected and left out. The subscribed feed itself is unchanged.
 - **D3 (2026-12-23):** personalization is on by default, with a clear off switch; check with counsel.
 - **D4 (2026-12-23):** the signed-out mode (story F) is in version 1.
@@ -86,7 +87,8 @@ A pure function in `packages/domain`, 100% unit tested.
 - One account cannot fill the list (a per-account cap).
 - A seen event moves back the equivalent of 14 days, except when it starts within 3 days, or was opened, favorited or added to the calendar.
 - At most 200 IDs, with a stable tie-break on event ID.
-- All categories and types count as interest (decision D2). The function uses the category only and derives no attribute of the person.
+- All categories and types count as interest, except `RELIGION_AND_SPIRITUALITY` and `HOLIDAY`, which are neutral (decision D2 and its amendment). The function uses the category only and derives no attribute of the person.
+- Events carrying either of those two categories fill at most 20% of the bucket, whichever group they came from. A themed event without the category is not caught.
 - A user with no signals gets the date order.
 
 ### 2.3 Data
