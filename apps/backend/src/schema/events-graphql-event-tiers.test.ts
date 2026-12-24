@@ -5,7 +5,7 @@ import * as path from 'path';
 import { GraphQLEnumType, GraphQLObjectType } from 'graphql';
 import { createSchema, createYoga } from 'graphql-yoga';
 import { inArray, like } from 'drizzle-orm';
-import { resolvers } from './resolvers.js';
+import { resolvers, toServedEventTiers, resolveFromPriceToday } from './resolvers.js';
 import { db } from '../db/client.js';
 import { events, schedules } from '@festgrid/database';
 import { EVENT_TIER_AUDIENCES, EVENT_TIER_KINDS, resolveTodayISO, type EventTier } from '@festgrid/domain';
@@ -72,7 +72,8 @@ test('Event.eventTiers and Event.fromPrice (Story 12.6 Part B)', async (t) => {
     if (createdIds.length > 0) await db.delete(events).where(inArray(events.id, createdIds));
   });
 
-  async function createEvent(name: string, eventTiers: unknown, timezone?: { zone: string; status: 'RESOLVED' | 'NEEDS_CLARIFICATION' }) {
+  type ExtraSchedule = { zone: string; isMain?: boolean; stage?: 'event' | 'registration'; isDisplay?: boolean; start: string };
+  async function createEvent(name: string, eventTiers: unknown, timezone?: { zone: string; status: 'RESOLVED' | 'NEEDS_CLARIFICATION'; stage?: 'event' | 'registration' }, extra: ExtraSchedule[] = []) {
     const [event] = await db
       .insert(events)
       .values({ eventName: `${PREFIX}${name}`, location: 'Test City', hasPrivateContact: false, types: ['PERFORMANCE'], eventTiers: eventTiers as EventTier[] })
@@ -82,8 +83,19 @@ test('Event.eventTiers and Event.fromPrice (Story 12.6 Part B)', async (t) => {
       eventId: event.id,
       isMainSchedule: true,
       eventStartDate: '2099-06-01',
-      ...(timezone ? { timezone: timezone.zone, timezoneStatus: timezone.status } : {}),
+      ...(timezone ? { timezone: timezone.zone, timezoneStatus: timezone.status, stage: timezone.stage ?? 'event' } : {}),
     });
+    for (const other of extra) {
+      await db.insert(schedules).values({
+        eventId: event.id,
+        isMainSchedule: other.isMain ?? false,
+        stage: other.stage ?? 'event',
+        isDisplay: other.isDisplay ?? true,
+        eventStartDate: other.start,
+        timezone: other.zone,
+        timezoneStatus: 'RESOLVED',
+      });
+    }
     return event;
   }
 
@@ -153,13 +165,66 @@ test('Event.eventTiers and Event.fromPrice (Story 12.6 Part B)', async (t) => {
   });
 
   await t.test('an unresolved timezone is not trusted: the default zone is used', async () => {
-    const todayJakarta = resolveTodayISO(new Date(), 'Asia/Jakarta');
-    const e = await createEvent('unresolved zone', [
-      { label: 'Hari ini', kind: 'TIME_WINDOW', audience: 'PUBLIC', price: 20000, endDate: todayJakarta, lowConfidence: false },
+    // The clock is read inside the resolver: bracket the call and retry when the Jakarta day changed in between (testing.md, Time in Tests).
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const todayJakarta = resolveTodayISO(new Date(), 'Asia/Jakarta');
+      const e = await createEvent(`unresolved zone ${attempt}`, [
+        { label: 'Hari ini', kind: 'TIME_WINDOW', audience: 'PUBLIC', price: 20000, endDate: todayJakarta, lowConfidence: false },
+        { label: 'Biasa', kind: 'VARIANT', audience: 'PUBLIC', price: 50000, lowConfidence: false },
+      ], { zone: 'Pacific/Kiritimati', status: 'NEEDS_CLARIFICATION' });
+      const row = await detail(e.slug);
+      if (resolveTodayISO(new Date(), 'Asia/Jakarta') !== todayJakarta) continue;
+      assert.strictEqual(row.fromPrice, 20000);
+      return;
+    }
+    assert.fail('the day changed on every attempt');
+  });
+
+  await t.test('the timezone comes from the first usable zone: an empty zone is skipped, and the event stage beats an auxiliary one', async () => {
+    // Pacific/Kiritimati (UTC+14) is always a calendar day ahead of Pacific/Pago_Pago (UTC-11): a tier that ended on the Pago day is over in Kiritimati.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const pagoToday = resolveTodayISO(new Date(), 'Pacific/Pago_Pago');
+      const tiers = [
+        { label: 'Berakhir di Pago', kind: 'TIME_WINDOW', audience: 'PUBLIC', price: 10000, endDate: pagoToday, lowConfidence: false },
+        { label: 'Biasa', kind: 'VARIANT', audience: 'PUBLIC', price: 50000, lowConfidence: false },
+      ];
+      // (a) the main schedule has an empty zone; the next one is Kiritimati. (b) the main schedule is a registration stage in Pago Pago, the event stage is Kiritimati.
+      const empty = await createEvent(`zone empty ${attempt}`, tiers, { zone: '', status: 'RESOLVED' }, [{ zone: 'Pacific/Kiritimati', start: '2099-06-02' }]);
+      const aux = await createEvent(`zone aux ${attempt}`, tiers, { zone: 'Pacific/Pago_Pago', status: 'RESOLVED', stage: 'registration' }, [{ zone: 'Pacific/Kiritimati', start: '2099-06-03' }]);
+      const [emptyRow, auxRow] = [await detail(empty.slug), await detail(aux.slug)];
+      if (resolveTodayISO(new Date(), 'Pacific/Pago_Pago') !== pagoToday) continue;
+      assert.strictEqual(emptyRow.fromPrice, 50000, 'an empty zone is skipped for the next usable one');
+      assert.strictEqual(auxRow.fromPrice, 50000, 'the event stage beats a registration-stage main schedule');
+      return;
+    }
+    assert.fail('the day changed on every attempt');
+  });
+
+  await t.test('a price GraphQL Int cannot carry does not null the list: it is served as no price and never sets fromPrice', async () => {
+    const e = await createEvent('bad prices', [
+      { label: 'Pecahan', kind: 'VARIANT', audience: 'PUBLIC', price: 12.5, lowConfidence: false },
+      { label: 'Raksasa', kind: 'VARIANT', audience: 'PUBLIC', price: 3000000000, lowConfidence: false },
       { label: 'Biasa', kind: 'VARIANT', audience: 'PUBLIC', price: 50000, lowConfidence: false },
-    ], { zone: 'Pacific/Kiritimati', status: 'NEEDS_CLARIFICATION' });
+    ]);
     const row = await detail(e.slug);
-    if (resolveTodayISO(new Date(), 'Asia/Jakarta') === todayJakarta) assert.strictEqual(row.fromPrice, 20000);
+    assert.deepStrictEqual(row.eventTiers.map((tier) => [tier.label, tier.price]), [['Pecahan', null], ['Raksasa', null], ['Biasa', 50000]]);
+    assert.strictEqual(row.fromPrice, 50000);
+  });
+
+  await t.test('toServedEventTiers drops a price outside the Int range and keeps the rest', () => {
+    const served = toServedEventTiers([
+      { label: 'a', kind: 'VARIANT', audience: 'PUBLIC', price: 2147483647 },
+      { label: 'b', kind: 'VARIANT', audience: 'PUBLIC', price: 2147483648 },
+      { label: 'c', kind: 'VARIANT', audience: 'PUBLIC', price: 0.5 },
+    ]);
+    assert.deepStrictEqual(served.map((tier) => tier.price), [2147483647, undefined, undefined]);
+  });
+
+  await t.test('resolveFromPriceToday: an empty, invalid or missing stored zone uses the default zone, not the UTC date', () => {
+    // 20:00 UTC on 1 June is already 2 June in Jakarta (UTC+7) and still 1 June in UTC.
+    const now = new Date('2026-06-01T20:00:00.000Z');
+    for (const zone of ['', 'Not/AZone', null, undefined, 42]) assert.strictEqual(resolveFromPriceToday(now, zone), '2026-06-02', String(zone));
+    assert.strictEqual(resolveFromPriceToday(now, 'UTC'), '2026-06-01');
   });
 
   await t.test('no extra query per row: the two fields add no SELECT to the list, the event and the detail reads', async () => {
@@ -190,4 +255,15 @@ test('Event.eventTiers and Event.fromPrice (Story 12.6 Part B)', async (t) => {
       assert.strictEqual(withBoth, without, `${c.name}: eventTiers and fromPrice are read in the parent row select`);
     }
   });
+});
+
+test('every events select in resolvers.ts carries the fromPrice dependencies (Report.event, restoreEvent, undoEventMerge and the batched path included)', () => {
+  const source = fs.readFileSync(path.join(schemaDir, 'resolvers.ts'), 'utf8');
+  const calls = [...source.matchAll(/buildOptimizedDrizzleSelect\(\s*events\b/g)];
+  assert.ok(calls.length >= 6, `expected the events selects to be found, got ${calls.length}`);
+  for (const call of calls) {
+    const start = call.index ?? 0;
+    const body = source.slice(start, start + 600);
+    assert.ok(/EVENT_SELECT_OPTIONS|dependencies:\s*EVENT_FIELD_DEPENDENCIES/.test(body), `an events select without the field dependencies at offset ${start}: eventTiers and fromPrice would silently be empty there`);
+  }
 });

@@ -354,10 +354,29 @@ async function batchScheduleRowsForEvents({
 const EVENT_FIELD_DEPENDENCIES: Record<string, Record<string, PgColumn | SQL>> = {
   fromPrice: {
     eventTiers: events.eventTiers,
-    fromPriceTimezone: sql`(SELECT s.timezone FROM schedules s WHERE s.event_id = ${events.id} AND s.timezone_status = 'RESOLVED' ORDER BY s.is_main_schedule DESC, s.event_start_date ASC, s.id ASC LIMIT 1)`,
+    // Only a schedule with a usable zone counts; the display stage (`is_display`) and the `event` stage come before the main-schedule flag, so a
+    // race-pack pickup or registration row in another zone cannot win when there is no main schedule.
+    fromPriceTimezone: sql`(SELECT s.timezone FROM schedules s WHERE s.event_id = ${events.id} AND s.timezone_status = 'RESOLVED' AND s.timezone IS NOT NULL AND s.timezone <> '' ORDER BY s.is_display DESC, (s.stage = 'event') DESC, s.is_main_schedule DESC, s.event_start_date ASC, s.id ASC LIMIT 1)`,
   },
 };
 const EVENT_SELECT_OPTIONS = { dependencies: EVENT_FIELD_DEPENDENCIES };
+
+// Story 12.6 Part B: GraphQL `Int` carries only 32-bit signed integers. A stored price outside that (a fraction, or above 2147483647) is shown as
+// "no price" instead of failing the whole non-null list. `readStoredEventTiers` stays as it is: the extraction merge uses it.
+const GRAPHQL_INT_MAX = 2147483647;
+export function toServedEventTiers(stored: unknown) {
+  return readStoredEventTiers(stored).map((tier) =>
+    typeof tier.price === 'number' && !(Number.isSafeInteger(tier.price) && tier.price >= 0 && tier.price <= GRAPHQL_INT_MAX)
+      ? { ...tier, price: undefined }
+      : tier,
+  );
+}
+
+// An empty, invalid or missing stored zone falls back to the default viewer zone (`resolveTodayISO` would use the UTC date for an invalid one).
+export function resolveFromPriceToday(now: Date, storedZone: unknown): string {
+  const zone = typeof storedZone === 'string' && isValidIanaTimezone(storedZone) ? storedZone : DEFAULT_VIEWER_TIMEZONE;
+  return resolveTodayISO(now, zone);
+}
 
 // Story 11.13 (AD-59 Rule 1, AD-17): `Event.highlightItems` is resolved from ONE batched read for the rows of the page, and only when the
 // field is requested (like `Event.sourcePosts`, never a per-row query). The rows get it pre-populated; the field resolver reads it back.
@@ -5307,12 +5326,9 @@ export const resolvers: Resolvers = {
   },
   Event: {
     // Story 12.6 Part B: the stored tiers through the one parser that accepts the jsonb-string form (BUG-063); `coreEventName` is never a field.
-    eventTiers: (parent) => readStoredEventTiers(parent.eventTiers),
+    eventTiers: (parent) => toServedEventTiers(parent.eventTiers),
     // Story 12.6 Part B (owner gate 2026-12-24): the display rule, counted from "today" in the event's timezone.
-    fromPrice: (parent) => {
-      const today = resolveTodayISO(new Date(), parent.fromPriceTimezone ?? DEFAULT_VIEWER_TIMEZONE);
-      return computeDisplayFromPrice(readStoredEventTiers(parent.eventTiers), today);
-    },
+    fromPrice: (parent) => computeDisplayFromPrice(toServedEventTiers(parent.eventTiers), resolveFromPriceToday(new Date(), parent.fromPriceTimezone)),
     links: (parent) =>
       parent.links === null || parent.links === undefined
         ? null
