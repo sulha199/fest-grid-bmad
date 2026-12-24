@@ -58,6 +58,30 @@ async function audit(page: Page, scenario: string, include?: string) {
   expect(problems, `\n${scenario}\n${problems.join('\n')}`).toEqual([]);
 }
 
+/**
+ * Bring the page to its resting colours before axe reads it. A control that appears under the pointer (the revealed block's Copy button, the
+ * sheet's "Show number", the preview's Cancel) gets `:hover` a moment after it appears, and its colours then move for 150 ms
+ * (`transition-[...background-color,color]`): axe reading the page mid-way sees light card text on a half-yellow fill (1.6:1), a state nobody rests
+ * in. Both resting states pass. So: park the pointer on empty page corner (the hover goes away at once, in the event), force the style recalculation
+ * (a computed-style read), and wait for the transitions themselves to finish (`CSSTransition.finished`), not for a time. Infinite animations
+ * (spinner, pulse) are not transitions and are not waited for.
+ */
+async function settleTransitions(page: Page) {
+  await page.mouse.move(0, 0);
+  await page.evaluate(async () => {
+    const running = () => {
+      void getComputedStyle(document.body).color; // forces the style update that starts the transitions the pointer move caused
+      return document.getAnimations().filter((a): a is CSSTransition => a instanceof CSSTransition);
+    };
+    for (let list = running(); list.length > 0; list = running()) await Promise.all(list.map((a) => a.finished.catch(() => undefined)));
+  });
+}
+
+async function auditSettled(page: Page, scenario: string, include?: string) {
+  await settleTransitions(page);
+  await audit(page, scenario, include);
+}
+
 for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   for (const theme of THEMES) {
     test.describe(`${vpName}, ${theme} theme`, () => {
@@ -172,17 +196,17 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await page.goto(CONTACT_EVENT_PATH);
         const section = page.getByRole('region', { name: 'Contact the organizer' });
         await expect(section).toBeVisible({ timeout: 15000 });
-        await audit(page, `contact section idle page ${vpName} ${theme}`);
+        await auditSettled(page, `contact section idle page ${vpName} ${theme}`);
         await section.getByRole('button', { name: /^Contacts \(\d+\)$/ }).click();
         const sheet = page.getByRole('dialog', { name: 'Contact the organizer' });
         await expect(sheet).toBeVisible();
-        await audit(page, `contact sheet idle page ${vpName} ${theme}`);
+        await auditSettled(page, `contact sheet idle page ${vpName} ${theme}`);
         await sheet.getByRole('button', { name: 'Show number' }).last().click();
         await expect(sheet.getByText(CONTACT_NUMBER)).toBeVisible();
-        await audit(page, `contact section revealed page ${vpName} ${theme}`);
+        await auditSettled(page, `contact section revealed page ${vpName} ${theme}`);
         await sheet.getByRole('button', { name: 'Message on WhatsApp' }).click();
         await expect(page.getByRole('dialog', { name: 'Preview your message' })).toBeVisible();
-        await audit(page, `contact preview dialog page ${vpName} ${theme}`);
+        await auditSettled(page, `contact preview dialog page ${vpName} ${theme}`);
       });
 
       test('event detail modal (contact section: idle, revealed, preview dialog)', async ({ page }) => {
@@ -197,17 +221,17 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         }).toPass({ timeout: 40000 });
         const section = page.getByRole('dialog').getByRole('region', { name: 'Contact the organizer' });
         await expect(section).toBeVisible({ timeout: 15000 });
-        await audit(page, `contact section idle modal ${vpName} ${theme}`);
+        await auditSettled(page, `contact section idle modal ${vpName} ${theme}`);
         await section.getByRole('button', { name: /^Contacts \(\d+\)$/ }).click();
         const sheet = page.getByRole('dialog', { name: 'Contact the organizer' });
         await expect(sheet).toBeVisible();
-        await audit(page, `contact sheet idle modal ${vpName} ${theme}`);
+        await auditSettled(page, `contact sheet idle modal ${vpName} ${theme}`);
         await sheet.getByRole('button', { name: 'Show number' }).last().click();
         await expect(sheet.getByText(CONTACT_NUMBER)).toBeVisible();
-        await audit(page, `contact section revealed modal ${vpName} ${theme}`);
+        await auditSettled(page, `contact section revealed modal ${vpName} ${theme}`);
         await sheet.getByRole('button', { name: 'Message on WhatsApp' }).click();
         await expect(page.getByRole('dialog', { name: 'Preview your message' })).toBeVisible();
-        await audit(page, `contact preview dialog modal ${vpName} ${theme}`);
+        await auditSettled(page, `contact preview dialog modal ${vpName} ${theme}`);
       });
 
       // Story 12.6 Part A: the "Choose registration (N)" button and the open sheet (rows: plain, shortener caution, low-confidence mark), on the page and

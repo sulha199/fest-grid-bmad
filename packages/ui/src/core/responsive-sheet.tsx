@@ -39,6 +39,7 @@ export function ResponsiveSheet({
   subtitle,
   headerTone = 'brand',
   onCloseAutoFocus,
+  onEscapeKeyDown,
   children,
   className,
 }: ResponsiveSheetProps) {
@@ -57,6 +58,7 @@ export function ResponsiveSheet({
         <Dialog.Content
           data-responsive-sheet=""
           onCloseAutoFocus={onCloseAutoFocus}
+          onEscapeKeyDown={onEscapeKeyDown}
           onPointerDown={stop}
           onPointerMove={stop}
           onPointerUp={stop}

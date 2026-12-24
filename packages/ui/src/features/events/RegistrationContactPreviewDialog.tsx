@@ -76,6 +76,11 @@ export function RegistrationContactPreviewDialog({
           // The close button is "free" for the reveal's focus move only while it still holds Radix's own initial focus: the first key or pointer
           // press inside the dialog is the visitor's, so the marker goes (review of Part C).
           onKeyDownCapture={clearInitialFocusMark}
+          // Escape in the first milliseconds, before Radix has attached this layer's own Escape listener, is answered here (the host sheet
+          // ignores it while this dialog is open). Closing twice is harmless.
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') onOpenChange(false);
+          }}
           onPointerDownCapture={clearInitialFocusMark}
           className={`ph-no-capture fixed start-1/2 top-1/2 ${OVERLAY_MODAL_Z} flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border-2 border-ink bg-card text-card-foreground shadow rtl:translate-x-1/2`}
         >

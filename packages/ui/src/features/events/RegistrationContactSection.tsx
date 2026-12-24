@@ -116,6 +116,12 @@ export function RegistrationContactSection({ options, labels, onUnavailable, ...
             description={labels.sheetDescription}
             closeLabel={labels.sheetClose}
             headerTone="brand"
+            // Escape closes the preview only. Radix attaches a layer's Escape listener one render after the layer opens (a few milliseconds, seen
+            // 24 ms to 38 ms in Chromium): a key in that gap reaches the sheet's listener, which is still the active one. The sheet keeps itself
+            // open while a preview is on top; the preview closes itself from its own key handler (`RegistrationContactPreviewDialog`).
+            onEscapeKeyDown={(event) => {
+              if (document.querySelector('[data-registration-contact-dialog]') !== null) event.preventDefault();
+            }}
             onCloseAutoFocus={(event) => {
               // Safari does not focus a button on click and the opener may be gone (the last row went): focus never falls to <body>.
               event.preventDefault();
