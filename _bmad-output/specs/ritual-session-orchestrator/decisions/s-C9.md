@@ -109,3 +109,7 @@ These settle the two questions that were open, and replace the slice prompt's re
 
 - Merge conflict in `deferred-work.md` with `origin/master`: keep both sections. Standing rule for this slice: a later conflict in an `_bmad-output` file where each side only added its own new block is also resolved by keeping both, without asking, and reported. Any other conflict still goes to the owner. Answer "Simpan keduanya, jadi aturan". (owner, 2026-12-24)
 - The five patch items of the third review are fixed by one dev child, with no further review; CI on the draft pull request verifies them. Answer "Perbaiki, tanpa review lagi". (owner, 2026-12-24)
+
+### Merge instruction, 2026-12-24 (owner)
+
+- "PR sudah fail. perbaiki. merge PR saat hijau." The root fixes the failing checks of pull request #443 and merges it once it is green. This replaces, for this pull request only, the earlier rule that the root never merges the code pull request. It does not allow marking the story `done`. (owner, 2026-12-24, chat of the root session)
