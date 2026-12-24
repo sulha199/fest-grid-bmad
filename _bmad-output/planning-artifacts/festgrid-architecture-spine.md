@@ -4191,7 +4191,7 @@ This document defines the core architectural invariants for the FestDaily applic
     3.  `buildBucket`, `mergeBuckets`, `orderByProximity` and `isStale` are pure and 100% unit tested. Every share, cap, score and window lives in one `config`; a change that alters order bumps `algo_version`.
     4.  `generated_at` is the time the inputs were read. A write wins only over an older `generated_at`, inside a transaction that locks the user's `user_discovery_state` row and rechecks that personalization is on and `reset_at` is not later than `generated_at`. Off and reset take the same lock.
     5.  Candidate loading lives in one module of `apps/backend/src/lib/discovery`. Signals use categories and types only; `RELIGION_AND_SPIRITUALITY` and `HOLIDAY` add nothing from favorites, calendar, reads or Not interested. Subscriptions are not an input. **Open (owner):** whether the types of an event whose only categories are those two are neutral too.
-    6.  Account cap `[ASSUMPTION]`: at most 2 events of one account (the primary post's account) in any 10 cards, and 20 in a list. A seen event moves down 30 positions, except the PRD FR152 cases.
+    6.  Account cap `[ASSUMPTION]`: at most 2 events of one account (the primary post's account) in any 10 cards, and 20 in a list. Seen events rank below every unseen candidate of the list, except the PRD FR152 cases, so unseen events from beyond the first 200 enter the bucket.
     7.  Distance uses the shared computation of AD-22.
 
 ### AD-65: A Bucket Is Read Through `Query.events`; the Client Pins the Ordered IDs [PLANNED: Personalized Discovery, PRD 3.21 and 3.22; NOT YET BUILT]
@@ -4199,7 +4199,7 @@ This document defines the core architectural invariants for the FestDaily applic
 *   **Binds:** `Query.events`, `EventConnection`, the Discovery page, its client state, Next and Previous on the detail page.
 *   **Prevents:** a separate collection endpoint (AD-2); cards that move or repeat while the user reads; a personal order in URLs, analytics or logs.
 *   **Rule:**
-    1.  `Query.events` takes an optional `discovery` input: `list` (`ANYTIME | TODAY | NEXT_7_DAYS`), and optionally `ids`, `excludeIds`, `latitude`, `longitude`. With it only `limit` (at most 50), `offset` and `timezone` are accepted; any other argument is `BAD_USER_INPUT`. `ids` is at most 50 and `excludeIds` at most 500, all UUIDs.
+    1.  `Query.events` takes an optional `discovery` input: `list` (`ANYTIME | TODAY | NEXT_7_DAYS`), and optionally `ids`, `excludeIds`, `latitude`, `longitude`. With it only `limit` (at most 50), `offset` and `timezone` are accepted; any other argument is `BAD_USER_INPUT`. `ids` is at most 50 and `excludeIds` at most 600, all UUIDs.
     2.  The first call sends no `ids`: the server returns the first page and `EventConnection.discovery` (`ids`, `generatedAt`, `stale`, `source`: `OWN | MERGED | ANONYMOUS | DATE`). Later pages send the next slice of `ids` with `offset` 0; the client advances by the ids sent, not by the events returned, so a short page is normal. A call with `ids` is never reordered.
     3.  Past the last id the client asks in date order with `excludeIds`, and `offset` counts within that continuation; the server also excludes the merge winners of those ids. `hasMore` and `totalCount` refer to the continuation only; the list shows no total count while `discovery` is used.
     4.  `ids` are pinned in one client store keyed by user id (or anonymous), list and viewer day, never put in a URL, analytics property or log. The page applies a new order only on pull-to-refresh or its button, a full page load, or a user change; no refetch on focus, reconnect or mount. Off, reset, sign-in and sign-out clear the store.
@@ -4217,10 +4217,10 @@ This document defines the core architectural invariants for the FestDaily applic
     2.  A read builds inline only when a signed-in user has no row, or for Today and Next 7 days after a day change when rule 3 does not apply. A failed build serves the old row, else date order, never an error.
     3.  A user row older than the anonymous row's `daily_run_at` is returned merged with it (`source: MERGED`), without building.
     4.  An anonymous row built for an earlier day (Asia/Jakarta) or another `algo_version` is rebuilt by the read that claims it (conditional update); other readers serve the old row. This never sets `daily_run_at`.
-    5.  On `stale` the client calls the mutation once per app session, plus on pull-to-refresh. The mutation requires auth, rechecks staleness, and takes at most 200 `seenEventIds`, used and never stored.
-    6.  **Rebuild budget `[ASSUMPTION, awaiting owner]`:** at most one rebuild per user per 30 minutes and 6 per day, claimed atomically; inside it the mutation returns the stored bucket. A day change and a change of locations or settings are exempt from the 30 minutes, not from the daily cap.
-    7.  The seen list is device storage keyed by user id (newest 200), recorded by one hook (60% of a card for 1 s) and cleared by reset. A build without it (inline or daily) is allowed.
-    8.  Reaching the end of a bucket is not staleness and never asks for a rebuild; the list continues in date order (AD-65 rule 3).
+    5.  On `stale` the client calls the mutation once per app session, plus on pull-to-refresh. The mutation requires auth, rechecks staleness, and takes at most 500 `seenEventIds`, used and never stored.
+    6.  **Rebuild budget:** at most one rebuild per user per 30 minutes and 6 per day, claimed atomically; inside it the mutation returns the stored bucket. A day change and a change of locations or settings are exempt from the 30 minutes, not from the daily cap.
+    7.  The seen list is device storage keyed by user id (newest 500), recorded by one hook (60% of a card for 1 s) and cleared by reset. A build without it (inline or daily) is allowed.
+    8.  **Next batch:** when about 20 bucket cards remain, the client asks once for the next batch (`Mutation.nextDiscoveryBatch(list, timezone, excludeIds, seenEventIds)`, auth required): up to 200 further ids ranked by `buildBucket`, excluding the pinned ones, returned and not stored; the client appends them to the pinned list. At most 2 batches per visit. It counts against rule 6; when refused or empty, the list continues in date order (AD-65 rule 3). It does not make the stored bucket stale.
 
 ### AD-67: The Daily Run Is an Idempotent Cron Tick on the Notifier Lambda [PLANNED: Personalized Discovery, PRD 3.21 and 3.22; NOT YET BUILT]
 
