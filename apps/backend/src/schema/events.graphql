@@ -311,6 +311,8 @@ type EventConnection {
   items: [Event!]!
   hasMore: Boolean!
   totalCount: Int!
+  # Story 15.4: set by Query.discovery only (null for Query.events).
+  discovery: DiscoveryInfo
 }
 
 input EventQueryConditionInput {

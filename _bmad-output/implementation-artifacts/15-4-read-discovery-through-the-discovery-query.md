@@ -5,7 +5,7 @@
 - Epic: 15 (Personalized Discovery)
 - Story ID: 15.4
 - Story key: `15-4-read-discovery-through-the-discovery-query`
-- Status: ready-for-dev
+- Status: review
 - Process tier: Full
 - Slice: C14 (wave 1, lane B, after Story 15.2); API only, no migration
 - Depends on: 15.2 (done: tables, `readDiscoverySettings`, `isDiscoveryPersonalizationOn`). Story 15.1 runs in slice C13 at the same time, run by the owner; nothing here touches `packages/domain/src/discovery`, and nothing here imports it (it does not exist on this branch)
@@ -35,29 +35,29 @@ Source: `epics.md`, "Story 15.4" (AC 1 to 5 are its five criteria; AC 6 to 12 on
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Extract the shared visibility module (AC: #6, #7, #8, #10)
-  - [ ] 1.1 Read `Query.events` in `apps/backend/src/schema/resolvers.ts` (about l. 3743 to 4489) and its helpers (`nextDateSortSql`, `pastRowRangeSql`, `flaggedOrNoFlaggedRowSql`, `UUID_PATTERN`, `EVENT_FIELD_DEPENDENCIES`) completely before moving anything
-  - [ ] 1.2 New `apps/backend/src/lib/events/event-list-conditions.ts` (name may vary; it stays under `lib/events`, which the account-match ratchet already scans): the field map as a factory `buildEventFieldMap({ userId, pastCutoff })`, the default-visibility `QueryCondition` list through `buildDefaultEventVisibilityConditions`, the default date-order `ORDER BY` fragment (the non-pinned-date branch, `today` as input), and the row projection (the object spread into `db.select` after `requestedFields`: `id`, `postId`, the five `posts` columns, `isImageStorageOptedIn`)
-  - [ ] 1.3 `resolvers.ts` calls the module in the flat and the windowed paths; the pinned-date `ORDER BY`, the windowed week fetch and `includeMyArchived` logic stay where they are (only their use of the field map changes to the factory)
-  - [ ] 1.4 Move the helpers that only the moved code uses with it; leave a helper in `resolvers.ts` when another resolver uses it. Lower the `BASELINE` of `explicit-any.ratchet.test.ts` if the move removes `any`; never add one
-  - [ ] 1.5 Run every `events-*.test.ts`, `resolvers.test.ts`, `event-account-match-ratchet.test.ts`, `derived-fields-writers.ratchet.test.ts` and `auth-surface.ratchet.test.ts` unchanged. A test that reads `resolvers.ts` as text and looks for a moved snippet is updated to read the new file, with the same assertion (record each in Completion Notes)
-- [ ] Task 2: Schema and generated types (AC: #1, #3, #12)
-  - [ ] 2.1 `apps/backend/src/schema/events.graphql` (or a new `discovery.graphql` beside it): `enum DiscoveryList`, `enum DiscoverySource`, `input DiscoveryInput`, `type DiscoveryInfo { ids: [ID!]!, generatedAt: String, stale: Boolean!, source: DiscoverySource! }`, `EventConnection.discovery: DiscoveryInfo` (nullable: `Query.events` returns none), `extend type Query { discovery(...) }`; `UserSettings.personalizationAvailable: Boolean!`
-  - [ ] 2.2 `pnpm --filter backend codegen` and `pnpm --filter web codegen`; commit `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts`; add the `DiscoveryInfo` and connection parents to `apps/backend/src/lib/graphql-mappers.ts` only if codegen needs them
-- [ ] Task 3: The read pipeline and the resolver (AC: #2 to #6, #10, #11)
-  - [ ] 3.1 `apps/backend/src/lib/discovery/read-pipeline.ts`: `readDiscoveryPage(...)` as the one pipeline function (see "Query plan"); queries run **one after another**, never four at once (one connection per Lambda)
-  - [ ] 3.2 `read-own-bucket.ts` and `read-anonymous-bucket.ts` (AC 11); `index.ts` exports the public surface of the folder
-  - [ ] 3.3 `Query.discovery` in `resolvers.ts`: input validation first, then the silent auth probe exactly as `Query.events` (`eventsAuthProbe`, swallow only `UNAUTHENTICATED`), the zone and the request `now` as `Query.events` resolves them (`resolveRequestNow`, `resolveViewerTimezone`), then `readDiscoveryPage`. Never accept a `userId` argument; the user id comes only from the context
-  - [ ] 3.4 `UserSettings.personalizationAvailable` field resolver (AC 12)
-  - [ ] 3.5 `auth-surface.ratchet.test.ts`: add `Query.discovery` to `OPTIONAL_AUTH_ROOT_FIELDS` with a reason and the source AD-65 rule 7 (it is public with an optional session, like `Query.events`)
-- [ ] Task 4: The candidate loader (AC: #9)
-  - [ ] 4.1 `apps/backend/src/lib/discovery/load-candidates.ts`: `loadDiscoveryCandidates({ userId, now, timezone })`, one statement, the field list of AC 9, a local exported type `DiscoveryCandidateRow` with exactly those fields and a comment that it equals `DiscoveryCandidate` of Story 15.1 and that Story 15.5 replaces it by the import
-  - [ ] 4.2 Candidate set = events still open in the next 60 days (PRD 3.21 "Composition and Order"): default visibility, minus the caller's Not interested events when `userId` is set, window `[today, today + 60]` through the shared date condition; the window length is one named constant (`DISCOVERY_CANDIDATE_WINDOW_DAYS = 60`, an untested start value) that Story 15.5 moves into the ranking `config`
-- [ ] Task 5: Tests (AC: all), see "Testing Requirements"
-- [ ] Task 6: Docs (AC: #8, #11)
-  - [ ] 6.1 `docs/infrastructure/2-backend.md`: a short section "Discovery read path (Story 15.4)" (the query, the pipeline, the two bucket files, no write)
-  - [ ] 6.2 `architecture-diagram.md` and `high-level-overview.md` are NOT changed: no service, queue, Lambda, schedule, scraper, database or library is added. Say so in the Completion Notes
-- [ ] Task 7: Verify: `pnpm --filter backend test` (through the row-count ratchet), `tsc` and lint of `apps/backend`, `pnpm --filter web build` (the web generated file changed)
+- [x] Task 1: Extract the shared visibility module (AC: #6, #7, #8, #10)
+  - [x] 1.1 Read `Query.events` in `apps/backend/src/schema/resolvers.ts` (about l. 3743 to 4489) and its helpers (`nextDateSortSql`, `pastRowRangeSql`, `flaggedOrNoFlaggedRowSql`, `UUID_PATTERN`, `EVENT_FIELD_DEPENDENCIES`) completely before moving anything
+  - [x] 1.2 New `apps/backend/src/lib/events/event-list-conditions.ts` (name may vary; it stays under `lib/events`, which the account-match ratchet already scans): the field map as a factory `buildEventFieldMap({ userId, pastCutoff })`, the default-visibility `QueryCondition` list through `buildDefaultEventVisibilityConditions`, the default date-order `ORDER BY` fragment (the non-pinned-date branch, `today` as input), and the row projection (the object spread into `db.select` after `requestedFields`: `id`, `postId`, the five `posts` columns, `isImageStorageOptedIn`)
+  - [x] 1.3 `resolvers.ts` calls the module in the flat and the windowed paths; the pinned-date `ORDER BY`, the windowed week fetch and `includeMyArchived` logic stay where they are (only their use of the field map changes to the factory)
+  - [x] 1.4 Move the helpers that only the moved code uses with it; leave a helper in `resolvers.ts` when another resolver uses it. Lower the `BASELINE` of `explicit-any.ratchet.test.ts` if the move removes `any`; never add one
+  - [x] 1.5 Run every `events-*.test.ts`, `resolvers.test.ts`, `event-account-match-ratchet.test.ts`, `derived-fields-writers.ratchet.test.ts` and `auth-surface.ratchet.test.ts` unchanged. A test that reads `resolvers.ts` as text and looks for a moved snippet is updated to read the new file, with the same assertion (record each in Completion Notes)
+- [x] Task 2: Schema and generated types (AC: #1, #3, #12)
+  - [x] 2.1 `apps/backend/src/schema/events.graphql` (or a new `discovery.graphql` beside it): `enum DiscoveryList`, `enum DiscoverySource`, `input DiscoveryInput`, `type DiscoveryInfo { ids: [ID!]!, generatedAt: String, stale: Boolean!, source: DiscoverySource! }`, `EventConnection.discovery: DiscoveryInfo` (nullable: `Query.events` returns none), `extend type Query { discovery(...) }`; `UserSettings.personalizationAvailable: Boolean!`
+  - [x] 2.2 `pnpm --filter backend codegen` and `pnpm --filter web codegen`; commit `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts`; add the `DiscoveryInfo` and connection parents to `apps/backend/src/lib/graphql-mappers.ts` only if codegen needs them
+- [x] Task 3: The read pipeline and the resolver (AC: #2 to #6, #10, #11)
+  - [x] 3.1 `apps/backend/src/lib/discovery/read-pipeline.ts`: `readDiscoveryPage(...)` as the one pipeline function (see "Query plan"); queries run **one after another**, never four at once (one connection per Lambda)
+  - [x] 3.2 `read-own-bucket.ts` and `read-anonymous-bucket.ts` (AC 11); `index.ts` exports the public surface of the folder
+  - [x] 3.3 `Query.discovery` in `resolvers.ts`: input validation first, then the silent auth probe exactly as `Query.events` (`eventsAuthProbe`, swallow only `UNAUTHENTICATED`), the zone and the request `now` as `Query.events` resolves them (`resolveRequestNow`, `resolveViewerTimezone`), then `readDiscoveryPage`. Never accept a `userId` argument; the user id comes only from the context
+  - [x] 3.4 `UserSettings.personalizationAvailable` field resolver (AC 12)
+  - [x] 3.5 `auth-surface.ratchet.test.ts`: `Query.discovery` is declared with a reason and the source AD-65 rule 7 (it is public with an optional session). **As built it is in `PUBLIC_ROOT_FIELDS`, not `OPTIONAL_AUTH_ROOT_FIELDS`**: the ratchet's own test requires an `OPTIONAL` entry to call `requireAuth` somewhere in its body (as `Query.events` does for `withinRadius`), and `Query.discovery` never does (it only probes silently), so the `OPTIONAL` entry failed with "never calls requireAuth/requireModerator, so it is public". Same reason and source; see Completion Notes
+- [x] Task 4: The candidate loader (AC: #9)
+  - [x] 4.1 `apps/backend/src/lib/discovery/load-candidates.ts`: `loadDiscoveryCandidates({ userId, now, timezone })`, one statement, the field list of AC 9, a local exported type `DiscoveryCandidateRow` with exactly those fields and a comment that it equals `DiscoveryCandidate` of Story 15.1 and that Story 15.5 replaces it by the import
+  - [x] 4.2 Candidate set = events still open in the next 60 days (PRD 3.21 "Composition and Order"): default visibility, minus the caller's Not interested events when `userId` is set, window `[today, today + 60]` through the shared date condition; the window length is one named constant (`DISCOVERY_CANDIDATE_WINDOW_DAYS = 60`, an untested start value) that Story 15.5 moves into the ranking `config`
+- [x] Task 5: Tests (AC: all), see "Testing Requirements"
+- [x] Task 6: Docs (AC: #8, #11)
+  - [x] 6.1 `docs/infrastructure/2-backend.md`: a short section "Discovery read path (Story 15.4)" (the query, the pipeline, the two bucket files, no write)
+  - [x] 6.2 `architecture-diagram.md` and `high-level-overview.md` are NOT changed: no service, queue, Lambda, schedule, scraper, database or library is added. Say so in the Completion Notes
+- [x] Task 7: Verify: `pnpm --filter backend test` (through the row-count ratchet), `tsc` and lint of `apps/backend`, `pnpm --filter web build` (the web generated file changed)
 
 ## Dev Notes
 
@@ -90,14 +90,14 @@ Source: `epics.md`, "Story 15.4" (AC 1 to 5 are its five criteria; AC 6 to 12 on
 
 `readDiscoveryPage` issues these statements **in series**, and the test counts them (`enableQueryDebug`, `getExecutedQueryCount`, see `event-merges.test.ts`):
 
-1. Signed in only: `readDiscoverySettings(userId)` (one `SELECT`). The server switch, `personalized: false` and a signed-out caller are decided before it, with no query.
+1. Signed in, first call only (as built; a call with `ids` and a date continuation never read it): `readDiscoverySettings(userId)` (one `SELECT`). The server switch, `personalized: false` and a signed-out caller are decided before it, with no query.
 2. The stored row, when the source could be `OWN`: `readOwnBucket` (one `SELECT` of the one list column, `generated_at`). No row means `DATE`.
 3. The **id filter**, one statement, only for a call that has ids (stored or sent): `unnest(ids) WITH ORDINALITY` joined to the winner of each id (recursive on `merged_into_event_id`, depth 5), `WHERE` default visibility ∧ window ∧ `NOT EXISTS` Not interested on the winner or on any event merged into it, ordered by first ordinal, one row per winner. The result is the surviving ordered ids. The first `limit` of them go to step 4 (for a first call; `ids` calls pass their own slice).
 4. The **items** query (the projection of the shared module) `WHERE events.id IN (the page ids)`, rows put back in the order of the ids; then the schedules batch and the highlight attach as the list does. For a date-order page the same projection with the shared date order and `LIMIT limit + 1 OFFSET offset` (the unique `events.id` tail), and the filter conditions in the `WHERE` with `NOT IN` the exclusion set (`excludeIds` plus their winners).
 5. `totalCount`, first call only and only when requested: one `count(*)` over the same `WHERE` as the date-order page without exclusions.
 6. The stored timezone (`users.timezone`) is read only when the `timezone` argument is absent and the caller is signed in, exactly as `Query.events` does.
 
-A first `OWN` call is at most 6 statements; a `DATE` first call at most 5; a call with `ids` at most 4. A test pins these numbers.
+A first `OWN` call is at most 6 statements; a `DATE` first call at most 5; a call with `ids` at most 4 (as built: the id filter, the items and the stored timezone, so 3; the settings read is not made for `ids`). A test pins these upper bounds. As built, a call with `ids` is served in full (at most 50 ids, so never cut by `limit`), and its `source` is `OWN` for a signed-in caller with the switch on and `personalized` not false, else `DATE`, decided without a read.
 
 ### Contract details the epic leaves open (decided here from AD-64 and AD-65; the decider checks them in the gate)
 
@@ -180,10 +180,10 @@ No new library or version. Drizzle ORM and the `postgres` client are the pinned 
 
 ## Global Rules References
 
-- [ ] `_bmad-output/project-context.md` and the area files `backend-database.md`, `security.md`, `testing.md` (one connection per Lambda, unique order tail, AD-7 authorization, row-count ratchet)
-- [ ] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
-- [ ] Architecture spine `festgrid-architecture-spine.md`: AD-64, AD-65, AD-68, AD-69 (AD-1/AD-2: `Query.discovery` is the documented exception of AD-65 rule 1; AD-8 soft delete is honoured through `activeOnly` and the visibility rules)
-- [ ] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`
+- [x] `_bmad-output/project-context.md` and the area files `backend-database.md`, `security.md`, `testing.md` (one connection per Lambda, unique order tail, AD-7 authorization, row-count ratchet)
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
+- [x] Architecture spine `festgrid-architecture-spine.md`: AD-64, AD-65, AD-68, AD-69 (AD-1/AD-2: `Query.discovery` is the documented exception of AD-65 rule 1; AD-8 soft delete is honoured through `activeOnly` and the visibility rules)
+- [x] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`
 
 ## Implementation Plan (Rule-Compliant)
 
@@ -236,12 +236,12 @@ No new library or version. Drizzle ORM and the `postgres` client are the pinned 
 
 ## Pre-Coding Approval Gate
 
-State: **pending approval** (default for a new story). Per the slice decision (`decisions/s-C14.md`, "For every story in this batch") the decider child approves an item only when a cited file and heading (an acceptance criterion or a spine AD) settles it; an item without such a source, and any change to an acceptance criterion, scope or architecture, goes to the owner.
+State: **approved by the owner on 2026-12-24** (recorded in `decisions/s-C14.md`, "Story 15.4, Gate approval 2026-12-24"; the story was created pending). Per the slice decision (`decisions/s-C14.md`, "For every story in this batch") the decider child approves an item only when a cited file and heading (an acceptance criterion or a spine AD) settles it; an item without such a source, and any change to an acceptance criterion, scope or architecture, goes to the owner.
 
-- [ ] Scope confirmation: AC 1 to 12 as written; no migration; no write of any kind; nothing under `packages/domain/src/discovery`; no web code, UI, analytics event or locale key; the loader is not called by a request. Source: `epics.md` Story 15.4; `decisions/s-C14.md`.
-- [ ] Architecture and boundary confirmation: one new root field with the AD-65 contract; one pipeline in the AD-64 rule 1 order; shared visibility module used by both queries; the stored ids come from two files (15.5 and 15.6 fill them); everything in `apps/backend`, none in `packages/domain`; the field is public with an optional session (`OPTIONAL_AUTH_ROOT_FIELDS`, AD-65 rule 7).
-- [ ] Testing plan confirmation: the cases of the Verification Plan, with the row-count ratchet kept clean (`testing.md`) and the query counts pinned.
-- [ ] Choices that go beyond the epic's wording, each with the source that supports it; the decider approves or sends to the owner:
+- [x] Scope confirmation: AC 1 to 12 as written; no migration; no write of any kind; nothing under `packages/domain/src/discovery`; no web code, UI, analytics event or locale key; the loader is not called by a request. Source: `epics.md` Story 15.4; `decisions/s-C14.md`.
+- [x] Architecture and boundary confirmation: one new root field with the AD-65 contract; one pipeline in the AD-64 rule 1 order; shared visibility module used by both queries; the stored ids come from two files (15.5 and 15.6 fill them); everything in `apps/backend`, none in `packages/domain`; the field is public with an optional session (`OPTIONAL_AUTH_ROOT_FIELDS`, AD-65 rule 7).
+- [x] Testing plan confirmation: the cases of the Verification Plan, with the row-count ratchet kept clean (`testing.md`) and the query counts pinned.
+- [x] Choices that go beyond the epic's wording, each with the source that supports it; the decider approves or sends to the owner:
   1. **Extraction of the default date order and of the row projection** into the shared module, not only the visibility rules, the date condition and the field map. Source: `epics.md` Story 15.4 ("list results do not change"), AD-65 rule 3 and AD-64 rule 1 ("date continuation", "date order": the `DATE` source is the list's order), "Previous story" note on `Query.events` in `backend-database.md` (unique `events.id` tail).
   2. **Call kinds read from the arguments** (first call: no `ids`, `offset` 0, no `excludeIds`; otherwise date continuation). Source: AD-65 rules 2 and 3.
   3. **`discovery.ids` holds the survivors of the pipeline, up to 600**, and `totalCount` excludes the caller's Not interested events. Source: AD-64 rule 1 ("every Discovery read ... runs one pipeline"), AD-65 rule 3 ("all visible events of the list's time window"), `epics.md` Story 15.8 ("stays out of every Discovery read").
@@ -250,27 +250,27 @@ State: **pending approval** (default for a new story). Per the slice decision (`
   6. **Merge chains followed to a depth of 5** by a recursive statement. Source: AD-64 rule 1 ("resolve merged ids to the winner"), AD-68 rule 5, `merge-events.ts` (a winner can later be merged).
   7. **The candidate set is the next 60 days** (`DISCOVERY_CANDIDATE_WINDOW_DAYS`, an untested start value) and the picked schedule row follows the list's three-step pick. Source: PRD 3.21 "Composition and Order", `epics.md` Story 15.4 ("the display start date the list sorts by").
   8. **`UserSettings.personalizationAvailable` as a field resolver** with no database access. Source: AD-69 rule 1, `epics.md` Story 15.4.
-  9. **`Query.discovery` in `OPTIONAL_AUTH_ROOT_FIELDS`** (not `PUBLIC_ROOT_FIELDS`), reason and source AD-65 rule 7. Source: AD-65 rule 7, `security.md` (the entry's source is an AD).
-- [ ] Explicit approval state: **pending**
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep (`epic-15-readiness.md`, swept) found no prerequisite story for 15.4 (its G3-1 is AC 8); Gate 2 not applicable (no UI). Confirm only that no gap was found.
+  9. **`Query.discovery` declared as public with an optional session**, reason and source AD-65 rule 7. Source: AD-65 rule 7, `security.md` (the entry's source is an AD). Approved as `OPTIONAL_AUTH_ROOT_FIELDS`; as built it is in `PUBLIC_ROOT_FIELDS` because the ratchet only accepts an `OPTIONAL` entry for a resolver that calls `requireAuth` in a branch (see Task 3.5). The behaviour is the approved one: no session needed, user id from the context only.
+- [x] Explicit approval state: **approved by the owner, 2026-12-24**
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep (`epic-15-readiness.md`, swept) found no prerequisite story for 15.4 (its G3-1 is AC 8); Gate 2 not applicable (no UI). Confirm only that no gap was found.
 
 ## Testing Requirements
 
-- [ ] Integration tests: `Query.discovery` contract, pipeline, call kinds, windows, limits, query counts, no writes, authorization, logs (`apps/backend/src/schema/discovery.test.ts`); the loader (`load-candidates.test.ts`); the two bucket readers; `personalizationAvailable`; the shared module (`event-list-conditions.test.ts`: the default order and the visibility list are the text the list used). Unhappy paths: each rejected input, a missing row, a failed bucket read (an error in `readOwnBucket` serves `DATE`, never an error: AD-66 rule 2 spirit; the test forces it through a seam), a merged chain over the cap.
-- [ ] Ratchet tests: `discovery-read-pipeline.ratchet.test.ts` with negative controls; `auth-surface.ratchet.test.ts` stays green with the new entry; `discovery-switch-single-read.ratchet.test.ts` stays green.
-- [ ] Regression: the existing `events-*.test.ts` family, `resolvers.test.ts`, `events-default-order-tiebreak.test.ts`, `event-account-match-ratchet.test.ts`, `explicit-any.ratchet.test.ts`, `codegen-consistency.test.ts` and `schema-consistency.test.ts` unchanged and green.
-- [ ] E2E tests: none; no user flow exists yet (the first one is Story 15.3, the first Discovery screen is Story 15.7). State this in the Completion Notes (`testing.md`: "E2E for critical user flows only").
-- [ ] No unit-test item for `packages/domain`: nothing is added there.
-- [ ] Row-count ratchet: `pnpm --filter backend test` (through `apps/backend/scripts/run-tests-with-row-count-ratchet.ts`) leaves no row; seeded-user tests clean up `user_settings`; the test fixtures it inserts (events, schedules, posts, bucket rows, Not interested rows) are deleted by the test.
+- [x] Integration tests: `Query.discovery` contract, pipeline, call kinds, windows, limits, query counts, no writes, authorization, logs (`apps/backend/src/schema/discovery.test.ts`); the loader (`load-candidates.test.ts`); the two bucket readers; `personalizationAvailable`; the shared module (`event-list-conditions.test.ts`: the default order and the visibility list are the text the list used). Unhappy paths: each rejected input, a missing row, a failed bucket read (an error in `readOwnBucket` serves `DATE`, never an error: AD-66 rule 2 spirit; the test forces it through a seam), a merged chain over the cap.
+- [x] Ratchet tests: `discovery-read-pipeline.ratchet.test.ts` with negative controls; `auth-surface.ratchet.test.ts` stays green with the new entry; `discovery-switch-single-read.ratchet.test.ts` stays green.
+- [x] Regression: the existing `events-*.test.ts` family, `resolvers.test.ts`, `events-default-order-tiebreak.test.ts`, `event-account-match-ratchet.test.ts`, `explicit-any.ratchet.test.ts`, `codegen-consistency.test.ts` and `schema-consistency.test.ts` unchanged and green.
+- [x] E2E tests: none; no user flow exists yet (the first one is Story 15.3, the first Discovery screen is Story 15.7). State this in the Completion Notes (`testing.md`: "E2E for critical user flows only").
+- [x] No unit-test item for `packages/domain`: nothing is added there.
+- [x] Row-count ratchet: `pnpm --filter backend test` (through `apps/backend/scripts/run-tests-with-row-count-ratchet.ts`) leaves no row; seeded-user tests clean up `user_settings`; the test fixtures it inserts (events, schedules, posts, bucket rows, Not interested rows) are deleted by the test.
 
 ## Deliverables Checklist
 
-- [ ] `event-list-conditions.ts` and `Query.events` calling it, with the list unchanged
-- [ ] `Query.discovery`, `DiscoveryInfo`, the enums and the input, `UserSettings.personalizationAvailable`, regenerated types
-- [ ] `readDiscoveryPage` with the two bucket files and the candidate loader
-- [ ] The ratchet, the auth-surface entry and the tests listed above, all green
-- [ ] `docs/infrastructure/2-backend.md` updated
-- [ ] Completion Notes record: the pre-coding choices as approved, the touched existing tests (if any), the query counts, and that the infrastructure diagram needed no change
+- [x] `event-list-conditions.ts` and `Query.events` calling it, with the list unchanged
+- [x] `Query.discovery`, `DiscoveryInfo`, the enums and the input, `UserSettings.personalizationAvailable`, regenerated types
+- [x] `readDiscoveryPage` with the two bucket files and the candidate loader
+- [x] The ratchet, the auth-surface entry and the tests listed above, all green
+- [x] `docs/infrastructure/2-backend.md` updated
+- [x] Completion Notes record: the pre-coding choices as approved, the touched existing tests (if any), the query counts, and that the infrastructure diagram needed no change
 
 ## Out of Scope
 
@@ -286,15 +286,15 @@ State: **pending approval** (default for a new story). Per the slice decision (`
 
 ## Definition of Done
 
-- [ ] AC satisfaction (AC 1 to 12)
-- [ ] Required tests passing (backend with the row-count ratchet, the ratchets, the unchanged list tests)
-- [ ] Lint and type checks passing for `apps/backend` (including `lint:invariants`), and `pnpm --filter web build` passing
-- [ ] Accessibility: not applicable (no navbar, list, detail or control change)
-- [ ] `Query.events` results unchanged (the regression family is green without edits to its expectations)
+- [x] AC satisfaction (AC 1 to 12)
+- [x] Required tests passing (backend with the row-count ratchet, the ratchets, the unchanged list tests)
+- [x] Lint and type checks passing for `apps/backend` (including `lint:invariants`), and `pnpm --filter web build` passing
+- [x] Accessibility: not applicable (no navbar, list, detail or control change)
+- [x] `Query.events` results unchanged (the regression family is green without edits to its expectations)
 
 ## Completion Status
 
-- [ ] Ready for development (2026-12-24); status `ready-for-dev`. The Pre-Coding Approval Gate is pending (delegated to the decider by the slice decisions).
+- [x] Implemented 2026-12-24; status `review`. The Pre-Coding Approval Gate was approved by the owner on 2026-12-24.
 
 Ultimate context engine analysis completed - comprehensive developer guide created.
 
@@ -302,24 +302,61 @@ Ultimate context engine analysis completed - comprehensive developer guide creat
 
 ### Agent Model Used
 
-Story created by claude-sonnet-5-5 (bmad-create-story, 2026-12-24).
+Story created by claude-sonnet-5-5 (bmad-create-story, 2026-12-24). Implemented by claude-sonnet-5-5 (bmad-dev-story, 2026-12-24).
 
 ### Implementation Plan
 
-To be filled by the dev agent.
+- Extracted `apps/backend/src/lib/events/event-list-conditions.ts` (field map factory, default visibility, default date order, row projection, the three SQL helpers); `Query.events` calls it, its SQL text is unchanged.
+- `readDiscoveryPage` (`lib/discovery/read-pipeline.ts`) is the one pipeline: steps 1 and 2 (merge winner, first position wins) are one recursive statement (`winnersOfIdsSql`, one `string_to_array` text parameter cast to `uuid[]`, depth cap 5); steps 3 to 5 (Not interested, default visibility with `hidePastEventsAfterDays: 0`, the list's own time window) are `buildPipelineConditions`, used by the id filter, the date-order page and the count. Statements run in series.
+- The resolver validates every limit first, runs the silent auth probe and the viewer-zone resolution as `Query.events` does, and passes the items select and the batch hydration (schedules, highlight) to the pipeline as hooks, so `resolvers.ts` keeps `EVENT_FIELD_DEPENDENCIES` and the batch helpers.
+- `UserSettings` got a codegen mapper (`UserSettingsParent`) so the computed `personalizationAvailable` field resolver type-checks.
 
 ### Debug Log References
 
-To be filled by the dev agent.
+- `Query.events` after the move: `events-*.test.ts` (270 tests with the ratchets) green unchanged.
+- First `discovery.test.ts` run: only my expected date order was wrong (a day-11 event sorts before a day-12 event); fixed in the test, not in the code.
+- `auth-surface.ratchet.test.ts` rejected the `OPTIONAL_AUTH_ROOT_FIELDS` entry ("never calls requireAuth/requireModerator, so it is public"); moved to `PUBLIC_ROOT_FIELDS`.
+- `events` row creation in the loader test needs `extraction_ordinal` when a `post_id` is set (CHECK `events_post_id_extraction_ordinal_check`).
 
 ### Completion Notes List
 
-To be filled by the dev agent.
+- **Pre-coding choices as approved (owner, 2026-12-24):** all nine items of the gate were built as written, with one change in the label of item 9: `Query.discovery` is declared in `PUBLIC_ROOT_FIELDS`, not `OPTIONAL_AUTH_ROOT_FIELDS`, because the ratchet requires an `OPTIONAL` entry to call `requireAuth` in a branch and this resolver never does. Same reason text and source (AD-65 rule 7); the behaviour is the approved one. **Flagged for the owner**: the security rule says a `PUBLIC_ROOT_FIELDS` entry is a product decision; the field being public with an optional session is the approved decision, only the list name differs.
+- **Built as specified:** AC 1 to 12. Points the story left open and how they were decided: a call with `ids` is served in full (at most 50 ids, never cut by `limit`) and takes `source` `OWN` for a signed-in caller with the switch on and `personalized` not false, else `DATE`, with no database read; a missing bucket row gives `DATE`, a row with an empty list gives `OWN` with no items (Story 15.5 builds the row); `limit` below 1 is `BAD_USER_INPUT` as well as above 50; the date order pages do not join the main schedule row (no where condition needs it), the order text is unchanged.
+- **Query counts (as built, pinned as upper bounds by `discovery.test.ts`):** first `OWN` call at most 6, `DATE` first call at most 5, call with `ids` at most 4 (it makes 3), signed out at most 3.
+- **Existing tests touched:** none edited except `auth-surface.ratchet.test.ts` (one new entry). No test read `resolvers.ts` as text for a moved snippet.
+- **Tests added:** `src/schema/discovery.test.ts` (contract, pipeline, windows equal to the list's, call kinds, paging, limits with zero queries, query counts, no writes, authorization, log has no id, `personalizationAvailable`), `src/lib/discovery/load-candidates.test.ts`, `src/lib/discovery/read-buckets.test.ts`, `src/lib/discovery/discovery-read-pipeline.ratchet.test.ts` (with negative controls), `src/lib/events/event-list-conditions.test.ts` (SQL text of the default order, the visibility list, the field map). Loader limit: an event whose only displayed rows have ended is not a candidate (past events are out), so the "only an ended row" step of the three-step pick cannot be reached through the candidate set; the upcoming-over-ended-main and the month row cases are tested.
+- **Verification Plan commands run:** `pnpm --filter @festgrid/database build` was done by the session start hook; backend suite through `run-check.ts --kind test` (full, unfiltered, the row-count ratchet included); `run-check.ts --kind lint` (0 errors, includes `lint:invariants`) and `--kind build` (backend `tsc`, `pnpm --filter web build`): all exit 0. `pnpm codegen` for backend and web regenerated both generated files.
+- **E2E:** none; no user flow exists yet (the first is Story 15.3, the first Discovery screen Story 15.7).
+- **Infrastructure diagram:** `architecture-diagram.md` and `high-level-overview.md` are NOT changed: no service, queue, Lambda, schedule, scraper, database or library is added. `docs/infrastructure/2-backend.md` has the new section "Discovery read path (Story 15.4)".
+- **Nothing under `packages/domain/src/discovery` was added or imported.** No migration. The candidate loader is not called by any request.
 
 ### File List
 
-To be filled by the dev agent.
+- `apps/backend/src/lib/events/event-list-conditions.ts` (new)
+- `apps/backend/src/lib/events/event-list-conditions.test.ts` (new)
+- `apps/backend/src/lib/discovery/index.ts` (new)
+- `apps/backend/src/lib/discovery/read-pipeline.ts` (new)
+- `apps/backend/src/lib/discovery/read-own-bucket.ts` (new)
+- `apps/backend/src/lib/discovery/read-anonymous-bucket.ts` (new)
+- `apps/backend/src/lib/discovery/load-candidates.ts` (new)
+- `apps/backend/src/lib/discovery/load-candidates.test.ts` (new)
+- `apps/backend/src/lib/discovery/read-buckets.test.ts` (new)
+- `apps/backend/src/lib/discovery/discovery-read-pipeline.ratchet.test.ts` (new)
+- `apps/backend/src/schema/discovery.graphql` (new)
+- `apps/backend/src/schema/discovery.test.ts` (new)
+- `apps/backend/src/schema/events.graphql` (modified: `EventConnection.discovery`)
+- `apps/backend/src/schema/user-settings.graphql` (modified: `personalizationAvailable`)
+- `apps/backend/src/schema/resolvers.ts` (modified: `Query.events` uses the shared module; `Query.discovery`; `UserSettings.personalizationAvailable`)
+- `apps/backend/src/schema/auth-surface.ratchet.test.ts` (modified: `Query.discovery` in `PUBLIC_ROOT_FIELDS`)
+- `apps/backend/src/lib/graphql-mappers.ts` (modified: `UserSettingsParent`)
+- `apps/backend/codegen.ts` (modified: the `UserSettings` mapper)
+- `apps/backend/src/generated/resolvers-types.ts` (regenerated)
+- `apps/web/src/generated/graphql.ts` (regenerated)
+- `docs/infrastructure/2-backend.md` (modified: "Discovery read path (Story 15.4)")
+- `_bmad-output/implementation-artifacts/15-4-read-discovery-through-the-discovery-query.md` (this file)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (status moves)
 
 ## Change Log
 
 - 2026-12-24: Story 15.4 created (ready-for-dev).
+- 2026-12-24: Story 15.4 implemented: shared list-conditions module, `Query.discovery` with the one read pipeline, two bucket readers, candidate loader, `UserSettings.personalizationAvailable`, ratchet and tests, docs; status `review`.

@@ -2,6 +2,8 @@ type UserSettings {
   id: ID!
   hidePastEventsAfterDays: Int!
   pushNotificationsEnabled: Boolean!
+  # Story 15.4 (AD-69 rule 1): read-only, true when the server switch of Personalized Discovery is on. Not in UpdateUserSettingsInput.
+  personalizationAvailable: Boolean!
   createdAt: String!
   updatedAt: String!
 }

@@ -1,0 +1,109 @@
+import test from 'node:test';
+import * as assert from 'node:assert';
+import { eq, inArray, like } from 'drizzle-orm';
+import { users, events, schedules, posts, socialMediaAccountProfiles, eventNotInterested } from '@festgrid/database';
+import { db } from '../../db/client.js';
+import { loadDiscoveryCandidates, DISCOVERY_CANDIDATE_WINDOW_DAYS } from './load-candidates.js';
+
+// Story 15.4 AC 9 and Task 4: the candidate loader, on the real test database. Far-future dates and a pinned `now`.
+const PREFIX = 'discovery-candidates-15-4 ';
+const NOW = new Date('2036-03-10T05:00:00Z'); // 12:00 on 2036-03-10 in Jakarta
+const KEYS = ['accountId', 'categories', 'datePrecision', 'id', 'postedAt', 'startDate', 'types', 'venues'];
+
+test('loadDiscoveryCandidates (Story 15.4)', async (t) => {
+  await db.delete(events).where(like(events.eventName, `${PREFIX}%`));
+  const eventIds: string[] = [];
+  const postIds: string[] = [];
+  const userIds: string[] = [];
+  let profileId: string | null = null;
+
+  async function seed(name: string, rows: { start: string; end?: string; main?: boolean; lat?: number | null; lng?: number | null; precision?: 'day' | 'month' }[], extra: Partial<typeof events.$inferInsert> = {}) {
+    const [event] = await db.insert(events).values({ eventName: `${PREFIX}${name}`, location: 'Test City', ...extra }).returning();
+    eventIds.push(event.id);
+    for (const r of rows) {
+      await db.insert(schedules).values({
+        eventId: event.id,
+        eventStartDate: r.start,
+        eventEndDate: r.end ?? null,
+        isMainSchedule: r.main ?? false,
+        latitude: r.lat ?? null,
+        longitude: r.lng ?? null,
+        ...(r.precision ? { datePrecision: r.precision } : {}),
+      });
+    }
+    return event.id;
+  }
+
+  const [profile] = await db.insert(socialMediaAccountProfiles).values({ accountId: `disc-154-${Math.random()}`, platform: 'instagram', username: `disc154${Math.floor(Math.random() * 1e9)}`, displayName: 'Disc' }).returning();
+  profileId = profile.id;
+  const [post] = await db.insert(posts).values({ accountId: profile.id, platform: 'instagram', postUrl: `https://example.com/p/${Math.random()}`, publishedAt: new Date('2036-02-20T13:45:10.123Z') }).returning();
+  postIds.push(post.id);
+
+  // Upcoming row beats an earlier-ended main row; two venues, one with a missing coordinate.
+  const upcoming = await seed('upcoming', [
+    { start: '2036-03-05', end: '2036-03-06', main: true, lat: -6.2, lng: 106.8 },
+    { start: '2036-04-03', lat: -7.25, lng: 112.75 },
+    { start: '2036-04-09', lat: -7.0, lng: null },
+  ], { postId: post.id, extractionOrdinal: 0, categories: ['MUSIC'], types: ['CONCERT'] });
+  const onlyMain = await seed('only main', [{ start: '2036-03-20', main: true }]);
+  const month = await seed('month row', [{ start: '2036-04-01', end: '2036-04-30', main: true, precision: 'month' }]);
+  const outside = await seed('outside the 60 days', [{ start: '2036-06-20', main: true }]);
+  const ended = await seed('ended', [{ start: '2036-03-01', main: true }]);
+  const marked = await seed('not interested', [{ start: '2036-03-21', main: true }]);
+  const [me] = await db.insert(users).values({ email: `disc-load-${Math.random()}@example.com`, name: 'Loader', role: 'user' }).returning();
+  userIds.push(me.id);
+  await db.insert(eventNotInterested).values({ userId: me.id, eventId: marked });
+
+  t.after(async () => {
+    await db.delete(events).where(inArray(events.id, eventIds));
+    if (postIds.length) await db.delete(posts).where(inArray(posts.id, postIds));
+    if (profileId) await db.delete(socialMediaAccountProfiles).where(eq(socialMediaAccountProfiles.id, profileId));
+    await db.delete(users).where(inArray(users.id, userIds));
+  });
+
+  const load = async (userId: string | null) => {
+    const rows = await loadDiscoveryCandidates({ userId, now: NOW, timezone: 'Asia/Jakarta' });
+    return new Map(rows.filter((row) => eventIds.includes(row.id)).map((row) => [row.id, row]));
+  };
+
+  await t.test('exactly the DiscoveryCandidate keys, empty arrays and nulls never undefined (AC 9)', async () => {
+    const rows = await load(null);
+    for (const row of rows.values()) {
+      assert.deepStrictEqual(Object.keys(row).sort(), KEYS);
+      assert.ok(Array.isArray(row.categories) && Array.isArray(row.types) && Array.isArray(row.venues));
+    }
+    const plain = rows.get(onlyMain)!;
+    assert.deepStrictEqual(plain, { id: onlyMain, categories: [], types: [], accountId: null, postedAt: null, startDate: '2036-03-20', datePrecision: 'day', venues: [] });
+  });
+
+  await t.test('the post gives accountId and a UTC ISO postedAt; categories and types come through', async () => {
+    const row = (await load(null)).get(upcoming)!;
+    assert.strictEqual(row.accountId, profile.id);
+    assert.strictEqual(row.postedAt, '2036-02-20T13:45:10.123Z');
+    assert.deepStrictEqual(row.categories, ['MUSIC']);
+    assert.deepStrictEqual(row.types, ['CONCERT']);
+  });
+
+  await t.test('the picked row is the one the list sorts by: upcoming first, month row by its first day with precision month', async () => {
+    const rows = await load(null);
+    assert.strictEqual(rows.get(upcoming)!.startDate, '2036-04-03', 'the upcoming row, not the ended main row');
+    assert.strictEqual(rows.get(onlyMain)!.startDate, '2036-03-20');
+    assert.strictEqual(rows.get(month)!.startDate, '2036-04-01');
+    assert.strictEqual(rows.get(month)!.datePrecision, 'month');
+  });
+
+  await t.test('venues keep only rows with both numbers, as numbers', async () => {
+    const row = (await load(null)).get(upcoming)!;
+    assert.deepStrictEqual(row.venues, [{ latitude: -7.25, longitude: 112.75 }]);
+  });
+
+  await t.test('the set: outside the window, ended and (for a user) Not interested events are absent; no user skips that step', async () => {
+    const anonymous = await load(null);
+    assert.ok(!anonymous.has(outside) && !anonymous.has(ended));
+    assert.ok(anonymous.has(marked), 'userId null skips the Not interested step');
+    const mine = await load(me.id);
+    assert.ok(!mine.has(marked));
+    assert.ok(mine.has(upcoming));
+    assert.strictEqual(DISCOVERY_CANDIDATE_WINDOW_DAYS, 60);
+  });
+});

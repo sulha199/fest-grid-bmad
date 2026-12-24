@@ -322,6 +322,36 @@ export enum DestinationKind {
   Shortener = 'SHORTENER'
 }
 
+export type DiscoveryInfo = {
+  __typename?: 'DiscoveryInfo';
+  generatedAt?: Maybe<Scalars['String']['output']>;
+  ids: Array<Scalars['ID']['output']>;
+  source: DiscoverySource;
+  stale: Scalars['Boolean']['output'];
+};
+
+export type DiscoveryInput = {
+  excludeIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  latitude?: InputMaybe<Scalars['Float']['input']>;
+  list: DiscoveryList;
+  longitude?: InputMaybe<Scalars['Float']['input']>;
+  personalized?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+export enum DiscoveryList {
+  Anytime = 'ANYTIME',
+  Next_7Days = 'NEXT_7_DAYS',
+  Today = 'TODAY'
+}
+
+export enum DiscoverySource {
+  Anonymous = 'ANONYMOUS',
+  Date = 'DATE',
+  Merged = 'MERGED',
+  Own = 'OWN'
+}
+
 export type EmbedDomain = {
   __typename?: 'EmbedDomain';
   createdAt: Scalars['String']['output'];
@@ -406,6 +436,7 @@ export enum EventCategory {
 
 export type EventConnection = {
   __typename?: 'EventConnection';
+  discovery?: Maybe<DiscoveryInfo>;
   hasMore: Scalars['Boolean']['output'];
   items: Array<Event>;
   totalCount: Scalars['Int']['output'];
@@ -1529,6 +1560,7 @@ export type Query = {
   __typename?: 'Query';
   activeJobs: Array<Job>;
   addressAutocomplete: Array<AddressSuggestion>;
+  discovery: EventConnection;
   embedDomainsForWidget: Array<EmbedDomain>;
   event?: Maybe<Event>;
   eventBySlug?: Maybe<Event>;
@@ -1606,6 +1638,14 @@ export type QueryActiveJobsArgs = {
 
 export type QueryAddressAutocompleteArgs = {
   input: Scalars['String']['input'];
+};
+
+
+export type QueryDiscoveryArgs = {
+  input: DiscoveryInput;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  offset?: InputMaybe<Scalars['Int']['input']>;
+  timezone?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -2288,6 +2328,7 @@ export type UserSettings = {
   createdAt: Scalars['String']['output'];
   hidePastEventsAfterDays: Scalars['Int']['output'];
   id: Scalars['ID']['output'];
+  personalizationAvailable: Scalars['Boolean']['output'];
   pushNotificationsEnabled: Scalars['Boolean']['output'];
   updatedAt: Scalars['String']['output'];
 };
