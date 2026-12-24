@@ -100,3 +100,14 @@ Status after review: in-progress
 - Answer: Approve
 - Request: gate-12.6-1798058764535-1
 - Pre-Coding Approval Gate: APPROVED for Story 12.6 Part A; recorded in the story file. (owner, popup of the root session, 2026-12-24: "Approve")
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: HOLD in the pipeline: Story 11.30's row went `backlog` to `in-progress` (commit `8c63be11` on master, another session's claim in slice C10, brought in by the required master merge; this slice did not edit it). May the run resume with `--accept-held 11.30`?
+- Answer: Accept 11.30 (Recommended). (owner, popup of the root session, 2026-12-24)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Story 12.6 Part A: six parity differences were left open (no rule picks a side): 1 "Daftar" button padding; 2 low-confidence note (built: one plain line; frame `sheet-phone-states`: a dashed box, the note left and the post link right); 3 side card padding 16 against 20 px; 4 side card status caption weight and tracking; 5 bar button shadow 4 against 2 px; 6 arrow on the popup bar's button. What should happen?
+- Answer: Match #2 only (Recommended): draw the low-confidence note of a sheet row as the frame's dashed box; keep 1, 3, 4, 5 and 6 as built and turn their ledger entries into `accepted`, citing this answer. (owner, popup of the root session, 2026-12-24)
+- To do in the follow-up round of the Part A code review (or a separate pass if that round does not run): make the change for 2 in code with its test, run `scope:classify` first, update the parity entries and ledger (2 fixed; 1, 3 to 6 accepted), and the story file's notes.
