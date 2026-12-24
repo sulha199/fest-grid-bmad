@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { GET } from './route';
+import { GET as google } from '../google/route';
+import { GET as outlook } from '../outlook/route';
 import { NextRequest } from 'next/server';
 import { graphqlClient } from '@/lib/graphql-client';
 
@@ -120,5 +122,67 @@ describe('ICS Route Handler', () => {
     expect(res.status).toBe(500);
     const data = await res.json();
     expect(data.error).toBe('Internal Server Error');
+  });
+
+  const oneSchedule = {
+    event: {
+      id: 'evt-1',
+      eventName: 'Test Event',
+      slug: 'test-event',
+      schedules: [{ id: 'sched-1', title: 'Sesi Pagi', eventStartDate: '2026-08-10' }],
+    },
+  };
+
+  it('names a one-schedule file after the event and the schedule, with the localized event link first', async () => {
+    vi.mocked(graphqlClient.request).mockResolvedValueOnce(oneSchedule);
+
+    const res = await GET(new NextRequest('http://localhost:3000/api/calendar/ics?eventId=evt-1&scheduleId=sched-1&locale=id'));
+
+    expect(res.headers.get('Content-Disposition')).toBe('attachment; filename="test-event-sesi-pagi.ics"');
+    const text = (await res.text()).replace(/\r\n[ \t]/g, '');
+    expect(text).toContain('DESCRIPTION:Detail acara & info terbaru di FestDaily:\\nhttp://localhost:3000/id/events/test-event');
+  });
+
+  it('sends no Content-Disposition with open=1, so iOS shows its calendar sheet', async () => {
+    vi.mocked(graphqlClient.request).mockResolvedValueOnce(oneSchedule);
+
+    const res = await GET(new NextRequest('http://localhost:3000/api/calendar/ics/test-event.ics?eventId=evt-1&open=1'));
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toBe('text/calendar; charset=utf-8');
+    expect(res.headers.has('Content-Disposition')).toBe(false);
+  });
+
+  describe.each([
+    ['google', google, 'https://calendar.google.com/calendar/render?'],
+    ['outlook', outlook, 'https://outlook.live.com/calendar/0/deeplink/compose?'],
+  ])('%s link route', (name, handler, prefix) => {
+    const url = (query: string) => new NextRequest(`http://localhost:3000/api/calendar/${name}?${query}`);
+
+    it('redirects one schedule to the filled-in form', async () => {
+      vi.mocked(graphqlClient.request).mockResolvedValueOnce(oneSchedule);
+
+      const res = await handler(url('eventId=evt-1&scheduleId=sched-1&locale=en'));
+
+      expect(res.status).toBe(302);
+      expect(res.headers.get('Location')?.startsWith(prefix)).toBe(true);
+      expect(res.headers.get('Location')).toContain(encodeURIComponent('http://localhost:3000/en/events/test-event'));
+    });
+
+    it('refuses anything but exactly one schedule', async () => {
+      for (const query of ['eventId=evt-1', 'scheduleId=sched-1', 'eventId=evt-1&scheduleId=a&scheduleId=b']) {
+        expect((await handler(url(query))).status).toBe(400);
+      }
+      expect(graphqlClient.request).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 for an unknown event or schedule and 500 for a failure', async () => {
+      vi.mocked(graphqlClient.request).mockResolvedValueOnce({ event: null });
+      expect((await handler(url('eventId=evt-1&scheduleId=sched-1'))).status).toBe(404);
+      vi.mocked(graphqlClient.request).mockResolvedValueOnce(oneSchedule);
+      expect((await handler(url('eventId=evt-1&scheduleId=nope'))).status).toBe(404);
+      vi.mocked(graphqlClient.request).mockRejectedValueOnce(new Error('down'));
+      expect((await handler(url('eventId=evt-1&scheduleId=sched-1'))).status).toBe(500);
+    });
   });
 });
