@@ -60,3 +60,8 @@ Status after review: in-progress
 ### Relayed instruction 2026-12-24 (owner)
 
 - "Pull master too, because the hashtag location has moved (so that this change is not reverted)." Pull request #430 (`cbafa861`) put the hashtags under the Sources header and the distance in every place pill; #432 opens the sign-in popup on every login gate. Keep all of it: the `sheet-*.html` frames and the gate mockup still draw hashtags under the title, which is the OLD position and is never restored; do not move or re-add them in `EventTitleBlock`, the detail view or any parity manifest. Merge `origin/master` before editing and before every push. (owner, chat, 2026-12-24)
+
+### Relayed instruction 2026-12-24 (owner)
+
+- "Run autopilot, I am going to sleep. Stop only if there is an important decision. When the work is finished, open the pull request and merge the pull request when it is green." (owner, chat, 2026-12-24)
+- How the root session applies it (not an owner decision): review patches are all applied, as the owner chose at every earlier round; a routine question is answered from the recorded decisions and marked as decided by the root under this delegation. It STOPS and asks for: a change to an acceptance criterion, scope or architecture; anything touching data, migrations, infrastructure, auth or privacy; a merge conflict in a hand-written file; a red or newly flaky check that cannot be fixed without loosening a test, rule or limit. Story 12.6 is set to `done` in the web pull request (CLAUDE.md section 6), per the approved web gate.
