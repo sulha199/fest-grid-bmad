@@ -38,6 +38,7 @@ import {
 import { useHoverFocusTooltip, useEventTimezone } from '../../hooks';
 import { useLocationDisplayText } from './LocationNotSpecifiedLabel';
 import { formatEventStatus } from './format-event-date';
+import { isRealCalendarDay, getMonthRowStatus } from '@festgrid/domain/events';
 import {
   badgeFontSizeStyleFor,
   eventCardRowFavoriteIconGrowingStyle,
@@ -104,6 +105,7 @@ export function EventCardCompact({
   eventEndDate,
   eventEndTime,
   statusLabels,
+  monthDate,
   imageUrl,
   imageFallbackUrl,
   isFavorited,
@@ -152,16 +154,20 @@ export function EventCardCompact({
 
   // AC2, Design Decision #2 — computed internally, not pre-computed by the caller: this helper
   // isn't calendar-bucket-specific (masonry `EventCard.tsx` already calls it the same way).
-  const { text: statusText, variant: statusVariant } = formatEventStatus(
-    locale,
-    timezone,
-    new Date(),
-    eventStartDate,
-    eventStartTime,
-    eventEndDate,
-    eventEndTime,
-    statusLabels
-  );
+  const now = new Date();
+  // Story 11.33 part B: a `month` row never reads live (owner Q-f, 2026-12-24): upcoming before its month, "this month" during it, ended after.
+  const monthStatus =
+    monthDate && isRealCalendarDay(monthDate.month) && isRealCalendarDay(monthDate.lastDay) ? getMonthRowStatus(monthDate, now, timezone) : null;
+  const { text: statusText, variant: statusVariant } = monthStatus
+    ? {
+        text: {
+          UPCOMING: statusLabels?.statusUpcoming ?? 'Upcoming',
+          THIS_MONTH: statusLabels?.statusThisMonth ?? 'This month',
+          ENDED: statusLabels?.statusEnded ?? 'Ended',
+        }[monthStatus],
+        variant: 'default' as const,
+      }
+    : formatEventStatus(locale, timezone, now, eventStartDate, eventStartTime, eventEndDate, eventEndTime, statusLabels);
 
   const repeatBadge = (
     <EventCardRepeatBadge

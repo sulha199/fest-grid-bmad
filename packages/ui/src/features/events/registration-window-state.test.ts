@@ -172,4 +172,30 @@ describe('getRegistrationWindowStatus', () => {
       expect(getRegistrationWindowStatus([row(-30 * HOUR, -HOUR, tz)], NOW, 'Asia/Tokyo').status).toBe('CLOSED');
     });
   }
+
+  describe('a `month` row (Story 11.33, round 2)', () => {
+    const month = { title: 'Registration', stage: 'registration', datePrecision: 'month' as const, eventStartTime: null, eventEndTime: null };
+    const june = { ...month, eventStartDate: '2026-06-01', eventEndDate: '2026-06-30' };
+
+    it('is never OPEN inside its month, and gives no end date or chip', () => {
+      expect(getRegistrationWindowStatus([june], NOW, 'UTC')).toEqual({ status: 'UNKNOWN' });
+      expect(getOpenRegistrationWindow([june], NOW, 'UTC')).toBeNull();
+    });
+
+    it('stays UNKNOWN before its month and is CLOSED after its last day', () => {
+      expect(getRegistrationWindowStatus([{ ...june, eventStartDate: '2026-07-01', eventEndDate: '2026-07-31' }], NOW, 'UTC')).toEqual({ status: 'UNKNOWN' });
+      expect(getRegistrationWindowStatus([{ ...june, eventStartDate: '2026-05-01', eventEndDate: '2026-05-31' }], NOW, 'UTC')).toEqual({ status: 'CLOSED' });
+    });
+
+    it('does not open the window beside a day row that has ended, and does not change a running day row', () => {
+      const endedDay = row(-30 * HOUR, -HOUR, null);
+      expect(getRegistrationWindowStatus([endedDay, june], NOW, 'UTC')).toEqual({ status: 'UNKNOWN' });
+      const runningDay = row(-HOUR, 30 * HOUR, null);
+      expect(getRegistrationWindowStatus([june, runningDay], NOW, 'UTC')).toEqual({ status: 'OPEN', endDate: runningDay.eventEndDate });
+    });
+
+    it('a `day` precision row reads as before', () => {
+      expect(getRegistrationWindowStatus([{ ...june, datePrecision: 'day' }], NOW, 'UTC').status).toBe('OPEN');
+    });
+  });
 });

@@ -25,6 +25,7 @@ import { selectCardDisplaySchedule } from "@festgrid/domain/events"
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping"
 import { DayOfWeek as DomainDayOfWeek } from "@festgrid/domain/events"
 import { buildDummyDateCardLabel } from '@/features/events/dummy-date-card-label'
+import { buildMonthDateCardLabels } from '@/features/events/month-date-card-label'
 
 // Falls back to the raw enum value if a translation key is missing, so a
 // locale file drifting out of sync with the enum degrades gracefully instead
@@ -391,6 +392,7 @@ export function HomeContent() {
                   statusInDays: tEventCard.raw('statusInDays'),
                   statusUpcoming: tEventCard('statusUpcoming'),
                   dummyDateLabel: buildDummyDateCardLabel(tEventCard),
+                  ...buildMonthDateCardLabels(tEventCard),
                   tomorrow: tEventCard('tomorrow'),
                   nearbyBadge: (distanceKm: number) => formatLocalizedNearbyBadgeDistance(locale, distanceKm),
                 }}

@@ -1568,3 +1568,130 @@ function DialogHarness(props: React.ComponentProps<typeof EventDetailView>) {
     </>
   );
 }
+
+// Story 11.33 part B: the add-to-calendar dialog does not list a `month` row (the API refuses its id).
+describe('EventDetailView add-to-calendar dialog and month rows (Story 11.33 part B)', () => {
+  afterEach(() => {
+    cleanup();
+  });
+  it('lists the day rows and leaves the month row out', () => {
+    render(
+      <EventDetailView
+        eventName="Fictional Fest"
+        location="Fictional Hall"
+        schedules={[
+          { id: 'day-1', eventStartDate: '2027-05-10', title: 'Day row', datePrecision: 'day' },
+          { id: 'month-1', eventStartDate: '2027-05-01', eventEndDate: '2027-05-31', title: 'Month row', datePrecision: 'month' },
+        ]}
+        labels={{ ...bodyTestLabels, addToCalendarDialogTitle: 'Select Schedules', addToCalendarConfirmLabel: 'Confirm', addToCalendarCancelLabel: 'Cancel', defaultScheduleTitle: 'Schedule' } as never}
+        onAddToCalendar={vi.fn()}
+        addToCalendarDialog={{ open: true, onOpenChange: vi.fn() }}
+      />,
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Day row')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Month row')).toBeNull();
+  });
+
+  it('keeps the ticks when the parent re-renders while the dialog is open (the filtered list is memoized)', () => {
+    const schedules = [
+      { id: 'day-1', eventStartDate: '2027-05-10', title: 'Day row', datePrecision: 'day' },
+      { id: 'day-2', eventStartDate: '2027-05-12', title: 'Second row', datePrecision: 'day' },
+      { id: 'month-1', eventStartDate: '2027-05-01', eventEndDate: '2027-05-31', title: 'Month row', datePrecision: 'month' },
+    ] as never;
+    const labels = { ...bodyTestLabels, addToCalendarDialogTitle: 'Select Schedules', addToCalendarConfirmLabel: 'Confirm', addToCalendarCancelLabel: 'Cancel', defaultScheduleTitle: 'Schedule' } as never;
+    const view = (eventName: string) => (
+      <EventDetailView
+        eventName={eventName}
+        location="Fictional Hall"
+        schedules={schedules}
+        labels={labels}
+        onAddToCalendar={vi.fn()}
+        addToCalendarDialog={{ open: true, onOpenChange: vi.fn() }}
+      />
+    );
+    const { rerender } = render(view('Fictional Fest'));
+    const box = within(screen.getByRole('dialog')).getAllByRole('checkbox')[0];
+    fireEvent.click(box);
+    expect(within(screen.getByRole('dialog')).getAllByRole('checkbox')[0]).toBeChecked();
+    rerender(view('Fictional Fest, renamed'));
+    expect(within(screen.getByRole('dialog')).getAllByRole('checkbox')[0]).toBeChecked();
+  });
+});
+
+// Story 11.33 part B review: the related-events compact card never prints the first day of a month as a day and never reads live.
+describe('EventDetailView related events and month rows (Story 11.33 part B review)', () => {
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+  const month = { id: 'ev-m', slug: 'ev-m', eventName: 'Month Event', isMainSchedule: true, datePrecision: 'month', eventStartDate: '2027-05-01', eventEndDate: '2027-05-31' };
+  const day = { id: 'ev-d', slug: 'ev-d', eventName: 'Day Event', isMainSchedule: true, eventStartDate: '2027-05-01', eventEndDate: '2027-05-31' };
+  const labels = {
+    ...bodyTestLabels,
+    scheduleStatusThisMonth: 'This month',
+    scheduleStatusMonthUpcoming: 'Upcoming',
+    scheduleStatusMonthEnded: 'Ended',
+  } as never;
+  const renderRelated = (events: object[]) =>
+    render(
+      <EventDetailView
+        eventName="Fictional Fest"
+        location="Fictional Hall"
+        schedules={[]}
+        labels={labels}
+        locale="en-US"
+        relatedEventGroups={[{ postId: 'p1', accountLabel: 'Events from Acme', events: events as never, totalCount: events.length }]}
+      />,
+    );
+
+  it('shows the month and year in the date box and "This month" during the month, not a day or a live status', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-05-10T10:00:00Z'));
+    renderRelated([month]);
+    const card = screen.getByTestId('event-card-compact');
+    expect(within(card).getByText('May')).toBeInTheDocument();
+    expect(within(card).getByText('2027')).toBeInTheDocument();
+    expect(within(card).queryByText('1')).toBeNull();
+    expect(within(card).getByText('This month')).toBeInTheDocument();
+    expect(within(card).queryByText(/Ends|Happening|Today/i)).toBeNull();
+  });
+
+  it('reads Upcoming the day before the month and Ended the day after its last day', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-04-30T10:00:00Z'));
+    const { unmount } = renderRelated([month]);
+    expect(screen.getByText('Upcoming')).toBeInTheDocument();
+    unmount();
+    // After the last day the related list hides the row (ended), so the pill is not reachable here: the card test pins "Ended".
+    vi.setSystemTime(new Date('2027-06-01T10:00:00Z'));
+    renderRelated([month]);
+    expect(screen.queryByTestId('event-card-compact')).toBeNull();
+  });
+
+  it('a month row never sorts as happening now: a day event that started earlier comes first, a day row is unchanged', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-05-10T10:00:00Z'));
+    const running = { ...day, id: 'ev-r', slug: 'ev-r', eventName: 'Running Event', eventStartDate: '2027-05-08', eventEndDate: '2027-05-20' };
+    renderRelated([month, running]);
+    const names = screen.getAllByTestId('event-card-compact').map((c) => c.textContent ?? '');
+    expect(names[0]).toContain('Running Event');
+    expect(names[1]).toContain('Month Event');
+  });
+
+  it('a day row with the same dates keeps its date box and live status (unchanged)', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-05-10T10:00:00Z'));
+    renderRelated([day]);
+    const card = screen.getByTestId('event-card-compact');
+    expect(within(card).queryByText('2027')).toBeNull();
+    expect(within(card).queryByText('This month')).toBeNull();
+  });
+
+  it('a malformed month row (not one whole month) falls back to the normal box', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-05-10T10:00:00Z'));
+    renderRelated([{ ...month, eventEndDate: '2027-05-28' }]);
+    expect(within(screen.getByTestId('event-card-compact')).queryByText('This month')).toBeNull();
+  });
+});

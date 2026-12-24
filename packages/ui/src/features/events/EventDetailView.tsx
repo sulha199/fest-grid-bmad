@@ -1,13 +1,13 @@
 import React from 'react';
 import { ExternalLink, Info, Instagram, Phone, Link as LinkIcon } from 'lucide-react';
-import { isUnfilledValue, LOCATION_NOT_SPECIFIED } from '@festgrid/domain/events';
+import { isUnfilledValue, LOCATION_NOT_SPECIFIED, getMonthDateParts } from '@festgrid/domain/events';
 import { EventDetailViewProps, ScheduleDetail, EventDetailViewLabels, EventDetailViewRelatedEventGroup, EventDetailViewRelatedEvent } from './EventDetailView.types';
 import { EventDetailSkeleton } from './EventDetailSkeleton';
 import { EventTitleBlock } from './EventTitleBlock';
 import { EventHighlightCallout } from './EventHighlightCallout';
 import { EventScheduleTimeline } from './EventScheduleTimeline';
 import { EventSourcePosts } from './EventSourcePosts';
-import { computeRelatedEventDateBox, selectAndSortRelatedEvents, formatScheduleDateRange } from './format-event-date';
+import { computeMonthDateBox, computeRelatedEventDateBox, selectAndSortRelatedEvents, formatScheduleDateRange, type EventStatusLabels } from './format-event-date';
 import { EventCardCompact } from './EventCardCompact';
 import { OVERLAY_MODAL_Z } from '../../core/overlay-z';
 import { useScopedTimezone } from '../../hooks/useScopedLocale';
@@ -106,6 +106,10 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
 
   // Story 11.19: the stored placeholder ("Location not specified") is not a place: no address line, no map link, like a blank one.
   const hasEventLocation = !isUnfilledValue(location, [LOCATION_NOT_SPECIFIED]);
+
+  // Story 11.33 part B: a `month` row cannot be added (the API refuses it), so the dialog does not list it. Memoized: the dialog resets its ticks
+  // whenever this array changes, so a new array on every render would wipe them on any parent re-render while it is open.
+  const calendarSchedules = React.useMemo(() => schedules.filter((s) => s.datePrecision !== 'month'), [schedules]);
 
   if (loading) {
     return <EventDetailSkeleton label={labels.loadingText} />;
@@ -340,6 +344,11 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                   group={group}
                   locale={locale}
                   seeAllLabel={labels.relatedEventsSeeAllLabel}
+                  monthStatusLabels={{
+                    statusUpcoming: labels.scheduleStatusMonthUpcoming,
+                    statusThisMonth: labels.scheduleStatusThisMonth,
+                    statusEnded: labels.scheduleStatusMonthEnded,
+                  }}
                   onRelatedEventClick={onRelatedEventClick}
                 />
               ))
@@ -351,7 +360,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         <AddToCalendarDialog
           isOpen={addToCalendarDialog.open}
           onClose={() => addToCalendarDialog.onOpenChange(false)}
-          schedules={schedules}
+          schedules={calendarSchedules}
           labels={labels}
           onConfirm={onAddToCalendar}
           locale={locale}
@@ -368,6 +377,8 @@ interface RelatedEventsGroupSectionProps {
   group: EventDetailViewRelatedEventGroup;
   locale: string;
   seeAllLabel?: (count: number) => string;
+  /** Story 11.33: the pill words of a `month` row (the detail badge words, owner 2026-12-24). */
+  monthStatusLabels?: EventStatusLabels;
   onRelatedEventClick?: (event: EventDetailViewRelatedEvent) => void;
 }
 
@@ -383,6 +394,7 @@ const RelatedEventsGroupSection: React.FC<RelatedEventsGroupSectionProps> = ({
   group,
   locale,
   seeAllLabel,
+  monthStatusLabels,
   onRelatedEventClick,
 }) => {
   // Ended events are hidden and the rest ordered happening-now-first (see
@@ -423,7 +435,12 @@ const RelatedEventsGroupSection: React.FC<RelatedEventsGroupSectionProps> = ({
               </li>
             ))
           : visibleEvents.map((event) => {
-              const dateBoxContent = computeRelatedEventDateBox(
+              // Story 11.33 part B: a whole-month `month` row shows the month and year in the date box (never its first day as a day) and
+              // the month pill; a malformed one falls back to the normal box, as the card does.
+              const monthParts = getMonthDateParts({ datePrecision: event.datePrecision, eventStartDate: event.eventStartDate, eventEndDate: event.eventEndDate });
+              const monthBox = monthParts ? computeMonthDateBox(locale, monthParts.month) : null;
+              const monthDate = monthBox && monthParts ? { month: monthParts.month, lastDay: monthParts.lastDay } : null;
+              const dateBoxContent = monthBox ? { ...monthBox, tillLabel: '' } : computeRelatedEventDateBox(
                 locale,
                 undefined,
                 now,
@@ -433,7 +450,7 @@ const RelatedEventsGroupSection: React.FC<RelatedEventsGroupSectionProps> = ({
                 event.eventEndTime,
                 'till'
               );
-              const isMultiDayRun = (event.eventEndDate ?? event.eventStartDate) !== event.eventStartDate;
+              const isMultiDayRun = !monthDate && (event.eventEndDate ?? event.eventStartDate) !== event.eventStartDate;
 
               return (
                 <li key={event.id}>
@@ -449,6 +466,8 @@ const RelatedEventsGroupSection: React.FC<RelatedEventsGroupSectionProps> = ({
                     eventStartTime={event.eventStartTime}
                     eventEndDate={event.eventEndDate}
                     eventEndTime={event.eventEndTime}
+                    monthDate={monthDate}
+                    statusLabels={monthDate ? monthStatusLabels : undefined}
                     imageUrl={event.imageUrl || undefined}
                     imageFallbackUrl={event.imageFallbackUrl}
                     isFavorited={event.isFavorited}

@@ -10,6 +10,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { EventCard } from '@festgrid/ui/event-card';
 import { buildDummyDateCardLabel } from '../../../../apps/web/src/features/events/dummy-date-card-label';
+import { buildMonthDateCardLabels } from '../../../../apps/web/src/features/events/month-date-card-label';
 import en from '../../../../apps/web/locales/en.json';
 import id from '../../../../apps/web/locales/id.json';
 
@@ -46,11 +47,13 @@ const noop = (): void => undefined;
 // Story 11.14: the real resolver over the shipped strings, for a state that sets `dummyDate` (no effect on a state that does not).
 const dummyMessages = (String(input.props.locale ?? '').startsWith('id') ? id.EventCard : en.EventCard) as Record<string, string>;
 const dummyDateLabel = buildDummyDateCardLabel((key, values) => (dummyMessages[key] ?? '').replace('{date}', values?.date ?? ''));
+// Story 11.33 part B: the real month-date resolvers over the same strings, for a state that sets `monthDate` (no effect on a state that does not).
+const monthLabels = buildMonthDateCardLabels((key, values) => (dummyMessages[key] ?? '').replace('{month}', values?.month ?? ''));
 const props = {
   ...input.props,
   onClick: noop,
   onFavoriteToggle: noop,
-  labels: { ...(input.props.labels as object), dummyDateLabel, nearbyBadge: (km: number) => `${km.toFixed(1)} km` },
+  labels: { ...(input.props.labels as object), ...monthLabels, dummyDateLabel, nearbyBadge: (km: number) => `${km.toFixed(1)} km` },
 } as unknown as Parameters<typeof EventCard>[0];
 
 createRoot(document.getElementById('root') as HTMLElement).render(React.createElement(EventCard, props));

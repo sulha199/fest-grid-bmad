@@ -14,6 +14,8 @@ export interface RegistrationWindowSchedule {
   eventEndTime?: string | null;
   timezone?: string | null;
   timezoneStatus?: string | null;
+  /** Story 11.33: a `month` row states only a month, never a running window. Absent means `day`. */
+  datePrecision?: string | null;
 }
 
 export interface OpenRegistrationWindow {
@@ -31,6 +33,9 @@ export interface OpenRegistrationWindow {
  * `isDisplay` means "this row's date is the card date" (`computeDisplayFlags`, AD-58), NOT "hidden": an event with an `event` row (or a
  * competition with a `submission` row) flags only those, so its registration rows are all false and still count. Only when no such row
  * carries the card date is a false registration row one the flag rule blocked (a vendor or sponsor audience), and it is skipped.
+ * Story 11.33 (round 2): a `month` row is never running (its first day is a placeholder, nobody announced a start), so it never makes the
+ * window OPEN and gives no end date; it still counts as qualifying and, after its last day, as ended (CLOSED), like the ENDED state of
+ * `getEventActionTimeState`. Before and during its month it is `UNKNOWN`.
  * The chip and the bar's status text both come from here, so they never disagree. `now` is passed in (no clock here).
  */
 export function getOpenRegistrationWindow(
@@ -69,6 +74,7 @@ export function getRegistrationWindowStatus(
       ended += 1;
       continue;
     }
+    if (s.datePrecision === 'month') continue;
     if (combineDateTime(s.eventStartDate, s.eventStartTime, zone).getTime() > now.getTime()) continue;
     running = true;
     if (!s.eventEndDate) continue;

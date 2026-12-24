@@ -9,6 +9,7 @@ import { render, screen, fireEvent, cleanup, within } from '@testing-library/rea
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { EventCard } from '@festgrid/ui';
+import { buildMonthDateCardLabels } from '@/features/events/month-date-card-label';
 import { buildDummyDateCardLabel } from '../features/events/dummy-date-card-label';
 import { ReportDialog } from '../features/events/report-dialog';
 import { EventActionPanel, EventActionPanelSkeleton, EventDetailView, type EventActionPanelLabels } from '@festgrid/ui';
@@ -157,6 +158,34 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
     const pill = container.querySelector('[data-event-card-status-badge]');
     expect(pill?.textContent).toBe(messages.statusUpcoming);
     expect(pill).not.toHaveTextContent(countdown);
+    expect(describeViolations(await wcagViolations(container))).toBe('');
+  });
+
+  // Story 11.33 part B: the grid card's month-date line with the shipped EN and ID strings: the short line, the pill word, and no axe violation.
+  it.each([
+    ['en', 'en-US', 'May 2999 · date TBC', 'This month'],
+    ['id', 'id-ID', 'Mei 2999 · tgl menyusul', 'Bulan ini'],
+  ] as const)('grid card with the month-date line (Story 11.33 part B), real %s strings: zero axe violations', async (locale, intlLocale, label, pillText) => {
+    const messages = (locale === 'en' ? enMessages : idMessages).EventCard as Record<string, string>;
+    const monthLabels = buildMonthDateCardLabels((key, values) => messages[key].replace('{month}', values?.month ?? ''));
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2999-05-10T05:00:00Z'));
+    const { container } = render(
+      <EventCard
+        eventName="Fictional Fest"
+        startDate="2999-05-01"
+        endDate="2999-05-31"
+        locale={intlLocale}
+        timezone="UTC"
+        monthDate={{ stage: 'event', month: '2999-05-01', lastDay: '2999-05-31' }}
+        labels={{ ...monthLabels, statusUpcoming: messages.statusUpcoming }}
+        distanceKm={2.4}
+        onFavoriteToggle={vi.fn()}
+        href="/events/fictional"
+      />
+    );
+    expect(container.querySelector('[data-event-card-meta] [aria-hidden="true"]')).toHaveTextContent(label);
+    expect(container.querySelector('[data-event-card-status-badge]')?.textContent).toBe(pillText);
     expect(describeViolations(await wcagViolations(container))).toBe('');
   });
 

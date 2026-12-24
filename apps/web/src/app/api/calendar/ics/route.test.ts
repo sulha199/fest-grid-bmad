@@ -185,4 +185,47 @@ describe('ICS Route Handler', () => {
       expect((await handler(url('eventId=evt-1&scheduleId=sched-1'))).status).toBe(500);
     });
   });
+
+  it('leaves a month row out of the calendar file (Story 11.33 part B)', async () => {
+    vi.mocked(graphqlClient.request).mockResolvedValueOnce({
+      event: {
+        id: 'evt-1',
+        eventName: 'Test Event',
+        slug: 'test-event',
+        schedules: [
+          { id: 'sched-day', eventStartDate: '2027-05-10', datePrecision: 'day' },
+          { id: 'sched-month', eventStartDate: '2027-05-01', eventEndDate: '2027-05-31', datePrecision: 'month' }
+        ]
+      }
+    });
+    const res = await GET(new NextRequest('http://localhost:3000/api/calendar/ics?eventId=evt-1'));
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(text).toContain('UID:sched-day@festdaily.app');
+    expect(text).not.toContain('sched-month');
+  });
+
+  it('answers 404 when the only schedule asked for is a month row (Story 11.33 part B)', async () => {
+    vi.mocked(graphqlClient.request).mockResolvedValueOnce({
+      event: { id: 'evt-1', eventName: 'Test', slug: 'test', schedules: [{ id: 'sched-month', eventStartDate: '2027-05-01', datePrecision: 'month' }] }
+    });
+    const res = await GET(new NextRequest('http://localhost:3000/api/calendar/ics?eventId=evt-1&scheduleId=sched-month'));
+    expect(res.status).toBe(404);
+  });
+
+  it('answers 404, not an empty 200 file, when no scheduleId is given and every row is a month row (Story 11.33 part B review)', async () => {
+    vi.mocked(graphqlClient.request).mockResolvedValueOnce({
+      event: { id: 'evt-1', eventName: 'Test', slug: 'test', schedules: [{ id: 'sched-month', eventStartDate: '2027-05-01', eventEndDate: '2027-05-31', datePrecision: 'month' }] }
+    });
+    const res = await GET(new NextRequest('http://localhost:3000/api/calendar/ics?eventId=evt-1'));
+    expect(res.status).toBe(404);
+  });
+
+  it('answers 404, not an empty 200 file, for an event with no schedule at all and no scheduleId (Story 11.33 part B, round 2)', async () => {
+    vi.mocked(graphqlClient.request).mockResolvedValueOnce({
+      event: { id: 'evt-1', eventName: 'Test', slug: 'test', schedules: [] }
+    });
+    const res = await GET(new NextRequest('http://localhost:3000/api/calendar/ics?eventId=evt-1'));
+    expect(res.status).toBe(404);
+  });
 });

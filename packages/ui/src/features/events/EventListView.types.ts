@@ -28,6 +28,8 @@ export interface EventListViewScheduleShape {
   displayStartDate?: string | null;
   displayEndDate?: string | null;
   displayIsDummy?: boolean | null;
+  /** Story 11.33 part B: `day` or `month` (the `Schedule.datePrecision` enum value, lower case); absent means `day`. */
+  datePrecision?: string | null;
 }
 
 export interface EventListViewItem {

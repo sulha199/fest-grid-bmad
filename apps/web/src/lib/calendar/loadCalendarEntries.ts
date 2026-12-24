@@ -23,7 +23,9 @@ export async function loadCalendarEntries({
   const { event } = await graphqlClient.request<GetEventForIcsExportQuery>(GetEventForIcsExportDocument, { id: eventId });
   if (!event) return { ok: false, error: 'Event not found' };
 
-  const schedules = scheduleIds.length > 0 ? event.schedules.filter((s) => scheduleIds.includes(s.id)) : event.schedules;
+  // Story 11.33 part B: a `month` row has no day, so it is never a calendar entry (the API refuses it for "add to calendar" too).
+  const dated = event.schedules.filter((s) => s.datePrecision !== 'month');
+  const schedules = scheduleIds.length > 0 ? dated.filter((s) => scheduleIds.includes(s.id)) : dated;
   if (schedules.length === 0) return { ok: false, error: 'No matching schedules found' };
 
   const labels = getCalendarEntryLabels(locale);
