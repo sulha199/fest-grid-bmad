@@ -110,3 +110,15 @@ Slice C11 (`epic-11-12-execution-slices.md`), branch `claude/s-C11-partb-preview
 - Question: The second review left patch items. Run one extra follow-up round?
 - Answer: Yes, one extra follow-up round and a third review, then stop (owner, --extra-followup).
 - Request: extra-followup-11.33
+
+### Relayed answer 2026-12-24 (owner): three patch items after the third review of part B
+
+- Question: the third and last review left 3 patch items (the calendar save sends the removal of a `month` row marked as added, so the API refuses the whole batch; three outdated sentences in the story file; one keyboard assertion that cannot fail). The pipeline has no further round. What happens?
+- Answer: "Perbaiki 3, tanpa review": one patch round by hand, then tests, lint and build; no fourth review.
+- Request: askuser-root-partb-final-patches
+
+### Relayed answer 2026-12-24 (owner): status and pull request
+
+- Question: the last review was not clean, so "done after a clean review" does not apply. What status, and a pull request?
+- Answer: "done + buka PR": after green tests, lint and build set Story 11.33 to `done`, merge `origin/master`, open the pull request to `master`; the owner merges it. The pull request text says there was no fourth review.
+- Request: askuser-root-partb-status-pr
