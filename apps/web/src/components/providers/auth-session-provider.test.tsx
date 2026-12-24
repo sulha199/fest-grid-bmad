@@ -270,7 +270,7 @@ describe('AuthSessionProvider timezone capture', () => {
     expect(updateUserTimezoneCallCount).toBe(callCountAfterInitial);
   });
 
-  it('drops the cached answers when a different account signs in, not when the same one comes back', async () => {
+  it('drops the cached answers when a different account signs in without a sign-out here, not when the same one comes back', async () => {
     mockGetSession.mockResolvedValue({ data: { session: null } });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -284,11 +284,12 @@ describe('AuthSessionProvider timezone capture', () => {
     await act(async () => authStateChangeCallback('SIGNED_IN', sessionOf('user-1')));
     queryClient.setQueryData(['mine'], 'of user-1');
 
-    await act(async () => authStateChangeCallback('SIGNED_OUT', null));
+    // Same account again, no sign-out in between (a token refresh or another tab): the cache stays.
     await act(async () => authStateChangeCallback('SIGNED_IN', sessionOf('user-1')));
     expect(queryClient.getQueryData(['mine'])).toBe('of user-1');
 
-    await act(async () => authStateChangeCallback('SIGNED_OUT', null));
+    // A different account arrives without a SIGNED_OUT event here (sign-in finished in another tab): the cache goes.
+    // (A SIGNED_OUT in this tab empties the cache by itself: auth-session-provider.signout.test.tsx.)
     await act(async () => authStateChangeCallback('SIGNED_IN', sessionOf('user-2')));
     expect(queryClient.getQueryData(['mine'])).toBeUndefined();
   });

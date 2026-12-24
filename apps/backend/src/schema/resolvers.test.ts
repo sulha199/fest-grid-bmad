@@ -4972,30 +4972,44 @@ test('setImageStorageOptIn and queryModeratorAccountProfiles integration tests',
   await t.test('queryModeratorAccountProfiles - Happy Path & Search filter', async () => {
     mockUser = { userId: '00000000-0000-0000-0000-000000000004', role: 'moderator' };
 
-    let response = await yoga.fetch('http://yoga/graphql', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        query: `
-          query {
-            queryModeratorAccountProfiles(first: 50) {
-              edges {
-                node {
-                  id
-                  displayName
-                  username
+    // Page through the list (FIND-043): the table is shared and ordered by display name, so the seeded account need not be on the first page.
+    let response: Awaited<ReturnType<typeof yoga.fetch>>;
+    let result: any;
+    let after: string | null = null;
+    let found = false;
+    do {
+      response = await yoga.fetch('http://yoga/graphql', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query: `
+            query($after: String) {
+              queryModeratorAccountProfiles(first: 50, after: $after) {
+                edges {
+                  node {
+                    id
+                    displayName
+                    username
+                  }
                 }
+                pageInfo {
+                  hasNextPage
+                  endCursor
+                }
+                totalCount
               }
-              totalCount
             }
-          }
-        `
-      })
-    });
-    let result = await response.json();
-    assert.ok(!result.errors);
-    const nodes = result.data.queryModeratorAccountProfiles.edges.map((e: any) => e.node);
-    assert.ok(nodes.some((n: any) => n.id === seededAccount.id));
+          `,
+          variables: { after },
+        })
+      });
+      result = await response.json();
+      assert.ok(!result.errors, JSON.stringify(result.errors));
+      const page = result.data.queryModeratorAccountProfiles;
+      found = page.edges.some((e: any) => e.node.id === seededAccount.id);
+      after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+    } while (!found && after);
+    assert.ok(found, 'the seeded account is listed');
 
     response = await yoga.fetch('http://yoga/graphql', {
       method: 'POST',
