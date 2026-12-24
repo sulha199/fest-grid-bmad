@@ -41,3 +41,6 @@ Input order: P (week 1, 50 km), Q (week 1, 5 km), R (week 2, 2 km), S (week 1, 1
 
 ## 9. No signal
 In area by start date, then the rest by start date. With no area: start date only.
+
+## 10. Month-only date (FR147, AD-64 rule 9)
+H "May 2027" is stored as 1 May with month precision. On 28 April it is not "starting soon". In the week order it comes after the events that have a real day in that week.
