@@ -54,3 +54,15 @@ Slice C11 (`epic-11-12-execution-slices.md`), branch `claude/s-C11-partb-preview
 - Question: after a clean code review of part B, `done` or stay `review`?
 - Answer: "done". Part B is the last part; `done` travels in this pull request and the owner's merge is the approval. The status after dev stays `review`.
 - Request: askuser-root-partb-status
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Story 11.33 part B (web) gate: I have added the part B tasks, UI design, plan and testing plan to the story file. No code is written yet. Do you approve scope (card month line with priority over the 11.14 dummy label, status pill Akan Datang / Bulan ini / Berakhir by Q-f, detail page sentence and badge, no calendar toggle, EN+ID keys, a11y cases, ledger and 2 design docs; web only, no API change) and architecture (pure domain rule getMonthDateParts + getMonthRowStatus, new monthDate prop and monthDateLabel resolver on EventCard, new THIS_MONTH badge state)? Copy to confirm. Card EN 'May 2027 · date TBC', ID 'Mei 2027 · tgl menyusul'; with a stage word, e.g. ID 'Daftar Mei 2027 · tgl menyusul' (marker kept, may wrap on a 2-col phone card). Detail sentence EN 'The exact date has not been announced; planned for May 2027.', ID 'Tanggal pastinya belum diumumkan; dijadwalkan Mei 2027.' Pill during month EN 'This month', ID 'Bulan ini'; before and after use the existing words (the detail page keeps its own 'Mendatang'/'Selesai').
+- Answer: Approve, change copy: scope, architecture, testing plan and copy are APPROVED as written, with one change (owner, 2026-12-24): the detail page badge of a month row uses the card words, ID "Akan Datang" / "Bulan ini" / "Berakhir", EN "Upcoming" / "This month" / "Ended". A day row keeps "Mendatang" / "Selesai". Record the approval in the part B gate block, then code.
+- Request: d4675456-9721-44c9-9ce1-82210fa88e4d#1
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: After a clean review, should Story 11.33 become `done`, or stay `review`? (Status after this dev round is `review` either way.)
+- Answer: done after a clean review
+- Request: d4675456-9721-44c9-9ce1-82210fa88e4d#2
