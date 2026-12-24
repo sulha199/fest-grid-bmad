@@ -147,3 +147,14 @@ test('a caller can pass its own base chooser', () => {
   const rows = [flagged('x', 'event', '2026-11-20', '2026-11-20'), flagged('y', 'event', '2026-11-21', '2026-11-21')];
   assert.strictEqual(selectCardDisplaySchedule(rows, new Date('2026-11-01T00:00:00Z'), undefined, (list) => list?.[1] ?? null)?.id, 'y');
 });
+
+test('Story 11.33 part B: month rows do not change the choice of a list with only day rows, and a month-only event shows its month row', () => {
+  const dayRows = [
+    { id: 'a', isMainSchedule: true, eventStartDate: '2027-05-10', eventEndDate: '2027-05-10' },
+    { id: 'b', isMainSchedule: false, eventStartDate: '2027-05-20', eventEndDate: '2027-05-20' },
+  ];
+  const now = new Date('2027-05-05T00:00:00Z');
+  assert.strictEqual(selectCardDisplaySchedule(dayRows, now, 'UTC')?.id, 'a');
+  const monthOnly = [{ id: 'm', isMainSchedule: true, eventStartDate: '2027-05-01', eventEndDate: '2027-05-31', datePrecision: 'month' }];
+  assert.strictEqual(selectCardDisplaySchedule(monthOnly, now, 'UTC')?.id, 'm');
+});

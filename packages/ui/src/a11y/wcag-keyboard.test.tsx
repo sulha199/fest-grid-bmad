@@ -158,6 +158,19 @@ describe('keyboard: event list', () => {
     expect(document.activeElement).toBe(screen.getByRole('link'));
   });
 
+  it('card: with the month-date line the link and the favorite stay reachable in order and nothing is nested (Story 11.33 part B)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2999-05-10T05:00:00Z'));
+    const user = userEvent.setup();
+    const { container } = render(<EventCard eventName="Summer Music Festival" startDate="2999-05-01" endDate="2999-05-31" locale="en-US" timezone="UTC" monthDate={{ stage: 'event', month: '2999-05-01', lastDay: '2999-05-31' }} labels={{ monthDateLabel: (_stage, m) => `${m} · date TBC`, monthDateSentence: (m) => `The exact date has not been announced; planned for ${m}.`, statusThisMonth: 'This month' }} onFavoriteToggle={vi.fn()} href="/en/events/summer" />);
+    expect(container.querySelector('[data-event-card-meta]')).toHaveTextContent('May 2999 · date TBC');
+    expect(container.querySelector('a button, button a, a a')).toBeNull();
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Toggle favorite' }));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('link'));
+  });
+
   it('card: with the dummy-date label the link and the favorite stay reachable in order and nothing is nested', async () => {
     // A fixed clock (Time in Tests rule), the start 3 days out: without the override the pill reads "Tuesday".
     vi.useFakeTimers({ toFake: ['Date'] });

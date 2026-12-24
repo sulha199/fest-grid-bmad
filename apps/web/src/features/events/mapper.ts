@@ -89,6 +89,11 @@ export function useEventDetailViewLabels(): EventDetailViewLabels {
     scheduleStatusNow: t('scheduleStatusNow'),
     scheduleStatusUpcoming: t('scheduleStatusUpcoming'),
     scheduleStatusEnded: t('scheduleStatusEnded'),
+    // Story 11.33 part B: the badge words and the sentence of a `month` row (owner, 2026-12-24: the card words).
+    scheduleStatusThisMonth: t('scheduleStatusThisMonth'),
+    scheduleStatusMonthUpcoming: t('scheduleStatusMonthUpcoming'),
+    scheduleStatusMonthEnded: t('scheduleStatusMonthEnded'),
+    monthDateSentence: (month: string) => t('monthDateSentence', { month }),
     scheduleRemindLabel: t('scheduleRemindLabel'),
     stageLabels: {
       event: t('stageMainEvent'),
@@ -159,6 +164,7 @@ export function mapGraphQLEventToDetailViewProps(
       displayStartDate: s.displayStartDate,
       displayEndDate: s.displayEndDate,
       displayIsDummy: s.displayIsDummy,
+      datePrecision: s.datePrecision,
     };
   });
 

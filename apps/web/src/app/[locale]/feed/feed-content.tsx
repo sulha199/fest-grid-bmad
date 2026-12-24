@@ -22,6 +22,7 @@ import { useNearbyFilter } from "../use-nearby-filter";
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping";
 import { DayOfWeek as DomainDayOfWeek } from "@festgrid/domain/events";
 import { buildDummyDateCardLabel } from '@/features/events/dummy-date-card-label'
+import { buildMonthDateCardLabels } from '@/features/events/month-date-card-label'
 
 function buildEnumLabels(values: string[], translate: (key: string) => string) {
   return Object.fromEntries(
@@ -378,6 +379,7 @@ export function FeedContent() {
                   statusInDays: tEventCard.raw("statusInDays"),
                   statusUpcoming: tEventCard("statusUpcoming"),
                   dummyDateLabel: buildDummyDateCardLabel(tEventCard),
+                  ...buildMonthDateCardLabels(tEventCard),
                   tomorrow: tEventCard("tomorrow"),
                   nearbyBadge: (distanceKm: number) => formatLocalizedNearbyBadgeDistance(locale, distanceKm),
                 }}

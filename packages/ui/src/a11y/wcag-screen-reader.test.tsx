@@ -167,6 +167,17 @@ describe('screen reader: event list', () => {
     expect(log.some((p) => p.includes('Dec 15'))).toBe(false);
   });
 
+  it('card: a month row is read as the full sentence and the distance, with "This month", and the short marker is hidden from the reader (Story 11.33 part B)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2999-05-10T05:00:00Z'));
+    const { container } = render(<EventCard eventName="Summer Music Festival" startDate="2999-05-01" endDate="2999-05-31" locale="en-US" timezone="UTC" monthDate={{ stage: 'event', month: '2999-05-01', lastDay: '2999-05-31' }} labels={{ monthDateLabel: (_stage, m) => `${m} · date TBC`, monthDateSentence: (m) => `The exact date has not been announced; planned for ${m}.`, statusThisMonth: 'This month' }} distanceKm={2.4} href="/en/events/summer" />);
+    expect(container.querySelector('[data-event-card-meta] [aria-hidden="true"]')).toHaveTextContent('May 2999 · date TBC');
+    const log = await spoken(container);
+    expect(log.some((p) => p.includes('The exact date has not been announced; planned for May 2999.') && p.includes('km'))).toBe(true);
+    expect(log.some((p) => p.includes('This month'))).toBe(true);
+    expect(log.some((p) => p.includes('date TBC'))).toBe(false);
+  });
+
   it('filters: the time toggle is a named radio group with the chosen segment checked and the others not', async () => {
     const { container } = render(<TemporalFilterToggle value="TODAY" onChange={vi.fn()} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time', caption: 'Time' }} />);
     const log = await spoken(container);

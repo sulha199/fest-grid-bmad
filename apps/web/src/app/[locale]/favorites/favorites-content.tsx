@@ -40,6 +40,7 @@ import { useViewerTimezoneState } from "@/features/events/use-viewer-timezone"
 import { useNearbyFilter } from "../use-nearby-filter"
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping"
 import { buildDummyDateCardLabel } from '@/features/events/dummy-date-card-label'
+import { buildMonthDateCardLabels } from '@/features/events/month-date-card-label'
 
 const PAGE_SIZE = 10
 
@@ -465,6 +466,7 @@ export function FavoritesContent() {
                   statusInDays: tEventCard.raw("statusInDays"),
                   statusUpcoming: tEventCard("statusUpcoming"),
                   dummyDateLabel: buildDummyDateCardLabel(tEventCard),
+                  ...buildMonthDateCardLabels(tEventCard),
                   tomorrow: tEventCard("tomorrow"),
                   nearbyBadge: (distanceKm: number) => formatLocalizedNearbyBadgeDistance(locale, distanceKm),
                 }}

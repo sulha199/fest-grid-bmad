@@ -408,7 +408,8 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         <AddToCalendarDialog
           isOpen={addToCalendarDialog.open}
           onClose={() => addToCalendarDialog.onOpenChange(false)}
-          schedules={schedules}
+          // Story 11.33 part B: a `month` row cannot be added (the API refuses it), so the dialog does not list it.
+          schedules={schedules.filter((s) => s.datePrecision !== 'month')}
           labels={labels}
           onConfirm={onAddToCalendar}
           locale={locale}

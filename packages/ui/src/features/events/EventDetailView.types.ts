@@ -44,6 +44,8 @@ export interface ScheduleDetail {
   displayStartDate?: string | null;
   displayEndDate?: string | null;
   displayIsDummy?: boolean | null;
+  /** Story 11.33 part B: `day` or `month` (absent means `day`). A `month` row shows the sentence and has no calendar toggle. */
+  datePrecision?: string | null;
 }
 
 /**
@@ -119,6 +121,12 @@ export interface EventDetailViewLabels {
   scheduleStatusNow: string;
   scheduleStatusUpcoming: string;
   scheduleStatusEnded: string;
+  /** Story 11.33 part B: the badge words of a `month` row (owner, 2026-12-24: the card words). Each falls back to the plain badge word when absent. */
+  scheduleStatusThisMonth?: string;
+  scheduleStatusMonthUpcoming?: string;
+  scheduleStatusMonthEnded?: string;
+  /** Story 11.33 part B: the full sentence of a `month` row ("The exact date has not been announced; planned for May 2027."); `month` is the long month and year. Absent: a `month` row shows its normal date line. */
+  monthDateSentence?: (month: string) => string;
   /** The visible word on the per-schedule calendar toggle ("Remind me" / "Ingatkan", 10 px by rule A-11); the accessible name is "{word}: {addToCalendarButtonLabel}". */
   scheduleRemindLabel: string;
   /** Stage labels by the stored `stage`; `other` has none. */

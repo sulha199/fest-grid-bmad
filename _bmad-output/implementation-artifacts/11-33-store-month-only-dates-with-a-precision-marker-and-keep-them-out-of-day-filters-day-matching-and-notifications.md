@@ -9,7 +9,7 @@ baseline_commit: e05cae24841205904481ea142a914a55d876a852
 - Epic: 11
 - Story ID: 11.33
 - Status: in-progress
-- Process tier: Full (a migration and a GraphQL schema change). Where: cloud. Slice C11, **part A (API) only**, branch `claude/s-C11-parta`. **One story, one pull request.** Part B (web: card label, detail sentence, EN and ID keys) is NOT in this run and is not built here.
+- Process tier: Full (a migration and a GraphQL schema change). Where: cloud. Slice C11. Part A (API) was built on branch `claude/s-C11-parta` (pull request 426, merged and deployed); the part A criteria below describe that run. **Part B (web: card label, detail sentence, EN and ID keys) was built in the round of 2026-12-24 (section "Part B (web)" below), a second pull request.**
 - Source: `sprint-change-proposal-2026-12-23-month-only-event-dates.md` (section 4.1 "Storage", "Display rule 0", "Readers", "Dedup safety rule", "Notifications", "GraphQL"; section 9 for the assumptions), backlog `CC-261223-j4n`, PRD FR147, architecture spine AD-58 planned amendment (1) to (5), AD-30 planned amendment items (1) and (5), AD-17.
 - Owner decisions for this run: `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C11-parta.md` (tracked source; the extract is not in git). Schema option A (`date_precision` on `schedules`, a month stored as its first to last day). The extraction side (Story 11.34), rule M and the switch `DEDUP_MONTH_PLACEHOLDER` (Story 11.35) are NOT part of this story.
 - **Every stored row stays `day` after this change.** Nothing in part A writes `'month'` in production code; the first `month` row appears when Story 11.34 releases. The ratchet "dedup decisions are identical with every row `day`" is required (AC 8).
@@ -147,11 +147,30 @@ From the story-creation search (read-only, against `e05cae24`); each row is a st
 | `ai-processor/backfill-post-thumbnails.ts`, `resolve-schedule-timezones.ts` | R | end-based; safe |
 | `lib/layer2/*`, `scripts/layer2-reread.ts`, `lib/pin-repair/*` | R | local only; dates read for selection; safe |
 | `packages/graphql-select` `retention-sql.ts`, `active-sql.ts` | R | `COALESCE(end, start)`: a month event stays active and retained until the end of its month (intended) |
-| `packages/domain` `selectDisplaySchedule`, `select-card-display-schedule`, `calendar-layout` (web readers) | R | part B; nothing in the web shows a month row before Story 11.34 releases |
+| `packages/domain` `selectDisplaySchedule`, `select-card-display-schedule`, `calendar-layout` (web readers) | R | part B (done 2026-12-24, "Readers of schedule dates in the web (part B)" below): the card and the rail card read the new `getMonthDateParts`; `selectDisplaySchedule` and `selectCardDisplaySchedule` are unchanged (identity test); nothing in the web shows a month row before Story 11.34 releases |
 | `lib/data-scripts/active-selector.ts` | R | safe: `buildActiveScheduleCondition` over `event_start_date` / `event_end_date` (the end is the last day of a month row, so a month row is active until its last day, as Assumption 5 says); it selects ids and writes nothing |
 | `lib/extraction-eval-review/review-page.ts` | R | safe: the local page that edits an extraction gold label (`eventStartDate`, `eventEndDate` fields of the extraction message shape); it reads and writes no stored `schedules` row, and the extraction message cannot carry a precision before Story 11.34 |
 | `lib/ai-processor/extraction-fingerprint-check.ts` | R | safe: builds a probe message with a fixed `eventStartDate` for the request-cap check; no stored row, no precision (a frozen extraction file) |
 | `packages/database/seed.ts`, `seed-volume.ts` | W | default `day`; month rows for `EXPLAIN` are added by the recipe below, not by the seed |
+
+### Readers of schedule dates in the web (part B search record, Task B1; 2026-12-24)
+
+Searched in `apps/web/src`, `packages/ui/src` and `packages/domain/src` for `eventStartDate`, `displayStartDate`, `displayIsDummy` and the date helpers. Rule: **changed** here, **safe** with the reason, or **gap** (outside the part B criteria; reported to the owner, not built).
+
+| Reader | Rule |
+|---|---|
+| `EventCard` mono line and pill, `EventListView` (`monthDate`), the six list pages' `cardLabels` | changed (B1, B2) |
+| `EventScheduleTimeline` (badge, sentence, calendar toggle), `EventDetailView` add-to-calendar dialog | changed (B3, B4) |
+| `app/api/calendar/ics/route.ts` (`.ics` export) | changed: the document selects `datePrecision`; a month row is left out of the file (it has no day) |
+| `mapper.ts` (detail props), `queries.graphql` (5 schedule blocks and the `.ics` document) | changed: pass `datePrecision` and the new labels |
+| `selectDisplaySchedule`, `selectCardDisplaySchedule` | safe, unchanged: part A's display rule 0 keeps a month row off the card when the event has a `day` row in that month; a month-only event shows its month row; an identity test pins a `day`-only list |
+| `WeeklyCalendarView`, `useWeeklyCalendarController`, `calendar-layout` | safe: the weekly calendar fetch never lists a month row (part A, AC 4) |
+| `EventDetailWrapper` header year (`schedules[0].eventStartDate.slice(0, 4)`) | safe: the first day of the month has the month's year |
+| `registration-window-state.ts`, `schedule-time-state.ts` | safe: not used for a month row (the timeline's badge uses `getMonthRowStatus` for it) |
+| Moderator tools (`duplicate-events-content`, `correction-dialog`, re-extract preview) | safe: they show the stored dates to a moderator; a correction turns the row into `day` (part A, AC 11) |
+| **Gap 1:** the detail page action panel (`getEventActionTimeState`, `event-action-time-state.ts`) | reads a month row as a day range: a month-only event reads `LIVE` from the 1st of its month and `STARTS_SOON` on the day before. Not in the part B criteria (card, rail card, badge); not built. No effect before Story 11.34 (every stored row is `day`) |
+| **Gap 2:** `EventCardCompact` in the related-events list (`EventDetailWrapper` builds it from the main schedule; `computeRelatedEventDateBox`) | prints the first day of the month as a date box. Not in the part B criteria; not built. No effect before Story 11.34 |
+| **Gap 3:** structured data and share text | none found in `apps/web/src` that prints a schedule date (search for `ld+json` found no use), nothing to change |
 
 ### Data Type Compatibility & Migration Requirements
 
@@ -188,7 +207,7 @@ From the story-creation search (read-only, against `e05cae24`); each row is a st
 
 ### Decisions already made (owner, from the decisions file; do not reopen)
 
-Schema option A. Every row stays `day`; nothing changes on screen. The three generated display columns and the two display indexes are not touched. The migration is generated with `drizzle-kit generate` and the CHECK is added by hand like 0106. Rule M, `DEDUP_MONTH_PLACEHOLDER` and the extraction part belong to Stories 11.35 and 11.34. Q-a to Q-k and Q-m do not touch part A. Q-f (the status pill of a month row) is part B: the owner's answer is still open (section 9 of the proposal holds only a recommendation) and the root raises it before part B; nothing is applied here. Status after review: the pipeline can only record `in-progress`; the root sets the story to `review` afterwards; never `done`.
+Schema option A. Every row stays `day`; nothing changes on screen. The three generated display columns and the two display indexes are not touched. The migration is generated with `drizzle-kit generate` and the CHECK is added by hand like 0106. Rule M, `DEDUP_MONTH_PLACEHOLDER` and the extraction part belong to Stories 11.35 and 11.34. Q-a to Q-k and Q-m do not touch part A. Q-f (the status pill of a month row) is part B: when part A was built the owner's answer was still open; the owner answered it on 2026-12-24 (before its month "Akan Datang", during it "Bulan ini", after it "Berakhir"), and part B builds that answer. Status after review: the pipeline can only record `in-progress`; the root sets the story to `review` afterwards; never `done`.
 
 ### Assumptions made at story creation (for the owner's gate review)
 
@@ -303,7 +322,7 @@ Approved by the owner on 2026-12-23 (answered "Approve" to the root session's qu
 
 ## Out of Scope
 
-- Part B (web): the card line, the status pill (Q-f is still open), the detail page sentence, EN and ID keys, a11y cases, parity ledger entries, `EVENT-CARD-DESIGN.md` and `EXPERIENCE.md` (the second pull request, after part A's deploy is green, `check:graphql-skew` passes and Story 11.14 is merged).
+- Part B (web) (built in the round of 2026-12-24, section "Part B (web)" below; Q-f was answered by the owner on 2026-12-24): the card line, the status pill, the detail page sentence, EN and ID keys, a11y cases, parity ledger entries, `EVENT-CARD-DESIGN.md` and `EXPERIENCE.md` (the second pull request, after part A's deploy is green, `check:graphql-skew` passes and Story 11.14 is merged).
 - Extraction of month-only dates, `datePrecision` in the prompt, schema or validators, the domain transform and the name rule: Story 11.34 (and 11.36 for the name rule).
 - Rule M, the month-placeholder match, the merge winner rule, `DEDUP_MONTH_PLACEHOLDER` and the `event_dedup_decision` month fields: Story 11.35. The AI-review evidence field: Story 11.35.
 - Reclassifying stored first-to-last-day rows as `month`: backlog `IDEA-261223-mmq` (owner-run labelled check). A month strip on the weekly calendar: `IDEA-261223-2w9`. Wider precision (quarters, seasons): `IDEA-261223-sgv`.
@@ -362,21 +381,22 @@ Files read for it: `packages/ui/src/features/events/EventCard.tsx` (the dummy-da
 | Card pill, during the month (new key) | `This month` | `Bulan ini` |
 | Detail badge, during the month (new key) | `This month` | `Bulan ini` |
 | Card pill, before / after (existing keys) | `Upcoming` / `Ended` | `Akan Datang` / `Berakhir` |
-| Detail badge, before / after (existing keys) | `Upcoming` / `Ended` | `Mendatang` / `Selesai` |
+| Detail badge, before / after, month row (owner change 2026-12-24: the card words) | `Upcoming` / `Ended` | `Akan Datang` / `Berakhir` |
 
 The stage words reuse the Story 11.14 dummy-label words. The month is written with the locale's own month name (`Intl`, "May 2027", "Mei 2027"; the long form in the sentence, the short form on the card line). Two things the gate answer should confirm: (1) the card line keeps the marker also after a stage word, which makes the longest ID line "Pengumuman Mei 2027 · tgl menyusul" (it may wrap or be cut with an ellipsis on a two-column phone card; the line is checked in a browser before review); (2) the detail badge keeps its own existing words for before and after ("Mendatang", "Selesai"), which differ from the card's ("Akan Datang", "Berakhir"), as they do today for every row.
 
 ### Tasks / Subtasks (part B)
 
-- [ ] **Task B0: gate.** Fill the "Pre-Coding Approval Gate (part B)" block below, ask the owner, write no code until the approval is recorded in this file.
-- [ ] **Task B1: search record** (B6). List, in Dev Notes, "Readers of schedule dates in the web (part B)", every web read of a schedule date or `displayIsDummy` outside the two touched components (JSON-LD, share, `.ics`, calendar view, hero, moderator views), with the rule each follows.
-- [ ] **Task B2: domain rule** (B1, B2, B3). `getMonthDateParts` and `getMonthRowStatus` in `packages/domain/src/events/` (+ tests at 100%: day before, first day, last day, day after, a zone east and west of UTC, December, leap February, a malformed `month` row, a `day` row, a stage word); export through the events barrel; `selectCardDisplaySchedule` check and identity test; `docs/badges/domain-coverage.json` regenerated.
-- [ ] **Task B3: documents and types** (B6). `datePrecision` in the web documents, `mapper.ts`, the list and detail types; `queries.graphql.test.ts` and `mapper.test.ts` pin it; `check:graphql-skew` runs with no added exception.
-- [ ] **Task B4: card** (B1, B2, B5). `monthDate` prop and `labels.monthDateLabel`, `EventListView` derives it, the pill from `getMonthRowStatus` with the new `statusThisMonth` label; `apps/web/src/features/events/month-date-card-label.ts` resolver like the dummy one, spread into the `cardLabels` of the six list pages; tests: month label with priority over a dummy label, stage word, no resolver, `day` row unchanged, pill on the four boundary days.
-- [ ] **Task B5: detail page** (B3, B4). `EventScheduleTimeline` sentence, badge (`THIS_MONTH` state), no calendar toggle; the add-to-calendar dialog; `EventDetailView` labels; tests.
-- [ ] **Task B6: keys and accessibility** (B5). EN and ID keys, the locale parity ratchet; axe, keyboard and screen-reader cases for the card and the rail card in `packages/ui` and `apps/web`; `a11y-baseline.json` stays empty; parity ledger entries; the visual-audit entry like `event-card-grid-dummy-date-entry.ts`.
-- [ ] **Task B7: design docs** (B5). `EVENT-CARD-DESIGN.md` and `EXPERIENCE.md` gain the month-date state; stale comments in `dummy-date-card-label.ts`, `EventCard.types.ts` and `EventScheduleTimeline.tsx` checked.
-- [ ] **Task B8: checks.** `run-check.ts` test, lint and build unfiltered; compare against `mailbox-runner/test-baseline.json`; `pnpm --filter web build` and `check:graphql-skew`; the manual visual check is reported "NOT done" unless someone really ran it.
+- [x] **Task B0: gate.** Fill the "Pre-Coding Approval Gate (part B)" block below, ask the owner, write no code until the approval is recorded in this file.
+- [x] **Task B1: search record** (B6). List, in Dev Notes, "Readers of schedule dates in the web (part B)", every web read of a schedule date or `displayIsDummy` outside the two touched components (JSON-LD, share, `.ics`, calendar view, hero, moderator views), with the rule each follows.
+- [x] **Task B2: domain rule** (B1, B2, B3). `getMonthDateParts` and `getMonthRowStatus` in `packages/domain/src/events/` (+ tests at 100%: day before, first day, last day, day after, a zone east and west of UTC, December, leap February, a malformed `month` row, a `day` row, a stage word); export through the events barrel; `selectCardDisplaySchedule` check and identity test; `docs/badges/domain-coverage.json` regenerated.
+- [x] **Task B3: documents and types** (B6). `datePrecision` in the web documents, `mapper.ts`, the list and detail types; `queries.graphql.test.ts` and `mapper.test.ts` pin it; `check:graphql-skew` runs with no added exception.
+- [x] **Task B4: card** (B1, B2, B5). `monthDate` prop and `labels.monthDateLabel`, `EventListView` derives it, the pill from `getMonthRowStatus` with the new `statusThisMonth` label; `apps/web/src/features/events/month-date-card-label.ts` resolver like the dummy one, spread into the `cardLabels` of the six list pages; tests: month label with priority over a dummy label, stage word, no resolver, `day` row unchanged, pill on the four boundary days.
+- [x] **Task B5: detail page** (B3, B4). `EventScheduleTimeline` sentence, badge (`THIS_MONTH` state), no calendar toggle; the add-to-calendar dialog; `EventDetailView` labels; tests.
+- [x] **Task B6: keys and accessibility** (B5). EN and ID keys, the locale parity ratchet; axe, keyboard and screen-reader cases for the card and the rail card in `packages/ui` and `apps/web`; `a11y-baseline.json` stays empty.
+- [ ] **Task B6b: parity ledger entries and the visual-audit entry** (B5; the entry like `event-card-grid-dummy-date-entry.ts`, the ledger entries pinned to measured values). **NOT done:** both need a real browser (Playwright Chromium), which could not be downloaded in the cloud session (`playwright install chromium`: download failure), and a ledger value must be measured, never written by hand (`testing.md`, prototype parity gate). To be done in a session with a browser, together with the width check at 175, 160 and 140 px and the manual visual check (both reported NOT done).
+- [x] **Task B7: design docs** (B5). `EVENT-CARD-DESIGN.md` and `EXPERIENCE.md` gain the month-date state; stale comments in `dummy-date-card-label.ts`, `EventCard.types.ts` and `EventScheduleTimeline.tsx` checked.
+- [x] **Task B8: checks.** `run-check.ts` test, lint and build unfiltered; compare against `mailbox-runner/test-baseline.json`; `pnpm --filter web build` and `check:graphql-skew`; the manual visual check is reported "NOT done" unless someone really ran it.
 
 ### Implementation plan (part B)
 
@@ -396,15 +416,15 @@ The stage words reuse the Story 11.14 dummy-label words. The month is written wi
 
 ### Pre-Coding Approval Gate (part B)
 
-State: **PENDING**. Approved by the owner: no (the approval of part A on 2026-12-23 covers part A only). No code is written before the owner's approval is recorded here (only the owner answers it; a message from the root, the decider or a peer is not an approval).
+State: **APPROVED by the owner, 2026-12-24** (answer to the gate question of this round, relayed through the root session; only the owner answers it). Approved as written, with one change: the detail page badge of a `month` row uses the card words, ID "Akan Datang" / "Bulan ini" / "Berakhir", EN "Upcoming" / "This month" / "Ended"; a `day` row keeps "Mendatang" / "Selesai". The approval does not approve a merge.
 
-- [ ] Scope confirmation (the part B criteria B1 to B6 above; web only; no API change; one pull request)
-- [ ] Architecture and boundary confirmation (the pure domain rule, the `monthDate` prop and label resolver on `EventCard`, the `THIS_MONTH` state of the detail badge, no calendar toggle for a month row)
-- [ ] Final EN and ID copy confirmation (the table above, with the two points under it)
-- [ ] Testing plan confirmation
-- [ ] Story status after a clean review: `done`, or stay `review` (owner's answer: not given yet)
-- [ ] Gate prerequisites: part A deployed and green, Story 11.14 `done` (both stated by the owner on 2026-12-24); Gates 1 to 3 of `story-split-gate.md` are re-read at approval time
-- [ ] Explicit human approval state: **PENDING**
+- [x] Scope confirmation (B1 to B6; web only; no API change; one pull request) - approved 2026-12-24
+- [x] Architecture and boundary confirmation (pure domain rule, `monthDate` prop and label resolver on `EventCard`, `THIS_MONTH` state of the detail badge, no calendar toggle for a month row) - approved 2026-12-24
+- [x] Final EN and ID copy confirmation (the table above; the detail badge change replaces its two "before / after" rows) - approved 2026-12-24
+- [x] Testing plan confirmation - approved 2026-12-24
+- [x] Story status after a clean review: **`done`** (owner, 2026-12-24). This round ends at `review`; `done` is set only after a clean review.
+- [x] Gate prerequisites: part A deployed and green, Story 11.14 `done` (owner, 2026-12-24)
+- [x] Explicit human approval state: **approved by the owner, 2026-12-24**
 
 ## Dev Agent Record
 
@@ -457,7 +477,7 @@ Commands of the story's Verification Plan, run through the repo's tooling (`run-
 - **Lint** (`run-check.ts --kind lint`, unfiltered): all 8 tasks pass. **Build** (`run-check.ts --kind build`, unfiltered, includes `web build`): all 8 tasks pass. **`pnpm --filter web run check:graphql-skew`:** passes, 0 accepted exceptions.
 - **Diff checks:** no change to the frozen extraction files; no `display_*` in a `.values()` or `.set()` (ratchet green); no `apps/web` file other than `src/generated/graphql.ts`; no document selects `datePrecision`; every stored row is still `day` (the month-write ratchet has an empty allow-list).
 - **Nothing was run against production, AWS or Gemini.** The local volume rows were removed (`seed:volume:clean`).
-- **Hand-off:** documents that carry `[PLANNED: Story 11.33]` marks and that the owner updates after the deploy (this story did not edit them): PRD FR147 and Section 3.1, the AD-58 planned amendment, AD-30 planned amendment items (1) and (5), the AD-17 note, `project-context.md`'s planned-changes block. **Q-f** (the status pill of a month row) is still open and is part B: the root raises it with the owner before part B. Story 11.34 must read item 3 (registration-stage month row) and Story 11.35 owns the undo clause of AC 9 and the AI-review notification gap (items 1 and 2).
+- **Hand-off (part A; Q-f was answered by the owner on 2026-12-24 and is built in part B):** documents that carry `[PLANNED: Story 11.33]` marks and that the owner updates after the deploy (this story did not edit them): PRD FR147 and Section 3.1, the AD-58 planned amendment, AD-30 planned amendment items (1) and (5), the AD-17 note, `project-context.md`'s planned-changes block. **Q-f** (the status pill of a month row) is still open and is part B: the root raises it with the owner before part B. Story 11.34 must read item 3 (registration-stage month row) and Story 11.35 owns the undo clause of AC 9 and the AI-review notification gap (items 1 and 2).
 
 ### Review follow-up round (2026-12-24, the one round after the code review)
 
@@ -610,7 +630,54 @@ Applied only the four `Review Findings (round 3)` Patch items. No push, no merge
 - `_bmad-output/implementation-artifacts/11-33-store-month-only-dates-with-a-precision-marker-and-keep-them-out-of-day-filters-day-matching-and-notifications.md` (modified: gate record, status, tasks, notes, dev record)
 - `_bmad-output/implementation-artifacts/sprint-status.yaml` (modified by the workflow tool: story status)
 
-Not changed on purpose: `dedup-review-apply.ts`, `dedup-review-export.ts`, `apply-post-reextraction.ts`, `build-reextraction-preview.ts`, `undoEventMerge`, the extraction prompt, schema and validators, the generated display columns and their indexes, every `apps/web` file except `src/generated/graphql.ts`. `docs/badges/domain-coverage.json` is unchanged (coverage stays 100%).
+
+#### File List (part B, round of 2026-12-24)
+
+- `_bmad-output/project-rules/frontend-ui.md`
+- `apps/web/fix-codegen.js`
+- `apps/web/locales/en.json`
+- `apps/web/locales/id.json`
+- `apps/web/src/a11y/wcag-automated.test.tsx`
+- `apps/web/src/app/[locale]/[platformSlug]/[username]/account-content.tsx`
+- `apps/web/src/app/[locale]/archive/archive-content.tsx`
+- `apps/web/src/app/[locale]/favorites/favorites-content.tsx`
+- `apps/web/src/app/[locale]/feed/feed-content.tsx`
+- `apps/web/src/app/[locale]/home-content.tsx`
+- `apps/web/src/app/[locale]/posts/[platformSlug]/[postType]/[platformPostId]/events/post-events-content.tsx`
+- `apps/web/src/app/api/calendar/ics/route.test.ts`
+- `apps/web/src/app/api/calendar/ics/route.ts`
+- `apps/web/src/features/events/mapper.test.ts`
+- `apps/web/src/features/events/mapper.ts`
+- `apps/web/src/features/events/queries.graphql`
+- `apps/web/src/features/events/queries.graphql.test.ts`
+- `apps/web/src/generated/graphql.ts`
+- `design-artifacts/UX-festgrid-run-1/EVENT-CARD-DESIGN.md`
+- `design-artifacts/UX-festgrid-run-1/EXPERIENCE.md`
+- `packages/domain/src/events/dummy-date-label.ts`
+- `packages/domain/src/events/index.ts`
+- `packages/domain/src/events/select-card-display-schedule.test.ts`
+- `packages/ui/src/a11y/wcag-automated.test.tsx`
+- `packages/ui/src/a11y/wcag-keyboard.test.tsx`
+- `packages/ui/src/a11y/wcag-screen-reader.test.tsx`
+- `packages/ui/src/features/events/EventCard.test.tsx`
+- `packages/ui/src/features/events/EventCard.tsx`
+- `packages/ui/src/features/events/EventCard.types.ts`
+- `packages/ui/src/features/events/EventDetailView.test.tsx`
+- `packages/ui/src/features/events/EventDetailView.tsx`
+- `packages/ui/src/features/events/EventDetailView.types.ts`
+- `packages/ui/src/features/events/EventListView.display-fields.test.tsx`
+- `packages/ui/src/features/events/EventListView.tsx`
+- `packages/ui/src/features/events/EventListView.types.ts`
+- `packages/ui/src/features/events/EventScheduleTimeline.test.tsx`
+- `packages/ui/src/features/events/EventScheduleTimeline.tsx`
+- `apps/web/src/features/events/month-date-card-label.test.ts` (new)
+- `apps/web/src/features/events/month-date-card-label.ts` (new)
+- `packages/domain/src/events/month-date-label.test.ts` (new)
+- `packages/domain/src/events/month-date-label.ts` (new)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modified by the workflow tool: story status)
+- This story file.
+
+Not changed on purpose (part A): `dedup-review-apply.ts`, `dedup-review-export.ts`, `apply-post-reextraction.ts`, `build-reextraction-preview.ts`, `undoEventMerge`, the extraction prompt, schema and validators, the generated display columns and their indexes, every `apps/web` file except `src/generated/graphql.ts`. `docs/badges/domain-coverage.json` is unchanged (coverage stays 100%).
 
 ### Change Log
 
@@ -621,6 +688,8 @@ Not changed on purpose: `dedup-review-apply.ts`, `dedup-review-export.ts`, `appl
 - 2026-12-24: Extra follow-up round after the second review: 5 patch items fixed (a correction with a typed time turns a `month` row into `day`; the weekly calendar fetch never lists a `month` row; the month-write ratchet finds the repo root and has a floor; positive controls for the AC 4 exclusion tests and whole-month fixtures; the identity ratchet freezes the whole pre-11.33 `match-scoring.ts`, and the documents say what the code and the tests do). Status `review`.
 
 - 2026-12-24: Last patch round by hand after the third review: the enrich-path notification restored to the rule before the story (the `becameOrganizerAuthored` trigger decides alone; owner-confirmed), the dedup documents say "same precision", five places of text corrected, the failing scraper tests measured on a clean `origin/master` (same 34 on both sides). Status stays `review`.
+
+- 2026-12-24: Story 11.33 part B (web) implemented after the owner approved the part B gate (copy change: the detail badge of a month row uses the card words): pure domain rule `getMonthDateParts` and `getMonthRowStatus`, the card's month line and pill (`monthDate`, `monthDateLabel`, `monthDateSentence`, `statusThisMonth`), the detail rail sentence, badge and no calendar toggle, the add-to-calendar dialog and the `.ics` export leave a month row out, `datePrecision` in the web documents and the mapper, EN and ID keys, axe, keyboard and screen-reader cases, `fix-codegen.js` strips the duplicate `DatePrecision` type, the design documents and `frontend-ui.md`. Not done: the parity ledger entries, the visual-audit entry and every browser measurement (no browser in the cloud session). Status `review`.
 
 ### Review Findings
 

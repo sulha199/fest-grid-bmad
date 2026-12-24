@@ -332,3 +332,73 @@ describe('EventScheduleTimeline (Story 11.25, PB7)', () => {
     expect(text).not.toContain('Registration until');
   });
 });
+
+describe('EventScheduleTimeline month rows (Story 11.33 part B)', () => {
+  const monthLabels = {
+    ...labels,
+    scheduleStatusThisMonth: 'This month',
+    scheduleStatusMonthUpcoming: 'Upcoming',
+    scheduleStatusMonthEnded: 'Ended',
+    monthDateSentence: (m: string) => `The exact date has not been announced; planned for ${m}.`,
+  } as unknown as EventDetailViewLabels;
+  const may = (over: Partial<ScheduleDetail> = {}) =>
+    run({ id: 'm1', title: 'May plan', eventStartDate: '2027-05-01', eventEndDate: '2027-05-31', datePrecision: 'month', ...over });
+  const renderMonth = (iso: string, schedules: ScheduleDetail[] = [may()], over: Partial<EventScheduleTimelineProps> = {}) =>
+    renderTimeline(schedules, { labels: monthLabels, now: new Date(iso), onAddToCalendar: vi.fn(), ...over });
+
+  it('shows the full sentence and no calendar toggle', () => {
+    renderMonth('2027-04-20T05:00:00Z');
+    expect(screen.getByText('The exact date has not been announced; planned for May 2027.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Add to Calendar/ })).toBeNull();
+    expect(screen.queryByText('date:2027-05-01')).toBeNull();
+  });
+
+  it.each([
+    ['the day before the month', '2027-04-30T10:00:00Z', 'Upcoming'],
+    ['the first day', '2027-05-01T10:00:00Z', 'This month'],
+    ['the last day', '2027-05-31T10:00:00Z', 'This month'],
+    ['the day after', '2027-06-01T10:00:00Z', 'Ended'],
+  ])('badge on %s reads %s, never Now', (_when, iso, text) => {
+    renderMonth(iso);
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.queryByText('Now')).toBeNull();
+  });
+
+  it('Indonesian words: Akan Datang, Bulan ini, Berakhir', () => {
+    const idLabels = { ...monthLabels, scheduleStatusThisMonth: 'Bulan ini', scheduleStatusMonthUpcoming: 'Akan Datang', scheduleStatusMonthEnded: 'Berakhir' } as unknown as EventDetailViewLabels;
+    for (const [iso, text] of [['2027-04-01T00:00:00Z', 'Akan Datang'], ['2027-05-10T00:00:00Z', 'Bulan ini'], ['2027-07-01T00:00:00Z', 'Berakhir']] as const) {
+      const { unmount } = renderMonth(iso, [may()], { labels: idLabels });
+      expect(screen.getByText(text)).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it('a month row is not tinted as running, even during its month', () => {
+    renderMonth('2027-05-10T10:00:00Z');
+    expect(screen.getByRole('listitem')).not.toHaveClass('bg-brand/35');
+  });
+
+  it('falls back to the plain badge words when the month words are not given', () => {
+    renderMonth('2027-05-10T10:00:00Z', [may()], { labels: { ...monthLabels, scheduleStatusThisMonth: undefined } as unknown as EventDetailViewLabels });
+    expect(screen.getByText('Upcoming')).toBeInTheDocument();
+  });
+
+  it('a day row beside a month row keeps its date, its toggle and its own badge', () => {
+    renderMonth('2026-12-10T05:00:00Z', [run(), may()]);
+    expect(screen.getByText('date:2026-12-09')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Add to Calendar/ })).toHaveLength(1);
+    expect(screen.getByText('Now')).toBeInTheDocument();
+  });
+
+  it('a malformed month row (not a whole month) shows the normal date and badge, and still no toggle', () => {
+    renderMonth('2026-12-10T05:00:00Z', [may({ eventStartDate: '2026-12-09', eventEndDate: '2026-12-12' })]);
+    expect(screen.getByText('date:2026-12-09')).toBeInTheDocument();
+    expect(screen.getByText('Now')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Add to Calendar/ })).toBeNull();
+  });
+
+  it('without a sentence resolver a month row shows the normal date line', () => {
+    renderMonth('2027-04-20T05:00:00Z', [may()], { labels: { ...monthLabels, monthDateSentence: undefined } as unknown as EventDetailViewLabels });
+    expect(screen.getByText('date:2027-05-01')).toBeInTheDocument();
+  });
+});

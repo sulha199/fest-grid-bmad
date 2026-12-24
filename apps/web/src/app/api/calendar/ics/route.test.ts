@@ -121,4 +121,31 @@ describe('ICS Route Handler', () => {
     const data = await res.json();
     expect(data.error).toBe('Internal Server Error');
   });
+
+  it('leaves a month row out of the calendar file (Story 11.33 part B)', async () => {
+    vi.mocked(graphqlClient.request).mockResolvedValueOnce({
+      event: {
+        id: 'evt-1',
+        eventName: 'Test Event',
+        slug: 'test-event',
+        schedules: [
+          { id: 'sched-day', eventStartDate: '2027-05-10', datePrecision: 'day' },
+          { id: 'sched-month', eventStartDate: '2027-05-01', eventEndDate: '2027-05-31', datePrecision: 'month' }
+        ]
+      }
+    });
+    const res = await GET(new NextRequest('http://localhost:3000/api/calendar/ics?eventId=evt-1'));
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(text).toContain('UID:sched-day@festdaily.app');
+    expect(text).not.toContain('sched-month');
+  });
+
+  it('answers 404 when the only schedule asked for is a month row (Story 11.33 part B)', async () => {
+    vi.mocked(graphqlClient.request).mockResolvedValueOnce({
+      event: { id: 'evt-1', eventName: 'Test', slug: 'test', schedules: [{ id: 'sched-month', eventStartDate: '2027-05-01', datePrecision: 'month' }] }
+    });
+    const res = await GET(new NextRequest('http://localhost:3000/api/calendar/ics?eventId=evt-1&scheduleId=sched-month'));
+    expect(res.status).toBe(404);
+  });
 });

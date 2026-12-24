@@ -1568,3 +1568,25 @@ function DialogHarness(props: React.ComponentProps<typeof EventDetailView>) {
     </>
   );
 }
+
+// Story 11.33 part B: the add-to-calendar dialog does not list a `month` row (the API refuses its id).
+describe('EventDetailView add-to-calendar dialog and month rows (Story 11.33 part B)', () => {
+  it('lists the day rows and leaves the month row out', () => {
+    render(
+      <EventDetailView
+        eventName="Fictional Fest"
+        location="Fictional Hall"
+        schedules={[
+          { id: 'day-1', eventStartDate: '2027-05-10', title: 'Day row', datePrecision: 'day' },
+          { id: 'month-1', eventStartDate: '2027-05-01', eventEndDate: '2027-05-31', title: 'Month row', datePrecision: 'month' },
+        ]}
+        labels={{ ...bodyTestLabels, addToCalendarDialogTitle: 'Select Schedules', addToCalendarConfirmLabel: 'Confirm', addToCalendarCancelLabel: 'Cancel', defaultScheduleTitle: 'Schedule' } as never}
+        onAddToCalendar={vi.fn()}
+        addToCalendarDialog={{ open: true, onOpenChange: vi.fn() }}
+      />,
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Day row')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Month row')).toBeNull();
+  });
+});

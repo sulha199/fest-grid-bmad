@@ -138,6 +138,11 @@ describe('Event documents request the display fields (Story 11.13 AC 20)', () =>
     for (const field of SCHEDULE_FIELDS) expect(names).toContain(field);
   });
 
+  // Story 11.33 part B: the web documents select the precision (no API change); the ICS export needs it to leave a month row out.
+  it.each([...LIST_VIEW_QUERY_NAMES, 'getEventBySlug', 'getEventForIcsExport'])('%s selects datePrecision on schedules (Story 11.33 part B)', (name) => {
+    expect(scheduleFieldNames(name)).toContain('datePrecision');
+  });
+
   // Owner decision 2026-12-20 (neobrutalist grid card, takes over the card text of Story 11.14): the two documents that feed the
   // grid card request the stored `highlight` column (cheap: a physical column, no batched read). The detail list
   // (`highlightItems`, `highlightEntries`) is still never requested by a list document (AC 17), and the calendar documents,

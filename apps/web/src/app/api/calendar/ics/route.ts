@@ -19,10 +19,12 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Event not found' }, { status: 404 });
     }
 
-    let schedulesToInclude = event.schedules;
+    // Story 11.33 part B: a `month` row has no day, so it is never a calendar entry (the API refuses it for "add to calendar" too).
+    const datedSchedules = event.schedules.filter(s => s.datePrecision !== 'month');
+    let schedulesToInclude = datedSchedules;
 
     if (scheduleIds && scheduleIds.length > 0) {
-      schedulesToInclude = event.schedules.filter(s => scheduleIds.includes(s.id));
+      schedulesToInclude = datedSchedules.filter(s => scheduleIds.includes(s.id));
       if (schedulesToInclude.length === 0) {
         return NextResponse.json({ error: 'No matching schedules found' }, { status: 404 });
       }
