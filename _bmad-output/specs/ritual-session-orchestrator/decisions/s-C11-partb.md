@@ -97,3 +97,10 @@ Slice C11 (`epic-11-12-execution-slices.md`), branch `claude/s-C11-partb-preview
 - Question: the pipeline held the follow-up step because the rows of Stories 11.27 and 11.28 changed in `sprint-status.yaml`. Both rows equal `origin/master` (the follow-up child merged master into the branch). Resume with `--accept-held 11.27,11.28`?
 - Answer: "Ya, lanjut": resume with `--accept-held 11.27,11.28`. It covers these two rows only.
 - Request: askuser-root-partb-hold
+
+### Relayed answer 2026-12-24 (owner): three patch items after the second review of part B
+
+- Question: the second review left 3 patch items open (a `registration`-stage month row reads as a running window; story text that says more than the code; tests that cannot fail or are missing). What happens?
+- Answer: "Perbaiki semua + review 3": one extra follow-up round (`--extra-followup 11.33`) fixes all three, then a third review. Clean means `done` (the gate answer). There is no round after that; anything left open goes to the owner.
+- Request: askuser-root-partb-extra-followup
+- The root set the story file line and its `sprint-status.yaml` row back to `in-progress` so the extra round can run (as in `decisions/s-C6b-partb.md`). (root)
