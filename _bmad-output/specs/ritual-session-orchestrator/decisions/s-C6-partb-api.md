@@ -52,3 +52,8 @@ Status after review: in-progress
 - Instruction: "saya serahkan merge PR ke kamu": the root session merges this slice's code pull requests once CI is green. Children never push, open or merge a pull request. (owner, chat, 2026-12-24)
 - For added-lines conflicts in `backlog.yaml` and `deferred-work.md`, keep both sides without asking. (owner, popup of the root session, 2026-12-24)
 - "Finish C and B, then done": the story is set to `done` after the Part B web pull request is merged. (owner, popup of the root session, 2026-12-24)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: HOLD: Story 11.28's row went `backlog` to `in-progress` (commit `6ce1dd63` on master, another session's claim, brought in by the required master merge; this slice did not edit it). Resume with `--accept-held 11.28`?
+- Answer: Yes, and from now on: when a held row changed because of another session's claim on master (checked first), accept it without asking. (owner, popup of the root session, 2026-12-24)
