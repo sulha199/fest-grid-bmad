@@ -4285,3 +4285,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:events, pkg:ui],
      note: "Deferred from: code review of story 12-6 Part C (2026-12-24). 4 findings."}
+
+  FIND-261224-fkf:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 12.6 Part C slice review deferrals: reveal guard across sheet close, preview footer, parity ledger depth, e2e popup coverage",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events, pkg:ui],
+     note: "Deferred from: slice review 1 of C6 (Story 12.6 Part C) (2026-12-24). 9 findings."}
