@@ -319,7 +319,7 @@ test('--include-ended is a TEST switch: argument rules, header marker, and no ro
     fs.writeFileSync(labels, test.labels.replace(/\n$/, '').split('\n').map((l, i) => (i === 0 ? l : `${l}SAME`)).join('\n'));
     fs.writeFileSync(scores, test.scores);
     const out = M.runRoute({ labels, scores }, '/nonexistent-repo-root').join('\n');
-    assert.ok(out.includes('TEST RUN') && out.includes('NO ROUTE') && !out.includes('ROUTE: MERGE'));
+    assert.ok(out.includes('TEST RUN') && out.includes('NO ROUTE') && !/^ROUTE:/m.test(out));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -635,6 +635,10 @@ test('integration: readers, pairing, counts, sample and the privacy of the outpu
   await ev({ key: 'blank4', name: 'Qwx Blank Four', core: null, created: '2090-06-02T00:00:00Z', deleted: true, scheds: [{ start: '2090-06-20' }] });
   await ev({ key: 'oldFilled', name: 'Qwx Old Filled', core: 'Qwx Old Filled Core', created: '2090-05-01T00:00:00Z', scheds: [{ start: '2090-06-20' }] });
 
+  // a pair that only `--include-ended` can produce: both events are over, and they share an account
+  await ev({ key: 'endedA', name: `${MARK} Ended Reg`, core: `${MARK} Velvet Kite Marathon`, type: 'REGISTRATION', post: await post(accY, 'ended-a'), scheds: [{ start: '2001-01-05' }] });
+  await ev({ key: 'endedMain', name: `${MARK} Ended Main`, core: `${MARK} Velvet Kite Marathon`, post: await post(accY, 'ended-main'), scheds: [{ start: '2001-01-10' }] });
+
   const idOf = (key: string) => defs.get(key)!.id;
   const keyOf = new Map([...defs.values()].map((d) => [d.id, d.key]));
 
@@ -691,6 +695,8 @@ test('integration: readers, pairing, counts, sample and the privacy of the outpu
     const normalKeys = new Set(normal.pairs.map((p) => M.candidateKey(p.a, p.m)));
     const added = withEnded.pairs.filter((p) => !normalKeys.has(M.candidateKey(p.a, p.m)));
     assert.ok(added.every((p) => p.aType === 'REGISTRATION' || p.aType === 'ANNOUNCEMENT')); // only these two gain ended events
+    assert.ok(!names(normal).has('endedA'));
+    assert.ok(added.some((p) => keyOf.get(p.a.id) === 'endedA' && keyOf.get(p.m.id) === 'endedMain'));
     const ended = await db.transaction((tx) => M.readLiveActivityEvents(tx), { isolationLevel: 'repeatable read', accessMode: 'read only' });
     const endedKeys = ended.map((r) => keyOf.get(r.id)).filter(Boolean);
     assert.ok(endedKeys.includes('pastA') && !endedKeys.includes('deletedMain') && !endedKeys.includes('mergedMain'));
@@ -798,6 +804,24 @@ test('integration: readers, pairing, counts, sample and the privacy of the outpu
       const again: string[] = [];
       assert.strictEqual(await M.runMeasure(io(['sample', '--seed', '7', '--out', tmp], [], again)), 2); // wx: never overwritten
       assert.ok(again.join('').includes('already exists'));
+
+      // the TEST switch reaches `counts` and `sample`; M1 stays on the active base
+      const testCounts: string[] = [];
+      assert.strictEqual(await M.runMeasure(io(['counts', '--include-ended'], testCounts, [])), 0);
+      const upToPairs = (lines: string[]) => lines.slice(lines.indexOf('M1 core-name content'), lines.findIndex((l) => l.startsWith('M2 ')));
+      assert.ok(testCounts[0].startsWith('TEST RUN') && upToPairs(countsOut).length > 0);
+      assert.deepStrictEqual(upToPairs(testCounts), upToPairs(countsOut));
+      assert.ok(testCounts.join('\n').includes('eligible pairs (EXACT, account not NEITHER, DIFFERENT_POSTS): 3'));
+      const testOut: string[] = [];
+      assert.strictEqual(await M.runMeasure(io(['sample', '--seed', '7', '--out', tmp, '--include-ended'], testOut, [])), 0);
+      const testScores = fs.readFileSync(path.join(tmp, M.TEST_SCORES_FILE), 'utf8');
+      assert.ok(testScores.split('\n')[0].endsWith(' scope=ended-included') && testScores.includes(idOf('endedA')) && !scores.includes(idOf('endedA')));
+      assert.ok(testOut[0].startsWith('TEST RUN') && testOut.join('\n').includes(`${M.TEST_LABELS_FILE} sha256:`));
+      const testFilled = fs.readFileSync(path.join(tmp, M.TEST_LABELS_FILE), 'utf8').replace(/\n$/, '').split('\n').map((line, i) => (i === 0 ? line : `${line}SAME`)).join('\n');
+      fs.writeFileSync(path.join(tmp, 'test-filled.tsv'), testFilled);
+      const testRoute: string[] = [];
+      assert.strictEqual(await M.runMeasure(io(['route', '--labels', path.join(tmp, 'test-filled.tsv'), '--scores', path.join(tmp, M.TEST_SCORES_FILE)], testRoute, [])), 0);
+      assert.ok(testRoute.join('\n').includes('NO ROUTE') && !/^ROUTE:/m.test(testRoute.join('\n')));
 
       // route over the written files: eligible 2 is below 5, so NOT MATERIAL whatever the labels are
       const filled = labels.replace(/\n$/, '').split('\n').map((line, i) => (i === 0 ? line : `${line}SAME`)).join('\n');

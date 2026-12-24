@@ -4,8 +4,8 @@
  * registration and announcement events that sit beside a main event, a blind-labelled sample, and the route of the merge-or-link decision
  * (D2). Three modes, run by the owner from the owner's machine (never by a pipeline session, never on a GitHub runner):
  *
- *   DATABASE_URL=<backup_ro url> npx tsx scripts/measure-core-name-dedup.ts counts
- *   DATABASE_URL=<backup_ro url> npx tsx scripts/measure-core-name-dedup.ts sample --seed <integer> --out <directory>
+ *   DATABASE_URL=<backup_ro url> npx tsx scripts/measure-core-name-dedup.ts counts [--include-ended]
+ *   DATABASE_URL=<backup_ro url> npx tsx scripts/measure-core-name-dedup.ts sample --seed <integer> --out <directory> [--include-ended]
  *   npx tsx scripts/measure-core-name-dedup.ts route --labels <labels.tsv> --scores <scores.tsv>
  *
  * `counts` and `route` print counts only. `sample` writes two files (labels and scores) into a directory outside the repository or under a
@@ -527,6 +527,9 @@ export function drawSample(eligible: readonly MeasuredPair[], seed: number): Mea
 
 export const LABELS_FILE = 'core-name-d2-labels.tsv';
 export const SCORES_FILE = 'core-name-d2-scores.tsv';
+/** A TEST run (`--include-ended`) writes its own names, so its labels are not mistaken for the ones of the real sample. */
+export const TEST_LABELS_FILE = 'core-name-d2-test-labels.tsv';
+export const TEST_SCORES_FILE = 'core-name-d2-test-scores.tsv';
 export const LABELS_HEADER = ['index', 'a_post_url', 'a_event_name', 'm_post_url', 'm_event_name', 'label'] as const;
 export const SCORES_HEADER = ['index', 'a_event_id', 'm_event_id', 'a_type', 'class', 'account', 'post', 'gap_bucket', 'a_position', 'place', 'redundant', 'matcher_row'] as const;
 export const NO_POST = '(no post)';
@@ -589,12 +592,12 @@ export function isAllowedOutputDirectory(directory: string, repoRoot: string): b
   return true;
 }
 
-export function writeSampleFiles(directory: string, files: { labels: string; scores: string }, repoRoot: string): { labelsSha: string; scoresSha: string } {
+export function writeSampleFiles(directory: string, files: { labels: string; scores: string }, repoRoot: string, includeEnded = false): { labelsSha: string; scoresSha: string } {
   if (!isAllowedOutputDirectory(directory, repoRoot)) {
     throw new RefusalError('Refused: --out must be outside the repository or inside a folder named private/ (gitignored).');
   }
-  const labelsPath = path.join(directory, LABELS_FILE);
-  const scoresPath = path.join(directory, SCORES_FILE);
+  const labelsPath = path.join(directory, includeEnded ? TEST_LABELS_FILE : LABELS_FILE);
+  const scoresPath = path.join(directory, includeEnded ? TEST_SCORES_FILE : SCORES_FILE);
   if (fs.existsSync(labelsPath) || fs.existsSync(scoresPath)) {
     throw new RefusalError('Refused: a sample file already exists in --out; files are never overwritten.');
   }
@@ -1086,8 +1089,8 @@ export async function runSample(executor: DbExecutor, now: Date, command: { seed
   const sample = drawSample(eligible, command.seed);
   const info = await readSampleInfo(executor, sample);
   const files = buildSampleFiles(sample, info, { seed: command.seed, eligible: eligible.length, generated: now, includeEnded: command.includeEnded === true });
-  const { labelsSha, scoresSha } = writeSampleFiles(command.out, files, repoRoot);
-  return [...(command.includeEnded ? [TEST_RUN_NOTE] : []), `seed: ${command.seed}`, `eligible pairs: ${eligible.length}, sampled: ${sample.length}`, `${LABELS_FILE} sha256: ${labelsSha}`, `${SCORES_FILE} sha256: ${scoresSha}`, 'Label the labels file BEFORE opening the scores file; record the labels sha256 in the story first.'];
+  const { labelsSha, scoresSha } = writeSampleFiles(command.out, files, repoRoot, command.includeEnded === true);
+  return [...(command.includeEnded ? [TEST_RUN_NOTE] : []), `seed: ${command.seed}`, `eligible pairs: ${eligible.length}, sampled: ${sample.length}`, `${command.includeEnded ? TEST_LABELS_FILE : LABELS_FILE} sha256: ${labelsSha}`, `${command.includeEnded ? TEST_SCORES_FILE : SCORES_FILE} sha256: ${scoresSha}`, 'Label the labels file BEFORE opening the scores file; record the labels sha256 in the story first.'];
 }
 
 export function runRoute(command: { labels: string; scores: string }, repoRoot: string): string[] {
