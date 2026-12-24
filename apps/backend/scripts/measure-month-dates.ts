@@ -23,7 +23,7 @@
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { and, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { eventMatchCandidates, eventMerges, eventPosts, events, posts, schedules } from '@festgrid/database';
 import { activeOnly, buildActiveEventCondition } from '@festgrid/graphql-select';
 import { hasVenueMatch, isWholeMonthRange, normalizeEventNameForMatch, normalizeMonthSchedule, venueTextsSamePlace } from '@festgrid/domain/events';
@@ -219,18 +219,25 @@ export interface FirstDayExcess {
   byDay: number[];
   mean: number;
   excess: number;
+  /** Day 1 candidates by stage (a deadline row on the 1st may be a real date; the split lets the owner judge it). */
+  day1ByStage: Array<[string, number]>;
 }
 
 export function countFirstDayExcess(rows: readonly MonthEventRow[], activeBaseOnly: boolean): FirstDayExcess {
   const byDay = new Array<number>(32).fill(0);
+  const stages = new Map<string, number>(SCHEDULE_STAGES.map((stage) => [stage, 0]));
   for (const row of rows) {
     if (activeBaseOnly && !row.active) continue;
-    for (const s of row.schedules) if (isInventedDayCandidate(row, s)) byDay[dayOfMonth(s.start)] += 1;
+    for (const s of row.schedules) {
+      if (!isInventedDayCandidate(row, s)) continue;
+      byDay[dayOfMonth(s.start)] += 1;
+      if (dayOfMonth(s.start) === 1) stages.set(s.stage, (stages.get(s.stage) ?? 0) + 1);
+    }
   }
   let sum = 0;
   for (let day = 2; day <= 28; day += 1) sum += byDay[day];
   const mean = sum / 27;
-  return { byDay, mean, excess: byDay[1] - mean };
+  return { byDay, mean, excess: byDay[1] - mean, day1ByStage: [...stages.entries()] };
 }
 
 /* ----------------------------------------------------------------------------------------------------------------------------------- */
@@ -293,8 +300,9 @@ export interface ShareResult {
   above: boolean;
 }
 
+/** Owner decision (review round 1, 2026-12-25): a negative day-1 excess counts as 0, so the share never falls below the D1 term. */
 export function countShare(activeEvents: number, d1ActiveEvents: number, d2ActiveExcess: number): ShareResult {
-  const numerator = d1ActiveEvents + d2ActiveExcess;
+  const numerator = d1ActiveEvents + Math.max(0, d2ActiveExcess);
   return {
     activeEvents,
     d1ActiveEvents,
@@ -388,7 +396,8 @@ export function buildMonthPairs(proxies: readonly MonthProxy[], rows: readonly M
     const aKey = nameKey(a);
     for (const b of byMonth.get(month) ?? []) {
       if (b.id === a.id) continue;
-      const key = `${a.id}|${b.id}`;
+      // one unordered pair is one pair: when both events are month proxies it is met from either side, and the first (lower proxy id) keeps it
+      const key = pairLedgerKey(a.id, b.id);
       if (out.has(key)) continue;
       const bPosts = postsOf(b);
       if ([...bPosts].some((id) => aPosts.has(id))) continue;
@@ -503,6 +512,7 @@ function formatExcess(title: string, d: FirstDayExcess): string[] {
     title,
     `  by day of month: ${days.join(' ')}`,
     `  day 1: ${d.byDay[1]}; mean of days 2 to 28: ${oneDecimal(d.mean)}; excess on day 1: ${oneDecimal(d.excess)} (a lower bound: a model may also invent other days)`,
+    `  day 1 rows by stage: ${d.day1ByStage.map(([stage, n]) => `${stage} ${n}`).join(', ')}`,
   ];
 }
 
@@ -535,7 +545,7 @@ export function formatMeasurement(m: Measurement): string[] {
     ...block('  by case and name relation', p.byCaseRelation),
     ...block('  by existing suggestion status (newest, either direction)', p.bySuggestion),
     ...block('  by existing merge (not undone, or only undone)', p.byMerge),
-    `D6 share of month-only look-alikes among active events: ${m.d6.sharePercent === null ? 'n/a' : `${m.d6.sharePercent.toFixed(1)}%`} (distinct active events with a whole-month row ${m.d6.d1ActiveEvents} + day 1 excess on the active base ${oneDecimal(m.d6.d2ActiveExcess)}, over ${m.d6.activeEvents} active events; an event counted by both terms makes it slightly high)`,
+    `D6 share of month-only look-alikes among active events: ${m.d6.sharePercent === null ? 'n/a' : `${m.d6.sharePercent.toFixed(1)}%`} (distinct active events with a whole-month row ${m.d6.d1ActiveEvents} + day 1 excess on the active base ${oneDecimal(m.d6.d2ActiveExcess)}, over ${m.d6.activeEvents} active events; an event counted by both terms makes it slightly high${m.d6.d2ActiveExcess < 0 ? '; a negative day 1 excess is counted as 0' : ''})`,
     `AD-63 note threshold: ${AD63_THRESHOLD_PERCENT}%: ${m.d6.above ? 'above' : 'not above'}`,
   ];
 }
@@ -611,8 +621,12 @@ export type EventLabel = (typeof EVENT_LABEL_VALUES)[number];
 export const PAIR_LABEL_VALUES = ['SAME', 'DIFFERENT', 'UNSURE'] as const;
 export type PairLabel = (typeof PAIR_LABEL_VALUES)[number];
 
+const LINE_BREAKS = new RegExp('[\t\r\n\u0085\u2028\u2029]', 'g');
+
+/** One TSV cell: tabs and line breaks become a space, and a text a spreadsheet would run as a formula gets a leading apostrophe. */
 function cell(value: string | number | boolean): string {
-  return String(value).replace(/[\t\r\n]/g, ' ');
+  const text = String(value).replace(LINE_BREAKS, ' ');
+  return typeof value === 'string' && /^[=+\-@]/.test(text) ? `'${text}` : text;
 }
 
 function yesNo(value: boolean): string {
@@ -630,13 +644,13 @@ export function buildSampleFiles(
   pairSample: readonly MonthPair[],
   urls: ReadonlyMap<string, string>,
   ledger: Ledger,
-  meta: { seed: number; generated: Date }
+  meta: { seed: number; generated: Date; /** Candidates per stratum (the sample frame), for the weighted view of `decide`. */ strata?: Record<Stratum, number> }
 ): SampleFiles {
   const urlOf = (row: MonthEventRow) => urls.get(row.id) ?? NO_POST;
   const line = (cells: ReadonlyArray<string | number | boolean>) => cells.map(cell).join('\t');
   const eventsLabels = [EVENTS_LABELS_HEADER.join('\t')];
   const pairsLabels = [PAIRS_LABELS_HEADER.join('\t')];
-  const counts = [`# seed=${meta.seed} events=${eventSample.length} pairs=${pairSample.length} generated=${meta.generated.toISOString()}`, '# events', EVENTS_COUNTS_HEADER.join('\t')];
+  const counts = [`# seed=${meta.seed} events=${eventSample.length} pairs=${pairSample.length} generated=${meta.generated.toISOString()}${meta.strata ? ` strata=${STRATA.map((s) => meta.strata![s]).join(',')}` : ''}`, '# events', EVENTS_COUNTS_HEADER.join('\t')];
   eventSample.forEach((c, i) => {
     eventsLabels.push(line([i + 1, urlOf(c.row), c.row.name, '']));
     counts.push(line([i + 1, c.row.id, c.row.sourceKind, c.tokens, yesNo(c.ownLocation), yesNo(c.geocoded), c.stratum]));
@@ -656,16 +670,25 @@ export interface FileShas {
   countsSha: string;
 }
 
-export function writeSampleFiles(directory: string, files: SampleFiles, repoRoot: string, writeFile: typeof fs.writeFileSync = fs.writeFileSync): FileShas {
+/** The output rules of the sample step; `runSample` calls it before the long production read, `writeSampleFiles` again before writing. Returns the three target paths. */
+export function checkSampleOutput(directory: string, repoRoot: string): Array<[string, 'events' | 'pairs' | 'counts']> {
   if (!isAllowedOutputDirectory(directory, repoRoot)) {
     throw new RefusalError('Refused: --out must be outside the repository or inside a folder named private/ (gitignored).');
   }
-  const targets: Array<[string, string]> = [
-    [path.join(directory, EVENTS_LABELS_FILE), files.eventsLabels],
-    [path.join(directory, PAIRS_LABELS_FILE), files.pairsLabels],
-    [path.join(directory, COUNTS_FILE), files.counts],
+  if (fs.existsSync(directory) && !fs.statSync(directory).isDirectory()) throw new RefusalError('Refused: --out is not a directory.');
+  const targets: Array<[string, 'events' | 'pairs' | 'counts']> = [
+    [path.join(directory, EVENTS_LABELS_FILE), 'events'],
+    [path.join(directory, PAIRS_LABELS_FILE), 'pairs'],
+    [path.join(directory, COUNTS_FILE), 'counts'],
   ];
   if (targets.some(([file]) => fs.existsSync(file))) throw new RefusalError('Refused: a sample file already exists in --out; files are never overwritten.');
+  return targets;
+}
+
+export function writeSampleFiles(directory: string, files: SampleFiles, repoRoot: string, writeFile: typeof fs.writeFileSync = fs.writeFileSync): FileShas {
+  const checked = checkSampleOutput(directory, repoRoot);
+  const textOf = { events: files.eventsLabels, pairs: files.pairsLabels, counts: files.counts };
+  const targets: Array<[string, string]> = checked.map(([file, kind]) => [file, textOf[kind]]);
   fs.mkdirSync(directory, { recursive: true });
   const written: string[] = [];
   try {
@@ -744,6 +767,8 @@ export interface CountsFile {
   seed: number;
   events: CountsEventRow[];
   pairs: CountsPairRow[];
+  /** Candidates per stratum when the sample step recorded them. */
+  strata?: Record<Stratum, number>;
 }
 
 function parseYesNo(value: string, index: number): boolean {
@@ -753,7 +778,7 @@ function parseYesNo(value: string, index: number): boolean {
 
 export function parseCountsFile(text: string): CountsFile {
   const lines = linesOf(text);
-  const meta = /^# seed=(\d+) events=(\d+) pairs=(\d+) generated=\S+$/.exec(lines[0] ?? '');
+  const meta = /^# seed=(\d+) events=(\d+) pairs=(\d+) generated=\S+(?: strata=(\d+),(\d+),(\d+))?$/.exec(lines[0] ?? '');
   if (!meta) throw new RefusalError('Refused: the counts file first line is not the expected one.');
   const eventsAt = lines.indexOf('# events');
   const pairsAt = lines.indexOf('# pairs');
@@ -785,7 +810,8 @@ export function parseCountsFile(text: string): CountsFile {
     pairs.push({ index, case: c[3], relation: c[4], anchor: parseYesNo(c[5], index) });
   }
   if (events.length !== Number(meta[2]) || pairs.length !== Number(meta[3])) throw new RefusalError('Refused: the counts file first line does not match its rows.');
-  return { seed: Number(meta[1]), events, pairs };
+  const strata = meta[4] === undefined ? {} : { strata: { '0-1': Number(meta[4]), '2': Number(meta[5]), '3+': Number(meta[6]) } as Record<Stratum, number> };
+  return { seed: Number(meta[1]), events, pairs, ...strata };
 }
 
 /* ----------------------------------------------------------------------------------------------------------------------------------- */
@@ -814,7 +840,7 @@ export interface NameRuleDecision {
   n: number;
   table: RuleRow[];
   chosen: Rule | null;
-  reason: 'few-labels' | 'most-dropped' | 'no-rule-meets-limit';
+  reason: 'few-labels' | 'most-dropped' | 'no-evidence' | 'no-rule-meets-limit';
 }
 
 /** The rule of Section 7 with integer tests: at most 1 in 10 labelled EVENT items dropped; the most NOT AN EVENT dropped wins. */
@@ -839,7 +865,42 @@ export function decideNameRule(labelled: readonly LabelledEvent[]): NameRuleDeci
       chosen = rule;
     }
   }
-  return chosen ? { ...base, chosen, reason: 'most-dropped' } : { ...base, chosen: null, reason: 'no-rule-meets-limit' };
+  if (!chosen) return { ...base, chosen: null, reason: 'no-rule-meets-limit' };
+  // no rule dropped a single NOT AN EVENT item: the tie order picked R2, the data did not
+  return { ...base, chosen, reason: best === 0 ? 'no-evidence' : 'most-dropped' };
+}
+
+export interface WeightedRuleRow {
+  rule: Rule;
+  /** Estimated share (percent) of the whole sample frame the rule would drop, each stratum scaled to its population. */
+  droppedPercent: number | null;
+  /** Estimated share (percent) of EVENT items the rule would drop, same scaling. */
+  eventLostPercent: number | null;
+}
+
+/** The population-weighted view (owner decision, review round 1): per stratum, labelled drops scaled by population over decided labels. Strata with no decided label are left out. */
+export function weightedRuleView(labelled: readonly LabelledEvent[], strata: Record<Stratum, number>): { rows: WeightedRuleRow[]; covered: number; frame: number } {
+  const parts = STRATA.map((stratum) => {
+    const decided = labelled.filter((l) => l.stratum === stratum && l.label !== 'UNSURE');
+    return { stratum, population: strata[stratum], decided };
+  }).filter((p) => p.decided.length > 0 && p.population > 0);
+  const covered = parts.reduce((sum, p) => sum + p.population, 0);
+  const frame = STRATA.reduce((sum, s) => sum + strata[s], 0);
+  const percent = (part: number, whole: number) => (whole === 0 ? null : Math.round((part * 1000) / whole) / 10);
+  const rows = RULES.map((rule): WeightedRuleRow => {
+    let dropped = 0;
+    let eventDropped = 0;
+    let eventTotal = 0;
+    for (const p of parts) {
+      const weight = p.population / p.decided.length;
+      const lost = p.decided.filter((l) => !passesNameRule(rule, l.tokens, l.ownLocation));
+      dropped += weight * lost.length;
+      eventDropped += weight * lost.filter((l) => l.label === 'EVENT').length;
+      eventTotal += weight * p.decided.filter((l) => l.label === 'EVENT').length;
+    }
+    return { rule, droppedPercent: percent(dropped, covered), eventLostPercent: percent(eventDropped, eventTotal) };
+  });
+  return { rows, covered, frame };
 }
 
 export interface LabelledPairRow {
@@ -861,7 +922,7 @@ export function reportPairLabels(pairs: readonly LabelledPairRow[]): string[] {
   return lines;
 }
 
-export function formatDecision(decision: NameRuleDecision, labelled: readonly LabelledEvent[], pairs: readonly LabelledPairRow[]): string[] {
+export function formatDecision(decision: NameRuleDecision, labelled: readonly LabelledEvent[], pairs: readonly LabelledPairRow[], strata?: Record<Stratum, number>): string[] {
   const lines = [`event labels: EVENT ${decision.eventCount}, NOT AN EVENT ${decision.notEventCount}, UNSURE ${decision.unsureCount}; n (without UNSURE) = ${decision.n}`];
   lines.push('event labels by stratum and by source kind (EVENT / NOT AN EVENT / UNSURE)');
   const triple = (list: readonly LabelledEvent[]) => `${list.filter((l) => l.label === 'EVENT').length} / ${list.filter((l) => l.label === 'NOT AN EVENT').length} / ${list.filter((l) => l.label === 'UNSURE').length}`;
@@ -869,8 +930,23 @@ export function formatDecision(decision: NameRuleDecision, labelled: readonly La
   for (const k of SOURCE_KINDS) lines.push(`  source ${k}: ${triple(labelled.filter((l) => l.sourceKind === k))}`);
   lines.push('rules (labelled NOT AN EVENT dropped, labelled EVENT dropped, EVENT drops at most 1 in 10):');
   for (const r of decision.table) lines.push(`  ${r.rule}: NOT AN EVENT dropped ${r.notEventDropped}, EVENT dropped ${r.eventDropped}, limit ${r.meetsLimit ? 'met' : 'NOT met'}`);
+  lines.push('rules by stratum (NOT AN EVENT dropped / EVENT dropped, of the decided labels in that stratum; the choice below uses the totals above, not these):');
+  for (const rule of RULES) {
+    const cells = STRATA.map((s) => {
+      const members = labelled.filter((l) => l.stratum === s && l.label !== 'UNSURE');
+      const lost = members.filter((l) => !passesNameRule(rule, l.tokens, l.ownLocation));
+      return `stratum ${s} ${lost.filter((l) => l.label === 'NOT AN EVENT').length} / ${lost.filter((l) => l.label === 'EVENT').length} of ${members.length}`;
+    });
+    lines.push(`  ${rule}: ${cells.join('; ')}`);
+  }
+  if (strata) {
+    const view = weightedRuleView(labelled, strata);
+    lines.push(`population-weighted view (frame ${view.frame} events, ${view.covered} in strata with a decided label; each stratum scaled to its population; indicative only):`);
+    for (const r of view.rows) lines.push(`  ${r.rule}: drops ${r.droppedPercent === null ? 'n/a' : `${r.droppedPercent.toFixed(1)}%`} of the frame, loses ${r.eventLostPercent === null ? 'n/a' : `${r.eventLostPercent.toFixed(1)}%`} of EVENT items`);
+  } else lines.push('population-weighted view: not available (the counts file has no stratum populations)');
   if (decision.reason === 'few-labels') lines.push(`NAME RULE: R2 (fewer than ${MIN_DECIDABLE_LABELS} labelled items without UNSURE, n = ${decision.n}: the proposal's default)`);
   else if (decision.reason === 'no-rule-meets-limit') lines.push('NO RULE MEETS THE LIMIT: R2 is the proposal\'s default, NOT chosen by the data; the owner decides.');
+  else if (decision.reason === 'no-evidence') lines.push(`NAME RULE: ${decision.chosen} (no rule dropped a NOT AN EVENT item, so the data does not choose: the tie order picked it; the owner decides)`);
   else lines.push(`NAME RULE: ${decision.chosen} (meets the limit and drops the most NOT AN EVENT items; a tie goes to the simpler rule, order R2, R1, R4, R3)`);
   return [...lines, ...reportPairLabels(pairs)];
 }
@@ -879,9 +955,12 @@ export function runDecide(command: { eventsLabels: string; pairsLabels: string; 
   for (const file of [command.eventsLabels, command.pairsLabels, command.countsFile]) {
     if (!isAllowedOutputDirectory(path.dirname(path.resolve(file)), repoRoot)) throw new RefusalError('Refused: the files must be outside the repository or inside a folder named private/.');
   }
-  const counts = parseCountsFile(fs.readFileSync(command.countsFile, 'utf8'));
-  const eventLabels = parseEventLabels(fs.readFileSync(command.eventsLabels, 'utf8'));
-  const pairLabels = parsePairLabels(fs.readFileSync(command.pairsLabels, 'utf8'));
+  const countsText = readInputFile(command.countsFile);
+  const eventsText = readInputFile(command.eventsLabels);
+  const pairsText = readInputFile(command.pairsLabels);
+  const counts = parseCountsFile(countsText);
+  const eventLabels = parseEventLabels(eventsText);
+  const pairLabels = parsePairLabels(pairsText);
   const labelledEvents = counts.events.map((row): LabelledEvent => {
     const label = eventLabels.get(row.index);
     if (!label) throw new RefusalError(`Refused: the events row ${row.index} has no label.`);
@@ -894,7 +973,26 @@ export function runDecide(command: { eventsLabels: string; pairsLabels: string; 
     return { label, case: row.case, anchor: row.anchor };
   });
   for (const index of pairLabels.keys()) if (!counts.pairs.some((r) => r.index === index)) throw new RefusalError(`Refused: the pairs label index ${index} is not in the counts file.`);
-  return formatDecision(decideNameRule(labelledEvents), labelledEvents, labelledPairs);
+  // the owner compares these with the values `sample` printed: a file edited or swapped after labelling shows here (owner decision, review round 1)
+  const shas = [
+    `${EVENTS_LABELS_FILE} read, sha256: ${sha256Of(eventsText)}`,
+    `${PAIRS_LABELS_FILE} read, sha256: ${sha256Of(pairsText)}`,
+    `${COUNTS_FILE} read, sha256: ${sha256Of(countsText)}`,
+  ];
+  return [...shas, ...formatDecision(decideNameRule(labelledEvents), labelledEvents, labelledPairs, counts.strata)];
+}
+
+function sha256Of(text: string): string {
+  return createHash('sha256').update(text).digest('hex');
+}
+
+/** A missing or unreadable input is a refusal (exit 2), like every other bad input of `decide`. */
+function readInputFile(file: string): string {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    throw new RefusalError('Refused: an input file could not be read.');
+  }
 }
 
 /* ----------------------------------------------------------------------------------------------------------------------------------- */
@@ -1078,6 +1176,7 @@ export async function runCounts(executor: DbExecutor, now: Date): Promise<string
 }
 
 export async function runSample(executor: DbExecutor, now: Date, command: { seed: number; out: string }, repoRoot: string): Promise<string[]> {
+  checkSampleOutput(command.out, repoRoot); // before the long read: a used folder must not cost a whole run over the slow link
   const rows = await readLiveEvents(executor, now);
   const pairs = buildMonthPairs(findMonthProxies(rows), rows);
   const candidates = eventCandidates(rows);
@@ -1085,11 +1184,14 @@ export async function runSample(executor: DbExecutor, now: Date, command: { seed
   const pairSample = drawPairSample(pairs, command.seed);
   const ledger = await readLedger(executor, pairSample);
   const urls = await readPostUrls(executor, [...eventSample.map((c) => c.row), ...pairSample.flatMap((p) => [p.a, p.b])]);
-  const files = buildSampleFiles(eventSample, pairSample, urls, ledger, { seed: command.seed, generated: now });
+  const strata = { '0-1': 0, '2': 0, '3+': 0 } as Record<Stratum, number>;
+  for (const c of candidates) strata[c.stratum] += 1;
+  const files = buildSampleFiles(eventSample, pairSample, urls, ledger, { seed: command.seed, generated: now, strata });
   const shas = writeSampleFiles(command.out, files, repoRoot);
+  // only the seed, the sample sizes and the hashes: the candidate totals are counts, and no count is opened before the labels exist (AC 2)
   return [
     `seed: ${command.seed}`,
-    `event candidates: ${candidates.length}, sampled: ${eventSample.length}; pair candidates: ${pairs.length}, sampled: ${pairSample.length}`,
+    `sampled events: ${eventSample.length}; sampled pairs: ${pairSample.length}`,
     `${EVENTS_LABELS_FILE} sha256: ${shas.eventsLabelsSha}`,
     `${PAIRS_LABELS_FILE} sha256: ${shas.pairsLabelsSha}`,
     `${COUNTS_FILE} sha256: ${shas.countsSha}`,
@@ -1144,6 +1246,9 @@ async function openProductionConnection<T>(url: string, work: (executor: DbExecu
   try {
     return await runInReadOnlyTransaction(drizzle(client, { schema }) as never, async (executor) => {
       await assertRoleBypassesRls(executor);
+      // a stalled link must fail with a message, not hold the snapshot and the connection until the OS gives up
+      await executor.execute(sql`SET LOCAL statement_timeout = '30min'`);
+      await executor.execute(sql`SET LOCAL idle_in_transaction_session_timeout = '30min'`);
       return work(executor);
     });
   } finally {
@@ -1161,9 +1266,12 @@ if (require.main === module) {
     repoRoot: path.resolve(__dirname, '..', '..', '..'),
     readOnly: openProductionConnection,
   })
-    .then((code) => process.exit(code))
+    // exitCode, not exit(): a piped stdout must drain first (the sha256 lines and counts are the whole result)
+    .then((code) => {
+      process.exitCode = code;
+    })
     .catch(() => {
       console.error('measure-month-dates failed.');
-      process.exit(EXIT_FAILED);
+      process.exitCode = EXIT_FAILED;
     });
 }

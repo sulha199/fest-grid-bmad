@@ -10,7 +10,7 @@ import { db } from '../src/db/client.js';
 import { assertLocalDatabase } from '../src/lib/test-support/assert-local-database.js';
 import { DedupReviewRoleError } from '../src/lib/events/dedup-review-errors.js';
 import { assertRoleBypassesRls, runInReadOnlyTransaction } from '../src/lib/events/dedup-review-export.js';
-import { UsageError, isAllowedOutputDirectory } from './measure-core-name-dedup.js';
+import { RefusalError, UsageError, isAllowedOutputDirectory } from './measure-core-name-dedup.js';
 import * as M from './measure-month-dates.js';
 
 // Story 11.36: the read-only month-date measurement. Pure tests need no database; the integration test uses the local database with
@@ -282,6 +282,38 @@ test('D4 and D5: a proxy with two months, a pair two proxy rows would produce, a
   assert.strictEqual(pairs[0].case, 'D4'); // the proxy (2090-06-01) was created before the dated event (2090-06-02)
 });
 
+test('D4 and D5: two events that are both month proxies and both have a dated day are one pair, not two (review round 1)', () => {
+  const x = row({ id: 'x1', name: 'Echo Delta Show', sourceKind: 'roundup', createdAt: new Date('2090-06-01T00:00:00Z'), primaryPostId: 'xp', schedules: [sched('2090-06-01', { end: '2090-06-30' }), sched('2090-06-12')] });
+  const y = row({ id: 'y1', name: 'Echo Delta Show', sourceKind: 'roundup', createdAt: new Date('2090-06-02T00:00:00Z'), primaryPostId: 'yp', schedules: [sched('2090-06-01', { end: '2090-06-30' }), sched('2090-06-15')] });
+  const pairs = M.buildMonthPairs(M.findMonthProxies([x, y]), [x, y]);
+  assert.strictEqual(pairs.length, 1);
+  assert.deepStrictEqual([pairs[0].a.id, pairs[0].b.id, pairs[0].case], ['x1', 'y1', 'D4']); // the lower proxy id keeps the pair
+});
+
+test('D2 stage split and the D6 clamp: a negative day 1 excess counts as 0 (owner decision, review round 1)', () => {
+  const rows = [
+    row({ id: 'r1', sourceKind: 'roundup', schedules: [sched('2090-06-01', { stage: 'registration' }), sched('2090-07-01'), sched('2090-07-09')] }),
+    row({ id: 'c1', sourceKind: 'curator', schedules: [sched('2090-08-01', { stage: 'registration' })] }),
+    row({ id: 'o1', sourceKind: 'other', schedules: [sched('2090-08-01', { stage: 'submission' })] }), // not a roundup or curator row
+  ];
+  const d2 = M.countFirstDayExcess(rows, false);
+  const byStage = Object.fromEntries(d2.day1ByStage);
+  assert.deepStrictEqual([byStage.registration, byStage.event, byStage.submission], [2, 1, 0]); // only roundup and curator rows count; the 07-09 row is not day 1
+  assert.ok(M.formatMeasurement(M.measure(rows, new Map(), [], 0)).join('\n').includes('day 1 rows by stage:'));
+  const negative = M.countShare(100, 1, -5);
+  assert.deepStrictEqual([negative.numerator, negative.sharePercent, negative.above], [1, 1, false]);
+  const printed = M.formatMeasurement(M.measure([row({ id: 'only', sourceKind: 'curator', schedules: Array.from({ length: 27 }, (_, i) => sched(`2090-06-${String(i + 2).padStart(2, '0')}`)) })], new Map(), [], 0)).join('\n');
+  assert.ok(printed.includes('a negative day 1 excess is counted as 0'));
+});
+
+test('TSV cells: a text a spreadsheet would run as a formula gets an apostrophe; other line breaks become spaces', () => {
+  const ev = M.eventCandidates([row({ id: 'f1', sourceKind: 'roundup', name: '=SUM(A1)', schedules: [sched('2090-06-10')] }), row({ id: 'f2', sourceKind: 'roundup', name: `Plain Name`, schedules: [sched('2090-06-10')] })]);
+  const files = M.buildSampleFiles(ev, [], new Map(), new Map(), { seed: 1, generated: NOW });
+  const names = files.eventsLabels.split('\n').slice(1, 3).map((l) => l.split('\t')[2]).sort();
+  assert.deepStrictEqual(names, ["'=SUM(A1)", 'Plain Name']);
+  assert.strictEqual(M.parseCountsFile(files.counts).events.length, 2); // numbers and flags are untouched
+});
+
 test('suggestion and merge reading of the ledger, and countPairs by case, anchor, relation, suggestion and merge', () => {
   const t = (iso: string) => new Date(iso);
   assert.strictEqual(M.suggestionOf(undefined), 'none');
@@ -508,6 +540,52 @@ test('decideNameRule: n below 10, the boundary at 10, UNSURE excluded, the 1 in 
   const zeroEvent = M.decideNameRule(rep(10, 'NOT AN EVENT', 0, false));
   assert.strictEqual(zeroEvent.chosen, 'R2'); // zero EVENT labels: every rule meets the limit, all drop 10, R2 wins the tie
   assert.ok(zeroEvent.table.every((r) => r.meetsLimit));
+
+  // review round 1: no rule drops a NOT AN EVENT item: R2 by the tie order, reported as no evidence, never as a data-driven choice
+  const noEvidence = M.decideNameRule(rep(10, 'EVENT', 2, true).concat(rep(2, 'NOT AN EVENT', 3, true)));
+  assert.deepStrictEqual([noEvidence.chosen, noEvidence.reason], ['R2', 'no-evidence']);
+  const noEvidenceText = M.formatDecision(noEvidence, [], []).join('\n');
+  assert.ok(noEvidenceText.includes('no rule dropped a NOT AN EVENT item') && noEvidenceText.includes('population-weighted view: not available'));
+});
+
+test('weightedRuleView and the per-stratum lines: each stratum is scaled to its population; a stratum with no decided label is left out', () => {
+  const ev = (label: M.EventLabel, tokens: number, own: boolean): M.LabelledEvent => ({ label, sourceKind: 'roundup', tokens, ownLocation: own, stratum: M.strataOf(tokens) });
+  // stratum 0-1: 2 labelled (1 EVENT, 1 NOT AN EVENT), population 100; stratum 2: 2 labelled EVENT, population 100; stratum 3+: nothing labelled, population 50
+  const labelled = [ev('EVENT', 1, true), ev('NOT AN EVENT', 0, false), ev('EVENT', 2, false), ev('EVENT', 2, true), ev('UNSURE', 3, false)];
+  const view = M.weightedRuleView(labelled, { '0-1': 100, '2': 100, '3+': 50 });
+  assert.deepStrictEqual([view.covered, view.frame], [200, 250]);
+  const r1 = view.rows.find((r) => r.rule === 'R1')!; // R1 drops tokens < 2: the whole of stratum 0-1 (both items)
+  // weights: stratum 0-1 100 / 2 = 50 per label, stratum 2 100 / 2 = 50 per label. dropped 2 x 50 = 100 of 200; EVENT lost 1 x 50 of (1 + 2) x 50
+  assert.deepStrictEqual([r1.droppedPercent, r1.eventLostPercent], [50, 33.3]);
+  const text = M.formatDecision(M.decideNameRule(labelled), labelled, [], { '0-1': 100, '2': 100, '3+': 50 }).join('\n');
+  assert.ok(text.includes('rules by stratum') && text.includes('stratum 0-1') && text.includes('population-weighted view (frame 250 events, 200 in strata'));
+  assert.deepStrictEqual(M.weightedRuleView([], { '0-1': 1, '2': 1, '3+': 1 }).rows.map((r) => r.droppedPercent), [null, null, null, null]);
+});
+
+test('parseCountsFile reads the optional strata; checkSampleOutput refuses early; decide refuses an unreadable file and prints the sha256 of what it read', () => {
+  const withStrata = M.buildSampleFiles([], [], new Map(), new Map(), { seed: 2, generated: NOW, strata: { '0-1': 4, '2': 5, '3+': 6 } });
+  assert.ok(withStrata.counts.startsWith('# seed=2 events=0 pairs=0 generated=2090-06-05T00:00:00.000Z strata=4,5,6\n'));
+  assert.deepStrictEqual(M.parseCountsFile(withStrata.counts).strata, { '0-1': 4, '2': 5, '3+': 6 });
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'm36-chk-'));
+  try {
+    assert.doesNotThrow(() => M.checkSampleOutput(dir, REPO_ROOT));
+    assert.throws(() => M.checkSampleOutput(path.join(REPO_ROOT, '_bmad-output', 'm36-test-refused'), REPO_ROOT), /outside the repository/);
+    const file = path.join(dir, 'a-file');
+    fs.writeFileSync(file, 'x');
+    assert.throws(() => M.checkSampleOutput(file, REPO_ROOT), /not a directory/);
+    M.writeSampleFiles(dir, withStrata, REPO_ROOT);
+    assert.throws(() => M.checkSampleOutput(dir, REPO_ROOT), /already exists/);
+
+    const counts = path.join(dir, M.COUNTS_FILE);
+    const refusedRead = () => M.runDecide({ eventsLabels: path.join(dir, 'missing.tsv'), pairsLabels: path.join(dir, M.PAIRS_LABELS_FILE), countsFile: counts }, REPO_ROOT);
+    assert.throws(refusedRead, (e: unknown) => e instanceof RefusalError && /could not be read/.test((e as Error).message));
+    const lines = M.runDecide({ eventsLabels: path.join(dir, M.EVENTS_LABELS_FILE), pairsLabels: path.join(dir, M.PAIRS_LABELS_FILE), countsFile: counts }, REPO_ROOT);
+    const sha = (name: string) => crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, name), 'utf8')).digest('hex');
+    for (const name of [M.EVENTS_LABELS_FILE, M.PAIRS_LABELS_FILE, M.COUNTS_FILE]) assert.ok(lines.includes(`${name} read, sha256: ${sha(name)}`), name);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('decideNameRule: the winner is the rule that drops the most NOT AN EVENT items among those meeting the limit', () => {
@@ -806,7 +884,7 @@ test('integration: the readers, every count, both samples, decide, privacy and t
     const byKey = (key: string) => rows.find((r) => r.id === idOf.get(key))!;
     assert.strictEqual(rows.length, 8); // the deleted and the merged event are not read; the one with no schedule is live
     assert.ok(!rows.some((r) => r.id === idOf.get('deleted') || r.id === idOf.get('merged')));
-        assert.strictEqual(byKey('proxyRound').sourceKind, 'roundup');
+    assert.strictEqual(byKey('proxyRound').sourceKind, 'roundup');
     assert.strictEqual(byKey('cur').sourceKind, 'curator');
     assert.strictEqual(byKey('datedLate').sourceKind, 'other');
     assert.strictEqual(byKey('pastCur').sourceKind, 'roundup');
@@ -895,11 +973,21 @@ test('integration: the readers, every count, both samples, decide, privacy and t
       const eventsText = read(M.EVENTS_LABELS_FILE);
       const pairsText = read(M.PAIRS_LABELS_FILE);
       const countsText = read(M.COUNTS_FILE);
-      // the events labels file holds the fixture URLs and names of the sampled events (the real rows of the local database may be in it too)
-      assert.ok(eventsText.includes(pRound.url) && eventsText.includes(`${MARK} Solo`));
-      assert.ok(pairsText.includes(pRound.url) && pairsText.includes(pFull.url) && pairsText.includes(pLinked2.url));
+      // AC 2: only the seed, the sample sizes and the hashes are printed before labelling; no candidate total (review round 1)
+      assert.ok(/sampled events: \d+; sampled pairs: \d+/.test(printed) && !/candidates/.test(printed));
       assert.ok(!countsText.includes('https://') && !countsText.includes(MARK));
-      assert.ok(countsText.includes(idOf.get('proxyRound')!) && countsText.includes('rejected') && countsText.includes('undone'));
+      assert.ok(/ strata=\d+,\d+,\d+\n/.test(countsText));
+
+      // what the files hold is asserted over the fixture rows only: the real run draws from every local active roundup or curator event,
+      // so whether a fixture is sampled there depends on the local data (review round 1)
+      const fixtureRows = await readOurs();
+      const fixturePairs = M.buildMonthPairs(M.findMonthProxies(fixtureRows), fixtureRows);
+      const fixtureLedger = await runInReadOnlyTransaction(db, (executor) => M.readLedger(executor, fixturePairs));
+      const fixtureUrls = await runInReadOnlyTransaction(db, (executor) => M.readPostUrls(executor, fixtureRows));
+      const fixtureFiles = M.buildSampleFiles(M.drawEventSample(M.eventCandidates(fixtureRows), 7), M.drawPairSample(fixturePairs, 7), fixtureUrls, fixtureLedger, { seed: 7, generated: NOW });
+      assert.ok(fixtureFiles.eventsLabels.includes(pRound.url) && fixtureFiles.eventsLabels.includes(`${MARK} Solo`));
+      assert.ok(fixtureFiles.pairsLabels.includes(pRound.url) && fixtureFiles.pairsLabels.includes(pFull.url) && fixtureFiles.pairsLabels.includes(pLinked2.url));
+      assert.ok(fixtureFiles.counts.includes(idOf.get('proxyRound')!) && fixtureFiles.counts.includes('rejected') && fixtureFiles.counts.includes('undone'));
 
       const again: string[] = [];
       out.length = 0;
@@ -921,16 +1009,23 @@ test('integration: the readers, every count, both samples, decide, privacy and t
       err.length = 0;
       assert.strictEqual(await M.runMonthDates(io(['decide', '--events-labels', path.join(tmp, 'e.tsv'), '--pairs-labels', path.join(tmp, 'p.tsv'), '--counts-file', path.join(tmp, M.COUNTS_FILE)])), 0, err.join('\n'));
       assert.ok(out.join('\n').includes('pair labels') && !out.join('\n').includes('https://') && !out.join('\n').includes(MARK));
+      assert.ok(out.join('\n').includes(`${M.COUNTS_FILE} read, sha256: ${sha(countsText)}`)); // decide prints the hash of the counts file it read
+      out.length = 0;
+      err.length = 0;
+      assert.strictEqual(await M.runMonthDates(io(['decide', '--events-labels', path.join(tmp, 'nope.tsv'), '--pairs-labels', path.join(tmp, 'p.tsv'), '--counts-file', path.join(tmp, M.COUNTS_FILE)])), 2);
+      assert.ok(err.join('').includes('could not be read'));
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
 
   await t.test('a write inside the read-only transaction fails', async () => {
+    // 25006 = read_only_sql_transaction: the proof must fail for that reason, not for any other
     await assert.rejects(
       runInReadOnlyTransaction(db, async (executor) => {
         await executor.update(schedules).set({ location: 'x' }).where(eq(schedules.eventId, idOf.get('proxyRound')!));
-      })
+      }),
+      (error: unknown) => /read-only transaction/i.test(String((error as Error)?.message ?? error)) || JSON.stringify(error, Object.getOwnPropertyNames(error as object)).includes('25006')
     );
   });
 });
