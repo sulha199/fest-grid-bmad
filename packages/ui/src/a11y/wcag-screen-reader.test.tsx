@@ -391,13 +391,13 @@ describe('screen reader: event detail', () => {
       expect(log.some((p) => p.includes('Registration closed'))).toBe(true);
       expect(log.some((p) => p.includes('Opens another page via bit.ly'))).toBe(true);
     });
-    it('the "from" line is spoken once in the side card (before the button) and under the sheet title, and the bar never speaks it', async () => {
+    it('the "from" line is spoken once in the side card (after the button, inside the status block) and under the sheet title, and the bar never speaks it', async () => {
       const { container, unmount } = render(<RegistrationSheetHarness />);
       const sideLog = await spoken(container, 40);
       // The virtual cursor repeats a text phrase while it enters and leaves it, so "once" is the one distinct phrase on exactly one element.
       expect([...new Set(sideLog.filter((p) => p.includes('From Rp50.000')))]).toEqual(['From Rp50.000']);
       expect(container.querySelectorAll('[data-from-price]')).toHaveLength(1);
-      expect(sideLog.findIndex((p) => p.includes('From Rp50.000'))).toBeLessThan(sideLog.findIndex((p) => p.startsWith('button, Choose registration (2)')));
+      expect(sideLog.findIndex((p) => p.includes('From Rp50.000'))).toBeGreaterThan(sideLog.findIndex((p) => p.startsWith('button, Choose registration (2)')));
       fireEvent.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
       const dialog = await screen.findByRole('dialog', { name: 'Choose registration' });
       const sheetLog = await spoken(dialog, 40);

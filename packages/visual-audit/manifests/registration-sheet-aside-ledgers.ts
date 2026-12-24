@@ -5,7 +5,7 @@ import { R } from './registration-sheet-parity-reasons.js';
 
 export const REGISTRATION_SHEET_ASIDE_LEDGERS: Record<string, NonNullable<PrototypeParityRule['acceptedDeviations']>> = {
   "registration-sheet-aside-light": [
-    { anchor: "card", property: "box.height", live: "210px", reference: "240.5px", reason: R.ASIDE_HEIGHT, status: 'open' },
+    { anchor: "card", property: "box.height", live: "202px", reference: "240.5px", reason: R.ASIDE_HEIGHT, status: 'open' },
     { anchor: "card", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 4px 4px 0px 0px", reference: "rgb(17, 17, 17) 4px 4px 0px 0px", reason: R.SHADOW },
     { anchor: "card", property: "padding-top", live: "16px", reference: "20px", reason: R.ASIDE_PAD, status: 'accepted' },
     { anchor: "card", property: "padding-left", live: "16px", reference: "20px", reason: R.ASIDE_PAD, status: 'accepted' },
@@ -14,7 +14,7 @@ export const REGISTRATION_SHEET_ASIDE_LEDGERS: Record<string, NonNullable<Protot
     { anchor: "status-caption", property: "letter-spacing", live: "0.3px", reference: "0.55px", reason: R.ASIDE_STATUS_STYLE, status: 'accepted' },
     { anchor: "status-text", property: "box.height", live: "14px", reference: "17px", reason: R.ASIDE_STATUS_SIZE },
     { anchor: "status-text", property: "font-size", live: "12px", reference: "16px", reason: R.ASIDE_STATUS_SIZE },
-    { anchor: "from-price", property: "box.y", live: "19px", reference: "71.5px", reason: R.FROM_ORDER, status: 'accepted' },
+    { anchor: "from-price", property: "box.y", live: "111px", reference: "71.5px", reason: R.FROM_ORDER, status: 'accepted' },
     { anchor: "primary", property: "box.x", live: "18px", reference: "22px", reason: R.ASIDE_PAD, status: 'accepted' },
     { anchor: "primary", property: "box.width", live: "316px", reference: "308px", reason: R.ASIDE_PAD, status: 'accepted' },
     { anchor: "primary", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 2px 2px 0px 0px", reference: "rgb(17, 17, 17) 2px 2px 0px 0px", reason: R.SHADOW },
@@ -27,7 +27,7 @@ export const REGISTRATION_SHEET_ASIDE_LEDGERS: Record<string, NonNullable<Protot
     { anchor: "secondary3", property: "(element)", live: "present", reference: "missing", reason: R.ASIDE_THREE },
   ],
   "registration-sheet-aside-dark": [
-    { anchor: "card", property: "box.height", live: "210px", reference: "240.5px", reason: R.ASIDE_HEIGHT, status: 'open' },
+    { anchor: "card", property: "box.height", live: "202px", reference: "240.5px", reason: R.ASIDE_HEIGHT, status: 'open' },
     { anchor: "card", property: "color", live: "rgb(246, 244, 224)", reference: "rgb(253, 252, 240)", reason: R.DARKTOKEN },
     { anchor: "card", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(237, 235, 212) 4px 4px 0px 0px", reference: "rgb(253, 252, 240) 4px 4px 0px 0px", reason: R.DARKINK },
     { anchor: "card", property: "padding-top", live: "16px", reference: "20px", reason: R.ASIDE_PAD, status: 'accepted' },
@@ -37,7 +37,7 @@ export const REGISTRATION_SHEET_ASIDE_LEDGERS: Record<string, NonNullable<Protot
     { anchor: "status-caption", property: "letter-spacing", live: "0.3px", reference: "0.55px", reason: R.ASIDE_STATUS_STYLE, status: 'accepted' },
     { anchor: "status-text", property: "box.height", live: "14px", reference: "17px", reason: R.ASIDE_STATUS_SIZE },
     { anchor: "status-text", property: "font-size", live: "12px", reference: "16px", reason: R.ASIDE_STATUS_SIZE },
-    { anchor: "from-price", property: "box.y", live: "19px", reference: "71.5px", reason: R.FROM_ORDER, status: 'accepted' },
+    { anchor: "from-price", property: "box.y", live: "111px", reference: "71.5px", reason: R.FROM_ORDER, status: 'accepted' },
     { anchor: "from-price", property: "color", live: "rgb(246, 244, 224)", reference: "rgb(253, 252, 240)", reason: R.DARKTOKEN },
     { anchor: "primary", property: "box.x", live: "18px", reference: "22px", reason: R.ASIDE_PAD, status: 'accepted' },
     { anchor: "primary", property: "box.width", live: "316px", reference: "308px", reason: R.ASIDE_PAD, status: 'accepted' },

@@ -1465,6 +1465,69 @@ describe("EventDetailWrapper", () => {
         for (const control of [...within(card).queryAllByRole("button"), ...within(card).queryAllByRole("link")]) expect(control.textContent).not.toMatch(/Rp/)
       })
 
+      // Review round 3: the section counts "today" in the EVENT's zone (like the API's `fromPrice`), with the viewer's zone only as the fallback.
+      const meWithTimezone = (timezone: string, gate?: Promise<void>) =>
+        server.use(
+          api.query("me", async () => {
+            if (gate) await gate
+            return HttpResponse.json({ data: { me: { id: "u_1", email: "test@example.com", role: currentMockMeRole, timezone } } })
+          }),
+        )
+      const zoneTiers = () =>
+        tiers({ label: "Flash sale", price: 20000, endDate: "2026-08-01" }, { label: "Regular", price: 75000 })
+
+      it("a tier ending today in the viewer's zone but already past in the event's zone is drawn as ended (the event's zone decides)", async () => {
+        mockIntlMessages = enMessages as never
+        mockLocale = "en"
+        // 12:00 UTC: 2026-08-02 in Kiritimati (the event's zone) and still 2026-08-01 in Pago Pago (the viewer's zone).
+        vi.setSystemTime(new Date("2026-08-01T12:00:00Z"))
+        meWithTimezone("Pacific/Pago_Pago")
+        setSchedules({ eventStartDate: "2026-09-01", timezone: "Pacific/Kiritimati" })
+        setTiers(zoneTiers(), 75000)
+        renderIn()
+        const section = ((await screen.findByRole("heading", { name: "Price" })).closest("section")) as HTMLElement
+        // Viewer's zone would keep "Flash sale" active and first (cheapest); the event's zone puts it last, under the ended group.
+        const rows = within(section).getAllByRole("listitem").map((li) => li.textContent ?? "")
+        expect(rows).toHaveLength(2)
+        expect(rows[0]).toContain("Regular")
+        expect(rows[1]).toContain("Flash sale")
+        expect(rows[1]).toContain("Ended")
+      })
+
+      it("the reverse: still today in the event's zone (past in the viewer's zone) keeps the tier active", async () => {
+        mockIntlMessages = enMessages as never
+        mockLocale = "en"
+        // 12:00 UTC: 2026-08-01 in Pago Pago (the event's zone) and 2026-08-02 in Kiritimati (the viewer's zone).
+        vi.setSystemTime(new Date("2026-08-01T12:00:00Z"))
+        meWithTimezone("Pacific/Kiritimati")
+        setSchedules({ eventStartDate: "2026-09-01", timezone: "Pacific/Pago_Pago" })
+        setTiers(zoneTiers(), 20000)
+        renderIn()
+        const section = ((await screen.findByRole("heading", { name: "Price" })).closest("section")) as HTMLElement
+        const rows = within(section).getAllByRole("listitem").map((li) => li.textContent ?? "")
+        expect(rows[0]).toContain("Flash sale")
+        expect(rows[0]).not.toContain("Ended")
+      })
+
+      it("holds the section back until the viewer's zone has settled: no 'Price' heading first, then the right grouping at once", async () => {
+        mockIntlMessages = enMessages as never
+        mockLocale = "en"
+        vi.setSystemTime(new Date("2026-08-01T12:00:00Z"))
+        let release!: () => void
+        meWithTimezone("Pacific/Pago_Pago", new Promise<void>((resolve) => { release = resolve }))
+        setSchedules({ eventStartDate: "2026-09-01", timezone: "Pacific/Kiritimati" })
+        setTiers(zoneTiers(), 75000)
+        renderIn()
+        // The page is up (its heading is drawn), but the section is not drawn while the zone is unsettled.
+        await screen.findAllByText("Test Event")
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        expect(screen.queryByRole("heading", { name: "Price" })).toBeNull()
+        release()
+        const section = ((await screen.findByRole("heading", { name: "Price" })).closest("section")) as HTMLElement
+        // First paint of the section is already the final order: no re-sort afterwards.
+        expect(within(section).getAllByRole("listitem")[0].textContent).toContain("Regular")
+      })
+
       it("no tiers: no section and no line; the served fromPrice is shown as it is (never recomputed)", async () => {
         upcoming()
         withOptions([option()])

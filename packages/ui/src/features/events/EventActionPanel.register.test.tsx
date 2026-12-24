@@ -220,7 +220,7 @@ describe('EventActionPanel: several registration options (Story 12.6)', () => {
   });
 
   // Story 12.6 Part B: the "from" line sits in the side card only; buttons carry no price.
-  it('side card: the "from" line above the call to action; the bar and the footer never draw it, and no button name carries it', () => {
+  it('side card: the "from" line inside the status block under the call to action; the bar and the footer never draw it, and no button name carries it', () => {
     setup({ variant: 'aside', fromPriceText: 'From Rp50.000' });
     const region = screen.getByRole('region', { name: 'Event actions' });
     const line = within(region).getByText('From Rp50.000');
@@ -231,7 +231,12 @@ describe('EventActionPanel: several registration options (Story 12.6)', () => {
     expect(line.className).toContain('leading-normal');
     expect(line.className).not.toMatch(/font-(bold|semibold|medium)|opacity-/);
     const register = within(region).getByRole('link', { name: /Register/ });
-    expect(line.compareDocumentPosition(register) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The frame's order inside the status block: caption, status text, then the "from" line; the block sits under the button.
+    expect(line.compareDocumentPosition(register) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    const block = line.closest('[data-registration-status-block]');
+    expect(block).not.toBeNull();
+    const statusText = within(block as HTMLElement).getByText('Open until 11 Nov');
+    expect(statusText.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     cleanup();
     for (const variant of ['bar', 'footer'] as const) {
       setup({ variant, fromPriceText: 'From Rp50.000' });
