@@ -73,3 +73,18 @@ here without asking, and asks about everything else.
 - Question: Story 12.6 Pre-Coding Approval Gate item 3: the rule for "Mulai dari Rp X" (Part B). Recorded before: the lowest positive `PUBLIC` amount (architecture spine tier rule; epics.md tier story). Public with ended tiers skipped, public counting all, or also count student, child, group and member prices?
 - Answer: Also count students etc.: the lowest positive price among every tier except `VENDOR` and `SPONSOR`, skipping tiers whose `endDate` has passed (a tier with no end date counts); free never sets it. The owner was told this changes the recorded `PUBLIC`-only rule for the shown price. (owner, popup of the root session, 2026-12-24)
 - Note of the root session, not an owner decision: `computeFromPrice` (`packages/domain`) is also used by `tier-merge.ts` (extraction merging, out of scope), so Part B should add the display rule without changing that behaviour, and amend the architecture spine wording for the shown `fromPrice`.
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Story 12.6 Pre-Coding Approval Gate item 4: the desktop side card's buttons: Story 12.5's "Favorit", "Kalender", "Bagikan", or "Kontak" and "Ingatkan" as drawn?
+- Answer: Keep Story 12.5's three (Recommended). The difference from the frame is recorded in the parity ledger. (owner, popup of the root session, 2026-12-24)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Story 12.6 Pre-Coding Approval Gate item 5: the opacity-faded texts and the dimmed closed row (`opacity-55`, `opacity-80/85/90`): token pairs, or fade as drawn?
+- Answer: Token colours (Recommended): the dimmed look is built from token pairs; shade differences are accepted ledger entries. (owner, popup of the root session, 2026-12-24)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Story 12.6 Pre-Coding Approval Gate item 6: the wording (button "Pilih pendaftaran (N)" / "Choose registration (N)", title "Pilih pendaftaran" / "Choose registration", row button "Daftar" / "Register", open chip "s.d. {date}" or "Terbuka" / "until {date}" or "Open", closed chip "Ditutup" / "Closed", closed text "Pendaftaran ditutup" / "Registration closed", fallback title "Pilihan {n}" / "Option {n}")?
+- Answer: Different button on closed rows: the table as written, but a CLOSED row's button reads "Tetap buka tautan" / "Open link anyway" instead of "Daftar" / "Register". (owner, popup of the root session, 2026-12-24)
