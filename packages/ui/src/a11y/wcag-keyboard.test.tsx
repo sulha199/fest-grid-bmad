@@ -657,31 +657,33 @@ const correctionLabels = {
 });
 
 describe('keyboard: the sheet of registration options (Story 12.6)', () => {
-  it('Enter opens it, focus moves into it, Tab stays inside, Escape closes it and focus returns to the button', async () => {
-    const user = userEvent.setup();
-    render(<RegistrationSheetHarness />);
-    const button = screen.getByRole('button', { name: 'Choose registration (2)' });
-    button.focus();
-    await user.keyboard('{Enter}');
-    const dialog = await screen.findByRole('dialog', { name: 'Choose registration' });
-    expect(dialog.contains(document.activeElement)).toBe(true);
-    for (let i = 0; i < 14; i += 1) {
-      await user.tab();
+  describe.each(['bar', 'aside'] as const)('trigger on the %s variant', (variant) => {
+    it(`Enter opens it, focus moves into it, Tab stays inside, Escape closes it and focus returns to the button`, async () => {
+      const user = userEvent.setup();
+      render(<RegistrationSheetHarness variant={variant} />);
+      const button = screen.getByRole('button', { name: 'Choose registration (2)' });
+      button.focus();
+      await user.keyboard('{Enter}');
+      const dialog = await screen.findByRole('dialog', { name: 'Choose registration' });
       expect(dialog.contains(document.activeElement)).toBe(true);
-    }
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(button).toHaveFocus();
-  });
-  it('Space opens it; the close button closes it and focus returns', async () => {
-    const user = userEvent.setup();
-    render(<RegistrationSheetHarness />);
-    const button = screen.getByRole('button', { name: 'Choose registration (2)' });
-    button.focus();
-    await user.keyboard(' ');
-    await user.click(await screen.findByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(button).toHaveFocus();
+      for (let i = 0; i < 14; i += 1) {
+        await user.tab();
+        expect(dialog.contains(document.activeElement)).toBe(true);
+      }
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(button).toHaveFocus();
+    });
+    it(`Space opens it; the close button closes it and focus returns`, async () => {
+      const user = userEvent.setup();
+      render(<RegistrationSheetHarness variant={variant} />);
+      const button = screen.getByRole('button', { name: 'Choose registration (2)' });
+      button.focus();
+      await user.keyboard(' ');
+      await user.click(await screen.findByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(button).toHaveFocus();
+    });
   });
   it('Tab order inside: the close button, then each row in order (the post link before its action), closed rows keep their link', async () => {
     const user = userEvent.setup();

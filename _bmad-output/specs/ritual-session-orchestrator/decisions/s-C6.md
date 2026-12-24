@@ -117,3 +117,13 @@ Status after review: in-progress
 - Question: Story 12.6 Part A code review is done: 0 decision-needed, 15 patch, 6 defer, 14 dismissed. The findings are in the story file under 'Review Findings'. The 6 deferrals are logged in deferred-work.md and as backlog row FIND-261224-c2x. Medium patches: (1) the overlay's stopped pointerdown may stop an outside click from closing the sheet; (2) the focus-return fallback uses a global querySelector for the trigger and h1; (3) the new colour pairs are missing from token-contrast.test.ts; (4) a long unbroken option title overflows the sheet; (5) there is no unhappy-path test; (6) the owner-decided parity follow-up ('match #2 only': dashed low-confidence box, ledger entries 1, 3 to 6 set to accepted) is not done. The other 9 are low: nameless button when the label is missing, whitespace-only label, safe-area inset, keydown/click bubbling, dead selectRegisterPrimary, real-sleep tests, keyboard-test order assertion, AC 5 wording and small cleanups, harness poll bound and e2e mock matching. No post URLs are involved. How should the 15 patches be handled? The story stays in-progress either way.
 - Answer: Apply every patch (Recommended): fix all 15 now, including the owner-decided parity follow-up (scope:classify first). Defer and decision items are untouched. Story status stays in-progress. (owner, popup of the root session, 2026-12-24: "Apply all 15")
 - Request: d0514edd-25e6-41f2-8c80-5d15abd78b11
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Slice review of C6 (Story 12.6 Part A), 6 patches, already applied by the script's one fix round: keep them?
+- Answer: Keep all 6 (Recommended). (owner, popup of the root session, 2026-12-24)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: PR #423 conflicts with master (slice C10, Story 11.30, merged first): `backlog.yaml` and `deferred-work.md` both added entries at the same spot (`sprint-status.yaml` follows the standing rule). May both sides be kept?
+- Answer: Keep both sides (Recommended). (owner, popup of the root session, 2026-12-24)

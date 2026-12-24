@@ -988,6 +988,10 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     actionLabel: sheetClosed ? t("registrationOptionClosedAction") : t("registrationOptionAction"),
     linkOpensNewTabLabel: panelLabels.linkOpensNewTabLabel,
   }))
+  // A guard that turns false (the event ends on the clock tick, or the read goes pending) clears the stored id, so the sheet never reopens
+  // by itself when the guard turns true again. Set during render (the stored id is this component's own state): `timeState` is only known
+  // below the early returns, where an effect cannot be declared (Rules of Hooks).
+  if (registrationSheetEventId !== null && (registrationPending || timeState === "ENDED")) setRegistrationSheetEventId(null)
   const sheetOpen =
     registrationSheetEventId !== null && registrationSheetEventId === eventId && !registrationPending && sheetRows.length >= 2 && timeState !== "ENDED"
   const registrationSheet = (

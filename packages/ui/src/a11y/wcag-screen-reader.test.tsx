@@ -358,8 +358,8 @@ describe('screen reader: event detail', () => {
   });
 
   describe('registration options sheet (Story 12.6)', () => {
-    it('the trigger is a collapsed popup button named by its text, never a link', async () => {
-      const { container } = render(<EventActionPanel onAddToCalendar={vi.fn()} onShare={vi.fn()} labels={panelLabels} favorite={{ isFavorited: false, onToggle: vi.fn() }} onOpenRegistrationSheet={vi.fn()} variant="aside" actions={registerActions} registration={multiRegistration} />);
+    it.each(['bar', 'aside'] as const)('the %s trigger is a collapsed popup button named by its text, never a link', async (variant) => {
+      const { container } = render(<EventActionPanel onAddToCalendar={vi.fn()} onShare={vi.fn()} labels={panelLabels} favorite={{ isFavorited: false, onToggle: vi.fn() }} onOpenRegistrationSheet={vi.fn()} variant={variant} actions={registerActions} registration={multiRegistration} />);
       const log = await spoken(container, 40);
       expect(log.some((p) => p.startsWith('button, Choose registration (2)') && p.includes('has popup dialog') && p.includes('not expanded'))).toBe(true);
       expect(log.some((p) => p.startsWith('link, Register'))).toBe(false);

@@ -117,13 +117,13 @@ export const sheetRows: Record<'plain' | 'caution' | 'lowConfidence' | 'closed',
 };
 
 /** Stands in for the page host (Story 12.6): the panel's button opens the sheet, and focus returns to the opener on close. */
-export function RegistrationSheetHarness({ rows = Object.values(sheetRows), loading = false }: { rows?: RegistrationOptionRowProps[]; loading?: boolean }) {
+export function RegistrationSheetHarness({ rows = Object.values(sheetRows), loading = false, variant = 'aside' }: { rows?: RegistrationOptionRowProps[]; loading?: boolean; variant?: 'bar' | 'aside' }) {
   const [open, setOpen] = React.useState(false);
   const opener = React.useRef<HTMLButtonElement | null>(null);
   return (
     <>
       <EventActionPanel
-        variant="aside"
+        variant={variant}
         actions={registerActions}
         registration={multiRegistration}
         registrationSheetExpanded={open}
