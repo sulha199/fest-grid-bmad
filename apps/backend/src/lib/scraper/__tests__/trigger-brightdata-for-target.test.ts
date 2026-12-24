@@ -23,7 +23,22 @@ test('trigger-brightdata-for-target', async (t) => {
     // Full mocking requires additional setup; integration tests should cover detailed behavior
   });
 
-  await t.test('returns CAPACITY_EXHAUSTED when capacity unavailable', async () => {
+  await t.test('returns CAPACITY_EXHAUSTED when capacity unavailable', async (st) => {
+    // The 10,000 items below exhaust the budget only at these prices (FIND-261109-lwy). Set, not deleted: loadBackendEnv() reads the root
+    // `.env` again and would refill a deleted name with a developer's own, cheaper values.
+    const pinned = {
+      BRIGHTDATA_PRICE_PER_1000_ITEMS_USD: '1.50',
+      BRIGHTDATA_MONTHLY_BUDGET_USD: '7.50',
+      SCRAPER_CAPACITY_THRESHOLD_RATIO: '0.9',
+    };
+    const before = Object.fromEntries(Object.keys(pinned).map((name) => [name, process.env[name]]));
+    Object.assign(process.env, pinned);
+    st.after(() => {
+      for (const [name, value] of Object.entries(before)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    });
     // Exhaust capacity for the real brightdata provider (real-DB technique, no HTTP mocking --
     // mirrors trigger-apify-for-target.test.ts's own approach).
     await db.delete(scraperProviderUsage).where(eq(scraperProviderUsage.provider, BRIGHTDATA_TEST_PROVIDER));

@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/re
 import { OnboardingApiKeyStep } from './onboarding-api-key-step';
 
 // Mock next-intl
+vi.mock('@/components/providers/auth-session-provider', () => ({ useAuthSession: () => ({ session: { access_token: 't' } }) }));
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
 }));

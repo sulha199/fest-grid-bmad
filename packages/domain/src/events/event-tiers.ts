@@ -163,7 +163,10 @@ export function decideEventTiers(
   return tiers.length >= 2 ? tiers : [];
 }
 
-/** The lowest positive amount among `PUBLIC` tiers; `VENDOR`, `SPONSOR`, unpriced and non-positive tiers never set it. Derived, never stored. */
+/**
+ * The lowest positive amount among `PUBLIC` tiers; `VENDOR`, `SPONSOR`, unpriced and non-positive tiers never set it. Derived, never stored.
+ * The extraction merge's rule. The price SHOWN to visitors (`Event.fromPrice`) is `computeDisplayFromPrice` (event-from-price.ts), a separate rule.
+ */
 export function computeFromPrice(tiers: readonly Pick<EventTier, 'audience' | 'price'>[] | null | undefined): number | null {
   let lowest: number | null = null;
   for (const tier of tiers ?? []) {

@@ -5,7 +5,7 @@ import { resolvers } from './resolvers.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import { eq, inArray } from 'drizzle-orm';
-import { db } from '../db/client.js';
+import { db, enableQueryDebug, resetExecutedQueryCount, getExecutedQueryCount } from '../db/client.js';
 import { users, events, eventMatchCandidates, eventMerges, reports, posts, socialMediaAccountProfiles } from '@festgrid/database';
 
 const schemaDir = path.resolve(process.cwd(), 'src/schema');
@@ -459,6 +459,22 @@ test('event-merges resolvers (Story 3.6w)', async (t) => {
     const after = await gqlCall(`query { moderatorPendingItemCount }`);
     assert.ok(!after.errors, JSON.stringify(after.errors));
     assert.strictEqual(after.data.moderatorPendingItemCount, beforeCount + 1);
+  });
+
+  await t.test('moderatorPendingItemCount - is one database query, never four in flight on the single pooled connection', async () => {
+    // Prod 2026-12-22..24: four count queries in a Promise.all on the API's `max: 1` connection never returned
+    // through the transaction pooler, so the badge poll hit the 28 s Lambda timeout. One statement cannot do that.
+    mockUser = { userId: moderator.id, role: moderator.role };
+    enableQueryDebug(true);
+    resetExecutedQueryCount();
+    try {
+      const result = await gqlCall(`query { moderatorPendingItemCount }`);
+      assert.ok(!result.errors, JSON.stringify(result.errors));
+      assert.strictEqual(typeof result.data.moderatorPendingItemCount, 'number');
+      assert.strictEqual(getExecutedQueryCount() <= 2, true, `expected at most the auth lookup plus one count query, saw ${getExecutedQueryCount()}`);
+    } finally {
+      enableQueryDebug(false);
+    }
   });
 
   await t.test('restoreEvent - rejects RESTORE on a merged event, directing the caller to undoEventMerge', async () => {

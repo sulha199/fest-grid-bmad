@@ -8,6 +8,7 @@ import { usePostHog } from '@festgrid/analytics';
 import { useQueryClient } from '@tanstack/react-query';
 import { useGetMyApiKeysQuery, useCreateApiKeyMutation } from '@/generated/graphql';
 import { graphqlClient } from '@/lib/graphql-client';
+import { useAuthSession } from '@/components/providers/auth-session-provider';
 import { ClientError } from 'graphql-request';
 
 export function OnboardingApiKeyStep() {
@@ -16,7 +17,8 @@ export function OnboardingApiKeyStep() {
   const { setStepCompleted } = useWizardStep();
   const queryClient = useQueryClient();
 
-  const { data, isLoading } = useGetMyApiKeysQuery(graphqlClient);
+  const { session } = useAuthSession();
+  const { data, isLoading } = useGetMyApiKeysQuery(graphqlClient, undefined, { enabled: !!session });
   const { mutateAsync: createApiKey, isPending: isSaving } = useCreateApiKeyMutation(graphqlClient);
   const [apiKeyVal, setApiKeyVal] = useState('');
 
