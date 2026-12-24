@@ -3216,23 +3216,24 @@ export const resolvers: Resolvers = {
     },
     moderatorPendingItemCount: async (_, __, context): Promise<number> => {
       requireModerator(context);
-      const [[{ pendingReportCount }], [{ pendingLocationChangeCount }], [{ pendingClassificationCount }], [{ pendingSuggestionCount }]] = await Promise.all([
-        db.select({ pendingReportCount: count() })
-          .from(reports)
-          .where(eq(reports.status, 'pending')),
-        db.select({ pendingLocationChangeCount: count() })
-          .from(defaultLocationChangeRequests)
-          .where(inArray(defaultLocationChangeRequests.status, ['PENDING_REVIEW', 'AWAITING_APPROVAL'])),
-        db.select({ pendingClassificationCount: count() })
-          .from(accountTypeClassificationReviews)
-          .where(isNull(accountTypeClassificationReviews.reviewedAt)),
-        // Story 3.6w (AC8, PRD amendment 2026-10-02) -- pending suggested event-match rows
-        // (the "Duplicate Events" tab's own list) count toward this same combined total.
-        db.select({ pendingSuggestionCount: count() })
-          .from(eventMatchCandidates)
-          .where(eq(eventMatchCandidates.status, 'pending')),
-      ]);
-      return Number(pendingReportCount) + Number(pendingLocationChangeCount) + Number(pendingClassificationCount) + Number(pendingSuggestionCount);
+      // ONE statement, four scalar subqueries. This used to be four `db.select` calls in a
+      // `Promise.all`; on the API's single pooled connection (`max: 1`, transaction pooler,
+      // `prepare: false`) four queries in flight at once never returned, so the Lambda ran into
+      // its 28 s timeout on most polls of the moderator badge (prod 2026-12-22..24, reproduced
+      // against the pooler on 2026-12-24). Keep this a single round trip, or run the queries one
+      // after another: never four or more concurrent queries on `db` (see
+      // `_bmad-output/project-rules/backend-database.md`, "One connection per Lambda").
+      // The last term is Story 3.6w (AC8, PRD amendment 2026-10-02): pending suggested event-match
+      // rows (the "Duplicate Events" tab's own list) count toward this same combined total.
+      const rows = (await db.execute(sql`
+        select (
+          (select count(*) from ${reports} where ${reports.status} = 'pending')
+          + (select count(*) from ${defaultLocationChangeRequests} where ${defaultLocationChangeRequests.status} in ('PENDING_REVIEW', 'AWAITING_APPROVAL'))
+          + (select count(*) from ${accountTypeClassificationReviews} where ${accountTypeClassificationReviews.reviewedAt} is null)
+          + (select count(*) from ${eventMatchCandidates} where ${eventMatchCandidates.status} = 'pending')
+        )::int as total
+      `)) as unknown as Array<{ total: number }>;
+      return Number(rows[0]?.total ?? 0);
     },
     pendingDefaultLocationChanges: async (_, __, context): Promise<any> => {
       requireModerator(context);

@@ -27,6 +27,8 @@ content = content.replace(/export type SuggestedEventMatchAction =[\s\S]*?;\r?\n
 content = content.replace(/export type SuggestedEventMatchStatus =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type PostExtractionStatus =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type ScheduleStage =[\s\S]*?;\r?\n/g, '');
+// Replace duplicate DatePrecision (the calendar export document selects it, so the operations plugin re-declares the enum as a union type)
+content = content.replace(/export type DatePrecision =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type HighlightKind =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type PostEventsCompleteness =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type ReextractionDedupTier =[\s\S]*?;\r?\n/g, '');
