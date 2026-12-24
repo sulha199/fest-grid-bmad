@@ -46,6 +46,8 @@ export function EventDiscoveryPanel({
   aiCaveatsText,
   onAIClear,
   onAIExpand,
+  aiComingSoonMessage,
+  aiComingSoonCloseLabel,
   showFiltersLabel,
   headerLabels,
   temporalFilter,
@@ -238,6 +240,8 @@ export function EventDiscoveryPanel({
               aiCaveatsText={aiCaveatsText}
               onAIClear={onAIClear}
               onAIExpand={onAIExpand}
+              aiComingSoonMessage={aiComingSoonMessage}
+              aiComingSoonCloseLabel={aiComingSoonCloseLabel}
             />
           </div>
         </div>

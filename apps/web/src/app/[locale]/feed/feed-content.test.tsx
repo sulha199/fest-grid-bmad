@@ -303,6 +303,18 @@ describe('FeedContent', () => {
     expect(screen.getByRole('button', { name: 'Filter with AI' })).toBeInTheDocument();
   });
 
+  // Story 11.28 (AC 6, 11): the AI button says "coming soon" and sends no mutation.
+  it('shows the coming-soon message when the AI button is clicked and sends no resolvePromptToEventFilter request', async () => {
+    renderWithProviders();
+    await waitFor(() => {
+      expect(screen.getByText('Event Feed 1')).toBeInTheDocument();
+    });
+    openFilterDrawer();
+    fireEvent.click(screen.getByRole('button', { name: 'Filter with AI' }));
+    expect(await screen.findByText('AI filters are coming soon.')).toBeInTheDocument();
+    expect(mockRequestSpy.mock.calls.some((args: any[]) => /resolvePromptToEventFilter/.test(String(args[0])))).toBe(false);
+  });
+
   it('renders empty feed state with subscribe CTA when feed query returns no events', async () => {
     mockEventsItems = [];
 

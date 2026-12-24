@@ -3,7 +3,9 @@
 import * as React from 'react';
 import { useQueryState, parseAsArrayOf, parseAsString } from 'nuqs';
 import { Button } from '../../core/ui/button';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, X } from 'lucide-react';
+import { IconButton } from '../../core/ui/icon-button';
+import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '../../core/ui/popover';
 
 import { eventCardCategoryPastelClass } from './EventCardMediaPrimitives';
 import { FilterAccordion } from './FilterAccordion';
@@ -54,6 +56,13 @@ export interface FilterHubProps extends Omit<LocationRadiusFilterProps, 'labels'
   aiTriggerTooltip?: string;
   aiClearLabel?: string;
   aiExpandLabel?: string;
+  /**
+   * Story 11.28: when set, the AI trigger does not call `onAITriggerClick`; it opens a small popover with this text ("coming soon").
+   * The caller owns the decision (one constant in apps/web) and the translated text. Omit it and the trigger behaves as before.
+   */
+  aiComingSoonMessage?: string;
+  /** Accessible name of the popover's close button. Required with `aiComingSoonMessage`; no string lives in this package. */
+  aiComingSoonCloseLabel?: string;
 }
 
 export function FilterHub({
@@ -83,6 +92,8 @@ export function FilterHub({
   onAIClear,
   onAIExpand,
   aiTriggerTooltip,
+  aiComingSoonMessage,
+  aiComingSoonCloseLabel,
   aiClearLabel,
   aiExpandLabel,
 }: FilterHubProps) {
@@ -304,19 +315,40 @@ export function FilterHub({
       {renderFacet('type', labels.typeLabel, types, selectedTypes, allTypesLabel, handleTypeChange, false)}
       {showAIRow && (
         <div className="flex flex-wrap items-center gap-2">
-          {showAITrigger && (
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={onAITriggerClick}
-              className="w-10 h-10 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-900 hover:bg-blue-50 dark:hover:bg-blue-950/40 shrink-0"
-              title={aiTriggerTooltip || labels.aiTriggerTooltip || 'Filter with AI'}
-              aria-label={aiTriggerTooltip || labels.aiTriggerTooltip || 'Filter with AI'}
-            >
-              <Sparkles className="w-4 h-4" />
-            </Button>
-          )}
+          {showAITrigger && (() => {
+            const triggerName = aiTriggerTooltip || labels.aiTriggerTooltip || 'Filter with AI';
+            const triggerClassName = "w-10 h-10 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-900 hover:bg-blue-50 dark:hover:bg-blue-950/40 shrink-0";
+            if (aiComingSoonMessage) {
+              return (
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button type="button" variant="outline" size="icon" className={triggerClassName} title={triggerName} aria-label={triggerName}>
+                      <Sparkles className="w-4 h-4" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" aria-label={triggerName} data-testid="ai-coming-soon-popover" className="flex items-start gap-2 p-3">
+                    <p className="flex-1 text-sm font-medium break-words">{aiComingSoonMessage}</p>
+                    <PopoverClose asChild>
+                      <IconButton label={aiComingSoonCloseLabel ?? 'Close'} icon={<X className="w-4 h-4" />} variant="outline" className="shrink-0" />
+                    </PopoverClose>
+                  </PopoverContent>
+                </Popover>
+              );
+            }
+            return (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={onAITriggerClick}
+                className={triggerClassName}
+                title={triggerName}
+                aria-label={triggerName}
+              >
+                <Sparkles className="w-4 h-4" />
+              </Button>
+            );
+          })()}
           {showClear && hasSelection && (
             <button
               type="button"

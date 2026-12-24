@@ -68,13 +68,11 @@ export const CODE_DERIVED_EVENT_TYPES: readonly string[] = [EventType.ACTIVITY];
 // Story 11.27 (deploy order): the web deploys 2.5 to 3 minutes BEFORE the API, so a new enum value must not be OFFERED as
 // an input (filter chip, correction option) until the API accepts it. Labels and display are never held. Every list in
 // apps/web and packages/ui that offers EventType or EventCategory values as an input reads this ONE constant through
-// `withoutHeldInputValues` (a source-scan ratchet in apps/web fails otherwise). Story 11.28 lifts the hold (empties or removes
-// it) after Story 11.27's `deploy-infrastructure` job on master is green; it keeps the ratchet.
-export const HELD_INPUT_ENUM_VALUES: readonly string[] = [
-  EventType.ACTIVITY,
-  EventCategory.PARENTING,
-  EventCategory.NATURE_AND_ADVENTURE
-];
+// `withoutHeldInputValues` (a source-scan ratchet in apps/web fails otherwise).
+// Story 11.28 (owner, 2026-12-24): the hold is LIFTED, so the constant is EMPTY. It stays as the one place the web's offering
+// lists read through, for the next value that needs a deploy-order hold; putting a value back is a deploy-order decision the
+// owner takes. It is NOT the AI-filter prompt's hold: see `AI_FILTER_HELD_ENUM_VALUES` below.
+export const HELD_INPUT_ENUM_VALUES: readonly string[] = [];
 
 /**
  * The values a list may offer as an input: `values` without the held ones, except any value in `keep` (a held value the
@@ -83,6 +81,21 @@ export const HELD_INPUT_ENUM_VALUES: readonly string[] = [
  */
 export function withoutHeldInputValues<T extends string>(values: readonly T[], keep: readonly string[] = []): T[] {
   return values.filter((value) => !HELD_INPUT_ENUM_VALUES.includes(value) || keep.includes(value));
+}
+
+// Story 11.28 (owner, 2026-12-23, confirmed 2026-12-24): the AI-filter prompt keeps holding the three values out until the
+// Story 11.29 backfill has run and the follow-up story (backlog IDEA-261224-oac) re-enables the AI entry points. This is a
+// separate hold from `HELD_INPUT_ENUM_VALUES` (the web offering lists): lifting one never lifts the other. Read only by the
+// AI-filter prompt builder (apps/backend) and the AI-filter response transform (packages/domain).
+export const AI_FILTER_HELD_ENUM_VALUES: readonly string[] = [
+  EventType.ACTIVITY,
+  EventCategory.PARENTING,
+  EventCategory.NATURE_AND_ADVENTURE
+];
+
+/** `values` without the ones the AI-filter prompt holds out. Compares by string value, like `withoutHeldInputValues`. */
+export function withoutAIFilterHeldValues<T extends string>(values: readonly T[]): T[] {
+  return values.filter((value) => !AI_FILTER_HELD_ENUM_VALUES.includes(value));
 }
 
 export interface Coordinates {

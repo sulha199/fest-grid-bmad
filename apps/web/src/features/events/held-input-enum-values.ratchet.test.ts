@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest"
 import * as fs from "node:fs"
 import * as path from "node:path"
-import { EventCategory, EventType, HELD_INPUT_ENUM_VALUES, withoutHeldInputValues } from "@festgrid/shared-types"
+import { AI_FILTER_HELD_ENUM_VALUES, EventCategory, EventType, HELD_INPUT_ENUM_VALUES, withoutHeldInputValues } from "@festgrid/shared-types"
 
 /**
- * Story 11.27 (AC 16, deploy order): the web deploys before the API, so the values in HELD_INPUT_ENUM_VALUES must not be OFFERED as inputs
- * (filter chips, correction options) until Story 11.28 lifts the hold. A source scan of the non-test files under apps/web/src and
- * packages/ui/src: every `Object.values(EventType)` or `Object.values(EventCategory)` must be either
+ * Story 11.27 (AC 16, deploy order), changed by Story 11.28 (the hold is lifted, the constant is empty and stays): the web deploys before
+ * the API, so a value in HELD_INPUT_ENUM_VALUES must not be OFFERED as an input (filter chips, correction options). A source scan of the
+ * non-test files under apps/web/src and packages/ui/src: every `Object.values(EventType)` or `Object.values(EventCategory)` must be either
  *   (a) the argument of `buildEnumLabels(` (labels and display are never held, so a stored or URL-supplied new value still has a name), or
  *   (b) the first argument of `withoutHeldInputValues(` (the one filter over the one constant in packages/shared-types).
- * Known limit: a hand-written literal list of values is invisible to the scan; review for that. Story 11.28 empties or removes the
- * constant and keeps this test.
+ * Known limit: a hand-written literal list of values is invisible to the scan; review for that.
+ * Story 11.28 also separated the AI-filter prompt's hold (AI_FILTER_HELD_ENUM_VALUES): the two holds are never read by each other's consumers.
  */
 
 const repoRoot = path.resolve(process.cwd(), "../..")
@@ -35,20 +35,57 @@ function listSources(dir: string): string[] {
   })
 }
 
-describe("held input enum values (Story 11.27)", () => {
-  it("the constant holds exactly the three new values", () => {
-    expect([...HELD_INPUT_ENUM_VALUES].sort()).toEqual([EventType.ACTIVITY, EventCategory.NATURE_AND_ADVENTURE, EventCategory.PARENTING].sort())
+const AI_SIDE_ROOTS = ["apps/backend/src/lib/ai-event-filters", "apps/backend/src/lib/ai-gateway", "packages/domain/src/ai-event-filters"]
+const WEB_HOLD_NAMES = /\b(HELD_INPUT_ENUM_VALUES|withoutHeldInputValues)\b/
+const AI_HOLD_NAMES = /\b(AI_FILTER_HELD_ENUM_VALUES|withoutAIFilterHeldValues)\b/
+
+export function mentionsHold(source: string, names: RegExp): boolean {
+  return names.test(source)
+}
+
+describe("held input enum values (Story 11.27, lifted by Story 11.28)", () => {
+  it("the web hold is lifted: the constant is empty", () => {
+    // Holding a value again is a deploy-order decision the owner takes (the web deploys before the API); it is not an edit to make a test pass.
+    expect(HELD_INPUT_ENUM_VALUES).toEqual([])
   })
 
-  it("withoutHeldInputValues drops held values, keeps the others in order, and keeps a held value the event already carries", () => {
-    expect(withoutHeldInputValues(Object.values(EventType))).not.toContain("ACTIVITY")
-    expect(withoutHeldInputValues(Object.values(EventType))).toHaveLength(Object.values(EventType).length - 1)
-    const categories = withoutHeldInputValues(Object.values(EventCategory))
-    expect(categories).toHaveLength(Object.values(EventCategory).length - 2)
+  it("with the constant empty every type and category is offered, in declaration order, and `keep` adds nothing", () => {
+    const types = Object.values(EventType)
+    const categories = Object.values(EventCategory)
+    expect(types).toHaveLength(13)
+    expect(categories).toHaveLength(25)
+    expect(withoutHeldInputValues(types)).toEqual(types)
+    expect(withoutHeldInputValues(categories)).toEqual(categories)
+    expect(withoutHeldInputValues(types, ["ACTIVITY"])).toEqual(types)
+    expect(withoutHeldInputValues(categories, ["PARENTING"])).toEqual(categories)
+    expect(withoutHeldInputValues(types)).toContain("ACTIVITY")
+    expect(withoutHeldInputValues(categories)).toEqual(expect.arrayContaining(["PARENTING", "NATURE_AND_ADVENTURE"]))
     expect(categories[categories.length - 1]).toBe("OTHER")
-    expect(withoutHeldInputValues(Object.values(EventType), ["ACTIVITY"])).toContain("ACTIVITY")
-    expect(withoutHeldInputValues(Object.values(EventCategory), ["PARENTING"])).toContain("PARENTING")
-    expect(withoutHeldInputValues(Object.values(EventCategory), ["PARENTING"])).not.toContain("NATURE_AND_ADVENTURE")
+  })
+
+  it("the AI-filter prompt keeps its own hold of the three values, separate from the web's", () => {
+    expect([...AI_FILTER_HELD_ENUM_VALUES].sort()).toEqual([EventType.ACTIVITY, EventCategory.NATURE_AND_ADVENTURE, EventCategory.PARENTING].sort())
+    expect(AI_FILTER_HELD_ENUM_VALUES).not.toBe(HELD_INPUT_ENUM_VALUES)
+  })
+
+  it("the two holds are separate: the web never reads the AI hold, and the AI side never reads the web hold", () => {
+    const webFiles = SCANNED_ROOTS.flatMap((root) => listSources(path.join(repoRoot, root)))
+    const aiFiles = AI_SIDE_ROOTS.flatMap((root) => listSources(path.join(repoRoot, root)))
+    expect(aiFiles.length).toBeGreaterThan(5)
+    const offenders = [
+      ...webFiles.filter((f) => mentionsHold(fs.readFileSync(f, "utf8"), AI_HOLD_NAMES)),
+      ...aiFiles.filter((f) => mentionsHold(fs.readFileSync(f, "utf8"), WEB_HOLD_NAMES))
+    ].map((f) => path.relative(repoRoot, f))
+    expect(offenders).toEqual([])
+  })
+
+  it("negative controls for the separation check", () => {
+    expect(mentionsHold("import { AI_FILTER_HELD_ENUM_VALUES } from 'x'", AI_HOLD_NAMES)).toBe(true)
+    expect(mentionsHold("withoutAIFilterHeldValues(values)", AI_HOLD_NAMES)).toBe(true)
+    expect(mentionsHold("withoutHeldInputValues(values)", AI_HOLD_NAMES)).toBe(false)
+    expect(mentionsHold("withoutHeldInputValues(values)", WEB_HOLD_NAMES)).toBe(true)
+    expect(mentionsHold("HELD_INPUT_ENUM_VALUES.includes(v)", WEB_HOLD_NAMES)).toBe(true)
+    expect(mentionsHold("AI_FILTER_HELD_ENUM_VALUES.includes(v)", WEB_HOLD_NAMES)).toBe(false)
   })
 
   it("no list that offers EventType or EventCategory values as an input bypasses the constant", () => {

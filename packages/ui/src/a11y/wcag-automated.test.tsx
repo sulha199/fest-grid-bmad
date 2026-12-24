@@ -246,6 +246,21 @@ describe('WCAG automated ratchet', () => {
       fireEvent.click(screen.getByRole('button', { name: 'All locations' }));
       await expectNoViolations(document.body);
     });
+    it('filter hub: the AI button with its coming-soon popover open (Story 11.28)', async () => {
+      render(
+        <FilterHub
+          labels={{ typeLabel: 'Types', categoryLabel: 'Categories', clearLabel: 'Clear all', locationFilterLabels: locationProps.labels }}
+          types={[{ value: 'festival', label: 'Festival' }]} categories={[{ value: 'MUSIC', label: 'Music' }]}
+          isAuthenticated isLoadingLocations={false} locationsError={false} savedLocations={[]} selectedValue="off" radiusKm={5}
+          isCapturingCurrentLocation={false} currentLocationError={null} onSelectLocation={vi.fn()} onRadiusChange={vi.fn()}
+          showAITrigger onAITriggerClick={vi.fn()} aiComingSoonMessage="AI filters are coming soon." aiComingSoonCloseLabel="Close"
+        />,
+      );
+      await expectNoViolations(document.body);
+      fireEvent.click(screen.getByRole('button', { name: 'Filter with AI' }));
+      expect(screen.getByRole('dialog', { name: 'Filter with AI' })).toBeInTheDocument();
+      await expectNoViolations(document.body);
+    });
     it('AI filter overlay (dialog)', async () => {
       render(<AIFilterOverlay isOpen onClose={vi.fn()} onSubmit={vi.fn()} labels={{ title: 'Search with AI', description: 'Describe what you are looking for', placeholder: 'e.g. music festivals this weekend', submit: 'Apply Filter', cancel: 'Cancel', errorTitle: 'Error occurred' }} />);
       await expectNoViolations(document.body);

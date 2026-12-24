@@ -356,6 +356,8 @@ export function HomeContent() {
         aiCaveatsText={aiFilter.filterHubProps.aiCaveatsText}
         onAIClear={aiFilter.filterHubProps.onAIClear}
         onAIExpand={aiFilter.filterHubProps.onAIExpand}
+        aiComingSoonMessage={aiFilter.filterHubProps.aiComingSoonMessage}
+        aiComingSoonCloseLabel={aiFilter.filterHubProps.aiComingSoonCloseLabel}
         {...temporalFilterPanelProps}
         views={[
           {

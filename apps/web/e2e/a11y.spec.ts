@@ -399,6 +399,26 @@ for (const theme of THEMES) {
       await audit(page, `profile menu open desktop ${theme}`);
     });
 
+    // Story 11.28: the AI entry is closed. The settings page shows the coming-soon note, and the drawer's AI button opens a small popover.
+    test('settings: AI filters page with the coming-soon note', async ({ page }) => {
+      await useTheme(page, theme);
+      await page.goto('/en/settings/ai-filters');
+      await expect(page.getByTestId('ai-filters-coming-soon')).toBeVisible({ timeout: 15000 });
+      await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^((?!dark).)*$/);
+      await audit(page, `ai filters settings desktop ${theme}`);
+    });
+
+    test('filter drawer with the AI coming-soon popover open', async ({ page }) => {
+      await useTheme(page, theme);
+      await page.goto('/en');
+      await expect(page.locator('article').first()).toBeVisible({ timeout: 15000 });
+      await openFilterDrawer(page);
+      await page.getByRole('button', { name: 'Filter with AI' }).click();
+      await expect(page.getByText('AI filters are coming soon.')).toBeVisible();
+      await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^((?!dark).)*$/);
+      await audit(page, `filter drawer ai coming soon desktop ${theme}`);
+    });
+
     test('favorites page', async ({ page }) => {
       await useTheme(page, theme);
       await page.goto('/en/favorites');

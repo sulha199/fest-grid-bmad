@@ -10,6 +10,7 @@ let mockMutationError: any = null;
 let mockResolvedFilter: any = { types: ['FESTIVAL'], keyword: 'jazz' };
 let mockCaveats: any = ['Some caveats'];
 let lastSaveVariables: any = null;
+let mockResolveCalls = 0;
 let mockExpression: any = {
   op: 'OR',
   children: [
@@ -47,6 +48,7 @@ vi.mock('@/features/onboarding/use-has-api-key', () => ({
 vi.mock('@/generated/graphql', () => ({
   useResolvePromptToEventFilterMutation: (client: any, options: any) => ({
     mutate: ({ prompt }: { prompt: string }) => {
+      mockResolveCalls++;
       if (mockMutationError) {
         options?.onError?.(mockMutationError);
       } else {
@@ -100,6 +102,7 @@ describe('useAIFilter hook', () => {
     mockApiKeyLoading = false;
     mockMutationError = null;
     lastSaveVariables = null;
+    mockResolveCalls = 0;
     mockResolvedFilter = { types: ['FESTIVAL'], keyword: 'jazz' };
     mockCaveats = ['Some caveats'];
     mockExpression = {
@@ -492,5 +495,39 @@ describe('useAIFilter hook', () => {
       result.current.overlayProps.onSubmit('jazz');
     });
     expect(result.current.overlayProps.canSave).toBe(true);
+  });
+});
+
+// Story 11.28 (AC 6, 10, 11, 12): the entry is closed (AI_FILTER_ENTRY_AVAILABLE is false). The coming-soon message is a prop for the
+// drawer; the AI flow is not reachable from the button; an active filter still shows its summary and can be cleared.
+describe('useAIFilter hook - coming soon (Story 11.28)', () => {
+  beforeEach(() => {
+    mockHasApiKey = true;
+    mockApiKeyLoading = false;
+    mockResolveCalls = 0;
+  });
+
+  it('carries the coming-soon message and close label (FilterHub namespace keys)', () => {
+    const { result } = renderHook(() => useAIFilter(), { wrapper: NuqsTestingAdapter });
+    expect(result.current.filterHubProps.aiComingSoonMessage).toBe('aiComingSoonMessage');
+    expect(result.current.filterHubProps.aiComingSoonCloseLabel).toBe('aiComingSoonClose');
+    expect(result.current.filterHubProps.showAITrigger).toBe(true);
+  });
+
+  it('onAITriggerClick opens nothing and calls no mutation', () => {
+    const { result } = renderHook(() => useAIFilter(), { wrapper: NuqsTestingAdapter });
+    act(() => {
+      result.current.filterHubProps.onAITriggerClick();
+    });
+    expect(result.current.overlayProps.isOpen).toBe(false);
+    expect(mockResolveCalls).toBe(0);
+  });
+
+  it('an active AI filter from the URL still returns its summary and a clear action', () => {
+    const { result } = renderHook(() => useAIFilter(), {
+      wrapper: withSearchParams({ ai_filter: JSON.stringify({ keyword: 'jazz' }) }),
+    });
+    expect(result.current.filterHubProps.aiFilterSummary).toBeTruthy();
+    expect(typeof result.current.filterHubProps.onAIClear).toBe('function');
   });
 });

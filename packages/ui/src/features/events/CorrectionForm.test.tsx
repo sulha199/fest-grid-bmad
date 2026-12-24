@@ -294,6 +294,33 @@ describe("CorrectionForm", () => {
     expect(screen.getByText("AI Helper Button")).toBeInTheDocument();
   });
 
+  it("Story 11.28: picking Activity, Parenting and Nature & Adventure reaches the submitted types and categories", () => {
+    const onSubmit = vi.fn();
+    render(
+      <CorrectionForm
+        initialValues={initialValues}
+        typeOptions={[...typeOptions, { value: EventType.ACTIVITY, label: "Activity" }]}
+        categoryOptions={[
+          ...categoryOptions,
+          { value: EventCategory.PARENTING, label: "Parenting" },
+          { value: EventCategory.NATURE_AND_ADVENTURE, label: "Nature & Adventure" },
+        ]}
+        onSubmit={onSubmit}
+        onCancel={vi.fn()}
+        labels={mockLabels}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Activity" }));
+    fireEvent.click(screen.getByRole("button", { name: "Parenting" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nature & Adventure" }));
+    fireEvent.submit(screen.getByRole("button", { name: "Submit" }).closest("form")!);
+
+    const submitted = onSubmit.mock.calls[0][0] as ProposedEventCorrection;
+    expect(submitted.types).toContain(EventType.ACTIVITY);
+    expect(submitted.categories).toEqual(expect.arrayContaining([EventCategory.PARENTING, EventCategory.NATURE_AND_ADVENTURE]));
+  });
+
   it("allows selecting/deselecting options in MultiSelect to update submitted types and categories", () => {
     const onSubmit = vi.fn();
     render(

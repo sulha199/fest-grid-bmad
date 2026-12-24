@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { FilterHub } from './FilterHub';
 import * as nuqs from 'nuqs';
 
@@ -323,6 +323,67 @@ describe('FilterHub', () => {
     expect(trigger).toBeInTheDocument();
     fireEvent.click(trigger);
     expect(onAITriggerClick).toHaveBeenCalled();
+  });
+
+  describe('coming-soon AI trigger (Story 11.28)', () => {
+    const renderComingSoon = (onAITriggerClick = vi.fn()) =>
+      render(
+        <FilterHub
+          labels={defaultLabels}
+          types={mockTypes}
+          categories={mockCategories}
+          isAuthenticated={false}
+          isLoadingLocations={false}
+          savedLocations={[]}
+          selectedValue="off"
+          radiusKm={5}
+          isCapturingCurrentLocation={false}
+          currentLocationError={null}
+          onSelectLocation={vi.fn()}
+          onRadiusChange={vi.fn()}
+          showAITrigger={true}
+          onAITriggerClick={onAITriggerClick}
+          aiComingSoonMessage="AI filters are coming soon."
+          aiComingSoonCloseLabel="Close"
+        />
+      );
+
+    it('shows the message on click without calling onAITriggerClick; the trigger keeps its name and is a real, enabled button', () => {
+      const onAITriggerClick = vi.fn();
+      renderComingSoon(onAITriggerClick);
+      const trigger = screen.getByRole('button', { name: 'Filter with AI' });
+      expect(trigger).not.toBeDisabled();
+      expect(trigger).not.toHaveAttribute('aria-disabled');
+      expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByText('AI filters are coming soon.')).not.toBeInTheDocument();
+
+      fireEvent.click(trigger);
+      expect(screen.getByText('AI filters are coming soon.')).toBeInTheDocument();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByRole('dialog', { name: 'Filter with AI' })).toBeInTheDocument();
+      expect(onAITriggerClick).not.toHaveBeenCalled();
+    });
+
+    it('moves focus into the popover; Escape closes it and returns focus to the trigger', async () => {
+      renderComingSoon();
+      const trigger = screen.getByRole('button', { name: 'Filter with AI' });
+      fireEvent.click(trigger);
+      const dialog = screen.getByRole('dialog');
+      await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+      fireEvent.keyDown(document.activeElement ?? dialog, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByText('AI filters are coming soon.')).not.toBeInTheDocument());
+      expect(trigger).toHaveFocus();
+    });
+
+    it('the close button closes it and returns focus to the trigger', async () => {
+      renderComingSoon();
+      const trigger = screen.getByRole('button', { name: 'Filter with AI' });
+      fireEvent.click(trigger);
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(screen.queryByText('AI filters are coming soon.')).not.toBeInTheDocument());
+      expect(trigger).toHaveFocus();
+    });
   });
 
   it('renders the collapsed AI filter summary layout when aiFilterSummary is active', () => {

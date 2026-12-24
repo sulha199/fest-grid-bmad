@@ -86,12 +86,15 @@ const scenarios: PopupScenario[] = [
     },
   },
   {
-    name: 'discovery: Filter with AI overlay',
+    // Story 11.28: while the AI entry is closed the button opens a small "coming soon" popover (it used to open the AI overlay).
+    // The loop below checks it at every width and closes it with Escape.
+    name: 'discovery: Filter with AI coming-soon popover',
     route: '/en',
     session: 'user', // the AI filter is only offered to signed-in viewers
     open: async (page) => {
       await openFilterDrawer(page);
       await page.getByRole('button', { name: 'Filter with AI' }).click();
+      await expect(page.getByText('AI filters are coming soon.')).toBeVisible();
       return page.locator(DIALOG).last();
     },
   },
