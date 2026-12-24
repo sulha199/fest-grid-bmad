@@ -4091,10 +4091,11 @@ items:
      note: "Found 2026-12-23: 14 of 47 default locations wrong, all AI-inferred. 2026-12-23 fix (branch claude/account-default-location-confirmed-organizers): inference and use limited to confirmed organizers. Open: no country filter, no geocoder confidence check. Owner step: clear curator defaults in prod."}
 
   CC-261223-ed3:
-    {type: proposal, status: triaged, created: 2026-12-23,
+    {type: proposal, status: promoted, created: 2026-12-23,
      impact: internal, effort: m,
      title: "Core event name as a dedup name clue, capped at mid, in shadow first; read-only data check for registration and announcement posts",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md],
+     stories: [11-30-score-the-core-event-name-as-a-dedup-name-clue-in-shadow-mode],
      touches: [pkg:domain, app:backend, app:infrastructure, cross:prd, cross:architecture],
      note: "Moderate: stories 11.32 (slice L11, read-only measurement and the merge-or-link route), 11.30 (C10, shadow mode, switch DEDUP_CORE_NAME_CLUE off), 11.31 (L10, blind sample, switch, old-pair scan); no migration, no prompt change."}
 
@@ -4212,3 +4213,19 @@ items:
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
      touches: [cross:ai-extraction],
      note: "value: loses most items of a calendar post and the dedup goal; owner chose option A (2026-12-23) and confirmed that month-only items are stored (Q-l answered)."}
+
+  FIND-261224-lmd:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 11.30 review deferrals: clue venue-conflict gate, evaluation-mode cost, ratchet depth",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     note: "Deferred from: code review of story-11.30 (2026-12-24). 6 findings."}
+
+  FIND-261224-nqz:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 11.30 slice review deferrals: shadow cost bound, evidence float, duplicated constants, reader range check",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     note: "Deferred from: slice review 1 of C10 (Story 11.30) (2026-12-24). 10 findings."}
