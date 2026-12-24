@@ -59,6 +59,18 @@ Status after review: in-progress
 - Answer: Event zone + hold until settled (Recommended). Decided by the root session under the owner's autopilot delegation of 2026-12-24, from the recorded rule that a tier ending today still counts in the EVENT's timezone (the Part B API gate the owner approved), so the section and fromPrice agree. Use the event's RESOLVED zone with the viewer zone as fallback.
 - Request: 70a486d9-c317-44f6-bad9-2ffecc5a2840
 
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Story 12.6 Part B web, review finding 2 of 3. The 'Lihat semua harga (N)' / 'Ringkas' toggle of the 'Harga' section has `aria-expanded` AND a name that changes with the state. frontend-ui.md Accessibility rule 3 says a toggle exposes its state in exactly one way (a screen reader says 'Ringkas, expanded'). The owner's gate asked for both the two words and `aria-expanded`. Which way?
+- Answer: Neither: keep the owner's two words ("Lihat semua harga (N)" / "Ringkas") and REMOVE aria-expanded (keep aria-controls), so the state is exposed once, by the changing name, as frontend-ui.md Accessibility rule 3 allows. No exception is added to any rule. Decided by the root session under the owner's autopilot delegation of 2026-12-24 (NOT an owner answer): no rule is loosened and the owner's wording is unchanged; aria-expanded was a detail the root wrote into the gate block, not an owner choice.
+- Request: 2e970122-889c-4168-983c-c5642efa82da
+
+### Root session decision under the owner's autopilot delegation, 2026-12-24 (NOT an owner answer)
+
+- Question: Story 12.6 Part B web, review finding 3 of 3. A tier whose stored price is 0 (a free tier) is drawn with a price chip 'Rp 0' and sorts first among active tiers. The story says free is shown by its label and the 'Mulai dari' line already ignores 0. Which way for a price of 0?
+- Answer: Neither: a price of 0 is drawn as the chip "Gratis" (EN "Free", new locale keys), the chip frame `sheet-phone-options` already uses for a free entry; it keeps its place under "cheapest first" and still never sets "Mulai dari". No "Rp 0". Decided by the root session under the owner's autopilot delegation of 2026-12-24 (NOT an owner answer).
+- Request: fb8a16a7-429a-4ab2-a602-35c81f9969db
+
 ## The mockup the gate saw (a sketch, not a design contract)
 
 - Section card titled with a "HARGA" badge and "Mulai dari Rp X"; each row: tier label (bold), its conditions below, price chip right; low-confidence mark "Dibaca dari gambar, mohon dicek" as a dashed chip; group "Untuk vendor & sponsor"; group "Sudah berakhir" with struck label and "BERAKHIR"; full-width 44 px toggle button ("Lihat semua harga (N)" / "Ringkas", `aria-expanded`). Placed between "Tentang Acara" and the schedule. Hidden rows are not focusable or read when collapsed.
