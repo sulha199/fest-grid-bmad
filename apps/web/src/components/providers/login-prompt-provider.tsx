@@ -47,14 +47,19 @@ export function LoginPromptProvider({ children }: { children: React.ReactNode })
         request.resolve(false);
         return;
       }
-      void queryClient.invalidateQueries().finally(() => request.resolve(true));
+      // A visitor who left the page during the refetch gets `false`: what they asked for belonged to that page.
+      void queryClient.invalidateQueries().finally(() => request.resolve(pathnameRef.current === request.pathname));
     },
     [queryClient],
   );
 
   const requestLogin = useCallback(() => {
     if (session) return Promise.resolve(true);
-    if (pending.current) return pending.current.promise;
+    if (pending.current) {
+      if (pending.current.pathname === pathnameRef.current) return pending.current.promise;
+      // The next page's effects run before the one below: end the old page's request here, or the new page would share its `false`.
+      settle(false);
+    }
     returnFocusTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     signedInRef.current = false;
     let resolve: (signedIn: boolean) => void = () => undefined;
@@ -64,7 +69,7 @@ export function LoginPromptProvider({ children }: { children: React.ReactNode })
     pending.current = { promise, resolve, pathname: pathnameRef.current };
     setOpen(true);
     return promise;
-  }, [session]);
+  }, [session, settle]);
 
   // A session that appears while the prompt is open (a sign-in finished in another tab) closes it as a success.
   useEffect(() => {

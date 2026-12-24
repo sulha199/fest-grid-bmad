@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { useEffect } from 'react';
 import { render, screen, fireEvent, cleanup, waitFor, act } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -83,6 +84,50 @@ describe('LoginPromptProvider', () => {
     view.rerender(tree(onResult));
     await waitFor(() => expect(onResult).toHaveBeenCalledWith(false));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('a page that asks as it replaces another one gets its own prompt, not the old page\'s refusal', async () => {
+    function AsksOnMount({ onResult }: { onResult: (signedIn: boolean) => void }) {
+      const { requestLogin } = useLoginPrompt();
+      useEffect(() => {
+        let active = true;
+        void requestLogin().then((ok) => active && onResult(ok));
+        return () => {
+          active = false;
+        };
+      }, [requestLogin, onResult]);
+      return null;
+    }
+    const onResult = vi.fn();
+    const page = () => (
+      <QueryClientProvider client={queryClient}>
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <LoginPromptProvider>
+            <AsksOnMount key={mockPathname} onResult={onResult} />
+          </LoginPromptProvider>
+        </NextIntlClientProvider>
+      </QueryClientProvider>
+    );
+    mockPathname = '/feed';
+    const view = render(page());
+    await screen.findByRole('dialog');
+    mockPathname = '/favorites';
+    await act(async () => view.rerender(page()));
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(onResult).not.toHaveBeenCalled();
+  });
+
+  it('answers false when the visitor leaves the page while the queries are refetched', async () => {
+    let finishRefetch: () => void = () => undefined;
+    vi.spyOn(queryClient, 'invalidateQueries').mockReturnValue(new Promise<void>((done) => (finishRefetch = done)));
+    const onResult = vi.fn();
+    const view = render(tree(onResult));
+    fireEvent.click(screen.getByText('ask'));
+    fireEvent.click(await screen.findByText('finish sign-in'));
+    mockPathname = '/events/other';
+    view.rerender(tree(onResult));
+    await act(async () => finishRefetch());
+    expect(onResult).toHaveBeenCalledWith(false);
   });
 
   it('opens a named dialog and resolves true when sign-in finishes', async () => {

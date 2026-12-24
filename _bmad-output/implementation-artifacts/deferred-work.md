@@ -1379,3 +1379,9 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `env.ts` `BackendEnv.dedupCoreNameClue` is never read in production (dead surface).
 - `7-event-dedup.md` Logs Insights query for `coreLift` and `coreGate` is not verified to run.
 - AC 9 is proven only by CI (infrastructure test did not run in the sandbox, `dev` stage only; `ci.yml` passes the variable on the prod deploy only).
+
+## Deferred from: quick-dev login-gates popup (2026-12-24)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-login-gates-popup.md`
+  summary: In the event popup (`@modal`) the three-dot menu cannot be clicked or reached by keyboard, so Report and Correct data only work on the full event page.
+  evidence: Headless Chromium on a local production build, phone and desktop, signed in and signed out, before and after the change: the open menu computes `pointer-events: none` and a click lands on the dialog under it. Cause not verified; two versions of `@radix-ui/react-dismissable-layer` are installed (1.1.17 and 1.1.19).

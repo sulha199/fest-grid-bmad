@@ -1,6 +1,7 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { graphqlClient } from '@/lib/graphql-client';
 import { useMeQuery, useUpdateUserTimezoneMutation } from '@/generated/graphql';
@@ -20,6 +21,19 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const posthog = usePostHog();
+  const queryClient = useQueryClient();
+  // The last signed-in user of this tab; kept through a sign-out.
+  const lastUserId = useRef<string | null>(null);
+  // The popup sign-in does not reload the page, so a different account must not inherit the previous one's cached answers.
+  const forgetOtherAccount = useCallback(
+    (next: Session | null) => {
+      const userId = next?.user?.id;
+      if (!userId) return;
+      if (lastUserId.current && lastUserId.current !== userId) queryClient.removeQueries();
+      lastUserId.current = userId;
+    },
+    [queryClient],
+  );
   const { mutateAsync: updateUserTimezone } = useUpdateUserTimezoneMutation(graphqlClient);
 
   const captureTimezone = useCallback(async () => {
@@ -36,6 +50,7 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
 
     // Fetch initial session
     supabase.auth.getSession().then(({ data: { session: initialSession } }: { data: { session: Session | null } }) => {
+      forgetOtherAccount(initialSession);
       setSession(initialSession);
       if (initialSession) {
         graphqlClient.setHeader('Authorization', `Bearer ${initialSession.access_token}`);
@@ -49,6 +64,7 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
 
     // Listen to changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, currentSession: Session | null) => {
+      forgetOtherAccount(currentSession);
       setSession(currentSession);
       if (currentSession) {
         graphqlClient.setHeader('Authorization', `Bearer ${currentSession.access_token}`);
@@ -95,7 +111,7 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
     return () => {
       subscription.unsubscribe();
     };
-  }, [posthog, captureTimezone]);
+  }, [posthog, captureTimezone, forgetOtherAccount]);
 
   // Set up me query. Variables must be `undefined` (not `{}`) to share the ['me']
   // cache key with AppShellWrapper/useRequireModerator/EventDetailWrapper — passing

@@ -2,7 +2,7 @@
 title: 'All login gates open the sign-in popup'
 type: 'bugfix'
 created: '2026-12-24'
-status: 'in-review'
+status: 'done'
 baseline_commit: '519b331'
 review_loop_iteration: 0
 context:
@@ -80,3 +80,39 @@ context:
 
 **Manual checks:**
 - Browser, signed out, phone and desktop: event popup action and `/favorites` show the popup on top, layout intact; screenshots.
+
+## Suggested Review Order
+
+**The shared popup**
+
+- One pending request per page; leaving the page ends it, also during the refetch.
+  [`login-prompt-provider.tsx:51`](../../apps/web/src/components/providers/login-prompt-provider.tsx#L51)
+
+- A page replacing another gated page gets its own prompt.
+  [`login-prompt-provider.tsx:59`](../../apps/web/src/components/providers/login-prompt-provider.tsx#L59)
+
+**Page gate**
+
+- Popup over an empty page; close or lost session goes home.
+  [`use-require-session.ts:11`](../../apps/web/src/features/auth/use-require-session.ts#L11)
+
+- Moderator tools gate the shell itself, so no tabs sit behind the popup.
+  [`moderator-tools-content.tsx:21`](../../apps/web/src/app/[locale]/moderator/tools/moderator-tools-content.tsx#L21)
+
+**Actions in the event detail**
+
+- Dialog actions open after sign-in; toggles do not run by themselves.
+  [`EventDetailWrapper.tsx:853`](../../apps/web/src/features/events/EventDetailWrapper.tsx#L853)
+
+- An open calendar dialog stays open when the session is gone.
+  [`EventDetailWrapper.tsx:1042`](../../apps/web/src/features/events/EventDetailWrapper.tsx#L1042)
+
+**Account switch without a reload**
+
+- A different user drops the previous user's cached answers.
+  [`auth-session-provider.tsx:28`](../../apps/web/src/components/providers/auth-session-provider.tsx#L28)
+
+**Guard**
+
+- Only the navbar and the auth callback may name the login path.
+  [`login-gates.ratchet.test.ts:11`](../../apps/web/src/features/auth/login-gates.ratchet.test.ts#L11)

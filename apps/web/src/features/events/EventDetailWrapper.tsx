@@ -1040,9 +1040,11 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     : null
 
   const handleAddToCalendar = async (selectedIds: string[]) => {
-    // The dialog only opens with a session; this is a session that ended while it was open.
+    // The schedule's Remind button (a toggle, like the heart: sign in only), or a session that ended while the dialog was open.
     if (!session) {
       void requestLogin()
+      // The dialog closes on success: reject so that it stays open.
+      if (isCalendarDialogOpen) throw new Error("add to calendar needs a session")
       return
     }
 
@@ -1285,7 +1287,11 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   // wrapper owns the two flows: a signed-out visitor gets the sign-in popup first, then the dialog. Only a loaded event shows it.
   const openFromKebab = (open: () => void) => () => {
     // The menu item unmounts with the menu: the kebab is what a closed sign-in popup hands focus back to.
-    if (!session) document.querySelector<HTMLElement>("[data-event-actions-menu]")?.focus()
+    if (!session) {
+      // The event popup can sit on top of the event page: its kebab is the last one in the document.
+      const kebabs = document.querySelectorAll<HTMLElement>("[data-event-actions-menu]")
+      kebabs[kebabs.length - 1]?.focus()
+    }
     openAfterSignIn(open)
   }
   const kebabItems = [

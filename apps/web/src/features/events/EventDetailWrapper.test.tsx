@@ -609,6 +609,19 @@ describe("EventDetailWrapper", () => {
       expect(await screen.findByRole("dialog")).toBeInTheDocument()
     })
 
+    it("a session that ends while the calendar dialog is open keeps the dialog open on confirm", async () => {
+      live()
+      renderIn()
+      const calendar = await screen.findByRole("button", { name: "EventDetailsPage.actionCalendarLabel" })
+      // The click opens the dialog with the session of the last render; the render after it sees none.
+      mockSession = null
+      fireEvent.click(calendar)
+      expect(await screen.findByRole("dialog")).toBeInTheDocument()
+      await expect(capturedEventDetailViewProps.onAddToCalendar(["sched_1"])).rejects.toThrow()
+      expect(mockRequestLogin).toHaveBeenCalled()
+      expect(setCalendarAdditionsCalls).toHaveLength(0)
+    })
+
     it("the calendar control asks a signed-out visitor to sign in", async () => {
       live()
       mockSession = null
