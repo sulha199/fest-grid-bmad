@@ -69,7 +69,7 @@ function rowAnchors(n: number, spec: RowSpec): PrototypeParityRule['anchors'] {
   }
   if (spec.kind === 'closed') anchors.push({ name: `row${n}-closed-text`, selector: `${live} > div > span.font-semibold`, referenceSelector: `${ref} [data-not-in-frame]`, properties: [] });
   if (spec.kind === 'lowconf') {
-    anchors.push({ name: `row${n}-lowconf`, selector: `${live} > [data-registration-status-block]`, referenceSelector: `${ref} > div:nth-child(4)`, compareBox: ['height'], properties: [...SKIN, ...PAD] });
+    anchors.push({ name: `row${n}-lowconf`, selector: `${live} [data-registration-lowconf-box]`, referenceSelector: `${ref} > div:nth-child(4)`, compareBox: ['height'], properties: [...SKIN, ...PAD] });
     anchors.push({ name: `row${n}-lowconf-link`, selector: `${live} > [data-registration-status-block] a`, referenceSelector: `${ref} > div:nth-child(4) a`, measure: 'text', compareBox: ['height'], properties: [...TEXT, 'text-decoration-line', 'font-weight'] });
   }
   return anchors;

@@ -37,9 +37,11 @@ export function EventActionRegisterOptionsButton({ variant, label, expanded, onO
       className={cn(
         CTA_MOTION_CLASS,
         'inline-flex min-h-11 w-full min-w-0 items-center justify-center gap-2 px-4 py-2 text-sm',
-        variant === 'bar' && 'px-5 text-xs shadow sm:text-sm',
+        variant === 'bar' && 'px-5 text-xs sm:text-sm',
         'rounded-md bg-brand text-brand-foreground hover:bg-highlight hover:text-highlight-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-[transform,box-shadow,background-color,color] motion-reduce:transition-none',
         BUTTON_PRESS_CLASS,
+        // After the press class, which carries the small shadow (tailwind-merge keeps the later one): the bar's button keeps the 4 px shadow of the Register primary.
+        variant === 'bar' && 'shadow',
         // Last: `text-xs` above would otherwise drop it (tailwind-merge). The frames inherit the 1.5 line height.
         'leading-normal sm:leading-normal',
       )}
