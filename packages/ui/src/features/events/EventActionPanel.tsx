@@ -296,7 +296,7 @@ export function EventActionPanel({
           <p className="text-base font-semibold text-foreground">{labels.eventEndedLabel}</p>
         ) : (
           <>
-            {fromPriceText && <p data-from-price className="font-mono text-xs font-bold text-foreground">{fromPriceText}</p>}
+            {fromPriceText && <p data-from-price className="font-mono text-xs font-normal leading-normal text-foreground">{fromPriceText}</p>}
             {primary}
             {trustLine}
             {!pending && actions.primary === 'REGISTER' && registration && (

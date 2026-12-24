@@ -226,6 +226,10 @@ describe('EventActionPanel: several registration options (Story 12.6)', () => {
     const line = within(region).getByText('From Rp50.000');
     // The parity anchor of the side card (`registration-sheet-aside-prototype-parity.ts`) selects this marker.
     expect(line).toHaveAttribute('data-from-price');
+    // The frame draws the line regular with an 18 px line; no bold, no faded text (Story 12.6 review round 2).
+    expect(line.className).toContain('font-normal');
+    expect(line.className).toContain('leading-normal');
+    expect(line.className).not.toMatch(/font-(bold|semibold|medium)|opacity-/);
     const register = within(region).getByRole('link', { name: /Register/ });
     expect(line.compareDocumentPosition(register) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     cleanup();

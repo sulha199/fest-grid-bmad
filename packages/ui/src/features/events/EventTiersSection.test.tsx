@@ -37,6 +37,9 @@ describe('EventTiersSection', () => {
     render(<EventTiersSection rows={[row('0', 'Early bird', { priceText: 'Rp50.000', conditions: 'Until 1 March' }), row('1', 'Regular')]} fromPriceText="From Rp50.000" labels={tiersLabels} />);
     expect(screen.getByRole('heading', { level: 2, name: 'Price' })).toBeInTheDocument();
     expect(screen.getByText('From Rp50.000')).toBeInTheDocument();
+    // Same regular weight and 18 px line as the side card's line (the frame of the side card draws it so).
+    expect(screen.getByText('From Rp50.000').className).toContain('font-normal');
+    expect(screen.getByText('From Rp50.000').className).not.toMatch(/font-(bold|semibold|medium)/);
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
     expect(screen.getByText('Until 1 March')).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();

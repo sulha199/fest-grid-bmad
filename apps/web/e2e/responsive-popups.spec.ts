@@ -272,6 +272,25 @@ const scenarios: PopupScenario[] = [
     },
   },
   {
+    // Story 12.6 Part B (review round 2): the event popup (a card click, an intercepted route: a different route from the direct page, which
+    // `responsive-overflow-events.spec.ts` covers) with the price section EXPANDED, the tallest state of the five-tier fictional event. The popup must
+    // fit the viewport, scroll inside itself and have no `scrollWidth > clientWidth`. Written for CI; one click, like the moderator scenario above.
+    name: 'event detail modal: the price section expanded',
+    route: '/en',
+    open: async (page) => {
+      await page.locator('article h3', { hasText: 'Ongoing Culture Fest 2026-2027' }).first().click();
+      await page.waitForURL(/\/en\/events\//);
+      const dialog = page.locator(DIALOG).last();
+      const toggle = dialog.getByRole('button', { name: 'Show all prices (5)' });
+      await expect(toggle).toBeVisible({ timeout: 30_000 });
+      await toggle.scrollIntoViewIfNeeded();
+      await toggle.click();
+      await expect(dialog.getByRole('button', { name: 'Show less' })).toBeVisible();
+      await expect(dialog.getByText('Pre-sale')).toBeVisible();
+      return dialog;
+    },
+  },
+  {
     // Story 10.13 (notify when a job finishes): the profile menu with the Jobs badge. The count is routed (99 ended jobs, the largest the server
     // returns) so the "9+" bubble and the longest sentence are measured whatever the seed's watermark is; nothing reaches the server for it.
     name: 'profile menu (user): the Jobs entry with a badge',

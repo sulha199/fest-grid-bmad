@@ -16,7 +16,11 @@ export function formatRupiah(amount: number, locale: string): string {
   return new Intl.NumberFormat(locale, { style: 'currency', currency: 'IDR', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(amount);
 }
 
-/** `YYYY-MM-DD` of the instant in the zone (the event's own zone when it has one, as the API's `fromPrice` does, else the viewer's). */
+/**
+ * `YYYY-MM-DD` of the instant in the zone: the event's own zone when a schedule has a RESOLVED one (as the API's `fromPrice` does), else the viewer's.
+ * With no RESOLVED zone the API falls back to Asia/Jakarta (`DEFAULT_VIEWER_TIMEZONE`) and the web to the viewer's zone (the root's recorded decision),
+ * so for a few hours a day the section and "Mulai dari" can differ for such an event.
+ */
 export function todayIsoInZone(nowMs: number, timeZone: string): string {
   // `timeZone` is always a valid IANA name (`resolveScheduleTimezone` or `resolveViewerTimezone` validate it).
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(nowMs));
@@ -36,7 +40,8 @@ export interface TierZoneSchedule {
 /**
  * The event's own zone, chosen the way the API chooses the zone of `fromPrice` (`fromPriceTimezone` in `resolvers.ts`: only a RESOLVED zone, the
  * display row first, then the `event` stage, then the main schedule, then the earliest date, then the id), so "ended" here and the "from" line
- * agree. `undefined` when no schedule has a trustworthy zone; the caller then uses the viewer's zone.
+ * agree whenever a schedule has a RESOLVED zone. `undefined` when none has: the caller then uses the viewer's zone, while the API's
+ * `resolveFromPriceToday` falls back to Asia/Jakarta, so the two can differ for a few hours a day for such an event (recorded decision, not a bug).
  */
 export function pickEventTierZone(schedules: readonly TierZoneSchedule[] | null | undefined): string | undefined {
   const usable = (schedules ?? []).filter((s) => resolveScheduleTimezone(s) !== undefined);

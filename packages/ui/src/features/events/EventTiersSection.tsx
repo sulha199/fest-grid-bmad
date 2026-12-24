@@ -35,7 +35,7 @@ export const EventTiersSection: React.FC<EventTiersSectionProps> = ({ rows, from
           <h2 className="inline-flex items-center rounded-md border-2 border-ink bg-brand px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider text-brand-foreground">
             {labels.pricesHeading}
           </h2>
-          {fromPriceText && <p className="font-mono text-xs font-bold text-foreground">{fromPriceText}</p>}
+          {fromPriceText && <p className="font-mono text-xs font-normal leading-normal text-foreground">{fromPriceText}</p>}
         </div>
         <div id={listId} className="flex flex-col gap-2.5">
           {groups.map((block) => (
