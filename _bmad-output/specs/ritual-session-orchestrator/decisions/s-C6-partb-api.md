@@ -57,3 +57,8 @@ Status after review: in-progress
 
 - Question: HOLD: Story 11.28's row went `backlog` to `in-progress` (commit `6ce1dd63` on master, another session's claim, brought in by the required master merge; this slice did not edit it). Resume with `--accept-held 11.28`?
 - Answer: Yes, and from now on: when a held row changed because of another session's claim on master (checked first), accept it without asking. (owner, popup of the root session, 2026-12-24)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Part B API code review, round 1: 6 patches (tier price outside GraphQL `Int`, timezone choice for `fromPrice`, empty or invalid zone, a test that can pass without asserting, untested API paths, generated web types and the skew check), applied by the follow-up round. Keep?
+- Answer: Apply all 6 (Recommended). Story status stays `in-progress`. (owner, popup of the root session, 2026-12-24)
