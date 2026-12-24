@@ -260,14 +260,14 @@ This story derives from the Sprint Change Proposal `sprint-change-proposal-2026-
 
 ## Pre-Coding Approval Gate
 
-State: **pending approval** (the owner only; not delegated to the root, a decider or a peer).
+State: **APPROVED by the owner on 2026-12-24**, as written (popup of the root session, answer "Approve (Recommended)", request gate-11.30-1798084607400-1). Recorded here by the root after the run.
 
-- [ ] Scope confirmation (ACs 1 to 15; stage 2 and the restage rule stay out; the switch stays off)
-- [ ] Architecture and boundary confirmation (helper in `packages/domain`, SQL and savepoint in `apps/backend`, three Lambdas, no migration, no prompt change)
-- [ ] Testing plan confirmation (domain 100% plus a property test; local-Postgres cases of AC 10; the switch-off ratchet; the infrastructure test)
-- [ ] The "Meanings fixed at story creation" (items 1 to 7), especially item 3 (log semantics) and item 4 (stored pairs read the switch from their own environment; the workflows do not get the variable here)
-- [ ] Explicit human approval state (Default: pending approval)
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: no gap found, no prerequisite story added
+- [x] Scope confirmation (ACs 1 to 15; stage 2 and the restage rule stay out; the switch stays off)
+- [x] Architecture and boundary confirmation (helper in `packages/domain`, SQL and savepoint in `apps/backend`, three Lambdas, no migration, no prompt change)
+- [x] Testing plan confirmation (domain 100% plus a property test; local-Postgres cases of AC 10; the switch-off ratchet; the infrastructure test)
+- [x] The "Meanings fixed at story creation" (items 1 to 7), especially item 3 (log semantics) and item 4 (stored pairs read the switch from their own environment; the workflows do not get the variable here)
+- [x] Explicit human approval state (Default: pending approval)
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: no gap found, no prerequisite story added
 
 ## Testing Requirements
 
