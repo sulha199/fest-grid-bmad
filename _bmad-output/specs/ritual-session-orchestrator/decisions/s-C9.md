@@ -87,3 +87,7 @@ These settle the two questions that were open, and replace the slice prompt's re
 - Answer: Leave as action items (Recommended)
 - Source: _bmad-output/specs/ritual-session-orchestrator/root-consultant-spec.md, heading "11.1 Follow-up round (replaces \"stop\" for patch items only, one round)": the reviewer never applies patches (owner, 2026-12-04)
 - Request: 9d6b44e9-087e-42fb-b318-bcb8fcfb0bca
+
+### Master merge conflict on the story file, 2026-12-24 (owner)
+
+- The add/add conflict on the Story 11.28 story file when `origin/master` is merged (master holds the early checkpoint copy written from this branch by the status pull request #435) is resolved by taking the branch version. Answer "Ambil versi branch". This covers that file only; `sprint-status.yaml` keeps the usual rule (later time, higher status per row) and any other conflict still goes to the owner. (owner, 2026-12-24)
