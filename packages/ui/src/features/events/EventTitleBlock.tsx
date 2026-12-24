@@ -10,6 +10,8 @@ export interface EventTitleBlockProps {
   placeKeywords?: readonly string[] | null;
   /** Wording of the place link's accessible name (`directionsTrustLine`, `linkOpensNewTabLabel`). */
   placeLabels: EventPlaceChipLabels;
+  /** The place's own coordinate: with the viewer's position it adds the distance to the place pill (owner request 2026-12-24). */
+  placeCoordinate?: { lat: number; lng: number } | null;
   categories?: EventDetailViewTagOption[];
   types?: EventDetailViewTagOption[];
   onCategoryClick?: (value: string) => void;
@@ -38,6 +40,7 @@ export const EventTitleBlock: React.FC<EventTitleBlockProps> = ({
   place,
   placeKeywords,
   placeLabels,
+  placeCoordinate,
   categories,
   types,
   onCategoryClick,
@@ -89,6 +92,7 @@ export const EventTitleBlock: React.FC<EventTitleBlockProps> = ({
             place={place}
             keywords={placeKeywords}
             labels={placeLabels}
+            coordinate={placeCoordinate}
             className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md border-2 border-ink bg-card px-2.5 py-1 text-xs font-bold text-foreground"
           />
         </div>

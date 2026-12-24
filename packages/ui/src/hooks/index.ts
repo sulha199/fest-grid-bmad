@@ -25,3 +25,4 @@ export * from './useScrollNudge';
 export * from './useScrollEndWiggle';
 export * from './useCoarsePointer';
 export * from './useCountdown';
+export * from './useViewerCoordinate';

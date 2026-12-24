@@ -367,6 +367,7 @@
     "actionBarLoadingLabel": "Loading event actions",
     "directionsButtonLabel": "Directions",
     "directionsTrustLine": "Opens Google Maps",
+    "distanceFromYouLabel": "from your location",
     "destinationCautionText": "Opens another page via {host}",
     "shareCopiedAnnouncement": "Link copied",
     "shareErrorAnnouncement": "Could not share this event",
