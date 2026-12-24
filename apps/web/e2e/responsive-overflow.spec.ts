@@ -371,7 +371,8 @@ test.describe('event page layout fixes (LIVE bar 70 px, footer 69 px, sticky hea
       await expect(directions.getByText('Opens Google Maps')).toBeVisible();
       // The prototype's call to action is 40 px tall (its hit area is 48 px, an `after:` pseudo-element); the footer is that bar at every width
       // (owner 2026-12-23), so the 44 px of the old two-line button no longer applies. The trust line is read (sr-only), never a row of its own.
-      expect((await directions.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+      // Rounded to 1/100 px (FIND-261224-tm2): the box of a 40 px button can measure 39.99994 px (32-bit layout arithmetic).
+      expect(Math.round((await directions.boundingBox())!.height * 100) / 100).toBeGreaterThanOrEqual(40);
       await expect(footer.locator('p', { hasText: 'Opens Google Maps' }), 'no separate trust-line row in the footer').toHaveCount(0);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);

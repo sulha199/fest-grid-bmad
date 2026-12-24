@@ -42,6 +42,18 @@ async function useTheme(page: Page, theme: (typeof THEMES)[number]) {
 }
 
 async function audit(page: Page, scenario: string, include?: string) {
+  // axe reads the colours of the moment. A control that ends up under the pointer (an accordion's chips, a button a click just revealed) gets
+  // `:hover` a little after it appears, and its colours then move for 150 ms: read mid-way it fails contrast in a state nobody rests in
+  // (FIND-261224-tm2). So park the pointer on an empty corner, force the style update that starts the transitions this causes, and wait for every
+  // finite transition and animation to end (not for a time). Infinite ones (spinner, pulse) never end and are not waited for.
+  await page.mouse.move(0, 0);
+  await page.evaluate(async () => {
+    const running = () => {
+      void getComputedStyle(document.body).color;
+      return document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity);
+    };
+    for (let list = running(); list.length > 0; list = running()) await Promise.all(list.map((a) => a.finished.catch(() => undefined)));
+  });
   let builder = new AxeBuilder({ page }).withTags(TAGS);
   if (include) builder = builder.include(include);
   const { violations } = await builder.analyze();
