@@ -19,7 +19,8 @@ import type { EventInsertValues, ExtractedEventMessage, ScheduleInsertValues } f
 import { DATE_WINDOW_DAYS, RACE_PACK_DATE_WINDOW_DAYS } from '@festgrid/domain/events';
 import { EventType, EventCategory } from '@festgrid/shared-types';
 import { insertEventWithPrimaryPost } from './set-event-primary-post.js';
-import { buildRacePackNameCondition, findMatchingEvent } from './match-event-to-existing.js';
+import { findMatchingEvent } from './match-event-to-existing.js';
+import { buildCoreNameCondition } from './core-name-condition.js';
 import { evaluateIngestionMatch } from '../ingestor/evaluate-ingestion-match.js';
 import { writeIngestionDecision } from '../ingestor/write-ingestion-decision.js';
 
@@ -274,7 +275,7 @@ test('findMatchingEvent: race-pack search (Story 11.10)', async (t) => {
   });
 
   await t.test('index shape (AC 3): bare indexed columns on the % legs, both partial GIN trigram indexes exist', async () => {
-    const { sql: text } = new PgDialect().sqlToQuery(buildRacePackNameCondition('alpha'));
+    const { sql: text } = new PgDialect().sqlToQuery(buildCoreNameCondition('alpha'));
     assert.match(text, /"core_event_name" % \$1/);
     assert.match(text, /"events"\."event_name" % \$2/);
     assert.match(text, /"core_event_name" IS NULL/);

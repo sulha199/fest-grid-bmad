@@ -1,5 +1,5 @@
 import { DATE_WINDOW_DAYS, RACE_PACK_DATE_WINDOW_DAYS } from '@festgrid/domain/events';
-import type { MatchResult } from '../events/match-event-to-existing.js';
+import type { CoreNameClueData, MatchResult } from '../events/match-event-to-existing.js';
 
 /** The `event` value that marks a dedup decision line; the CloudWatch Logs Insights queries in
  * `docs/infrastructure/7-event-dedup.md` filter on it. */
@@ -39,6 +39,20 @@ export interface DedupDecisionLog {
   racePackLink: boolean;
   /** Story 11.10: the date window the decision used: `DATE_WINDOW_DAYS` (2) for an ordinary event, the race window for a pickup's search. */
   windowDays: number;
+  /** Story 11.30 (AD-30 Rule 7, planned rule B): `on` when `DEDUP_CORE_NAME_CLUE` makes the with-clue decision the used one, `off` when it is shadow only. */
+  coreNameClue: 'off' | 'on';
+  /** The final tier of the with-clue decision (`none` when it found no candidate). With the switch on it equals `tier`. */
+  shadowTier: 'high' | 'mid' | 'low' | 'none';
+  /** The with-clue candidate when it is not the candidate used; otherwise `null`. */
+  shadowCandidateEventId: string | null;
+  /** pg_trgm similarity of the core inputs of the with-clue candidate; `null` when none or not measured. */
+  coreNameSimilarity: number | null;
+  /** The with-clue candidate was admitted by the core leg alone. */
+  coreAdmitted: boolean;
+  /** The with-clue tier is above the tier today's decision used (or today found no candidate and the with-clue tier is not `low`). */
+  coreLift: boolean;
+  /** The first failing gate (`short-core`, `contradiction`, `activity-mismatch`, `no-anchor`, `outside-window`), `shadow-error`, or `null`. */
+  coreGate: CoreNameClueData['coreGate'];
 }
 
 /**
@@ -50,8 +64,19 @@ export function buildDedupDecisionLog(
   match: MatchResult | null,
   newEventId: string | null,
   postId: string,
-  racePack = false
+  racePack = false,
+  clue?: CoreNameClueData
 ): DedupDecisionLog {
+  // Numbers, ids and codes only: the clue carries no name (AD-60 Rule 5). Absent means "not evaluated" (a path with no clue data).
+  const clueFields = {
+    coreNameClue: clue?.coreNameClue ?? 'off',
+    shadowTier: clue?.shadowTier ?? match?.tier ?? 'none',
+    shadowCandidateEventId: clue?.shadowCandidateEventId ?? null,
+    coreNameSimilarity: clue?.coreNameSimilarity ?? null,
+    coreAdmitted: clue?.coreAdmitted ?? false,
+    coreLift: clue?.coreLift ?? false,
+    coreGate: clue?.coreGate ?? null,
+  } satisfies Pick<DedupDecisionLog, 'coreNameClue' | 'shadowTier' | 'shadowCandidateEventId' | 'coreNameSimilarity' | 'coreAdmitted' | 'coreLift' | 'coreGate'>;
   if (!match) {
     return {
       event: DEDUP_DECISION_LOG_EVENT,
@@ -73,6 +98,7 @@ export function buildDedupDecisionLog(
       racePack,
       racePackLink: false,
       windowDays: racePack ? RACE_PACK_DATE_WINDOW_DAYS : DATE_WINDOW_DAYS,
+      ...clueFields,
     };
   }
 
@@ -97,5 +123,6 @@ export function buildDedupDecisionLog(
     racePack,
     racePackLink: tier === 'high' && signals.racePackLink === true,
     windowDays: signals.windowDays,
+    ...clueFields,
   };
 }

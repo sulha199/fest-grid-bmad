@@ -71,6 +71,8 @@ export interface BackendEnv {
   stageWritesEnabled: boolean;
   /** Story 11.23 (AD-62): tier-merge switch, AI-processor Lambda only. `true` only for the exact string "true"; unset or anything else is off (shadow mode: decided and logged, no event changes). */
   tierMergeEnabled: boolean;
+  /** Story 11.30 (AD-30 Rule 7, planned rule B): core-name dedup clue switch, on every Lambda that runs the matcher. `true` only for the exact string "true"; unset or anything else is off (shadow mode: the with-clue decision is computed and logged, today's decision is used). */
+  dedupCoreNameClue: boolean;
   // Story 3.6s (AC7) — an explicit response-size cap on the Gemini extraction call.
   geminiMaxOutputTokens: number;
   // Story 0.i2c — callVendor's (apps/backend/src/lib/vendor-gateway/guarded-call.ts)
@@ -340,6 +342,15 @@ function assertBrightDataEnv(env: BackendEnv) {
   }
 }
 
+/**
+ * Story 11.30: the core-name clue switch, the one place `DEDUP_CORE_NAME_CLUE` is read. A function (not `loadBackendEnv()`) so the
+ * matcher, which runs in Lambdas and scripts that carry no `BACKEND_PORT`, can read it without loading the whole environment.
+ */
+export function isDedupCoreNameClueOn(): boolean {
+  // eslint-disable-next-line turbo/no-undeclared-env-vars
+  return process.env.DEDUP_CORE_NAME_CLUE === 'true';
+}
+
 export function loadBackendEnv(): BackendEnv {
   // Read relative to this file's position to ensure it finds root .env regardless of process.cwd()
   let resolvedDir = '';
@@ -495,6 +506,7 @@ export function loadBackendEnv(): BackendEnv {
     stageWritesEnabled: process.env.STAGE_WRITES_ENABLED === 'true',
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     tierMergeEnabled: process.env.TIER_MERGE_ENABLED === 'true',
+    dedupCoreNameClue: isDedupCoreNameClueOn(),
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     geminiMaxOutputTokens: parseInt(process.env.GEMINI_MAX_OUTPUT_TOKENS || '8192', 10),
     // eslint-disable-next-line turbo/no-undeclared-env-vars

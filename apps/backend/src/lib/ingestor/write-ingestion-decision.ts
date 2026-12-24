@@ -59,7 +59,7 @@ export async function writeIngestionDecision(
   extractionOrdinal: number,
   evaluation: IngestionMatchEvaluation
 ): Promise<WriteIngestionDecisionResult> {
-  const { event, scheduleValues, isStub, match } = evaluation;
+  const { event, scheduleValues, isStub, match, coreNameClue } = evaluation;
 
   if (match && match.tier === 'high') {
     // Story 3.6v (AC1, AC2, AC4, AC5, AC7) — enrich the matched event in place and promote the
@@ -97,7 +97,7 @@ export async function writeIngestionDecision(
       inserted: true,
       event: enrichedEvent,
       shouldNotify: becameOrganizerAuthored,
-      dedupDecisionLog: buildDedupDecisionLog(match, null, message.postId, isRacePackEvent(event.activityType)),
+      dedupDecisionLog: buildDedupDecisionLog(match, null, message.postId, isRacePackEvent(event.activityType), coreNameClue),
     };
   }
 
@@ -164,6 +164,6 @@ export async function writeIngestionDecision(
     inserted: true,
     event: insertedRow,
     shouldNotify: !isStub,
-    dedupDecisionLog: buildDedupDecisionLog(match, insertedRow.id, message.postId, isRacePackEvent(event.activityType)),
+    dedupDecisionLog: buildDedupDecisionLog(match, insertedRow.id, message.postId, isRacePackEvent(event.activityType), coreNameClue),
   };
 }

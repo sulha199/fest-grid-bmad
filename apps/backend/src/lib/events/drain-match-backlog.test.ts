@@ -150,6 +150,16 @@ test('drainMatchBacklog integration tests', async (t) => {
     assert.match(formatBacklogEvaluation(result), /promoted/);
   });
 
+  await t.test('Story 11.30: the stored-pair evaluation reports the core-name similarity and no lift for a pair that scores high anyway', async () => {
+    const result = await evaluateBacklogRow(db, dupSuggestion);
+    assert.strictEqual(result.kind, 'evaluated');
+    if (result.kind !== 'evaluated') return;
+    assert.ok(result.coreNameSimilarity >= 0 && result.coreNameSimilarity <= 1);
+    assert.strictEqual(result.coreLift, false);
+    assert.strictEqual(result.todayTier, 'high');
+    assert.strictEqual(result.withClueTier, 'high');
+  });
+
   await t.test('evaluate-only reports the qualifying pair and merges nothing', async () => {
     const report = await drainMatchBacklog(db, { moderatorId: moderator.id, merge: false, onlySuggestionIds: only });
     assert.strictEqual(report.pending, all.length);
