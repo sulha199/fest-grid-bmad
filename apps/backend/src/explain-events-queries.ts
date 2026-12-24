@@ -98,7 +98,7 @@ async function runScenario(
 
 /** Re-runs one captured statement under EXPLAIN (ANALYZE, BUFFERS) and extracts the execution
  * time (ms) and the list of distinct relations hit by a Seq Scan node, from the text plan. */
-async function explainStatement(sqlClient: ReturnType<typeof postgres>, stmt: CapturedStatement): Promise<{ ms: number | null; seqScans: string[] }> {
+async function explainStatement(sqlClient: ReturnType<typeof postgres>, stmt: CapturedStatement, label = ''): Promise<{ ms: number | null; seqScans: string[] }> {
   const trimmed = stmt.sql.trim();
   // Skip transaction-control / non-SELECT statements -- nothing meaningful to EXPLAIN.
   if (!/^select/i.test(trimmed)) {
@@ -106,6 +106,8 @@ async function explainStatement(sqlClient: ReturnType<typeof postgres>, stmt: Ca
   }
   const rows = await sqlClient.unsafe(`EXPLAIN (ANALYZE, BUFFERS) ${trimmed}`, stmt.params as never[]);
   const planText = rows.map((r: Record<string, unknown>) => Object.values(r)[0]).join('\n');
+  // EXPLAIN_PRINT_PLANS=1 prints the full plan of each main select, so the plan itself (not only its time) can be recorded (Story 11.33 review).
+  if (process.env.EXPLAIN_PRINT_PLANS === '1' && label) console.log(`\n=== PLAN: ${label} ===\n${planText}\n`);
   const msMatch = planText.match(/Execution Time: ([\d.]+) ms/);
   const seqScans = Array.from(planText.matchAll(/Seq Scan on (\w+)/g)).map((m) => m[1]);
   return { ms: msMatch ? Number(msMatch[1]) : null, seqScans: Array.from(new Set(seqScans)) };
@@ -135,7 +137,7 @@ async function runGetEventsScenario(
     }
   }
 
-  const mainExplain = mainSelect ? await explainStatement(sqlClient, mainSelect) : { ms: null, seqScans: [] };
+  const mainExplain = mainSelect ? await explainStatement(sqlClient, mainSelect, name) : { ms: null, seqScans: [] };
   const totalCountExplain = totalCountSelect ? await explainStatement(sqlClient, totalCountSelect) : { ms: null, seqScans: [] };
 
   return {

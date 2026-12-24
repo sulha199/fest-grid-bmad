@@ -2,7 +2,7 @@ import test from 'node:test';
 import * as assert from 'node:assert';
 import { eq, inArray } from 'drizzle-orm';
 import { db } from '../../db/client.js';
-import { events, schedules, eventMerges, eventSlugAliases, users } from '@festgrid/database';
+import { events, schedules, eventMerges, eventSlugAliases, eventMatchCandidates, calendarAdditions, favorites, reports, eventPosts, registrationOptions, users } from '@festgrid/database';
 import { mergeEvents, undoEventMerge } from './merge-events.js';
 import { refreshEventDerivedFields } from './refresh-event-derived-fields.js';
 
@@ -13,8 +13,16 @@ test('mergeEvents keeps the date precision of the rows it copies (Story 11.33)',
   const [moderator] = await db.insert(users).values({ email: `mdp-mod-${suffix}@example.com`, name: 'Mod', role: 'moderator' }).returning();
   const createdEventIds: string[] = [];
   t.after(async () => {
+    // Every table a merge or its undo writes for an event of this file, by the ids this file created (testing.md: the row-count ratchet).
+    await db.delete(eventMatchCandidates).where(inArray(eventMatchCandidates.eventId, createdEventIds));
     await db.delete(eventMerges).where(inArray(eventMerges.winnerEventId, createdEventIds));
+    await db.delete(eventMerges).where(inArray(eventMerges.loserEventId, createdEventIds));
     await db.delete(eventSlugAliases).where(inArray(eventSlugAliases.eventId, createdEventIds));
+    await db.delete(calendarAdditions).where(inArray(calendarAdditions.eventId, createdEventIds));
+    await db.delete(favorites).where(inArray(favorites.eventId, createdEventIds));
+    await db.delete(reports).where(inArray(reports.eventId, createdEventIds));
+    await db.delete(eventPosts).where(inArray(eventPosts.eventId, createdEventIds));
+    await db.delete(registrationOptions).where(inArray(registrationOptions.eventId, createdEventIds));
     await db.delete(schedules).where(inArray(schedules.eventId, createdEventIds));
     await db.delete(events).where(inArray(events.id, createdEventIds));
     await db.delete(users).where(eq(users.id, moderator.id));

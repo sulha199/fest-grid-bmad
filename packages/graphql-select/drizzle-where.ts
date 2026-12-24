@@ -174,9 +174,12 @@ export function buildDrizzleWhere(
       const conditionSql = conditionCol ? sql`AND ${conditionCol}` : sql``;
       // Story 11.33 (AD-58 planned amendment 3): a `month` row stands for a whole month, so it matches only an open-ended window (`to` null:
       // Anytime, UPCOMING, hide-past) or a window that contains its whole display range. A day, a week or a 10-day range inside the month
-      // never lists it. A descriptor without `precisionCol` behaves exactly as before.
+      // never lists it. The containment reads the REQUESTED `from`, never `fromSql`: with `pastCutoff` the lower bound of the overlap is the per-row
+      // hide-past cutoff date (today minus N days), which lies after the first day of a month that began more than N days ago, so reading it
+      // here would hide a month event from the THIS_MONTH window of a signed-in user with hide-past on (review round, Story 11.33). The cutoff
+      // still decides "has it ended" through the overlap test above. A descriptor without `precisionCol` behaves exactly as before.
       const precisionSql = precisionCol
-        ? sql`AND (${precisionCol} IS DISTINCT FROM 'month' OR ${toSql} IS NULL OR (${fromSql} <= ${startCol} AND ${toSql} >= COALESCE(${endCol}, ${startCol})))`
+        ? sql`AND (${precisionCol} IS DISTINCT FROM 'month' OR ${toSql} IS NULL OR (${from}::date <= ${startCol} AND ${toSql} >= COALESCE(${endCol}, ${startCol})))`
         : sql``;
       // Story 11.13 (AC 15): a COARSE constant bound next to the exact per-row check, so the default visibility filter can use the partial
       // GiST index. Every row's own-zone cutoff date lies at least one day before the UTC date of the instant minus N days (zones span

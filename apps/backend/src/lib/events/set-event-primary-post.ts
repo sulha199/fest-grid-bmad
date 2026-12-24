@@ -6,7 +6,7 @@ import type { EventInsertValues, ScheduleInsertValues, ProposedEventCorrection }
 import { isOrganizerAuthoredPost } from '../posts/is-organizer-authored-post.js';
 import { activeOnly } from '@festgrid/graphql-select';
 import { DATE_PRECISIONS } from '@festgrid/shared-types';
-import { hasDisplayedDayRowIn, readHasDisplayedDayRow } from './event-notification-eligibility.js';
+import { gainedFirstDayRowFromMonth, readHasDisplayedDayRow } from './event-notification-eligibility.js';
 import { findScheduleByStartDate } from './schedule-date-match.js';
 import { deleteRegistrationPhonesNotListed, unionRegistrationOptions } from './registration-options.js';
 import { refreshEventDerivedFields } from './refresh-event-derived-fields.js';
@@ -173,7 +173,7 @@ export interface EnrichAndPromoteResult {
   /** True only when primary selection just flipped the event from not-organizer-authored to
    * organizer-authored (AC7) -- drives whether `processIngestionJob` calls `notifyNewEvent`. */
   becameOrganizerAuthored: boolean;
-  /** Story 11.33: the event had no displayed `day` row before this write and has one after it (the second notification trigger). */
+  /** Story 11.33: the event was month-only before this write (a `month` row, no displayed `day` row) and has a displayed `day` row after it (the second notification trigger). */
   gainedFirstDisplayedDayRow: boolean;
 }
 
@@ -499,7 +499,13 @@ async function mergeSchedules(
   // Additive (stub repeat): a thin repost that omits a schedule must not erase it.
   if (additive) return;
 
-  const unmatchedCurrent = currentSchedules.filter((s) => !matchedCurrentIds.has(s.id));
+  // Story 11.33 (review round, owner 2026-12-24, "protect the confirmed date"): a post that names only a month (every new row is a
+  // `month` row) never deletes a stored `day` row. A post with a `day` row still replaces a stored `month` row it does not mention,
+  // as it replaces day rows it does not mention.
+  const postNamesOnlyMonths = newSchedules.length > 0 && newSchedules.every((s) => (s.datePrecision ?? DATE_PRECISIONS[0]) !== DATE_PRECISIONS[0]);
+  const unmatchedCurrent = currentSchedules.filter(
+    (s) => !matchedCurrentIds.has(s.id) && !(postNamesOnlyMonths && s.datePrecision === DATE_PRECISIONS[0])
+  );
   if (unmatchedCurrent.length === 0) return;
 
   const unmatchedIds = unmatchedCurrent.map((s) => s.id);
@@ -690,7 +696,7 @@ export async function enrichAndPromoteEvent(
     shouldPromote && !previousOrganizerAuthored && (await isOrganizerAuthoredPost(newPostId, executor));
 
   // Story 11.33: the transition is read from the pre-write snapshot and the refreshed rows. `currentSchedules` flags are the stored ones.
-  const gainedFirstDisplayedDayRow = !hasDisplayedDayRowIn(currentSchedules) && (await readHasDisplayedDayRow(executor, candidateEvent.id));
+  const gainedFirstDisplayedDayRow = gainedFirstDayRowFromMonth(currentSchedules, await readHasDisplayedDayRow(executor, candidateEvent.id));
 
   return { event: updatedEvent, becameOrganizerAuthored, gainedFirstDisplayedDayRow };
 }

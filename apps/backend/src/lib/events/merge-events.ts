@@ -16,7 +16,7 @@ import {
 import { normalizeEventLinkUrl } from '@festgrid/domain/events';
 import { activeOnly } from '@festgrid/graphql-select';
 import type { DbExecutor } from './set-event-primary-post.js';
-import { hasDisplayedDayRowIn, readHasDisplayedDayRow } from './event-notification-eligibility.js';
+import { gainedFirstDayRowFromMonth, readHasDisplayedDayRow } from './event-notification-eligibility.js';
 import { findScheduleByStartDate } from './schedule-date-match.js';
 
 /** Who decided a dedup: `moderator` (a person) or `ai_skill` (the AI reviewer). */
@@ -82,7 +82,7 @@ export interface MergeEventsResult {
   merge: EventMergeRow;
   winner: EventRow;
   /**
-   * Story 11.33: the winner had no displayed `day` row before the merge and has one after it. A caller that notifies (the moderator
+   * Story 11.33: the winner was month-only before the merge (a `month` row, no displayed `day` row) and has a displayed `day` row after it. A caller that notifies (the moderator
    * accept, post-commit) passes it to `isNotificationOwedAfterWrite`; the bulk tools and the AI-review apply never notify.
    */
   gainedFirstDisplayedDayRow: boolean;
@@ -184,7 +184,7 @@ export async function mergeEvents(
 
   // Story 11.13 (AD-58 Rule 2): the winner's schedule set changed, so its flags, main row and highlight are derived again.
   await refreshEventDerivedFields(executor, winnerId);
-  const gainedFirstDisplayedDayRow = !hasDisplayedDayRowIn(winnerSchedulesBefore) && (await readHasDisplayedDayRow(executor, winnerId));
+  const gainedFirstDisplayedDayRow = gainedFirstDayRowFromMonth(winnerSchedulesBefore, await readHasDisplayedDayRow(executor, winnerId));
 
   // Step 4: calendar additions -- repoint to the mapped winner schedule, or dedupe-soft-delete
   // when the winner already has an active row for the same (userId, targetScheduleId)

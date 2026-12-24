@@ -1,13 +1,13 @@
 import test from 'node:test';
 import * as assert from 'node:assert';
 import { randomUUID } from 'node:crypto';
-import { eq, inArray, or } from 'drizzle-orm';
+import { and, eq, inArray, or } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { socialMediaAccountProfiles, posts, events, eventPosts, eventMatchCandidates, schedules, postAccountAssociations } from '@festgrid/database';
 import { normalizeMonthSchedule, type EventInsertValues, type ScheduleInsertValues } from '@festgrid/domain/events';
 import type { DatePrecision } from '@festgrid/shared-types';
 import { insertEventWithPrimaryPost } from './set-event-primary-post.js';
-import { findMatchingEvent } from './match-event-to-existing.js';
+import { findMatchingEvent, buildDateAndLinkAdmission } from './match-event-to-existing.js';
 
 // Story 11.33 (AC 8): the +/-2-day admission pairs a new row only with candidate rows of the same precision, for the ordinary window and
 // the race-pack window. Fictional names and fixed May 2093 dates; every row a test creates is deleted in `t.after`.
@@ -94,5 +94,24 @@ test('findMatchingEvent: date precision (Story 11.33)', async (t) => {
     const linked = await findMatchingEvent(db, pickup, [row('2093-11-03')], source, undefined);
     assert.ok(linked);
     assert.strictEqual(linked!.candidate.id, dayMain.id);
+  });
+
+  await t.test('the admission SQL itself (buildDateAndLinkAdmission): month and day candidates on one date are admitted only by a row of their own precision', async () => {
+    const monthCand = await makeStored('s-month', `Dp Admission Month ${suffix}`, '2093-12-01', 'month');
+    const dayCand = await makeStored('s-day', `Dp Admission Day ${suffix}`, '2093-12-01', 'day');
+    const admitted = async (rows: ScheduleInsertValues[], windowDays = 2) => {
+      const found = await db
+        .select({ id: events.id })
+        .from(events)
+        .innerJoin(schedules, eq(schedules.eventId, events.id))
+        .where(and(inArray(events.id, [monthCand.id, dayCand.id]), buildDateAndLinkAdmission(newEvent('x'), rows, windowDays)));
+      return found.map((f) => f.id).sort();
+    };
+    assert.deepStrictEqual(await admitted([row('2093-12-01', 'month')]), [monthCand.id], 'a month row admits only the month candidate');
+    assert.deepStrictEqual(await admitted([row('2093-12-02')]), [dayCand.id], 'a day row (precision absent) admits only the day candidate, inside +/-2 days');
+    assert.deepStrictEqual(await admitted([row('2093-12-01', 'day')]), [dayCand.id]);
+    assert.deepStrictEqual(await admitted([row('2093-12-01', 'month'), row('2093-12-01', 'day')]), [monthCand.id, dayCand.id].sort(), 'one leg per new row');
+    assert.deepStrictEqual(await admitted([row('2093-12-10', 'day')]), [], 'outside the window nothing is admitted');
+    assert.deepStrictEqual(await admitted([row('2093-12-04')], 14), [dayCand.id], 'the race-pack window keeps the precision leg');
   });
 });

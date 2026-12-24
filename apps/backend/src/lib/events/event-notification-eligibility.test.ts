@@ -6,7 +6,7 @@ import { socialMediaAccountProfiles, posts, events, eventPosts, schedules, postA
 import type { EventInsertValues, ExtractedEventMessage, ScheduleInsertValues } from '@festgrid/domain/events';
 import { writeIngestionDecision } from '../ingestor/write-ingestion-decision.js';
 import type { IngestionMatchEvaluation } from '../ingestor/evaluate-ingestion-match.js';
-import { hasDisplayedDayRowIn } from './event-notification-eligibility.js';
+import { hasDisplayedDayRowIn, gainedFirstDayRowFromMonth } from './event-notification-eligibility.js';
 
 // Story 11.33 (AC 7): who is notified once month-only dates exist. Real Postgres; fictional names; fixed May 2093 dates; every row is deleted.
 test('hasDisplayedDayRowIn: only a displayed day row counts (absent precision means day)', () => {
@@ -17,11 +17,23 @@ test('hasDisplayedDayRowIn: only a displayed day row counts (absent precision me
   assert.strictEqual(hasDisplayedDayRowIn([{ isDisplay: true, datePrecision: 'month' }, { isDisplay: true, datePrecision: 'day' }]), true);
 });
 
+test('gainedFirstDayRowFromMonth: the event must have held a month row and no displayed day row, and have a displayed day row after', () => {
+  assert.strictEqual(gainedFirstDayRowFromMonth([{ isDisplay: true, datePrecision: 'month' }], true), true);
+  assert.strictEqual(gainedFirstDayRowFromMonth([{ isDisplay: true, datePrecision: 'month' }], false), false, 'no day row after');
+  assert.strictEqual(gainedFirstDayRowFromMonth([], true), false, 'an event with no rows is not a month teaser');
+  assert.strictEqual(gainedFirstDayRowFromMonth([{ isDisplay: false, datePrecision: 'day' }], true), false, 'an old event with only an undisplayed day row is not a month teaser');
+  assert.strictEqual(gainedFirstDayRowFromMonth([{ isDisplay: true, datePrecision: 'month' }, { isDisplay: true, datePrecision: 'day' }], true), false, 'it already had a displayed day row');
+});
+
 test('notifications owed after an ingestion write (Story 11.33)', async (t) => {
   const suffix = Date.now() + '-nel';
   const [account] = await db
     .insert(socialMediaAccountProfiles)
     .values({ accountId: 'acc-nel-' + suffix, platform: 'instagram', displayName: 'NEL Organizer', username: 'nel_organizer_' + suffix })
+    .returning();
+  const [curator] = await db
+    .insert(socialMediaAccountProfiles)
+    .values({ accountId: 'acc-nel-cur-' + suffix, platform: 'instagram', displayName: 'NEL Curator', username: 'nel_curator_' + suffix, accountType: 'CURATOR_GUIDE', accountTypeStatus: 'CONFIRMED' })
     .returning();
   const postIds: string[] = [];
   const eventIds: string[] = [];
@@ -35,16 +47,17 @@ test('notifications owed after an ingestion write (Story 11.33)', async (t) => {
     }
     await db.delete(postAccountAssociations).where(inArray(postAccountAssociations.postId, postIds));
     await db.delete(posts).where(inArray(posts.id, postIds));
-    await db.delete(socialMediaAccountProfiles).where(eq(socialMediaAccountProfiles.id, account.id));
+    await db.delete(socialMediaAccountProfiles).where(inArray(socialMediaAccountProfiles.id, [account.id, curator.id]));
   });
 
-  async function makePost(tag: string) {
+  type Account = typeof account;
+  async function makePost(tag: string, owner: Account = account) {
     const [post] = await db
       .insert(posts)
-      .values({ accountId: account.id, platform: 'instagram', postUrl: `https://instagram.example/p/nel-${tag}-${suffix}`, publishedAt: new Date('2093-01-01T00:00:00Z') })
+      .values({ accountId: owner.id, platform: 'instagram', postUrl: `https://instagram.example/p/nel-${tag}-${suffix}`, publishedAt: new Date('2093-01-01T00:00:00Z') })
       .returning();
     postIds.push(post.id);
-    await db.insert(postAccountAssociations).values({ postId: post.id, accountId: account.id, role: 'PUBLISHER' });
+    await db.insert(postAccountAssociations).values({ postId: post.id, accountId: owner.id, role: 'PUBLISHER' });
     return post;
   }
   const message = (postId: string): ExtractedEventMessage =>
@@ -52,9 +65,9 @@ test('notifications owed after an ingestion write (Story 11.33)', async (t) => {
   const month = (): ScheduleInsertValues => ({ isMainSchedule: true, eventStartDate: '2093-05-01', eventEndDate: '2093-05-31', datePrecision: 'month' });
   const day = (date = '2093-05-20'): ScheduleInsertValues => ({ isMainSchedule: false, eventStartDate: date });
 
-  async function insertNew(tag: string, name: string, scheduleValues: ScheduleInsertValues[], isStub = false) {
-    const post = await makePost(tag);
-    const event = { eventName: name, location: 'Test City', hasPrivateContact: false, postId: post.id, sourceSocialMediaAccountId: account.id, types: [], categories: [] } as unknown as EventInsertValues;
+  async function insertNew(tag: string, name: string, scheduleValues: ScheduleInsertValues[], isStub = false, owner: Account = account) {
+    const post = await makePost(tag, owner);
+    const event = { eventName: name, location: 'Test City', hasPrivateContact: false, postId: post.id, sourceSocialMediaAccountId: owner.id, types: [], categories: [] } as unknown as EventInsertValues;
     const evaluation: IngestionMatchEvaluation = { event, scheduleValues, isStub, match: null };
     const written = await db.transaction((tx) => writeIngestionDecision(tx, message(post.id), 0, evaluation));
     assert.ok(written.event);
@@ -109,5 +122,26 @@ test('notifications owed after an ingestion write (Story 11.33)', async (t) => {
     const { written } = await insertNew('e', `Nel Old ${suffix}`, [day('2093-07-10')]);
     const later = await enrich('e2', written.event!.id, [day('2093-07-10')]);
     assert.strictEqual(later.shouldNotify, false);
+  });
+
+  await t.test('an old organizer event with no schedule row at all is not a month teaser: its first dated post does not notify (no prior month row)', async () => {
+    const { written } = await insertNew('f', `Nel Empty ${suffix}`, []);
+    const later = await enrich('f2', written.event!.id, [day('2093-08-10')]);
+    assert.strictEqual(later.shouldNotify, false, 'it gained a displayed day row, but it never held a month row');
+  });
+
+  await t.test('the organizer-authored trigger on the enrich path: a curator event that an organizer post takes over notifies once; a stub or an event with notified_at set does not', async () => {
+    const fromCurator = async (tag: string) => insertNew(tag, `Nel Curated ${tag} ${suffix}`, [day('2093-09-10')], false, curator);
+    const control = await fromCurator('g');
+    const promoted = await enrich('g2', control.written.event!.id, [day('2093-09-10')]);
+    assert.strictEqual(promoted.shouldNotify, true, 'positive control: the primary flipped to an organizer-authored post');
+
+    const notified = await fromCurator('h');
+    await db.update(events).set({ notifiedAt: new Date('2093-05-02T00:00:00Z') }).where(eq(events.id, notified.written.event!.id));
+    assert.strictEqual((await enrich('h2', notified.written.event!.id, [day('2093-09-10')])).shouldNotify, false, 'notified_at is set');
+
+    const stub = await fromCurator('i');
+    await db.update(events).set({ detailLevel: 'stub' }).where(eq(events.id, stub.written.event!.id));
+    assert.strictEqual((await enrich('i2', stub.written.event!.id, [day('2093-09-10')])).shouldNotify, false, 'a stub is never announced');
   });
 });

@@ -115,6 +115,36 @@ test('month-only schedules: calendar refusals and the correction path (Story 11.
     assert.strictEqual(fresh.datePrecision, 'day');
   });
 
+  await t.test('submitCorrection that leaves both dates as stored (a title and location edit) keeps a month row `month`; a changed end date makes it `day`', async () => {
+    const { eventId, rows } = await seed([{ start: '2093-05-01', end: '2093-05-31', precision: 'month' }]);
+    const mutation = `mutation($eventId: ID!, $proposedData: ProposedEventCorrectionInput!) { submitCorrection(eventId: $eventId, proposedData: $proposedData, source: manual) { id status validationErrors { field message } } }`;
+    const proposed = (schedule: Record<string, unknown>) => ({
+      eventName: 'Date precision correction 3',
+      types: ['FESTIVAL'],
+      categories: ['MUSIC'],
+      location: 'Test City',
+      schedules: [{ id: rows[0].id, isMainSchedule: true, ...schedule }],
+    });
+    const titleOnly = await run(mutation, {
+      eventId,
+      proposedData: proposed({ eventStartDate: '2093-05-01', eventEndDate: '2093-05-31', title: 'New title', location: 'New venue, Test City' }),
+    });
+    assert.ok(!titleOnly.errors, JSON.stringify(titleOnly.errors));
+    assert.strictEqual(titleOnly.data.submitCorrection.status, 'applied', JSON.stringify(titleOnly.data.submitCorrection.validationErrors));
+    const [kept] = await db.select().from(schedules).where(eq(schedules.id, rows[0].id));
+    assert.strictEqual(kept.datePrecision, 'month', 'the form sent the dates back unchanged');
+    assert.strictEqual(kept.title, 'New title', 'the other fields were still written');
+
+    const endChanged = await run(mutation, {
+      eventId,
+      proposedData: proposed({ eventStartDate: '2093-05-01', eventEndDate: '2093-05-20' }),
+    });
+    assert.ok(!endChanged.errors, JSON.stringify(endChanged.errors));
+    assert.strictEqual(endChanged.data.submitCorrection.status, 'applied', JSON.stringify(endChanged.data.submitCorrection.validationErrors));
+    const [changed] = await db.select().from(schedules).where(eq(schedules.id, rows[0].id));
+    assert.strictEqual(changed.datePrecision, 'day', 'a typed end date states a day');
+  });
+
   await t.test('submitCorrection adds a new row as day', async () => {
     const { eventId } = await seed([{ start: '2093-05-01', end: '2093-05-31', precision: 'month' }]);
     const result = await run(

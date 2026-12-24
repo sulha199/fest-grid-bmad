@@ -230,7 +230,8 @@ async function resolveOrganizerHandleAccountId(tx: DbExecutor, organizerHandle: 
  * `events.links` is read raw here, and the column is written JSON-stringified through drizzle/postgres.js, so it is usually a jsonb
  * *string* holding the array -- unwrap it with `#>> '{}'` before `jsonb_path_query` (lax mode: tolerates a non-array).
  */
-function buildDateAndLinkAdmission(newEvent: EventInsertValues, newSchedules: ScheduleInsertValues[], windowDays: number): SQL | undefined {
+/** Exported for its own SQL test (Story 11.33 review): the precision leg is otherwise hidden behind the domain scorer, which also rejects a mixed pair. */
+export function buildDateAndLinkAdmission(newEvent: EventInsertValues, newSchedules: ScheduleInsertValues[], windowDays: number): SQL | undefined {
   const usableNewDates = newSchedules.map((s) => s.eventStartDate).filter((d): d is string => Boolean(d));
   // Story 11.33 (dedup safety rule): the +/-window legs pair a new row only with candidate rows of the same precision (absent means `day`),
   // so a month placeholder is never admitted by, nor admits, a day row on the 1st. The shared-link leg below is unchanged.

@@ -148,6 +148,8 @@ function flaggedOrNoFlaggedRowSql(eventId: unknown) {
  */
 async function notifyWinnerAfterMerge(winnerEventId: string): Promise<void> {
   try {
+    // `gainedFirstDisplayedDayRow: true` is a fact, not a default: the one caller runs this only when `mergeEvents` reported that the winner
+    // was month-only before the merge and has a displayed day row after it (`gainedFirstDayRowFromMonth`).
     if (!(await isNotificationOwedAfterWrite(db, winnerEventId, { becameOrganizerAuthored: false, gainedFirstDisplayedDayRow: true }))) return;
     const [winner] = await db
       .select({ id: events.id, slug: events.slug, name: events.eventName, description: events.description, accountId: posts.accountId })
@@ -1823,9 +1825,6 @@ export const resolvers: Resolvers = {
             performers: childrensDataMatch ? null : (s.performers || null),
             location: s.location || null,
             ticketPrice: s.ticketPrice || null,
-            // Story 11.33 (AC 11): a user who types a date states a day, so a corrected `month` row becomes a `day` row (a new row would
-            // get the same from the column default).
-            datePrecision: DATE_PRECISIONS[0],
             updatedAt: new Date(),
           };
 
@@ -1833,6 +1832,10 @@ export const resolvers: Resolvers = {
             await tx.update(schedules)
               .set({
                 ...fields,
+                // Story 11.33 (AC 11, review round): a user who TYPES a date states a day, so the precision becomes `day` only when the
+                // start or the end date differs from the stored row. A title or location edit of a `month` row (the form sends back its
+                // first and last day) leaves it `month`. A new row gets `day` from the column default.
+                datePrecision: sql`CASE WHEN ${schedules.eventStartDate} IS DISTINCT FROM ${fields.eventStartDate}::date OR ${schedules.eventEndDate} IS DISTINCT FROM ${fields.eventEndDate}::date THEN ${DATE_PRECISIONS[0]} ELSE ${schedules.datePrecision} END`,
                 // Same rule as the event-level keywords above: cleared when this schedule's location text changes.
                 locationKeywords: sql`CASE WHEN lower(btrim(${schedules.location})) IS DISTINCT FROM lower(btrim(${s.location || null})) THEN NULL ELSE ${schedules.locationKeywords} END`,
               })

@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { createSchema, createYoga } from 'graphql-yoga';
-import { eq, inArray, like } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { resolvers } from './resolvers.js';
 import { db } from '../db/client.js';
 import { events, schedules, users, userSettings } from '@festgrid/database';
@@ -15,7 +15,7 @@ import { refreshEventDerivedFields } from '../lib/events/refresh-event-derived-f
 /**
  * Story 11.33 (AC 4, 5, 10), real Postgres through `Query.events` and the Yoga harness. A month-only event ("May 2093", stored as 05-01 to
  * 05-31, precision `month`) is kept out of the day windows and kept in the open-ended and whole-month ones. `context.now` pins the instant
- * (NODE_ENV=test). Everything is made up and lives in 2093 under a prefix (swept first, deleted at the end: the row-count ratchet).
+ * (NODE_ENV=test). Everything is made up and lives in 2093; the test deletes only the rows it created (the row-count ratchet).
  */
 const schemaDir = path.resolve(process.cwd(), 'src/schema');
 const typeDefs = fs
@@ -72,7 +72,6 @@ async function listed(ids: string[], variables: Record<string, unknown> = {}): P
 const overlapsOn = (from: string, to: string | null = from) => ({ query: { field: 'scheduleDateRange', operator: 'overlaps', value: { from, to } } });
 
 test('Query.events keeps a month-only date out of day windows (Story 11.33)', async (t) => {
-  await db.delete(events).where(like(events.eventName, `${PREFIX}%`));
   const userId = crypto.randomUUID();
   t.after(async () => {
     mockUser = null;
@@ -119,12 +118,19 @@ test('Query.events keeps a month-only date out of day windows (Story 11.33)', as
 
   await t.test('the AI filter path reaches the same predicate (expression with a day window excludes it, a whole-month window includes it)', async () => {
     mockNow = new Date('2093-05-12T12:00:00.000Z');
-    const node = (from: string, to: string) => ({ field: 'dateRange', value: { anchor: 'TODAY', offsetAmount: 0, offsetUnit: 'DAY', spanAmount: 1, spanUnit: 'DAY' }, op: null, children: null, child: null, _from: from, _to: to });
-    void node;
     const day = await listed(ids, { expression: { field: 'dateRange', value: { anchor: 'TODAY', offsetAmount: 0, offsetUnit: 'DAY' } } });
+    assert.ok(day.includes(dayToday), 'positive control: the TODAY expression lists the day event of today, so the exclusion below is not vacuous');
     assert.ok(!day.includes(month));
     const wholeMonth = await listed(ids, { expression: { field: 'dateRange', value: { anchor: 'THIS_MONTH', offsetAmount: 0, offsetUnit: 'DAY' } } });
     assert.ok(wholeMonth.includes(month));
+  });
+
+  await t.test('the server-side `filter.dateRange` path (not the page-style `query`) lists the whole-month event for THIS_MONTH and not for TODAY', async () => {
+    mockNow = new Date('2093-05-12T12:00:00.000Z');
+    const thisMonth = await listed(ids, { filter: { dateRange: { anchor: 'THIS_MONTH', offsetAmount: 0, offsetUnit: 'DAY' } } });
+    assert.ok(thisMonth.includes(dayLate) && thisMonth.includes(month), 'THIS_MONTH lists the May day events and the May month event');
+    const today = await listed(ids, { filter: { dateRange: { anchor: 'TODAY', offsetAmount: 0, offsetUnit: 'DAY' } } });
+    assert.deepStrictEqual(today, [dayToday], 'TODAY lists only the day event of today');
   });
 
   await t.test('hide-past: excluded after the month\'s last day, included on it; hidePastEventsAfterDays extends it', async () => {
@@ -139,6 +145,27 @@ test('Query.events keeps a month-only date out of day windows (Story 11.33)', as
     assert.ok((await listed(ids)).includes(month), 'two days of grace after the last day');
     mockNow = new Date('2093-06-03T12:00:00.000Z');
     assert.ok(!(await listed(ids)).includes(month), 'ids');
+    mockUser = null;
+  });
+
+  await t.test('hide-past on (a signed-in user, 2 days of grace) on 05-12: THIS_MONTH and a custom range that contain the month still list it, a window that misses the 1st does not', async () => {
+    // The cutoff-lifted lower bound is 05-10 here, after the month's first day: the containment must read the requested `from`.
+    mockUser = { userId, role: 'user' };
+    mockNow = new Date('2093-05-12T12:00:00.000Z');
+    const thisMonth = buildEventsQueryCondition({ filter: { dateRange: { anchor: 'THIS_MONTH', offsetAmount: 0, offsetUnit: 'DAY' } }, currentDate: mockNow });
+    assert.ok((await listed(ids, { query: thisMonth })).includes(month), 'THIS_MONTH (page-style query)');
+    assert.ok((await listed(ids, { filter: { dateRange: { anchor: 'THIS_MONTH', offsetAmount: 0, offsetUnit: 'DAY' } } })).includes(month), 'THIS_MONTH (server-side filter)');
+    assert.ok((await listed(ids, overlapsOn('2093-05-01', '2093-05-31'))).includes(month), 'custom range 05-01 to 05-31');
+    assert.ok((await listed(ids, overlapsOn('2093-04-20', '2093-06-10'))).includes(month), 'custom range wider than the month');
+    assert.ok(!(await listed(ids, overlapsOn('2093-05-02', '2093-05-31'))).includes(month), 'a window that misses the 1st still does not contain the month');
+    assert.ok(!(await listed(ids, overlapsOn('2093-05-10', '2093-05-19'))).includes(month), 'a 10-day window never lists it');
+    // The server's own windows never carry `pastCutoff` together with a `to` (only the default-visibility condition has it, with `to: null`),
+    // but `query` is client-supplied and a well-formed `pastCutoff` is honoured: this is the shape that reaches the lifted bound.
+    const withCutoff = (from: string, to: string) => ({
+      query: { field: 'scheduleDateRange', operator: 'overlaps', value: { from, to, pastCutoff: { instant: mockNow.toISOString(), hidePastEventsAfterDays: 2 } } },
+    });
+    assert.ok((await listed(ids, withCutoff('2093-05-01', '2093-05-31'))).includes(month), 'a whole-month window that carries a pastCutoff (lifted bound 05-10)');
+    assert.ok(!(await listed(ids, withCutoff('2093-05-02', '2093-05-31'))).includes(month), 'and a window that misses the 1st still excludes it');
     mockUser = null;
   });
 
