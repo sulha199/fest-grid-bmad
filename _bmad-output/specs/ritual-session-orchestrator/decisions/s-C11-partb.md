@@ -72,3 +72,15 @@ Slice C11 (`epic-11-12-execution-slices.md`), branch `claude/s-C11-partb-preview
 - Question: the pipeline stopped after dev with one new backend test failure, the Story 11.33 month-write ratchet. It matched `datePrecision: 'month'` in a header comment of the new `packages/domain/src/events/month-date-label.ts`; nothing writes the value. How to go on?
 - Answer: "Ubah komentar, lanjut": reword only that comment (the ratchet test is not touched), commit, resume the pipeline.
 - Request: askuser-root-partb-ratchet-comment
+
+### Relayed answer 2026-12-24 (owner): part B review, parity ledger and narrow-card width
+
+- Question: AC B5 asks for grid-card parity-ledger entries and a width check of the longest ID card line ('Pengumuman Mei 2027 · tgl menyusul', in a truncate span). Neither was built because no browser ran. Build now, follow-up, or accept?
+- Answer: "Kerjakan sekarang" (the child's option "Build them in this round"). Add the parity manifest entry and the narrow-card width check in this round; Chromium and Playwright are pre-installed in this container. The story stays `review` until they are green, then `done` as answered at the gate.
+- Request: 2f267555-1893-42c2-9510-dddfd586277e#1
+
+### Relayed answer 2026-12-24 (owner): part B review, the two places a month row still reads as a day
+
+- Question: (a) the event action panel/bar (`getEventActionTimeState`) reads a month row as a day range, so a month-only event reads LIVE from the 1st; (b) `EventCardCompact` (related events) prints the 1st of the month as a date box. Fix in 11.33 or defer to 11.34?
+- Answer: "Perbaiki sekarang" (the child's option "Fix both in 11.33 now"). A month row never reads live in the action panel/bar, and the compact card shows the month, not a day; with tests. This ADDS scope to part B (owner's decision); `epics.md` holds it as a part B criterion.
+- Request: 2f267555-1893-42c2-9510-dddfd586277e#2
