@@ -18,6 +18,10 @@
  * "near-misses" (same name and date, deliberately not merged). `--exclude` then takes an EVENT id.
  * It also covers the 11 "Yonex French Open 2026" events, which have no suggestion row to drain.
  *
+ * `--core-name-shadow --evaluate-only` (Story 11.30): the read-only evaluation of the core-name dedup clue. It re-scores the active pairs of existing events
+ * with the clue ON and prints counts by `coreGate` and by tier change plus the lifted pairs by event id only. SELECT only; it refuses a role that cannot bypass
+ * row level security; `--moderator-id` is not needed. No session runs it against production.
+ *
  * `--evaluate-only`: does not merge at all, so it needs only SELECT (the read-only prod role works).
  * `--apply`: commits every qualifying merge in one transaction (all or none), minus any
  * `--exclude`d suggestion. Spot-check the dry-run output before using it.
@@ -37,31 +41,47 @@ export interface DrainArgs {
   apply: boolean;
   /** Run the stub-repeat scan instead of draining pending suggestions. */
   scanStubs: boolean;
+  /** Story 11.30: evaluate the core-name clue (read only; needs `--evaluate-only`, no moderator id). */
+  coreNameShadow: boolean;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const USAGE = 'Usage: --moderator-id <uuid> [--scan-stubs] [--exclude <suggestion uuid, or event uuid with --scan-stubs> ...] [--evaluate-only | --apply]';
+const USAGE =
+  'Usage: --moderator-id <uuid> [--scan-stubs] [--exclude <suggestion uuid, or event uuid with --scan-stubs> ...] [--evaluate-only | --apply]  |  --core-name-shadow --evaluate-only';
 
 export function parseArgs(argv: string[]): DrainArgs {
   const excludeSuggestionIds: string[] = [];
   let moderatorId: string | undefined;
+  let sawModeratorId = false;
   let evaluateOnly = false;
   let apply = false;
   let scanStubs = false;
+  let coreNameShadow = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--apply') apply = true;
     else if (arg === '--evaluate-only') evaluateOnly = true;
     else if (arg === '--scan-stubs') scanStubs = true;
-    else if (arg === '--moderator-id') moderatorId = argv[++i];
+    else if (arg === '--core-name-shadow') coreNameShadow = true;
+    else if (arg === '--moderator-id') {
+      sawModeratorId = true;
+      moderatorId = argv[++i];
+    }
     else if (arg === '--exclude') excludeSuggestionIds.push(argv[++i]);
     else throw new Error(`Unknown argument: ${arg}`);
+  }
+  if (coreNameShadow) {
+    if (!evaluateOnly) throw new Error('--core-name-shadow is read only and needs --evaluate-only.');
+    if (apply || scanStubs || excludeSuggestionIds.length > 0 || sawModeratorId) {
+      throw new Error('--core-name-shadow cannot be combined with --apply, --scan-stubs, --exclude or --moderator-id.');
+    }
+    return { moderatorId: '', excludeSuggestionIds, evaluateOnly, apply, scanStubs, coreNameShadow };
   }
   if (!moderatorId) throw new Error(USAGE);
   if (!UUID.test(moderatorId)) throw new Error('--moderator-id must be a users.id uuid.');
   if (excludeSuggestionIds.some((id) => !id || !UUID.test(id))) throw new Error('--exclude must be a uuid.');
   if (apply && evaluateOnly) throw new Error('--apply and --evaluate-only cannot be combined.');
-  return { moderatorId, excludeSuggestionIds, evaluateOnly, apply, scanStubs };
+  return { moderatorId, excludeSuggestionIds, evaluateOnly, apply, scanStubs, coreNameShadow };
 }
 
 export function formatReport(report: DrainReport, args: DrainArgs): string[] {
@@ -115,6 +135,17 @@ export function formatScanReport(report: StubScanReport, args: DrainArgs): strin
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
+  if (args.coreNameShadow) {
+    // Read only by construction: a REPEATABLE READ, READ ONLY transaction; the role is checked first so an empty result is never mistaken for a clean one.
+    const { assertRoleBypassesRls, runInReadOnlyTransaction } = await import('./lib/events/dedup-review-export.js');
+    const { evaluateCoreNameShadow, formatCoreNameShadowReport } = await import('./lib/events/core-name-shadow-evaluation.js');
+    const report = await runInReadOnlyTransaction(db, async (tx) => {
+      await assertRoleBypassesRls(tx);
+      return evaluateCoreNameShadow(tx);
+    });
+    for (const line of formatCoreNameShadowReport(report)) console.log(line);
+    return;
+  }
   if (args.scanStubs) {
     const scanResult: { report?: StubScanReport } = {};
     try {

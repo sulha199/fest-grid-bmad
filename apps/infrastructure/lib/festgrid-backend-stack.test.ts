@@ -1059,6 +1059,38 @@ test('FestgridBackendStack: TIER_MERGE_ENABLED is on the AI-processor Lambda onl
   }
 });
 
+// Story 11.30 (AD-30 Rule 7, planned rule B): the core-name dedup clue is shadow-only until the owner sets the repository variable
+// DEDUP_CORE_NAME_CLUE to "true" and redeploys. Every Lambda whose code runs the matcher carries it: the Ingestor (ingestion), the
+// AI-processor (the re-extract preview) and the API (the re-extract Apply); no other Lambda does.
+test('FestgridBackendStack: DEDUP_CORE_NAME_CLUE is on the Ingestor, AI-processor and API Lambdas only, default "false"', () => {
+  const original = process.env.DEDUP_CORE_NAME_CLUE;
+  const check = (stackId: string, expected: string) => {
+    const template = Template.fromStack(new FestgridBackendStack(new cdk.App(), stackId, { stageName: 'dev' }));
+    const carrying = Object.entries(template.findResources('AWS::Lambda::Function')).filter(
+      ([, resource]) => 'DEDUP_CORE_NAME_CLUE' in ((resource.Properties as { Environment?: { Variables?: Record<string, unknown> } }).Environment?.Variables ?? {}),
+    );
+    assert.strictEqual(carrying.length, 3, 'exactly three Lambdas read the switch');
+    for (const prefix of ['IngestorLambda', 'AIProcessorLambda', 'ApiLambda']) {
+      assert.ok(carrying.some(([id]) => id.startsWith(prefix)), `${prefix} carries the switch`);
+    }
+    for (const [, resource] of carrying) {
+      const vars = (resource.Properties as { Environment: { Variables: Record<string, unknown> } }).Environment.Variables;
+      assert.strictEqual(vars.DEDUP_CORE_NAME_CLUE, expected);
+    }
+  };
+  try {
+    delete process.env.DEDUP_CORE_NAME_CLUE;
+    check('TestStackCoreClueDefault', 'false');
+    process.env.DEDUP_CORE_NAME_CLUE = '';
+    check('TestStackCoreClueEmpty', 'false');
+    process.env.DEDUP_CORE_NAME_CLUE = 'true';
+    check('TestStackCoreClueOn', 'true');
+  } finally {
+    if (original === undefined) delete process.env.DEDUP_CORE_NAME_CLUE;
+    else process.env.DEDUP_CORE_NAME_CLUE = original;
+  }
+});
+
 // Story 4.2b (AC7): the API Lambda async-invokes the AI Lambda for manual "AI-Assisted
 // Correction" extraction. It needs (a) the AI Lambda's function name in its environment, (b) an
 // IAM grant for lambda:InvokeFunction scoped to that function, and (c) no automatic async retry
