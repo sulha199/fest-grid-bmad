@@ -4228,3 +4228,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:events, pkg:ui],
      note: "Deferred from: code review of story 12-6 Part A (2026-12-24). 6 findings."}
+
+  FIND-261224-sd3:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: latent, effort: s,
+     title: "Story 12.6 Part A slice review leftovers: pointer isolation, browser coverage of closed and popup sheet, unused sheet props, test noise",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events, pkg:ui],
+     note: "Deferred from: slice review of C6, story 12-6 Part A (2026-12-24), section 'Deferred from: slice review of C6, story 12-6 Part A (2026-12-24)'. 7 findings."}

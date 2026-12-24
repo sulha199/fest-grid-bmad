@@ -1329,3 +1329,13 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `EventDetailWrapper.tsx:931`: the window status is `UNKNOWN` until timezone and `nowMs` settle, and a vendor-audience event can show every row closed (the web cannot read `registrationAudience`).
 - Parity entries use missing-element canary selectors (`[data-no-status-on-the-bar]`, `[data-from-price]`) and inconsistent `secondary` anchors; revisit in Part B.
 - `packages/ui/package.json` export `./features/events/RegistrationSheet` exists for the visual-audit harness only.
+
+## Deferred from: slice review of C6, story 12-6 Part A (2026-12-24)
+
+- `packages/ui/src/core/responsive-sheet.tsx:49-54`: the overlay stops touch events only; mouse or pen pointermove and pointerup still bubble through the React tree to the wrapper (AC 3 names pointer and touch). Deliberate trade-off so an overlay click closes the sheet; no test pins it.
+- `apps/web/e2e/registration-sheet-mock.ts` and `responsive-popups.spec.ts:247-257`: no closed-event case (the dimmed row and "Open link anyway" are never axe-checked in a browser), no source post (the low-confidence post link is never painted), and the sheet inside the popup is not measured at 320 x 568. CI is the proof (owner rule); the browser suites have not run on the final code after the review patches.
+- `packages/ui/src/core/responsive-sheet.tsx` (`headerTone` card branch, `subtitle`): props no Part A caller uses (Part C and Part B scaffolding); only the library test covers them.
+- `apps/web/src/features/events/EventDetailWrapper.tsx:690-698`: the focus-return fallback adds `tabindex=-1` and a blur listener to the h1; if `focus()` is refused the attribute stays.
+- `apps/web/src/features/events/EventDetailWrapper.test.tsx`: the whole file is re-indented into a `describe` (about 2,600 lines of diff), which hides the real changes from review; avoid wrapping existing tests in a new block.
+- `apps/web/src/features/events/registration-primary.test.ts:48-60`: destructured names `[a, b]` are the reverse of the order asserted.
+- `registration-window-state.ts`: one ended registration row plus one not yet started gives UNKNOWN (no chip, no hint); a registration row with no start date counts as qualifying.
