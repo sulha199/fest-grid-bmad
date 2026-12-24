@@ -132,6 +132,28 @@ The following table summarizes the classification used in our application archit
 | `OPS_ALERT_EMAIL` | CDK deploy variable only (GitHub repository variable) | Optional. Subscribes this address to the prod SNS ops-alerts topic (provider degraded or recovered, no new posts in 24 h). Needs no SES: AWS e-mails a confirmation link that must be clicked once. Not read by any Lambda. |
 | `BYOK_KMS_KEY_ID` | Plain Environment Property | Handled via direct KMS Key construct attribute reference (`kmsKey.keyId`). |
 
+#### Feature switches and tunables (GitHub repository variables, not secrets)
+
+Feature switches and tuning numbers are not credentials, so they are **not** in AWS Secrets Manager. The path is the same for all of them:
+
+1. Set a **GitHub repository variable** (Settings -> Secrets and variables -> Actions -> Variables, or `gh variable set NAME --body value`).
+2. The `Deploy CDK Stack (Prod)` step of the `deploy-infrastructure` job in `.github/workflows/ci.yml` reads it as `${{ vars.NAME }}` and hands it to `cdk deploy`.
+3. `apps/infrastructure/lib/festgrid-backend-stack.ts` writes it into the environment of each Lambda that needs it, as `process.env.NAME || '<default>'`.
+4. The code reads it in one place (for the switches below, `apps/backend/src/env.ts`, with `=== 'true'`).
+
+**A variable takes effect only at the next deploy of `master`** (every push to `master` runs the deploy job). Changing the value in the Lambda console works until that next deploy, which writes the repository variable (or the default when it is unset) back. To turn a switch off: set the variable to `false` (or delete it, for a switch whose default is `false`) and deploy.
+
+| Variable | Default when unset | Meaning (story, where it is documented) |
+|---|---|---|
+| `CURSOR_EXTRACTION_ENABLED` | `'true'` (on) | Kill switch for the stepped (cursor) extraction path; `false` turns it off. AD-51 Rule 2; `docs/infrastructure/2-backend.md`. |
+| `STAGE_WRITES_ENABLED` | `'false'` | `true` lets the extraction write the stage of a schedule row. Story 11.4. |
+| `TIER_MERGE_ENABLED` | `'false'` | `false` = shadow (the tier merge is only logged); `true` lets it change events. Story 11.23, AD-62. |
+| `DEDUP_CORE_NAME_CLUE` | `'false'` | `false` = shadow (the core-name clue is computed and logged, today's decision is used); `true` makes the clue the decision, capped at the `mid` tier. Story 11.30, AD-30 Rule 7; `docs/infrastructure/7-event-dedup.md`. |
+| `API_KEY_USAGE_CYCLE_DAYS`, `SCRAPER_USAGE_CYCLE_DAYS`, `GEMINI_POSTS_PER_KEY_PER_CYCLE` | the code's own default | Usage-cycle and quota tuning numbers. |
+| `WEB_APP_BASE_URL` | `http://localhost:3000` | Base URL used in links the backend builds (email, notifications). |
+
+Only the exact string `true` switches a boolean on. A new switch is added in all three places (`ci.yml`, the stack with its default, `env.ts`) and to this table in the same change.
+
 > **Note:** `L_Notifier` (the daily quota-exhaustion warning Lambda) reuses the exact same `dbUrlSecret` and `emailIdentity` constructs listed above — it introduces no new Secrets Manager entry and no new SES identity.
 
 > **Note (Story 0.33 — post media hosting, Architecture Spine AD-12):** `PostMediaBucket`/`PostMediaDistribution` (a private S3 bucket + Origin Access Control-fronted CloudFront distribution for durably re-hosted post images/video, first S3/CDN resource in the project) are fully CDK-managed — no manual AWS console setup is required, and no new Secrets Manager entry is introduced. Their generated values are wired into `L_AI` (`aiProcessorLambda`) as plain (non-secret) environment variables: `POST_MEDIA_BUCKET_NAME` and `POST_MEDIA_CDN_DOMAIN`.
