@@ -1328,3 +1328,7 @@ Not implemented here per this investigation's explicit scope (investigation only
 - A negated date filter includes month rows (the exclusion is inside the positive `overlaps` only): Story 11.34, owner decides.
 - Paths that give a month-only organizer event its first day row but never notify (`submitCorrection`, moderator date edit, re-extract apply): accepted gap.
 - The month-write ratchet is a regex scan with known blind spots; the extraction story owns the one allowed writer.
+
+## Deferred from: code review of story-11.33, round 2 (2026-12-24)
+
+- Latent edge cases for Story 11.34 (no `month` row exists until it writes one): `normalizeMonthSchedule` / `isWholeMonthRange` accept malformed dates; `compareRows` ranks a month row by its first day (can become the main row over a precise day row); a blocked vendor-registration day row supersedes a public month row in rule 0; `readIsMonthOnly` blocks a new event with a month row and an undisplayed day row that notified before; `compose-highlight.ts` programme places a titled month row at the 1st; the calendar toggle also refuses removing an existing addition of a month row; the drain, the stub scan and `merge-events-by-slug` never notify an organizer teaser that gains its first day row; a merge undone after a notification keeps the copied month row (undo clause is Story 11.35).

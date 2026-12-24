@@ -76,3 +76,9 @@ Part B (web) is its own batch and pull request, started only after part A is mer
 - Question: merging `master` into the batch branch conflicts on the story file of 11.33 (added on both sides; `master` holds the copy of pull request 419, byte-identical to an earlier commit of this branch). May the branch version be kept?
 - Answer: "Pakai versi branch". Keep the branch version of the story file; `sprint-status.yaml` is resolved by the usual rule (later `last_updated`, higher status per row). This covers this conflict only.
 - Request: askuser-root-story-file-conflict
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: the second review of Story 11.33 found 5 new patch items (a `month` row can keep a time after a correction; the weekly calendar fetch can return a `month` row beside a day row; the `'month'` write ratchet can pass without scanning; some AC 4 exclusion tests have no positive control; the documents say more than the code, above all the dedup identity ratchet freezes only the date distance function). One more fix round needs the owner's word. What happens?
+- Answer: "Perbaiki semua 5" (fix all five). One extra follow-up round (`--extra-followup 11.33`), the dedup ratchet strengthened so that it pins the tier and the stub-repeat decisions as the owner asked, then a third review. After that the pull request is opened.
+- Request: askuser-root-extra-followup
