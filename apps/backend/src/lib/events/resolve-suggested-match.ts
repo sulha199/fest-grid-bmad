@@ -1,6 +1,6 @@
-import { and, eq } from 'drizzle-orm';
-import { eventMatchCandidates } from '@festgrid/database';
-import { parseDedupDecisionClues, parseDedupDecisionNote, type DedupDecisionClue } from '@festgrid/domain/events';
+import { and, eq, inArray } from 'drizzle-orm';
+import { eventMatchCandidates, schedules } from '@festgrid/database';
+import { isMonthOnlySchedules, parseDedupDecisionClues, parseDedupDecisionNote, type DedupDecisionClue } from '@festgrid/domain/events';
 import { assertResolutionSource, mergeEvents, type ResolutionSource } from './merge-events.js';
 import type { DbExecutor } from './set-event-primary-post.js';
 
@@ -11,7 +11,10 @@ import type { DbExecutor } from './set-event-primary-post.js';
  *
  * ACCEPT merges the suggestion's `eventId` (the newly ingested event, the loser) into its
  * `candidateEventId` (the existing event, the winner) through `mergeEvents()`, which also flips the
- * suggestion to `accepted` and journals the merge. REJECT records a dismissal and nothing else.
+ * suggestion to `accepted` and journals the merge. **Winner rule (Story 11.35, no switch):** when exactly one side of the pair is a
+ * month-only event (every schedule row `month`), the other side wins, so a dated event keeps its primary post, slug, `detail_level` and
+ * `notified_at` and absorbs the placeholder (the new event wins an M1 pair); otherwise the candidate wins as before. `winnerEventId` in
+ * the result is the real winner. REJECT records a dismissal and nothing else.
  *
  * The caller owns the transaction (as `drainMatchBacklog` does): this function never opens one, so
  * a caller can roll the whole thing back (a dry run) or wrap several decisions. The suggestion row
@@ -63,6 +66,17 @@ export class SuggestedMatchNotPendingError extends Error {}
 /** The action is neither ACCEPT nor REJECT. Checked after the pending check, as the resolver always did. */
 export class SuggestedMatchInvalidActionError extends Error {}
 
+/** The merge winner of an accepted pair: the side that is not month-only when exactly one side is, else the candidate (today's rule). */
+async function chooseWinnerEventId(tx: DbExecutor, candidateEventId: string, newEventId: string): Promise<string> {
+  const rows = await tx
+    .select({ eventId: schedules.eventId, datePrecision: schedules.datePrecision })
+    .from(schedules)
+    .where(inArray(schedules.eventId, [candidateEventId, newEventId]));
+  const candidateMonthOnly = isMonthOnlySchedules(rows.filter((row) => row.eventId === candidateEventId));
+  const newMonthOnly = isMonthOnlySchedules(rows.filter((row) => row.eventId === newEventId));
+  return candidateMonthOnly && !newMonthOnly ? newEventId : candidateEventId;
+}
+
 export async function resolveSuggestedMatch(tx: DbExecutor, input: ResolveSuggestedMatchInput): Promise<ResolveSuggestedMatchResult> {
   const { id, action, moderatorId, via = 'moderator' } = input;
   assertResolutionSource(via);
@@ -78,11 +92,13 @@ export async function resolveSuggestedMatch(tx: DbExecutor, input: ResolveSugges
   }
 
   if (action === 'ACCEPT') {
-    const { merge, gainedFirstDisplayedDayRow } = await mergeEvents(tx, suggestion.candidateEventId, suggestion.eventId, moderatorId, suggestion.id, via);
+    const winnerEventId = await chooseWinnerEventId(tx, suggestion.candidateEventId, suggestion.eventId);
+    const loserEventId = winnerEventId === suggestion.candidateEventId ? suggestion.eventId : suggestion.candidateEventId;
+    const { merge, gainedFirstDisplayedDayRow } = await mergeEvents(tx, winnerEventId, loserEventId, moderatorId, suggestion.id, via);
     // `mergeEvents` flips the suggestion to accepted; the reason is written right after, in the same transaction.
     // Always written, null included: a row the owner reopened by SQL must not keep a stale reason into its new resolution.
     await tx.update(eventMatchCandidates).set({ resolutionClues: clues, resolutionNote: note }).where(and(eq(eventMatchCandidates.id, id), eq(eventMatchCandidates.status, 'accepted')));
-    return { mergeId: merge.id, winnerEventId: suggestion.candidateEventId, gainedFirstDisplayedDayRow };
+    return { mergeId: merge.id, winnerEventId, gainedFirstDisplayedDayRow };
   }
 
   if (action === 'REJECT') {

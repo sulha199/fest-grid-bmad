@@ -1,4 +1,6 @@
+import type { DatePrecision } from '@festgrid/shared-types';
 import type { MatchTier, PromotionRule } from './match-scoring.js';
+import type { MonthRuleCase } from './month-placeholder-match.js';
 
 /**
  * AI-assisted dedup review, export side (`_bmad-output/specs/ai-dedup-review/DESIGN.md`, Piece B1).
@@ -45,6 +47,8 @@ export function toDedupReviewDayDiff(minDayDiff: number): number | null {
 export interface DedupReviewScheduleEvidence {
   isMain: boolean;
   startDate: string;
+  /** Story 11.35: `day` or `month` (a `month` row stands for the whole month, its `startDate` is only the first day of it). A code, never text. */
+  datePrecision: DatePrecision;
   endDate: string | null;
   startTime: string | null;
   endTime: string | null;
@@ -88,6 +92,10 @@ export interface DedupReviewSignals {
   coreNameSimilarity: number;
   /** Story 11.30: true when the name clue lifts the pair above what today's rules give; a `mid` that is only this is refused by the floor (`core-name-only`) until Story 11.31 lifts it. */
   coreLift: boolean;
+  /** Story 11.35: the rule-M case (`m1`, `m2`, `m3`) when rule M lifted the pair above today's tier, else `null`; a `mid` that only this made is refused by the floor (`month-rule-only`). */
+  monthRule: MonthRuleCase | null;
+  /** Story 11.35: rule M lifted the pair on a strong name alone, with no place anchor on either side. */
+  monthNameOnly: boolean;
 }
 
 /** Everything a reviewer sees about one pending suggestion; the evidence hash is taken over all of it. */

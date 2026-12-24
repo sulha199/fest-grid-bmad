@@ -60,7 +60,7 @@ export async function writeIngestionDecision(
   extractionOrdinal: number,
   evaluation: IngestionMatchEvaluation
 ): Promise<WriteIngestionDecisionResult> {
-  const { event, scheduleValues, isStub, match, coreNameClue } = evaluation;
+  const { event, scheduleValues, isStub, match, coreNameClue, monthRule } = evaluation;
 
   if (match && match.tier === 'high') {
     // Story 3.6v (AC1, AC2, AC4, AC5, AC7) — enrich the matched event in place and promote the
@@ -99,7 +99,7 @@ export async function writeIngestionDecision(
       event: enrichedEvent,
       // Story 11.33 (AD-30 planned amendment 5): two triggers (see `isNotificationOwedAfterWrite`); neither fires for a month-only event.
       shouldNotify: await isNotificationOwedAfterWrite(tx, enrichedEvent.id, { becameOrganizerAuthored, gainedFirstDisplayedDayRow }),
-      dedupDecisionLog: buildDedupDecisionLog(match, null, message.postId, isRacePackEvent(event.activityType), coreNameClue),
+      dedupDecisionLog: buildDedupDecisionLog(match, null, message.postId, isRacePackEvent(event.activityType), coreNameClue, monthRule),
     };
   }
 
@@ -167,6 +167,6 @@ export async function writeIngestionDecision(
     event: insertedRow,
     // Story 11.33: an event that has no `day` row (a month-only teaser) is not announced; it is when a later post gives it one (enrich path).
     shouldNotify: !isStub && !(await readIsMonthOnly(tx, insertedRow.id)),
-    dedupDecisionLog: buildDedupDecisionLog(match, insertedRow.id, message.postId, isRacePackEvent(event.activityType), coreNameClue),
+    dedupDecisionLog: buildDedupDecisionLog(match, insertedRow.id, message.postId, isRacePackEvent(event.activityType), coreNameClue, monthRule),
   };
 }

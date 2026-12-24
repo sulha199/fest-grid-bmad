@@ -612,4 +612,6 @@ jobs:
           TIER_MERGE_ENABLED: ${{ vars.TIER_MERGE_ENABLED }}
           # Story 11.30: unset means off (shadow mode: the core-name clue is computed and logged, today's decision is used); "true" makes the clue the decision used (the stack's default is 'false').
           DEDUP_CORE_NAME_CLUE: ${{ vars.DEDUP_CORE_NAME_CLUE }}
+          # Story 11.35: unset means off (rule M is computed and logged, today's decision is used); "place" lets only pairs with a place anchor act, "all" the name-only branch too (the stack's default is 'off'). Nobody sets it in Story 11.35.
+          DEDUP_MONTH_PLACEHOLDER: ${{ vars.DEDUP_MONTH_PLACEHOLDER }}
         run: pnpm --filter infrastructure exec cdk deploy FestgridBackendStack-prod --require-approval never

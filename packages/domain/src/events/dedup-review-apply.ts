@@ -231,6 +231,7 @@ export type DedupReviewSkipReason =
   | 'already-high'
   | 'low-tier'
   | 'core-name-only'
+  | 'month-rule-only'
   | 'undone-before'
   | 'no-anchor'
   | 'venue-conflict'
@@ -267,7 +268,7 @@ function dayNumber(isoDate: string): number {
  * cannot match) and strict where an injected or mistaken reviewer could do damage. Returns the first
  * failing reason, or null.
  *
- * - tier `mid` only: `high` belongs to the drain, `low` was never queued; and not a `mid` that only the core-name clue made (`coreLift`).
+ * - tier `mid` only: `high` belongs to the drain, `low` was never queued;, not a `mid` that only the core-name clue made (`coreLift`) and not one that only rule M made (`monthRule`).
  * - an anchor a public post cannot fake on its own: the organizer, or a shared link together with a
  *   venue match. `sameAccount` is not used: it ignores the stub and curator discount.
  * - the day gap is 0 (the promotion rule's own limit) unless a link is shared (then up to 90 days),
@@ -281,6 +282,8 @@ export function checkDedupReviewFloor(fresh: DedupReviewFreshPair): DedupReviewS
   if (signals.tier === 'low') return 'low-tier';
   // Story 11.30 (AD-45 Rule 3, planned clause): a `mid` that only the core-name clue made is not enough for the AI reviewer yet (Story 11.31 lifts this).
   if (signals.coreLift) return 'core-name-only';
+  // Story 11.35 (AD-45 Rule 3, planned clause): a `mid` that only rule M (the month-placeholder match) made is refused until the owner has had the clause removed after moderators accepted `MONTH_RULE_FLOOR_MIN_MODERATOR_ACCEPTS` such pairs. No stored marker says a suggestion came from rule M, so code cannot count them and the floor refuses unconditionally.
+  if (signals.monthRule !== null) return 'month-rule-only';
   if (pair.undoneMergeCount > 0) return 'undone-before';
   if (!(signals.organizerMatch || (signals.sharedLink && signals.venueMatch))) return 'no-anchor';
   if (venueConflict) return 'venue-conflict';

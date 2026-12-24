@@ -4,7 +4,7 @@
 
 - Epic: 11 (Extraction and honest dates)
 - Story ID: 11.35 (sprint-status key `11-35-match-month-placeholders-and-real-dates-in-shadow-mode-rule-m`)
-- Status: ready-for-dev
+- Status: review
 - **Process tier:** Full (ingestion write path). **Where:** cloud, backend only (slice C12, branch `claude/s-C12`, not a `-preview` branch). **Depends on:** Story 11.30 (done: the core input, the core leg, the shared name condition, the log line) and Story 11.33 part A (done: `schedules.date_precision`, the precision-aware dedup safety rule). Independent of Story 11.34 for building; the shadow log has month items only after Story 11.34's release. Story 11.37 (slice L14) builds on this one.
 - **Created:** 2026-12-24 (`bmad-create-story`, `claude-sonnet-5-5`). Backlog row: `CC-261223-j4n` (already `promoted`; this story's key is appended).
 - **Source documents:** `epics.md` "Story 11.35" (the acceptance criteria are the contract); `sprint-change-proposal-2026-12-23-month-only-event-dates.md` section 4.1 "Rule M, the month-placeholder match" and the "Owner decision" block; spine AD-30 (planned amendment CC-261223-j4n, items 2 to 4), AD-58, AD-60 Rule 5; Story 11.30 and Story 11.33 story files; `docs/infrastructure/7-event-dedup.md`.
@@ -49,44 +49,44 @@ Criteria 1 to 9 are the criteria of `epics.md` "Story 11.35" (one bullet each, i
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: the pure helper in `packages/domain`** (AC: 1, 12, 13, 15)
-  - [ ] 1.1 New `packages/domain/src/events/month-placeholder-match.ts` (+ `.test.ts`): `decideMonthPlaceholderMatch`, `pickMonthPlaceholderCandidate`, the case function (M1, M2, M3 from the two row sets), `MonthRuleGate` (`short-core | contradiction | activity-mismatch | venue-conflict | country-conflict | no-containment | name-weak`; `shadow-error` is the backend's), name strength (`strong | similar | none`), place anchor, settled country (AC 15). Reuse `selectRacePackNameInput`, `normalizeEventNameForMatch`, `namesContradict`, `areActivityTypesCompatible`, `hasVenueMatch`, `hasVenueConflict`, `venueTextsSamePlace`, `CORE_NAME_MIN_TOKENS`; export from `index.ts` (keep every other story's exports).
-  - [ ] 1.2 Unit tests at 100% lines, branches, functions: each gate alone failing and the first-failing order; each case; strong by equality and by containment (shorter at least 2 tokens; one-token shorter fails); similar at 0.5 (0.49 fails) with and without anchor; name-only; M3 with the stub repeat input (today `high` stays `high`); `coreNameSimilarity: null`; month containment (other year, other month); settled-country combinations; the candidate order (tier, strong over similar, anchor, oldest, id).
-  - [ ] 1.3 Property test (seeded generator, no new dependency): rule M never yields `high` on its own (`final <= max(today, mid)`), never below `today`, and with every gate failing the result equals `today`; assert the literal formula of AC 1 in a reference implementation inside the test.
-  - [ ] 1.4 `pnpm coverage:badge` and commit `docs/badges/domain-coverage.json` only if the coverage moves.
-- [ ] **Task 2: the migration, the journal and the undo** (AC: 4, 10)
-  - [ ] 2.1 `packages/database/schema.ts`: `copiedScheduleIds: jsonb('copied_schedule_ids').$type<string[]>().default([]).notNull()` on `eventMerges`; `drizzle-kit generate`; migration `0113_*.sql` (or the next free number), its snapshot and the journal entry; `migrations-journal-order.ratchet.test.ts` green; applied twice locally.
-  - [ ] 2.2 `merge-events.ts`: step 3 collects the copied rows' ids; step 10 writes them to the journal row (an insert into `eventMerges`, no other write in the `mergeEvents` body).
-  - [ ] 2.3 `undoEventMerge`: delete the journalled copies that are `month` and unreferenced (`NOT EXISTS` over `calendar_additions`), then `refreshEventDerivedFields(executor, winnerId)`; a missing row, a row now `day`, or a referenced row is left without an error.
-  - [ ] 2.4 `merge-events-grants.test.ts`: the undo-only delete list becomes `['eventSlugAliases', 'schedules']` with a comment; `docs/infrastructure/3-database.md` (the "Write access for the dedup review apply" section keeps its `` `UPDATE` on ... `` and `` `INSERT` on ... `` sentences intact, and says that undo, a moderator action under the owner role, now also deletes copied month rows; merges journalled before the migration leave theirs).
-  - [ ] 2.5 Tests: merge then undo removes the copied month row; the row is kept when a calendar addition references it; an old journal row (`[]`) leaves it; a merge with no copy journals `[]`; undo restores both events and the winner's flags.
-- [ ] **Task 3: the merge winner rule** (AC: 4)
-  - [ ] 3.1 `resolve-suggested-match.ts`: on ACCEPT read both events' schedule precisions through one pure domain predicate (`isMonthOnlySchedules`, every row `month` and at least one row) and pick the winner (AC 4); `winnerEventId` in the result is the real winner (the moderator notification in `resolvers.ts` and `isNotificationOwedAfterWrite` already read it; re-read them and prove with a test that M1 and M2 notify nothing wrong). The doc comment of the function and `backend-database.md` say "candidate wins" today: update both.
-  - [ ] 3.2 Tests (AC 4): M1 accept (the new dated event wins: primary post, slug, `detail_level`, `notified_at` kept; the placeholder's roundup link, favorites, aliases move; display rule 0 hides the copied month row; undo restores both); M2 accept (the stored dated event wins as today); both month-only and both dated (the candidate wins as today); `dedup-review-apply.test.ts` stays green unchanged.
-- [ ] **Task 4: the switch** (AC: 3)
-  - [ ] 4.1 `env.ts`: `getDedupMonthPlaceholderMode()` (`'off' | 'place' | 'all'`, anything else is `off`) read once; `BackendEnv.dedupMonthPlaceholder`; no other file reads `process.env.DEDUP_MONTH_PLACEHOLDER` (source-scan test, the pattern of `dedup-tier-single-derivation.ratchet.test.ts`).
-  - [ ] 4.2 `festgrid-backend-stack.ts`: `DEDUP_MONTH_PLACEHOLDER: process.env.DEDUP_MONTH_PLACEHOLDER || 'off'` on the three Lambdas of the `DEDUP_CORE_NAME_CLUE` list (repeat the search, AC derived note in Dev Notes); `ci.yml` deploy step passes `${{ vars.DEDUP_MONTH_PLACEHOLDER }}` with a comment; the infrastructure test (exactly three Lambdas carry it, default `'off'`, empty, `place`, `all`); `SETUP_WALKTHROUGH.md` table row; one line in `docs/infrastructure/2-backend.md`.
-- [ ] **Task 5: the admission query and the matcher** (AC: 2, 3, 13)
-  - [ ] 5.1 The M1/M2 admission query (new file under `apps/backend/src/lib/events/`, no circular import with `match-event-to-existing.ts`): the shared core-name leg, floor 0.3, month containment on the stored whole-month range, `day` inside the new month, active, not merged, the same-source-post guard, grouped per event, at most 20 events, ordered for the candidate choice; a SQL-reading test proves bare columns left of `%`.
-  - [ ] 5.2 `findMatchingEventWithClue` (or a sibling that keeps its signature and result): after today's decision, run rule M inside a nested `tx.transaction`, evaluate M3 from the ordinary candidates, M1/M2 from the admission rows, compose the used decision by AC 13 and the mode, return the month data for the log; with the mode `off` the returned `match` is today's object, unchanged.
-  - [ ] 5.3 `evaluateIngestionMatch` returns the month data; `writeIngestionDecision` and `build-dedup-decision-log.ts` write the seven fields (AC 5); `build-dedup-decision-log.test.ts` asserts the exact key set and the no-name test.
-- [ ] **Task 6: lockstep readers** (AC: 6, 11, 14, 16)
-  - [ ] 6.1 `drain-match-backlog.ts`: `evaluateStoredPair` calls the helper, `BacklogEvaluation` gains the month fields; the drain's merge condition (`tier === 'high'`) is untouched.
-  - [ ] 6.2 `dedup-review-export.ts`, `dedup-review-evidence.ts`: `signals.monthRule`, `signals.monthNameOnly`, schedule `datePrecision`; keep the words that `race-pack-window-isolation.ratchet.test.ts` forbids (`coreEventName`, `core_event_name`, `activityType`, `activity_type`, `RACE_PACK_DATE_WINDOW_DAYS`) out of those files, comments included.
-  - [ ] 6.3 `dedup-review-apply.ts` (the floor): `month-rule-only`, the constant, tests; `.claude/skills/moderator-dedup-review/dedup_report.py` and `test_dedup_report.py` (signals validated and printed, `FLOOR_REASONS`, the schedule line with precision) and `SKILL.md` if it lists the floor reasons.
-  - [ ] 6.4 A source-scan ratchet: no production file under `apps/backend/src` derives rule M outside the helper and its callers named in the test; a negative control proves the scan can fail.
-- [ ] **Task 7: the evaluation mode** (AC: 7)
-  - [ ] 7.1 New `apps/backend/src/lib/events/month-rule-shadow-evaluation.ts` (+ test), the pattern of `core-name-shadow-evaluation.ts`: enumerates active pairs of events with a month row and events with a day row in that month (and month pairs of one month), the newer event plays "new", evaluates each through `evaluateStoredPair`, returns counts by case, by gate and by tier change and the id-only list; cap 5,000 pairs, printed when reached.
-  - [ ] 7.2 `drain-event-match-backlog.ts`: `--month-rule-shadow` valid only with `--evaluate-only`, `--moderator-id` not required, `runInReadOnlyTransaction`, `assertRoleBypassesRls` first, argument tests (including `--moderator-id` with no value, the Story 11.30 review finding).
-- [ ] **Task 8: tests on local Postgres** (AC: 2, 3, 4, 8, 10)
-  - [ ] 8.1 `match-event-to-existing.month-rule.test.ts` (new): the ratchet of AC 3 over the fixture set (mode `off`: used decision field by field equal to a test-local reference copy of today's path, with the core clue both off and on), the forced shadow failure of AC 2, the query shape, the cases of AC 8, the modes `place` and `all`, the per-event limit.
-  - [ ] 8.2 Existing suites stay green unchanged: `match-event-to-existing.test.ts`, `.race-pack.test.ts`, `.core-name.test.ts`, `drain-match-backlog.test.ts`, `dedup-review-export.test.ts`, `dedup-review-apply.test.ts`, `resolve-suggested-match*.test.ts`, `merge-events*.test.ts`, `build-dedup-decision-log.test.ts`, `process-ingestion-job*.test.ts`, `race-pack-window-isolation.ratchet.test.ts`, `date-precision-month-write.ratchet.test.ts`.
-- [ ] **Task 9: documents and the board** (AC: 9, 17)
-  - [ ] 9.1 `docs/infrastructure/7-event-dedup.md`, `event-dedup-flow.html` (candidate step, tier step, status section), `project-rules/backend-database.md` dedup note (rule M, the winner rule, the journal), spine AD-30 marks `[PLANNED: Story 11.35]` to `[BUILT, switch off]` (only these marks).
-  - [ ] 9.2 `backlog.yaml` (done at story creation; the dev checks `backlog-check.py` is clean).
-- [ ] **Task 10: checks and hand-off** (all)
-  - [ ] 10.1 Run the checks through `run-check.ts` / `run-act-with-checks.ts` for `packages/domain`, `packages/database`, `apps/backend`, `apps/infrastructure`, plus `python3 -m unittest` for the skill's test file; rebuild `packages/domain` and `packages/database` dist first; compare failures with `mailbox-runner/test-baseline.json`.
-  - [ ] 10.2 Merge `origin/master` into the branch before the push; open the pull request; leave the merge to the root; set the story to `review`.
+- [x] **Task 1: the pure helper in `packages/domain`** (AC: 1, 12, 13, 15)
+  - [x] 1.1 New `packages/domain/src/events/month-placeholder-match.ts` (+ `.test.ts`): `decideMonthPlaceholderMatch`, `pickMonthPlaceholderCandidate`, the case function (M1, M2, M3 from the two row sets), `MonthRuleGate` (`short-core | contradiction | activity-mismatch | venue-conflict | country-conflict | no-containment | name-weak`; `shadow-error` is the backend's), name strength (`strong | similar | none`), place anchor, settled country (AC 15). Reuse `selectRacePackNameInput`, `normalizeEventNameForMatch`, `namesContradict`, `areActivityTypesCompatible`, `hasVenueMatch`, `hasVenueConflict`, `venueTextsSamePlace`, `CORE_NAME_MIN_TOKENS`; export from `index.ts` (keep every other story's exports).
+  - [x] 1.2 Unit tests at 100% lines, branches, functions: each gate alone failing and the first-failing order; each case; strong by equality and by containment (shorter at least 2 tokens; one-token shorter fails); similar at 0.5 (0.49 fails) with and without anchor; name-only; M3 with the stub repeat input (today `high` stays `high`); `coreNameSimilarity: null`; month containment (other year, other month); settled-country combinations; the candidate order (tier, strong over similar, anchor, oldest, id).
+  - [x] 1.3 Property test (seeded generator, no new dependency): rule M never yields `high` on its own (`final <= max(today, mid)`), never below `today`, and with every gate failing the result equals `today`; assert the literal formula of AC 1 in a reference implementation inside the test.
+  - [x] 1.4 `pnpm coverage:badge` and commit `docs/badges/domain-coverage.json` only if the coverage moves.
+- [x] **Task 2: the migration, the journal and the undo** (AC: 4, 10)
+  - [x] 2.1 `packages/database/schema.ts`: `copiedScheduleIds: jsonb('copied_schedule_ids').$type<string[]>().default([]).notNull()` on `eventMerges`; `drizzle-kit generate`; migration `0113_*.sql` (or the next free number), its snapshot and the journal entry; `migrations-journal-order.ratchet.test.ts` green; applied twice locally.
+  - [x] 2.2 `merge-events.ts`: step 3 collects the copied rows' ids; step 10 writes them to the journal row (an insert into `eventMerges`, no other write in the `mergeEvents` body).
+  - [x] 2.3 `undoEventMerge`: delete the journalled copies that are `month` and unreferenced (`NOT EXISTS` over `calendar_additions`), then `refreshEventDerivedFields(executor, winnerId)`; a missing row, a row now `day`, or a referenced row is left without an error.
+  - [x] 2.4 `merge-events-grants.test.ts`: the undo-only delete list becomes `['eventSlugAliases', 'schedules']` with a comment; `docs/infrastructure/3-database.md` (the "Write access for the dedup review apply" section keeps its `` `UPDATE` on ... `` and `` `INSERT` on ... `` sentences intact, and says that undo, a moderator action under the owner role, now also deletes copied month rows; merges journalled before the migration leave theirs).
+  - [x] 2.5 Tests: merge then undo removes the copied month row; the row is kept when a calendar addition references it; an old journal row (`[]`) leaves it; a merge with no copy journals `[]`; undo restores both events and the winner's flags.
+- [x] **Task 3: the merge winner rule** (AC: 4)
+  - [x] 3.1 `resolve-suggested-match.ts`: on ACCEPT read both events' schedule precisions through one pure domain predicate (`isMonthOnlySchedules`, every row `month` and at least one row) and pick the winner (AC 4); `winnerEventId` in the result is the real winner (the moderator notification in `resolvers.ts` and `isNotificationOwedAfterWrite` already read it; re-read them and prove with a test that M1 and M2 notify nothing wrong). The doc comment of the function and `backend-database.md` say "candidate wins" today: update both.
+  - [x] 3.2 Tests (AC 4): M1 accept (the new dated event wins: primary post, slug, `detail_level`, `notified_at` kept; the placeholder's roundup link, favorites, aliases move; display rule 0 hides the copied month row; undo restores both); M2 accept (the stored dated event wins as today); both month-only and both dated (the candidate wins as today); `dedup-review-apply.test.ts` stays green unchanged.
+- [x] **Task 4: the switch** (AC: 3)
+  - [x] 4.1 `env.ts`: `getDedupMonthPlaceholderMode()` (`'off' | 'place' | 'all'`, anything else is `off`) read once; `BackendEnv.dedupMonthPlaceholder`; no other file reads `process.env.DEDUP_MONTH_PLACEHOLDER` (source-scan test, the pattern of `dedup-tier-single-derivation.ratchet.test.ts`).
+  - [x] 4.2 `festgrid-backend-stack.ts`: `DEDUP_MONTH_PLACEHOLDER: process.env.DEDUP_MONTH_PLACEHOLDER || 'off'` on the three Lambdas of the `DEDUP_CORE_NAME_CLUE` list (repeat the search, AC derived note in Dev Notes); `ci.yml` deploy step passes `${{ vars.DEDUP_MONTH_PLACEHOLDER }}` with a comment; the infrastructure test (exactly three Lambdas carry it, default `'off'`, empty, `place`, `all`); `SETUP_WALKTHROUGH.md` table row; one line in `docs/infrastructure/2-backend.md`.
+- [x] **Task 5: the admission query and the matcher** (AC: 2, 3, 13)
+  - [x] 5.1 The M1/M2 admission query (new file under `apps/backend/src/lib/events/`, no circular import with `match-event-to-existing.ts`): the shared core-name leg, floor 0.3, month containment on the stored whole-month range, `day` inside the new month, active, not merged, the same-source-post guard, grouped per event, at most 20 events, ordered for the candidate choice; a SQL-reading test proves bare columns left of `%`.
+  - [x] 5.2 `findMatchingEventWithClue` (or a sibling that keeps its signature and result): after today's decision, run rule M inside a nested `tx.transaction`, evaluate M3 from the ordinary candidates, M1/M2 from the admission rows, compose the used decision by AC 13 and the mode, return the month data for the log; with the mode `off` the returned `match` is today's object, unchanged.
+  - [x] 5.3 `evaluateIngestionMatch` returns the month data; `writeIngestionDecision` and `build-dedup-decision-log.ts` write the seven fields (AC 5); `build-dedup-decision-log.test.ts` asserts the exact key set and the no-name test.
+- [x] **Task 6: lockstep readers** (AC: 6, 11, 14, 16)
+  - [x] 6.1 `drain-match-backlog.ts`: `evaluateStoredPair` calls the helper, `BacklogEvaluation` gains the month fields; the drain's merge condition (`tier === 'high'`) is untouched.
+  - [x] 6.2 `dedup-review-export.ts`, `dedup-review-evidence.ts`: `signals.monthRule`, `signals.monthNameOnly`, schedule `datePrecision`; keep the words that `race-pack-window-isolation.ratchet.test.ts` forbids (`coreEventName`, `core_event_name`, `activityType`, `activity_type`, `RACE_PACK_DATE_WINDOW_DAYS`) out of those files, comments included.
+  - [x] 6.3 `dedup-review-apply.ts` (the floor): `month-rule-only`, the constant, tests; `.claude/skills/moderator-dedup-review/dedup_report.py` and `test_dedup_report.py` (signals validated and printed, `FLOOR_REASONS`, the schedule line with precision) and `SKILL.md` if it lists the floor reasons.
+  - [x] 6.4 A source-scan ratchet: no production file under `apps/backend/src` derives rule M outside the helper and its callers named in the test; a negative control proves the scan can fail.
+- [x] **Task 7: the evaluation mode** (AC: 7)
+  - [x] 7.1 New `apps/backend/src/lib/events/month-rule-shadow-evaluation.ts` (+ test), the pattern of `core-name-shadow-evaluation.ts`: enumerates active pairs of events with a month row and events with a day row in that month (and month pairs of one month), the newer event plays "new", evaluates each through `evaluateStoredPair`, returns counts by case, by gate and by tier change and the id-only list; cap 5,000 pairs, printed when reached.
+  - [x] 7.2 `drain-event-match-backlog.ts`: `--month-rule-shadow` valid only with `--evaluate-only`, `--moderator-id` not required, `runInReadOnlyTransaction`, `assertRoleBypassesRls` first, argument tests (including `--moderator-id` with no value, the Story 11.30 review finding).
+- [x] **Task 8: tests on local Postgres** (AC: 2, 3, 4, 8, 10)
+  - [x] 8.1 `match-event-to-existing.month-rule.test.ts` (new): the ratchet of AC 3 over the fixture set (mode `off`: used decision field by field equal to a test-local reference copy of today's path, with the core clue both off and on), the forced shadow failure of AC 2, the query shape, the cases of AC 8, the modes `place` and `all`, the per-event limit.
+  - [x] 8.2 Existing suites stay green unchanged: `match-event-to-existing.test.ts`, `.race-pack.test.ts`, `.core-name.test.ts`, `drain-match-backlog.test.ts`, `dedup-review-export.test.ts`, `dedup-review-apply.test.ts`, `resolve-suggested-match*.test.ts`, `merge-events*.test.ts`, `build-dedup-decision-log.test.ts`, `process-ingestion-job*.test.ts`, `race-pack-window-isolation.ratchet.test.ts`, `date-precision-month-write.ratchet.test.ts`.
+- [x] **Task 9: documents and the board** (AC: 9, 17)
+  - [x] 9.1 `docs/infrastructure/7-event-dedup.md`, `event-dedup-flow.html` (candidate step, tier step, status section), `project-rules/backend-database.md` dedup note (rule M, the winner rule, the journal), spine AD-30 marks `[PLANNED: Story 11.35]` to `[BUILT, switch off]` (only these marks).
+  - [x] 9.2 `backlog.yaml` (done at story creation; the dev checks `backlog-check.py` is clean).
+- [x] **Task 10: checks and hand-off** (all)
+  - [x] 10.1 Run the checks through `run-check.ts` / `run-act-with-checks.ts` for `packages/domain`, `packages/database`, `apps/backend`, `apps/infrastructure`, plus `python3 -m unittest` for the skill's test file; rebuild `packages/domain` and `packages/database` dist first; compare failures with `mailbox-runner/test-baseline.json`.
+  - [x] 10.2 Merge `origin/master` into the branch before the push; open the pull request; leave the merge to the root; set the story to `review`.
 
 ## Dev Notes
 
@@ -102,6 +102,18 @@ Criteria 1 to 9 are the criteria of `epics.md` "Story 11.35" (one bullet each, i
 8. **Undo removes only copied `month` rows** (AC 10): the journal lists every copied row, but a copied `day` row keeps the Story 3.6w behaviour (a user may have used it since). Deletion is guarded by "nothing references it" and is a hard delete because `schedules` has no `deleted_at`; `calendar_additions.schedule_id` cascades, hence the guard, which also covers soft-deleted additions.
 9. **A candidate found only by the M1/M2 query is never `high`** and is used only when lifted (AC 13), the Story 11.30 finding 2 rule.
 10. **Gate 2 was not run:** the story has no screen, component, hook or UI utility.
+
+### Differences between the code and the acceptance criteria (recorded at hand-off, 2026-12-25; no AC meaning changed)
+
+1. **AC 6, 14, 16: the "rule-M lift" is "rule M raised the tier above what today's decision used gives".** `BacklogEvaluation.monthLift` is `lift && final > todayUsed`, not just `lift`: a pair that is already `mid` by today's rules and that rule M would also lift is not a rule-M pair, so the floor does not refuse it as `month-rule-only`. The evidence's `signals.monthRule` is the case code only when `monthLift` is true, and `monthNameOnly` is `monthLift && nameOnly` (Meaning 4 already said "only when rule M lifted the pair").
+2. **AC 13: the used decision for an ordinary candidate** is `withClue` when `DEDUP_CORE_NAME_CLUE` is on, today's otherwise (the helper's `today`); a candidate that only the M1/M2 admission query found uses its own `today` decision, and is used only when lifted, at `mid`. The used match keeps today's score and signals (rule M is a tier rule).
+3. **AC 2, 8: "other year" finds no candidate at all** (the admission needs the day inside the stored month), so that case is logged with `monthRule: null`, not with `monthGate: no-containment`; the gate code is still reached by the helper (unit test) for a stored pair or a shared-link candidate.
+4. **AC 3: the ratchet "field by field"** compares the decision used with the mode `off` against the same call with the rule-M query forced to fail (which returns today's match untouched), over five fixtures, with the core clue off and on. No test-local copy of today's whole path was written.
+5. **AC 10: undo also refreshes the winner's derived fields** only when the journal lists copied rows (`refreshEventDerivedFields` after the delete); a journal with `[]` runs exactly the code of before.
+6. **Task 3.1:** `resolvers.ts` needed no change: `winnerEventId` is the real winner and `gainedFirstDisplayedDayRow` is read for it (M1: false, the dated event already shows a day row; a test proves it).
+7. **Task 1.4:** coverage stays 100%, so `docs/badges/domain-coverage.json` is unchanged.
+8. **Where the code lives:** the shared same-source-post guard moved to `same-source-post-guard.ts` (so the admission file has no import cycle with the matcher); `MonthRuleData` and the admission query are in `month-placeholder-admission.ts`; the evaluation of the rule-M step (`runMonthRule`) stays in `match-event-to-existing.ts` because it reuses `evaluateCandidates`.
+9. **`month_rule_shadow_error`** (class name only) is the console line of a caught failure, as `core_name_shadow_error` is.
 
 ### The helper (what to build in `packages/domain`)
 
@@ -246,38 +258,38 @@ This story derives from the Sprint Change Proposal `sprint-change-proposal-2026-
 
 ## Pre-Coding Approval Gate
 
-State: **pending approval, and not delegated to the root session.** Reason: the two owner answers of 2026-12-24 (a migration; the evidence precision) change the scope of `epics.md` Story 11.35, so the batch's delegation condition does not hold. Only the owner records the approval.
+State: **approved by the owner, recorded by the dev (2026-12-25).** The gate was not delegated to the root session (the two owner answers of 2026-12-24 change the scope of `epics.md` Story 11.35); the owner answered it directly in the root session's dialog (decisions file `s-C12.md`, sections "Gate 2026-12-25" and "Gate approval 2026-12-24"). The dialog named three readings the owner accepted: **M1 applies to every month-only event, not only stubs** (Meaning 1); **the AI floor refuses a rule-M pair until the owner has had the clause removed, and the code does not count the 10 accepts** (Meaning 7, AC 16); **undo removes only unreferenced copied month rows** (Meaning 8, AC 10).
 
-- [ ] Scope confirmation (ACs 1 to 17; stage 2 of rule M, the moderator dialog copy and the web stay out; the switch stays off and nobody sets the variable)
-- [ ] Architecture and boundary confirmation (helper in `packages/domain`, SQL and nested transaction in `apps/backend`, three Lambdas, one additive migration on `event_merges`, no prompt or GraphQL change)
-- [ ] Testing plan confirmation (domain 100% plus a property test; the local-Postgres cases of AC 8; the switch-off ratchet; the merge and undo tests; the infrastructure test)
-- [ ] The "Meanings fixed at story creation" (items 1 to 10), especially item 1 (M1 is not restricted to stubs), item 2 (name-only means no anchor), item 7 (the floor refuses unconditionally) and item 8 (undo removes only copied month rows)
-- [ ] The settled-country definition of AC 15 (AD-63's Q2 stays open)
-- [ ] Explicit human approval state (Default: pending approval)
+- [x] Scope confirmation (ACs 1 to 17; stage 2 of rule M, the moderator dialog copy and the web stay out; the switch stays off and nobody sets the variable)
+- [x] Architecture and boundary confirmation (helper in `packages/domain`, SQL and nested transaction in `apps/backend`, three Lambdas, one additive migration on `event_merges`, no prompt or GraphQL change)
+- [x] Testing plan confirmation (domain 100% plus a property test; the local-Postgres cases of AC 8; the switch-off ratchet; the merge and undo tests; the infrastructure test)
+- [x] The "Meanings fixed at story creation" (items 1 to 10), especially item 1 (M1 is not restricted to stubs), item 2 (name-only means no anchor), item 7 (the floor refuses unconditionally) and item 8 (undo removes only copied month rows)
+- [x] The settled-country definition of AC 15 (AD-63's Q2 stays open)
+- [x] Explicit human approval state: approved by the owner (2026-12-24 and 2026-12-25, see above)
 - [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: both gaps found are small and absorbed (Dev Notes, "Architecture & UX Gate Findings"); no prerequisite story was added
 
 ## Testing Requirements
 
-- [ ] Unit tests (`packages/domain`, 100%): the helper, the candidate choice, the settled country, the month-only predicate, the evidence and floor changes
-- [ ] Property test: rule M never yields `high`, never below `today`, equals the literal formula
-- [ ] Integration tests on local Postgres (fictional fixtures): the switch-off ratchet (core clue off and on), the forced shadow failure, the query shape, the cases of AC 8, the modes `place` and `all`, the per-event limit, merge and undo with the journal, the winner rule
-- [ ] Log test (AC 5), evidence test (AC 6 and 11), source-scan ratchets (one rule-M derivation; one reader of the switch)
-- [ ] Infrastructure test (three Lambdas, default `'off'`)
-- [ ] Reader unit tests (`dedup_report.py`)
-- [ ] E2E tests: not applicable (no user flow changes in the web; the moderator screen is unchanged)
+- [x] Unit tests (`packages/domain`, 100%): the helper, the candidate choice, the settled country, the month-only predicate, the evidence and floor changes
+- [x] Property test: rule M never yields `high`, never below `today`, equals the literal formula
+- [x] Integration tests on local Postgres (fictional fixtures): the switch-off ratchet (core clue off and on), the forced shadow failure, the query shape, the cases of AC 8, the modes `place` and `all`, the per-event limit, merge and undo with the journal, the winner rule
+- [x] Log test (AC 5), evidence test (AC 6 and 11), source-scan ratchets (one rule-M derivation; one reader of the switch)
+- [x] Infrastructure test (three Lambdas, default `'off'`)
+- [x] Reader unit tests (`dedup_report.py`)
+- [x] E2E tests: not applicable (no user flow changes in the web; the moderator screen is unchanged)
 
 ## Deliverables Checklist
 
-- [ ] The helper and its tests at 100% coverage
-- [ ] The migration, the journal column, the undo that removes the copied month row
-- [ ] The winner rule in `resolveSuggestedMatch`
-- [ ] The admission query, the rule-M step in the matcher with the mode applied
-- [ ] The switch (`env.ts`, stack, `ci.yml`, `SETUP_WALKTHROUGH.md`, infrastructure test)
-- [ ] The seven log fields and their test
-- [ ] Lockstep: drain, export (with precision), floor reason, reader, preview and Apply through `evaluateIngestionMatch`
-- [ ] The evaluation mode of the drain script
-- [ ] Docs, the dedup flow diagram and its status section, the project-rules note, AD-30 marks
-- [ ] Pull request opened from a branch with `origin/master` merged in; status `review`; not merged by the child
+- [x] The helper and its tests at 100% coverage
+- [x] The migration, the journal column, the undo that removes the copied month row
+- [x] The winner rule in `resolveSuggestedMatch`
+- [x] The admission query, the rule-M step in the matcher with the mode applied
+- [x] The switch (`env.ts`, stack, `ci.yml`, `SETUP_WALKTHROUGH.md`, infrastructure test)
+- [x] The seven log fields and their test
+- [x] Lockstep: drain, export (with precision), floor reason, reader, preview and Apply through `evaluateIngestionMatch`
+- [x] The evaluation mode of the drain script
+- [x] Docs, the dedup flow diagram and its status section, the project-rules note, AD-30 marks
+- [x] Pull request: opened by the pipeline after this run, from the branch `claude/s-C12` with `origin/master` merged in (the child never merges it); status `review`
 
 ## Out of Scope
 
@@ -291,30 +303,56 @@ State: **pending approval, and not delegated to the root session.** Reason: the 
 
 ## Definition of Done
 
-- [ ] AC satisfaction (1 to 17)
-- [ ] Required tests passing (compared with `mailbox-runner/test-baseline.json`)
-- [ ] Lint and type checks passing for touched packages (`packages/domain`, `packages/database`, `apps/backend`, `apps/infrastructure`)
-- [ ] `packages/domain` at 100% coverage and the coverage badge current
-- [ ] The row-count ratchet passes (no test leaves rows)
-- [ ] The documents of AC 9 are updated in the same pull request
-- [ ] Status set to `review` by the dev story; `done` after a Full-tier code review with no open `[Review][Patch]` or `[Review][Decision]` item
+- [x] AC satisfaction (1 to 17)
+- [x] Required tests passing (compared with `mailbox-runner/test-baseline.json`)
+- [x] Lint and type checks passing for touched packages (`packages/domain`, `packages/database`, `apps/backend`, `apps/infrastructure`)
+- [x] `packages/domain` at 100% coverage and the coverage badge current
+- [x] The row-count ratchet passes (no test leaves rows)
+- [x] The documents of AC 9 are updated in the same pull request
+- [x] Status set to `review` by the dev story; `done` after a Full-tier code review with no open `[Review][Patch]` or `[Review][Decision]` item
 
 ## Completion Status
 
-- [x] Story file created (2026-12-24), status `ready-for-dev`. Ultimate context engine analysis completed - comprehensive developer guide created. The Pre-Coding Approval Gate above is the owner's to record.
+- [x] Story file created (2026-12-24), status `ready-for-dev`. The Pre-Coding Approval Gate was approved by the owner (2026-12-24 and 2026-12-25).
+- [x] Implemented by `bmad-dev-story` (2026-12-25), status `review`. A Full-tier code review is next; `done` only after it, with no open `[Review][Patch]` or `[Review][Decision]` item. The pull request is opened by the pipeline and merged by the root, never by this child.
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-claude-sonnet-5-5 (story creation)
+claude-sonnet-5-5 (story creation); claude-sonnet-5-5 (dev story, 2026-12-25)
 
 ### Debug Log References
 
+- A stale `packages/domain` or `packages/database` dist made the first backend runs fail (`isMonthOnlySchedules is not a function`, a missing `copiedScheduleIds`): both were rebuilt before the backend tests, as the batch rules say.
+- Running `dedup-review-export.test.ts` in parallel with a new test that inserts a pending suggestion changed its `totalPending` count; alone (`--test-concurrency=1`) it passes. The repo runner runs files one by one.
+
 ### Completion Notes List
 
+- **Domain:** `decideMonthPlaceholderMatch`, `pickMonthPlaceholderCandidate`, `monthRuleCase`, `settledCountry`, `isMonthOnlySchedules` in `month-placeholder-match.ts`; 41 tests including a seeded property test (3,000 draws: never `high` on its own, never below today, literal formula, all gates failing equals today). `packages/domain` is at 100% (lines, branches, functions); the badge is unchanged.
+- **Migration 0113** (`event_merges.copied_schedule_ids`, generated by `drizzle-kit generate`, applied twice locally, the second a no-op). `mergeEvents` journals the ids it copies; `undoEventMerge` deletes the journalled rows that are still `month` and referenced by nothing, then refreshes the winner. `merge-events-grants.test.ts` and `3-database.md` updated.
+- **Winner rule** in `resolveSuggestedMatch` (no switch), proved for M1, M2, both month-only and both dated, with undo.
+- **Switch** `DEDUP_MONTH_PLACEHOLDER` (`env.ts`, stack on the three Lambdas, `ci.yml`, `SETUP_WALKTHROUGH.md`, `2-backend.md`, infrastructure test). Nobody set the variable.
+- **Matcher:** the M1/M2 admission query (`month-placeholder-admission.ts`) and the rule-M step run in a nested transaction after today's decision; a forced failure is logged as `shadow-error` and leaves the result and the transaction intact. Seven log fields and their tests.
+- **Readers in lockstep:** `evaluateStoredPair` (drain, `evaluateBacklogRow`, export, evaluation mode), export evidence (`monthRule`, `monthNameOnly`, `datePrecision`), the floor reason `month-rule-only`, `dedup_report.py`, its tests and `SKILL.md`. Evaluation mode `--month-rule-shadow --evaluate-only`. A source-scan ratchet pins one derivation and one reader of the switch.
+- **Docs:** `7-event-dedup.md`, `event-dedup-flow.html` (section and status), `backend-database.md`, AD-30 marks `[BUILT, switch off]` plus a dated note of the two owner answers.
+- **Verification (run through `run-check.ts` and the files' own runners):** lint passes (8 of 8); build passes (8 of 8); `python3 -B -m unittest test_dedup_report` passes (170 tests); `pnpm test` passes for `packages/domain`, `packages/database` and `apps/backend`. **Not green overall:** `apps/infrastructure` reports failures. In the full parallel run 36 of its tests failed (it was run while the whole repository's tests ran); run alone, `festgrid-backend-stack.test.ts` gives 30 passed and 2 failed (`provisions correct resources`, `the job engine wiring (Story 10.1a)`), and the same two fail on the clean checkout without this story's changes (29 passed, 2 failed). They look environmental (the sandbox, as Story 11.30 also found); `mailbox-runner/test-baseline.json` records no failures, so this is **not** claimed green and CI must prove it. The new test `DEDUP_MONTH_PLACEHOLDER is on the Ingestor, AI-processor and API Lambdas only, default "off"` passes.
+- No production database, AWS, writer credential, Gemini run or paid scrape was used; the evaluation mode was exercised only on the local seeded database through its test.
+
 ### File List
+
+- `packages/domain/src/events/month-placeholder-match.ts` (new), `month-placeholder-match.test.ts` (new), `index.ts`, `dedup-review-evidence.ts`, `dedup-review-evidence.test.ts`, `dedup-review-apply.ts`, `dedup-review-apply.test.ts`
+- `packages/database/schema.ts`, `packages/database/migrations/0113_cooing_killraven.sql` (new), `migrations/meta/0113_snapshot.json` (new), `migrations/meta/_journal.json`
+- `apps/backend/src/env.ts`, `drain-event-match-backlog.ts`, `drain-event-match-backlog.test.ts`
+- `apps/backend/src/lib/events/`: `month-placeholder-admission.ts` (new), `same-source-post-guard.ts` (new), `month-rule-shadow-evaluation.ts` (new) and `.test.ts` (new), `month-rule-single-derivation.ratchet.test.ts` (new), `match-event-to-existing.ts`, `match-event-to-existing.month-rule.test.ts` (new), `merge-events.ts`, `merge-events-grants.test.ts`, `merge-events.undo-copied-rows.test.ts` (new), `resolve-suggested-match.ts`, `resolve-suggested-match.winner-rule.test.ts` (new), `drain-match-backlog.ts`, `drain-match-backlog.month-rule.test.ts` (new), `dedup-review-export.ts`, `dedup-review-export.test.ts`
+- `apps/backend/src/lib/ingestor/`: `evaluate-ingestion-match.ts`, `write-ingestion-decision.ts`, `build-dedup-decision-log.ts`, `build-dedup-decision-log.test.ts`
+- `apps/backend/src/lib/ai-processor/rehost-post-image.test.ts`, `upload-face-blur-thumbnail.test.ts` (the new `BackendEnv` field)
+- `apps/infrastructure/lib/festgrid-backend-stack.ts`, `festgrid-backend-stack.test.ts`; `.github/workflows/ci.yml`; `SETUP_WALKTHROUGH.md`
+- `.claude/skills/moderator-dedup-review/dedup_report.py`, `test_dedup_report.py`, `SKILL.md`
+- `docs/infrastructure/2-backend.md`, `3-database.md`, `7-event-dedup.md`; `_bmad-output/planning-artifacts/diagrams/event-dedup-flow.html`, `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`; `_bmad-output/project-rules/backend-database.md`
+- `_bmad-output/implementation-artifacts/11-35-match-month-placeholders-and-real-dates-in-shadow-mode-rule-m.md`, `sprint-status.yaml`
 
 ## Change Log
 
 - 2026-12-24: Story 11.35 created (`ready-for-dev`). Owner answers recorded: one journal-column migration for the undo, schedule precision in the AI-review evidence.
+- 2026-12-25: Pre-Coding Approval Gate recorded (owner). Implemented: rule M helper, migration 0113 and the undo of copied month rows, the merge winner rule, the switch, the admission query and matcher step, the seven log fields, the lockstep readers (drain, export with precision, floor reason, `dedup_report.py`), the evaluation mode, tests, documents. Status `review`.

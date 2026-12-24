@@ -1,4 +1,4 @@
-import { eq, and, inArray } from 'drizzle-orm';
+import { eq, and, inArray, notExists, sql } from 'drizzle-orm';
 import { refreshEventDerivedFields } from './refresh-event-derived-fields.js';
 import {
   events,
@@ -143,6 +143,8 @@ export async function mergeEvents(
   // enrichment) -- both schedules remain independently readable until the loser is excluded by
   // `activeOnly`.
   const scheduleIdMap = new Map<string, string>();
+  // Story 11.35 (owner answer 1): the ids of the rows copied onto the winner, journaled so an undo can remove a copied month row.
+  const copiedScheduleIds: string[] = [];
   for (const loserSchedule of loserSchedules) {
     const match = findScheduleByStartDate(winnerSchedules, loserSchedule.eventStartDate, loserSchedule.datePrecision);
     if (match) {
@@ -179,6 +181,7 @@ export async function mergeEvents(
       })
       .returning();
     winnerSchedules.push(copy);
+    copiedScheduleIds.push(copy.id);
     scheduleIdMap.set(loserSchedule.id, copy.id);
   }
 
@@ -306,6 +309,7 @@ export async function mergeEvents(
       repointedEventPostIds,
       repointedAliasIds,
       repointedRegistrationOptionIds,
+      copiedScheduleIds,
     })
     .returning();
 
@@ -426,9 +430,26 @@ export async function undoEventMerge(executor: DbExecutor, mergeId: string, _mod
   // Step 10: mark the journal row itself as undone -- guards against undo-after-undo.
   await executor.update(eventMerges).set({ undoneAt: new Date() }).where(eq(eventMerges.id, mergeId));
 
-  // Step 11: schedules copied onto the winner during the original merge are deliberately never
-  // deleted here -- harmless, unreferenced leftovers once their calendar_additions repoint is
-  // reversed (see Story 3.6w Dev Notes "Why copied schedules are never deleted on undo").
+  // Step 11 (Story 11.35, owner answer 1): a schedule row the merge copied onto the winner is removed again only when it is still a
+  // `month` row and nothing references it (no calendar addition, active or soft-deleted: `calendar_additions.schedule_id` cascades).
+  // A copied `day` row stays, as Story 3.6w decided (a user may have used it since); a journal row from before the column has [] and
+  // leaves its copies. `schedules` has no `deleted_at`, so this is a hard delete, and it is the one `schedules` delete of the undo
+  // (the owner role runs it; `dedup_review_apply` never undoes).
+  const copiedScheduleIds = merge.copiedScheduleIds ?? [];
+  if (copiedScheduleIds.length > 0) {
+    await executor
+      .delete(schedules)
+      .where(
+        and(
+          inArray(schedules.id, copiedScheduleIds),
+          eq(schedules.eventId, merge.winnerEventId),
+          eq(schedules.datePrecision, 'month'),
+          notExists(executor.select({ one: sql`1` }).from(calendarAdditions).where(eq(calendarAdditions.scheduleId, schedules.id)))
+        )
+      );
+    // The winner's schedule set changed, so its flags, main row and highlight are derived again (AD-58 Rule 2).
+    await refreshEventDerivedFields(executor, merge.winnerEventId);
+  }
 
   const [restoredLoser] = await executor.select().from(events).where(eq(events.id, merge.loserEventId));
   return restoredLoser;
