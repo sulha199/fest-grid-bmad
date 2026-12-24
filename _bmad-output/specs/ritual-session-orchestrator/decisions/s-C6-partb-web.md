@@ -83,6 +83,12 @@ Status after review: in-progress
 - Answer: Match the frame (regular weight 400, 18 px line height; both open ledger entries then close), keeping the token text colour (no opacity). Decided by the root session under the owner's autopilot delegation of 2026-12-24 (NOT an owner answer), from the recorded rule that the frames are the visual contract (slice prompt; epics.md Story 12.6 Revision) and that a ledger entry is accepted only with a cited rule or owner decision: none asks for bold.
 - Request: 5f0ed0cc-1029-463c-b699-24ae0ad5a41c
 
+### Script record of the extra round, 2026-12-24 (NOT an owner answer)
+
+- Question: The second review left patch items. Run one extra follow-up round?
+- Answer: Yes, one extra follow-up round and a third review, then stop. The script's template says "owner"; the owner did NOT answer this: the root session ran `--extra-followup` under the autopilot delegation (see the root session decision above).
+- Request: extra-followup-12.6
+
 ## The mockup the gate saw (a sketch, not a design contract)
 
 - Section card titled with a "HARGA" badge and "Mulai dari Rp X"; each row: tier label (bold), its conditions below, price chip right; low-confidence mark "Dibaca dari gambar, mohon dicek" as a dashed chip; group "Untuk vendor & sponsor"; group "Sudah berakhir" with struck label and "BERAKHIR"; full-width 44 px toggle button ("Lihat semua harga (N)" / "Ringkas", `aria-expanded`). Placed between "Tentang Acara" and the schedule. Hidden rows are not focusable or read when collapsed.
