@@ -6,7 +6,7 @@
 
 - Epic: 12 (Registration, CTA bar and prices)
 - Story ID: 12.6
-- Status: review (extra follow-up round of Part B web done 2026-12-24; the root session keeps `in-progress` until the web pull request per the decisions file, the pipeline sets `review`; the owner's merge and `done` stay with the root session per the relayed instruction; history: Part A merged as pull request #423, Part C built 2026-12-24, Part B API merged as #438, Part B web built 2026-12-24)
+- Status: done (owner, 2026-12-24: Parts A, C and the B API are merged as pull requests #423, #429 and #438; this pull request is the Part B web half and carries `done`; history in the Completion Notes and decisions)
 - Process tier: Full (GraphQL schema change in Part B)
 - Created: 2026-12-23 (`bmad-create-story`, ritual pipeline batch `s-C6`, slice C6, holds this story only). It absorbs Story 12.7 (no key of its own).
 - Base branch: `claude/s-C6`. Every code pull request targets **`master`**. Before every push merge `origin/master` into the branch (merge, never rebase). **No pull request is merged by an agent** (never `--merge` on a code pull request): a merge to `master` deploys production and the owner approves each one. The status pull request (this file and the `in-progress` row, no code) is merged by the slice run's own script once its required checks are green (decisions file, "For every story in this batch"). Never set `done`; the owner decides.
