@@ -8,7 +8,7 @@ baseline_commit: 51c88387188dee79c11181c0e7fcfbc04690a947
 
 - Epic: 11
 - Story ID: 11.28
-- Status: review
+- Status: done
 - Process tier: **Light** (re-assessed at story creation, see "Process tier" in Dev Notes). The epic says Small (web only; no schema, no database); the owner's scope addition of 2026-12-24 adds a visible UI behaviour (the drawer's AI button and the settings page of saved AI filters) and a rename across `packages/shared-types`, `packages/domain` and the AI-prompt tests of `apps/backend`. No escalation trigger of proposal rule P1 applies: no database write, no GraphQL schema change, no auth.
 - Where: cloud; slice C9. Branch `claude/s-C9-preview` (a story that changes what the web renders keeps a `-preview` branch, `CLAUDE.md` section 7). The owner approves and merges the code pull request; no agent merges it.
 - Revision: **revised 2026-12-24** after the owner's change request at the Pre-Coding Approval Gate (relayed request `gate-11.28-1`, decisions file `s-C9.md`, "Owner answers at the gate"): the settings page of saved AI filters is now in scope (AC 16 to 18) and the open questions (a) and (b) are answered. The gate was asked again and the owner approved the revised story on 2026-12-24 (request `gate-11.28-1798122908121-2`).
@@ -450,6 +450,12 @@ claude-sonnet-5-5 (story creation and development, 2026-12-24)
 - **Other places of the same cause:** fixed ids: none other in the diff (`useId` only here). Wording "required/optional": fixed in Dev Notes, round 1 patch 1 and the Change Log (the Completion text and Dev Notes "Coming soon" already said optional). File Change Plan gaps: every file of the diff was compared with the plan; the gaps are the ones listed in the patch.
 - **Tests:** `FilterHub.test.tsx` (unique ids, fails without `useId`; outside click, new). Patches 2, 3 and 6: no test possible, text and comment only.
 
+### Owner check and close-out (2026-12-24)
+
+- **Fit check of AC 4, by the owner, by eye.** After the deployment to production the root asked whether the new labels are fine at 320, 768 and 1280 px; the owner answered "Tampilan sudah aman". No screenshot file was produced, so the screenshot pair of AC 4 does not exist and the items that name it stay unticked.
+- **Still not done:** a manual keyboard-only pass. The automated suites, including end-to-end and accessibility, passed in CI on pull request #443.
+- **Owner's instructions that replace the run's rules:** the root merged pull request #443 when green ("merge PR saat hijau"), and the story moves to `done` in a small pull request of its own ("Set done dan merge"). The ticked Definition of Done line that says "merged only by the owner" and "never to `done`" describes the run before these two instructions.
+
 ### File List
 
 (Round 2 added: `_bmad-output/implementation-artifacts/deferred-work.md`, `_bmad-output/implementation-artifacts/backlog.yaml` (row `FIND-261224-uef`, written in the review).)
@@ -487,6 +493,7 @@ claude-sonnet-5-5 (story creation and development, 2026-12-24)
 
 ## Change Log
 
+- 2026-12-24: closed on the owner's word: the owner checked the labels on production by eye (no screenshot files; manual keyboard pass not done). Status `done`.
 - 2026-12-24: round 3 fix round, no further review (5 patch items, all ticked): popover settle wait in the e2e a11y scan, gate wording says approved, Tasks 5.2, 7.1, 8.1, 8.2 unticked and reworded as not done, File Change Plan and File List reconciled, two stale comments reworded. Targeted check only: `vitest` on `src/features/events/correction-dialog*` (2 files, 25 tests passed), `eslint` on the three touched web files (0 errors; the same 18 `any` warnings as before the change), `tsc --noEmit` shows only errors in untouched files (`e2e/actor-runs.spec.ts`, `e2e/moderator-accounts.spec.ts`, `test-support/fake-auth`). The e2e scan was not run (no local Playwright); CI on the draft pull request runs the full suites. Status stays `review`.
 - 2026-12-24: extra follow-up round (6 patch items, all ticked): unique popover message id (`useId`), wording of the optional prop object, File Change Plan and File List reconciled, outside-click test, test evidence re-run, mock moved above its comment. Status `review`.
 - 2026-12-24: follow-up round after the code review (7 patch items, all ticked): one optional `aiComingSoon` prop object with required fields, `aria-describedby` on the popover message, keyboard, screen-reader and settings-note a11y cases, failure messages on the two pinned holds, feed pick tests, `PopoverClose` in the File Change Plan, settings empty-state sentence checked (no change). Status `review`.
