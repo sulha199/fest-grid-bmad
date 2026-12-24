@@ -49,6 +49,7 @@ export * from './registration-audience-label.js';
 export * from './registration-contact-message.js';
 export * from './highlight-facts.js';
 export * from './event-tiers.js';
+export * from './event-from-price.js';
 export * from './extraction-facts.js';
 export * from './derive-core-event-name.js';
 export * from './split-price-string.js';

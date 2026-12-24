@@ -342,7 +342,9 @@ export type Event = {
   durableImageUrl?: Maybe<Scalars['String']['output']>;
   durableThumbnailUrl?: Maybe<Scalars['String']['output']>;
   eventName: Scalars['String']['output'];
+  eventTiers: Array<EventTier>;
   favoriteCount: Scalars['Int']['output'];
+  fromPrice?: Maybe<Scalars['Int']['output']>;
   hasPrivateContact: Scalars['Boolean']['output'];
   hashtags?: Maybe<Array<Scalars['String']['output']>>;
   highlight?: Maybe<Scalars['String']['output']>;
@@ -471,6 +473,37 @@ export type EventSourcePost = {
   sourcePostUrl?: Maybe<Scalars['String']['output']>;
   title?: Maybe<Scalars['String']['output']>;
 };
+
+/** One ticket tier of an event. Price is whole rupiah. `lowConfidence` is true when the amount is not in the caption text (it came from the poster). */
+export type EventTier = {
+  __typename?: 'EventTier';
+  audience: EventTierAudience;
+  conditions?: Maybe<Scalars['String']['output']>;
+  endDate?: Maybe<Scalars['String']['output']>;
+  kind: EventTierKind;
+  label: Scalars['String']['output'];
+  lowConfidence: Scalars['Boolean']['output'];
+  price?: Maybe<Scalars['Int']['output']>;
+  startDate?: Maybe<Scalars['String']['output']>;
+};
+
+export enum EventTierAudience {
+  Child = 'CHILD',
+  Group = 'GROUP',
+  LocalResident = 'LOCAL_RESIDENT',
+  Member = 'MEMBER',
+  Other = 'OTHER',
+  Public = 'PUBLIC',
+  Sponsor = 'SPONSOR',
+  Student = 'STUDENT',
+  Vendor = 'VENDOR'
+}
+
+export enum EventTierKind {
+  Other = 'OTHER',
+  TimeWindow = 'TIME_WINDOW',
+  Variant = 'VARIANT'
+}
 
 export enum EventType {
   Activity = 'ACTIVITY',

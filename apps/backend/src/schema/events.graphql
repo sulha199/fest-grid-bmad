@@ -160,6 +160,37 @@ type Schedule {
   datePrecision: DatePrecision!
 }
 
+# Story 12.6 Part B (AD-60, PRD 4.23): spelled exactly as `EVENT_TIER_KINDS` and `EVENT_TIER_AUDIENCES` in `packages/domain` (pinned by a test).
+enum EventTierKind {
+  VARIANT
+  TIME_WINDOW
+  OTHER
+}
+
+enum EventTierAudience {
+  PUBLIC
+  STUDENT
+  CHILD
+  MEMBER
+  LOCAL_RESIDENT
+  GROUP
+  VENDOR
+  SPONSOR
+  OTHER
+}
+
+"""One ticket tier of an event. Price is whole rupiah. `lowConfidence` is true when the amount is not in the caption text (it came from the poster)."""
+type EventTier {
+  label: String!
+  kind: EventTierKind!
+  audience: EventTierAudience!
+  conditions: String
+  price: Int
+  startDate: String
+  endDate: String
+  lowConfidence: Boolean!
+}
+
 type Event {
   id: ID!
   eventName: String!
@@ -185,6 +216,13 @@ type Event {
   contactInfo: String
   hasPrivateContact: Boolean!
   links: [EventLinkDescriptor!]
+  # Story 12.6 Part B: the stored tiers (`VENDOR` and `SPONSOR` included: the detail page shows them, never the public buttons). Empty when
+  # there are none. The shared list documents must not request it (a test scans them). The internal core event name is never a field.
+  eventTiers: [EventTier!]!
+  # Story 12.6 Part B: the lowest positive price among every tier except `VENDOR` and `SPONSOR`, skipping a tier that ended before today in the
+  # event's timezone (a tier ending today counts, a tier with no end date counts); free never sets it. Derived, never stored; null when none.
+  # The shared list documents must not request it either.
+  fromPrice: Int
   updatedAt: String!
   createdAt: String!
   schedules: [Schedule!]!

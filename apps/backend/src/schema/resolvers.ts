@@ -10,6 +10,7 @@ import { requireAuth, requireModerator, type GraphQLContext } from '../lib/auth/
 import { buildEventAccountMatchCondition } from '../lib/events/event-account-match.js';
 import { deleteRegistrationPhonesOfEvent, removeLinkOptionsNotListed } from '../lib/events/registration-options.js';
 import { eq, ne, count, sql, asc, and, exists, desc, inArray, notInArray, or, lt, gte, lte, isNull, isNotNull, ilike, type SQL } from 'drizzle-orm';
+import type { PgColumn } from 'drizzle-orm/pg-core';
 import { parse as parseTld } from 'tldts';
 import { QueryCondition, resolveWithinRadiusConditions, UnknownLocationPreferenceError } from '@festgrid/domain/query';
 import { isNotificationOwedAfterWrite } from '../lib/events/event-notification-eligibility.js';
@@ -40,7 +41,7 @@ import '../lib/job-engine/register-job-retry-starters.js'; // Story 10.4: the re
 import { getReextractPreviewJobStatus } from '../lib/extraction/reextract-preview-job.js';
 import { resolveLocationInputMode, validateRadiusMeters, InvalidUserLocationInputError } from '@festgrid/domain/user-locations';
 import { validateHidePastEventsAfterDays, InvalidUserSettingsInputError } from '@festgrid/domain/user-settings';
-import { isValidIanaTimezone, resolveViewerTimezone } from '@festgrid/domain/users';
+import { isValidIanaTimezone, resolveViewerTimezone, DEFAULT_VIEWER_TIMEZONE } from '@festgrid/domain/users';
 import { getOrCreateUserSettings } from '../lib/user-settings/get-or-create-user-settings.js';
 import { resolveLocation, getAddressPredictions, resolveAdminRegion } from '../lib/geolocation/adapter.js';
 import { resolveInstagramOEmbed } from '../lib/instagram-oembed/adapter.js';
@@ -58,7 +59,7 @@ import { transformGeminiResponseToFilterExpression, dropUnsupportedVenueTypes, v
 import type { FilterValidationIssue } from '@festgrid/domain/ai-event-filters';
 import type { EventFilterInput } from '@festgrid/domain/events';
 import { SUPPORTED_PLATFORMS, SubscriptionCapReachedError, type ScrapablePlatform, type SupportedPlatform } from '@festgrid/domain/subscriptions';
-import { ScraperCapacityExceededError, ApifyRequestTimeoutError, isCycleElapsed, matchesChildrensDataKeywordFilter, buildCorrectionClassificationText, resolveScrapeHandle, type HighlightEntry } from '@festgrid/domain';
+import { ScraperCapacityExceededError, ApifyRequestTimeoutError, isCycleElapsed, matchesChildrensDataKeywordFilter, buildCorrectionClassificationText, resolveScrapeHandle, readStoredEventTiers, computeDisplayFromPrice, type HighlightEntry } from '@festgrid/domain';
 import { PostAlreadyExtractedError, PostNotFoundError, PostAlreadyQueuedError, postGroupingReasonToGraphQL, isPostGroupingReason, REEXTRACT_APPLY_WINDOW_MS, type ReextractionPreviewResult } from '@festgrid/domain/posts';
 import { subscribeToAccount as subscribeToAccountFn } from '../lib/subscriptions/subscribe-to-account.js';
 import { restoreSubscription } from '../lib/subscriptions/restore-subscription.js';
@@ -347,6 +348,36 @@ async function batchScheduleRowsForEvents({
   return schedulesByEvent;
 }
 
+// Story 12.6 Part B (AD-17 field map): `Event.fromPrice` is derived by a field resolver from the stored tiers and the event's timezone, so the
+// select carries both only when `fromPrice` is requested (no extra query per row). The timezone is the first RESOLVED one of the event's
+// schedules, the main schedule first; none means the default viewer zone (Asia/Jakarta). `eventTiers` itself is a plain column of `events`.
+const EVENT_FIELD_DEPENDENCIES: Record<string, Record<string, PgColumn | SQL>> = {
+  fromPrice: {
+    eventTiers: events.eventTiers,
+    // Only a schedule with a usable zone counts; the display stage (`is_display`) and the `event` stage come before the main-schedule flag, so a
+    // race-pack pickup or registration row in another zone cannot win when there is no main schedule.
+    fromPriceTimezone: sql`(SELECT s.timezone FROM schedules s WHERE s.event_id = ${events.id} AND s.timezone_status = 'RESOLVED' AND s.timezone IS NOT NULL AND s.timezone <> '' ORDER BY s.is_display DESC, (s.stage = 'event') DESC, s.is_main_schedule DESC, s.event_start_date ASC, s.id ASC LIMIT 1)`,
+  },
+};
+const EVENT_SELECT_OPTIONS = { dependencies: EVENT_FIELD_DEPENDENCIES };
+
+// Story 12.6 Part B: GraphQL `Int` carries only 32-bit signed integers. A stored price outside that (a fraction, or above 2147483647) is shown as
+// "no price" instead of failing the whole non-null list. `readStoredEventTiers` stays as it is: the extraction merge uses it.
+const GRAPHQL_INT_MAX = 2147483647;
+export function toServedEventTiers(stored: unknown) {
+  return readStoredEventTiers(stored).map((tier) =>
+    typeof tier.price === 'number' && !(Number.isSafeInteger(tier.price) && tier.price >= 0 && tier.price <= GRAPHQL_INT_MAX)
+      ? { ...tier, price: undefined }
+      : tier,
+  );
+}
+
+// An empty, invalid or missing stored zone falls back to the default viewer zone (`resolveTodayISO` would use the UTC date for an invalid one).
+export function resolveFromPriceToday(now: Date, storedZone: unknown): string {
+  const zone = typeof storedZone === 'string' && isValidIanaTimezone(storedZone) ? storedZone : DEFAULT_VIEWER_TIMEZONE;
+  return resolveTodayISO(now, zone);
+}
+
 // Story 11.13 (AD-59 Rule 1, AD-17): `Event.highlightItems` is resolved from ONE batched read for the rows of the page, and only when the
 // field is requested (like `Event.sourcePosts`, never a per-row query). The rows get it pre-populated; the field resolver reads it back.
 // Story 11.25 (Task 12): `Event.highlightEntries` comes from the same read and the texts of `highlightItems` are derived from it, so the
@@ -373,7 +404,7 @@ async function batchEventRowsForIds(eventIds: string[], info: GraphQLResolveInfo
   if (eventIds.length === 0) return new Map();
 
   const requestedFields = paths.reduce(
-    (acc, path) => ({ ...acc, ...buildOptimizedDrizzleSelect(events, info, { path }) }),
+    (acc, path) => ({ ...acc, ...buildOptimizedDrizzleSelect(events, info, { path, dependencies: EVENT_FIELD_DEPENDENCIES }) }),
     {} as Record<string, any>
   );
 
@@ -2193,7 +2224,7 @@ export const resolvers: Resolvers = {
         throw new GraphQLError('Invalid action', { extensions: { code: 'BAD_REQUEST' } });
       }
 
-      const requestedFields = buildOptimizedDrizzleSelect(events, info);
+      const requestedFields = buildOptimizedDrizzleSelect(events, info, EVENT_SELECT_OPTIONS);
       const rows = await db.select({
         ...requestedFields,
         id: events.id,
@@ -2290,7 +2321,7 @@ export const resolvers: Resolvers = {
         throw err;
       }
 
-      const requestedFields = buildOptimizedDrizzleSelect(events, info);
+      const requestedFields = buildOptimizedDrizzleSelect(events, info, EVENT_SELECT_OPTIONS);
       const [restoredRow] = await db.select({
         ...requestedFields,
         id: events.id,
@@ -4060,6 +4091,7 @@ export const resolvers: Resolvers = {
         // only when its GraphQL field is actually requested. `isFavorited`/`isAddedToCalendar`
         // reuse the exact `fieldMap` EXISTS expressions (previously used only for WHERE
         // filtering); `favoriteCount` is the new correlated-subquery count added above.
+        dependencies: EVENT_FIELD_DEPENDENCIES,
         virtualFields: {
           isFavorited: fieldMap.isFavorited,
           favoriteCount: fieldMap.favoriteCount,
@@ -4456,7 +4488,7 @@ export const resolvers: Resolvers = {
       };
     },
     event: async (_, { id, includeMyArchived }, context, info) => {
-      const requestedFields = buildOptimizedDrizzleSelect(events, info);
+      const requestedFields = buildOptimizedDrizzleSelect(events, info, EVENT_SELECT_OPTIONS);
       const isModerator = context.user?.role === 'moderator';
       
       let condition;
@@ -4588,7 +4620,7 @@ export const resolvers: Resolvers = {
       return row;
     },
     eventBySlug: async (_, { slug, includeMyArchived }, context, info) => {
-      const requestedFields = buildOptimizedDrizzleSelect(events, info);
+      const requestedFields = buildOptimizedDrizzleSelect(events, info, EVENT_SELECT_OPTIONS);
       const isModerator = context.user?.role === 'moderator';
 
       // Story 3.6v (AC5/AC6) — factored out of the original inline `condition`/select so the
@@ -5250,7 +5282,7 @@ export const resolvers: Resolvers = {
   },
   Report: {
     event: async (parent, _, __, info) => {
-      const requestedFields = buildOptimizedDrizzleSelect(events, info);
+      const requestedFields = buildOptimizedDrizzleSelect(events, info, EVENT_SELECT_OPTIONS);
       const rows = await db.select({
         ...requestedFields,
         id: events.id,
@@ -5294,6 +5326,11 @@ export const resolvers: Resolvers = {
     url: () => null,
   },
   Event: {
+    // Story 12.6 Part B: the stored tiers through the one parser that accepts the jsonb-string form (BUG-063); `coreEventName` is never a field.
+    eventTiers: (parent) => toServedEventTiers(parent.eventTiers),
+    // Story 12.6 Part B (owner gate 2026-12-24): the display rule, counted from "today" in the event's timezone.
+    fromPrice: (parent, _args, context) =>
+      computeDisplayFromPrice(toServedEventTiers(parent.eventTiers), resolveFromPriceToday(resolveRequestNow(context), parent.fromPriceTimezone)),
     links: (parent) =>
       parent.links === null || parent.links === undefined
         ? null
