@@ -7872,3 +7872,13 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Shared contracts:** `planning-artifacts/discovery-shared-contracts.md`, sections 2.4, 2.7, 2.8 and 5 (read before creating the story).
 
 **Depends on:** 15.5, 15.11.
+
+## Epic 16 (Scout) — feature epic (number reserved 2026-12-25; stories not yet written)
+
+**Source:** PRD Section 3.23 (FR157 to FR166), 4.25 and 4.26; spine AD-70 to AD-75; `planning-artifacts/ux-designs/ux-festgrid-2026-12-25/` (prototype approved by the owner 2026-12-25). **Planned, not yet built.**
+
+### Epic 16: Scout
+
+**Capability:** A signed-in user saves up to three filters and opens one list of the events that match any of them, nearest first.
+**FRs covered:** FR157 to FR166.
+**Stories:** not written yet (`bmad-create-epics-and-stories`).
