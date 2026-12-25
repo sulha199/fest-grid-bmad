@@ -89,6 +89,7 @@ Counts, hashes and sizes only (no URL, name, caption or id). To be filled by the
 
 - **O1 (sample):** the first sample (seed 20261225, 8 keyword candidates of 40) was discarded on 2026-12-25 before any label and any model result; nothing from it is used. Second sample: seed 20261225; candidates 40 (11 by keyword, 29 fill), controls 20; candidate list sha256 `19558aab1d55132d0a1449ce7c51589f83ebeb69dd9a7e3990c3a32f558e3f08`; sha256 labels `a07831272167dee49d1e8fc8c1fd4cd5fa62c5578505229d66e4cb3e07bee061`, inputs `437fddb117dc3fc4d6cc28a838c00059dfe220fa0e1fe0c15b5d45393735b2ee`, counts `937cd8768084bc2f4fef35497eba0ac3b1e6d6f8a08a27943db318bc2e9580d1`.
 - **O2 (labelling):** all 60 labelled by the owner in chat; labels sha256 `494ec657c539a33eaae051d838f4cfd7bf118500d2a652aadc993fd5c529e538` (after the owner changed one label from `UNSURE` to `PUBLIC_SERVICE`, before any model result); counts: PUBLIC_SERVICE 5, NOT 55, UNSURE 0.
+- **O2 (final sample, locked before O3):** the second sample plus 6 posts the owner added (below): candidates 46, controls 20; all 66 labelled by the owner: PUBLIC_SERVICE 11, NOT 55, UNSURE 0; sha256 labels `30d08735d788e32515c2247d50aefd11ac7a6ed10fe1592470833302d58ee301`, inputs `9ce679c533c5f85b12da2963fdde786d12217f7c4faa12a2086d940e77a09c9f`, counts `aee51189196601563edd9d9cdfe8a6c5cb40ea228a0e4dadfbe0d5a24e3f9845`.
 - **O3 (run):** wording sha256 P ____, A ____, B ____; requests ____; tokens in ____, out ____, thinking ____; cost US$ ____.
 - **O4 (decision):** interim, on the second sample: `INSUFFICIENT LABELS` (positives 5 of 10 needed; controls labelled NOT 19; hard negatives 36). No model run. The candidate list was then extended (below) and the sample is to be drawn again.
 - **O5 (G4):** G4 cue list sha256 ____ (recorded before the count); candidate list sha256 ____ (from `sample`); union ____; G4-eligible union ____; per group ____.
@@ -322,6 +323,13 @@ One module, `apps/backend/scripts/poc-public-service-call.ts`, in the shape of `
 - The owner asked to add posts about toll roads, road openings and tax discounts. `tol` already matches every toll mention, so the new candidate terms are `pembukaan jalan`, `jalan dibuka` (road) and `diskon pajak` (tax). The G4 list is unchanged. New candidate cue list sha256 `0f2f955c3a8e319e15fd2ab1f69f5b2956f5edbc3de4268b5fd2e2aed262aaab`.
 - The labels already given are kept: the next draw adds only the newly matched posts to the second sample; the owner labels only those.
 - Test first (the list expectation and matcher cases failed, then 48 of 48 pass through `run-check.ts`), `tsc --noEmit` clean, eslint on the two files: 0 errors. Legal docs: no change.
+
+### Six posts added by hand (2026-12-25, owner, before any model result)
+
+- The sample script reads only posts with a stored caption, so posts of curator-guide accounts (caption blanked after extraction) can never be drawn. The owner saw public-service notices of such accounts in the app.
+- Six such posts (five matching `tol`, one matching `pajak kendaraan`, among active events) were added to the second sample as keyword candidates. Their captions were read, read only, from the stored vendor run output; no scrape and no vendor call.
+- Bias to keep in mind when reading the result: these six were picked because the owner saw them, not drawn; all six are labelled `PUBLIC_SERVICE`, five of them of one kind (holiday toll notices). 6 of the 11 positives are these posts.
+- The pool limit (curator-guide accounts are never drawn) stays in the script.
 
 ### File List
 
