@@ -83,8 +83,9 @@ Owner requirement: ids are cached with a last-update value; a changed value clea
 
 ## Open questions
 
+**Decided by the owner (2026-12-25):** accounts are **not** a filter part. With the Feed for moderators only, a regular user has no list of the events of followed accounts, and Scout does not replace it.
+
 Not answered when the PRD step started. Until the owner says otherwise:
 
-1. **Followed accounts** (open). With the Feed for moderators only, a regular user who follows accounts has no list of their events. Proposal: a part "from accounts I follow" in a filter.
-2. **Running events.** They sit under their start date, as the owner asked; on a phone that pushes today's events below.
-3. **Paging.** Scroll loading, the app's list rule.
+1. **Running events.** They sit under their start date, as the owner asked; on a phone that pushes today's events below.
+2. **Paging.** Scroll loading, the app's list rule.
