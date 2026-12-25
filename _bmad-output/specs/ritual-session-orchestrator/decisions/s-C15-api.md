@@ -18,6 +18,13 @@ Start condition checked by the root on 2026-12-25: slices C13 and C14 are merged
 - A conflict in an `_bmad-output` file where each side only added its own new block is resolved by keeping both, without asking, and reported. Any other conflict goes to the owner. (owner, 2026-12-25, question of the root session)
 - The repository is public: no real post URLs, captions, account or event names, keys, tokens or database URLs in any committed file or pull request text. (`CLAUDE.md` section 5)
 
+## Shared contracts and owner decisions of 2026-12-25 (pull request 468)
+
+- `_bmad-output/planning-artifacts/discovery-shared-contracts.md` holds the shared types, signatures, names, file owners and merge notes of waves 2 and 3. Read it before a story file is written or changed, and before code. A story may add to a shape there; it may not rename, retype or duplicate one. When it and the spine disagree, the spine wins. (that document, introduction; pointed to by the owner in the root session, 2026-12-25)
+- Merge order of wave 2: whichever slice is ready first merges first, C16 may go before C15; the other then merges `origin/master`. (owner, 2026-12-25, section 6.1 and 7)
+- A conflict listed in table 6.3 is resolved without asking; only a conflict that is not in it goes to the owner. This adds to the `_bmad-output` rule above. (owner, 2026-12-25, sections 6.3 and 7)
+- The Settings tab is named "Privasi" ("Privacy") while `personalizationAvailable` is false, "Privasi dan personalisasi" once it is true (web batch). (owner, 2026-12-25, section 7)
+
 ## Shared references
 
 - `_bmad-output/planning-artifacts/epics.md`, heading "Epic 15: Personalized Discovery" and the story's own heading
@@ -40,6 +47,8 @@ Start condition checked by the root on 2026-12-25: slices C13 and C14 are merged
 - Request: dd7a0d7f-9559-4067-b30b-12d4b070fd2d
 
 ## Story 15.5
+
+- Section 6.2 of `discovery-shared-contracts.md`: before backend work, `git fetch origin claude/s-C16`. If C16 is not merged and its branch holds the code, take `load-candidates.ts` and its test unchanged and copy the two shared lines of section 2.3 character for character; if the branch does not hold the code yet, write the signatures of sections 2.1 and 2.3. (that document, section 6.2)
 
 - `buildBucket` has an `openedIds` input (owner, 2026-12-24, Story 15.1 review, decision 2: any open exempts from demotion, PRD FR152; `decisions/s-C13.md`): the story file was to get it from a later story. This story builds the signed-in bucket, so it supplies it from the caller. (root, applying that decision)
 - Read the entries of `_bmad-output/implementation-artifacts/deferred-work.md` that name Story 15.5 before the story file is written. (root)
