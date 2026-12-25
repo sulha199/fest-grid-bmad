@@ -10,13 +10,14 @@ import { isOrganizerAuthoredPost } from '../posts/is-organizer-authored-post.js'
  * rejected. `Mutation.resolveSuggestedEventMatch` calls it (and so will any operator or automated
  * reviewer), so every path applies the same checks and writes the same rows.
  *
- * ACCEPT merges the suggestion's `eventId` (the newly ingested event, the loser) into its
- * `candidateEventId` (the existing event, the winner) through `mergeEvents()`, which also flips the
- * suggestion to `accepted` and journals the merge. **Winner rule (Story 11.35, no switch; narrowed by the owner 2026-12-25):** the dated side wins only when
- * exactly one side of the pair is month-only (every schedule row `month`) AND that month-only side is a stub: its primary post is not
- * organizer-authored (roundup- or curator-sourced) or it has none. Then a dated event keeps its primary post, slug, `detail_level` and
- * `notified_at` and absorbs the placeholder (the new event wins an M1 pair). A month-only event that IS organizer-authored stays the
- * winner as before (it receives the date and notifies, Story 11.33), and in every other combination the candidate wins as before.
+ * ACCEPT merges the pair through `mergeEvents()`, which also flips the suggestion to `accepted` and journals the merge. As a rule the
+ * suggestion's `candidateEventId` (the existing event) is the winner and its `eventId` (the newly ingested event) the loser.
+ * **Winner rule (Story 11.35, no switch; narrowed by the owner 2026-12-25):** the NEW event wins only when the CANDIDATE is a month-only
+ * STUB (every schedule row `month`; its primary post is not organizer-authored, i.e. roundup- or curator-sourced, or it has none) and the
+ * new event is dated (at least one row, and not month-only). Then the dated new event keeps its primary post, slug, `detail_level` and
+ * `notified_at` and absorbs the placeholder (an M1 pair). In every other combination the candidate wins as before: a month-only
+ * ORGANIZER-authored candidate stays the winner (it receives the date and notifies, Story 11.33); a month-only NEW event, stub or not,
+ * loses to a dated candidate; both month-only, both dated, or a new event with no schedule row at all, the candidate wins.
  * `winnerEventId` in the result is the real winner. REJECT records a dismissal and nothing else.
  *
  * The caller owns the transaction (as `drainMatchBacklog` does): this function never opens one, so
@@ -80,8 +81,10 @@ async function chooseWinnerEventId(tx: DbExecutor, candidateEventId: string, new
     .from(schedules)
     .where(inArray(schedules.eventId, [candidateEventId, newEventId]));
   const candidateMonthOnly = isMonthOnlySchedules(rows.filter((row) => row.eventId === candidateEventId));
-  const newMonthOnly = isMonthOnlySchedules(rows.filter((row) => row.eventId === newEventId));
-  if (!candidateMonthOnly || newMonthOnly) return candidateEventId;
+  const newRows = rows.filter((row) => row.eventId === newEventId);
+  // The new side must have at least one row, and only `day` rows count as "dated": a schedule-less new event never absorbs the candidate.
+  const newIsDated = newRows.length > 0 && !isMonthOnlySchedules(newRows);
+  if (!candidateMonthOnly || !newIsDated) return candidateEventId;
   const [candidate] = await tx.select({ postId: events.postId }).from(events).where(eq(events.id, candidateEventId)).limit(1);
   const candidateIsStub = !candidate?.postId || !(await isOrganizerAuthoredPost(candidate.postId, tx));
   return candidateIsStub ? newEventId : candidateEventId;

@@ -3,6 +3,7 @@ import * as assert from 'node:assert';
 import { inArray } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { events, schedules } from '@festgrid/database';
+import { evaluateStoredPair } from './drain-match-backlog.js';
 import { evaluateMonthRuleShadow, formatMonthRuleShadowReport, MONTH_SHADOW_PAIR_CAP } from './month-rule-shadow-evaluation.js';
 
 // Story 11.35 (AC 7): the read-only evaluation mode. Fictional names, a far-off year; every row a test creates is deleted in `t.after`.
@@ -60,6 +61,22 @@ test('evaluateMonthRuleShadow', async (t) => {
     assert.ok(text.includes(`new ${dated.id} -> existing ${placeholder.id}: m1, low -> mid, place anchor`));
     assert.ok(!text.includes(TAG), 'no event name or core name is printed');
     assert.ok(!text.includes('Ridge Hall'));
+  });
+
+  await t.test('the tier change reads the tier the decision used (the core-name clue included), not the clue-free one', async () => {
+    // A pair the clue already made `mid`: the clue-free tier is `low`, the used one `mid`. Counted `mid->mid`, never `low->mid`, and not "lifted by rule M".
+    const withClue: typeof evaluateStoredPair = async (...args) => ({
+      ...(await evaluateStoredPair(...args)),
+      todayTier: 'low',
+      withClueTier: 'mid',
+      monthTodayTier: 'mid',
+      monthLift: true,
+      monthTier: 'mid',
+    });
+    const clueReport = await evaluateMonthRuleShadow(db, { evaluate: withClue });
+    assert.ok((clueReport.byTierChange['mid->mid'] ?? 0) >= 2);
+    assert.strictEqual(clueReport.byTierChange['low->mid'] ?? 0, 0);
+    assert.strictEqual(clueReport.lifted.length, 0, 'a pair already mid with the clue is not a rule-M lift');
   });
 
   await t.test('the pair cap is reported when it is reached', async () => {

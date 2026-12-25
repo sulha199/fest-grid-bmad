@@ -159,11 +159,11 @@ test('resolveSuggestedMatch winner rule (Story 11.35)', async (t) => {
     }
   });
 
-  await t.test('a month-only stub against an event with no schedule rows: the event with no rows is not month-only and wins', async () => {
+  await t.test('a month-only stub candidate against a NEW event with no schedule rows: the candidate wins (a schedule-less event is not "dated")', async () => {
     const candidate = await makeEvent('Wr empty candidate', MONTH, 'curator');
     const newEvent = await makeEvent('Wr empty new', DAY, 'organizer');
     await db.delete(schedules).where(eq(schedules.eventId, newEvent.event.id));
     const result = await accept((await suggest(newEvent.event.id, candidate.event.id, newEvent.post!.id)).id);
-    assert.strictEqual(result.winnerEventId, newEvent.event.id);
+    assert.strictEqual(result.winnerEventId, candidate.event.id);
   });
 });

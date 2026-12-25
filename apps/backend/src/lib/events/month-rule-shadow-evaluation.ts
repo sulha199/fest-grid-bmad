@@ -84,7 +84,12 @@ async function listPairs(executor: DbExecutor, cap: number): Promise<Array<{ new
 }
 
 /** Evaluates every listed pair with the switch at `all` and tallies the report. Performs no writes. */
-export async function evaluateMonthRuleShadow(executor: DbExecutor, options: { cap?: number } = {}): Promise<MonthShadowReport> {
+export async function evaluateMonthRuleShadow(
+  executor: DbExecutor,
+  // `evaluate` is a test seam (default: the real `evaluateStoredPair`), so a test can hand the report a pair whose used tier differs from the clue-free one.
+  options: { cap?: number; evaluate?: typeof evaluateStoredPair } = {},
+): Promise<MonthShadowReport> {
+  const evaluate = options.evaluate ?? evaluateStoredPair;
   const cap = options.cap ?? MONTH_SHADOW_PAIR_CAP;
   const listed = await listPairs(executor, cap);
   const capped = listed.length > cap;
@@ -103,7 +108,7 @@ export async function evaluateMonthRuleShadow(executor: DbExecutor, options: { c
       if (sourcePost) organizerMatch = await resolveOrganizerMatch(executor, candidate.id, sourcePost.accountId, null);
     }
 
-    const evaluation = await evaluateStoredPair(executor, newEvent, candidate, organizerMatch, { monthPlaceholderMode: 'all' });
+    const evaluation = await evaluate(executor, newEvent, candidate, organizerMatch, { monthPlaceholderMode: 'all' });
     if (evaluation.monthCase === null) continue; // listed by the SQL shape but not a rule-M case (the helper decides)
     bump(report.byCase, evaluation.monthCase);
     bump(report.byGate, evaluation.monthGate ?? 'none');
