@@ -1,47 +1,74 @@
 # Scout page: experience draft (2026-12-25)
 
-**Status: draft, not approved.** No PRD, epic or story change has been made yet. Next step after the owner answers the open questions: `bmad-correct-course` (PRD, spine, new epic with the next free numbers).
+**Status: draft, not approved.** No PRD, epic or story change has been made yet. Next steps after the owner accepts the prototype: `bmad-correct-course` (PRD, new epic with the next free numbers), then the architecture step, which takes the inputs below.
 
-**Prototype** (private to the owner): https://claude.ai/artifact/CVKkvbnq7RcZUCU14ZsKuu (phone flow that can be clicked, one frame per state, a desktop layout).
+**Prototype** (private to the owner): https://claude.ai/artifact/CVKkvbnq7RcZUCU14ZsKuu (phone flow that can be clicked, one frame per state, a desktop layout, the shared coming-soon component).
 
 ## Request (owner)
 
 - A new page "Scout" in the main navigation: a list of events matching predefined filters. Signed-out visitors get the sign-in screen.
 - The Feed page becomes moderator-only and moves to the user menu.
-- A filter combination is AND over type, category, keyword, location and time. Combinations are OR-ed. Free users keep at most 3. A "add one more" button past 3, and a "notify me about this filter" button, both answer "Pro feature, coming soon".
+- A filter is AND over type, category, keyword, location and time. Filters are OR-ed. Free users keep at most 3. Adding past 3, and notifications for a filter, answer "Pro feature, coming soon".
 - The location choice gains a "pick a location" option.
 - Event search sorts by the nearest time by default.
 - The page caches event ids locally per page of results already opened.
 - A title and subtitle that explain the page; a UI prototype first.
 
-## What the prototype shows
+## Owner feedback, round 2 (2026-12-25), applied to the prototype
 
-- Title "Scout" with a subtitle that states the OR rule and the order.
-- "Kombinasi saya n / 3": one row per combination with a summary, "ATAU" between rows, collapsible. A row opens the editor.
-- Editor (bottom sheet): keyword, time, location, type, category. The text says all filled parts must match, and any one choice inside a part is enough. An empty combination cannot be saved. Delete is in the same sheet.
-- Location popup: everywhere, device position, saved places, **another location** (address search or a point on the map), radius.
-- "+ Kombinasi" and "Beri tahu saya" carry a PRO mark and open the "coming soon" dialog.
-- Results in the existing card grid, with the line "sorted by nearest time, updated HH.MM" and a "Segarkan" (refresh) button.
+- **Bell per filter row**, also shown while the filter is open. It replaces the one page-wide notify button.
+- **Phone:** only the filters that exist, with an add button under them. The button carries the PRO mark only at the limit.
+- **Desktop:** three filter slots (empty ones are placeholders) and a PRO add button.
+- **Day labels by start date** separate the results. An event that is still running sits under its past start date.
+- **No "Segarkan" button.** The owner asks why it is needed with a good cache; the architecture step confirms that no case needs it.
+- **Shared coming-soon component** (popup) with a "tell me when it is built" button, and two-stage tracking.
+
+## Behaviour in the prototype
+
+- Editor (bottom sheet): keyword, time, location, type, category. All filled parts must match; any one choice inside a part is enough. An empty filter cannot be saved.
+- Location popup: everywhere, device position, saved places, another location (address search or a point on the map), radius.
+- Under a day label the card's mono line shows the start time and the distance.
 - A tweak `paging` switches between scroll loading and numbered pages.
 - First visit: an empty state with one button. Signed out: the sign-in popup over the title and subtitle (the project's popup convention, not the `/login` page).
 
+## Shared coming-soon component (proposal)
+
+- A core component in `packages/ui/src/core/`, with tracking passed in as callbacks (as `UpgradeCta` does).
+- Stage 1, popup opened: `coming_soon_opened { featureId, surface, interestScore: 1 }`.
+- Stage 2, "Kabari saya": `coming_soon_subscribed { featureId, surface, interestScore: 5 }`. The score values are placeholders.
+- Feature ids here: `scout_extra_filter`, `scout_filter_notification`. No filter contents and no location in either event.
+- To notify people later the subscription must be stored on the server (user, feature id, time; row level security). The analytics event alone is not a contact list.
+- Existing "coming soon" surfaces that could move to it: the AI filter popover (Story 11.28) and its settings note, and the subscription cap `UpgradeCta` (its PRD event names stay).
+
 ## Findings in the current code
 
-1. **Order:** `Query.events` already sorts by the next schedule date by default (`apps/backend/src/schema/resolvers.ts`, the `COALESCE(...) ASC, events.id ASC` branch). An ongoing event sorts by its **start** date, so a long exhibition that started weeks ago is listed first.
-2. **OR of AND:** no backend change is needed for the logic. Discovery and Feed already send a condition tree as `query`; a domain builder can OR one `buildEventsQueryCondition({ filter })` result per combination. The `expression` argument is the wrong route: it allows at most 12 nodes (`FILTER_NODE_MAX_NODES`), three full combinations need about 19 to 22, and it rejects `NEXT_7_DAYS`.
-3. **New backend work:** storage for the combinations per user (table with row level security, read and save operations, the cap of 3 enforced on the server).
-4. **Id cache:** revisiting a page can ask `Query.events` for `id in (...)`; the default visibility rules still drop ended, hidden and deleted events. Proposed: `localStorage`, keyed by user, a hash of the combinations and the viewer's date; dropped by "Segarkan", by a changed combination and at sign-out.
-5. **Feed move:** the onboarding wizard exits to `/feed` (`apps/web/src/features/wizard/wizard-registry.ts`), so that target must change. The PRD (Section 3.7, "Display Subscribed Events") gives the feed to every subscriber.
-6. **Pro and cap:** reuse `UpgradeCta`. There is no tier model yet, so, as for the subscription cap, "free" means every user who is not a moderator (assumption).
+1. **Order:** the default list sorts by the next schedule **date**, then by event id (`buildDefaultEventDateOrder`, `apps/backend/src/lib/events/event-list-conditions.ts`). Start **time** is not a sort key, so events of one day are in no time order. Day labels with times need `date, start time, id`.
+2. **Ended events** are hidden by default (`DEFAULT_HIDE_PAST_EVENTS_AFTER_DAYS = 0`). A user who raised that setting would see ended events first; Scout may need to ignore it.
+3. **OR of AND:** no backend change is needed for the logic. Discovery and Feed already send a condition tree as `query`; a domain builder can OR one `buildEventsQueryCondition({ filter })` result per filter. The `expression` argument is the wrong route (12-node limit, no `NEXT_7_DAYS`).
+4. **New backend work:** storage for the filters per user (table with row level security, read and save operations, the cap of 3 enforced on the server), the feature subscription above, and the time sort key.
+5. **Feed move:** the onboarding wizard exits to `/feed` (`apps/web/src/features/wizard/wizard-registry.ts`). The PRD (Section 3.7, "Display Subscribed Events") gives the feed to every subscriber.
+6. **Pro and cap:** there is no tier model yet, so, as for the subscription cap, "free" means every user who is not a moderator (assumption).
+
+## Inputs for the architecture step: id cache and revalidation
+
+Owner requirement: ids are cached with a last-update value; a changed value clears the cache, and a schedule change on an event counts as a change. To investigate there:
+
+- **No last-update exists today:** neither `events` nor `schedules` has an `updated_at` column.
+- **New matches:** an event added after the cache was filled is not among the cached ids, so per-id timestamps cannot see it. A catalogue-wide "last changed" value (one cheap read) covers it.
+- **Time passing** changes results with no row change (events end, "today" and "weekend" move). The cache key needs the viewer's date.
+- **All writers** (extraction, moderation, merges, data scripts, manual SQL) must move the value; a database trigger is more reliable than application code.
+- **Viewer side:** edited filters, an edited saved location and a moved device position change the key. Sign-out drops the cache.
+- **Refresh button:** confirm it is not needed, including when the revalidation read fails.
+- **Prior art:** personalized Discovery stores id lists with `inputs_changed_at` and staleness rules (`discovery_buckets`, `Query.discovery`, Epic 15).
 
 ## Assumptions to confirm
 
-- "3" counts saved combinations, stored on the server per account.
+- "3" counts saved filters, stored on the server per account.
 - "Pilih lokasi / mirip saat ini" means an ad hoc point (search or map) beside the existing choices.
-- Extra time choices "weekend" and "this month" are a proposal; today the app has Today, Next 7 days and Anytime.
+- Time choices "weekend" and "this month" are a proposal; today the app has Today, Next 7 days and Anytime.
 
 ## Open questions
 
-1. **Followed accounts.** With the Feed for moderators only, a regular user who follows accounts has no list of their events. Proposal: a part "from accounts I follow" in a combination.
-2. **Ongoing events.** Keep them first (by start date), or sort them as today?
+1. **Followed accounts.** With the Feed for moderators only, a regular user who follows accounts has no list of their events. Proposal: a part "from accounts I follow" in a filter.
+2. **Running events.** Under their start date they sit on top and, on a phone, push today's events below. Keep, or list them under today?
 3. **Paging.** Scroll loading (the app's list rule) or numbered pages?
