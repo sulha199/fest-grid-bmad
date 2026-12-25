@@ -3,11 +3,13 @@ import * as assert from 'node:assert';
 import { inArray, like, sql } from 'drizzle-orm';
 import { events, schedules, discoveryBuckets } from '@festgrid/database';
 import { db, enableQueryDebug, resetExecutedQueryCount, getExecutedQueryCount } from '../../db/client.js';
+import { DISCOVERY_ALGO_VERSION } from '@festgrid/domain/discovery';
 import { readAnonymousDailyRunAt, readAnonymousRow, writeAnonymousBucket } from './anonymous-bucket-store.js';
 import {
   DAILY_RUN_DUE_MINUTE_UTC, DAILY_RUN_LAST_TICK_MINUTE_UTC, DAILY_RUN_MIN_REMAINING_MS, DAILY_RUN_WAIT_LIMIT_MINUTE_UTC,
-  runDiscoveryRebuildTick, setDailyCandidatesLoaderForTest,
+  runDiscoveryRebuildTick,
 } from './daily-rebuild.js';
+import { readAnonymousBucket, setAnonymousCandidatesLoaderForTest } from './read-anonymous-bucket.js';
 import { setDailyScrapeGateForTest } from './daily-rebuild-gate.js';
 import { loadDiscoveryCandidatesByList } from './load-candidates.js';
 
@@ -51,7 +53,7 @@ test('runDiscoveryRebuildTick (Story 15.11)', async (t) => {
   const switchBefore = process.env.DISCOVERY_PERSONALIZATION_ENABLED;
   t.after(async () => {
     setDailyScrapeGateForTest(null);
-    setDailyCandidatesLoaderForTest(null);
+    setAnonymousCandidatesLoaderForTest(null);
     enableQueryDebug(false);
     if (switchBefore === undefined) delete process.env.DISCOVERY_PERSONALIZATION_ENABLED; else process.env.DISCOVERY_PERSONALIZATION_ENABLED = switchBefore;
     await db.delete(events).where(inArray(events.id, created));
@@ -152,7 +154,7 @@ test('runDiscoveryRebuildTick (Story 15.11)', async (t) => {
 
   await t.test('a failing loader never throws out of the tick, logs the name only, leaves the row due; the next tick builds it', async () => {
     await deleteRow();
-    setDailyCandidatesLoaderForTest(async () => { throw new RangeError('secret loader text'); });
+    setAnonymousCandidatesLoaderForTest(async () => { throw new RangeError('secret loader text'); });
     const failed = await runQuiet(T_0440);
     assert.strictEqual(failed.anonymousBuilt, false);
     assert.ok(lines.some((l) => l.includes('discovery_rebuild_tick_failed') && l.includes('RangeError')));
@@ -160,7 +162,7 @@ test('runDiscoveryRebuildTick (Story 15.11)', async (t) => {
     assert.strictEqual(await readAnonymousDailyRunAt(), null);
     const lastFailed = await runQuiet(T_0555);
     assert.ok(lastFailed.anonymousBuilt === false && lines.some((l) => l.includes('DiscoveryDailyRunIncomplete')), 'a failed last tick raises the alarm metric');
-    setDailyCandidatesLoaderForTest(null);
+    setAnonymousCandidatesLoaderForTest(null);
     assert.strictEqual((await runQuiet(T_0500)).anonymousBuilt, true);
   });
 
@@ -173,7 +175,7 @@ test('runDiscoveryRebuildTick (Story 15.11)', async (t) => {
 
   await t.test('a newer row wins the write: not counted as built, daily_run_at unset, the next tick builds again', async () => {
     await deleteRow();
-    setDailyCandidatesLoaderForTest(async (args) => {
+    setAnonymousCandidatesLoaderForTest(async (args) => {
       // A read builds a newer row while the tick is loading.
       await writeAnonymousBucket({ lists: { anytime: [], today: [], next7: [] }, forDay: '2036-03-10', generatedAt: new Date('2036-03-10T09:00:00Z'), builtBy: 'INLINE' });
       return loadDiscoveryCandidatesByList(args);
@@ -182,7 +184,7 @@ test('runDiscoveryRebuildTick (Story 15.11)', async (t) => {
     assert.strictEqual(result.anonymousBuilt, false);
     assert.strictEqual(await readAnonymousDailyRunAt(), null);
     assert.ok(lines.some((l) => l.includes('DiscoveryDailyRunIncomplete')), 'superseded on the last tick: still due');
-    setDailyCandidatesLoaderForTest(null);
+    setAnonymousCandidatesLoaderForTest(null);
     await db.execute(sql`UPDATE discovery_buckets SET generated_at = '2036-03-10T00:00:00Z' WHERE user_id IS NULL`);
     assert.strictEqual((await runQuiet(T_0500)).anonymousBuilt, true);
   });
@@ -195,5 +197,64 @@ test('runDiscoveryRebuildTick (Story 15.11)', async (t) => {
     await runQuiet(NEXT_DAY);
     assert.strictEqual((await readAnonymousRow('TODAY'))!.forDay, '2036-03-11');
     assert.ok(ours((await readAnonymousRow('ANYTIME'))!.ids).includes(e2));
+  });
+
+  const BUILD_LINE_KEYS = ['builtBy', 'candidates', 'durationMs', 'event', 'lists', 'written'];
+
+  await t.test('cross-story (a): a row written by the tick is served by the real read with no claim and no build; both build lines carry the same keys', async () => {
+    await deleteRow();
+    await runQuiet(T_0500);
+    const dailyLine = logs().find((l) => l.event === 'discovery_anonymous_build')!;
+    enableQueryDebug(true);
+    resetExecutedQueryCount();
+    lines.length = 0;
+    const served = await readAnonymousBucket('ANYTIME', { now: T_0555 });
+    assert.strictEqual(getExecutedQueryCount(), 1, 'one SELECT: no claim, no build');
+    enableQueryDebug(false);
+    assert.strictEqual(served?.source, 'ANONYMOUS');
+    assert.ok(ours(served!.ids).includes(e1));
+    assert.ok(!lines.some((l) => l.includes('discovery_anonymous_build')));
+    // The read build's line, from a stale row on the next Jakarta day.
+    await db.execute(sql`UPDATE discovery_buckets SET updated_at = now() - interval '1 hour' WHERE user_id IS NULL`);
+    const origLog = console.log;
+    const captured: string[] = [];
+    console.log = (...a: unknown[]) => { captured.push(a.map(String).join(' ')); };
+    try { await readAnonymousBucket('ANYTIME', { now: new Date('2036-03-10T18:00:00Z') }); } finally { console.log = origLog; }
+    const readLine = JSON.parse(captured.find((l) => l.includes('discovery_anonymous_build'))!);
+    assert.strictEqual(readLine.builtBy, 'INLINE');
+    assert.deepStrictEqual(Object.keys(readLine).sort(), BUILD_LINE_KEYS);
+    assert.deepStrictEqual(Object.keys(dailyLine).sort(), BUILD_LINE_KEYS);
+  });
+
+  await t.test('cross-story (b): a read build after the Jakarta day change, then a tick: the row is due again and the tick rebuilds it and sets daily_run_at', async () => {
+    await deleteRow();
+    await runQuiet(T_0500);
+    await db.execute(sql`UPDATE discovery_buckets SET updated_at = now() - interval '1 hour' WHERE user_id IS NULL`);
+    const origLog = console.log;
+    console.log = () => {};
+    try { await readAnonymousBucket('ANYTIME', { now: new Date('2036-03-10T18:00:00Z') }); } finally { console.log = origLog; }
+    const [afterRead] = await db.select().from(discoveryBuckets).where(sql`user_id IS NULL`);
+    assert.strictEqual(afterRead.builtBy, 'INLINE');
+    assert.strictEqual(afterRead.forDay, '2036-03-11');
+    assert.strictEqual(afterRead.dailyRunAt?.toISOString(), T_0500.toISOString(), 'the read leaves daily_run_at as it was');
+    const nextMorning = new Date('2036-03-11T05:00:00Z');
+    assert.strictEqual((await runQuiet(nextMorning)).anonymousBuilt, true, 'daily_run_at is before 04:30 of the new day: due');
+    const [afterTick] = await db.select().from(discoveryBuckets).where(sql`user_id IS NULL`);
+    assert.strictEqual(afterTick.builtBy, 'DAILY');
+    assert.strictEqual(afterTick.dailyRunAt?.toISOString(), nextMorning.toISOString());
+    assert.strictEqual((await runQuiet(new Date('2036-03-11T05:55:00Z'))).anonymousBuilt, false, 'then it is not due');
+  });
+
+  await t.test('AC 6c: the write guard also lets the tick win over a newer generated_at of an earlier for_day, or of another algo_version', async () => {
+    await deleteRow();
+    await writeAnonymousBucket({ lists: { anytime: [], today: [], next7: [] }, forDay: '2036-03-09', generatedAt: new Date('2036-03-10T09:00:00Z'), builtBy: 'INLINE' });
+    assert.strictEqual((await runQuiet(T_0500)).anonymousBuilt, true, 'earlier for_day, newer generated_at');
+    assert.strictEqual((await readAnonymousRow('ANYTIME'))!.forDay, '2036-03-10');
+    await deleteRow();
+    await writeAnonymousBucket({ lists: { anytime: [], today: [], next7: [] }, forDay: '2036-03-10', generatedAt: new Date('2036-03-10T09:00:00Z'), builtBy: 'INLINE' });
+    await db.execute(sql`UPDATE discovery_buckets SET algo_version = ${DISCOVERY_ALGO_VERSION + 1} WHERE user_id IS NULL`);
+    assert.strictEqual((await runQuiet(T_0500)).anonymousBuilt, true, 'other algo_version, newer generated_at');
+    assert.strictEqual((await readAnonymousRow('ANYTIME'))!.algoVersion, DISCOVERY_ALGO_VERSION);
+    assert.ok(await readAnonymousDailyRunAt() instanceof Date);
   });
 });

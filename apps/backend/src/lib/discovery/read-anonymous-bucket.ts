@@ -3,8 +3,9 @@ import { DEFAULT_VIEWER_TIMEZONE } from '@festgrid/domain/users';
 import { resolveTodayISO } from '@festgrid/domain/events';
 import type { DiscoveryListName, StoredDiscoveryBucket } from './bucket-types.js';
 import { claimAnonymousBuild, readAnonymousRow, writeAnonymousBucket, type AnonymousRow } from './anonymous-bucket-store.js';
-import { buildAnonymousLists } from './build-anonymous-bucket.js';
-import { loadDiscoveryCandidatesByList } from './load-candidates.js';
+import { loadAndBuildAnonymousLists, logAnonymousBuild } from './build-anonymous-bucket.js';
+
+export { setAnonymousCandidatesLoaderForTest } from './build-anonymous-bucket.js';
 
 const LIST_KEY = { ANYTIME: 'anytime', TODAY: 'today', NEXT_7_DAYS: 'next7' } as const;
 
@@ -29,28 +30,14 @@ async function queryAnonymousBucket(list: DiscoveryListName, { now }: { now: Dat
     if (!claim.claimed) return asBucket(old);
 
     const startedAt = Date.now();
-    const candidates = await candidatesLoader({ userId: null, now, timezone: DEFAULT_VIEWER_TIMEZONE });
-    const lists = await buildAnonymousLists({ now, candidates });
-    const written = await writeAnonymousBucket({ lists, forDay: today, generatedAt: now, builtBy: 'INLINE' });
-    console.log(JSON.stringify({
-      event: 'discovery_anonymous_build',
-      candidates: { anytime: candidates.anytime.length, today: candidates.today.length, next7: candidates.next7.length },
-      lists: { anytime: lists.anytime.length, today: lists.today.length, next7: lists.next7.length },
-      written,
-      durationMs: Date.now() - startedAt,
-    }));
+    const { forDay, candidates, lists } = await loadAndBuildAnonymousLists({ now });
+    const written = await writeAnonymousBucket({ lists, forDay, generatedAt: now, builtBy: 'INLINE' });
+    logAnonymousBuild({ builtBy: 'INLINE', candidates, lists, written, startedAt });
     return { ids: lists[LIST_KEY[list]], generatedAt: now, source: 'ANONYMOUS' };
   } catch (error) {
     console.error(JSON.stringify({ event: 'discovery_anonymous_build_failed', list, message: error instanceof Error ? error.name : 'error' }));
     return asBucket(old);
   }
-}
-
-let candidatesLoader = loadDiscoveryCandidatesByList;
-
-/** Test seam: a loader that throws proves that a failed build serves the old row, else the date order. */
-export function setAnonymousCandidatesLoaderForTest(fn: typeof loadDiscoveryCandidatesByList | null): void {
-  candidatesLoader = fn ?? loadDiscoveryCandidatesByList;
 }
 
 let anonymousBucketQuery = queryAnonymousBucket;

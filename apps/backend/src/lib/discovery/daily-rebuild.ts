@@ -1,9 +1,6 @@
-import { DEFAULT_VIEWER_TIMEZONE } from '@festgrid/domain/users';
-import { resolveTodayISO } from '@festgrid/domain/events';
 import { emitOpsMetric, OpsMetric } from '../metrics/emit-metric.js';
 import { readAnonymousDailyRunAt, writeAnonymousBucket } from './anonymous-bucket-store.js';
-import { buildAnonymousLists } from './build-anonymous-bucket.js';
-import { loadDiscoveryCandidatesByList } from './load-candidates.js';
+import { loadAndBuildAnonymousLists, logAnonymousBuild } from './build-anonymous-bucket.js';
 import { readDailyScrapeState, type DailyScrapeCondition } from './daily-rebuild-gate.js';
 
 // Story 15.11 (AD-67): untested start values. The CDK stack cannot import these; `festgrid-backend-stack.test.ts` pins the cron strings and
@@ -27,13 +24,6 @@ export type DiscoveryRebuildTickResult = {
 
 const minuteOfDayUtc = (date: Date) => date.getUTCHours() * 60 + date.getUTCMinutes();
 
-let candidatesLoader = loadDiscoveryCandidatesByList;
-
-/** Test seam: a loader that throws proves that a bad build leaves the row due. */
-export function setDailyCandidatesLoaderForTest(fn: typeof loadDiscoveryCandidatesByList | null): void {
-  candidatesLoader = fn ?? loadDiscoveryCandidatesByList;
-}
-
 /**
  * Builds the anonymous row when due. Returns whether this tick built it and whether the row was due at all.
  * The server switch is not read here (AD-69 rule 1, FR154). Only this function passes `dailyRunAt` (AD-67 rule 3).
@@ -45,26 +35,12 @@ async function runAnonymousStep(now: Date, getRemainingTimeInMillis: () => numbe
   if (!due) return { due: false, built: false };
   if (getRemainingTimeInMillis() < DAILY_RUN_MIN_REMAINING_MS) return { due: true, built: false };
 
-  const startedAt = Date.now();
   // AC 5: the clock read just before the candidates are loaded. Injected so a test can pin it (testing.md, time in tests).
+  const startedAt = Date.now();
   const buildStart = readClock();
-  const candidates = await candidatesLoader({ userId: null, now, timezone: DEFAULT_VIEWER_TIMEZONE });
-  const lists = await buildAnonymousLists({ now, candidates });
-  const written = await writeAnonymousBucket({
-    lists,
-    forDay: resolveTodayISO(now, DEFAULT_VIEWER_TIMEZONE),
-    generatedAt: buildStart,
-    builtBy: 'DAILY',
-    dailyRunAt: buildStart,
-  });
-  console.log(JSON.stringify({
-    event: 'discovery_anonymous_build',
-    builtBy: 'DAILY',
-    candidates: { anytime: candidates.anytime.length, today: candidates.today.length, next7: candidates.next7.length },
-    lists: { anytime: lists.anytime.length, today: lists.today.length, next7: lists.next7.length },
-    written,
-    durationMs: Date.now() - startedAt,
-  }));
+  const { forDay, candidates, lists } = await loadAndBuildAnonymousLists({ now });
+  const written = await writeAnonymousBucket({ lists, forDay, generatedAt: buildStart, builtBy: 'DAILY', dailyRunAt: buildStart });
+  logAnonymousBuild({ builtBy: 'DAILY', candidates, lists, written, startedAt });
   return { due: true, built: written };
 }
 
