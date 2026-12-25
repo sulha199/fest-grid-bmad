@@ -439,6 +439,9 @@ export class FestgridBackendStack extends cdk.Stack {
         DEDUP_CORE_NAME_CLUE: process.env.DEDUP_CORE_NAME_CLUE || 'false',
         // Story 11.35 (AD-30 Rule 7, planned rule M): the month-placeholder switch (`off` default, `place`, `all`), on the same three Lambdas.
         DEDUP_MONTH_PLACEHOLDER: process.env.DEDUP_MONTH_PLACEHOLDER || 'off',
+        // Story 15.2 (AD-69 rule 1): the Personalized Discovery server switch, default off ('false'), on the API Lambda (serves Query.discovery and its mutations)
+        // and the Notifier Lambda (runs the daily rebuild) only. Only the string 'true' turns it on; the owner sets it after the counsel review of AD-69.
+        DISCOVERY_PERSONALIZATION_ENABLED: process.env.DISCOVERY_PERSONALIZATION_ENABLED || 'false',
         GEMINI_FILTER_MODEL: process.env.GEMINI_FILTER_MODEL,
         API_KEY_INVALID_ATTEMPTS_THRESHOLD: process.env.API_KEY_INVALID_ATTEMPTS_THRESHOLD,
         GEMINI_POSTS_PER_KEY_PER_CYCLE: process.env.GEMINI_POSTS_PER_KEY_PER_CYCLE,
@@ -714,6 +717,9 @@ export class FestgridBackendStack extends cdk.Stack {
       ...sharedLambdaProps,
       timeout: cdk.Duration.seconds(300),
       environment: {
+        // Story 15.2 (AD-69 rule 1): the Personalized Discovery server switch, default off ('false'), on the API Lambda (serves Query.discovery and its mutations)
+        // and the Notifier Lambda (runs the daily rebuild) only. Only the string 'true' turns it on; the owner sets it after the counsel review of AD-69.
+        DISCOVERY_PERSONALIZATION_ENABLED: process.env.DISCOVERY_PERSONALIZATION_ENABLED || 'false',
         STAGE: stageName,
         BACKEND_PORT: '4000',
         DATABASE_URL: dbUrlSecret.secretValue.unsafeUnwrap(),

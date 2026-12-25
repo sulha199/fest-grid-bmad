@@ -1,0 +1,72 @@
+import test from 'node:test';
+import * as assert from 'node:assert';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import { buildDefaultEventVisibilityConditions } from '@festgrid/domain/events';
+import { buildDefaultEventDateOrder, buildEventFieldMap, buildEventListVisibilityConditions, eventListRowProjection, nextDateSortSql } from './event-list-conditions.js';
+
+// Story 15.4 AC 8: the module moved out of the `events` resolver; the text of the default order, the visibility list and the field map is
+// the text the list always had ("list results do not change"). The behavioural proof is the unchanged `events-*.test.ts` family.
+const dialect = new PgDialect();
+const text = (query: Parameters<PgDialect['sqlToQuery']>[0]) => dialect.sqlToQuery(query).sql.replace(/\s+/g, ' ').trim();
+
+test('the default order is the list\'s three-step next-date key ending in the unique events.id', () => {
+  const rendered = dialect.sqlToQuery(buildDefaultEventDateOrder('2036-03-10'));
+  assert.deepStrictEqual(rendered.params, ['2036-03-10']);
+  const expected =
+    'COALESCE( ' +
+    '(SELECT (CASE WHEN s2.date_precision = \'month\' THEN COALESCE(s2.display_end_date, s2.display_start_date) ELSE s2.display_start_date END) FROM schedules s2 ' +
+    'WHERE s2.event_id = "events"."id" AND s2.is_display AND COALESCE(s2.display_end_date, s2.display_start_date) >= $1 ' +
+    'ORDER BY (CASE WHEN s2.date_precision = \'month\' THEN COALESCE(s2.display_end_date, s2.display_start_date) ELSE s2.display_start_date END) ASC, s2.event_start_time ASC NULLS LAST LIMIT 1), ' +
+    '(SELECT (CASE WHEN s3.date_precision = \'month\' THEN COALESCE(s3.display_end_date, s3.display_start_date) ELSE s3.display_start_date END) FROM schedules s3 ' +
+    'WHERE s3.event_id = "events"."id" AND s3.is_main_schedule = true AND s3.is_display ' +
+    'ORDER BY (CASE WHEN s3.date_precision = \'month\' THEN COALESCE(s3.display_end_date, s3.display_start_date) ELSE s3.display_start_date END) ASC, s3.event_start_time ASC NULLS LAST LIMIT 1), ' +
+    '(SELECT (CASE WHEN s4.date_precision = \'month\' THEN COALESCE(s4.display_end_date, s4.display_start_date) ELSE s4.display_start_date END) FROM schedules s4 ' +
+    'WHERE s4.event_id = "events"."id" AND s4.is_display ' +
+    'ORDER BY (CASE WHEN s4.date_precision = \'month\' THEN COALESCE(s4.display_end_date, s4.display_start_date) ELSE s4.display_start_date END) ASC, s4.event_start_time ASC NULLS LAST LIMIT 1) ' +
+    ') ASC, "events"."id" ASC';
+  assert.strictEqual(text(buildDefaultEventDateOrder('2036-03-10')), expected);
+  assert.ok(text(buildDefaultEventDateOrder('2036-03-10')).endsWith('"events"."id" ASC'), 'the order ends in the unique key');
+});
+
+test('a month row sorts by the last day of its month, any other row by its display start date', () => {
+  assert.strictEqual(
+    text(nextDateSortSql('x')),
+    "(CASE WHEN x.date_precision = 'month' THEN COALESCE(x.display_end_date, x.display_start_date) ELSE x.display_start_date END)",
+  );
+});
+
+test('the visibility list is the domain function\'s output for the same input', () => {
+  const now = new Date('2036-03-10T05:00:00Z');
+  assert.deepStrictEqual(
+    buildEventListVisibilityConditions({ hidePastEventsAfterDays: 3, userId: 'u1', now }),
+    buildDefaultEventVisibilityConditions({ hidePastEventsAfterDays: 3, userId: 'u1', now }),
+  );
+  assert.deepStrictEqual(
+    buildEventListVisibilityConditions({ hidePastEventsAfterDays: 0, userId: null, now }),
+    buildDefaultEventVisibilityConditions({ hidePastEventsAfterDays: 0, userId: null, now }),
+  );
+});
+
+test('the field map keeps the list\'s fields; the user-bound ones are false for a signed-out caller', () => {
+  const pastCutoff = { instant: '2036-03-10T05:00:00.000Z', hidePastEventsAfterDays: 0 };
+  const signedOut = buildEventFieldMap({ userId: null, pastCutoff });
+  for (const key of ['id', 'eventName', 'scheduleDateRange', 'scheduleEndedBoundary', 'isFavorited', 'isAddedToCalendar', 'isFromSubscribedAccount', 'isReportedByCurrentUser', 'isPastEvent', 'isHiddenByModeration', 'favoriteCount', 'socialMediaAccountProfileId']) {
+    assert.ok(key in signedOut, `field map has ${key}`);
+  }
+  for (const key of ['isFavorited', 'isAddedToCalendar', 'isFromSubscribedAccount', 'isReportedByCurrentUser'] as const) {
+    assert.strictEqual(text(signedOut[key] as never), 'false', `${key} is false with no user`);
+  }
+  const signedIn = buildEventFieldMap({ userId: '00000000-0000-4000-8000-000000000001', pastCutoff });
+  assert.notStrictEqual(text(signedIn.isFavorited as never), 'false');
+  assert.strictEqual(
+    text(signedOut.isPastEvent),
+    text(buildEventFieldMap({ userId: 'x', pastCutoff }).isPastEvent),
+    'isPastEvent depends on the cutoff only, not on the user',
+  );
+});
+
+test('the row projection carries the joined image and post columns every list item needs', () => {
+  assert.deepStrictEqual(Object.keys(eventListRowProjection).sort(), [
+    'durableImageUrl', 'durableThumbnailUrl', 'id', 'imageUrl', 'imageUrlExpiresAt', 'isImageStorageOptedIn', 'originalPostUrl', 'postId', 'sourcePostUrl', 'videoUrl',
+  ]);
+});

@@ -4409,6 +4409,30 @@ items:
      ref: [], touches: [web:events, pkg:ui, cross:i18n],
      note: "Missed by BUG-044: EventDetailView sends statusLabels to the compact card only for month rows."}
 
+  FIND-261224-9en:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 15.2 review deferrals: writer rules for the discovery tables (anonymous upsert target, trim and de-duplicate arrays, counter reset)",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:database],
+     note: "Deferred from: code review of story-15.2 (2026-12-24). 3 findings."}
+
+  FIND-261225-ov0:
+    {type: finding, status: backlog, created: 2026-12-25,
+     impact: internal, effort: s,
+     title: "Slice C14 review deferrals: shared edit points of the discovery read, loader limits, ratchet depth, duplicated helpers",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:database],
+     note: "Deferred from: slice review of C14 (stories 15.2 and 15.4) (2026-12-25). 5 findings."}
+
+  FIND-261225-7z7:
+    {type: finding, status: backlog, created: 2026-12-25,
+     impact: internal, effort: s,
+     title: "Slice C14 review 2 deferrals: source label of an ids call against AC 3, switch ratchet regex gaps",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: slice review 2 of C14 (stories 15.2 and 15.4) (2026-12-25). 2 findings."}
+
   # ── 2026-12-25 ───────────────────────────────────────────────────────────
   CC-261225-sda:
     {type: proposal, status: triaged, created: 2026-12-25,

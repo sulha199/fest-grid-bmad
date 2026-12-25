@@ -21,6 +21,7 @@ const config: CodegenConfig = {
           EventLinkDescriptor: '../lib/graphql-mappers.js#EventLinkDescriptorParent',
           RegistrationOptionDescriptor: '../lib/graphql-mappers.js#RegistrationOptionDescriptorParent',
           Report: '../lib/graphql-mappers.js#ReportParent',
+          UserSettings: '../lib/graphql-mappers.js#UserSettingsParent',
           Widget: '../lib/graphql-mappers.js#WidgetParent',
           PublicWidget: '../lib/graphql-mappers.js#PublicWidgetParent',
           AIEventFilter: '../lib/graphql-mappers.js#AIEventFilterParent',

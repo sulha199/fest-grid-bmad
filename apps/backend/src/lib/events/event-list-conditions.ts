@@ -1,0 +1,226 @@
+import { and, eq, exists, or, sql, type SQL } from 'drizzle-orm';
+import { events, schedules, posts, favorites, calendarAdditions, subscriptions, reports, socialMediaAccountProfiles } from '@festgrid/database';
+import { activeOnly, buildPastCutoffDateSql } from '@festgrid/graphql-select';
+import { buildDefaultEventVisibilityConditions } from '@festgrid/domain/events';
+import type { QueryCondition } from '@festgrid/domain/query';
+import { db } from '../../db/client.js';
+import { buildEventAccountMatchCondition } from './event-account-match.js';
+
+/**
+ * Story 15.4 (AD-64 rule 1, AD-65 "Prevents: a second copy of the visibility rules", readiness G3-1): the parts of the event list that
+ * `Query.events` and `Query.discovery` must read the same way, moved out of the `events` resolver (a move, not a change: the SQL text of
+ * the field map, the default visibility and the default date order is what the list always had). Nothing here is copied by the Discovery
+ * read: `apps/backend/src/lib/discovery` calls it, and `discovery-read-pipeline.ratchet.test.ts` pins that no other file defines the
+ * default visibility condition.
+ */
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Story 11.13 (owner decision 2026-12-13, finding D1): the rows that decide "past" for an event. A row counts when it is flagged
+ * (`is_display`); an event with NO flagged row (vendor-only registration, every row blocked) falls back to ALL its rows, as before the
+ * story, so it is not called ended while its dates are still ahead. The alias `f` keeps the inner lookup apart from the outer `schedules`.
+ */
+export function flaggedOrNoFlaggedRowSql(eventId: unknown) {
+  return sql`(${schedules.isDisplay} OR NOT EXISTS (SELECT 1 FROM schedules f WHERE f.event_id = ${eventId} AND f.is_display))`;
+}
+
+/**
+ * Story 11.33 (AD-58 planned amendment 3): the sort date of a schedule row in the next-date ordering of `Query.events` (subqueries
+ * s2 to s4). A `month` row sorts by the last day of its month, any other row by its display start date. `alias` is a literal of this
+ * file (never user input).
+ */
+export function nextDateSortSql(alias: string) {
+  return sql.raw(
+    `(CASE WHEN ${alias}.date_precision = 'month' THEN COALESCE(${alias}.display_end_date, ${alias}.display_start_date) ELSE ${alias}.display_start_date END)`
+  );
+}
+
+/**
+ * The date range of one row for the past test. A flagged row uses its display columns (unchanged); an unflagged row has none (they are
+ * NULL), so it uses its stored dates: only reached for an event with no flagged row (`flaggedOrNoFlaggedRowSql`).
+ */
+export function pastRowRangeSql() {
+  return sql`daterange(COALESCE(${schedules.displayStartDate}, ${schedules.eventStartDate}), COALESCE(${schedules.displayEndDate}, ${schedules.displayStartDate}, ${schedules.eventEndDate}, ${schedules.eventStartDate}), '[]')`;
+}
+
+export type EventListPastCutoff = { instant: string; hidePastEventsAfterDays: number };
+
+/**
+ * The default visibility of the list (past events hidden by the schedules' own zones, and for a signed-in caller the events they reported),
+ * built from the request's one `now`. Story 0.36 AC7: the same `now` is passed to `buildEventFieldMap`'s `pastCutoff`, so `isPastEvent`
+ * and this gate agree on one instant. `Query.discovery` passes `hidePastEventsAfterDays: 0` (AD-64 rule 1: past events are hidden at
+ * once, whatever the user's setting).
+ */
+export function buildEventListVisibilityConditions(input: { hidePastEventsAfterDays: number; userId: string | null; now: Date }): QueryCondition[] {
+  return buildDefaultEventVisibilityConditions({ hidePastEventsAfterDays: input.hidePastEventsAfterDays, userId: input.userId, now: input.now });
+}
+
+/** The field map of the DSL (`buildDrizzleWhere(condition, fieldMap)`) for the `events` list. */
+export function buildEventFieldMap({ userId, pastCutoff }: { userId: string | null; pastCutoff: EventListPastCutoff }) {
+  return {
+    id: events.id,
+    eventName: events.eventName,
+    description: events.description,
+    location: events.location,
+    types: events.types,
+    categories: events.categories,
+    sourceSocialMediaAccountId: events.sourceSocialMediaAccountId,
+    postId: events.postId,
+    // Story 3.6v (AD-31 Rule 4) -- routed through the shared account-match helper instead of
+    // a bare `posts.accountId` column comparison, so a filter by account matches an event
+    // linked to that account via ANY of its posts (`event_posts`), not only its current
+    // primary post -- required so an event promoted from a roundup stays matched against the
+    // account that originally posted about it. See drizzle-where.ts's `matchCondition`
+    // descriptor handling and `event-account-match.ts`.
+    socialMediaAccountProfileId: {
+      matchCondition: (accountIds: unknown[]) => {
+        const validIds = (accountIds as unknown[]).filter(
+          (id): id is string => typeof id === 'string' && UUID_PATTERN.test(id)
+        );
+        // No valid id => matches nothing (and issues no subquery at all).
+        return or(...validIds.map((id) => buildEventAccountMatchCondition(id))) ?? sql`false`;
+      },
+    },
+    hashtags: posts.hashtags, // mapped to joined table, #-prefixed search (added 2026-08-28)
+    performers: schedules.performers, // mapped to joined table
+    scheduleLocation: schedules.location, // to support filtering by schedule location
+    scheduleCoordinates: { latColumn: schedules.latitude, lngColumn: schedules.longitude },
+    scheduleDateRange: {
+      table: schedules,
+      eventIdCol: schedules.eventId,
+      correlateCol: events.id,
+      // Story 11.13 (AD-58 Rule 3): the list reads the DISPLAY dates of the rows that count (`is_display`); a registration window shows its
+      // end as a dummy date. `conditionCol` adds `AND is_display` inside the EXISTS (the generated columns are NULL for an unflagged row).
+      startCol: schedules.displayStartDate,
+      endCol: schedules.displayEndDate,
+      conditionCol: schedules.isDisplay,
+      // Story 11.33 (AD-58 planned amendment 3): a `month` row matches only an open-ended window or one that contains its whole month.
+      precisionCol: schedules.datePrecision,
+      applicableDaysOfWeekCol: schedules.applicableDaysOfWeek,
+      // BUG-096: lets the default-visibility `overlaps` cutoff read each schedule's own zone.
+      timezoneCol: schedules.timezone,
+      timezoneStatusCol: schedules.timezoneStatus,
+    },
+    // Story 0.i5d (AD-20 Rule 2/4) -- the TODAY temporal-filter bucket's `!ended` boundary.
+    // Extends the same fieldMap-descriptor-to-EXISTS-subquery pattern `scheduleDateRange`
+    // already uses above; see `drizzle-where.ts`'s `notEnded` case for the SQL shape.
+    scheduleEndedBoundary: {
+      table: schedules,
+      eventIdCol: schedules.eventId,
+      correlateCol: events.id,
+      startCol: schedules.displayStartDate,
+      endCol: schedules.displayEndDate,
+      conditionCol: schedules.isDisplay,
+      endTimeCol: schedules.eventEndTime,
+    },
+    adminArea: sql`(${schedules.locationDetails}->>'adminArea')`,
+    venueType: sql`(${schedules.locationDetails}->>'venueType')`,
+    isFree: sql`(${schedules.ticketPrice} ILIKE 'free' OR ${schedules.ticketPrice} ILIKE 'gratis')`,
+    isFavorited: userId ? exists(
+      db.select({ id: favorites.id })
+        .from(favorites)
+        .where(and(
+          eq(favorites.userId, userId),
+          eq(favorites.eventId, events.id),
+          activeOnly(favorites)
+        ))
+    ) : sql`false`,
+    // Story 1.3j (AC1, AD-17 Rule 1) — correlated subquery count, wired as a
+    // `virtualFields` entry into the items select only when `favoriteCount` is requested,
+    // instead of a per-row field-resolver query. Uses the same `events.id` correlation and
+    // `deleted_at IS NULL` soft-delete guard as `isFavorited` above.
+    favoriteCount: sql`(SELECT count(*) FROM favorites WHERE favorites.event_id = ${events.id} AND favorites.deleted_at IS NULL)`,
+    isAddedToCalendar: userId ? exists(
+      db.select({ id: calendarAdditions.id })
+        .from(calendarAdditions)
+        .where(and(
+          eq(calendarAdditions.userId, userId),
+          eq(calendarAdditions.eventId, events.id),
+          activeOnly(calendarAdditions)
+        ))
+    ) : sql`false`,
+    // Story 3.6v (AD-31 Rule 4) -- routed through the shared account-match helper instead of
+    // a bare innerJoin on `posts.accountId` scoped to `events.postId` (the primary post
+    // only). The helper checks every post linked via `event_posts`, so an event promoted
+    // from a roundup account stays visible to the roundup account's subscribers.
+    isFromSubscribedAccount: userId ? exists(
+      db.select({ id: subscriptions.id })
+        .from(subscriptions)
+        .where(and(
+          eq(subscriptions.userId, userId),
+          activeOnly(subscriptions),
+          buildEventAccountMatchCondition(subscriptions.accountId)
+        ))
+    ) : sql`false`,
+    isReportedByCurrentUser: userId ? exists(
+      db.select({ id: reports.id })
+        .from(reports)
+        .where(and(
+          eq(reports.reporterUserId, userId),
+          eq(reports.eventId, events.id)
+        ))
+    ) : sql`false`,
+    isPastEvent: sql`NOT EXISTS (SELECT 1 FROM ${schedules} WHERE ${schedules.eventId} = ${events.id} AND ${flaggedOrNoFlaggedRowSql(events.id)} AND ${pastRowRangeSql()} && daterange(${buildPastCutoffDateSql(pastCutoff, schedules.timezone, schedules.timezoneStatus)}, NULL, '[]'))`,
+    isHiddenByModeration: sql`(${events.deletedAt} IS NOT NULL)`
+  };
+}
+
+/**
+ * The join the flat list sorts and filters through: only the main schedule row, so a WHERE on a joined schedule column (performers,
+ * scheduleLocation, scheduleCoordinates) is safe and the default order uses correlated subqueries over every schedule of the event.
+ */
+export const mainSchedulesOnly = and(
+  eq(events.id, schedules.eventId),
+  eq(schedules.isMainSchedule, true)
+);
+
+/** The columns of the joined rows every list item carries besides the requested fields (the image, the post links, the opt-in flag). */
+export const eventListRowProjection = {
+  id: events.id,
+  postId: events.postId,
+  imageUrl: posts.imageUrl,
+  durableImageUrl: posts.durableImageUrl,
+  durableThumbnailUrl: posts.durableThumbnailUrl,
+  imageUrlExpiresAt: posts.imageUrlExpiresAt,
+  videoUrl: posts.videoUrl,
+  sourcePostUrl: posts.postUrl,
+  originalPostUrl: posts.originalPostUrl,
+  isImageStorageOptedIn: socialMediaAccountProfiles.isImageStorageOptedIn,
+};
+
+/**
+ * The default (Discovery) order of the flat list, `ORDER BY` fragment: the event's next-upcoming schedule date, falling back to its main
+ * schedule date, then to its earliest-start schedule date (Story 2.7). Keep this chain (upcoming → main → earliest-start) in sync with
+ * `packages/domain/src/events/selectDisplaySchedule.ts`, including the same-date tie-break on event_start_time ASC NULLS LAST. `today` is
+ * the viewer's day (`yyyy-mm-dd`).
+ *
+ * The key is a date, and hundreds of events share one, so it alone is not a total order: under LIMIT/OFFSET Postgres may break the ties
+ * differently per page, which repeated one card and skipped another while Discovery scrolled (2026-10-30: one pass over 664 rows held 614
+ * distinct events). `events.id` as the last key makes the order total; a new sort key goes before it, never after.
+ * Story 11.13 (AD-58 Rule 3): every subquery reads the DISPLAY date of the flagged rows (`is_display`). A main row that is not flagged has
+ * no display date, so the key falls through to the earliest flagged row.
+ * Story 11.33 (AD-58 planned amendment 3): a `month` row sorts by the LAST day of its month (`nextDateSortSql`), so a month-only event
+ * never rises above events dated earlier in that month.
+ */
+export function buildDefaultEventDateOrder(today: string): SQL {
+  return sql`
+            COALESCE(
+              (SELECT ${nextDateSortSql('s2')} FROM schedules s2
+                WHERE s2.event_id = ${events.id}
+                  AND s2.is_display
+                  AND COALESCE(s2.display_end_date, s2.display_start_date) >= ${today}
+                ORDER BY ${nextDateSortSql('s2')} ASC, s2.event_start_time ASC NULLS LAST
+                LIMIT 1),
+              (SELECT ${nextDateSortSql('s3')} FROM schedules s3
+                WHERE s3.event_id = ${events.id} AND s3.is_main_schedule = true AND s3.is_display
+                ORDER BY ${nextDateSortSql('s3')} ASC, s3.event_start_time ASC NULLS LAST
+                LIMIT 1),
+              (SELECT ${nextDateSortSql('s4')} FROM schedules s4
+                WHERE s4.event_id = ${events.id} AND s4.is_display
+                ORDER BY ${nextDateSortSql('s4')} ASC, s4.event_start_time ASC NULLS LAST
+                LIMIT 1)
+            ) ASC,
+            ${events.id} ASC
+          `;
+}

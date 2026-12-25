@@ -366,6 +366,16 @@ export function getDedupMonthPlaceholderMode(): DedupMonthPlaceholderMode {
   return value === 'place' || value === 'all' ? value : 'off';
 }
 
+/**
+ * Story 15.2 (AD-69 rule 1): the Personalized Discovery server switch, the one place `DISCOVERY_PERSONALIZATION_ENABLED` is read. A function
+ * (not `loadBackendEnv()`) so the Notifier Lambda, which carries no `BACKEND_PORT`, can read it without loading the whole environment.
+ * Only the exact string `true` switches it on; unset or empty is off. Story 15.4 reads it (the discovery read path and `UserSettings.personalizationAvailable`); Stories 15.5, 15.11 and 15.12 import this same function.
+ */
+export function isDiscoveryPersonalizationOn(): boolean {
+  // eslint-disable-next-line turbo/no-undeclared-env-vars
+  return process.env.DISCOVERY_PERSONALIZATION_ENABLED === 'true';
+}
+
 export function loadBackendEnv(): BackendEnv {
   // Read relative to this file's position to ensure it finds root .env regardless of process.cwd()
   let resolvedDir = '';
