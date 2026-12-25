@@ -284,7 +284,7 @@ To ensure a high-quality, app-like experience, the following global UI patterns 
     *   **Non-Blocking:** Initial page data fetching will utilize Skeleton screens that mirror the expected content layout. Fetching subsequent data (e.g., infinite scroll) will use a localized spinner at the bottom of the list.
 *   **Infinite Scroll (Autoscroll):** All long lists (e.g., Main Discovery Feed, Favorites, Manual Post Selection, My Calendar) must implement infinite scrolling to seamlessly append data as the user scrolls, rather than requiring traditional pagination clicks. **Exception (2026-11-13):** history lists that page through a cursor with the shared list-pagination controller, such as the Jobs page (FR123) and the moderator lists, page with Previous and Next controls instead (AD-18).
 *   **Main Navigation (added 2026-12-25, FR157, FR166):** **[PLANNED: Epic 16; not yet built]** The main navigation holds Discovery, Scout, Favorites and Calendar. Scout takes the place of Feed, which moves to the user menu for moderators.
-*   **Coming-Soon Features (added 2026-12-25, FR165):** **[PLANNED: Epic 16; not yet built]** A control for a feature that does not exist yet opens one shared popup that says so and offers "Tell me when it is ready" (Section 3.23).
+*   **Coming-Soon Features (added 2026-12-25, FR165):** **[PLANNED: Epic 16; not yet built]** A control for a feature that does not exist yet opens one shared popup that says so and offers a "Tell me when it is ready" switch (Section 3.23).
 *   **Time Filter Dropdown (FR140) [BUILT: Epic 11, Story 11.22, 2026-12-01]:** The home, feed, favorites and account pages used to carry a Today / Upcoming / All toggle that resolved "today" from the UTC date (BUG-097); that section is superseded. A dropdown Anytime | Next 7 days | Today (ID Kapan saja | 7 hari ke depan | Hari ini) replaces the toggle. Next 7 days is today to today + 6, excluding schedules that already ended today (as Today does). Dates use the viewer's day, not UTC: `users.timezone` when set, else the browser's IANA time zone, else `Asia/Jakarta`. The `TemporalFilter` enum gains `NEXT_7_DAYS` and keeps `UPCOMING` with its meaning for saved AI filters and the API; an old `?temporal=UPCOMING` link opens as Anytime and the URL is rewritten without a history entry. The AI filter vocabulary is unchanged; the other filter-header changes are out of scope (backlog IDEA-261124-15a).
 *   **Context-Aware Detail Views:** 
     *   When a user clicks on an item in a list to view its details, the detail view must provide "Next" and "Previous" navigation controls.
@@ -536,18 +536,16 @@ Scout is a page where a signed-in user saves up to three filters once and then o
     *   *Left to the architecture step:* how the last-update value is kept and moved, how often it is checked, how far a device must move, and what is shown when the check fails.
 *   **Notification Bell on Each Filter (FR164):**
     *   Every filter row has a bell to ask for notifications about new events that match **that filter**. The bell is also shown while the filter is open for editing.
-    *   The notifications do not exist yet. Tapping a bell that is off opens the coming-soon popup (FR165) with the feature id `scout_filter_notification`; "Tell me when it is ready" turns that bell on. The on state is saved with the filter and says that notifications are waiting for the feature. Tapping a bell that is on shows the saved request with a cancel button, which turns that bell off. Nothing is sent. `[ASSUMPTION: "on" means the user asked for this filter]`
+    *   The notifications do not exist yet. Tapping a bell that is off opens the coming-soon popup (FR165) with the feature id `scout_filter_notification`; turning its switch on turns that bell on. The on state is saved with the filter and says that notifications are waiting for the feature. Tapping a bell that is on opens the same popup with the switch on; turning it off turns that bell off. Nothing is sent. `[ASSUMPTION: "on" means the user asked for this filter]`
     *   On and off must be easy to tell apart: they differ in shape and fill and the on state has a line of text, not only another colour (Section 5, Accessibility).
 *   **Shared Coming-Soon Popup and Two-Stage Tracking (FR165):**
-    *   One shared component handles features that are announced but not built. It opens a popup with the feature's name, a short explanation, a PRO mark where it applies, and the button **"Tell me when it is ready"**. Every new coming-soon surface uses it.
-    *   Interest is tracked in two stages, as two separate events, so they are easy to classify: `coming_soon_opened` when the popup opens, and `coming_soon_subscribed` when the user asks to be told. The second has the higher interest score (starting values 1 and 5, untested).
-    *   **Both events always carry the feature id**, plus the surface and the score. The component cannot be used without a feature id. They never carry a keyword, a filter's contents, a place or a position.
-    *   Asking to be told is also stored on the server for the account (Section 4.26), one entry per user and feature, because analytics is not a contact list. The popup then shows that the request is saved. Withdrawing: turning off the last bell that is on removes the entry for `scout_filter_notification`; the popup offers it for other features. `[ASSUMPTION]`
+    *   One shared component handles features that are announced but not built. It opens a popup with the feature's name, a short explanation, a PRO mark where it applies, and one **switch, "Tell me when it is ready"**: on saves the request, off withdraws it (owner, 2026-12-25). Every new coming-soon surface uses it.
+    *   Interest is tracked in two stages, as two separate events, so they are easy to classify: `coming_soon_opened` when the popup opens, and `coming_soon_subscribed` when the user asks to be told. The second has the higher interest score (starting values 1 and 5, untested). **Withdrawing is tracked too** (owner, 2026-12-25): `coming_soon_unsubscribed` takes the score back (starting value -5), so a user's sum shows the current interest.
+    *   **All three events always carry the feature id**, plus the surface and the score. The component cannot be used without a feature id. They never carry a keyword, a filter's contents, a place or a position.
+    *   Asking to be told is also stored on the server for the account (Section 4.26), one entry per user and feature, because analytics is not a contact list. The switch shows the saved state whenever the popup opens. `coming_soon_subscribed` and `coming_soon_unsubscribed` follow that entry: sent when it is created and when it is removed. For `scout_filter_notification` the first bell turned on creates it and the last one turned off removes it `[ASSUMPTION]`.
     *   Existing coming-soon messages (the paused AI filter, Section 3.15; the subscription cap, Section 6) may move to it later. The cap's own event names stay.
 *   **Feed for Moderators Only (FR166):** the Feed page (Section 3.7) leaves the main navigation and becomes an entry in the user menu for moderators. Its contents do not change. A user who is not a moderator has no entry and cannot use the page by its address; an old link leads to Discovery `[ASSUMPTION]`. Nothing in the app sends other users there, the onboarding wizard included (Section 3.11). These users no longer have a list of the events of the accounts they follow, and Scout does not replace it (Section 3.7).
 *   **Not in This Version:** a paid tier, more than 3 filters for free users, and sending notifications for a filter (Section 8.7).
-
-> **Open question (owner), OQ-1:** whether cancelling a "tell me" request is also tracked. Until decided, only the two events of FR165 exist. *To be answered before the story for FR165 is created.*
 
 ## 4. Event Data Schema
 
@@ -2198,7 +2196,7 @@ type ScoutFilterLocation =
  */
 interface FeatureInterest {
   userId: string;
-  /** Stable id, the same as in the two analytics events, e.g. `scout_extra_filter`, `scout_filter_notification`. */
+  /** Stable id, the same as in the analytics events, e.g. `scout_extra_filter`, `scout_filter_notification`. */
   featureId: string;
   createdAt: string;
 }
@@ -2271,7 +2269,7 @@ interface FeatureInterest {
 ### Analytics
 *   The platform will use **PostHog** to collect product analytics, track user interaction events, and optionally record session replays. This provides a modern alternative to Google Analytics, tailored for deep product usage insights, while allowing anonymization of user data to measure key performance indicators and improve the service.
 *   **Discovery Impressions (FR155):** **[PLANNED: Epic 15; not yet built]** impressions with list position and source (bucket or date order); no bucket contents and no interests (Section 3.21).
-*   **Coming-Soon Interest (FR165):** **[PLANNED: Epic 16; not yet built]** `coming_soon_opened` and `coming_soon_subscribed`, each with `{ featureId, surface, interestScore }` and nothing about a filter or a place (Section 3.23).
+*   **Coming-Soon Interest (FR165):** **[PLANNED: Epic 16; not yet built]** `coming_soon_opened`, `coming_soon_subscribed` and `coming_soon_unsubscribed`, each with `{ featureId, surface, interestScore }` and nothing about a filter or a place (Section 3.23).
 
 ### User Experience (Capacity Limits)
 *   The system must gracefully inform users when they encounter temporary limitations, such as reaching the maximum number of social media account subscriptions due to current backend server capacity. Clear, actionable in-app messages will guide users and manage expectations regarding future scaling.
@@ -2325,7 +2323,7 @@ FestDaily will launch with a two-phase rollout to manage costs and build a valua
 *   **Background Job Outcomes (Section 3.18, added 2026-11-02):** per job type, the share ending Succeeded, Succeeded with limits, Failed and Expired, the time to finish (median and 90th percentile), and the fail-over rate between providers. Counter-metric: vendor calls per job, which shows whether reuse (FR120) and the provider order are keeping vendor spend down rather than hiding failures behind retries.
 *   **Widget Reach (Section 3.14):** Active registered embed domains, widget impressions, and "Powered by FestDaily" click-through rate — the widget's stated purpose is acquisition, so click-through back to the main app is the metric that validates it.
 *   **Personalized Discovery (Section 3.21):** **[PLANNED: Epic 15; not yet built]** favorite and calendar-add rate per impression, by position, personalized against date order. Starting target: personalized at least 10% better (relative). Counter-metric and target: fewer than 5% of users turn personalization off. Both numbers are first guesses, to be revisited once there are enough users to measure.
-*   **Scout (Section 3.23):** **[PLANNED: Epic 16; not yet built]** the share of weekly active users with at least one saved filter, and how many of them return to Scout the next week; for each coming-soon feature, the number of different users who opened the popup and who asked to be told. No targets yet.
+*   **Scout (Section 3.23):** **[PLANNED: Epic 16; not yet built]** the share of weekly active users with at least one saved filter, and how many of them return to Scout the next week; for each coming-soon feature, the number of different users who opened the popup, who asked to be told and who withdrew. No targets yet.
 
 ## 8. Post-MVP Features
 

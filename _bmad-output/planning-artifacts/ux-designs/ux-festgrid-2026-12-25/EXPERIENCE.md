@@ -29,12 +29,16 @@
 - **The bell must be easy to read as on or off.**
 - Go on to the PRD and the architecture step.
 
+## Owner feedback, round 4 (2026-12-25)
+
+- **Cancelling "Kabari saya" is tracked**, and the button becomes a **toggle**.
+
 ## Bell states
 
 - **Off:** an outline bell on a white tile.
 - **On:** the app's "chosen" look: an ink tile with a solid yellow bell that rings, and the line "Notifikasi menunggu fitur" under the filter summary. The two differ in shape and fill, not only in colour.
 - The bell has a fixed spoken name and `aria-pressed`.
-- Assumption: "on" means the user asked to be notified about **that filter**. Nothing is sent until the feature exists. Tapping an off bell opens the coming-soon popup; "Kabari saya" turns it on. Tapping an on bell shows the confirmation with "Batalkan kabar", which turns it off. Whether a cancel is tracked is open.
+- Assumption: "on" means the user asked to be notified about **that filter**. Nothing is sent until the feature exists. Tapping a bell opens the coming-soon popup; its switch turns that bell on or off.
 
 ## Behaviour in the prototype
 
@@ -49,7 +53,9 @@
 - A core component in `packages/ui/src/core/`, with tracking passed in as callbacks (as `UpgradeCta` does).
 - `featureId` is a required input of the component and is sent in **both** events (owner requirement).
 - Stage 1, popup opened: `coming_soon_opened { featureId, surface, interestScore: 1 }`.
-- Stage 2, "Kabari saya": `coming_soon_subscribed { featureId, surface, interestScore: 5 }`. The score values are placeholders.
+- Stage 2, switch on: `coming_soon_subscribed { featureId, surface, interestScore: 5 }`.
+- Switch off: `coming_soon_unsubscribed { featureId, surface, interestScore: -5 }`. The score values are placeholders.
+- The popup has one switch, "Kabari saya kalau sudah jadi". For the bells, the feature counts as subscribed while any bell is on.
 - Feature ids here: `scout_extra_filter`, `scout_filter_notification`. No filter contents and no location in either event.
 - To notify people later the subscription must be stored on the server (user, feature id, time; row level security). The analytics event alone is not a contact list.
 - Existing "coming soon" surfaces that could move to it: the AI filter popover (Story 11.28) and its settings note, and the subscription cap `UpgradeCta` (its PRD event names stay).
