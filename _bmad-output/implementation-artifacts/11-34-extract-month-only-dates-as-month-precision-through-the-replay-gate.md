@@ -132,7 +132,7 @@ Rule `4e`, inserted as a new line after rule `4d` of item 4 (same three-space in
 The two ROUNDUP HANDLING clauses, appended inside the existing paragraph (line 250 at story creation) after `(e.g. "Jakarta Fun Run -- no date stated").` and before `Do not extract more than ${maxEvents} events`, each preceded by one space. Only the first letter of clause 1 is capitalised (it now follows a full stop); nothing else differs from the proposal:
 
 ```
-One calendar month with datePrecision "month" counts as a readable date. An item that is only a daily or weekly repeating pattern with no dates of its own (for example "every Sunday", "every Saturday night", "daily") is not a readable date: do not extract it, do not pick an occurrence for it, and add it to skippedItems ("<name> -- recurring, no date"). A pattern that repeats monthly or less often ("every first Saturday of the month", "every month") is extracted once, for the first occurrence the post implies: with that day when the post fixes it, otherwise as one calendar month (datePrecision "month"); do not generate later occurrences. An item that lists its own dates, or states a finite period with its weekdays, is dated and is extracted as rules 4a and 4c say.
+One calendar month with datePrecision "month" counts as a readable date. An item that is only a daily or weekly repeating pattern with no dates of its own (for example "every Sunday", "every Saturday night", "daily") is not a readable date: do not extract it, do not pick an occurrence for it, and add it to skippedItems ("<name> -- recurring, no date"). A pattern that repeats monthly or less often ("every first Saturday of the month", "every month") is extracted once, for the first occurrence the post implies: with that day when the post fixes it, otherwise as one calendar month (datePrecision "month"); do not generate later occurrences. An item that lists its own dates, or states a finite period with its weekdays, is dated and is extracted as rules 4a and 4c say. This also holds when the dates are written on the line below the name, and when the name itself contains words such as "all year" or "sepanjang tahun": read the text under and beside each item for its dates before you skip it.
 ```
 
 The text sits in a template literal: no backtick and no `${`. A byte-level test pins both insertions and that every other line of the prompt is unchanged (`build-gemini-request.test.ts` and the request-lock fixtures).
@@ -382,6 +382,17 @@ Re-extraction of the hand-written calendar post does not duplicate when names st
 - **E** accepting a URL correction proposal turns a month row into a day on the 1st. Backlog row `FIND-261225-5m3`.
 
 ### Gate run record (owner-run; counts only, no post, URL, caption or name)
+
+**Run 1, 2026-12-25: NOT PASSED.** Run by the root session on the owner's instruction (the owner lifted "the owner runs `run`" for this story).
+
+- Set frozen before any model output: 23 posts, freeze `d14b8ea2c3673b08`, labels approved by the owner. Model `gemini-3.5-flash-lite`, 6 runs per arm, stage writes off. Prompt hashes: arm A `f1931011ae1f`, arm B `f4fa726526b1`. Schema: 75 enum values, +57 characters against arm A, no 400.
+- Rehearsal: 46 of 46 cells, 138 requests. Real run: 261 of 276 main cells, 360 requests, stopped by the spent daily quota. Tool verdict `INCOMPLETE` (exit 4). The 15 missing cells cannot undo the two failures below, so the run was not resumed.
+- **Failed, lost runs:** candidate 7, production 3 (cap cuts included). On one regular-events list page a dated item (its dates on the line under its name) was moved to `skippedItems` as having no date in 6 of 6 candidate runs; production missed it in 2 of 6.
+- **Failed, output cap:** 2 `MAX_TOKENS` finishes in the candidate (one calendar page, 2 of 6 runs), 3 in production (two other calendar pages). The cut answers end in a repeated category value.
+- **Failed, first-look composer precision:** production 55.6%, candidate 57.6%, previous release 81.3%.
+- Month figures (AC 10, from the partial recording), candidate / production: month-only returned as `month` 72 of 74 / 0 of 62; exact-day returned as `month` in a majority of runs 0 / 0 items (0 of 430 / 0 of 431 item-runs); daily or weekly items still returned as events 1 of 306 / 38 of 306; month rows normalised 78 / 0.
+- Limit of the labels: 10 exact-day items of one post matched no event in either arm, so they measure nothing. The labels were not changed after the output was seen.
+- **Owner decision (2026-12-25):** revise the prompt and run the gate again on a fresh set. One sentence added at the end of the ROUNDUP HANDLING clause (exact text in the Dev Notes), approved by the owner. The set of run 1 has been read by a model and is not used again.
 
 ### Implementation Plan
 

@@ -396,7 +396,7 @@ test('buildGeminiExtractionRequest unit tests', async (t) => {
     assert.ok(prompt.indexOf('4d. A schedule') < prompt.indexOf('4e. When the source') && prompt.indexOf('4e. When the source') < prompt.indexOf('5. location, organizerName'));
     assert.ok(prompt.includes('(e.g. "Jakarta Fun Run -- no date stated"). One calendar month with datePrecision "month" counts as a readable date. An item that is only a daily or weekly repeating pattern'));
     assert.ok(prompt.includes('add it to skippedItems ("<name> -- recurring, no date"). A pattern that repeats monthly or less often ("every first Saturday of the month", "every month") is extracted once'));
-    assert.ok(prompt.includes('is dated and is extracted as rules 4a and 4c say. Do not extract more than 10 events total for the post'));
+    assert.ok(prompt.includes('is dated and is extracted as rules 4a and 4c say. This also holds when the dates are written on the line below the name, and when the name itself contains words such as "all year" or "sepanjang tahun": read the text under and beside each item for its dates before you skip it. Do not extract more than 10 events total for the post'));
     // Parallel venues (one occasion at several branches at once) stay separate events: the live A/B showed the per-date rule alone collapsed them.
     assert.ok(prompt.includes('a2. The same occasion held at several venues, cities or branches AT ONCE'));
     assert.ok(prompt.includes('the event-level location is the area they share'));
