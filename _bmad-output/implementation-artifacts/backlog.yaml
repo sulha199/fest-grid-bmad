@@ -4378,3 +4378,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, pkg:database],
      note: "Deferred from: code review of story-15.2 (2026-12-24). 3 findings."}
+
+  FIND-261225-ov0:
+    {type: finding, status: backlog, created: 2026-12-25,
+     impact: internal, effort: s,
+     title: "Slice C14 review deferrals: shared edit points of the discovery read, loader limits, ratchet depth, duplicated helpers",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:database],
+     note: "Deferred from: slice review of C14 (stories 15.2 and 15.4) (2026-12-25). 5 findings."}
