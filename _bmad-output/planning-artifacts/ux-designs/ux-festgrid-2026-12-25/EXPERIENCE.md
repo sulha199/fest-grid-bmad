@@ -34,7 +34,7 @@
 - **Off:** an outline bell on a white tile.
 - **On:** the app's "chosen" look: an ink tile with a solid yellow bell that rings, and the line "Notifikasi menunggu fitur" under the filter summary. The two differ in shape and fill, not only in colour.
 - The bell has a fixed spoken name and `aria-pressed`.
-- Assumption: "on" means the user asked to be notified about **that filter**. Nothing is sent until the feature exists. Tapping an off bell opens the coming-soon popup; "Kabari saya" turns it on. Tapping an on bell shows the confirmation with "Matikan".
+- Assumption: "on" means the user asked to be notified about **that filter**. Nothing is sent until the feature exists. Tapping an off bell opens the coming-soon popup; "Kabari saya" turns it on. Tapping an on bell shows the confirmation with "Batalkan kabar", which turns it off. Whether a cancel is tracked is open.
 
 ## Behaviour in the prototype
 
