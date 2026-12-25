@@ -1522,3 +1522,10 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `recordDiscoveryRead` repeats the user-settings read of the same request and the query-count ceilings were raised (6 to 9, 9 to 12); fold into the settings read in Story 15.9.
 - `measure-discovery-build.ts` measures the build once, by parts, and does not validate its numeric arguments.
 - `resolvers.test.ts` loosens the `durableImageUrl` assertion, unrelated to Story 15.5.
+
+## Deferred from: code review round 2 of story-15.5 (2026-12-25)
+
+- `dayChanged` is derived from the client's `timezone` argument and exempts a build from the 30 minutes (`refresh-discovery-bucket.ts`, `read-own-bucket.ts`): a client that alternates two zones a day apart can spend its own six daily slots on demand. The cap of 6 holds and only the caller's own budget is spent, so no harm to others; revisit if the budget is ever shared.
+- `inputs_changed_at` is the request-start time of the location mutation while `generated_at` is the request-start time of the build: a build that starts after the location request but reads its inputs before that request commits is served as fresh without the new location until the next staleness reason. Narrow window; fix when the mark can use commit time.
+- Test and script hygiene: an uncleared 15 s timer in `user-bucket-store.test.ts`; a fixed trigger name in `user-locations.test.ts`; the "two claims started together" test runs on one connection, so it does not show real concurrency; the AC 14 runtime key check compares a literal with a literal (the compile-time assignability is the real check); `measure-discovery-build.ts` imports `db` before its local-only assertion; `user-bucket.ratchet.test.ts` misses quoted identifiers and `UPDATE ONLY`.
+- Stale comments in `load-candidates.ts` ("Story 15.5 moves it into the ranking config", "replaces this local type") come from C16's version taken unchanged (AC 14); fix them in C16's file, not here.

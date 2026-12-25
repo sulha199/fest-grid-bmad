@@ -4493,3 +4493,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: code review of story-15.5 (2026-12-25). 5 findings."}
+
+  FIND-261225-tk5:
+    {type: finding, status: backlog, created: 2026-12-25,
+     impact: internal, effort: s,
+     title: "Story 15.5 round 2 deferrals: client-zone exemption of the 30 minutes, location-mark versus generated_at window, test hygiene, stale loader comments",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review round 2 of story-15.5 (2026-12-25). 4 findings."}
