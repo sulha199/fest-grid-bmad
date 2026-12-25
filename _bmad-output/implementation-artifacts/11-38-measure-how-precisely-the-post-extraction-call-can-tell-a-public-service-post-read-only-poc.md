@@ -1,0 +1,274 @@
+---
+baseline_commit: 018fb7b94c61808fe020ea643b88daa39cecb5b9
+---
+
+# Story 11.38: Measure how precisely the post-extraction call can tell a public-service post, read-only (POC)
+
+## Story Details
+
+- **Epic:** 11 (Extraction and honest dates)
+- **Story ID:** 11.38 (sprint-status key `11-38-measure-how-precisely-the-post-extraction-call-can-tell-a-public-service-post-read-only-poc`)
+- **Status:** ready-for-dev
+- **Process tier:** Small (a read-only script and its test; no database write, no schema, no production prompt, no fingerprint). **Where:** local, slice L15 (the production reads and the model run are done by the owner's local session, one step at a time, each with the owner's go-ahead; the pipeline session never connects to production and never makes a model call). **Depends on:** nothing.
+- **Created:** 2026-12-25 (bmad-create-story, `claude-sonnet-5-5`). Decisions file (tracked source): `_bmad-output/specs/ritual-session-orchestrator/decisions/p-11-38.md` (sections "For every story in this batch", "Shared references", "Story 11.38").
+- **Source documents:** `epics.md` "Story 11.38" (the acceptance criteria are the contract), "Story 11.39" (the reader of the verdict), "Story 11.29" group G4 (the reader of the cue list); `sprint-change-proposal-2026-12-25-public-service-event-type.md` (backlog `CC-261225-sda`) Sections 2, 3 and 6 (OPEN Q-a, the thresholds); `apps/backend/scripts/measure-month-dates.ts` and `measure-core-name-dedup.ts` (the patterns, Stories 11.36 and 11.32). Read only, never edited here: the post-extraction prompts, schemas and call (`post-extraction-prompts.ts`, `post-extraction-call.ts`), `extraction-fingerprints.ts`, the main prompt, AD-44, AD-60, AD-61, the PRD.
+- **Owner decisions that bind this story:** only the `PUBLIC_SERVICE` type, no `Youth & Student` category, displayed mixed, a vehicle-tax discount may be `PROMOTION` and `PUBLIC_SERVICE` together, the POC comes first (owner, 2026-12-25); the `PUBLIC_SERVICE` backfill is group G4 of Story 11.29; the name is `PUBLIC_SERVICE`, not `ANNOUNCEMENT`; the script has **no `--dry-run` flag**, any step that costs money needs an explicit flag, and the argument parser refuses unknown arguments (standing rule since 2026-12-13); the owner labels the posts before any model result is opened and no session writes or guesses a label; the story file has a `Production run record` holding counts, cost, sha256 values, the verdict and the G4 size only. **Answered at story creation (owner, 2026-12-25, `AskUserQuestion`; the decisions file does not cover them):** (1) the false-positive test has **two limits**: at most 10% of the controls labelled NOT, **and** at most 20% of the hard negatives (keyword candidates labelled NOT); a candidate qualifies only when recall is at least 80% and both limits hold (this adds a clause to the epic and Q-a of the proposal; `epics.md` Story 11.38 carries it); (2) when both candidates qualify the verdict is **A**, whatever the margin, and B is chosen only when A fails and B qualifies.
+- **Delivery (owner, standing rules):** one pull request, merged by the owner, never by hand and never with `--merge`; merge `origin/master` before every push; the story is never set to `done` by an agent. The diff changes `apps/backend/scripts/` only (two new files), so the merge deploys nothing that runs in production (no Lambda imports the script).
+- **Two parts, two owners of the work:** the **build** (Tasks 1 to 8, the dev agent, offline, local Postgres, a stub model, fictional fixtures) and the **owner's run** (section "Owner steps": production reads and one paid model run, by the owner's local session with a go-ahead per step). The dev agent never connects to production, never reads `.env.local`, never holds a Gemini key, never makes a real model call, and leaves the owner steps unticked.
+
+## Story
+
+**As a** visitor, **I want** a notice such as a SIM service change, a road closure, a vehicle-tax discount or a toll opening to be recognised as a public service, **So that** the type is added to the right posts and not to promotions that merely mention a government body, and Story 11.39 builds the wording that was measured, not a guess.
+
+## Acceptance Criteria
+
+AC 1 to 5 are the five criteria of `epics.md` (AC 3 with the owner's two answers of 2026-12-25). AC 6 to 13 fix meanings the epic leaves open, from the rules of this repository and the proposal (marked *derived*); "Meanings fixed at story creation" in Dev Notes gives the reason for each, for the owner to confirm at the Pre-Coding Approval Gate.
+
+**The draw and the blind labelling (AC 1)**
+
+1. **A POC script that draws, writes private files, and waits for the owner's labels.** `apps/backend/scripts/poc-public-service-call.ts` (new) has a mode `sample --seed <integer> --out <directory>` that runs its production reads in `runInReadOnlyTransaction` (`apps/backend/src/lib/events/dedup-review-export.ts`) after `assertRoleBypassesRls`, writes **only** to a directory outside the repository or inside a gitignored `private/` folder (`isAllowedOutputDirectory`, imported from `measure-core-name-dedup.ts`, not copied), and draws with a fixed seed (`seededRandom`, imported) up to **40 candidate posts** (a post whose stored caption or stored event names match the **candidate list** of AC 12) and up to **20 controls** (AC 10). It writes three files with the `wx` flag: a **labels file** (`index`, `post_url`, `event_names`, `label` empty; nothing else: no group, stratum, keyword, caption or id), an **inputs file** (JSON lines: `index`, `caption`, `event_names`) and a **counts file** (`# seed=... candidates=... controls=... generated=...`, then per index the group `candidate` or `control`, the stratum, the arm `S` or `X`, the number of events, the matched keyword group, the post id). The owner labels each post `PUBLIC_SERVICE`, `NOT` or `UNSURE` **before any model result exists**. The step prints the seed, the two sample sizes, the sha256 of the candidate list and the **sha256 of each file**, and nothing else from the database. The story records the labels file's sha256 **after labelling and before the model run** (Owner steps).
+
+**The two candidate wordings (AC 2)**
+
+2. **Arms P, A and B are run on the labelled posts, offline, on the owner's key.** A mode `run` sends, for every labelled post, three text-only requests built from the production second call (arm S for a post with one stored event, arm X for two or more): **P** the production wording unchanged (its current `participationMode` answer is reported beside the candidates); **A** the production wording plus a required boolean `publicService` (true for an official notice or service from a government body, state company, public utility or telecom operator for residents to know or act on, even when it also carries an offer; false for an event people attend and for an ordinary commercial promotion); **B** the production wording with a seventh `participationMode` value `inform`. The production texts and schemas are **imported** from `post-extraction-prompts.ts` and edited **in memory** by exact-once substitutions (a substitution that matches zero or two places throws before any request); the frozen file is never edited. The three wordings are fixed in the build, printed by `plan` with their sha256, and recorded in the story before the run (AC 3's "fixed before the result is opened").
+
+**The decision rule (AC 3)**
+
+3. **The rule is fixed before any result is opened, and applied by code.** A mode `decide --labels <file> --counts-file <file> --answers <file>` joins the three files on `index` (strict parsers) and prints counts only. A **positive** is a post the owner labelled `PUBLIC_SERVICE` (from either draw). The **controls** base is the posts of the control draw labelled `NOT`; the **hard negatives** base is the posts of the candidate draw labelled `NOT`. A candidate wording (A or B) **qualifies** when all three hold, by integer tests: recall `truePositives × 5 ≥ positives × 4` (at least 80%); control false positives `controlFP × 10 ≤ controls` (at most 10%); hard-negative false positives `hardFP × 5 ≤ hardNegatives` (at most 20%; owner, 2026-12-25). A post's answer is **positive** under A when any of its events has `publicService = true`, and under B when any of its events has `participationMode = inform`. **Verdict:** A qualifies (whether or not B does): **A** (owner, 2026-12-25: a tie goes to A because it adds the type and removes none); only B qualifies: **B**; neither qualifies: `NEITHER QUALIFIES: STOP AND ASK`, the story reports the counts and Story 11.39 does not start. `UNSURE` is counted apart and is in no rate. Fewer than 10 labelled positives or fewer than 10 controls: `INSUFFICIENT LABELS` (treated as "neither qualifies": stop and ask). A missing answer cell: `INCOMPLETE` with the missing count, never scored as zero.
+
+**The record and the G4 cue list (AC 4)**
+
+4. **The story records the verdict, the counts, the cost and the G4 size.** The Production run record holds: the chosen wording; per wording the positives, true positives, controls, control false positives, hard negatives, hard false positives, unsure; the cost (tokens and US dollars from the prices the owner passes); the share of each probable error (AC 11); and, from a mode `keywords` (read only, counts only), the number of **active** events whose stored name, description or schedule titles match each cue keyword and their **union** (the size of Story 11.29's group G4, with the G4-eligible union that excludes events already typed `ACTIVITY` or `PUBLIC_SERVICE`), with the proposed cue list and its sha256. The G4 list (AC 12) is revised only **before** that count is opened.
+
+**Tests and scope (AC 5)**
+
+5. **Offline tests with fictional fixtures; nothing else changes.** `apps/backend/scripts/poc-public-service-call.test.ts` (new) covers the counting, the draws, the parsers, the request builder, the run loop with a stub model, and the decision rule, with local-Postgres fixtures for the two readers. **No file under `apps/` other than the script and its test changes**; nothing under `packages/`; no production prompt, schema, fingerprint, migration, GraphQL or workflow change.
+
+**Safety and shape (derived)**
+
+6. **No `--dry-run`; strict arguments; exit codes.** The argument parser (`node:util` `parseArgs`, `strict: true`) refuses an unknown mode, flag or positional with exit code 2; it has **no `--dry-run`**. `plan` is a separate offline mode (no key, no request). Exit 0 on a completed run, 1 on a failure, 2 on a refusal (no `DATABASE_URL` for a production mode, a role that cannot bypass RLS, an `--out` inside the repository outside `private/`, a missing or invalid `--seed` (integer 0 to 4294967295), an existing sample file, a missing key, a missing `--max-requests`). Arguments are validated before any connection or request; the module imports no connection and no Gemini client at load (both only under `require.main === module`, the client by dynamic import as `run-extraction-replay-gate.ts` does).
+7. **Counts only on stdout; no secret anywhere.** stdout, stderr and thrown messages never carry a caption, event name, post URL, id, account name, key or database URL; a database error prints its class and SQLSTATE only (`describeUnexpectedFailure`), a model error its class name and HTTP status only. The only strings printed from the database are members of closed lists. A test feeds fixtures whose captions, names and URLs carry a marker string and asserts the marker appears in no printed line and in the files only where AC 1 allows it.
+8. **No write, and no change outside the script.** The script holds no `INSERT`, `UPDATE`, `DELETE` or DDL (a source-scan test), the transaction is read only (a test proves a write inside it fails with SQLSTATE 25006), and the diff changes no other file under `apps/`.
+9. **A paid step is explicit and bounded.** `run` refuses without `EXTRACTION_EVAL_GEMINI_API_KEY` in the environment (never a flag, never printed), without `--max-requests <n>` (no default), without `--usd-per-million-input` and `--usd-per-million-output` (no default: prices drift), and when the labels file has a blank label or a hash that differs from `--labels-sha256` if the owner passes it. It stops at `--max-requests` and keeps the answers (a file opened append-only, one line per finished cell); a second call with the same files **continues** (done cells are skipped); a 429 or 503 run of three in a row stops with the file kept. The model is `EXTRACTION_FROZEN_MODEL` (`extraction-fingerprints.ts`, imported), the spacing `--interval-ms` defaults to 4200. One run per arm and post (at most 180 requests for 60 posts); the six-run, interleaved measurement is Story 11.39's gate, not this POC. The answers file stores the parsed enum or boolean per event, the finish reason and the token counts, **never the model's text**.
+10. **Sample definition (derived).** *Unit:* a post. *Population:* posts that are the primary post (`events.post_id`) of 1 to 10 live events (`activeOnly(events)` and `merged_into_event_id IS NULL`, active or past; a post with more events is out of scope and counted), with a non-empty stored caption (`posts.content`). *Candidates:* the caption or any stored event name of the post matches a keyword (whole word, case-insensitive); taken round robin over the six groups of the candidate list of AC 12 in the order SIM, road, tax, toll, operator, utility, each group's posts in seeded order, until 40; fewer than 40 match: all. *Controls:* posts that match no keyword, drawn with the seed in three strata: official events people attend (an event typed `CIVIC`), plain commercial promotions (typed `PROMOTION`, not `CIVIC`), and other events people attend (none of `CIVIC`, `PROMOTION`, `OTHER`); 7, 7 and 6, a stratum short of its places giving them to the others in that order. Both draws are shuffled before the `index` is assigned, so the order carries no group information.
+11. **Probable error shares (derived).** For each wording, `decide` prints the false positives by origin (promotion control, civic control, other control, hard negative) and the false negatives split by the current answer of arm P for the same post: `spend` in any event ("a notice read as `spend`") or not.
+12. **Two keyword lists and the `keywords` mode (owner, 2026-12-25).** Two exported constants, groups of whole-word, case-insensitive terms (a term with a space matches that phrase), fixed as follows and changed only by the owner:
+    - `PUBLIC_SERVICE_G4_CUES` (the **G4 cue list**, Story 11.29 group G4; used by mode `keywords`): **SIM** `SIM`; **road** `penutupan jalan`, `jalan ditutup`; **tax** `pajak kendaraan`, `pemutihan pajak`; **toll** `tol`; **operator** `layanan operator`; **utility** `pemadaman`.
+    - `PUBLIC_SERVICE_CANDIDATE_CUES` (the **candidate list**; used by mode `sample`, on the caption and the stored event names) = the G4 list plus: **road** `rekayasa lalu lintas`; **tax** `samsat`; **operator** `Telkomsel`, `Indosat`, `IM3`, `XL Axiata`, `Smartfren`, `by.U`; **utility** `PLN`, `PDAM`, `PGN`. Plain `XL` is deliberately **not** a term (it matches shirt sizes). The candidate list is built from the G4 list by spread, so the G4 list is a subset of it by construction, and a test asserts both the subset and that `XL` alone matches nothing.
+    - The mode `keywords` runs in `runInReadOnlyTransaction`, selects active events with `buildActiveEventCondition(nowIso, events)` and matches the **G4 list only** against the stored `event_name`, `description` and the titles of the event's schedules (never a caption), and prints the count per group and per term, the union, the G4-eligible union and the sha256 of the canonical **G4** list (the hash recorded before the count; the candidate list has its own hash, printed by `sample`). The matcher is a local pure function: Story 11.29 writes the shared cue function in `packages/domain`; this script does not import from it and it does not import from this script.
+13. **Time and determinism (derived).** Every function that reads the clock takes `now` as a parameter; both draws are a pure function of the sorted candidates and the seed; the same data and seed give the same samples.
+
+## Tasks / Subtasks
+
+- [ ] **Task 1: Pure core: cues, draw, arms (AC 1, 10, 12, 13)**
+  - [ ] 1.1 `PUBLIC_SERVICE_G4_CUES` and `PUBLIC_SERVICE_CANDIDATE_CUES` (the exact terms of AC 12; the candidate list is built from the G4 list), `matchCueGroups(text, list)` (whole word, case-insensitive; a term with a space matches that phrase), `cueListSha256(list)`.
+  - [ ] 1.2 Row types (`PostRow`: id, url, caption, events with name and types) and `drawCandidates(rows, seed)`, `drawControls(rows, seed)` (AC 10), `assignIndexes(...)` (final shuffle), `postArm(eventCount)`.
+  - [ ] 1.3 `buildArmRequest(arm: 'P' | 'A' | 'B', post)` returning `{ systemInstruction, responseSchema, contents, maxOutputTokens }` for S and X from the imported production constants, with `replaceOnce` (throws on zero or two matches); `describeWordings()` for `plan` (the three system texts' sha256, nothing else).
+- [ ] **Task 2: Readers (AC 1, 8, 12)** reader functions over a `DbExecutor`, written with Drizzle table objects: the candidate-population read (live events with primary post, caption, names, types; chunks of 500 with `inArray`) and the active-event cue read (`events`, `schedules` titles). No account table, no `date_precision`, no `links` column.
+- [ ] **Task 3: Files (AC 1, 7, 11)** `writeSampleFiles(dir, files, repoRoot)` (`isAllowedOutputDirectory`, `wx`, cleanup of earlier files on a later failure, every TSV cell with tab, CR, LF, U+2028 and U+0085 replaced by a space and a leading `=`, `+`, `-` or `@` prefixed by `'`, sha256 returned), the inputs JSON lines writer, strict parsers `parseLabels` (a leading BOM stripped; labels `PUBLIC_SERVICE`, `NOT`, `UNSURE` in any case; a blank, unknown or repeated label or index refused naming the index only), `parseCountsFile`, `parseInputs`, `parseAnswers`.
+- [ ] **Task 4: The run loop (AC 2, 9)** `runArms({ inputs, labels, callGemini, apiKey, maxRequests, prices, intervalMs, sleep, now, answersPath })`: order interleaved by post (P, A, B for one post, then the next), skip done cells, stop at the budget or at three 429/503 in a row, parse each answer through the arm's expected shape (a malformed answer is recorded as `malformed`, a missing cell is never zero), append-only answers file, token and cost totals.
+- [ ] **Task 5: The decision (AC 3, 4, 11)** `decide(...)` with the integer tests, the three verdicts, `INSUFFICIENT LABELS`, `INCOMPLETE`, the error shares, and `formatDecision(...)` (counts only).
+- [ ] **Task 6: The entry point (AC 6, 7, 9)** `parseArgs` for `sample`, `plan`, `run`, `decide`, `keywords` (no `--dry-run`, unknown input exits 2), `DATABASE_URL` from the environment only for the two production modes, `runPoc(io)` with injected `readOnly`, `callGemini`, `now`, `sleep`, `log`, `error`; the real connection and the dynamic import of `callGeminiGenerateContent` only under `require.main === module`; `process.exitCode`, not `process.exit` straight after a log. `prepareEvalEnv` (from `extraction-eval-run.ts`) sets the placeholder variables the client reads.
+- [ ] **Task 7: Tests (AC 1 to 13)** in `apps/backend/scripts/poc-public-service-call.test.ts`, as Testing Requirements lists. Run through the repository's check tooling (`run-check.ts`, `run-act-with-checks.ts`), not raw pnpm; rebuild the `packages/domain` and `packages/database` dist first; compare failures with `mailbox-runner/test-baseline.json`.
+- [ ] **Task 8: Dev notes and records.** Record in the Dev Agent Record the exact command lines the owner runs (every mode), the printed output shape, the two keyword lists' hashes, the three wording hashes and every meaning the code had to fix beyond this story's list. Edit no other file.
+
+### Owner steps (not for the dev agent; the owner's local session, a go-ahead per step; production reads are read only)
+
+The order is fixed: **no model result exists before the labels do**, and the G4 cue list is frozen (its hash recorded) before the count.
+
+- [ ] **O1. Sample** (`sample --seed <n> --out <repo>\private\public-service`, from the owner's machine with the `backup_ro` login as `DATABASE_URL` for that one command). Record the seed, the two sizes and the sha256 of the three files (counts only).
+- [ ] **O2. Blind labelling (owner, 2026-12-25).** The owner gives each label (`PUBLIC_SERVICE`, `NOT` or `UNSURE`) **in chat**, as an index plus the post URL plus a few words (post URLs are shown in chat only, never in a repository file), and the owner's local session copies each answer **verbatim** into the `label` column of the labels file. **No session guesses, infers or fills a label the owner did not give**; a post the owner has not answered stays blank, and `run` refuses a blank label. The counts and inputs files are not opened, and `run` is not started, before the labels are complete. Recompute the labels file's sha256 and record it **before** O3.
+- [ ] **O3. Plan and run** (`plan`, then `run` with the key in the owner's shell, `--max-requests`, the two prices; offline from the database). Record the three wording hashes, the requests, tokens and cost (counts only).
+- [ ] **O4. Decide** (`decide`, local files only). Record the verdict, the counts of AC 4 and the error shares. A `NEITHER QUALIFIES` or `INSUFFICIENT LABELS` stops the story and goes to the owner.
+- [ ] **O5. Keywords** (`keywords`, same login and route, after a go-ahead, **after** the sha256 of the **G4 list** is recorded here). Record each group's count, the union and the G4-eligible union (the size of group G4).
+- [ ] **O6. Hand-off.** Tell Story 11.39's creator the verdict (planned: boolean `publicService`) and Story 11.29's creator the G4 cue list and the G4 size; no other document is edited by this story.
+
+## Production run record
+
+Counts, hashes and sizes only (no URL, name, caption or id). To be filled by the owner's session.
+
+- **O1 (sample):** seed ____; candidates ____, controls ____; candidate list sha256 ____; sha256 labels ____, inputs ____, counts ____.
+- **O2 (labelling):** labels sha256 after labelling ____ (recorded before O3); counts: PUBLIC_SERVICE ____, NOT ____, UNSURE ____.
+- **O3 (run):** wording sha256 P ____, A ____, B ____; requests ____; tokens in ____, out ____, thinking ____; cost US$ ____.
+- **O4 (decision):** verdict ____; A: positives ____, true positives ____, controls ____, control FP ____, hard negatives ____, hard FP ____; B: the same; errors by origin ____; false negatives read as `spend` ____.
+- **O5 (G4):** G4 cue list sha256 ____ (recorded before the count); candidate list sha256 ____ (from `sample`); union ____; G4-eligible union ____; per group ____.
+- **O6 (hand-off):** ____.
+
+## Dev Notes
+
+### Architecture and technical constraints
+
+- **A local, owner-run operator script, not application code.** It lives in `apps/backend/scripts/` beside `measure-month-dates.ts` (Story 11.36, the pattern: pure counting and drawing functions over plain rows, thin readers over a `DbExecutor`, a `run...(io)` with injected dependencies, the real connection only under `require.main === module`). No Lambda imports it. **Nothing here belongs in `packages/ui` or `packages/domain`**: it is not reusable production logic. The cue list that Story 11.29 needs is written there as its own exported list and function; this script's copy is a measurement artefact and the two are not linked.
+- **Reuse, never re-implement:** `runInReadOnlyTransaction`, `assertRoleBypassesRls`, `DedupReviewRoleError` (`dedup-review-export.ts`), `describeUnexpectedFailure` (`dedup-review-failure.ts`), `buildActiveEventCondition` and `activeOnly` (`@festgrid/graphql-select`; never a hand-written `isNull(events.deletedAt)`, the backend `lint:invariants` pass fails on it), from `./measure-core-name-dedup.js`: `isAllowedOutputDirectory`, `seededRandom`, `UsageError`, `RefusalError`, `EXIT_OK`, `EXIT_FAILED`, `EXIT_REFUSED` (that file is **not edited**), the production prompt constants and schema builders and `postCallMaxOutputTokens` (`post-extraction-prompts.ts`), `EXTRACTION_FROZEN_MODEL` (`extraction-fingerprints.ts`), `prepareEvalEnv` (`extraction-eval-run.ts`). The Gemini client `callGeminiGenerateContent` is imported only inside the entry point, dynamically, as `scripts/run-extraction-replay-gate.ts` does (AD-32 check C scans `apps/backend/src` only; the script is outside it).
+- **The frozen prompts stay frozen.** `post-extraction-prompts.ts` carries "NEVER edit a text or a schema here" (the fingerprint ratchet). The three wordings are built **in memory** from its exports by `replaceOnce`; a test asserts that arm P equals the imported production text and schema byte for byte, that arms A and B differ from it only by the listed substitutions, and that the imported constants are unchanged after the builder ran (no mutation: `buildPostCallSchemaS()` returns a fresh object, the builder must not edit a shared one). **No production prompt, schema, fingerprint or ratchet literal changes.**
+- **Privacy (public repository).** Captions, post URLs and event names exist only in the three private files and in the model request (the production pipeline already sends the same caption to the same vendor); the story, the test, comments and logs hold none (fictional fixtures: `Fixture Notice 2090`, `https://example.test/p/...`, dates in 2090 and 2020). The answers file keeps no model text. The post URL of a post is `posts.post_url`.
+- **Role and connection.** The `backup_ro` login (BYPASSRLS, read only; `docs/infrastructure/3-database.md`), from the owner's machine for one command at a time, as in Stories 11.32 and 11.36. `readonly_2` returns 0 rows since migration 0084, which is why the RLS refusal exists. The link is slow: expect minutes. **The model run** uses the owner's key in the owner's shell (`EXTRACTION_EVAL_GEMINI_API_KEY`, the replay gate's variable); the Gemini free tier is about 15 requests a minute and about 200 a day (`backend-database.md`): 180 requests fit one day, a 429 stops the run and `run` continues the next time.
+- **State management and loaders:** none (no UI). **No analytics events**, **no locale keys**, **no cloud or external service set up** (the Gemini key is the owner's own, `SETUP_WALKTHROUGH.md` is not touched), **no schema change** (no Drizzle-kit migration; AD-3 is not triggered), **no GraphQL change**.
+
+### Meanings fixed at story creation (the owner confirms or corrects them at the Pre-Coding Approval Gate)
+
+1. **The unit is a post, and the label is per post.** The owner labels a post, not an event; a post's answer is positive when any of its events is positive (AC 3). A multi-event post labelled `PUBLIC_SERVICE` therefore means "at least one of its events is a notice".
+2. **Population (AC 10).** Primary post of 1 to 10 live events, active or past, with a stored caption; the model's ability to tell a notice does not depend on the date, and an active-only pool would be small. A post with more than 10 events (a calendar roundup) is out of scope here: the production second call has its own per-call cap and the roundup is not the case the type is for. The count of such posts is printed.
+3. **Candidates are found in the caption and the stored event names, with the wider candidate list; the G4 count uses the G4 list on stored fields only** (Story 11.29's rule: name, description, schedule titles, no caption). Two lists (owner, 2026-12-25): the candidate list is the G4 list plus the extra terms of AC 12, so the sample can include a post the G4 cue list alone would miss, and the G4 size is not inflated by brand names.
+4. **Controls are posts that match no keyword**, in the three strata of the epic. A **hard negative** is a keyword candidate the owner labels `NOT` (a promotion that only mentions an operator or a government body, a SIM-card sale): the owner's second limit (20%) tests the error the proposal fears. A control the owner labels `PUBLIC_SERVICE` is a positive, not a control.
+5. **Locations are not sent.** The user content is the production shape with `Location items ... (none)` and no stored-price line, so the location part returns an empty list and the request is smaller; the new field does not depend on it. A limit: the request is not byte-identical to production's; Story 11.39's gate runs the full request on real posts.
+6. **One run per arm and post.** The POC measures wording, not variance; Story 11.39's gate runs six interleaved runs. At most 180 requests.
+7. **The thresholds are the proposal's, plus the owner's second limit** (answer 1 of 2026-12-25). Recall uses the labelled positives only; `UNSURE` is in no rate. With fewer than 10 positives or fewer than 10 controls the verdict is `INSUFFICIENT LABELS`, treated as "neither qualifies" (the epic's stop-and-ask).
+8. **Tie (answer 2 of 2026-12-25).** Both qualify: A. B only when A fails and B qualifies.
+9. **Wordings.** A's wording is the epic's sentence added as a sixth part (arm S) and a per-event sentence (arm X); B's is a seventh `participationMode` value `inform` described the same way. The dev writes the exact sentences in the style of the existing text, the script prints their hashes, and the story records them before the run. They are not edited after a result is opened.
+10. **Error shares.** False positives by origin and false negatives by the current `spend` answer of arm P (AC 11); arm P is the production second call as it stands.
+11. **Cost.** Tokens from `usageMetadata` (`thinkingTokens` billed as output), dollars from the two prices the owner passes; the script holds no price table.
+
+### Current state of the files this story changes (read at story creation, against `origin/master` `018fb7b9`)
+
+No existing file is modified except this story's record files. Two new files: `apps/backend/scripts/poc-public-service-call.ts` and `apps/backend/scripts/poc-public-service-call.test.ts`. Read-only references:
+
+- `apps/backend/src/lib/ai-processor/post-extraction-prompts.ts`: `POST_CALL_S_SYSTEM` (five parts; ends "The five parts do not depend on each other ..."), `POST_CALL_X_SYSTEM` (two parts; per-event `registrationAudience` and `participationMode` sentences), `buildPostCallSchemaS()` (required: locations, options, coreEventName, activityType, registrationAudience, participationMode), `buildPostCallSchemaX(names)` (per event: event, coreEventName, activityType, registrationAudience, participationMode), `PARTICIPATION_MODE_ENUM` (compete, move, enjoy, learn, spend, other; module-private), `postCallMaxOutputTokens('S' | 'X', items)`.
+- `apps/backend/src/lib/ai-processor/post-extraction-call.ts`: the request shape (`Post caption:\n"..."\n\nEvent name:\n...` for arm S; `Events of this post:\n1. ...` for arm X; `Location items (one JSON per line):` block), `ask()` (`responseMimeType: 'application/json'`), `setNaming` (the one place `participationMode` is read). Not edited; the builder copies the shape.
+- `apps/backend/scripts/measure-month-dates.ts` and `.test.ts` (Story 11.36) and `measure-core-name-dedup.ts` (Story 11.32): the structure, the helpers, the test shape (`node:test`, `assertLocalDatabase()`, fixtures removed in `test.after`, a stub executor for the RLS refusal, the read-only proof, the source scan).
+- `apps/backend/scripts/run-extraction-replay-gate.ts`: how a script reaches the gateway client and the owner's key; `src/lib/ai-gateway/extraction-replay-gate-commands.ts`: the `--max-requests` refusal text pattern.
+- `packages/database/schema.ts`: `posts` (`postUrl`, `content`, `groupingReason`), `events` (`eventName`, `description`, `postId`, `types`, `mergedIntoEventId`, `deletedAt`), `schedules` (`title`, `eventId`).
+- `epics.md` "Story 11.29" group G4 (the cue list's reader), "Story 11.39" (the verdict's reader).
+
+**What must be preserved:** the frozen prompts and fingerprints, the dedup code, every other script; the script changes no row, variable, workflow or document.
+
+### Data Type Compatibility & Migration Requirements
+
+**No changes required.** No schema, GraphQL, API contract or shared type changes. `events.types` is `text[]` (read as a string array; `PUBLIC_SERVICE` is not yet an `EventType` member, and the script never writes or types it: the label vocabulary of the owner's file is local to the script). `posts.content` is nullable `text` (null and blank are out of the population). Verification: the tests run both readers on the local database with fixtures of each shape (a null, blank and filled caption; 1, 2 and 11 events; an active and a past event; a types array with and without `CIVIC` and `PROMOTION`; a schedule with a null title).
+
+### Architecture & UX Gate Findings
+
+- The Epic 11 readiness report (`epic-readiness/epic-11-readiness.md`, swept 2026-11-27) predates this story, so the lightweight guard was applied: Gate 1 and Gate 3 were checked fresh for this story only, inline, against the code read above (the Stories 11.32 and 11.36 precedent; no subagent was started because the owner has not authorised one for this run).
+- **Gate 1 (architecture and infrastructure): no gap.** No API surface, no queue or Lambda, no IaC, no workflow; a local script that touches no write path. The model call goes through the production gateway client the way the replay gate does (AD-32); no new vendor call path.
+- **Gate 2 (UI complexity and reusability): not applicable.** No screen, component, hook or token.
+- **Gate 3 (foundational and cross-cutting dependencies): no gap.** Every dependency exists: the read-only wrapper and RLS refusal (AD-45), the active-event selector (Story 0.55), the frozen prompt exports (Story 11.4), the model constant, the 11.32 helpers. No i18n, analytics, shell or code-generator dependency.
+- **New prerequisite stories added to `sprint-status.yaml`:** none.
+- **Anything outside the story?** No migration, GraphQL change, production prompt or schema change, fingerprint change, or AD or PRD edit is needed (the decisions file's stop-and-ask list). The one document change is the owner's own answer of 2026-12-25: `epics.md` Story 11.38 gains the hard-negative limit clause.
+
+### Previous story intelligence
+
+- **Story 11.36** (`done`, the direct precedent: a read-only script with a blind-labelled sample). Its review rounds found, and this story applies from the start: print only the seed, sizes and hashes from `sample` (no candidate or pair counts before labelling); spreadsheet formula prefixes and U+2028/U+0085 in label files; `process.exitCode` instead of `process.exit` after a log (Windows truncates piped stdout); `statement_timeout`, `idle_in_transaction_session_timeout` and `search_path` on the production connection; validate `--out` before the long read; an unreadable labels or counts file is a refusal (exit 2), not a failure; an integration test that samples must be isolated to its own fixtures (a populated local database holds real-shaped rows); the read-only test asserts SQLSTATE 25006; `decide` prints the sha256 of each file it reads; a decision branch with no evidence says so instead of reporting a rule. Its owner run had a session label most items from captions on the owner's instruction; **here no session writes, infers or fills a label** (decisions file; owner, 2026-12-25): the owner gives every label in chat, the local session copies it verbatim, and a label the owner does not give stays blank, which `run` refuses.
+- **Story 11.32** (`done`): the helpers imported here and the seed range 0 to 4294967295 (`seed >>> 0`).
+- **`feedback_poc_scripts_dry_run_flag_may_be_a_real_run` (2026-12-13):** a POC's trailing `--dry-run` was parsed as undefined and ran 20 real Gemini calls. Hence AC 6: no such flag, strict parsing, `plan` as its own mode, and a test that every unknown argument exits 2 and that no mode makes a request without `--max-requests` and the key.
+- **Extraction-prompt changes need a live A/B** (project memory, 2026-11-10): a new field can collapse a multi-event post; this POC does not decide that: Story 11.39's gate does. The POC reports, beside the answers, the number of events returned per post and arm against the number sent, so a collapse shows up early (counts only).
+
+### Git intelligence
+
+`018fb7b9` is the current branch head (decisions file `b5124f77` merged with `origin/master` at `4736fcbc`). The recent commits touching `apps/backend/scripts` are the Story 11.36 measurement script and its review rounds, which this story follows. No dependency or library change is needed.
+
+### Latest technical information
+
+No external library or API question: `postgres`, `drizzle-orm`, `@google/genai` (through the existing client), `node:crypto`, `node:fs`, `node:util` and `node:test` are used by the sibling scripts at the repository's pinned versions. No web research was needed. The Gemini model is the frozen `gemini-3.5-flash-lite` (`EXTRACTION_FROZEN_MODEL`).
+
+### Project Structure Notes
+
+- Two new files in `apps/backend/scripts/`, named as the epic proposes. A cross-import from `./measure-core-name-dedup.js` is deliberate (reuse; that file may not be edited here). No variance from the unified structure.
+
+### References
+
+- `epics.md`: "Story 11.38" (the contract, with the owner's clause of 2026-12-25), "Story 11.39", "Story 11.29" group G4.
+- `sprint-change-proposal-2026-12-25-public-service-event-type.md` Sections 2, 3, 6; `_bmad-output/specs/ritual-session-orchestrator/decisions/p-11-38.md`.
+- `_bmad-output/project-rules/backend-database.md` (Event categories note incl. the planned `PUBLIC_SERVICE` paragraph, Gemini limits, data scripts), `security.md`, `testing.md`; `project-context.md` (block "Planned changes in flight: Epic 11 and Epic 12").
+- `docs/infrastructure/3-database.md` (`backup_ro`), `docs/infrastructure/extraction-accuracy-eval.md` (the replay gate, where Story 11.39 uses this verdict).
+- Spine AD-32 (vendor calls), AD-44 Rule 11 (code-derived types), AD-45 (read-only export), AD-60 (matching inputs), AD-61 (replay gate), all read only.
+
+## Global Rules References
+
+- `_bmad-output/project-context.md` and the area files `project-rules/backend-database.md`, `security.md`, `testing.md` (read at creation; `apps/backend/CLAUDE.md` makes them mandatory for this path).
+- `_bmad-output/planning-artifacts/story-content-structure.md` (this file's section order and status vocabulary; the "Owner steps" and "Production run record" sections sit beside Tasks, the Story 11.36 layout) and `story-split-gate.md` (the gates, Gate Findings above).
+- Architecture spine `festgrid-architecture-spine.md`: AD-32, AD-44 Rule 11, AD-45, AD-60, AD-61 (all read only).
+- `docs/infrastructure/index.md` and `3-database.md` (read-only roles).
+- `CLAUDE.md` sections 5 (post URLs: chat only, never in repository files; this story file has none) and 6 (status moves and pull requests).
+
+## Implementation Plan (Rule-Compliant)
+
+**File Change Plan**
+
+| File | Change |
+|---|---|
+| `apps/backend/scripts/poc-public-service-call.ts` | **New.** Cue list, draws, arm request builder, readers, file writers and parsers, run loop, decision rule, entry point. |
+| `apps/backend/scripts/poc-public-service-call.test.ts` | **New.** Pure tests and local-Postgres integration tests (fictional fixtures, cleanup in `test.after`), a stub model. |
+| `_bmad-output/implementation-artifacts/11-38-...md` (this file) | Dev Agent Record and checkboxes only; the owner's run goes into "Production run record" by the owner's session. |
+| `_bmad-output/implementation-artifacts/sprint-status.yaml` | Status row only, as the workflow directs. |
+
+Nothing else. In particular **not** `post-extraction-prompts.ts`, `post-extraction-call.ts`, `extraction-fingerprints.ts`, `measure-core-name-dedup.ts`, anything under `packages/`, `epics.md`, the proposal, the spine, the PRD, a workflow, `docs/` or `design-artifacts/`.
+
+**Rule Mapping**
+
+| Decision | Rule |
+|---|---|
+| Wordings built in memory from imported frozen constants, exact-once substitutions | `post-extraction-prompts.ts` header (never edit; fingerprint ratchet, FR141); the epic: "the production wording otherwise unchanged" |
+| `runInReadOnlyTransaction` + `assertRoleBypassesRls`; `activeOnly`, `buildActiveEventCondition` | AD-45 export precedent; Story 0.55; AD-8 and the backend invariants lint |
+| No `--dry-run`; strict parser; paid step needs key, `--max-requests` and prices | The owner's standing rule since 2026-12-13; the replay gate's own refusals |
+| The model client reached only from the entry point | AD-32 and `no-vendor-call-bypasses-wrapper.ratchet.test.ts`; the replay-gate script's precedent |
+| Counts only on stdout; names, captions and URLs only in the private files | `CLAUDE.md` section 5; the public repository; AD-60 |
+| Every production step from the owner's machine, one go-ahead each; no pipeline production or paid call | The decisions file (owner, 2026-12-16) |
+| Fictional fixtures, 2090 and 2020 dates, cleanup, no `.env.local` | `testing.md` row-count ratchet |
+| Time passed in, never read inside | `testing.md` "Time in Tests" |
+| Dist rebuild; failures compared with `mailbox-runner/test-baseline.json`; `run-check.ts` / `run-act-with-checks.ts` | The decisions file |
+
+**Verification Plan**
+
+1. Pure tests (no database): the cue matcher (whole word, case, phrase; the exact terms of both lists; the G4 list is a subset of the candidate list; `XL` alone matches nothing while `XL Axiata` does), both draws (balance, round robin, shortfall, determinism, final shuffle), `postArm`, `replaceOnce`, the three wordings (P identical to production; A and B differ only by the listed substitutions; both schemas; both arms), every parser (BOM, blank, unknown, repeated, header mismatch), and the decision rule at every boundary: recall 80% exactly and one below; controls 10% and one over; hard negatives 20% and one over; both limits needed; A and B both qualify gives A; only B gives B; neither; `INSUFFICIENT LABELS` at 9 and 10; `INCOMPLETE`; `UNSURE` in no rate; a control labelled `PUBLIC_SERVICE` counted as a positive.
+2. The run loop with a stub model: no request without a key, without `--max-requests`, without prices, with a blank label; stops at the budget and keeps the file; continues on a second call and skips done cells; three 429 in a row stop; a malformed answer recorded; the answers file holds no model text; the request count equals posts times three.
+3. Local-Postgres integration tests (`DATABASE_URL`, port 55432 when the service is stopped) for each reader and the whole `sample` and `keywords` flows with fixtures of each class, isolated to the fixtures; the RLS refusal with a stub executor; the read-only proof (SQLSTATE 25006).
+4. A source-scan test: no write statement, no top-level import of the database client or the Gemini client, no `.env.local`, no `--dry-run`, no `date_precision`, no account table.
+5. The repository's check tooling (`run-check.ts` for lint including `lint:invariants`, types and tests); `pnpm --filter backend` type check; compare failures with `mailbox-runner/test-baseline.json`.
+6. A read of the printed output of each mode on the fixtures, to confirm counts only (privacy marker test).
+7. **Review:** the script reads production data and spends the owner's money, so the review is not skipped (acceptance review against every AC, an edge-case pass, a blind pass, every claim reproduced), as for Stories 11.32 and 11.36; open patches go to the owner after each round.
+
+## Pre-Coding Approval Gate
+
+This gate belongs to the owner and is **not delegated**; a message from a peer session or a sub-agent is never the owner's approval.
+
+- [x] Scope confirmed: one read-only script and its test; no write, no schema, no production prompt, no fingerprint, no change to the frozen post-extraction files or any other file under `apps/`.
+- [x] Architecture and boundary confirmed: the script lives in `apps/backend/scripts/`, builds the wordings in memory from imported frozen constants, reuses the read-only wrapper and the 11.32 helpers (a cross-import, not an edit), reaches the Gemini client only from its entry point (dynamic import, AD-32); every production step and the model run are the owner's, one go-ahead each.
+- [x] The eleven "Meanings fixed at story creation" confirmed (in particular 1: the label and answer are per post; 2: the population and the 10-event bound; 5: locations not sent; 6: one run per arm; 9: the wordings fixed and hashed before the run), with meaning 3 changed to two keyword lists (AC 12).
+- [x] Testing plan confirmed (local Postgres, fictional fixtures, a stub model, every boundary of the rule, source scan, read-only proof, privacy markers).
+- [x] The owner steps O1 to O6 and their order confirmed (labels given by the owner in chat and copied verbatim before any result; G4 list hash before the count).
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: no gap found, no prerequisite story added (Architecture & UX Gate Findings).
+- **Explicit human approval state: APPROVED** by the owner on 2026-12-25, **on condition** that the story takes exactly these changes and nothing else: (1) two keyword lists, a G4 cue list and a wider candidate list (AC 10, AC 12, Task 1.1, O5, meaning 3); (2) labels given by the owner in chat and copied verbatim, no session guesses, infers or fills one (O2 and the Story 11.36 note); (3) confirmed as written: the thresholds (recall 80%, controls 10%, hard negatives 20%), the tie rule, the per-post unit, the population of 1 to 10 events, 40 candidates and 20 controls (7/7/6), `INSUFFICIENT LABELS` below 10, locations not sent, one run per arm and post, the model reached like the replay gate (dynamic import in the entry point only, AD-32), the mode names and the other meanings. Source: the owner's message in the local session (`AskUserQuestion`, 2026-12-25), not the decisions file, which names no gate approval for this story.
+
+## Testing Requirements
+
+- `node:test` through the repository's check tooling; `assertLocalDatabase()` for the integration tests (never a production URL; a refusal test for a non-local URL); fixtures inserted by the test and removed in `test.after` by the ids it created (the row-count ratchet: `posts`, `events`, `schedules` cascade, `event_posts` if used), never a blanket delete.
+- Every test of a printed line runs the privacy-marker check; every function that reads the clock takes `now`.
+- Cases listed in Verification Plan 1 to 4. No test calls Gemini: the model is a stub function; a test fails if the script imports `@google/genai` or the gateway client at module load.
+
+## Deliverables Checklist
+
+- [ ] `apps/backend/scripts/poc-public-service-call.ts` with the five modes (`sample`, `plan`, `run`, `decide`, `keywords`) and no `--dry-run`.
+- [ ] `apps/backend/scripts/poc-public-service-call.test.ts` passing through `run-check.ts`.
+- [ ] Dev Agent Record: owner command lines, output shapes, the two keyword lists' hashes, the three wording hashes, extra meanings.
+- [ ] Review rounds done; patches applied or answered by the owner.
+- [ ] Owner steps O1 to O6 and the Production run record filled by the owner's session (after merge or on the branch, as the owner decides).
+
+## Out of Scope
+
+- Stories 11.39 (the type, the call change, the gate), 11.40 (the web filters), 11.29 (the backfill and its shared cue function in `packages/domain`), 11.31, 11.34 and 11.37; the main extraction and tier prompts, schemas and every fingerprint; dedup code; `design-artifacts/`; any write to production; the `Youth & Student` category.
+- The six-run interleaved replay gate, a second-call fingerprint, and a production wording: Story 11.39. Showing public-service events apart: `IDEA-261225-kv9`.
+- Any model call or production read by the pipeline session.
+
+## Definition of Done
+
+- Every AC satisfied by code and test; the script's own tests pass through `run-check.ts` (lint, types, tests) and the failures list matches `mailbox-runner/test-baseline.json`.
+- No change outside the two files and this record; the diff shows no `INSERT`, `UPDATE`, `DELETE`, `--dry-run`, key, URL, caption or real name.
+- The code review's three layers ran and every claim was reproduced.
+- The owner steps are recorded (verdict, counts, cost, G4 size) before Story 11.39 starts; **the story is never set to `done` by an agent.**
+
+## Completion Status
+
+- Status: **ready-for-dev**. Ultimate context engine analysis completed - comprehensive developer guide created (2026-12-25).
+- Prerequisites: none. Stories waiting on this one: 11.39 (a qualifying verdict), 11.29 (the G4 cue list and size, through 11.39).
+
+## Dev Agent Record
+
+### Agent Model Used
+
+_(to be filled by the dev agent)_
+
+### Debug Log References
+
+### Completion Notes List
+
+### File List
