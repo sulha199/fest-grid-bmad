@@ -1,6 +1,6 @@
 # Scout page: experience draft (2026-12-25)
 
-**Status: draft, not approved.** No PRD, epic or story change has been made yet. Next steps after the owner accepts the prototype: `bmad-correct-course` (PRD, new epic with the next free numbers), then the architecture step, which takes the inputs below.
+**Status: prototype approved by the owner (2026-12-25).** No epic or story has been made. The PRD step and then the architecture step take this document as input. Screenshots of the approved prototype are in `mockups/` (web fonts are not loaded in them).
 
 **Prototype** (private to the owner): https://claude.ai/artifact/CVKkvbnq7RcZUCU14ZsKuu (phone flow that can be clicked, one frame per state, a desktop layout, the shared coming-soon component).
 
@@ -85,7 +85,7 @@ Owner requirement: ids are cached with a last-update value; a changed value clea
 
 **Decided by the owner (2026-12-25):** accounts are **not** a filter part. With the Feed for moderators only, a regular user has no list of the events of followed accounts, and Scout does not replace it.
 
-Not answered when the PRD step started. Until the owner says otherwise:
+Settled by the approval, as the prototype shows them:
 
-1. **Running events.** They sit under their start date, as the owner asked; on a phone that pushes today's events below.
-2. **Paging.** Scroll loading, the app's list rule.
+1. **Running events** sit under their start date, above today's.
+2. **Paging** is scroll loading, the app's list rule.
