@@ -79,3 +79,13 @@ Start condition checked by the root on 2026-12-25: slices C13 and C14 are merged
 - Run one more follow-up round (`--extra-followup 15.3`) that fixes all five items of "Review Findings (round 2)", then the third review, the last round. (owner, 2026-12-25, question of the root session)
 - The default page size of the History read is 50, as `Query.discovery`. The code stays; the wording of AC 4 in the story file is corrected. This settles finding (g) of round 2. (owner, 2026-12-25, question of the root session)
 
+### Relayed answer 2026-12-25 (owner)
+
+- Question: The second review left patch items. Run one extra follow-up round?
+- Answer: Yes, one extra follow-up round and a third review, then stop (owner, --extra-followup).
+- Request: extra-followup-15.3
+
+## Page size of Discovery on the web, 2026-12-25 (owner, for Story 15.7, slice C17)
+
+- The Discovery screen asks for 10 events per page, as the list does today; it always sends `limit` and never relies on the server default of 50, because a card counts as discovered when it is returned, not when it is seen (PRD FR152). (owner, 2026-12-25, typed in the root session: "discovery 10")
+- To do in this batch after the running step: add this line to `discovery-shared-contracts.md`, section 4.1, so that C17 reads it. (root)
