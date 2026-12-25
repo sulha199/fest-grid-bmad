@@ -1,0 +1,40 @@
+# Decisions for batch s-C15-api (slice C15, pull request 1 of 2: API)
+
+Handed to every child of the batch with `--decisions <this file>`. A child applies what is written
+here without asking, and asks about everything else.
+
+Batch `s-C15-api` runs slice C15 (`epic-11-12-execution-slices.md`, Epic 15 wave 2, lane A), branch `claude/s-C15-api` from `master` 302fc74. Root session title `root C15 2026-12-25`.
+Start condition checked by the root on 2026-12-25: slices C13 and C14 are merged, rows 15.3 and 15.5 on `origin/master` are `backlog`, and Story 12.6 is `done`.
+
+## For every story in this batch
+
+- Scope is the API pull request of slice C15: **Story 15.5 whole, and the API part of Story 15.3**. The web part of Story 15.3 is batch `s-C15-web`, a second pull request, started only after this one is merged and its `deploy-infrastructure` job is green. (slice manifest "two pull requests (API, then web)"; spine AD-69 rule 5; applied by the root)
+- No web change in this batch except the regenerated, committed GraphQL types file. No new `.graphql` document in `apps/web`. (root, applying the split above)
+- Run in auto mode. (owner, 2026-12-24, root session command)
+- The owner delegates the root's questions to the session `session_017B8j2WgPkQCfdtaNHFnTyg`. (owner, 2026-12-24, root session command)
+- The Pre-Coding Approval Gate is delegated, for slices C13 and C15: the decider approves it when a file and heading settle it. (owner, 2026-12-24, question of the root session)
+- The delegate session answers factual questions from recorded decisions only. A gate the decider cannot settle, and any change to an acceptance criterion, scope or architecture, goes from the root to the owner. (root, applying the delegate session's stated limit of 2026-12-24)
+- The root merges the code pull request once every required check is green and no review item is open, for C15 the API pull request first, then the web one. A merge to `master` deploys to production. A child never merges, and the script runs without `--merge`. (owner, 2026-12-24, question of the root session)
+- A conflict in an `_bmad-output` file where each side only added its own new block is resolved by keeping both, without asking, and reported. Any other conflict goes to the owner. (owner, 2026-12-25, question of the root session)
+- The repository is public: no real post URLs, captions, account or event names, keys, tokens or database URLs in any committed file or pull request text. (`CLAUDE.md` section 5)
+
+## Shared references
+
+- `_bmad-output/planning-artifacts/epics.md`, heading "Epic 15: Personalized Discovery" and the story's own heading
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, headings "AD-64" to "AD-69"
+- `_bmad-output/planning-artifacts/epic-readiness/epic-15-readiness.md`
+- `_bmad-output/planning-artifacts/ux-designs/ux-festgrid-2026-12-24/`
+- `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`: grep FR148 to FR156 and sections 3.21 and 3.22 and read only those (the file is about 200 KB)
+- `_bmad-output/project-context.md` and the area rule files `_bmad-output/project-rules/backend-database.md`, `security.md` and `testing.md`
+
+## Story 15.3
+
+- This batch builds the API part only: `recordEventView`, `Query.events(history: true)` with its cursor, the API field of the keep switch, clear all (with `inputs_changed_at`), and the 90-day delete in the existing daily notifier sweep, independent of the server switch. NOT in this batch: the History page, the user menu entry, the Settings switch, the off notice, the privacy text and any client call. They stay unchecked tasks of the story file for batch `s-C15-web`. (root, applying the split above)
+- Status after dev: in-progress
+- Status after review: in-progress
+
+## Story 15.5
+
+- `buildBucket` has an `openedIds` input (owner, 2026-12-24, Story 15.1 review, decision 2: any open exempts from demotion, PRD FR152; `decisions/s-C13.md`): the story file was to get it from a later story. This story builds the signed-in bucket, so it supplies it from the caller. (root, applying that decision)
+- Read the entries of `_bmad-output/implementation-artifacts/deferred-work.md` that name Story 15.5 before the story file is written. (root)
+- The measurement of the build time and of the 500 ms and 2 s budgets is done on a local database here. The figures from production are a step of the owner after release. (`epic-11-12-execution-slices.md`, "Owner steps outside the slices")
