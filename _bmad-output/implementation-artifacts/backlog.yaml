@@ -4170,7 +4170,7 @@ items:
      title: "Moderator duplicate-events dialog: say which event survives when a month placeholder is merged",
      ref: [implementation-artifacts/11-35-match-month-placeholders-and-real-dates-in-shadow-mode-rule-m.md],
      touches: [web:moderation, pkg:ui],
-     note: "Found at Story 11.35 creation. The winner rule keeps the dated event, but DuplicateEventsPage.mergeConfirmDescription (en and id) says the new extraction is merged into the existing event. Wrong for M1 pairs once the switch acts; copy only, no API change."}
+     note: "Found at Story 11.35 creation. DuplicateEventsPage.mergeConfirmDescription (en, id) says the new extraction merges into the existing event; wrong only for M1 pairs with a month-only stub candidate (organizer-authored candidate stays winner). Copy only."}
 
   IDEA-261223-mmq:
     {type: idea, status: backlog, created: 2026-12-23, parent: CC-261223-j4n,

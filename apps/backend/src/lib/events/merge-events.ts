@@ -431,7 +431,7 @@ export async function undoEventMerge(executor: DbExecutor, mergeId: string, _mod
   await executor.update(eventMerges).set({ undoneAt: new Date() }).where(eq(eventMerges.id, mergeId));
 
   // Step 11 (Story 11.35, owner answer 1): a schedule row the merge copied onto the winner is removed again only when it is still a
-  // `month` row and nothing references it (no calendar addition, active or soft-deleted: `calendar_additions.schedule_id` cascades).
+  // `month` row and nothing references it (no calendar addition, active or soft-deleted: `calendar_additions.schedule_id` cascades) and no merge not yet undone names it as a `previousScheduleId` of its journal.
   // A copied `day` row stays, as Story 3.6w decided (a user may have used it since); a journal row from before the column has [] and
   // leaves its copies. `schedules` has no `deleted_at`, so this is a hard delete, and it is the one `schedules` delete of the undo
   // (the owner role runs it; `dedup_review_apply` never undoes).
@@ -444,7 +444,13 @@ export async function undoEventMerge(executor: DbExecutor, mergeId: string, _mod
           inArray(schedules.id, copiedScheduleIds),
           eq(schedules.eventId, merge.winnerEventId),
           eq(schedules.datePrecision, 'month'),
-          notExists(executor.select({ one: sql`1` }).from(calendarAdditions).where(eq(calendarAdditions.scheduleId, schedules.id)))
+          notExists(executor.select({ one: sql`1` }).from(calendarAdditions).where(eq(calendarAdditions.scheduleId, schedules.id))),
+          // Round 3: a merge not yet undone that repointed an addition away from this row (`previousScheduleId`) restores it on its own
+          // undo; the jsonb may be the double-encoded string of drizzle (BUG-063), hence the unwrap; deleting the row first would make that undo fail on the foreign key (merge B into A, then A into C, undo the first).
+          sql`NOT EXISTS (
+            SELECT 1 FROM ${eventMerges} AS later, jsonb_array_elements(CASE WHEN jsonb_typeof(later.repointed_calendar_addition_ids) = 'string' THEN (later.repointed_calendar_addition_ids #>> '{}')::jsonb ELSE later.repointed_calendar_addition_ids END) AS entry
+            WHERE later.undone_at IS NULL AND later.id <> ${mergeId} AND entry ->> 'previousScheduleId' = ${schedules.id}::text
+          )`
         )
       );
     // The winner's schedule set changed, so its flags, main row and highlight are derived again (AD-58 Rule 2).

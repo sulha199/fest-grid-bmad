@@ -113,4 +113,42 @@ test('undoEventMerge removes the month rows a merge copied (Story 11.35)', async
     await undoEventMerge(db, merge2.id, moderator.id);
     assert.strictEqual((await rowsOf(winner2.id)).length, 1);
   });
+  await t.test('chain: B into A, A into C, undo the first, then the second (round 3: the first undo must not delete a row the second undo restores)', async () => {
+    const eventA = await make('Ucr chain A', [DAY]);
+    const eventB = await make('Ucr chain B placeholder', [MONTH]);
+    const eventC = await make('Ucr chain C', [{ start: '2094-06-20', end: null, precision: 'day' }]);
+    const [bRow] = await rowsOf(eventB.id);
+    await db.insert(calendarAdditions).values({ userId: visitor.id, eventId: eventB.id, scheduleId: bRow.id });
+
+    const { merge: first } = await mergeEvents(db, eventA.id, eventB.id, moderator.id, null);
+    const copiedOnA = (await rowsOf(eventA.id)).find((r) => r.datePrecision === 'month')!;
+    assert.deepStrictEqual(first.copiedScheduleIds, [copiedOnA.id]);
+    const { merge: second } = await mergeEvents(db, eventC.id, eventA.id, moderator.id, null);
+    assert.ok(
+      second.repointedCalendarAdditionIds.some((entry) => entry.previousScheduleId === copiedOnA.id),
+      'the second merge repointed the addition away from the row the first merge copied'
+    );
+
+    await undoEventMerge(db, first.id, moderator.id);
+    assert.strictEqual(
+      (await db.select().from(schedules).where(eq(schedules.id, copiedOnA.id))).length,
+      1,
+      'the copied row stays while a merge not yet undone names it as previousScheduleId'
+    );
+    await undoEventMerge(db, second.id, moderator.id);
+    const [addition] = await db.select().from(calendarAdditions).where(eq(calendarAdditions.id, first.repointedCalendarAdditionIds[0].id));
+    assert.strictEqual(addition.scheduleId, copiedOnA.id, 'the second undo put the addition back on the row');
+    assert.strictEqual((await db.select().from(events).where(eq(events.id, eventA.id)))[0].deletedAt, null);
+  });
+
+  await t.test('a copied month row is still removed when only an already undone merge names it as previousScheduleId', async () => {
+    const winner = await make('Ucr undone winner', [DAY]);
+    const loser = await make('Ucr undone placeholder', [MONTH]);
+    const { merge } = await mergeEvents(db, winner.id, loser.id, moderator.id, null);
+    const copied = (await rowsOf(winner.id)).find((r) => r.datePrecision === 'month')!;
+    // a journal row that names the copy but is already undone does not protect it
+    await db.insert(eventMerges).values({ winnerEventId: loser.id, loserEventId: winner.id, loserPriorSlug: `ucr-undone-${suffix}`, performedByModeratorId: moderator.id, performedVia: "moderator", repointedCalendarAdditionIds: [{ id: loser.id, previousScheduleId: copied.id }], undoneAt: new Date() });
+    await undoEventMerge(db, merge.id, moderator.id);
+    assert.deepStrictEqual((await rowsOf(winner.id)).map((r) => r.datePrecision), ['day']);
+  });
 });

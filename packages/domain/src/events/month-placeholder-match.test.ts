@@ -137,6 +137,71 @@ test('decideMonthPlaceholderMatch: cases and lift', async (t) => {
     assert.strictEqual(decision.placeAnchor, true);
   });
 
+  await t.test('a city alone is not a place anchor (AC 1, round 3): city-only texts, city-level pins', async (u) => {
+    // A similar (not strong) name, so the anchor alone decides the lift.
+    const similar = { newSide: { eventName: 'Harbor Lights Night Run', coreEventName: 'Harbor Lights Night Run' }, candidate: { eventName: 'Harbor Lights Run Festival', coreEventName: 'Harbor Lights Run Festival' }, coreNameSimilarity: 0.6 };
+    const decide = (newRow: Partial<MonthRuleSchedule>, candidateRow: Partial<MonthRuleSchedule>, extra: Parameters<typeof input>[0] = similar) =>
+      decideMonthPlaceholderMatch(
+        input({
+          ...extra,
+          newSide: { ...extra.newSide, schedules: [{ ...DAY_IN_MAY, ...newRow }] },
+          candidate: { ...extra.candidate, schedules: [{ ...MAY, ...candidateRow }] },
+        })
+      );
+    const pin = (matchType: string | undefined, latitude = -6.2, longitude = 106.8): Partial<MonthRuleSchedule> => ({
+      latitude,
+      longitude,
+      locationDetails: { countryCode: 'ID', ...(matchType ? { matchType } : {}) },
+    });
+
+    await u.test('the same city name on both sides is not an anchor, so a similar name does not lift', () => {
+      const decision = decide({ location: 'Jakarta' }, { location: 'jakarta' });
+      assert.strictEqual(decision.placeAnchor, false);
+      assert.strictEqual(decision.lift, false);
+      assert.strictEqual(decision.gate, 'name-weak');
+      assert.strictEqual(decision.final, 'low');
+    });
+    await u.test('a listed city written with an admin word, an alias or a comma list is still a city', () => {
+      assert.strictEqual(decide({ location: 'Kota Bandung' }, { location: 'Bandung City' }).placeAnchor, false);
+      assert.strictEqual(decide({ location: 'Jakarta Selatan' }, { location: 'jakarta selatan' }).placeAnchor, false);
+      assert.strictEqual(decide({ location: 'Jogja, Yogyakarta' }, { location: 'Jogja, Yogyakarta' }).placeAnchor, false);
+    });
+    await u.test('the row\'s own city, province or admin area is a city text too, even when the list lacks it', () => {
+      const row = { location: 'Kebayoran Baru', locationDetails: { countryCode: 'ID', city: 'Kebayoran Baru' } };
+      assert.strictEqual(decide(row, row).placeAnchor, false);
+      const province = { location: 'Jawa Barat', locationDetails: { countryCode: 'ID', province: 'Jawa Barat' } };
+      assert.strictEqual(decide(province, province).placeAnchor, false);
+      const area = { location: 'Greater Harbor', locationDetails: { countryCode: 'ID', adminArea: 'Greater Harbor' } };
+      assert.strictEqual(decide(area, area).placeAnchor, false);
+    });
+    await u.test('a venue that names its city is still an anchor, and so is a text the geocoder never called a city', () => {
+      assert.strictEqual(decide({ location: 'Harbor Park, Jakarta' }, { location: 'harbor park, jakarta' }).placeAnchor, true);
+      assert.strictEqual(decide({ location: 'Harbor Park' }, { location: 'Harbor Park', locationDetails: { countryCode: 'ID', city: 'Jakarta' } }).placeAnchor, true);
+    });
+    await u.test('two city-centroid pins close together are not an anchor; a precise pin against a city pin is not either', () => {
+      for (const matchType of ['match_by_city_or_district', 'match_by_country_or_state']) {
+        assert.strictEqual(decide(pin(matchType), pin(matchType)).placeAnchor, false, matchType);
+      }
+      assert.strictEqual(decide(pin('full_match'), pin('match_by_city_or_district')).placeAnchor, false);
+      assert.strictEqual(decide(pin('match_by_city_or_district'), pin('full_match')).placeAnchor, false);
+    });
+    await u.test('two precise pins within 150 m are an anchor; a pin with no match type cannot be told from a precise one (documented limit)', () => {
+      assert.strictEqual(decide(pin('full_match'), pin('match_by_street', -6.2001, 106.8001)).placeAnchor, true);
+      assert.strictEqual(decide(pin(undefined), pin(undefined)).placeAnchor, true);
+    });
+    await u.test('a city-only text with precise pins is an anchor by the pins; a city pin with a venue text is an anchor by the text', () => {
+      assert.strictEqual(decide({ location: 'Jakarta', ...pin('full_match') }, { location: 'Jakarta', ...pin('full_match') }).placeAnchor, true);
+      assert.strictEqual(decide({ location: 'Harbor Park', ...pin('match_by_city_or_district') }, { location: 'Harbor Park', ...pin('match_by_city_or_district') }).placeAnchor, true);
+    });
+    await u.test('a strong name with only a city in common still lifts, as name-only (acts under "all", not "place")', () => {
+      const decision = decide({ location: 'Jakarta' }, { location: 'Jakarta' }, {});
+      assert.strictEqual(decision.nameStrength, 'strong');
+      assert.strictEqual(decision.placeAnchor, false);
+      assert.strictEqual(decision.lift, true);
+      assert.strictEqual(decision.nameOnly, true);
+    });
+  });
+
   await t.test('M2: a new month item against a stored dated event lifts to mid', () => {
     const decision = decideMonthPlaceholderMatch(input({ newSide: { schedules: [MAY] }, candidate: { schedules: [DAY_IN_MAY] } }));
     assert.strictEqual(decision.case, 'm2');

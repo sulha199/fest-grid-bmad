@@ -241,7 +241,7 @@ test('findMatchingEventWithClue: rule M, the month-placeholder match (Story 11.3
   // Two references. (1) A golden of today's decision over the fixture set, recorded from the code before rule M existed (candidate by name,
   // tier, score, the scored signals): it fails when the restructure of today's path changes any field. (2) The same call with the rule-M
   // admission query failed, picked out by the query's own shape (it is the only query that compares `schedules.date_precision` with a literal), never by call order.
-  const failMonthAdmission = (target: typeof db): typeof db =>
+  const failMonthAdmission = (target: typeof db, options: { realSqlError?: boolean; hits?: { count: number } } = {}): typeof db =>
     new Proxy(target, {
       get(inner, prop, receiver) {
         if (prop === 'select') {
@@ -253,6 +253,9 @@ test('findMatchingEventWithClue: rule M, the month-placeholder match (Story 11.3
                   if (key === 'then') {
                     const text = (b as { toSQL: () => { sql: string } }).toSQL().sql;
                     if (/"schedules"\."date_precision" = '(month|day)'/.test(text)) {
+                      if (options.hits) options.hits.count++;
+                      // A real database error inside the savepoint (division by zero) when asked, else a rejection of the awaited query.
+                      if (options.realSqlError) return (resolve: (v: unknown) => void, reject: (e: unknown) => void) => target.execute(sql`SELECT 1 / 0`).then(resolve, reject);
                       return (_resolve: unknown, reject: (e: unknown) => void) => reject(new Error('injected: rule-M admission query'));
                     }
                   }
@@ -267,7 +270,7 @@ test('findMatchingEventWithClue: rule M, the month-placeholder match (Story 11.3
             return wrapBuilder((inner.select as (f?: unknown) => object).call(inner, fields));
           };
         }
-        if (prop === 'transaction') return (fn: (nested: typeof db) => Promise<unknown>) => (inner.transaction as (f: unknown) => Promise<unknown>).call(inner, (nested: typeof db) => fn(failMonthAdmission(nested)));
+        if (prop === 'transaction') return (fn: (nested: typeof db) => Promise<unknown>) => (inner.transaction as (f: unknown) => Promise<unknown>).call(inner, (nested: typeof db) => fn(failMonthAdmission(nested, options)));
         const value = Reflect.get(inner, prop, receiver);
         return typeof value === 'function' ? value.bind(inner) : value;
       },
@@ -316,30 +319,11 @@ test('findMatchingEventWithClue: rule M, the month-placeholder match (Story 11.3
   await t.test('a failure of the rule-M query is caught, logged as shadow-error, and neither changes the match nor aborts the transaction', async () => {
     await stored({ name: name('Tidal Flat Fireworks'), month: '2033-12', detailLevel: 'stub' });
     await db.transaction(async (tx) => {
-      let broke = false;
-      const wrap = (target: typeof db): typeof db =>
-        new Proxy(target, {
-          get(inner, prop, receiver) {
-            if (prop === 'select') {
-              return (fields: Record<string, unknown>) => {
-                if (fields && 'coreSim' in fields && 'rawSim' in fields && !broke && 'eventId' in fields) {
-                  // The first select with both similarities is the core shadow (switch off); the month admission follows it.
-                  if (calls++ === 1) {
-                    broke = true;
-                    return (inner.select as (f?: unknown) => unknown).call(inner, { ...fields, rawSim: sql`1 / 0` });
-                  }
-                }
-                return (inner.select as (f?: unknown) => unknown).call(inner, fields);
-              };
-            }
-            if (prop === 'transaction') return (fn: (nested: typeof db) => Promise<unknown>) => (inner.transaction as (f: unknown) => Promise<unknown>).call(inner, (nested: typeof db) => fn(wrap(nested)));
-            const value = Reflect.get(inner, prop, receiver);
-            return typeof value === 'function' ? value.bind(inner) : value;
-          },
-        });
-      let calls = 0;
-      const result = await findMatchingEventWithClue(wrap(tx as unknown as typeof db), newEvent('Tidal Flat Fireworks'), dayRow('2033-12-20'), source() as never, undefined, { coreNameClueOn: false, monthPlaceholderMode: 'all' });
-      assert.ok(broke, 'the failure was injected');
+      // The rule-M admission query is picked out by its own SQL shape (`failMonthAdmission`), never by call order; the failure is a real database error.
+      const hits = { count: 0 };
+      const result = await findMatchingEventWithClue(failMonthAdmission(tx as unknown as typeof db, { realSqlError: true, hits }), newEvent('Tidal Flat Fireworks'), dayRow('2033-12-20'), source() as never, undefined, { coreNameClueOn: false, monthPlaceholderMode: 'all' });
+      assert.ok(hits.count >= 1, 'the failure was injected into the rule-M admission query');
+      assert.notStrictEqual(result.clue.coreGate, 'shadow-error', 'the core-name shadow query was not the one broken');
       assert.strictEqual(result.month.monthGate, 'shadow-error');
       assert.strictEqual(result.month.monthRule, null);
       assert.strictEqual(result.month.monthShadowTier, 'none');

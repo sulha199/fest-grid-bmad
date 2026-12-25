@@ -1,4 +1,5 @@
 import type { DatePrecision } from '@festgrid/shared-types';
+import { isCityOnlyPlaceText } from '../geolocation/city-matches-keywords.js';
 import { areActivityTypesCompatible, CORE_NAME_MIN_TOKENS } from './core-name-match.js';
 import {
   DATE_WINDOW_DAYS,
@@ -49,10 +50,19 @@ const NAME_RANK: Record<MonthNameStrength, number> = { strong: 2, similar: 1, no
 /** `location_resolution` values that say nothing about where the event is (no settled place). */
 const UNSETTLED_RESOLUTIONS = new Set(['online', 'account_default', 'none', 'skipped']);
 
+/** The parts of the stored `location_details` that rule M reads: the country, the geocoder's own city, province and admin area, and its match type. */
+export interface MonthRuleLocationDetails {
+  countryCode?: string | null;
+  city?: string | null;
+  province?: string | null;
+  adminArea?: string | null;
+  matchType?: string | null;
+}
+
 export interface MonthRuleSchedule extends MatchVenueLike, MatchScheduleLike {
   eventEndDate?: string | null;
   datePrecision?: DatePrecision;
-  locationDetails?: { countryCode?: string | null } | null;
+  locationDetails?: MonthRuleLocationDetails | null;
   locationResolution?: string | null;
 }
 
@@ -165,9 +175,31 @@ function isStrongName(a: string[], b: string[]): boolean {
   return containsWholeTokens(longer, shorter);
 }
 
+/** Geoapify `match_type` values that name a city, district, state or country: the pin is a centroid, not a place (the values of `select-best-candidate.ts`). */
+const AREA_LEVEL_MATCH_TYPES = new Set(['match_by_city_or_district', 'match_by_country_or_state']);
+
+/**
+ * A row as the place anchor sees it: a text that is only a city, and a pin that is only an area centroid, say nothing about WHERE in the city,
+ * so each is removed (`hasVenueMatch` itself is unchanged for its other callers). Detected: a text that is a listed city or the row's own
+ * geocoded city, province or admin area; a pin whose stored match type is a city, district, state or country level. Not detected: a city that
+ * is on no list and that the geocoder did not name, and a centroid pin from before the match type was stored.
+ */
+function anchorView(row: MonthRuleSchedule): MatchVenueLike {
+  const details = row.locationDetails;
+  const cityText = isCityOnlyPlaceText(row.location, [details?.city, details?.province, details?.adminArea]);
+  const areaPin = details?.matchType != null && AREA_LEVEL_MATCH_TYPES.has(details.matchType);
+  return {
+    location: cityText ? null : row.location,
+    latitude: areaPin ? null : row.latitude,
+    longitude: areaPin ? null : row.longitude,
+  };
+}
+
 function hasPlaceAnchor(newRows: MonthRuleSchedule[], candidateRows: MonthRuleSchedule[]): boolean {
-  if (hasVenueMatch(newRows, candidateRows)) return true;
-  return newRows.some((a) => candidateRows.some((b) => venueTextsSamePlace(a.location, b.location)));
+  const newViews = newRows.map(anchorView);
+  const candidateViews = candidateRows.map(anchorView);
+  if (hasVenueMatch(newViews, candidateViews)) return true;
+  return newViews.some((a) => candidateViews.some((b) => venueTextsSamePlace(a.location, b.location)));
 }
 
 function firstFailingGate(
@@ -200,7 +232,7 @@ function maxTier(a: MatchTier, b: MatchTier): MatchTier {
  * Case (M1, M2, M3) from the two row sets, `null` when none holds. Gates, the first failing one returned as `gate`: `short-core`,
  * `contradiction`, `activity-mismatch` (rule B gate c), `venue-conflict`, `country-conflict`, `no-containment`. When all hold, the
  * name must be strong, or similar (core similarity at least 0.5) with a place anchor (`hasVenueMatch` or `venueTextsSamePlace`; a
- * city alone is not an anchor), else `gate: 'name-weak'`. `final = max(today, min(rule M, mid))`: never `high`, never below today.
+ * city alone is not an anchor: see `anchorView` for what is and is not detected), else `gate: 'name-weak'`. `final = max(today, min(rule M, mid))`: never `high`, never below today.
  */
 export function decideMonthPlaceholderMatch(input: MonthPlaceholderInput): MonthPlaceholderDecision {
   const { today, newSide, candidate } = input;
