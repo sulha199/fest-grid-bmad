@@ -389,6 +389,14 @@ test('buildGeminiExtractionRequest unit tests', async (t) => {
     assert.ok(prompt.includes('never collapse a list of dates into a start-to-end range'));
     // Per-date places (4d) and the event-level common-area rule (5): the Samsat flyer case.
     assert.ok(prompt.includes("4d. A schedule's location is the place of THAT date or session"));
+    // Story 11.34: rule 4e (month-only dates) sits right after 4d, and the two ROUNDUP HANDLING clauses sit between the skippedItems sentence and the cap.
+    assert.ok(prompt.includes('4e. When the source gives only a month for a schedule and no day (for example "May 2027", "Mei: ..."), set datePrecision to "month" and eventStartDate to the first day of that month (YYYY-MM-01)'));
+    assert.ok(prompt.includes('never invent a day. Words such as early, mid or late in a month (awal, pertengahan, akhir) still mean "month".'));
+    assert.ok(prompt.includes('a span of several months, a quarter, a season or "later this year" is not a readable date. Otherwise omit datePrecision.'));
+    assert.ok(prompt.indexOf('4d. A schedule') < prompt.indexOf('4e. When the source') && prompt.indexOf('4e. When the source') < prompt.indexOf('5. location, organizerName'));
+    assert.ok(prompt.includes('(e.g. "Jakarta Fun Run -- no date stated"). One calendar month with datePrecision "month" counts as a readable date. An item that is only a daily or weekly repeating pattern'));
+    assert.ok(prompt.includes('add it to skippedItems ("<name> -- recurring, no date"). A pattern that repeats monthly or less often ("every first Saturday of the month", "every month") is extracted once'));
+    assert.ok(prompt.includes('is dated and is extracted as rules 4a and 4c say. Do not extract more than 10 events total for the post'));
     // Parallel venues (one occasion at several branches at once) stay separate events: the live A/B showed the per-date rule alone collapsed them.
     assert.ok(prompt.includes('a2. The same occasion held at several venues, cities or branches AT ONCE'));
     assert.ok(prompt.includes('the event-level location is the area they share'));

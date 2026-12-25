@@ -4233,6 +4233,22 @@ items:
      impact: internal, effort: s,
      note: "Deferred from: code review of story-11.33 (2026-12-24). Latent until 11.34 writes month rows; evidence precision goes to 11.35."}
 
+  FIND-261225-src:
+    {type: finding, status: backlog, created: 2026-12-25, parent: CC-261223-j4n,
+     title: "Re-extract Apply: a month item renamed below the pairing floor becomes a new stub beside the old month event",
+     ref: [implementation-artifacts/11-34-extract-month-only-dates-as-month-precision-through-the-replay-gate.md],
+     touches: [app:backend, pkg:domain],
+     impact: internal, effort: s,
+     note: "Story 11.34 gate answer (b), path D: pairing needs name similarity 0.4; a renamed item is a new stub (at most 10 per Apply), the old event is left as an orphan. Exists for day rows too; month rows make it likelier."}
+
+  FIND-261225-5m3:
+    {type: finding, status: backlog, created: 2026-12-25, parent: CC-261223-j4n,
+     title: "Accepting a URL correction proposal turns a month row into a day row on the 1st",
+     ref: [implementation-artifacts/11-34-extract-month-only-dates-as-month-precision-through-the-replay-gate.md],
+     touches: [app:backend],
+     impact: user-visible, effort: s,
+     note: "Story 11.34 gate answer (b), path E: the correction job does not call applyMonthPrecision on purpose (a correction is always a day); a month in the proposal stays the invented first day and applying it writes a day row."}
+
   FIND-261224-cnt:
     {type: finding, status: backlog, created: 2026-12-24,
      title: "Story 11.33 round 2 review deferrals: latent month-row edge cases for Story 11.34",

@@ -98,6 +98,25 @@ test('processManualExtractionJob (Story 4.2b)', async (t) => {
     assert.ok(row.completedAt);
   });
 
+  await t.test('Story 11.34: a month row in a correction proposal is NOT normalised (corrections always write day): the model day stays, no precision, no log line', async () => {
+    const withMonth = {
+      isEvent: true,
+      events: [{ ...GOOD_PAYLOAD.events[0], schedules: [{ isMainSchedule: true, eventStartDate: '2027-05-15', eventStartTime: '19:00:00', datePrecision: 'month' }] }],
+    };
+    setCallGeminiForManualExtractionSeam(async () => ({ text: JSON.stringify(withMonth) }) as any);
+    const info = t.mock.method(console, 'info', () => {});
+    const id = await insertJob({ message: baseMessage() });
+    await processManualExtractionJob(id);
+    const row = await readJob(id);
+    assert.strictEqual(row.status, 'SUCCEEDED');
+    const schedule = (row.resultData as any).schedules[0];
+    assert.strictEqual(schedule.eventStartDate, '2027-05-15');
+    assert.strictEqual(schedule.eventStartTime, '19:00:00');
+    assert.ok(!('datePrecision' in schedule));
+    assert.ok(!info.mock.calls.some((c) => String(c.arguments[0]).includes('month-precision')));
+    info.mock.restore();
+  });
+
   await t.test('Story 12.8 review round 3: the proposed correction holds no registration number (description, organizer, contact)', async () => {
     const withNumbers = {
       isEvent: true,

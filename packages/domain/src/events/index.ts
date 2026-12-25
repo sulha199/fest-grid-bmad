@@ -45,6 +45,7 @@ export * from './unfilled.js';
 export * from './classify-stage.js';
 export * from './compute-display-flags.js';
 export * from './normalize-month-schedule.js';
+export * from './apply-month-precision.js';
 export * from './registration-audience-label.js';
 export * from './registration-contact-message.js';
 export * from './highlight-facts.js';

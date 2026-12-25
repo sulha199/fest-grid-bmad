@@ -585,6 +585,79 @@ test('stepped extraction: first request and steps (AD-46..AD-51)', async (t) => 
     assert.deepStrictEqual(ingested.map((e) => e.extractionOrdinal).sort(), [0, 1]);
   });
 
+  // Story 11.34 (AC 4, 6): the month-only normalisation runs before the cursor's "new event" key is read.
+  const monthEvent = (name: string, day: string, extra: Record<string, unknown> = {}) => ({
+    ...event(name, day),
+    schedules: [{ isMainSchedule: true, eventStartDate: day, datePrecision: 'month', eventStartTime: '19:00:00', ...extra }],
+  });
+  const infoLines = () => ((console.info as unknown as { mock: { calls: Array<{ arguments: unknown[] }> } }).mock.calls.map((c) => String(c.arguments[0])));
+
+  await t.test('stepped: one month item returned with two different invented days in two steps is one event, and each request logs one month-precision line', async () => {
+    const post = await makePost('month-two-steps');
+    const start = cursorFor(post.id, { groupingReason: 'roundup', foundKeys: [], nextOrdinal: 0, unreadAtStart: 6 });
+    await startExtractionCursor(post.id, start);
+    gemini({ text: roundup([monthEvent('Fictional Month Fair', '2027-05-09')]) });
+
+    await processAiJob(stepMessage(post, start));
+
+    assert.strictEqual(ingested.length, 1);
+    assert.deepStrictEqual(
+      ingested[0].schedules.map((s: any) => [s.eventStartDate, s.eventEndDate, s.datePrecision, s.eventStartTime]),
+      [['2027-05-01', '2027-05-31', 'month', undefined]],
+      'one whole-month row, the invented day and the time are gone'
+    );
+    const afterOne = await readExtractionCursor(post.id);
+    assert.ok(afterOne);
+    assert.deepStrictEqual(afterOne.foundKeys, ['fictional month fair|2027-05-01']);
+    assert.ok(infoLines().some((l) => l === `[processExtractionStep] month-precision post=${post.id} monthRows=1 monthTimeDropped=1 monthSpanKeptAsDay=0 monthWeekdaysKeptAsDay=0 monthDateInvalid=0`), infoLines().join(' | '));
+
+    ingested = [];
+    gemini({ text: roundup([monthEvent('Fictional Month Fair', '2027-05-23')]) });
+    await processAiJob(stepMessage(post, afterOne));
+    assert.strictEqual(ingested.length, 0, 'the second step finds the key of the first: nothing new is ingested');
+  });
+
+  await t.test('one-request path: a month row is normalised before ingestion and one log line carries the counts (numbers and the post id only)', async () => {
+    process.env.CURSOR_EXTRACTION_ENABLED = 'false';
+    const post = await makePost('month-one-request');
+    setMarkPostExtractedSeam(async () => ({}) as any);
+    gemini({ text: roundup([monthEvent('Fictional Spring Fair', '2027-02-14'), monthEvent('Fictional Long Fair', '2027-03-02', { eventEndDate: '2027-04-10' })]) });
+
+    await processAiJob({
+      postId: post.id,
+      accountId: profile.id,
+      content: 'caption month',
+      imageUrl: post.imageUrl!,
+      postUrl: post.postUrl,
+      publishedAt: '2026-11-01T00:00:00.000Z',
+    });
+
+    const byName = Object.fromEntries(ingested.map((e) => [e.eventName, e.schedules[0]]));
+    assert.deepStrictEqual([byName['Fictional Spring Fair'].eventStartDate, byName['Fictional Spring Fair'].eventEndDate, byName['Fictional Spring Fair'].datePrecision], ['2027-02-01', '2027-02-28', 'month']);
+    assert.deepStrictEqual(
+      [byName['Fictional Long Fair'].eventStartDate, byName['Fictional Long Fair'].eventEndDate, byName['Fictional Long Fair'].eventStartTime, 'datePrecision' in byName['Fictional Long Fair']],
+      ['2027-03-02', '2027-04-10', '19:00:00', false],
+      'a span of months stays a day range, times as returned, no precision'
+    );
+    const lines = infoLines().filter((l) => l.includes('month-precision'));
+    assert.deepStrictEqual(lines, [`[processAiJob] month-precision post=${post.id} monthRows=1 monthTimeDropped=1 monthSpanKeptAsDay=1 monthWeekdaysKeptAsDay=0 monthDateInvalid=0`]);
+    assert.ok(!lines[0].includes('Fictional'), 'no name in the line');
+  });
+
+  await t.test('one-request path: a post with no month row prints no month-precision line and its day rows are unchanged', async () => {
+    process.env.CURSOR_EXTRACTION_ENABLED = 'false';
+    const post = await makePost('month-none');
+    setMarkPostExtractedSeam(async () => ({}) as any);
+    gemini({ text: roundup([event('Fictional Day Fair', '2027-02-14')]) });
+
+    await processAiJob({ postId: post.id, accountId: profile.id, content: 'caption day', imageUrl: post.imageUrl!, postUrl: post.postUrl, publishedAt: '2026-11-01T00:00:00.000Z' });
+
+    assert.strictEqual(ingested.length, 1);
+    assert.ok(!('datePrecision' in ingested[0].schedules[0]));
+    assert.strictEqual(ingested[0].schedules[0].eventStartDate, '2027-02-14');
+    assert.deepStrictEqual(infoLines().filter((l) => l.includes('month-precision')), []);
+  });
+
   await t.test('two empty steps in a row end the chain without flagging it partial (nothing was there to find)', async () => {
     const post = await makePost('two-empty');
     const second = cursorFor(post.id, { groupingReason: null, foundKeys: [], nextOrdinal: 0, emptySteps: 1 });

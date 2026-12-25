@@ -11,10 +11,16 @@ import { dirname, join, relative, resolve } from 'path';
 // Reads are allowed: `=== 'month'`, `CASE WHEN date_precision = 'month'`, `WHERE ... date_precision = 'month'`, `IS DISTINCT FROM 'month'`.
 // LIMIT: a regex scan of the text, not an AST parse; a value built elsewhere and spread in is not seen (the copy of a stored row in
 // `merge-events.ts` is `datePrecision: loserSchedule.datePrecision`, a copy of a stored value, which is allowed on purpose).
-// Story 11.34 adds its extraction writer to ALLOWED_WRITERS, with the reason, in its own pull request.
+// Story 11.34 added its extraction writer to ALLOWED_WRITERS below, with the reason.
 
-/** Files that may write `month`, as paths relative to the repository root, with a reason each. Empty until Story 11.34. */
-const ALLOWED_WRITERS: ReadonlyArray<{ file: string; reason: string }> = [];
+/** Files that may write `month`, as paths relative to the repository root, with a reason each. */
+const ALLOWED_WRITERS: ReadonlyArray<{ file: string; reason: string }> = [
+  {
+    file: 'packages/domain/src/events/apply-month-precision.ts',
+    reason:
+      'Story 11.34: the one pure writer of a month row. It normalises a model row marked `month` to the whole month through normalizeMonthSchedule, removes the times, and is run on the parsed events by the three extraction callers (never by the correction job).',
+  },
+];
 
 const OBJECT_WRITE = /\bdatePrecision\s*:\s*(['"`]month['"`]|DATE_PRECISIONS\s*\[\s*1\s*\])/g;
 const SQL_WRITE = /(INSERT\s+INTO\s+"?schedules"?[^;`]*?date_precision|UPDATE\s+"?schedules"?\s+SET[^;`]*?date_precision)/gi;
@@ -65,7 +71,7 @@ function collect(dir: string): string[] {
   return out;
 }
 
-test('no production code writes a month precision before Story 11.34 (AC 2)', () => {
+test('no production code writes a month precision outside the allowed writers (AC 2, Story 11.34)', () => {
   const allowed = new Set(ALLOWED_WRITERS.map((w) => w.file));
   const offenders: string[] = [];
   let scanned = 0;

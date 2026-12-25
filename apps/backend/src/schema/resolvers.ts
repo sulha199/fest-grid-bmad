@@ -3966,6 +3966,9 @@ export const resolvers: Resolvers = {
           conditionCol: schedules.isDisplay,
           // Story 11.33 (AD-58 planned amendment 3): a `month` row matches only an open-ended window or one that contains its whole month.
           precisionCol: schedules.datePrecision,
+          // Story 11.34: the containment test reads the row's stored first and last day (a registration month row's display columns hold only its end).
+          precisionStartCol: schedules.eventStartDate,
+          precisionEndCol: schedules.eventEndDate,
           applicableDaysOfWeekCol: schedules.applicableDaysOfWeek,
           // BUG-096: lets the default-visibility `overlaps` cutoff read each schedule's own zone.
           timezoneCol: schedules.timezone,

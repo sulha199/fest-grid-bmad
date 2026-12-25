@@ -14,8 +14,13 @@
  * CODE_DERIVED_EVENT_TYPES and set from the second call's `participationMode` (owner, 2026-12-23), because with it in this prompt a post of
  * several competitions came back as one event. Gate recorded 2026-12-24 as
  * `9d0bca31a0eac8e0+bb15322e8ab17692`; verdicts in extraction-fingerprints.ts.
+ *
+ * Story 11.34 (AD-61, proposal OPEN Q-h): ONE optional schedule field, `datePrecision` (`day` | `month`), enters the main call by the owner's
+ * decision, with rule 4e and two ROUNDUP HANDLING clauses (a month counts as a readable date; daily and weekly patterns are skipped). This is
+ * a CANDIDATE: the fingerprint of this text is recorded in extraction-fingerprints.ts and here only after the owner's replay gate PASS, so the
+ * ratchet is red until then (owner, 2026-12-25). Never edit a hash, a prompt text or a schema to make it pass.
  */
-import { EventType, EventCategory, SCHEDULE_STAGES, CODE_DERIVED_EVENT_TYPES } from '@festgrid/shared-types';
+import { EventType, EventCategory, SCHEDULE_STAGES, CODE_DERIVED_EVENT_TYPES, DATE_PRECISIONS } from '@festgrid/shared-types';
 import { POST_GROUPING_REASONS, POST_PLAN_SLIDE_ROLES } from '@festgrid/domain/posts';
 import { DayOfWeek, PRIZE_KINDS, PROMO_KINDS } from '@festgrid/domain/events';
 import { extractedEventSchema } from '../../validation/extracted-event.schema.js';
@@ -64,7 +69,9 @@ const geminiEventResponseSchema = {
           },
           // Story 11.4 (AD-58): what the row is for a person who wants to attend. The model's `isMainSchedule` above stays in the
           // schema (frozen) and is ignored: `computeDisplayFlags` is the only source of the flags (Story 11.13).
-          stage: { type: 'STRING', enum: [...SCHEDULE_STAGES] }
+          stage: { type: 'STRING', enum: [...SCHEDULE_STAGES] },
+          // Story 11.34: optional, never in `required` (absent means `day`). `month` = the source gives only a month (rule 4e).
+          datePrecision: { type: 'STRING', enum: [...DATE_PRECISIONS] }
         },
         required: ['isMainSchedule', 'eventStartDate', 'stage']
       }
@@ -247,7 +254,7 @@ export function buildProductionSystemInstruction(context: ExtractionPromptContex
    f. Otherwise -- the post describes exactly ONE schedule/occurrence with no sub-items -- use groupingReason: "single-event". Reserve "single-event" strictly for a post whose event ends up with exactly one schedule entry; as soon as an event has two or more schedule entries grouped under one umbrella (rule c) or dependent stages (rule d), use that more specific reason instead, never the generic "single-event" fallback.
    Set the top-level isEvent to true if the post/image is indeed an event poster or event advertisement for at least one event, false otherwise. When isEvent is true, put one entry per identified event into the events array (at least one entry); when isEvent is false, events must be an empty array.
 
-ROUNDUP HANDLING: when the post is a roundup/aggregator listing (groupingReason: "roundup"), extract an item into events only when it has BOTH a readable date AND a readable location. If an item is missing either, do NOT guess -- instead add a short entry to the top-level skippedItems array describing the item and why it was skipped (e.g. "Jakarta Fun Run -- no date stated"). Do not extract more than ${maxEvents} events total for the post, even if more items are present in the source content.
+ROUNDUP HANDLING: when the post is a roundup/aggregator listing (groupingReason: "roundup"), extract an item into events only when it has BOTH a readable date AND a readable location. If an item is missing either, do NOT guess -- instead add a short entry to the top-level skippedItems array describing the item and why it was skipped (e.g. "Jakarta Fun Run -- no date stated"). One calendar month with datePrecision "month" counts as a readable date. An item that is only a daily or weekly repeating pattern with no dates of its own (for example "every Sunday", "every Saturday night", "daily") is not a readable date: do not extract it, do not pick an occurrence for it, and add it to skippedItems ("<name> -- recurring, no date"). A pattern that repeats monthly or less often ("every first Saturday of the month", "every month") is extracted once, for the first occurrence the post implies: with that day when the post fixes it, otherwise as one calendar month (datePrecision "month"); do not generate later occurrences. An item that lists its own dates, or states a finite period with its weekdays, is dated and is extracted as rules 4a and 4c say. Do not extract more than ${maxEvents} events total for the post, even if more items are present in the source content.
 
 For EACH identified event in the events array, extract:
 1. eventName (required).
@@ -259,6 +266,7 @@ ${categoryGlossary}
    4b. When a schedule runs past midnight (e.g. "21:00 - 02:00", "until late" with a stated end time earlier than the start time), set eventEndDate to the NEXT calendar day after eventStartDate, not to eventStartDate, and keep eventEndTime as the stated time. Do not set eventEndDate at all when the text gives no end time or end date.
    4c. When one row or line lists several explicit dates for one place or activity (e.g. "Senin, 2, 9, 16, 23, 30 Nov: Pasar X", "Rabu, 4 & 18 Nov"), emit one schedule per listed date with the same title and location, each with its own eventStartDate and no eventEndDate. Use a date range only when the text states a continuous period (e.g. "2-30 Nov", "daily", "every day"); never collapse a list of dates into a start-to-end range. Stated weekly recurrence stays with 4a.
    4d. A schedule's location is the place of THAT date or session. When each row or date names its own place (for example a flyer listing "Senin: Pasar X", "Sabtu: Kalurahan Y"), put that place in the schedule's location -- not only in its title. Leave a schedule's location absent only when the source names no place for it.
+   4e. When the source gives only a month for a schedule and no day (for example "May 2027", "Mei: ..."), set datePrecision to "month" and eventStartDate to the first day of that month (YYYY-MM-01), and leave eventEndDate, eventStartTime and eventEndTime absent; never invent a day. Words such as early, mid or late in a month (awal, pertengahan, akhir) still mean "month". Use "month" only for one calendar month: a span of several months, a quarter, a season or "later this year" is not a readable date. Otherwise omit datePrecision.
 5. location, organizerName, contactInfo, and description for this specific event, if present. When the event's schedules take place at different places, the event-level location is the area they share (for example "Kabupaten Bantul", also when the post only states it in a headline), never a phrase such as "various locations" or "berbagai lokasi", and is left absent when they share no common area.
 5a. Classify any contact information found: if it is business/official (a role-based email such as info@venue.com, or an official venue/PT office phone number), populate contactInfo as normal. If it is private/individual (a personal phone number, a personal email address, or a wa.me/<number> WhatsApp link), do NOT populate contactInfo with it -- instead set hasPrivateContact to true and leave contactInfo absent/empty for that value. Treat a wa.me link exactly like a raw personal phone number for this classification -- never describe it merely as "a link" or minimize it, since it directly encodes a reachable personal phone number. If no contact information is present at all, leave both contactInfo and hasPrivateContact absent.
 5b. Extract any explicit additional links mentioned in the caption or visible in the image for this event under links (ticketing, RSVP, merch, linktree, or similar) as an array of {url, label}, where label is an optional short label taken directly from the source text when it names the link (e.g. "Tickets:", "RSVP here"). If no such links are present, leave links absent.

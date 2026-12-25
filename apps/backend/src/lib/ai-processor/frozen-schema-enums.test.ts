@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { PARTICIPATION_MODES, REGISTRATION_AUDIENCES, SCHEDULE_STAGES, type ScheduleStage } from '@festgrid/shared-types';
+import { DATE_PRECISIONS, PARTICIPATION_MODES, REGISTRATION_AUDIENCES, SCHEDULE_STAGES, type ScheduleStage } from '@festgrid/shared-types';
 import { ACTIVITY_TYPES, EVENT_TIER_AUDIENCES, EVENT_TIER_KINDS, PRIZE_KINDS, PROMO_KINDS } from '@festgrid/domain/events';
 import { buildPostCallSchemaS, buildPostCallSchemaTier, buildPostCallSchemaX } from './post-extraction-prompts.js';
 import { buildGeminiExtractionResponseSchema } from './production-extraction-variant.js';
@@ -35,6 +35,16 @@ test('the main call schema takes stage, prize kind and promo kind from the lists
   assert.deepEqual(at(event, 'schedules', '[]', 'stage').enum, [...SCHEDULE_STAGES]);
   assert.deepEqual(at(event, 'prizes', '[]', 'kind').enum, [...PRIZE_KINDS]);
   assert.deepEqual(at(event, 'promos', '[]', 'kind').enum, [...PROMO_KINDS]);
+});
+
+// Story 11.34: the one field the main call gained by decision; the enum is the list, in order, and the field is optional.
+test('the main call schema takes the schedule datePrecision enum from DATE_PRECISIONS, in order, and does not require it', () => {
+  const main = buildGeminiExtractionResponseSchema() as unknown as Node & { required?: string[] };
+  const event = at(main, 'events', '[]');
+  assert.deepEqual(at(event, 'schedules', '[]', 'datePrecision').enum, [...DATE_PRECISIONS]);
+  assert.deepEqual([...DATE_PRECISIONS], ['day', 'month']);
+  const schedule = at(event, 'schedules', '[]') as Node & { required?: string[] };
+  assert.deepEqual(schedule.required, ['isMainSchedule', 'eventStartDate', 'stage']);
 });
 
 test('arm S of the second call: activity, audience, mode and the option kind and audience equal the lists', () => {

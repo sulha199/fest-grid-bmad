@@ -243,6 +243,49 @@ test('applyPostReextraction (AD-40 Apply)', async (t) => {
     assert.strictEqual((await linkRows(post.id)).length, 3, 'nothing was created twice');
   });
 
+  // Story 11.34 (AC 7, answer to Pre-Coding Gate item (b)): re-extracting a post whose event holds a stored `month` row (written by hand, as the
+  // calendar post of 2026-12-24 was) after the release must reuse the event and leave the month row alone; a real day replaces it, one row for one.
+  const storedMonthEvent = async (name: string) => {
+    const post = await makePost();
+    const existing = await makeEvent(post, 0, name, '2027-05-01', { schedules: [] });
+    await db.insert(schedules).values({
+      eventId: existing.id, eventStartDate: '2027-05-01', eventEndDate: '2027-05-31', datePrecision: 'month', isMainSchedule: true, location: 'Apply Hall',
+    });
+    return { post, existing };
+  };
+  const scheduleRowsOf = (eventId: string) =>
+    db.select({ start: schedules.eventStartDate, end: schedules.eventEndDate, precision: schedules.datePrecision }).from(schedules).where(eq(schedules.eventId, eventId));
+
+  await t.test('Story 11.34: an extraction that lists the stored month item as `month` reuses the event, adds no event and no schedule row, and keeps the month row', async () => {
+    const name = `Fictional May Fair ${suffix}`;
+    const { post, existing } = await storedMonthEvent(name);
+    const monthItem = { ...rawEvent(name, '2027-05-01'), schedules: [{ isMainSchedule: true, eventStartDate: '2027-05-01', eventEndDate: '2027-05-31', datePrecision: 'month', location: 'Apply Hall' }] };
+    const job = await makeJob(post, [monthItem]);
+    const before = await linkRows(post.id);
+
+    const result = await applyPostReextraction(moderator.id, job.id);
+    assert.ok('summary' in result, JSON.stringify(result));
+
+    assert.strictEqual(result.summary.reused.length, 1);
+    assert.strictEqual(result.summary.reused[0].slug, existing.slug);
+    assert.strictEqual(result.summary.created.length, 0, 'no second event');
+    assert.strictEqual((await linkRows(post.id)).length, before.length);
+    assert.deepStrictEqual(await scheduleRowsOf(existing.id), [{ start: '2027-05-01', end: '2027-05-31', precision: 'month' }], 'no schedule row added, the month row is as it was');
+  });
+
+  await t.test('Story 11.34: the same stored event and an extraction that returns a real day: the day row is added, the month row is removed, no second event', async () => {
+    const name = `Fictional June Fair ${suffix}`;
+    const { post, existing } = await storedMonthEvent(name);
+    const job = await makeJob(post, [{ ...rawEvent(name, '2027-05-12'), schedules: [{ isMainSchedule: true, eventStartDate: '2027-05-12', title: 'Day', location: 'Apply Hall' }] }]);
+
+    const result = await applyPostReextraction(moderator.id, job.id);
+    assert.ok('summary' in result, JSON.stringify(result));
+
+    assert.strictEqual(result.summary.reused.length, 1, JSON.stringify(result.summary));
+    assert.strictEqual(result.summary.created.length, 0, 'no second event');
+    assert.deepStrictEqual(await scheduleRowsOf(existing.id), [{ start: '2027-05-12', end: null, precision: 'day' }], 'one row replaces the other');
+  });
+
   await t.test('location keywords of a previewed event are normalized and persisted on the new event and its schedules', async () => {
     const post = await makePost();
     const name = `Samsat Keliling ${suffix}`;
