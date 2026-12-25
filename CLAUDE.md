@@ -43,3 +43,18 @@ When the user enters a `bmad-*` command (e.g., `bmad-agent-architect`, `bmad-arc
 - **A story that needs a preview gets a working branch named `claude/<name>-preview` from the start** (for a pipeline batch: `claude/<batch>-preview`). Every other story keeps the normal name (`claude/<batch>`). Each push to a `-preview` branch costs one deployment, so group commits into one push.
 - **On a branch that already has another name,** push the new commit to `<branch>-preview` first and to the working branch after it: `git push origin HEAD:refs/heads/<branch>-preview`, then `git push origin HEAD`. A commit that was already pushed to the working branch deploys nothing when it is pushed again (seen 2026-12-24). Pull master before it (`git fetch origin master`, then merge `origin/master`, never rebase). This section is the owner's permission for that one extra branch; it gets no commits of its own and no pull request, and a pipeline child never pushes it.
 - Read the preview URL from the Vercel status of the pushed commit; do not guess it.
+
+## 8. Legal Documents Upkeep (Terms of Service and Privacy Policy)
+- **The documents** are `apps/web/content/legal/{terms,privacy}.{en,id}.md`, shown to everyone at `/terms` and `/privacy`. The Indonesian text prevails.
+- **They are updated with the work, not later:** in the same pull request as the change that makes them wrong. This applies to every `bmad-quick-dev` run (one-shot included) and to every story that moves to `review` or `done` (`bmad-dev-story`, `bmad-code-review`, a pipeline child). Before you finish such work, check its diff against these triggers:
+  - a new kind of personal data, or a new table or column holding data about users or about people named or shown in posts;
+  - a vendor, SDK or AI model that receives user data or post content, added, removed or replaced;
+  - a new cookie, browser-storage key, or analytics event that identifies a user or carries what a user typed;
+  - a change to how long data is kept or how it is deleted, or to account deletion or data export;
+  - a new sign-in method, or a new type of email or push notification;
+  - a new use of AI on user data or posts, a new data source, a new kind of user-submitted content, or anything paid;
+  - a change to what users may do, how content is moderated or removed, or who is responsible for it;
+  - a feature going live that the documents call planned or do not mention (for example view history and personalization, AI filters).
+- **If a trigger applies:** update both documents in both languages (the same sections in each) and set `lastUpdated` in all four files to the date of the change. Describe only what is built: never a planned feature, never a right or a control the app does not offer.
+- **If none applies:** write `Legal docs: no change` in the story's Completion Notes (for quick-dev, in the spec) and leave the files alone.
+- This is an exception to §3 "Sprint & Story Tracking": a dev or review workflow also edits these four files when a trigger applies.

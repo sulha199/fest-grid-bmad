@@ -1489,3 +1489,21 @@ Not implemented here per this investigation's explicit scope (investigation only
 ## Deferred from: code review of story-16-1 (2026-12-25)
 
 - Story 16.1 (`scout_filters.saved_location_id`): `ON DELETE SET NULL` only runs on a hard delete of the `user_locations` row, and that table is soft-deleted (`deleted_at`). A `SAVED_LOCATION` filter can therefore point at a soft-deleted location; the stories that read or write a filter's place (16.4 condition builder, 16.6 API, 16.8 to 16.10 editor, store and page; not 16.3, the catalogue version) must treat such a row as gone, and a test there should cover it.
+
+## Deferred from: quick-dev review of user-menu-legal-pages (2026-12-25)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
+  summary: PostHog is never reset on sign-out, so later activity in the same browser stays attributed to the account that signed out.
+  evidence: `apps/web/src/components/providers/auth-session-provider.tsx` identifies the user but its `SIGNED_OUT` branch calls no `posthog.reset()`; the Privacy Policy now has to say so.
+- source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
+  summary: Some personal data has no deletion period: raw scraper run output, captions of posts with no linked event or no event date, stored post images and server logs.
+  evidence: nothing clears `scraper_actor_runs.raw_output`; `blank-expired-post-captions.ts` skips posts without a linked, dated event; the media bucket has no lifecycle rule and the log groups no retention in `festgrid-backend-stack.ts`.
+- source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
+  summary: The durable cover image is kept unblurred on the scraping account's image-storage opt-in, while face blurring is decided by the publisher's opt-in.
+  evidence: `process-ai-job.ts` computes `skipImageRehost` from `isOptedIntoImageStorage` (the scraping account) next to the separate `resolvePostPublisherOptIn` read.
+- source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
+  summary: Sign-in shows no link to the Terms of Service or the Privacy Policy, and no acceptance or analytics consent is recorded.
+  evidence: the only links are in the user menu (`profile-menu-entries.ts`); the sign-in popup, `/login` and the API key step have none. Needs an owner decision.
+- source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
+  summary: The profile user menu does not follow the WAI-ARIA menu button pattern required for a hand-rolled menu (no focus on the first item, no arrow, Home or End keys).
+  evidence: `packages/ui/src/core/app-shell/UserMenu.tsx` only handles Escape, outside click and Tab at the ends; `frontend-ui.md` Accessibility rule 4. Now reaches signed-out visitors too.

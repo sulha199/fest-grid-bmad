@@ -2663,7 +2663,7 @@ development_status:
   15-2-add-the-discovery-tables-settings-and-the-server-switch: done
   15-3-record-viewed-events-and-show-them-on-a-history-page: in-progress
   15-4-read-discovery-through-the-discovery-query: done
-  15-5-build-and-refresh-a-personal-bucket-within-limits: backlog
+  15-5-build-and-refresh-a-personal-bucket-within-limits: in-progress
   15-6-give-signed-out-visitors-a-shared-fresh-order: in-progress
   15-7-show-the-personal-order-on-the-discovery-page: backlog
   15-8-dismiss-events-with-not-interested: backlog

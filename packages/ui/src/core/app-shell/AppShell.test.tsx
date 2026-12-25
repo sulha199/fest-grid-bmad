@@ -27,6 +27,7 @@ const labels = {
   favorites: 'Favorites',
   calendar: 'Calendar',
   login: 'Login',
+  menu: 'Menu',
 };
 
 function renderAppShell(props: Partial<React.ComponentProps<typeof AppShell>> = {}) {
@@ -112,12 +113,26 @@ describe('AppShell (Story 0.42 AC1-AC3)', () => {
     expect(slot.childNodes.length).toBe(0);
   });
 
-  it('shows the signed-out profile item as a /login link and the signed-in one as a disclosure button', () => {
-    const { unmount } = renderAppShell();
-    expect(screen.getAllByRole('link', { name: 'Login' })[0]).toHaveAttribute('href', '/login');
-    unmount();
+  it('shows the signed-out profile item as a "Menu" button that opens Log in and the legal pages, without Log Out', () => {
+    renderAppShell();
+    expect(screen.queryByRole('link', { name: 'Login' })).not.toBeInTheDocument();
+    const trigger = screen.getAllByRole('button', { name: 'Menu' })[0];
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const menu = screen.getByTestId('user-menu');
+    expect(within(menu).getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login');
+    expect(within(menu).getByRole('link', { name: 'terms' })).toHaveAttribute('href', '/terms');
+    expect(within(menu).getByRole('link', { name: 'privacy' })).toHaveAttribute('href', '/privacy');
+    expect(within(menu).queryByRole('button', { name: 'Log Out' })).not.toBeInTheDocument();
+  });
+
+  it('shows the signed-in profile item as a disclosure button named after the user', () => {
     renderAppShell({ isAuthenticated: true, displayName: 'Tester' });
     expect(screen.getAllByRole('button', { name: 'Tester' })[0]).toHaveAttribute('aria-expanded', 'false');
+    // apps/web/e2e/helpers/profile-menu.ts waits for this id to know the session has loaded.
+    expect(screen.getAllByTestId('account-menu-trigger')).toHaveLength(2);
+    expect(screen.queryByTestId('guest-menu-trigger')).not.toBeInTheDocument();
   });
 });
 
@@ -142,7 +157,7 @@ describe('AppShell collapsible sidebar', () => {
     expect(screen.queryAllByTestId('sidebar-hover-label')).toHaveLength(0);
   });
 
-  it('collapses to a 76 px icon rail: the page makes room, every item and the login get a hover label, the choice is stored', () => {
+  it('collapses to a 76 px icon rail: the page makes room, every item and the menu get a hover label, the choice is stored', () => {
     const { container } = renderAppShell({ menuHeading: 'Main menu', expandSidebarLabel: 'Bentangkan sidebar' });
     fireEvent.click(screen.getByTestId('sidebar-toggle'));
     const sidebar = sidebarOf(container);
@@ -155,9 +170,9 @@ describe('AppShell collapsible sidebar', () => {
     const toggle = screen.getByTestId('sidebar-toggle');
     expect(toggle).toHaveAccessibleName('Bentangkan sidebar');
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    // Four nav items, the login item and the toggle each carry their label for hover and focus; the labels are hidden from a screen reader.
+    // Four nav items, the menu trigger and the toggle each carry their label for hover and focus; the labels are hidden from a screen reader.
     const hoverLabels = within(sidebar).getAllByTestId('sidebar-hover-label');
-    expect(hoverLabels.map((el) => el.textContent)).toEqual(['Discover', 'Feed', 'Favorites', 'Calendar', 'Bentangkan sidebar', 'Login']);
+    expect(hoverLabels.map((el) => el.textContent)).toEqual(['Discover', 'Feed', 'Favorites', 'Calendar', 'Bentangkan sidebar', 'Menu']);
     hoverLabels.forEach((el) => expect(el).toHaveAttribute('aria-hidden', 'true'));
     // The mobile tab bar is untouched by the sidebar state.
     expect(within(container.querySelector('[data-tab-bar]') as HTMLElement).queryAllByTestId('sidebar-hover-label')).toHaveLength(0);

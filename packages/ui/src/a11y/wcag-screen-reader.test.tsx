@@ -62,7 +62,7 @@ const has = (log: string[], text: string) => log.some((p) => p === text || p.inc
 function TestLink({ href, children, className, ...rest }: { href: string; className?: string; children: React.ReactNode }) {
   return <a href={href} className={className} {...rest}>{children}</a>;
 }
-const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login' };
+const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login', menu: 'Menu' };
 const detailLabels = {
   ...bodyTestLabels,
   loadingText: 'Loading event details...', errorText: 'Failed to load event.', locationLabel: 'Location', performersLabel: 'Performers',
@@ -87,7 +87,8 @@ describe('screen reader: navbar', () => {
     const log = await spoken(container);
     expect(has(log, 'navigation, Main')).toBe(true);
     expect(has(log, 'link, Feed, current page')).toBe(true);
-    for (const name of ['Discover', 'Favorites', 'Calendar', 'Login']) expect(has(log, `link, ${name}`)).toBe(true);
+    for (const name of ['Discover', 'Favorites', 'Calendar']) expect(has(log, `link, ${name}`)).toBe(true);
+    expect(log.some((p) => p.startsWith('button, Menu') && p.includes('not expanded'))).toBe(true);
     // A decorative icon must not be spoken as an unnamed graphic (NavRailItem hides it).
     expect(log.filter((p) => p.includes('graphics-document'))).toEqual([]);
   });
@@ -96,6 +97,29 @@ describe('screen reader: navbar', () => {
     const { container } = render(<AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels}><h1>Page</h1></AppShell>);
     const log = await spoken(container);
     expect(log.some((p) => p.startsWith('button, Shulha') && p.includes('not expanded'))).toBe(true);
+  });
+});
+
+describe('screen reader: signed-out menu', () => {
+  it('speaks Log in, the language group with the current language pressed, and the legal pages', async () => {
+    render(
+      <AppShell
+        isAuthenticated={false} currentPath="/" renderLink={TestLink} labels={navLabels}
+        userMenuLabels={{ language: 'Language', terms: 'Terms of Service', privacy: 'Privacy Policy', close: 'Close' }}
+        languageOptions={[{ code: 'en', label: 'English' }, { code: 'id', label: 'Bahasa Indonesia' }]} currentLanguage="en"
+      >
+        <h1>Page</h1>
+      </AppShell>,
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Menu' })[0]);
+    const log = await spoken(screen.getByTestId('user-menu'), 60);
+    expect(has(log, 'link, Login')).toBe(true);
+    expect(has(log, 'group, Language')).toBe(true);
+    expect(has(log, 'button, English, pressed')).toBe(true);
+    expect(has(log, 'button, Bahasa Indonesia, not pressed')).toBe(true);
+    expect(has(log, 'link, Terms of Service')).toBe(true);
+    expect(has(log, 'link, Privacy Policy')).toBe(true);
+    expect(log.filter((p) => p.includes('graphics-document'))).toEqual([]);
   });
 });
 
@@ -123,7 +147,8 @@ describe('screen reader: bottom-bar slot (Story 12.5b)', () => {
     const log = await spoken(container);
     expect(container.querySelectorAll('nav[aria-label="Main"]')).toHaveLength(1);
     expect(has(log, 'navigation, Main')).toBe(true);
-    for (const name of ['Discover', 'Feed', 'Favorites', 'Calendar', 'Login']) expect(has(log, `link, ${name}`)).toBe(true);
+    for (const name of ['Discover', 'Feed', 'Favorites', 'Calendar']) expect(has(log, `link, ${name}`)).toBe(true);
+    expect(has(log, 'button, Menu')).toBe(true);
   });
 });
 
