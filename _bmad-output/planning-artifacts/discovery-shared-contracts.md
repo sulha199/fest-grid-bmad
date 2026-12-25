@@ -299,7 +299,7 @@ Generated files are never merged by hand: take either side, run codegen again.
 
 ### 6.1 Order
 
-1. Wave 2 as recorded in the slices file: **C15 first**, then C16 merges `origin/master` (see owner question 1). C15 is two pull requests, API before web.
+1. Wave 2 (owner 2026-12-25): **whichever slice is ready first merges first**, and C16 may go before C15; the other then merges `origin/master`. Section 6.2 applies only while C16 is not merged. C15 is two pull requests, API before web.
 2. Wave 3 starts when both are merged. **C18 before the API pull request of C17** if it is ready; by section 5 they share only `index.ts` and one document, so the other order is safe too. Then C17's web pull request.
 
 ### 6.2 What 15.5 needs from the unmerged C16
@@ -325,9 +325,9 @@ C16's branch does not hold this file. Its root reads it with `git show origin/ma
 
 `CLAUDE.md` section 6 still sends a conflict outside `_bmad-output` to the owner, unless the owner accepts this table (question 2).
 
-## 7. Open questions for the owner
+## 7. Owner decisions (2026-12-25)
 
-1. **Merge order of wave 2.** Story 15.6 is already being built and C15 has no branch yet. Keep "C15 first", or merge whichever is ready first? *Proposed: C16 may go first; 6.2 then disappears and 15.5 builds on merged code. Every contract here holds in both orders.*
-2. **Conflicts.** May the root session apply table 6.3 without asking, and ask only for a conflict that is not in it? *Proposed: yes.*
-3. **Comparison flag and signed-out visitors.** AD-69 does not say whether the control arm includes them. *Proposed: signed-in users only; a visitor always gets the anonymous order and waits for no flag.*
-4. **Name of the Settings tab while the switch is off.** The approved name is "Privasi dan personalisasi", but 15.3 ships it with history only, until the legal review. *Proposed: show "Privasi" ("Privacy") while `personalizationAvailable` is false.*
+1. **Merge order of wave 2:** whichever is ready first; C16 may go first (6.1).
+2. **Conflicts:** the root session applies table 6.3 without asking, and asks only for a conflict that is not in it.
+3. **Comparison flag:** signed-in users only; a visitor always gets the anonymous order and waits for no flag.
+4. **Settings tab name:** "Privasi" ("Privacy") while `personalizationAvailable` is false, "Privasi dan personalisasi" once it is true.
