@@ -7706,6 +7706,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **UX:** `planning-artifacts/ux-designs/ux-festgrid-2026-12-24/` (approved by the owner 2026-12-24); every UI story follows it.
 **Prerequisites:** the personalization switch stays off until the counsel review under the PDP Law (AD-69); history and the anonymous bucket are not under it. `bmad-ux` before every UI story (15.3 first): History page and keep switch, Settings switches and reset, "Not interested" with Undo, pull-to-refresh, the title row, loading during a build, signed-out location. Story 11.14 (event card) before 15.7 is preferred.
 **Order:** 15.1 to 15.12 in number order. History (15.3) comes early (owner): it is useful without personalization and collects the read signals. Every story is Process tier Full except 15.1 (Light).
+**Shared contracts (waves 2 and 3):** `planning-artifacts/discovery-shared-contracts.md` fixes the types, signatures, GraphQL, client store, names and file owners that two stories share; each story reuses them and defines no second shape.
 **For every story:** new tables enable row level security; new UI meets WCAG 2.2 AA with the three suites and exists in English and Indonesian; a story that adds a schedule or changes infrastructure updates `docs/infrastructure/architecture-diagram.md` and `high-level-overview.md`; AWS use stays within the free quota.
 
 ### Story 15.1: Rank and merge Discovery buckets in one pure module
@@ -7746,6 +7747,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** the keep switch (Settings, with its API field), clear all, and the question "Also delete the saved history?" (with entries kept, the page shows the off notice above the list and keeps "Clear all"; clearing sets `inputs_changed_at`) work; signed-out visitors record nothing.
 *   **And** in the same release: the privacy text for history, and the 90-day delete in the existing daily notifier sweep, both independent of the server switch; the text is the owner-approved one in the UX.
 
+**Shared contracts:** `planning-artifacts/discovery-shared-contracts.md`, sections 2.5, 2.7, 3, 4.3 and 5 (read before creating the story).
+
 **Depends on:** 15.2; UX.
 
 ### Story 15.4: Read Discovery through the discovery query
@@ -7771,6 +7774,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Given** no row, or a stale row, **then** the inline build and `refreshDiscoveryBucket` behave as AD-66, within one on-demand budget (30 minutes, 6 per day, day and input changes skipping the 30 minutes only); when refused the old row or date order is served.
 *   **And** the saved-location writers set `inputs_changed_at`, and with the switch and personalization on, a first Discovery call writes `open_days` once a day.
 *   **And** server durations are logged, and the time of one build and the 500 ms and 2 s budgets are measured.
+
+**Shared contracts:** `planning-artifacts/discovery-shared-contracts.md`, sections 2, 3, 5 and 6.2 (read before creating the story).
 
 **Depends on:** 15.1, 15.3, 15.4.
 *   **And** every rebuild of a user bucket (on demand, inline, daily) accumulates through `accumulateBucket` (AD-64 rule 2), tested over two builds, with a discovered and a "Not interested" event.
@@ -7799,6 +7804,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** the control arm flag is read through a helper added to `@festgrid/analytics` (none exists today; AD-5 rule 1: features do not call the PostHog SDK directly).
 *   **And** "60% of a card for 1 second" is one hook, used for the impression events.
 
+**Shared contracts:** `planning-artifacts/discovery-shared-contracts.md`, sections 3 and 4 (read before creating the story).
+
 **Depends on:** 15.5, 15.6; UX.
 
 ### Story 15.8: Dismiss events with Not interested
@@ -7808,6 +7815,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Acceptance Criteria:**
 
 *   **Given** the three-dot menu of a card on the default list or its time filter (at the right of the status-pill row, a sibling of the card link, `EventActionsMenu`, parity prototype and `frontend-ui.md` updated) or of the detail page, **then** the event leaves at once with an Undo (from the detail page the user returns to the list it came from), stays out of every Discovery read including the control arm, and remains in search, filters and direct links; the control is hidden while the switch is off.
+
+**Shared contracts:** `planning-artifacts/discovery-shared-contracts.md`, sections 3 and 4 (read before creating the story).
 
 **Depends on:** 15.7; UX.
 
@@ -7820,6 +7829,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Given** cards returned by `Query.discovery` to a signed-in user, **then** their ids are added to `discovered_ids` (AD-66 rule 7), and the next build ranks them below undiscovered events except the PRD FR152 cases; cards returned by `Query.events` are not recorded.
 *   **And** when about 20 bucket cards remain, `nextDiscoveryBatch` adds up to 200 ids, at most twice per visit, inside the 30-minute and daily limits; when refused or empty the list continues in date order; nothing repeats.
 
+**Shared contracts:** `planning-artifacts/discovery-shared-contracts.md`, sections 2.3 to 2.6, 3 and 4.2 (read before creating the story).
+
 **Depends on:** 15.7.
 
 ### Story 15.10: Control personalization in Settings
@@ -7830,6 +7841,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** Settings with the server switch on (`personalizationAvailable`), **then** the personalization switch (on by default, with its API field) turns it off, deletes the bucket in the same change and records the opt-out event; the settings writer sets `inputs_changed_at`.
 *   **And** "Reset personalization" deletes the bucket, the "Not interested" rows and the discovered record; favorites, calendar and history stay; the page and privacy text say what is used.
+
+**Shared contracts:** `planning-artifacts/discovery-shared-contracts.md`, sections 2.5, 3, 4.2 to 4.5 (read before creating the story).
 
 **Depends on:** 15.5, 15.8; UX.
 
@@ -7842,6 +7855,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Given** AD-67, **then** the scraper moves to a 03:15 UTC cron, two prod rules tick 04:30 to 05:55, the tick waits for the batch, pending vendor runs, extraction and the ingestion queue until 05:30, builds the anonymous bucket, has one alarm and logs time per build.
 *   **And** the Notifier gets 1024 MB and permission to read the queue depth, the stack tests' rule counts are updated, and `architecture-diagram.md` and `high-level-overview.md` are updated.
 
+**Shared contracts:** `planning-artifacts/discovery-shared-contracts.md`, sections 2.4, 2.7 and 5 (read before creating the story).
+
 **Depends on:** 15.6.
 
 ### Story 15.12: Rebuild frequent users daily and give returning users a merged list
@@ -7853,5 +7868,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Given** the daily run and the server switch on, **then** at most 500 users who opened the app on 3 of the last 7 days are rebuilt, idempotently, one failure not blocking others.
 *   **And** a user whose bucket is older than the last daily run gets `MERGED` at once (4 old, 6 anonymous) while the app asks for a rebuild.
 *   **And** the month's Lambda GB-seconds are written down before the 500 cap is raised.
+
+**Shared contracts:** `planning-artifacts/discovery-shared-contracts.md`, sections 2.4, 2.7, 2.8 and 5 (read before creating the story).
 
 **Depends on:** 15.5, 15.11.
