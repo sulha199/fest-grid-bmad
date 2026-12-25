@@ -58,6 +58,11 @@ type Exception = { reason: string; source: string };
  * may call them. Adding one is a product decision, so it needs a reason and a source a reviewer can open.
  */
 const PUBLIC_ROOT_FIELDS: Record<string, Exception> = {
+  'Query.discovery': {
+    reason:
+      'Public Discovery read with an optional session: a signed-in caller reads their own stored order, everyone else the date order. The user id comes only from the context through the silent probe of `Query.events`, never from an argument.',
+    source: 'AD-65 rule 7; AD-64 rule 1; Story 15.4',
+  },
   'Query.health': {
     reason: 'Liveness probe. Returns a constant and reads no data.',
     source: 'Story 0.8 (GraphQL server scaffold)',
