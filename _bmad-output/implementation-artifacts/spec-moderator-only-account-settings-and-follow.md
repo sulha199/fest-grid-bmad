@@ -2,7 +2,7 @@
 title: 'Account Settings and following accounts are moderator-only'
 type: 'feature'
 created: '2026-12-25'
-status: 'in-review'
+status: 'done'
 baseline_commit: '42a7bd3064bf03e0a32bca96d6261bb4ff8f9959'
 review_loop_iteration: 0
 context:
@@ -86,3 +86,58 @@ context:
 **Commands:**
 - `pnpm --filter backend test`, `pnpm --filter web test`, `pnpm --filter @festgrid/ui test` -- expected: pass
 - `pnpm lint`, `pnpm build` -- expected: pass
+
+## Suggested Review Order
+
+**The rule, enforced by the API**
+
+- Following needs a moderator; unfollowing stays open.
+  [`resolvers.ts:830`](../../apps/backend/src/schema/resolvers.ts#L830)
+
+- Adding a Gemini key needs a moderator, checked before the key is read.
+  [`resolvers.ts:718`](../../apps/backend/src/schema/resolvers.ts#L718)
+
+- Scrape, post selection and push registration serve only gated screens.
+  [`resolvers.ts:899`](../../apps/backend/src/schema/resolvers.ts#L899)
+
+**Pages and menu**
+
+- One gate renders a page only for a moderator, so nothing loads first.
+  [`moderator-gate.tsx:11`](../../apps/web/src/features/auth/moderator-gate.tsx#L11)
+
+- A failed refetch keeps the role; the redirect replaces history.
+  [`use-require-moderator.ts:29`](../../apps/web/src/features/auth/use-require-moderator.ts#L29)
+
+- The whole onboarding wizard is marked moderator-only.
+  [`wizard-registry.ts:11`](../../apps/web/src/features/wizard/wizard-registry.ts#L11)
+
+- Menu entries are hidden by a flag, the divider by its own flag.
+  [`profile-menu-entries.ts:34`](../../packages/ui/src/core/app-shell/profile-menu-entries.ts#L34)
+
+**Follow controls and texts**
+
+- The shared card draws a toggle only for an action the viewer may take.
+  [`SubscribedAccountCard.tsx:44`](../../packages/ui/src/features/subscriptions/SubscribedAccountCard.tsx#L44)
+
+- Co-author rows offer Follow to moderators only.
+  [`EventDetailWrapper.tsx:1345`](../../apps/web/src/features/events/EventDetailWrapper.tsx#L1345)
+
+- A user without a key is told what they can still do.
+  [`correction-dialog.tsx:183`](../../apps/web/src/features/events/correction-dialog.tsx#L183)
+
+- The empty Feed sends other users to Discovery.
+  [`feed-content.tsx:80`](../../apps/web/src/app/%5Blocale%5D/feed/feed-content.tsx#L80)
+
+**Legal documents and tests**
+
+- Terms say which features are for moderators (English and Indonesian).
+  [`terms.en.md:23`](../../apps/web/content/legal/terms.en.md#L23)
+
+- Privacy Policy marks the moderator-only data.
+  [`privacy.en.md:11`](../../apps/web/content/legal/privacy.en.md#L11)
+
+- Direct API calls by a plain user are refused.
+  [`moderator-only-follow-and-keys.test.ts:1`](../../apps/backend/src/schema/moderator-only-follow-and-keys.test.ts#L1)
+
+- Real browser: redirect for a user, access for a moderator.
+  [`moderator-only-pages.spec.ts:12`](../../apps/web/e2e/moderator-only-pages.spec.ts#L12)
