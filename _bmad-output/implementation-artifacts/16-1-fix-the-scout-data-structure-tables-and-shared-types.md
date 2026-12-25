@@ -376,3 +376,19 @@ Dismissed (11 findings), with the reason:
 - Snapshot has no `where` and no CHECKs, so drizzle-kit cannot flag drift (Edge 9, Blind 7): the known drizzle-kit 0.21 limit, the same as 0114; the live tests guard it.
 - RLS test seeds user A only, and `SERVER_ONLY_TABLES` is a hard-coded list (Edge 10): same as the four discovery tables; the "RLS enabled on every table" case covers a new table.
 - No unique `(user_id, position)` and a deleted row keeps its position (Edge 11): decided in the story (Dev Notes, "Design points"), owned by Story 16.6.
+
+### Review Findings (round 3)
+
+Code review round 3, 2026-12-25 (`bmad-code-review`, whole story diff `553c534..HEAD`, HEAD `f6c32854`; Blind Hunter, Edge Case Hunter, Acceptance Auditor all returned). Rules read, this session: `project-context.md`, `backend-database.md`, `security.md`, `testing.md`; each of the three reviewers reported the same four files. Round 2's four patches are really fixed (checked in the code and text: the deferred wording names 16.4, 16.6 and 16.8 to 16.10 in `deferred-work.md` and in the round 1 `[Defer]` line; the `schema.ts` header says only the CHECKs and RLS are not repeated; `longitude` alone is refused for a null kind and the delete test is split in two; File List and Dev Notes are reconciled). No decision-needed finding; the auditor found no deviation from AC 1 to 7 or from contracts 3.1, 3.2, 4.1, 4.2. This is the last review round; the item below is left as an action item (round 1 answer of the decider: "Leave as action items").
+
+- [ ] [Review][Patch] The recorded test counts are stale: the extra follow-up round split one test in two, so `packages/database/scout-tables.schema.test.ts` now has 18 `test(` blocks (checked, `grep -c "^test("` gives 18), but this story says 17 and 62 and gives no evidence that the 18-test file was run. One problem, three places in this file, Completion Notes: "`scout-tables.schema.test.ts` (17 cases)" (Implemented line), "62 tests passed (includes `scout-tables.schema.test.ts` 17, ...)" (Verification line) and "`scout-tables.schema.test.ts` 17 of 17 passed; `@festgrid/database` tests (62)" (Follow-up round, Run line). Re-run the file and the package, then correct the three numbers (the first-round lines may stay as history if the extra round's note gives the new counts).
+
+Dismissed (10 findings), with the reason:
+
+- Soft-deleted saved location keeps a live id, no test for it (Edge 1 and 5, Blind 5): already deferred as FIND-261225-q7v with the reader stories named (round 1 and 2).
+- Whitespace-only keyword or feature id, NULL or empty array elements, "empty filter" defeated by them (Edge 2, Edge 4, Blind 7): CHECKs are the contract SQL verbatim; trimming and array hygiene belong to `normalizeScoutFilterParts` (Story 16.4); `feature_id` is a length check by design (contracts 3.2). Dismissed in round 2 for the same reason.
+- No cap on array size, filter count or `(user_id, position)` uniqueness (Edge 3): the cap is Story 16.6's (`MAX_SCOUT_FILTERS_FREE_USER`) and the no-unique decision is in the story's Design points.
+- No index on `saved_location_id` or a `user_id` index that includes deleted rows (Blind 1) and no per-feature index on `feature_interests` (Edge 4): the two indexes are the contracts'; the tables are new and small and user or location deletes are rare; revisit only if a measured cascade cost appears (round 2 dismissed the same point).
+- Tautological constant comparisons and the substring `rejected()` helper (Blind 2, 3): cheap, each row violates only its target constraint, a latent trap and not a defect (round 2).
+- `updated_at` has no `$onUpdate` (Blind 6): decided and documented (contracts 3.1).
+- The `15-11` row moves to `in-progress` in this diff (Blind 4): it came from `master` through a merge (PR #473, slice C16), the owner accepted this hold (`--accept-held 15.11`, `decisions/s-C19.md`), and the File List says so.
