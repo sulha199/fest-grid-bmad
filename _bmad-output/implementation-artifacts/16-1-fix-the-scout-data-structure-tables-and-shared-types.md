@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.1
 - Story key: `16-1-fix-the-scout-data-structure-tables-and-shared-types`
-- Status: review
+- Status: in-progress
 - Process tier: Full (migration)
 - Slice: C19 (wave 1, first of two: 16.1, then 16.2); migration A of the epic (migration B is Story 16.3's)
 - Depends on: none. Every later Epic 16 story that reads or writes `scout_filters`, `feature_interests` or the two shared type files waits for this one (wave 2 and later).
