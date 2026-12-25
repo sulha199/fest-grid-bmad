@@ -4501,3 +4501,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: code review round 2 of story-15.5 (2026-12-25). 4 findings."}
+
+  FIND-261225-3ol:
+    {type: finding, status: backlog, created: 2026-12-25,
+     impact: internal, effort: s,
+     title: "Slice C15 review deferrals: view-history signals after clear or switch-off, history totalCount, refresh error handling, test hygiene",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of slice C15 (2026-12-25). 6 findings."}

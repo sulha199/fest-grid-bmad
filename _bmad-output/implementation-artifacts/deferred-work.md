@@ -1529,3 +1529,12 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `inputs_changed_at` is the request-start time of the location mutation while `generated_at` is the request-start time of the build: a build that starts after the location request but reads its inputs before that request commits is served as fresh without the new location until the next staleness reason. Narrow window; fix when the mark can use commit time.
 - Test and script hygiene: an uncleared 15 s timer in `user-bucket-store.test.ts`; a fixed trigger name in `user-locations.test.ts`; the "two claims started together" test runs on one connection, so it does not show real concurrency; the AC 14 runtime key check compares a literal with a literal (the compile-time assignability is the real check); `measure-discovery-build.ts` imports `db` before its local-only assertion; `user-bucket.ratchet.test.ts` misses quoted identifiers and `UPDATE ONLY`.
 - Stale comments in `load-candidates.ts` ("Story 15.5 moves it into the ranking config", "replaces this local type") come from C16's version taken unchanged (AC 14); fix them in C16's file, not here.
+
+## Deferred from: code review of slice C15 (2026-12-25)
+
+- Clear history and a keep-history switch turned off leave the already stored bucket, `discovered_ids` and older `event_views` rows feeding ranking until the next refresh or expiry (`event-view-writers.ts`, `build-user-bucket.ts`); decide in the web batch together with the legal text whether the build reads views only while `keepViewHistory` is on.
+- `events(history: true)` answers `totalCount: 0` and sets `Event.lastViewedAt` by mutating the row after the select; only the `events` list asserts it (`read-view-history.ts`, `resolvers.ts`).
+- `recordEventView` has no per-user budget and answers `false` for six different reasons (`resolvers.ts`).
+- `refreshDiscoveryBucket` does not catch a throw of `readUserBucketRow` or `isRowStale`, while the read path serves `DATE` (`refresh-discovery-bucket.ts`).
+- `lockUserDiscoveryState` does not check `rows[0]` (account deleted mid-build); the 90-day cutoff, the UUID regexes and the `string_to_array` cast are written in several files (`user-discovery-state.ts`, `user-bucket-store.ts`, `read-view-history.ts`).
+- Test hygiene: a 2036 event in `read-own-bucket.test.ts` can make other files' rows read stale; `discovery.test.ts` reads through the `storedRowOnly` seam; `event_views` has three writers and no single-writer ratchet.
