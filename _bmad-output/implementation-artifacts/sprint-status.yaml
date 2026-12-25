@@ -2615,7 +2615,7 @@ development_status:
   # Added 2026-12-23 (CC-261223-j4n, sprint-change-proposal-2026-12-23-month-only-event-dates.md): month-only dates stored with schedules.date_precision, kept out of day filters, matched later by rule M (capped at mid).
   11-33-store-month-only-dates-with-a-precision-marker-and-keep-them-out-of-day-filters-day-matching-and-notifications: done
   11-34-extract-month-only-dates-as-month-precision-through-the-replay-gate: backlog
-  11-35-match-month-placeholders-and-real-dates-in-shadow-mode-rule-m: review
+  11-35-match-month-placeholders-and-real-dates-in-shadow-mode-rule-m: done
   11-36-measure-month-range-rows-invented-first-of-month-days-and-roundup-name-quality-read-only: done
   11-37-label-a-sample-of-month-rule-pairs-before-reading-the-log-decide-the-switch-scan-stored-pairs: backlog
   epic-11-retrospective: optional
