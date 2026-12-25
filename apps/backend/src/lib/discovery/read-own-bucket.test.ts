@@ -1,7 +1,7 @@
 import test from 'node:test';
 import * as assert from 'node:assert';
 import { eq, sql } from 'drizzle-orm';
-import { discoveryBuckets, userDiscoveryState } from '@festgrid/database';
+import { discoveryBuckets, events, userDiscoveryState } from '@festgrid/database';
 import { db } from '../../db/client.js';
 import { DiscoveryFixtures, FIXTURE_NOW } from '../test-support/discovery-fixtures.js';
 import { readOwnBucket, type OwnBucketContext } from './read-own-bucket.js';
@@ -59,22 +59,29 @@ test('readOwnBucket and rebuildUserBucket (Story 15.5)', async (t) => {
       ['inputs changed after generated_at', async (userId) => { await db.update(userDiscoveryState).set({ inputsChangedAt: at(0.5) }).where(eq(userDiscoveryState.userId, userId)); }, {}],
       ['algo_version differs', async (userId) => { await db.update(discoveryBuckets).set({ algoVersion: 999 }).where(eq(discoveryBuckets.userId, userId)); }, {}],
       ['built by the daily run', async () => undefined, { builtBy: 'DAILY' }],
-      ['an active event created after generated_at', async () => { await fixtures.event('new', '2036-03-15', { createdAt: at(0.5) }); }, {}],
+      ['an active event created after generated_at', async () => { newEventId = await fixtures.event('new', '2036-03-15', { createdAt: at(0.5) }); }, {}],
     ];
     const freshUser = await fixtures.user('read-fresh');
     await fresh(freshUser);
     assert.strictEqual((await readOwnBucket(freshUser, 'ANYTIME', context()))?.stale, false, 'control: the same row is fresh');
-    for (const [label, change, extra] of reasons) {
-      const userId = await fixtures.user('read-stale');
-      await fresh(userId, extra);
-      await change(userId);
-      const before = await readUserBucketRow(userId, 'ANYTIME');
-      const served = await readOwnBucket(userId, 'ANYTIME', context());
-      assert.strictEqual(served?.stale, true, label);
-      assert.deepStrictEqual(served?.ids, [e1, e2], `${label}: the stored list is served`);
-      const after = await readUserBucketRow(userId, 'ANYTIME');
-      assert.deepStrictEqual(after?.meta, before?.meta, `${label}: not rebuilt by the read`);
-      assert.strictEqual((await state(userId)).onDemandCount, 0, `${label}: no claim`);
+    // The "new" event is created in 2036 (after the pinned `generated_at`), so while it is active any row another test file builds at the
+    // real clock reads as stale. It is soft-deleted as soon as this case is done, so it exists only for its own check.
+    let newEventId: string | null = null;
+    try {
+      for (const [label, change, extra] of reasons) {
+        const userId = await fixtures.user('read-stale');
+        await fresh(userId, extra);
+        await change(userId);
+        const before = await readUserBucketRow(userId, 'ANYTIME');
+        const served = await readOwnBucket(userId, 'ANYTIME', context());
+        assert.strictEqual(served?.stale, true, label);
+        assert.deepStrictEqual(served?.ids, [e1, e2], `${label}: the stored list is served`);
+        const after = await readUserBucketRow(userId, 'ANYTIME');
+        assert.deepStrictEqual(after?.meta, before?.meta, `${label}: not rebuilt by the read`);
+        assert.strictEqual((await state(userId)).onDemandCount, 0, `${label}: no claim`);
+      }
+    } finally {
+      if (newEventId) await db.update(events).set({ deletedAt: new Date() }).where(eq(events.id, newEventId));
     }
   });
 

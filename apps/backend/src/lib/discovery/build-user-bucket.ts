@@ -84,10 +84,15 @@ export async function loadUserBuildInputs({ userId, now }: { userId: string; now
     ...discoveredRaw,
   ]);
 
-  const signals: DiscoverySignal[] = [];
+  // One signal per (winner, kind), the latest `at` kept: a merged pair counts once (AC 8).
+  const signalByKey = new Map<string, DiscoverySignal>();
   const addSignal = (eventId: string, kind: DiscoverySignal['kind'], at: Date) => {
     const winner = winners.get(eventId);
-    if (winner) signals.push({ eventId: winner.winnerId, categories: winner.categories, types: winner.types, kind, at: at.toISOString() });
+    if (!winner) return;
+    const key = `${winner.winnerId}:${kind}`;
+    const held = signalByKey.get(key);
+    if (held && held.at >= at.toISOString()) return;
+    signalByKey.set(key, { eventId: winner.winnerId, categories: winner.categories, types: winner.types, kind, at: at.toISOString() });
   };
   for (const row of favoriteRows) addSignal(row.eventId, 'FAVORITE', row.at);
   for (const row of calendarRows) addSignal(row.eventId, 'CALENDAR', row.at);
@@ -104,7 +109,7 @@ export async function loadUserBuildInputs({ userId, now }: { userId: string; now
   });
 
   return {
-    signals,
+    signals: [...signalByKey.values()],
     notInterested,
     // Resolved to merge winners like the other event ids (AC 8); an id with no live winner is dropped.
     discoveredIds: [...new Set(discoveredRaw.flatMap((id) => { const winner = winners.get(id); return winner ? [winner.winnerId] : []; }))],

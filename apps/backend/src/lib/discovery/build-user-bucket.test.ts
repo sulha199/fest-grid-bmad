@@ -62,7 +62,7 @@ test('loadUserBuildInputs (Story 15.5, AC 8)', async (t) => {
   const inputs = await loadUserBuildInputs({ userId, now: FIXTURE_NOW });
 
   const byKind = (kind: string) => inputs.signals.filter((s) => s.kind === kind).map((s) => s.eventId).sort();
-  assert.deepStrictEqual(byKind('FAVORITE'), [fav, winner, winner, ended].sort(), 'favorites: a merged loser counts as its winner, an ended one counts, a soft-deleted one does not');
+  assert.deepStrictEqual(byKind('FAVORITE'), [fav, winner, ended].sort(), 'favorites: a merged pair counts once as its winner, an ended one counts, a soft-deleted one does not');
   assert.deepStrictEqual(byKind('CALENDAR'), [cal]);
   assert.deepStrictEqual(byKind('READ_5S'), [read1]);
   assert.deepStrictEqual(byKind('READ_10S'), [read2], 'a view older than 90 days is ignored');
@@ -134,4 +134,36 @@ test('two builds accumulate: slot order, discovered at the bottom, gone events o
   assert.ok(build2.length <= 600);
   assert.deepStrictEqual((await readUserBucketLists(userId))?.anytime.length, 8, 'the build itself writes nothing: only the writer does');
   await db.delete(eventNotInterested).where(inArray(eventNotInterested.userId, [userId]));
+});
+
+test('a discovered event that is a favorite, a calendar addition or opened is not demoted (Story 15.5, AC 7)', async (t) => {
+  const fixtures = new DiscoveryFixtures();
+  t.after(() => fixtures.cleanup());
+  const userId = await fixtures.user('exempt');
+  const make = async (name: string, i: number) => {
+    const startDate = `2036-05-${String(i + 1).padStart(2, '0')}`;
+    const id = await fixtures.event(name, startDate);
+    const candidate: DiscoveryCandidate = { id, categories: [], types: [], accountId: null, postedAt: null, startDate, datePrecision: 'day', venues: [] };
+    return candidate;
+  };
+  const [fresh, favorite, calendar, opened, plain] = [await make('fresh', 0), await make('favorite', 1), await make('calendar', 2), await make('opened', 3), await make('plain', 4)];
+  const at = FIXTURE_NOW.toISOString();
+  const inputs = {
+    signals: [
+      { eventId: favorite.id, categories: [], types: [], kind: 'FAVORITE' as const, at },
+      { eventId: calendar.id, categories: [], types: [], kind: 'CALENDAR' as const, at },
+    ],
+    notInterested: [],
+    discoveredIds: [favorite.id, calendar.id, opened.id, plain.id],
+    openedIds: [opened.id],
+    areas: [],
+  };
+  const empty: DiscoveryCandidate[] = [];
+  const lists = await buildUserLists({
+    userId, now: FIXTURE_NOW, timezone: 'Asia/Jakarta', browserLocation: null, inputs,
+    candidates: { anytime: [fresh, favorite, calendar, opened, plain], today: empty, next7: empty },
+  });
+  assert.strictEqual(lists.anytime.length, 5);
+  assert.strictEqual(lists.anytime[4], plain.id, 'a discovered event with no signal goes to the bottom');
+  assert.deepStrictEqual(new Set(lists.anytime.slice(0, 4)), new Set([fresh.id, favorite.id, calendar.id, opened.id]), 'a favorite, a calendar addition and an opened event are not demoted');
 });
