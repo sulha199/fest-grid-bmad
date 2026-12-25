@@ -4477,3 +4477,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, app:infrastructure],
      note: "Deferred from: code review of story-15.11 (2026-12-25). 5 findings."}
+
+  FIND-261225-hxe:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Slice C16 review deferrals: daily write race, gate on unrelated batch rows, no re-check before write, test cleanup, per-stage infra",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, app:infrastructure],
+     note: "Deferred from: code review of slice C16 (2026-12-25). 8 findings."}
