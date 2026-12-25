@@ -1,7 +1,7 @@
 import { pgTable, uuid, text, timestamp, boolean, date, time, jsonb, doublePrecision, integer, smallint, pgEnum, index, unique, uniqueIndex, primaryKey, customType as drizzleCustomType, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
-import { LocationDetails, LocationResolution, EventLink, ScheduleStage, ScheduleStageSource, DatePrecision, DiscoveryBucketBuiltBy, REGISTRATION_OPTION_TYPES, REGISTRATION_OPTION_SOURCES } from '@festgrid/shared-types';
+import { LocationDetails, LocationResolution, EventLink, ScheduleStage, ScheduleStageSource, DatePrecision, DiscoveryBucketBuiltBy, ScoutTimeWindow, ScoutLocationKind, EventType, EventCategory, REGISTRATION_OPTION_TYPES, REGISTRATION_OPTION_SOURCES } from '@festgrid/shared-types';
 import type { ProposedEventCorrection, PrizeFact, PromoFact, EventTier } from '@festgrid/domain/events';
 import type { ExtractionAuditEventCompleteness } from '@festgrid/domain/events';
 import { POST_ACCOUNT_ROLES } from '@festgrid/domain/posts';
@@ -1017,6 +1017,56 @@ export const eventNotInterested = pgTable('event_not_interested', {
   userCreatedIdx: index('idx_event_not_interested_user_created').on(t.userId, t.createdAt),
   // The cascade of a permanent event delete finds its rows without a scan.
   eventIdIdx: index('idx_event_not_interested_event_id').on(t.eventId),
+}));
+
+// Story 16.1 (Epic 16 Scout, AD-73 rule 6, AD-74 rule 4; scout-shared-contracts.md 3.1 and 3.2): the Scout filter table and the
+// "coming soon" interest table. Server-only (RLS on, no policy, migration 0115). The CHECK constraints, the two partial indexes of
+// `scout_filters` and row level security are hand-written in migration 0115; drizzle-kit 0.21 drops them, so they are not repeated here.
+
+/** AD-73 rule 6: one saved Scout filter (five parts, one column group each; no JSON). Soft delete (AD-8), hard delete 30 days later (Story 16.6). */
+export const scoutFilters = pgTable('scout_filters', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  // Never returned by an API.
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  // The user's highest position + 1, deleted rows counted, set under the user lock by Story 16.6. CHECK (position >= 1); no unique key.
+  position: integer('position').notNull(),
+  // [] = not filled. No CHECK: the GraphQL enums guard the values (as in `events`).
+  types: text('types').array().$type<EventType[]>().notNull().default(sql`'{}'::text[]`),
+  categories: text('categories').array().$type<EventCategory[]>().notNull().default(sql`'{}'::text[]`),
+  // CHECK (keyword is null or 1 to 100 characters).
+  keyword: text('keyword'),
+  // Null = Anytime. CHECK against SCOUT_TIME_WINDOWS.
+  timeWindow: text('time_window').$type<ScoutTimeWindow>(),
+  // Null = everywhere. `scout_filters_location_check` fixes which of the next columns each kind fills (SCOUT_LOCATION_KINDS);
+  // CURRENT_POSITION stores a radius and nothing else (a place picked by hand is stored, never the device position).
+  locationKind: text('location_kind').$type<ScoutLocationKind>(),
+  // The row of a deleted saved location is removed: the filter stays, with its kind and a null id.
+  savedLocationId: uuid('saved_location_id').references(() => userLocations.id, { onDelete: 'set null' }),
+  placeLabel: text('place_label'),
+  latitude: doublePrecision('latitude'),
+  longitude: doublePrecision('longitude'),
+  // Metres, 1,000 to 50,000 (CHECK).
+  radiusMeters: integer('radius_meters'),
+  // Keeps its value while the filter is deleted, so an undo restores the bell.
+  notificationRequested: boolean('notification_requested').default(false).notNull(),
+  // Soft delete. Partial indexes `idx_scout_filters_active` and `idx_scout_filters_deleted` are hand-written in migration 0115.
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  // The writer sets `updatedAt` itself (no `$onUpdate` anywhere in this schema).
+  ...timestamps,
+}, (t) => ({
+  // Builder-level approximations: the `WHERE` of each is hand-written in migration 0115.
+  activeIdx: index('idx_scout_filters_active').on(t.userId, t.position).where(sql`deleted_at IS NULL`),
+  deletedIdx: index('idx_scout_filters_deleted').on(t.deletedAt).where(sql`deleted_at IS NOT NULL`),
+}));
+
+/** AD-74 rule 4: a user's interest in a "coming soon" feature. Hard delete, no `updated_at`, no `deleted_at`. */
+export const featureInterests = pgTable('feature_interests', {
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  // CHECK (length 1 to 64) only: the closed list of ids is code (COMING_SOON_FEATURES), so a new feature needs no migration.
+  featureId: text('feature_id').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  pk: primaryKey({ columns: [t.userId, t.featureId] }),
 }));
 
 export const calendarAdditions = pgTable('calendar_additions', {
