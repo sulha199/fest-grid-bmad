@@ -4378,6 +4378,22 @@ items:
      touches: [web:events, app:backend, cross:process],
      note: "Five causes fixed (axe mid-transition, doubled header, sub-pixel height, 100 ms test budget, focus timer)."}
 
+  FIND-261224-h6a:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 15.1 review leftovers: config validation, boundary-test and golden-test reach, pickAllowed worst case",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:domain],
+     note: "Deferred from: code review of story-15.1 (2026-12-24). 6 findings."}
+
+  FIND-261224-ucc:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 15.1 slice review leftovers: invalid now and timeZone, golden version comment, empty accountId, example 5 at bucket level",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:domain],
+     note: "Deferred from: slice review C13 (2026-12-24)"}
+
   BUG-261224-wu4:
     {type: bug, status: backlog, created: 2026-12-24,
      impact: user-visible, effort: xs,

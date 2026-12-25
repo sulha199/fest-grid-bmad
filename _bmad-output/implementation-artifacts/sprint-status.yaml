@@ -2654,8 +2654,8 @@ development_status:
   13-4-show-a-series-once-in-discovery-the-n-locations-card-the-group-page-and-the-part-of-label: backlog
   13-5-send-one-notification-per-group-and-source-post: backlog
   epic-13-retrospective: optional
-  epic-15: backlog
-  15-1-rank-and-merge-discovery-buckets-in-one-pure-module: in-progress
+  epic-15: in-progress
+  15-1-rank-and-merge-discovery-buckets-in-one-pure-module: done
   15-2-add-the-discovery-tables-settings-and-the-server-switch: in-progress
   15-3-record-viewed-events-and-show-them-on-a-history-page: backlog
   15-4-read-discovery-through-the-discovery-query: in-progress
