@@ -5,7 +5,7 @@
 - Epic: 15 (Personalized Discovery)
 - Story ID: 15.5
 - Story key: `15-5-build-and-refresh-a-personal-bucket-within-limits`
-- Status: review
+- Status: in-progress
 - Process tier: Full
 - Slice: C15 (wave 2, lane A), API pull request of batch `s-C15-api` (Story 15.5 whole; the API part of Story 15.3 is built in the same batch). No web change except the regenerated, committed GraphQL types file; no new `.graphql` document in `apps/web`. The web part of Story 15.3 is batch `s-C15-web`, started only after this pull request is merged and its `deploy-infrastructure` job is green (AD-69 rule 5).
 - Depends on: 15.1 (done: `buildBucket`, `accumulateBucket`, `isStale`, `selectDemotedIds`, `DEFAULT_DISCOVERY_CONFIG`, `DISCOVERY_ALGO_VERSION` in `@festgrid/domain/discovery`), 15.3 (API part built on this branch: `event_views` writers, `markDiscoveryInputsChanged` in `user-discovery-state.ts`), 15.4 (done: the read pipeline, the two reader files, the candidate loader). The page that shows the list is Story 15.7; a rebuild of an own bucket by the daily run is Story 15.12.
@@ -69,6 +69,23 @@ Source: `epics.md`, "Story 15.5" (its three criteria and the trailing accumulati
   - [x] 8.1 `apps/backend/scripts/measure-discovery-build.ts`; run it on the local database; record the figures
   - [x] 8.2 `docs/infrastructure/2-backend.md`: section "Personal bucket build and refresh (Story 15.5)"; `architecture-diagram.md` and `high-level-overview.md` are **not** changed (no service, queue, Lambda, schedule, database or library is added): say so in the Completion Notes
 - [x] Task 9: Verify: `pnpm --filter backend test` (through the row-count ratchet), `tsc` and lint with `lint:invariants` of `apps/backend`, both codegens clean, `pnpm --filter web build` not needed (no web source change; the generated file compiles in `pnpm --filter web exec tsc --noEmit`)
+
+### Review Findings
+
+Code review of 2026-12-25 (range `261b1da..HEAD`; Blind Hunter, Edge Case Hunter, Acceptance Auditor). No decision-needed finding.
+
+- [ ] [Review][Patch] The mutation never passes `dayChanged` to the claim: a row stale only because `for_day` differs is refused within 30 minutes of the last claim, while the read path is exempt (AC 3, AC 5 "covers the mutation") [apps/backend/src/lib/discovery/refresh-discovery-bucket.ts:36]
+- [ ] [Review][Patch] `discoveredIds` is not resolved to merge winners, unlike signals, `notInterested` and `openedIds` (AC 8) [apps/backend/src/lib/discovery/build-user-bucket.ts]
+- [ ] [Review][Patch] `open_days` can exceed 7 when the viewer's zone moves backwards (older day added while later days are kept): the table CHECK rejects the statement and the read is logged as failed every time; keep the newest 7 and add a test for a day older than the held span [apps/backend/src/lib/discovery/record-discovery-read.ts:30]
+- [ ] [Review][Patch] No "Legal docs" line in the Completion Notes: record the check against CLAUDE.md section 8 (switch off until the web batch; if a trigger applies, update the four files) [story file, Completion Notes List]
+- [ ] [Review][Patch] Stale line in `docs/infrastructure/2-backend.md` still says no request calls the loader yet (Story 15.5) [docs/infrastructure/2-backend.md]
+- [ ] [Review][Patch] Test gap: no continuation case (offset > 0 or `excludeIds`) proving it never builds and never records [apps/backend/src/schema/discovery-refresh.test.ts]
+- [ ] [Review][Patch] Test title names a SUPERSEDED case that does not exist: add it (the response must equal the lists built) or rename [apps/backend/src/lib/discovery/read-own-bucket.test.ts]
+- [x] [Review][Defer] `events.created_at` has no index, so the staleness check scans on every fresh first read and in the mutation; already recorded in deferred-work.md, measure on prod after release [apps/backend/src/lib/discovery/read-own-bucket.ts] — deferred, owner step after release
+- [x] [Review][Defer] Build inputs (favorites, calendar, 90 days of views) and the three candidate loads are unbounded; local measurement only [apps/backend/src/lib/discovery/build-user-bucket.ts] — deferred, to be measured on prod
+- [x] [Review][Defer] `recordDiscoveryRead` repeats the settings read, and the query-count ceilings were raised (6 to 9, 9 to 12) [apps/backend/src/lib/discovery/record-discovery-read.ts] — deferred, fold into the settings read in Story 15.9
+- [x] [Review][Defer] The measurement script measures the build once and by parts, and does not validate `--events` and `--reads` [apps/backend/scripts/measure-discovery-build.ts] — deferred, the figures that count are the owner's from production
+- [x] [Review][Defer] `resolvers.test.ts` loosens the `durableImageUrl` assertion, unrelated to this story [apps/backend/src/schema/resolvers.test.ts] — deferred, split or revert in a test cleanup
 
 ## Dev Notes
 

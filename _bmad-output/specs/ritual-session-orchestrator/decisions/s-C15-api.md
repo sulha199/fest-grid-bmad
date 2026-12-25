@@ -74,6 +74,12 @@ Start condition checked by the root on 2026-12-25: slices C13 and C14 are merged
 
 - Pre-Coding Approval Gate: approved by delegate: decider on 2026-12-25. Source: _bmad-output/planning-artifacts/festgrid-architecture-spine.md#AD-66: Rebuild Is Asked for by the Client; a Read Never Leaves Work Running
 
+### Relayed answer 2026-12-25 (owner)
+
+- Question: Code review of Story 15.5 (range 261b1da..HEAD) is done: 0 decision-needed, 7 patch, 5 defer, 8 dismissed as noise. Patches: (1) the refresh mutation never passes dayChanged to the claim; (2) discoveredIds are not resolved to merge winners; (3) open_days can exceed 7 when the viewer's zone moves backwards; (4) no 'Legal docs' line in the Completion Notes; (5) stale line in docs/infrastructure/2-backend.md; (6) no continuation test; (7) a test title names a SUPERSEDED case that does not exist. All are written to the story file. How do you want to handle the patches?
+- Answer: Leave as action items. Decided by the root session from the owner's rule of 2026-12-04, not a new owner answer (_bmad-output/specs/ritual-session-orchestrator/root-consultant-spec.md, section 11.1 'Follow-up round': the reviewer never applies patches; the author lane fixes them).
+- Request: 716c73af-6a78-4ff9-9b2c-2ef3bdb47a02
+
 ## HOLD 2026-12-25: row of Story 15.6
 
 - The pipeline held the create step because the row of Story 15.6 went `backlog` to `in-progress`. Checked: it is the claim of slice C16 on `origin/master` (commit cfe5542), brought in by the merge of master the owner asked for; the row equals `origin/master` and this batch did not edit it. Accepted with `--accept-held 15.6` under the owner's rule "when a held row changed because of another session's claim on master (checked first), accept it without asking" (owner, 2026-12-24, `decisions/s-C6-partb-api.md`; applied by the root).

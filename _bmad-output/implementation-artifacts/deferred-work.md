@@ -1514,3 +1514,11 @@ Not implemented here per this investigation's explicit scope (investigation only
 - Three chain-walk statements now exist for "event id to merge winner": `read-view-history.ts` (Story 15.3), `winnersOfIdsSql` in `read-pipeline.ts` (Story 15.4) and `resolveWinners` in `build-user-bucket.ts` (this story). One shared helper is a refactor of three files owned by three stories; left for a cleanup story. The duplicated `UUID_PATTERN` is the same kind of cleanup.
 - Loader items from the entry of Story 15.5 above stay open (row cap, venue de-duplication, month rows, tie-break, default-order pick written twice). Measured on a local database with a 3,000-event catalogue (2026-12-25): candidates of the three lists 104 ms, whole build 194 ms, read p95 33 ms, so no stop was needed; a production catalogue is larger and the owner's production figures decide.
 - `events.created_at` has no index: the staleness check "an active event was created after `generated_at`" scans for it on every fresh read of a signed-in first call (one statement, only when every other reason says fresh). Measured inside the read figures above; revisit with the production figures.
+
+## Deferred from: code review of story-15.5 (2026-12-25)
+
+- The staleness check scans `events.created_at` (no index) on every fresh signed-in first read and in the refresh mutation; measure on prod after release.
+- Build inputs (favorites, calendar additions, 90 days of views) and the three candidate loads have no cap; measured locally only.
+- `recordDiscoveryRead` repeats the user-settings read of the same request and the query-count ceilings were raised (6 to 9, 9 to 12); fold into the settings read in Story 15.9.
+- `measure-discovery-build.ts` measures the build once, by parts, and does not validate its numeric arguments.
+- `resolvers.test.ts` loosens the `durableImageUrl` assertion, unrelated to Story 15.5.

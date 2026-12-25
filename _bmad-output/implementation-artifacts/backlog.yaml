@@ -4485,3 +4485,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [pkg:ui],
      note: "Deferred from: quick-dev review of user-menu-legal-pages (2026-12-25). 1 finding, the fifth of that section."}
+
+  FIND-261225-2pa:
+    {type: finding, status: backlog, created: 2026-12-25,
+     impact: internal, effort: s,
+     title: "Story 15.5 review deferrals: unindexed staleness scan, uncapped build inputs, repeated settings read, measurement script, loosened test assertion",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-15.5 (2026-12-25). 5 findings."}
