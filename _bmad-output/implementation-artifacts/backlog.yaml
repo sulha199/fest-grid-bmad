@@ -4509,3 +4509,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: code review of slice C15 (2026-12-25). 6 findings."}
+
+  FIND-261225-pl0:
+    {type: finding, status: backlog, created: 2026-12-25,
+     impact: internal, effort: s,
+     title: "Slice C15 review round 2 deferrals: merged loser opened after merge, Not interested counted per mark, refresh statement cost, wording",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review round 2 of slice C15 (2026-12-25). 6 findings."}

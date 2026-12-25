@@ -1538,3 +1538,12 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `refreshDiscoveryBucket` does not catch a throw of `readUserBucketRow` or `isRowStale`, while the read path serves `DATE` (`refresh-discovery-bucket.ts`).
 - `lockUserDiscoveryState` does not check `rows[0]` (account deleted mid-build); the 90-day cutoff, the UUID regexes and the `string_to_array` cast are written in several files (`user-discovery-state.ts`, `user-bucket-store.ts`, `read-view-history.ts`).
 - Test hygiene: a 2036 event in `read-own-bucket.test.ts` can make other files' rows read stale; `discovery.test.ts` reads through the `storedRowOnly` seam; `event_views` has three writers and no single-writer ratchet.
+
+## Deferred from: code review round 2 of slice C15 (2026-12-25)
+
+- `recordEventView(loserId, 0)` after a merge returns `false` and writes nothing, because the writer requires `deleted_at IS NULL` and a merge soft-deletes the loser (`event-view-writers.ts:25-26`); 15.3 AC 3 only tests "recorded live, merged later". Decide in the web batch: the client always sends the id it shows (the winner), or the writer resolves the winner.
+- `loadUserBuildInputs` keeps one Not interested entry per mark, not per merge winner, so a marked loser and a marked winner count twice in the "3 marks in 7 days" rule (`build-user-bucket.ts:106-109`, `packages/domain` `signals.ts`).
+- `event_views` expiry does not mark the inputs changed, so an exemption from demotion lasts until the next rebuild (`delete-expired-event-views.ts`); `open_days` is derived from the client's `timezone` and written whatever `keepViewHistory` says (`record-discovery-read.ts`).
+- `Query.events(history: true)` checks its arguments before `requireAuth` (`resolvers.ts:3778-3790`); a signed-out call with bad arguments answers `BAD_USER_INPUT`, as the test pins.
+- `refreshDiscoveryBucket` and `queryOwnBucket` each read the row and check staleness, so one refresh with three `bucket` aliases costs more statements than the budget table in `2-backend.md` says; three merge-winner walks (`read-pipeline.ts`, `build-user-bucket.ts`, `read-view-history.ts`) share only the depth cap.
+- Wording: 15.5 AC 18 ("no change to `Query.events`") and Task 8.2 ("diagram files unchanged") hold for 15.5's own diff only; 15.3 changes both in the same pull request. No recorded green full backend run for the final HEAD (CI runs it).
