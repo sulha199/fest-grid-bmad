@@ -73,3 +73,9 @@ Start condition checked by the root on 2026-12-25: slices C13 and C14 are merged
 ## HOLD 2026-12-25: row of Story 15.6
 
 - The pipeline held the create step because the row of Story 15.6 went `backlog` to `in-progress`. Checked: it is the claim of slice C16 on `origin/master` (commit cfe5542), brought in by the merge of master the owner asked for; the row equals `origin/master` and this batch did not edit it. Accepted with `--accept-held 15.6` under the owner's rule "when a held row changed because of another session's claim on master (checked first), accept it without asking" (owner, 2026-12-24, `decisions/s-C6-partb-api.md`; applied by the root).
+
+## Story 15.3: after the second review, 2026-12-25 (owner)
+
+- Run one more follow-up round (`--extra-followup 15.3`) that fixes all five items of "Review Findings (round 2)", then the third review, the last round. (owner, 2026-12-25, question of the root session)
+- The default page size of the History read is 50, as `Query.discovery`. The code stays; the wording of AC 4 in the story file is corrected. This settles finding (g) of round 2. (owner, 2026-12-25, question of the root session)
+
