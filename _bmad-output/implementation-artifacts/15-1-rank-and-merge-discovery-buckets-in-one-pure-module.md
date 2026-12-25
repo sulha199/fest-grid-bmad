@@ -5,7 +5,7 @@
 - Epic: 15 (Personalized Discovery)
 - Story ID: 15.1
 - Story key: `15-1-rank-and-merge-discovery-buckets-in-one-pure-module`
-- Status: ready-for-dev
+- Status: done
 - Process tier: Light (epics.md, Epic 15 "Order")
 - Depends on: none. Built in parallel with Story 15.4 (slice C14); the two meet only through the `DiscoveryCandidate` type (AC 6).
 - Slice: C13 (one story, one pull request)
@@ -35,31 +35,45 @@ Numbers below are for the tasks. AC 1, 3, 4, 5 and 6 are the five bullets of `ep
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Types, config, version (AC: 6, 7, 8)
-  - [ ] 1.1 `packages/domain/src/discovery/types.ts`: `DiscoveryCandidate` (exact, AC 6) and the input/output types in Dev Notes "Recommended shapes"
-  - [ ] 1.2 `config.ts`: `DiscoveryConfig`, `DEFAULT_DISCOVERY_CONFIG` (table in Dev Notes), `DISCOVERY_ALGO_VERSION = 1`
-  - [ ] 1.3 `index.ts` barrel; `./discovery` entry in `packages/domain/package.json` `exports` (same shape as `./jobs`)
-- [ ] Task 2: Shared helpers (AC: 1, 3, 4, 8)
-  - [ ] 2.1 Date helpers on `yyyy-mm-dd` (days between, ISO week key, Monday start), the viewer day through the existing `resolveTodayISO(now, timeZone)`; do not write a second day function
-  - [ ] 2.2 Seeded order (32-bit FNV-1a over `seed|day|id`, ties by id)
-  - [ ] 2.3 Signal scoring: one score per event at its highest points; drop reads of Not-interested events; neutral-category rule; lowered categories (Dev Notes "Lowered category")
-  - [ ] 2.4 Distance via `computeDistanceKm` (AD-22), area test
-  - [ ] 2.5 `selectDemotedIds` (discovered ids minus the FR152 exemptions)
-- [ ] Task 3: `buildBucket` (AC: 1, 2, 3, 4)
-  - [ ] 3.1 Group ordering (match, starting soon, newly posted, exploration, date) pre-sorted once per list
-  - [ ] 3.2 Slot filler with the fallback chain own group, match group, date; caps with "give way only when nothing else can take the slot"
-  - [ ] 3.3 Undiscovered pool first, then discovered pool; at most 200 ids per list; `USER` / `ANONYMOUS` / no-signal paths
-- [ ] Task 4: `mergeBuckets` and `accumulateBucket` (AC: 5)
-- [ ] Task 5: `orderByProximity` and `isStale` (AC: 3, 5)
-- [ ] Task 6: Tests, 100% coverage (AC: 1 to 8)
-  - [ ] 6.1 Fictional fixtures in `packages/domain/src/discovery/__tests__/fixtures.ts` (excluded from coverage by `.c8rc.json`)
-  - [ ] 6.2 One test file per function; worked examples 1 to 11 each with its own named test
-  - [ ] 6.3 Invariant tests over generated lists: no 10 consecutive cards break a cap unless the test sets up a case where nothing else is left; no id twice; at most 200 / 600; same input twice gives the same output
-  - [ ] 6.4 Golden-output test (AC 7)
-  - [ ] 6.5 `pnpm --filter @festgrid/domain test` (c8 gate), `pnpm --filter @festgrid/domain build`, `pnpm --filter @festgrid/domain lint`
-- [ ] Task 7: Housekeeping (AC: 9)
-  - [ ] 7.1 `pnpm coverage:badge`; commit `docs/badges/domain-coverage.json` if it changed
-  - [ ] 7.2 Search the repo for any list of domain sub-paths other than `package.json` `exports` (a bundler or test alias) and add `./discovery` there if one exists
+- [x] Task 1: Types, config, version (AC: 6, 7, 8)
+  - [x] 1.1 `packages/domain/src/discovery/types.ts`: `DiscoveryCandidate` (exact, AC 6) and the input/output types in Dev Notes "Recommended shapes"
+  - [x] 1.2 `config.ts`: `DiscoveryConfig`, `DEFAULT_DISCOVERY_CONFIG` (table in Dev Notes), `DISCOVERY_ALGO_VERSION = 1`
+  - [x] 1.3 `index.ts` barrel; `./discovery` entry in `packages/domain/package.json` `exports` (same shape as `./jobs`)
+- [x] Task 2: Shared helpers (AC: 1, 3, 4, 8)
+  - [x] 2.1 Date helpers on `yyyy-mm-dd` (days between, ISO week key, Monday start), the viewer day through the existing `resolveTodayISO(now, timeZone)`; do not write a second day function
+  - [x] 2.2 Seeded order (32-bit FNV-1a over `seed|day|id`, ties by id)
+  - [x] 2.3 Signal scoring: one score per event at its highest points; drop reads of Not-interested events; neutral-category rule; lowered categories (Dev Notes "Lowered category")
+  - [x] 2.4 Distance via `computeDistanceKm` (AD-22), area test
+  - [x] 2.5 `selectDemotedIds` (discovered ids minus the FR152 exemptions)
+- [x] Task 3: `buildBucket` (AC: 1, 2, 3, 4)
+  - [x] 3.1 Group ordering (match, starting soon, newly posted, exploration, date) pre-sorted once per list
+  - [x] 3.2 Slot filler with the fallback chain own group, match group, date; caps with "give way only when nothing else can take the slot"
+  - [x] 3.3 Undiscovered pool first, then discovered pool; at most 200 ids per list; `USER` / `ANONYMOUS` / no-signal paths
+- [x] Task 4: `mergeBuckets` and `accumulateBucket` (AC: 5)
+- [x] Task 5: `orderByProximity` and `isStale` (AC: 3, 5)
+- [x] Task 6: Tests, 100% coverage (AC: 1 to 8)
+  - [x] 6.1 Fictional fixtures in `packages/domain/src/discovery/__tests__/fixtures.ts` (excluded from coverage by `.c8rc.json`)
+  - [x] 6.2 One test file per function; worked examples 1 to 11 each with its own named test
+  - [x] 6.3 Invariant tests over generated lists: no 10 consecutive cards break a cap unless the test sets up a case where nothing else is left; no id twice; at most 200 / 600; same input twice gives the same output
+  - [x] 6.4 Golden-output test (AC 7)
+  - [x] 6.5 `pnpm --filter @festgrid/domain test` (c8 gate), `pnpm --filter @festgrid/domain build`, `pnpm --filter @festgrid/domain lint`
+- [x] Task 7: Housekeeping (AC: 9)
+  - [x] 7.1 `pnpm coverage:badge`; commit `docs/badges/domain-coverage.json` if it changed
+  - [x] 7.2 Search the repo for any list of domain sub-paths other than `package.json` `exports` (a bundler or test alias) and add `./discovery` there if one exists
+
+### Review Findings
+
+Code review 2026-12-24 (Blind Hunter, Edge Case Hunter, Acceptance Auditor). Decisions answered by the owner in this run; 0 high findings.
+
+- [x] [Review][Decision] Caps vs demotion: kept as built. Discovered ranks below every undiscovered, even when that breaks a cap (AD-64 rule 6); reading recorded here and pinned by a test (owner, 2026-12-24, review question).
+- [x] [Review][Decision] Opened events: an `openedIds` input exempts any open from demotion, as FR152 says; a later story supplies it from the caller (owner, 2026-12-24, review question).
+- [x] [Review][Patch] `openedIds` added to `BuildBucketInput` and used in `buildBucket` (ignored for ANONYMOUS) [packages/domain/src/discovery/build-bucket.ts, types.ts]
+- [x] [Review][Patch] ANONYMOUS ignores `discoveredIds` (FR152, AC 2) [build-bucket.ts]
+- [x] [Review][Patch] `isStale` returns stale for an unparseable `generatedAt` or an invalid `now`; an unparseable `postedAt` sorts as null [is-stale.ts, build-bucket.ts]
+- [x] [Review][Patch] `DEFAULT_DISCOVERY_CONFIG` deep-frozen [config.ts, config.test.ts]
+- [x] [Review][Defer] Config validation, boundary-test reach, golden-test reach, `pickAllowed` worst case, read-of-refused exemption, FNV UTF-16 and `|` separator [packages/domain/src/discovery] — deferred, see `deferred-work.md` "Deferred from: code review of story-15.1 (2026-12-24)", row `FIND-261224-h6a`
+
+Dismissed (10): accumulate/merge carry no caps (ids only, by design); newly-posted group not time-bounded (story pins it); duplicate Not-interested rows (one row per event from the loader); `builtBy DAILY` always stale (AD-66); unknown signal kind; unused `DiscoveryList` type; float offsets in `signals.test.ts`; owner-answer date wording; missing `public-api` and badge changes (gate and `coverage-badge --check` pass); `restore` signal for a refused event.
 
 ## Dev Notes
 
@@ -185,6 +199,11 @@ Every value is an untested start value (epic: "every number is an untested start
 - [Source: `_bmad-output/project-context.md` "Code Organization (Domain vs UI)"; `_bmad-output/project-rules/testing.md` "Unit Test Requirement", "Time in Tests"]
 - [Source: decisions of slice C13, `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C13.md`]
 
+### Review decisions (2026-12-24)
+
+- Caps give way inside the undiscovered pool before the discovered pool is tried: a discovered card never takes a slot from an undiscovered one, even if that undiscovered card breaks an account or religion/holiday cap (AD-64 rule 6 over rule 8). Test: "a discovered event ranks below every undiscovered one even when that breaks a cap".
+- `openedIds` (optional, any open length) exempts from demotion like a signal event; the caller supplies it from the history (FR156).
+
 ## Global Rules References
 
 - [x] project-context.md (core; `packages/domain` is covered by the core file only)
@@ -214,29 +233,29 @@ Every value is an untested start value (epic: "every number is an untested start
 
 ## Pre-Coding Approval Gate
 
-State: **pending approval.** For slice C13 the owner delegated this gate (decisions of batch s-C13): the decider approves it when a file and heading settle it, otherwise the delegate session answers. The story run records who approved it here.
+State: **approved by the owner on 2026-12-24** (recorded in the decisions of slice C13, `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C13.md`, section "Gate approval 2026-12-24"; the pipeline commit `325a5b2` carries the approval). The owner had delegated the gate for slices C13 and C15; the approval itself is the owner's.
 
-- [ ] Scope confirmation (the five functions, the type, the export; nothing in the API, database or web)
-- [ ] Architecture and boundary confirmation (`packages/domain` only; allowed imports; no root-barrel export)
-- [ ] Testing plan confirmation (unit tests with the c8 100% gate; examples 1 to 11 as named tests; golden test)
-- [ ] Explicit human approval state (Default: pending approval)
+- [x] Scope confirmation (the five functions, the type, the export; nothing in the API, database or web)
+- [x] Architecture and boundary confirmation (`packages/domain` only; allowed imports; no root-barrel export)
+- [x] Testing plan confirmation (unit tests with the c8 100% gate; examples 1 to 11 as named tests; golden test)
+- [x] Explicit human approval state (Default: pending approval)
 - [x] Gate 1/2/3 prerequisites confirmed done or gap accepted (none needed: `epic-15-readiness.md`)
-- [ ] Pinned readings accepted: candidates per list, counting signal, inclusive day boundaries, lowered-category timing (Dev Notes)
+- [x] Pinned readings accepted: candidates per list, counting signal, inclusive day boundaries, lowered-category timing (Dev Notes)
 
 ## Testing Requirements
 
 - [x] Unit tests (the only tier for `packages/domain`): see Task 6; worked examples 1 to 11 each as a named test; boundary tests for 7 days, 3 days, 14 days, 6 hours, 600, 200; invariant tests; determinism test; golden test
-- [ ] Integration tests: not applicable (no endpoint, no database)
-- [ ] E2E tests: not applicable (no UI)
+- [x] Integration tests: not applicable (no endpoint, no database)
+- [x] E2E tests: not applicable (no UI)
 - Unhappy-path coverage: empty candidate arrays, empty signals, all candidates discovered, fewer candidates than slots, only one account left (caps give way), null `startDate`, null `postedAt`, null `accountId`, a venue-less candidate, invalid `timeZone` handled by `resolveTodayISO` (it falls back to UTC; test that `isStale` and `buildBucket` do not throw)
 
 ## Deliverables Checklist
 
-- [ ] `@festgrid/domain/discovery` with `buildBucket`, `mergeBuckets`, `accumulateBucket`, `orderByProximity`, `isStale` (and `selectDemotedIds`), the types and `DEFAULT_DISCOVERY_CONFIG`, `DISCOVERY_ALGO_VERSION`
-- [ ] Tests reproducing the owner's worked examples 1 to 11
-- [ ] `exports["./discovery"]` in `packages/domain/package.json`
-- [ ] Coverage badge file current
-- [ ] Dev Agent Record: the pinned readings, the final type names, and the "candidates per list" note for Story 15.5
+- [x] `@festgrid/domain/discovery` with `buildBucket`, `mergeBuckets`, `accumulateBucket`, `orderByProximity`, `isStale` (and `selectDemotedIds`), the types and `DEFAULT_DISCOVERY_CONFIG`, `DISCOVERY_ALGO_VERSION`
+- [x] Tests reproducing the owner's worked examples 1 to 11
+- [x] `exports["./discovery"]` in `packages/domain/package.json`
+- [x] Coverage badge file current
+- [x] Dev Agent Record: the pinned readings, the final type names, and the "candidates per list" note for Story 15.5
 
 ## Out of Scope
 
@@ -248,14 +267,14 @@ State: **pending approval.** For slice C13 the owner delegated this gate (decisi
 
 ## Definition of Done
 
-- [ ] AC satisfaction (AC 1 to 9)
-- [ ] Required tests passing (`pnpm --filter @festgrid/domain test`, 100% gate green)
-- [ ] Lint and type checks passing for touched packages (`@festgrid/domain` lint and build)
-- [ ] Accessibility: not applicable (no UI)
+- [x] AC satisfaction (AC 1 to 9)
+- [x] Required tests passing (`pnpm --filter @festgrid/domain test`, 100% gate green)
+- [x] Lint and type checks passing for touched packages (`@festgrid/domain` lint and build)
+- [x] Accessibility: not applicable (no UI)
 
 ## Completion Status
 
-- [ ] Not started
+- [x] Implemented and verified; status `review` (2026-12-24). Awaiting code review.
 
 Ultimate context engine analysis completed - comprehensive developer guide created.
 
@@ -263,8 +282,74 @@ Ultimate context engine analysis completed - comprehensive developer guide creat
 
 ### Agent Model Used
 
+Claude Sonnet 5.5 (`claude-sonnet-5-5`), dev-story run of batch s-C13, 2026-12-24.
+
 ### Debug Log References
+
+- `pnpm --filter @festgrid/domain test`: 2,962 tests, 0 failures, c8 gate 100% lines, statements, functions and branches (`src/discovery` 100% on all four).
+- One branch needed a real hash collision to cover: the exploration tie-break by id. Two ids found by brute force (`c611589` and `c1080306`, seed `user-1`, day `2026-12-24`) have the same 32-bit hash; the test pins both and asserts the collision first.
+- A boundary test (`boundary.test.ts`) flagged a comment that named `Math.random`; the comment was reworded, not the check loosened.
+
+### Implementation Plan
+
+- One folder, `packages/domain/src/discovery/`: `types.ts`, `config.ts`, `dates.ts`, `seeded-order.ts`, `signals.ts` (interest, lowered categories, area, `selectDemotedIds`), `build-bucket.ts`, `merge-buckets.ts` (also the shared `interleave`), `accumulate-bucket.ts`, `order-by-proximity.ts`, `is-stale.ts`, `index.ts`.
+- `buildBucket` picks one of three paths from `mode` and the counting signals: `SIGNAL` (`slotsBuild`), `NO_SIGNAL` (`slotsNoSignalUser`, example 9) and `ANONYMOUS` (`slotsAnonymous`). Every group (match, starting soon, newly posted, exploration, date) is sorted once per list; a slot walks its chain (own group, match group, date) with a cursor, so a list costs one sort per group plus a short scan per slot.
+- The undiscovered pool fills first, the discovered pool after it, in one list with one cap window and one slot counter.
 
 ### Completion Notes List
 
+**Owner decision applied (AC 2).** Two modes, no document amended: owner answer relayed 2026-12-25 by the delegate session `session_017B8j2WgPkQCfdtaNHFnTyg`, which asked the owner (request `e7fb8e81-82dd-4ddb-ab34-afebb8033301`); recorded in `decisions/s-C13.md`, section "Story 15.1". `USER` with a counting signal uses the mix of AD-64 rule 8; `USER` with none follows example 9; `ANONYMOUS` uses the FR154 mix `D D S D N D S D D D`.
+
+**Pinned readings (Dev Notes), as built and tested:**
+
+- *Candidates per list:* `buildBucket` writes no time filter. The caller (the loader of Stories 15.4 and 15.5) hands over one candidate array per list, already visible, already inside the list's window (Anytime within 60 days). Each array is ranked on its own with the same signals. **For Story 15.5:** Story 15.9's next batch calls it with the pinned ids removed from the arrays and empty arrays for the lists it does not need. `buildBucket` returns at most 200 ids per list; `accumulateBucket` and `mergeBuckets` cut at 600.
+- *Counting signal:* a signal event counts when it has at least one non-neutral category (so a religion-only or holiday-only event, and an event with no category, add nothing, its types included) and it is not a read of a Not-interested event. No counting signal means the example 9 path. A favorite of a Not-interested event still counts.
+- *Inclusive day boundaries:* starting soon is `0 <= days <= 7`, "within 3 days" is `0 <= days <= 3`, both on day-precision dates and in the viewer's day (`resolveTodayISO`). Both sides of 7 and 3 are tested, and yesterday.
+- *Lowered category (this story's reading of FR152):* per non-neutral category, the marks strictly after the latest favorite or calendar addition in that category; `marks` consecutive marks within `windowDays` (inclusive, exactly 7 days counts) lower it while the mark that completes the latest such group is less than `durationDays` old (exactly 14 days old is over). An addition at the same instant as a mark restores. Tested at exactly 7 days, just over 7, 13.99 and 14 days, an addition between the marks, an older group, two categories on one event, and neutral categories.
+
+**Where the code differs from the Dev Notes' recommended names or shapes (AC text unchanged):**
+
+- Config keys: `accountCapPerWindow` and `neutralCapPerWindow` (not `...Per10`), plus `capWindowCards` (10); `points` is keyed by signal kind (`FAVORITE`, `CALENDAR`, `READ_10S`, `READ_5S`); `lowering` is `{ marks, windowDays, durationDays, factor }`. Every number is in `DEFAULT_DISCOVERY_CONFIG`; the only literals in function bodies are unit conversions (`MS_PER_DAY`, `MS_PER_HOUR`, days per week) and the FNV-1a constants, named at module level, plus index arithmetic.
+- `config` is a field of `BuildBucketInput` (as the shapes sketch showed); `orderByProximity` accepts `location: null` (then only the week and precision order, then the original position); `selectDemotedIds` takes `signalEventIds` as any iterable.
+- The three caps apply on every path, example 9's path and the anonymous path included (AC 4 says "in every 10 cards"; AD-64 rule 6: caps apply at build time). `accumulateBucket` ignores `demotedIds` in `ANONYMOUS` mode. `buildBucket` in `ANONYMOUS` mode still honours `discoveredIds` if the caller passes some.
+- The newly-posted group holds every candidate, ordered by `postedAt` descending with a null last, as the Dev Notes say, so an N slot never falls through while any candidate is left.
+- `src/discovery/index.ts` exports the types, `DEFAULT_DISCOVERY_CONFIG`, `DISCOVERY_ALGO_VERSION` and the five functions plus `selectDemotedIds`; the date, hash and interest helpers stay internal. The root barrel is untouched.
+
+**Tests (all in `packages/domain/src/discovery/`):** one file per production file; ranking examples 1 to 6, 9, 10 in `build-bucket.test.ts`, 7 in `merge-buckets.test.ts`, 8 in `order-by-proximity.test.ts`, 11 in `accumulate-bucket.test.ts`; boundary tests for 7 and 3 days, 14 days, 6 hours, 600, 200, 20 per account; generated-list invariants (caps, no repeat, 200, determinism); `golden.test.ts` with the failure message "bump `DISCOVERY_ALGO_VERSION` and update the golden"; `boundary.test.ts` (import allow-list, no clock, no randomness). Fixtures are fictional (`__tests__/fixtures.ts`, `__tests__/golden.ts`).
+
+**Verification Plan commands, run by me:** `pnpm --filter @festgrid/domain test` (exit 0, gate 100%), `pnpm --filter @festgrid/domain build` (exit 0), `pnpm --filter @festgrid/domain lint` (exit 0, zero warnings); `node scripts/coverage-badge.mjs --check` after `pnpm coverage:badge` ("Coverage badge is current (100%)", file unchanged). Import-boundary grep: covered by `boundary.test.ts`. Workflow checks at the repo root through `run-check.ts`: `--kind lint` all 8 tasks passed; `--kind build` all 8 tasks passed; `--kind test` ran every package: `@festgrid/domain`, `web`, backend and the others passed; 35 tests of `apps/infrastructure` (`FestgridBackendStack ...`, the CDK Lambda-bundle assertions) fail with "Template has 8 resources with type AWS::Lambda::Function, but none match as expected". **Pre-existing and out of scope:** the same test (`provisions correct resources`) fails the same way on a clean tree with this story's changes stashed (the sandbox bundling step ignores the `sharp` build script), and nothing imports `@festgrid/domain/discovery` yet. Flagged to the owner, not fixed here.
+
 ### File List
+
+- `packages/domain/package.json` (modified: `exports["./discovery"]`)
+- `packages/domain/src/discovery/index.ts`
+- `packages/domain/src/discovery/types.ts`
+- `packages/domain/src/discovery/config.ts`
+- `packages/domain/src/discovery/dates.ts`
+- `packages/domain/src/discovery/seeded-order.ts`
+- `packages/domain/src/discovery/signals.ts`
+- `packages/domain/src/discovery/build-bucket.ts`
+- `packages/domain/src/discovery/merge-buckets.ts`
+- `packages/domain/src/discovery/accumulate-bucket.ts`
+- `packages/domain/src/discovery/order-by-proximity.ts`
+- `packages/domain/src/discovery/is-stale.ts`
+- `packages/domain/src/discovery/dates.test.ts`
+- `packages/domain/src/discovery/seeded-order.test.ts`
+- `packages/domain/src/discovery/signals.test.ts`
+- `packages/domain/src/discovery/build-bucket.test.ts`
+- `packages/domain/src/discovery/merge-buckets.test.ts`
+- `packages/domain/src/discovery/accumulate-bucket.test.ts`
+- `packages/domain/src/discovery/order-by-proximity.test.ts`
+- `packages/domain/src/discovery/is-stale.test.ts`
+- `packages/domain/src/discovery/golden.test.ts`
+- `packages/domain/src/discovery/boundary.test.ts`
+- `packages/domain/src/discovery/__tests__/fixtures.ts`
+- `packages/domain/src/discovery/__tests__/golden.ts`
+- `_bmad-output/implementation-artifacts/15-1-rank-and-merge-discovery-buckets-in-one-pure-module.md` (this file)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (row of this story: `review`)
+
+Not changed: `docs/badges/domain-coverage.json` (coverage stayed 100%, the generator wrote the same file), `packages/domain/src/index.ts`, `apps/*`, `packages/database`, infrastructure docs.
+
+## Change Log
+
+- 2026-12-24: Implemented Story 15.1: the pure Discovery ranking module `@festgrid/domain/discovery` (`buildBucket` with the `USER`, no-signal and `ANONYMOUS` paths, `mergeBuckets`, `accumulateBucket`, `orderByProximity`, `isStale`, `selectDemotedIds`), `DEFAULT_DISCOVERY_CONFIG`, `DISCOVERY_ALGO_VERSION = 1`, golden-output test, 100% unit coverage; `exports["./discovery"]` in `packages/domain/package.json`. Status `review`.
