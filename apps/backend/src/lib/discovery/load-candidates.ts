@@ -3,6 +3,8 @@ import { buildEventsQueryCondition, resolveTodayISO } from '@festgrid/domain/eve
 import { db } from '../../db/client.js';
 import { nextDateSortSql } from '../events/event-list-conditions.js';
 import { buildPipelineConditions } from './read-pipeline.js';
+import type { DiscoveryLists } from '@festgrid/domain/discovery';
+import type { DiscoveryListName } from './bucket-types.js';
 
 /**
  * Story 15.4 AC 9 and Task 4.2 (PRD 3.21 "Composition and Order"): the candidates of a build are the events still open in the next 60 days.
@@ -43,20 +45,36 @@ type LoaderRow = {
 };
 
 /**
- * Loads the candidates of a build in ONE statement. Not called by any request in this story (Story 15.5 calls it). It runs the pipeline's
- * visibility rules (default visibility, past events out, the caller's Not interested out when `userId` is set) over the window
- * `[today, today + 60]` of the list's date condition (`buildEventsQueryCondition`). It does no ranking and does not drop discovered events
- * (the ranker needs them, AD-64 rule 6). The picked schedule row is the list's three-step pick (an upcoming displayed row by the earliest sort
- * key, else the main displayed row, else the earliest displayed row), as one `LEFT JOIN LATERAL`.
+ * Loads the candidates of a build in ONE statement. It runs the pipeline's visibility rules (default visibility, past events out, the caller's
+ * Not interested out when `userId` is set) over the window of the list. It does no ranking and does not drop discovered events (the ranker needs
+ * them, AD-64 rule 6). The picked schedule row is the list's three-step pick (an upcoming displayed row by the earliest sort key, else the main
+ * displayed row, else the earliest displayed row), as one `LEFT JOIN LATERAL`.
+ *
+ * Story 15.6 adds two optional options; with neither, the behaviour is the one of Story 15.4:
+ * - `list` (default `ANYTIME`): `ANYTIME` is the 60-day window `[today, today + 60]`; `TODAY` and `NEXT_7_DAYS` use the list's own date
+ *   condition through `buildPipelineConditions({ list })` and no 60-day window (AD-64 rule 9: no second time filter).
+ * - `ids`: only those events (through the same visibility conditions and the list's window, no 60-day window). Used to load the fields of
+ *   the survivors of a stored list, for the location order of the anonymous bucket.
  */
-export async function loadDiscoveryCandidates({ userId, now, timezone }: { userId: string | null; now: Date; timezone: string }): Promise<DiscoveryCandidateRow[]> {
+export async function loadDiscoveryCandidates({ userId, now, timezone, list = 'ANYTIME', ids }: {
+  userId: string | null;
+  now: Date;
+  timezone: string;
+  list?: DiscoveryListName;
+  ids?: string[];
+}): Promise<DiscoveryCandidateRow[]> {
+  if (ids && ids.length === 0) return [];
   const today = resolveTodayISO(now, timezone);
-  const window = buildEventsQueryCondition({
-    filter: { dateRange: { anchor: 'TODAY', offsetAmount: 0, offsetUnit: 'DAY', spanAmount: DISCOVERY_CANDIDATE_WINDOW_DAYS, spanUnit: 'DAY' } },
-    currentDate: now,
-    timezone,
-  });
-  const { where } = buildPipelineConditions({ userId, now, timezone, list: 'ANYTIME', extraCondition: window });
+  const window = list === 'ANYTIME' && !ids
+    ? buildEventsQueryCondition({
+      filter: { dateRange: { anchor: 'TODAY', offsetAmount: 0, offsetUnit: 'DAY', spanAmount: DISCOVERY_CANDIDATE_WINDOW_DAYS, spanUnit: 'DAY' } },
+      currentDate: now,
+      timezone,
+    })
+    : undefined;
+  const { where: pipelineWhere } = buildPipelineConditions({ userId, now, timezone, list, extraCondition: window });
+  // One text parameter turned into a uuid[] (the pooler runs `prepare: false`; the ids were checked as UUIDs, so they hold no comma).
+  const where = ids ? sql`${pipelineWhere} AND events.id = ANY(string_to_array(${ids.join(',')}, ',')::uuid[])` : pipelineWhere;
 
   const rows = (await db.execute(sql`
     SELECT
@@ -101,4 +119,15 @@ export async function loadDiscoveryCandidates({ userId, now, timezone }: { userI
     datePrecision: row.date_precision === 'month' ? 'month' : 'day',
     venues: (row.venues ?? []).map((venue) => ({ latitude: Number(venue.latitude), longitude: Number(venue.longitude) })),
   }));
+}
+
+/**
+ * Story 15.6 AC 2: one candidate array per list, each already inside the list's window (what `buildBucket` expects). Three statements in
+ * series (one connection per Lambda, never `Promise.all`).
+ */
+export async function loadDiscoveryCandidatesByList({ userId, now, timezone }: { userId: string | null; now: Date; timezone: string }): Promise<DiscoveryLists<DiscoveryCandidateRow[]>> {
+  const anytime = await loadDiscoveryCandidates({ userId, now, timezone, list: 'ANYTIME' });
+  const today = await loadDiscoveryCandidates({ userId, now, timezone, list: 'TODAY' });
+  const next7 = await loadDiscoveryCandidates({ userId, now, timezone, list: 'NEXT_7_DAYS' });
+  return { anytime, today, next7 };
 }

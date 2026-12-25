@@ -75,7 +75,10 @@ import { reportSystemErrorSchema } from '../validation/report-system-error.schem
 import { proposedEventCorrectionSchema } from '../validation/proposed-event-correction.schema.js';
 import { sendTemplatedEmail } from '../lib/email/adapter.js';
 import { loadBackendEnv, isDiscoveryPersonalizationOn } from '../env.js';
-import { readDiscoveryPage, readViewHistoryPage, parseViewHistoryCursor, recordEventView, clearViewHistory } from '../lib/discovery/index.js';
+import {
+  readDiscoveryPage, readViewHistoryPage, parseViewHistoryCursor, recordEventView, clearViewHistory, markDiscoveryInputsChanged,
+  classifyDiscoveryCall, recordDiscoveryRead, assertViewerInputs, viewerLocation, lookupViewerTimezone, refreshDiscoveryBucket, readDiscoveryInfo,
+} from '../lib/discovery/index.js';
 import { readDiscoverySettings } from '../lib/user-settings/read-discovery-settings.js';
 import { sendDangerousReportModeratorAlerts } from '../lib/notifications/send-dangerous-report-moderator-alerts.js';
 import { enqueuePostForProcessing } from '../lib/posts/enqueue-post-for-processing.js';
@@ -1291,14 +1294,19 @@ export const resolvers: Resolvers = {
           resolved = await resolveLocation({ kind: 'COORDINATES', coordinates: { latitude: mode.latitude, longitude: mode.longitude } });
         }
 
-        const [created] = await db.insert(userLocations).values({
-          userId: authUser.userId,
-          name: input.name,
-          latitude: resolved.coordinates.latitude,
-          longitude: resolved.coordinates.longitude,
-          radius: input.radius,
-          locationDetails: resolved,
-        }).returning();
+        // Story 15.5 AC 9 (AD-66 rule 1): the "inputs changed" mark is written in the same transaction as the location.
+        const created = await db.transaction(async (tx) => {
+          const [row] = await tx.insert(userLocations).values({
+            userId: authUser.userId,
+            name: input.name,
+            latitude: resolved.coordinates.latitude,
+            longitude: resolved.coordinates.longitude,
+            radius: input.radius,
+            locationDetails: resolved,
+          }).returning();
+          await markDiscoveryInputsChanged(tx, authUser.userId, resolveRequestNow(context));
+          return row;
+        });
 
         return {
           ...created,
@@ -1347,17 +1355,21 @@ export const resolvers: Resolvers = {
           validateRadiusMeters(input.radius);
         }
 
-        const [updated] = await db.update(userLocations)
-          .set({
-            name: input.name ?? existing.name,
-            radius: input.radius ?? existing.radius,
-            latitude: resolvedLatitude,
-            longitude: resolvedLongitude,
-            locationDetails: resolvedDetails,
-            updatedAt: new Date(),
-          })
-          .where(eq(userLocations.id, id))
-          .returning();
+        const updated = await db.transaction(async (tx) => {
+          const [row] = await tx.update(userLocations)
+            .set({
+              name: input.name ?? existing.name,
+              radius: input.radius ?? existing.radius,
+              latitude: resolvedLatitude,
+              longitude: resolvedLongitude,
+              locationDetails: resolvedDetails,
+              updatedAt: new Date(),
+            })
+            .where(eq(userLocations.id, id))
+            .returning();
+          await markDiscoveryInputsChanged(tx, authUser.userId, resolveRequestNow(context));
+          return row;
+        });
 
         return {
           ...updated,
@@ -1386,10 +1398,14 @@ export const resolvers: Resolvers = {
         if (existing.deletedAt !== null) {
           throw new GraphQLError('Location is already deleted', { extensions: { code: 'INVALID_STATE_TRANSITION' } });
         }
-        const [updated] = await db.update(userLocations)
-          .set({ deletedAt: new Date(), updatedAt: new Date() })
-          .where(eq(userLocations.id, id))
-          .returning();
+        const updated = await db.transaction(async (tx) => {
+          const [row] = await tx.update(userLocations)
+            .set({ deletedAt: new Date(), updatedAt: new Date() })
+            .where(eq(userLocations.id, id))
+            .returning();
+          await markDiscoveryInputsChanged(tx, authUser.userId, resolveRequestNow(context));
+          return row;
+        });
         return {
           ...updated,
           locationDetails: formatLocationDetails(updated.locationDetails),
@@ -1400,10 +1416,14 @@ export const resolvers: Resolvers = {
         if (existing.deletedAt === null) {
           throw new GraphQLError('Location is already active', { extensions: { code: 'INVALID_STATE_TRANSITION' } });
         }
-        const [updated] = await db.update(userLocations)
-          .set({ deletedAt: null, updatedAt: new Date() })
-          .where(eq(userLocations.id, id))
-          .returning();
+        const updated = await db.transaction(async (tx) => {
+          const [row] = await tx.update(userLocations)
+            .set({ deletedAt: null, updatedAt: new Date() })
+            .where(eq(userLocations.id, id))
+            .returning();
+          await markDiscoveryInputsChanged(tx, authUser.userId, resolveRequestNow(context));
+          return row;
+        });
         return {
           ...updated,
           locationDetails: formatLocationDetails(updated.locationDetails),
@@ -1510,6 +1530,14 @@ export const resolvers: Resolvers = {
     clearViewHistory: async (_, __, context) => {
       const authUser = requireAuth(context);
       return clearViewHistory({ userId: authUser.userId, now: resolveRequestNow(context) });
+    },
+    // Story 15.5 (AD-66 rule 5): the refresh. The user id comes only from the context; every input is checked before any database read; the
+    // function in `lib/discovery` rechecks staleness and builds once only when the row is stale or missing. The location is for that build only.
+    refreshDiscoveryBucket: async (_, { timezone: timezoneArg, latitude, longitude }, context) => {
+      const authUser = requireAuth(context);
+      assertViewerInputs({ timezone: timezoneArg, latitude, longitude });
+      const timezone = await lookupViewerTimezone({ userId: authUser.userId, requested: timezoneArg });
+      return refreshDiscoveryBucket({ userId: authUser.userId, now: resolveRequestNow(context), timezone, location: viewerLocation({ latitude, longitude }) });
     },
     toggleCalendarAddition: async (_, { eventId, scheduleId }, context) => {
       const authUser = requireAuth(context);
@@ -4411,12 +4439,8 @@ export const resolvers: Resolvers = {
       if (input.ids != null && input.ids.length > DISCOVERY_IDS_MAX) throw badInput(`ids holds at most ${DISCOVERY_IDS_MAX} ids.`);
       if (input.excludeIds != null && input.excludeIds.length > DISCOVERY_EXCLUDE_IDS_MAX) throw badInput(`excludeIds holds at most ${DISCOVERY_EXCLUDE_IDS_MAX} ids.`);
       if ([...(input.ids ?? []), ...(input.excludeIds ?? [])].some((id) => !UUID_PATTERN.test(id))) throw badInput('ids and excludeIds must be UUIDs.');
-      if (timezoneArg != null && !isValidIanaTimezone(timezoneArg)) throw badInput('Invalid IANA timezone.');
-      const hasLatitude = input.latitude != null;
-      const hasLongitude = input.longitude != null;
-      if (hasLatitude !== hasLongitude) throw badInput('latitude and longitude are sent together or not at all.');
-      if (hasLatitude && !(Number.isFinite(input.latitude) && Math.abs(input.latitude as number) <= 90)) throw badInput('latitude must be between -90 and 90.');
-      if (hasLongitude && !(Number.isFinite(input.longitude) && Math.abs(input.longitude as number) <= 180)) throw badInput('longitude must be between -180 and 180.');
+      // Story 15.5 AC 15: the timezone and coordinate checks (same order, codes and messages) live in one helper.
+      assertViewerInputs({ timezone: timezoneArg, latitude: input.latitude, longitude: input.longitude });
 
       let userId: string | null = null;
       try {
@@ -4429,12 +4453,7 @@ export const resolvers: Resolvers = {
       }
 
       const now = resolveRequestNow(context);
-      let storedTimezone: string | null = null;
-      if (timezoneArg == null && userId) {
-        const storedRows = await db.select({ timezone: users.timezone }).from(users).where(eq(users.id, userId)).limit(1);
-        storedTimezone = storedRows[0]?.timezone ?? null;
-      }
-      const viewerTimezone = resolveViewerTimezone({ requested: timezoneArg, stored: storedTimezone });
+      const viewerTimezone = await lookupViewerTimezone({ userId, requested: timezoneArg });
       const requestedItemFields = getRequestedFieldNames(info, 'items');
 
       const page = await readDiscoveryPage({
@@ -4446,6 +4465,7 @@ export const resolvers: Resolvers = {
         timezone: viewerTimezone,
         today: resolveTodayISO(now, viewerTimezone),
         wantsTotalCount: getRequestedFieldNames(info).has('totalCount'),
+        location: viewerLocation(input),
         items: {
           select: (fieldMap) => buildOptimizedDrizzleSelect(events, info, {
             path: 'items',
@@ -4468,6 +4488,16 @@ export const resolvers: Resolvers = {
           },
         },
       });
+      // Story 15.5 AC 10 (AD-67 rule 7): one record per viewer day, after the read, awaited; it never fails the list (logged inside).
+      if (userId) {
+        await recordDiscoveryRead({
+          userId,
+          now,
+          timezone: viewerTimezone,
+          callKind: classifyDiscoveryCall({ list: input.list, ids: input.ids, excludeIds: input.excludeIds }, qOffset),
+          returnedIds: page.items.map((item) => item.id),
+        });
+      }
       return { items: page.items, hasMore: page.hasMore, totalCount: page.totalCount, discovery: page.discovery };
     },
     event: async (_, { id, includeMyArchived }, context, info) => {
@@ -5177,6 +5207,10 @@ export const resolvers: Resolvers = {
         pageInfo: { hasNextPage, endCursor },
       };
     },
+  },
+  DiscoveryRefresh: {
+    // Story 15.5: answers like a first read with no build; the three aliased selections run one after another (one connection).
+    bucket: (refresh, { list }) => readDiscoveryInfo(refresh, list),
   },
   // Story 15.4 (AD-69 rule 1): the server switch as a read-only field; no database access.
   UserSettings: {

@@ -5,9 +5,10 @@ import { resolvers } from './resolvers.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import { db } from '../db/client.js';
-import { users, userLocations } from '@festgrid/database';
-import { eq, inArray } from 'drizzle-orm';
+import { users, userLocations, userDiscoveryState, favorites } from '@festgrid/database';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
+import { DiscoveryFixtures } from '../lib/test-support/discovery-fixtures.js';
 import { registerGeolocationCacheCleanup } from '../lib/test-support/geolocation-cache-cleanup.js';
 
 // Read all required schema fragments dynamically from the schema directory
@@ -522,4 +523,55 @@ test('user locations resolvers integration', async (t) => {
     assert.ok(resultRestoreAgain.errors, 'should return error');
     assert.strictEqual(resultRestoreAgain.errors[0].extensions?.code, 'INVALID_STATE_TRANSITION');
   });
+});
+
+// Story 15.5 AC 9 (AD-66 rule 1, contracts 2.5): the three saved-location writers set `inputs_changed_at` in the same transaction as the location.
+test('saved-location writers mark the Discovery inputs as changed, atomically (Story 15.5)', async (t) => {
+  const fixtures = new DiscoveryFixtures();
+  const userId = await fixtures.user('loc-mark');
+  const eventId = await fixtures.event('fav', '2036-03-12');
+  t.after(async () => {
+    mockUser = null;
+    await db.execute(sql`DROP TRIGGER IF EXISTS d155_fail_mark ON user_discovery_state`);
+    await db.execute(sql`DROP FUNCTION IF EXISTS d155_fail_mark()`);
+    await db.delete(userLocations).where(eq(userLocations.userId, userId));
+    await fixtures.cleanup();
+  });
+  mockUser = { userId, role: 'user' };
+  const call = async (query: string) => {
+    const response = await yoga.fetch('http://yoga/graphql', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query }) });
+    return response.json() as Promise<any>;
+  };
+  const mark = async () => (await db.select({ at: userDiscoveryState.inputsChangedAt }).from(userDiscoveryState).where(eq(userDiscoveryState.userId, userId)))[0]?.at ?? null;
+
+  assert.strictEqual(await mark(), null);
+  const created = await call('mutation { createUserLocation(input: { name: "Mark", placeId: "p123", radius: 5000 }) { id radius } }');
+  assert.ok(!created.errors, JSON.stringify(created.errors));
+  const id = created.data.createUserLocation.id;
+  const afterCreate = await mark();
+  assert.ok(afterCreate, 'create marks');
+  const updated = await call(`mutation { updateUserLocation(id: "${id}", input: { radius: 7000 }) { id radius } }`);
+  assert.deepStrictEqual(updated.data.updateUserLocation, { id, radius: 7000 }, 'the returned values do not change');
+  const afterUpdate = await mark();
+  assert.ok(afterUpdate && afterUpdate >= afterCreate, 'update marks');
+  assert.ok(!(await call(`mutation { deleteUserLocation(id: "${id}", action: DELETE) { id } }`)).errors);
+  const afterDelete = await mark();
+  assert.ok(afterDelete && afterDelete >= afterUpdate, 'delete marks');
+  assert.ok(!(await call(`mutation { deleteUserLocation(id: "${id}", action: RESTORE) { id } }`)).errors);
+  const afterRestore = await mark();
+  assert.ok(afterRestore && afterRestore >= afterDelete, 'restore marks');
+
+  // The keep switch, a favorite and a calendar-free toggle do not set it.
+  await db.update(userDiscoveryState).set({ inputsChangedAt: null }).where(eq(userDiscoveryState.userId, userId));
+  assert.ok(!(await call(`mutation { toggleFavorite(eventId: "${eventId}") { eventId } }`)).errors);
+  assert.strictEqual(await mark(), null, 'a favorite does not mark');
+  await db.delete(favorites).where(eq(favorites.userId, userId));
+
+  // Atomic: when the mark fails, the location change is rolled back.
+  await db.execute(sql.raw(`CREATE FUNCTION d155_fail_mark() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'd155 forced failure'; END $$`));
+  await db.execute(sql.raw(`CREATE TRIGGER d155_fail_mark BEFORE INSERT OR UPDATE ON user_discovery_state FOR EACH ROW WHEN (NEW.user_id = '${userId}') EXECUTE FUNCTION d155_fail_mark()`));
+  const failed = await call(`mutation { updateUserLocation(id: "${id}", input: { radius: 9000 }) { id } }`);
+  assert.ok(failed.errors, 'the mutation fails');
+  const [row] = await db.select({ radius: userLocations.radius }).from(userLocations).where(eq(userLocations.id, id));
+  assert.strictEqual(row.radius, 7000, 'the location write was rolled back with the mark');
 });

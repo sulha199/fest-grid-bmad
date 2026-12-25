@@ -1,24 +1,65 @@
-import { eq } from 'drizzle-orm';
-import { discoveryBuckets } from '@festgrid/database';
+import { desc, gt, and } from 'drizzle-orm';
+import { events } from '@festgrid/database';
+import { buildActiveEventCondition } from '@festgrid/graphql-select';
+import { isStale } from '@festgrid/domain/discovery';
+import { resolveTodayISO } from '@festgrid/domain/events';
 import { db } from '../../db/client.js';
 import type { DiscoveryListName, StoredDiscoveryBucket } from './bucket-types.js';
+import { rebuildUserBucket } from './rebuild-user-bucket.js';
+import { readUserBucketRow, type UserBucketRow } from './user-bucket-store.js';
 
 export type { DiscoveryListName, StoredDiscoveryBucket } from './bucket-types.js';
 
-const LIST_COLUMNS = {
-  ANYTIME: discoveryBuckets.anytimeIds,
-  TODAY: discoveryBuckets.todayIds,
-  NEXT_7_DAYS: discoveryBuckets.next7Ids,
-} as const;
+/** What a read knows about the request (contracts 2.2). `allowBuild: false` skips the inline builds (the refresh mutation, when it answers). */
+export type OwnBucketContext = {
+  now: Date;
+  timezone: string;
+  location: { latitude: number; longitude: number } | null;
+  allowBuild: boolean;
+};
 
-async function queryOwnBucket(userId: string, list: DiscoveryListName): Promise<StoredDiscoveryBucket | null> {
-  // One SELECT of the one list column and `generated_at` (never the other two lists).
-  const [row] = await db
-    .select({ ids: LIST_COLUMNS[list], generatedAt: discoveryBuckets.generatedAt })
-    .from(discoveryBuckets)
-    .where(eq(discoveryBuckets.userId, userId))
+const LIST_KEY = { ANYTIME: 'anytime', TODAY: 'today', NEXT_7_DAYS: 'next7' } as const;
+
+/**
+ * AD-66 rule 1: is the stored row stale? First with no "new event" input; only when everything else says fresh, one more statement for the
+ * newest active event created after `generated_at` (`events.created_at` has no index and this story adds none: measured in AC 13).
+ */
+export async function isRowStale(row: UserBucketRow, ctx: Pick<OwnBucketContext, 'now' | 'timezone'>): Promise<boolean> {
+  const base = { row: row.meta, now: ctx.now, timeZone: ctx.timezone, inputsChangedAt: row.inputsChangedAt };
+  if (isStale({ ...base, latestActiveEventCreatedAt: null })) return true;
+  const [newest] = await db
+    .select({ createdAt: events.createdAt })
+    .from(events)
+    .where(and(gt(events.createdAt, new Date(row.meta.generatedAt)), buildActiveEventCondition(ctx.now.toISOString(), events)))
+    .orderBy(desc(events.createdAt))
     .limit(1);
-  return row ? { ids: row.ids, generatedAt: row.generatedAt, source: 'OWN' } : null;
+  return isStale({ ...base, latestActiveEventCreatedAt: newest ? newest.createdAt.toISOString() : null });
+}
+
+async function queryOwnBucket(userId: string, list: DiscoveryListName, ctx: OwnBucketContext): Promise<StoredDiscoveryBucket | null> {
+  const row = await readUserBucketRow(userId, list);
+
+  // Step 1 (AD-66 rule 2): no row. An inline build when allowed; a refused, revoked or failed build serves `DATE` (`null`).
+  if (!row) {
+    if (!ctx.allowBuild) return null;
+    const built = await rebuildUserBucket({ userId, now: ctx.now, timezone: ctx.timezone, location: ctx.location, builtBy: 'INLINE' });
+    return built.status === 'BUILT'
+      ? { ids: built.lists[LIST_KEY[list]], generatedAt: built.generatedAt, source: 'OWN', stale: false }
+      : null;
+  }
+
+  // Step 2 is Story 15.12's `mergeOwnWithAnonymous` (contracts 2.2): a result there ends the read.
+
+  // Step 3: a day change builds Today and Next 7 days before they are shown (FR151); `ANYTIME` only turns stale (`isStale` below).
+  const dayChanged = row.meta.forDay !== resolveTodayISO(ctx.now, ctx.timezone);
+  if (dayChanged && list !== 'ANYTIME' && ctx.allowBuild) {
+    const built = await rebuildUserBucket({ userId, now: ctx.now, timezone: ctx.timezone, location: ctx.location, builtBy: 'INLINE', dayChanged: true });
+    if (built.status === 'BUILT') return { ids: built.lists[LIST_KEY[list]], generatedAt: built.generatedAt, source: 'OWN', stale: false };
+    // Any other outcome serves the old row, stale because the day differs.
+  }
+
+  // Step 4: serve the row; a stale row is not rebuilt by the read (the client asks for it).
+  return { ids: row.ids, generatedAt: new Date(row.meta.generatedAt), source: 'OWN', stale: await isRowStale(row, ctx) };
 }
 
 let ownBucketQuery = queryOwnBucket;
@@ -29,9 +70,9 @@ export function setOwnBucketQueryForTest(fn: typeof queryOwnBucket | null): void
 }
 
 /**
- * The signed-in user's stored list: the user's `discovery_buckets` row, the ids of `list`, or `null` when there is no row (Story 15.5 builds it).
- * Read-only: it never creates a row.
+ * The signed-in user's stored list (Stories 15.4 and 15.5): the user's `discovery_buckets` row, built inline when there is none (or after a
+ * day change for `TODAY` and `NEXT_7_DAYS`), with `stale` from `isStale`. `null` means "no bucket": the pipeline serves the date order.
  */
-export function readOwnBucket(userId: string, list: DiscoveryListName): Promise<StoredDiscoveryBucket | null> {
-  return ownBucketQuery(userId, list);
+export function readOwnBucket(userId: string, list: DiscoveryListName, context: OwnBucketContext): Promise<StoredDiscoveryBucket | null> {
+  return ownBucketQuery(userId, list, context);
 }

@@ -1508,3 +1508,9 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
   summary: The profile user menu does not follow the WAI-ARIA menu button pattern required for a hand-rolled menu (no focus on the first item, no arrow, Home or End keys).
   evidence: `packages/ui/src/core/app-shell/UserMenu.tsx` only handles Escape, outside click and Tab at the ends; `frontend-ui.md` Accessibility rule 4. Now reaches signed-out visitors too.
+
+## Deferred from: Story 15.5 (2026-12-25)
+
+- Three chain-walk statements now exist for "event id to merge winner": `read-view-history.ts` (Story 15.3), `winnersOfIdsSql` in `read-pipeline.ts` (Story 15.4) and `resolveWinners` in `build-user-bucket.ts` (this story). One shared helper is a refactor of three files owned by three stories; left for a cleanup story. The duplicated `UUID_PATTERN` is the same kind of cleanup.
+- Loader items from the entry of Story 15.5 above stay open (row cap, venue de-duplication, month rows, tie-break, default-order pick written twice). Measured on a local database with a 3,000-event catalogue (2026-12-25): candidates of the three lists 104 ms, whole build 194 ms, read p95 33 ms, so no stop was needed; a production catalogue is larger and the owner's production figures decide.
+- `events.created_at` has no index: the staleness check "an active event was created after `generated_at`" scans for it on every fresh read of a signed-in first call (one statement, only when every other reason says fresh). Measured inside the read figures above; revisit with the production figures.

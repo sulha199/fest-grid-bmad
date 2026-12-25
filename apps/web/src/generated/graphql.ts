@@ -345,6 +345,16 @@ export enum DiscoveryList {
   Today = 'TODAY'
 }
 
+export type DiscoveryRefresh = {
+  __typename?: 'DiscoveryRefresh';
+  bucket: DiscoveryInfo;
+};
+
+
+export type DiscoveryRefreshBucketArgs = {
+  list: DiscoveryList;
+};
+
 export enum DiscoverySource {
   Anonymous = 'ANONYMOUS',
   Date = 'DATE',
@@ -994,6 +1004,7 @@ export type Mutation = {
   markSubscriptionViewed: Subscription;
   previewPostReextraction: StartPostReextractionPreviewResult;
   recordEventView: Scalars['Boolean']['output'];
+  refreshDiscoveryBucket: DiscoveryRefresh;
   registerEmbedDomain: EmbedDomain;
   registerFcmToken: Scalars['Boolean']['output'];
   removeSubscription: Subscription;
@@ -1170,6 +1181,13 @@ export type MutationPreviewPostReextractionArgs = {
 export type MutationRecordEventViewArgs = {
   eventId: Scalars['ID']['input'];
   level: Scalars['Int']['input'];
+};
+
+
+export type MutationRefreshDiscoveryBucketArgs = {
+  latitude?: InputMaybe<Scalars['Float']['input']>;
+  longitude?: InputMaybe<Scalars['Float']['input']>;
+  timezone?: InputMaybe<Scalars['String']['input']>;
 };
 
 

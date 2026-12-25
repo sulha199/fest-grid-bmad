@@ -1,6 +1,7 @@
 /* eslint-disable */
 import { GraphQLResolveInfo, GraphQLScalarType, GraphQLScalarTypeConfig } from 'graphql';
 import { SocialMediaAccountProfileParent, SubscriptionParent, EventParent, EventLinkDescriptorParent, RegistrationOptionDescriptorParent, ReportParent, UserSettingsParent, WidgetParent, PublicWidgetParent, AIEventFilterParent, AccountVoteParent, EmbedDomainParent, RankedAccountVoteParent, CoordinatesParent, ScheduleParent, UnprocessedScraperPayloadParent, PayloadContextParent } from '../lib/graphql-mappers.js';
+import { DiscoveryRefreshHandle } from '../lib/discovery/refresh-discovery-bucket.js';
 import { GraphQLContext } from '../lib/auth/context.js';
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
@@ -320,6 +321,16 @@ export type DiscoveryList =
   | 'ANYTIME'
   | 'NEXT_7_DAYS'
   | 'TODAY';
+
+export type DiscoveryRefresh = {
+  __typename?: 'DiscoveryRefresh';
+  bucket: DiscoveryInfo;
+};
+
+
+export type DiscoveryRefreshBucketArgs = {
+  list: DiscoveryList;
+};
 
 export type DiscoverySource =
   | 'ANONYMOUS'
@@ -956,6 +967,7 @@ export type Mutation = {
   markSubscriptionViewed: Subscription;
   previewPostReextraction: StartPostReextractionPreviewResult;
   recordEventView: Scalars['Boolean']['output'];
+  refreshDiscoveryBucket: DiscoveryRefresh;
   registerEmbedDomain: EmbedDomain;
   registerFcmToken: Scalars['Boolean']['output'];
   removeSubscription: Subscription;
@@ -1132,6 +1144,13 @@ export type MutationPreviewPostReextractionArgs = {
 export type MutationRecordEventViewArgs = {
   eventId: Scalars['ID']['input'];
   level: Scalars['Int']['input'];
+};
+
+
+export type MutationRefreshDiscoveryBucketArgs = {
+  latitude?: InputMaybe<Scalars['Float']['input']>;
+  longitude?: InputMaybe<Scalars['Float']['input']>;
+  timezone?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -2436,6 +2455,7 @@ export type ResolversTypes = ResolversObject<{
   DiscoveryInfo: ResolverTypeWrapper<DiscoveryInfo>;
   DiscoveryInput: DiscoveryInput;
   DiscoveryList: DiscoveryList;
+  DiscoveryRefresh: ResolverTypeWrapper<DiscoveryRefreshHandle>;
   DiscoverySource: DiscoverySource;
   EmbedDomain: ResolverTypeWrapper<EmbedDomainParent>;
   Event: ResolverTypeWrapper<EventParent>;
@@ -2625,6 +2645,7 @@ export type ResolversParentTypes = ResolversObject<{
   DefaultLocationChangeRequest: Omit<DefaultLocationChangeRequest, 'account' | 'newLocation' | 'previousLocation'> & { account: ResolversParentTypes['SocialMediaAccountProfile'], newLocation: ResolversParentTypes['LocationDetails'], previousLocation?: Maybe<ResolversParentTypes['LocationDetails']> };
   DiscoveryInfo: DiscoveryInfo;
   DiscoveryInput: DiscoveryInput;
+  DiscoveryRefresh: DiscoveryRefreshHandle;
   EmbedDomain: EmbedDomainParent;
   Event: EventParent;
   EventConnection: Omit<EventConnection, 'items'> & { items: Array<ResolversParentTypes['Event']> };
@@ -2882,6 +2903,11 @@ export type DiscoveryInfoResolvers<ContextType = GraphQLContext, ParentType exte
   ids?: Resolver<Array<ResolversTypes['ID']>, ParentType, ContextType>;
   source?: Resolver<ResolversTypes['DiscoverySource'], ParentType, ContextType>;
   stale?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type DiscoveryRefreshResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['DiscoveryRefresh'] = ResolversParentTypes['DiscoveryRefresh']> = ResolversObject<{
+  bucket?: Resolver<ResolversTypes['DiscoveryInfo'], ParentType, ContextType, RequireFields<DiscoveryRefreshBucketArgs, 'list'>>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -3242,6 +3268,7 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   markSubscriptionViewed?: Resolver<ResolversTypes['Subscription'], ParentType, ContextType, RequireFields<MutationMarkSubscriptionViewedArgs, 'subscriptionId'>>;
   previewPostReextraction?: Resolver<ResolversTypes['StartPostReextractionPreviewResult'], ParentType, ContextType, Partial<MutationPreviewPostReextractionArgs>>;
   recordEventView?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationRecordEventViewArgs, 'eventId' | 'level'>>;
+  refreshDiscoveryBucket?: Resolver<ResolversTypes['DiscoveryRefresh'], ParentType, ContextType, Partial<MutationRefreshDiscoveryBucketArgs>>;
   registerEmbedDomain?: Resolver<ResolversTypes['EmbedDomain'], ParentType, ContextType, RequireFields<MutationRegisterEmbedDomainArgs, 'pattern' | 'widgetId'>>;
   registerFcmToken?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationRegisterFcmTokenArgs, 'token'>>;
   removeSubscription?: Resolver<ResolversTypes['Subscription'], ParentType, ContextType, RequireFields<MutationRemoveSubscriptionArgs, 'action' | 'id'>>;
@@ -3839,6 +3866,7 @@ export type Resolvers<ContextType = GraphQLContext> = ResolversObject<{
   DateTime?: GraphQLScalarType;
   DefaultLocationChangeRequest?: DefaultLocationChangeRequestResolvers<ContextType>;
   DiscoveryInfo?: DiscoveryInfoResolvers<ContextType>;
+  DiscoveryRefresh?: DiscoveryRefreshResolvers<ContextType>;
   EmbedDomain?: EmbedDomainResolvers<ContextType>;
   Event?: EventResolvers<ContextType>;
   EventConnection?: EventConnectionResolvers<ContextType>;

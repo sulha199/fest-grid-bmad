@@ -58,6 +58,18 @@ The backend is built entirely with TypeScript on a serverless architecture using
 *   **Candidate loader:** `load-candidates.ts` returns the events open in the next 60 days with the fields of `DiscoveryCandidate`; no request calls it yet (Story 15.5).
 *   **`UserSettings.personalizationAvailable`** is a read-only field resolver on the server switch (`isDiscoveryPersonalizationOn()`), with no database access.
 
+## Personal bucket build and refresh (Story 15.5)
+
+The signed-in Discovery order is built and kept current inside the API Lambda. No queue, Lambda, schedule, table or library is added (the daily run is Story 15.11 and 15.12), so `architecture-diagram.md` and `high-level-overview.md` do not change.
+
+- **Inline build.** A first `Query.discovery` call with the server switch on, personalization on and no `discovery_buckets` row builds all three lists before it answers (`built_by` `INLINE`), serves the list asked for from the build in memory (`source: OWN`) and writes the row. A day change does the same for `TODAY` and `NEXT_7_DAYS` only. A stale row is served with `stale: true` and is not rebuilt by the read.
+- **Refresh.** `Mutation.refreshDiscoveryBucket(timezone, latitude, longitude)` (signed in) rechecks the stored row and builds once only when it is stale or missing (`ON_DEMAND`). `DiscoveryRefresh.bucket(list)` answers like a first read with no build; three aliased selections run one after another on the one connection.
+- **Budget.** One atomic statement on `user_discovery_state` (`claimOnDemandBuild`): at most 6 builds per Asia/Jakarta day and one per 30 minutes; a day change or a saved-location change skips the 30 minutes, never the cap. A failed build spends its slot. `ON_DEMAND_MIN_INTERVAL_MINUTES` and `ON_DEMAND_DAILY_CAP` are untested start values from the PRD.
+- **Writer.** `writeUserBucket` runs in one transaction that locks the user's state row and rechecks personalization (switch and setting, read on the same transaction), `reset_at` and `generated_at` (`REVOKED` / `SUPERSEDED`). Every statement in it uses the transaction: the API's `db` is one connection.
+- **Open days.** `recordDiscoveryRead` upserts `open_days` and `last_opened_at` once per viewer day on first calls, awaited; a failure is logged by error name and never fails the list.
+- **Logs.** `discovery_user_build` (builtBy, outcome, candidate counts, list sizes, `durationMs` and the four parts) and `discovery_user_build_refused` (builtBy only). No id, coordinate or category is logged.
+- **Measured locally** (`apps/backend/scripts/measure-discovery-build.ts`, local database only, 3,000 fictional events and a user with signals, 2026-12-25): candidates of the three lists about 104 ms, inputs 16 ms, ranking 65 ms, write 10 ms, build about 194 ms in all (budget 2 s); the read of the first page p50 27 ms, p95 33 ms (budget 500 ms). Production figures are an owner step after release.
+
 ## View history (Story 15.3)
 
 The viewed-events history of a signed-in user (AD-68). Tables `event_views` and `user_discovery_state` exist since Story 15.2; this story adds no table, queue, Lambda, schedule or library. All code is in `apps/backend/src/lib/discovery/`.

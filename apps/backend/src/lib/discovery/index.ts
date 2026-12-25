@@ -11,3 +11,13 @@ export { readViewHistoryPage, parseViewHistoryCursor } from './read-view-history
 export type { ViewHistoryCursor, ViewHistoryPage } from './read-view-history.js';
 export { deleteExpiredEventViews } from './delete-expired-event-views.js';
 export { EVENT_VIEW_RETENTION_DAYS } from './event-view-retention.js';
+export { claimOnDemandBuild, lockUserDiscoveryState, ON_DEMAND_DAILY_CAP, ON_DEMAND_MIN_INTERVAL_MINUTES } from './user-discovery-state.js';
+export { readUserBucketRow, readUserBucketLists, writeUserBucket } from './user-bucket-store.js';
+export { loadUserBuildInputs, buildUserLists } from './build-user-bucket.js';
+export type { UserBuildInputs } from './build-user-bucket.js';
+export { rebuildUserBucket, setUserCandidatesLoaderForTest } from './rebuild-user-bucket.js';
+export { recordDiscoveryRead } from './record-discovery-read.js';
+export { isPersonalizationOnFor } from './personalization-access.js';
+export { assertViewerInputs, viewerLocation, lookupViewerTimezone } from './discovery-request.js';
+export { refreshDiscoveryBucket, readDiscoveryInfo } from './refresh-discovery-bucket.js';
+export type { DiscoveryRefreshHandle, DiscoveryInfoResult } from './refresh-discovery-bucket.js';
