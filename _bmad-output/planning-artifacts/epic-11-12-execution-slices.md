@@ -80,8 +80,9 @@ Added 2026-12-24. Three waves of two slices; the two slices of a wave have no `n
 Notes for Epic 15:
 - **Before wave 1:** run `bmad-epic-readiness-check` for Epic 15 once, in one session, and merge its report. Both lanes read it.
 - **Shared code:** C14 (Story 15.4) creates `apps/backend/src/lib/discovery` with the candidate loader, the bucket writer and the read pipeline, so that wave 2 adds to it and does not create it twice. The two wave 1 slices share one contract by text only: the candidate fields in Stories 15.1 and 15.4.
-- **Wave 2 overlaps:** both slices edit `resolvers.ts`, that folder and the Notifier Lambda. Merge C15 first; C16 then merges `origin/master`. In C16 the Story 15.11 job stays in its own branch of the Notifier and does not touch the daily sweep that Story 15.3 edits.
+- **Wave 2 overlaps:** both slices edit `resolvers.ts`, that folder and the Notifier Lambda. Merge whichever is ready first (C16 may go before C15, owner 2026-12-25); the other then merges `origin/master`. Conflicts listed in table 6.3 of `discovery-shared-contracts.md` are resolved without asking. In C16 the Story 15.11 job stays in its own branch of the Notifier and does not touch the daily sweep that Story 15.3 edits.
 - **Wave 3 overlaps:** both slices edit `resolvers.ts` and `apps/backend/src/lib/discovery`. C18 is small: merge it before the API pull request of C17 when it is ready first; the later one merges `origin/master`.
+- **Shared contracts (waves 2 and 3, 2026-12-25):** `discovery-shared-contracts.md` holds the shared types, signatures, names, the owner of each shared file and the merge notes (section 6). Both sessions of a wave read it before they create a story.
 - **Merge one at a time:** every merge to `master` deploys. The API is deployed before the web that uses it (AD-69 rule 5).
 - **UI stories** (15.3, 15.7 to 15.10) use a `-preview` working branch (`CLAUDE.md` section 7).
 - **Owner steps outside the slices:** create the PostHog flag (15.7); after release, record the build time and the Lambda GB-seconds from production (15.5, 15.11, 15.12); turn the server switch on only after the legal review.
