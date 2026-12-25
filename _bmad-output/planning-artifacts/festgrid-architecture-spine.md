@@ -3162,6 +3162,14 @@ This document defines the core architectural invariants for the FestDaily applic
         change and passes the AD-61 gate with a new main fingerprint; the web offers a new value as an
         input only after the API deploy (Story 11.28).
         **Amended 2026-12-23 (owner):** the main extraction prompt and schema do not offer `ACTIVITY` (`CODE_DERIVED_EVENT_TYPES`). Code sets it from the post-extraction call's `participationMode` (`applyParticipationModeToTypes`, `packages/domain`): `move` makes the event `ACTIVITY` and removes `COMPETITION`; `compete` makes it `COMPETITION` and never `ACTIVITY`; another mode, or a failed call, leaves the types. Reason: with the type in the main prompt a post of several competitions came back as one event. The `EVENT_TYPE_BOUNDARIES` sentence stays for the AI-filter prompt only.
+        **Added 2026-12-25 `[PLANNED: Story 11.39, owner-directed; CC-261225-sda]`:** `PUBLIC_SERVICE` (EN "Public Service", ID "Layanan Publik"), a notice of a public service
+        (a SIM service, a road closure, a vehicle-tax discount, a toll opening), is code-derived like `ACTIVITY`: it is listed in `CODE_DERIVED_EVENT_TYPES`, so
+        the main prompt, schema and fingerprint do not change; the post-extraction call returns a required boolean `publicService` (arms S and X; the
+        wording follows the Story 11.38 POC), and code adds the type when it is true and removes none (a tax discount may be `PROMOTION` and
+        `PUBLIC_SERVICE`). The field is a matching input and is never exposed (AD-60). Because the second call's fingerprints (`secondS`, `secondX`)
+        move, the change passes the AD-61 gate on the second call; the main and tier fingerprints must not move. It is shown mixed with events (no list
+        or ranking change). `CIVIC` (an event people attend) is unchanged and may coexist with it; the name `ANNOUNCEMENT` is not used because it is a
+        stage. The web and the AI-filter prompt hold the value until Story 11.40 and `IDEA-261224-oac`.
 *   **Alternatives considered:** a `GADGET_AND_LIFESTYLE` category (unbounded name; overlaps
     `TECHNOLOGY`); a bare `TOOL` or `TOOLS_AND_HARDWARE` now (ambiguous, no demand evidence in the
     seed data); `SHOPPING_AND_RETAIL` (form, not subject); a separate `PROPERTY` category (property is an

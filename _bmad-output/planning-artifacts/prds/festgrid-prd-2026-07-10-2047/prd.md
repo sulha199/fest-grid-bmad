@@ -521,6 +521,7 @@ enum EventType {
   FUNDRAISER,         // Charity events, galas, auctions (New)
   CIVIC,              // Town halls, public forums (New)
   ACTIVITY,           // Participants take part, no ranking of winners: fun runs, fun bikes, mass workouts, hiking, camping, clean-ups
+  PUBLIC_SERVICE,     // [PLANNED: Story 11.39, 2026-12-25] A notice of a public service: SIM service, road closure, vehicle-tax discount, toll opening; code-derived, set from the post-extraction call, may coexist with PROMOTION
   OTHER
 }
 
