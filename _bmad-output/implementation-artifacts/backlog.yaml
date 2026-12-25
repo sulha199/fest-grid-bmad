@@ -4463,3 +4463,10 @@ items:
      ref: [planning-artifacts/sprint-change-proposal-2026-12-25-public-service-event-type.md],
      touches: [pkg:shared-types],
      note: "value: the owner dropped it on 2026-12-25 (\"public service saja\"). It would be an audience category (AD-44 keeps categories audience-neutral), overlaps EDUCATION and CAREER, needs the main prompt and the replay gate, and a 26th category worsens IDEA-261221-sqm."}
+
+  FIND-261225-q7v:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Scout filter pointing at a soft-deleted saved location",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-16-1 (2026-12-25). 1 finding."}

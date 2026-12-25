@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.1
 - Story key: `16-1-fix-the-scout-data-structure-tables-and-shared-types`
-- Status: review
+- Status: in-progress
 - Process tier: Full (migration)
 - Slice: C19 (wave 1, first of two: 16.1, then 16.2); migration A of the epic (migration B is Story 16.3's)
 - Depends on: none. Every later Epic 16 story that reads or writes `scout_filters`, `feature_interests` or the two shared type files waits for this one (wave 2 and later).
@@ -329,3 +329,11 @@ Followed the story's task order. Shared types copied from contracts 4.1 and 4.2;
 
 - 2026-12-25: Story created (`bmad-create-story`, slice C19). Status `ready-for-dev`.
 - 2026-12-25: Implemented (`bmad-dev-story`): migration 0115, `scoutFilters` and `featureInterests`, `scout.ts` and `coming-soon.ts`, the schema test, the row level security test additions and `3-database.md`. Merged `origin/master` first. Status `review`.
+
+### Review Findings
+
+Code review 2026-12-25 (`bmad-code-review`, commit `a4c39649`; Blind Hunter, Edge Case Hunter, Acceptance Auditor all returned). No decision-needed finding. The auditor found no deviation from AC 1 to 7 or from contracts 3.1, 3.2, 4.1, 4.2.
+
+- [ ] [Review][Patch] The live-database comparison of `SCOUT_LOCATION_KINDS` is one-sided: only `toContain` per code word, so a kind added to `scout_filters_location_check` and missing from the code list passes (AC 4 asks for both directions, as `SCOUT_TIME_WINDOWS` already has) [packages/database/scout-tables.schema.test.ts:327]
+- [ ] [Review][Patch] The test finds the migration by searching every `.sql` file for the CREATE TABLE text; a later migration that also contains it would make the text assertions read the wrong file. Read `0115_good_masked_marvel.sql` by name [packages/database/scout-tables.schema.test.ts:64]
+- [x] [Review][Defer] A soft delete of a saved location (`user_locations.deleted_at`) never fires `ON DELETE SET NULL`, so a `SAVED_LOCATION` filter keeps pointing at a hidden row; only the hard delete is tested. The reader and the writer of Story 16.3 and later must treat a soft-deleted `user_locations` row as gone. [packages/database/schema.ts] — deferred, belongs to the stories that read the filters
