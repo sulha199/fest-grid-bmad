@@ -4,11 +4,11 @@ import { createSchema, createYoga } from 'graphql-yoga';
 import * as fs from 'fs';
 import * as path from 'path';
 import { eq, inArray, like, sql } from 'drizzle-orm';
-import { users, events, schedules, discoveryBuckets, eventNotInterested, userSettings, userDiscoveryState, eventViews } from '@festgrid/database';
+import { users, events, schedules, discoveryBuckets, eventNotInterested, userSettings, userDiscoveryState, eventViews, favorites, reports } from '@festgrid/database';
 import { resolvers, setEventsAuthProbe, eventsAuthProbe } from './resolvers.js';
 import { db, enableQueryDebug, resetExecutedQueryCount, getExecutedQueryCount } from '../db/client.js';
 import { snapshotUserSettingsUserIds, deleteUserSettingsCreatedSince } from '../lib/test-support/user-settings-cleanup.js';
-import { setOwnBucketQueryForTest } from '../lib/discovery/index.js';
+import { setOwnBucketQueryForTest, setAnonymousBucketQueryForTest } from '../lib/discovery/index.js';
 import { requireAuth } from '../lib/auth/context.js';
 
 // Story 15.4: `Query.discovery` and `UserSettings.personalizationAvailable` on the real test database, through the real Yoga harness. Every
@@ -64,6 +64,26 @@ async function ok(input: Record<string, unknown>, extra: Record<string, unknown>
   return result.data!.discovery;
 }
 
+// The selection of the event card of the list (`getEvents` of the web, plus the price fields the card reads): schedules, the virtual fields
+// built from `conditions.fieldMap`, and the two fields with `EVENT_FIELD_DEPENDENCIES`.
+const CARD_SELECTION = `
+  id eventName slug isFavorited favoriteCount isAddedToCalendar imageUrl location types categories highlight
+  fromPrice
+  eventTiers { label kind audience price lowConfidence }
+  schedules { id isMainSchedule eventStartDate eventEndDate datePrecision timezone isAddedToCalendar }`;
+const CARD_DISCOVERY_QUERY = `
+  query D($input: DiscoveryInput!, $limit: Int, $timezone: String) {
+    discovery(input: $input, limit: $limit, timezone: $timezone) {
+      items { ${CARD_SELECTION} }
+      hasMore
+      discovery { ids source }
+    }
+  }`;
+const CARD_EVENTS_QUERY = `
+  query E($f: EventFilterInput, $timezone: String) {
+    events(filter: $f, limit: 1000, timezone: $timezone) { items { ${CARD_SELECTION} } }
+  }`;
+
 const PREFIX = 'discovery-15-4 ';
 // now = 2036-03-10 05:00Z = 12:00 in Jakarta, so the viewer's day is 2036-03-10.
 const NOW = new Date('2036-03-10T05:00:00Z');
@@ -97,6 +117,7 @@ test('Query.discovery (Story 15.4)', async (t) => {
   const e9 = await seed('e9 winner of e10', '2036-03-14');
   const e10 = await seed('e10 loser of e9', '2036-03-14');
   const e11 = await seed('e11 month only', '2036-03-01', { end: '2036-03-31', precision: 'month' });
+  await db.update(events).set({ eventTiers: [{ label: 'Early', kind: 'TIME_WINDOW', audience: 'PUBLIC', price: 100000, lowConfidence: false }] }).where(eq(events.id, e3));
   const mine = [e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11];
   await db.update(events).set({ deletedAt: new Date() }).where(eq(events.id, e5));
   await db.update(events).set({ deletedAt: new Date(), mergedIntoEventId: e7 }).where(eq(events.id, e6));
@@ -125,6 +146,7 @@ test('Query.discovery (Story 15.4)', async (t) => {
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = envBefore;
     if (envBefore === undefined) delete process.env.DISCOVERY_PERSONALIZATION_ENABLED;
     setOwnBucketQueryForTest(null);
+    setAnonymousBucketQueryForTest(null);
     setEventsAuthProbe(requireAuth);
     enableQueryDebug(false);
     await db.delete(events).where(inArray(events.id, mine));
@@ -191,6 +213,95 @@ test('Query.discovery (Story 15.4)', async (t) => {
     }
   });
 
+  await t.test('the event-card selection runs through the pipeline: schedules, virtual fields and price dependencies, stored and date source (signed in)', async () => {
+    process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
+    mockUser = { userId: me.id, role: 'user' };
+    await db.insert(favorites).values({ userId: me.id, eventId: e3 });
+    try {
+      const stored = await gql(CARD_DISCOVERY_QUERY, { input: { list: 'ANYTIME' } });
+      assert.ok(!stored.errors, JSON.stringify(stored.errors));
+      assert.strictEqual(stored.data.discovery.discovery.source, 'OWN');
+      assert.deepStrictEqual(stored.data.discovery.items.map((i: { id: string }) => i.id), [e3, e7, e1]);
+      const [first] = stored.data.discovery.items;
+      assert.strictEqual(first.isFavorited, true);
+      assert.strictEqual(first.favoriteCount, 1);
+      assert.strictEqual(first.isAddedToCalendar, false);
+      assert.strictEqual(first.fromPrice, 100000, 'fromPrice is derived from the tiers the select carried');
+      assert.deepStrictEqual(first.eventTiers.map((tier: { label: string }) => tier.label), ['Early']);
+      for (const item of stored.data.discovery.items) {
+        assert.strictEqual(item.schedules.length, 1, 'the schedules batch is attached to every item');
+        assert.strictEqual(item.schedules[0].isAddedToCalendar, false);
+      }
+      assert.strictEqual(stored.data.discovery.items[1].isFavorited, false);
+      // The date source runs the same selection, and each item equals the one `Query.events` returns for it.
+      const date = await gql(CARD_DISCOVERY_QUERY, { input: { list: 'ANYTIME', personalized: false }, limit: 50 });
+      assert.ok(!date.errors, JSON.stringify(date.errors));
+      assert.strictEqual(date.data.discovery.discovery.source, 'DATE');
+      const listed = await gql(CARD_EVENTS_QUERY, {});
+      assert.ok(!listed.errors, JSON.stringify(listed.errors));
+      const byId = new Map<string, unknown>(listed.data.events.items.map((i: { id: string }) => [i.id, i]));
+      for (const item of date.data.discovery.items.filter((i: { id: string }) => mine.includes(i.id))) {
+        assert.deepStrictEqual(item, byId.get(item.id), 'same card as Query.events');
+      }
+    } finally {
+      await db.delete(favorites).where(eq(favorites.userId, me.id));
+    }
+  });
+
+  await t.test('signed in: the windows match Query.events (stored viewer zone, reported events out) and a reported event is in no Discovery source (AC 6, AC 7, FR148)', async () => {
+    process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
+    // No Not interested marks, so the one difference the list and Discovery may show is the pipeline's own.
+    const [viewer] = await db.insert(users).values({ email: `discovery-154-d-${Math.random()}@example.com`, name: 'Reporter', role: 'user', timezone: 'Asia/Jakarta' }).returning();
+    createdUserIds.push(viewer.id);
+    await db.insert(reports).values({ eventId: e2, reporterUserId: viewer.id, reason: 'cancelled' });
+    await db.insert(discoveryBuckets).values({
+      userId: viewer.id, anytimeIds: [e2, e1, e3], todayIds: [e2, e1], next7Ids: [e2, e1, e3], forDay: '2036-03-10', generatedAt, builtBy: 'ON_DEMAND', algoVersion: 1,
+    });
+    try {
+      mockUser = { userId: viewer.id, role: 'user' };
+      // The stored zone decides the day with no `timezone` argument: Jakarta, where it is the 10th at 05:00Z.
+      for (const list of ['TODAY', 'NEXT_7_DAYS'] as const) {
+        const discovered = ours((await ok({ list, personalized: false }, { limit: 50 })).items);
+        const listed = await gql(`query($f: EventFilterInput) { events(filter: $f, limit: 1000) { items { id } } }`, { f: { temporalFilter: list } });
+        assert.ok(!listed.errors, JSON.stringify(listed.errors));
+        assert.deepStrictEqual(discovered, ours(listed.data.events.items), `${list}: same events, same order as the list for a signed-in caller`);
+        assert.ok(!discovered.includes(e2), `${list}: the reported event is out`);
+      }
+      const stored = await ok({ list: 'ANYTIME' });
+      assert.strictEqual(stored.discovery.source, 'OWN');
+      assert.deepStrictEqual(stored.items.map((i) => i.id), [e1, e3], 'stored source: the reported event is dropped');
+      assert.deepStrictEqual(stored.discovery.ids, [e1, e3]);
+      assert.ok(!ours((await ok({ list: 'ANYTIME', personalized: false }, { limit: 50 })).items).includes(e2), 'date source');
+      assert.ok(!ours((await ok({ list: 'ANYTIME', excludeIds: [] }, { limit: 50 })).items).includes(e2), 'date continuation');
+      assert.deepStrictEqual((await ok({ list: 'ANYTIME', ids: [e2, e1] })).items.map((i) => i.id), [e1], 'ids call');
+      // Counted: a reported event is not part of the window.
+      assert.ok(!stored.items.some((i) => i.id === e2));
+      const total = await ok({ list: 'ANYTIME', personalized: false });
+      assert.strictEqual(total.totalCount, DATE_ORDER_ALL.length - 1, 'totalCount leaves the reported event out');
+    } finally {
+      await db.delete(reports).where(eq(reports.reporterUserId, viewer.id));
+      await db.delete(discoveryBuckets).where(eq(discoveryBuckets.userId, viewer.id));
+    }
+  });
+
+  await t.test('a signed-out caller is decided before the server switch: the anonymous bucket is read with the switch off (AD-69 rule 1, FR154)', async () => {
+    mockUser = null;
+    process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'false';
+    setAnonymousBucketQueryForTest(async () => ({ ids: [e3, e2], generatedAt, source: 'ANONYMOUS' }));
+    try {
+      const page = await ok({ list: 'ANYTIME' });
+      assert.strictEqual(page.discovery.source, 'ANONYMOUS');
+      assert.deepStrictEqual(page.discovery.ids, [e3, e2]);
+      assert.deepStrictEqual(page.items.map((i) => i.id), [e3, e2]);
+      // `personalized: false` still wins, and a signed-in caller stays under the switch.
+      assert.strictEqual((await ok({ list: 'ANYTIME', personalized: false })).discovery.source, 'DATE');
+      mockUser = { userId: me.id, role: 'user' };
+      assert.strictEqual((await ok({ list: 'ANYTIME' })).discovery.source, 'DATE');
+    } finally {
+      setAnonymousBucketQueryForTest(null);
+    }
+  });
+
   await t.test('DATE for: switch off, personalization off, personalized false, a user with no row', async () => {
     mockUser = { userId: me.id, role: 'user' };
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'false';
@@ -199,7 +310,8 @@ test('Query.discovery (Story 15.4)', async (t) => {
     assert.ok(!ours((await ok({ list: 'ANYTIME' })).items).includes(e8));
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
     assert.strictEqual((await ok({ list: 'ANYTIME', personalized: false })).discovery.source, 'DATE');
-    await db.insert(userSettings).values({ userId: me.id, personalizationEnabled: false });
+    // An earlier test of this file may have created the row (a signed-in `Query.events` seeds it): set it either way.
+    await db.insert(userSettings).values({ userId: me.id, personalizationEnabled: false }).onConflictDoUpdate({ target: userSettings.userId, set: { personalizationEnabled: false } });
     try {
       assert.strictEqual((await ok({ list: 'ANYTIME' })).discovery.source, 'DATE');
     } finally {
@@ -349,8 +461,16 @@ test('Query.discovery (Story 15.4)', async (t) => {
       enableQueryDebug(false);
       return n;
     }
-    // settings, bucket, id filter, items, totalCount, stored timezone: at most 6.
+    // settings, bucket, id filter, items, totalCount, stored timezone: at most 6 (the id-only selection of these tests has no schedules to batch).
     assert.ok((await count({ list: 'ANYTIME' })) <= 6);
+    // The event-card selection adds the schedules batch and the highlight attach: at most 9 for a first OWN call (measured).
+    enableQueryDebug(true);
+    resetExecutedQueryCount();
+    const card = await gql(CARD_DISCOVERY_QUERY, { input: { list: 'ANYTIME' } });
+    const cardCount = getExecutedQueryCount();
+    enableQueryDebug(false);
+    assert.ok(!card.errors, JSON.stringify(card.errors));
+    assert.ok(cardCount <= 9, `card selection ran ${cardCount} statements`);
     // DATE first call: settings, page, count, timezone: at most 5.
     assert.ok((await count({ list: 'ANYTIME', personalized: false })) <= 5);
     // ids: filter, items, timezone: at most 4.

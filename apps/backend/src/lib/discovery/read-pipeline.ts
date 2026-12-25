@@ -164,10 +164,12 @@ function itemsBaseQuery(select: Record<string, PgColumn | SQL>) {
     .$dynamic();
 }
 
-/** Which stored order serves this call (AD-64 rule 1 sources); `null` means the date order. Switch, flag and settings are read in this order. */
+/** Which stored order serves this call (AD-64 rule 1 sources); `null` means the date order. `personalized: false` first, then the signed-out branch (not under the switch), then the switch, flag and settings for a signed-in caller. */
 async function resolveStoredBucket(args: DiscoveryReadArgs): Promise<StoredDiscoveryBucket | null> {
-  if (args.input.personalized === false || !isDiscoveryPersonalizationOn()) return null;
+  if (args.input.personalized === false) return null;
+  // AD-69 rule 1: the anonymous bucket is not under the server switch (FR154, AD-67 rule 3), so a signed-out caller is decided before it.
   if (!args.userId) return readAnonymousBucket(args.input.list);
+  if (!isDiscoveryPersonalizationOn()) return null;
   const settings = await readDiscoverySettings(args.userId);
   if (!settings.personalizationEnabled) return null;
   try {
