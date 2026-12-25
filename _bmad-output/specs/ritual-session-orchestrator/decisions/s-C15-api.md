@@ -117,3 +117,7 @@ Start condition checked by the root on 2026-12-25: slices C13 and C14 are merged
 
 - Conflicts covered by the `_bmad-output` rule and table 6.3 were resolved by the root and reported. Outside them: `notifier.test.ts` (both sides' cases kept), `read-buckets.test.ts` (this branch's calls, C16's removal of the anonymous assertions) and the Story 15.5 story file (this branch's version; master held this branch's own earlier checkpoint). (owner, 2026-12-25, question of the root session)
 - One failure only in the full test run of the merged tree: the ratchet of Story 15.11 flagged `user-bucket-store.ts` of Story 15.5. The store is the signed-in writer and takes `dailyRunAt` by contracts section 2, so the ratchet now exempts it, as it already did the anonymous store (root, not an owner answer).
+
+## End of batch s-C15-api, 2026-12-25
+
+- Stories 15.3 (API part, stays `in-progress`) and 15.5 (`done`) finished; slice review 2 clean; API pull request follows. The web part of 15.3 is batch `s-C15-web`, branch `claude/s-C15-web-preview`, started only after the API pull request is merged and its `deploy-infrastructure` job is green. It must also check the legal documents (`CLAUDE.md` section 8): the History page makes view recording live.
