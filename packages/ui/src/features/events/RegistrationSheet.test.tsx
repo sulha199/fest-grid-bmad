@@ -65,4 +65,15 @@ describe('RegistrationSheet', () => {
     await userEvent.setup().keyboard('{Escape}');
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
+
+  it('Part B: the "from" price is the line under the title; no line without it', () => {
+    const { rerender } = render(<RegistrationSheet open onOpenChange={() => {}} rows={[row('a', 'A')]} fromPriceText="From Rp50.000" labels={labels} />);
+    const dialog = screen.getByRole('dialog', { name: 'Choose registration' });
+    expect(within(dialog).getByText('From Rp50.000')).toBeInTheDocument();
+    // The parity anchor of the sheet header (`registration-sheet-phone-prototype-parity.ts`) selects this marker.
+    expect(within(dialog).getByText('From Rp50.000')).toHaveAttribute('data-from-price');
+    for (const link of within(dialog).getAllByRole('link')) expect(link.textContent).not.toContain('Rp');
+    rerender(<RegistrationSheet open onOpenChange={() => {}} rows={[row('a', 'A')]} labels={labels} />);
+    expect(screen.queryByText(/From/)).toBeNull();
+  });
 });

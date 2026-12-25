@@ -1456,3 +1456,13 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `accountId: ''` counts as an account for the 2-in-10 and 20-per-list caps; only `null` is exempt. Religion or holiday cap treats a card with any neutral category as neutral (stricter than the signals side); undocumented.
 - Fallback chains (`CHAINS` in `build-bucket.ts`) and tier ordinals are code, not config; `orderByProximity` uses `Infinity - Infinity` (NaN) as an accidental tie fall-through for two null dates.
 - Example 5 ("A still leads" after lowering) is pinned at signals level only, not through `buildBucket` on the example-1 candidates.
+
+## Deferred from: slice review 1 of C6 (Story 12.6 Part B web) (2026-12-24)
+
+- `apps/web/src/features/events/EventDetailWrapper.tsx` (`tiersToday` hold): the "Harga" section is absent from the server HTML and appears after hydration (it waits for the clock and the zone), so a cold open of an event with tiers shifts the content below it; the skeleton does not draw it (accepted in the gate as data dependent); the section's "ended" zone (viewer's zone when no schedule is RESOLVED) can differ from the API's Asia/Jakarta for a few hours a day (recorded root decision).
+- `EventTiersSection.tsx` toggle "Lihat semua harga (N)": N counts every row, ended ones included, so 2 active and 3 ended tiers read "(5)"; product call, not recorded.
+- `EventTiersSection.tsx`: after "Ringkas" the toggle moves up and focus is not scrolled into view (a long page can leave it under the sticky header); the Free chip sorts first among priced tiers (an addition to the gate, tested, in `frontend-ui.md`).
+- `event-tiers-section.ts` `todayIsoInZone` relies on the `en-CA` locale giving `YYYY-MM-DD` with no guard; `startDate` is requested but unread (a tier that has not started shows as an ordinary active row).
+- "Mulai dari" line is drawn by `EventActionPanel.tsx` (standalone branch) and `RegistrationStatusBlock.tsx` with the same class string; a shared line component would remove the `!(!pending && REGISTER && registration)` coupling. The standalone branch (non-REGISTER primary, pending or failed read) has no test.
+- Tests cover the page route only for the wrapper cases (the popup path is covered by e2e written but not run); the sheet header line is tested from the side card only (not the bar); `seed.ts` has no assertion of its five tiers, which three e2e specs rely on; `mapper.test.ts` label parity uses substring checks on `mapper.ts` and a fixed count of 8.
+- Process: browser proof (e2e, a11y, parity) and the owner's screenshots (AC 13) were not run in the sandbox; `done` should wait for a green CI.

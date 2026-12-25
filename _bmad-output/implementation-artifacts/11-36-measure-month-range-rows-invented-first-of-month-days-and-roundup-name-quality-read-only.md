@@ -8,7 +8,7 @@ baseline_commit: 6f81e3117ccb703cd8a55d49e61d3609cac4ea14
 
 - **Epic:** 11 (Extraction and honest dates)
 - **Story ID:** 11.36 (sprint-status key `11-36-measure-month-range-rows-invented-first-of-month-days-and-roundup-name-quality-read-only`)
-- **Status:** review
+- **Status:** done
 - **Process tier:** Small (a read-only script; no database write, no schema, no prompt). **Where:** local (slice L13; the production read is run by the owner, never by the pipeline session). **Depends on:** nothing (Story 11.33 part A is on `master` and supplies `isWholeMonthRange`; the script does not read the new column, see Meaning 9).
 - **Created:** 2026-12-24 (bmad-create-story, `claude-sonnet-5-5`). Decisions file (tracked source): `_bmad-output/specs/ritual-session-orchestrator/decisions/p-11-36.md` (sections "For every story in this batch", "Shared references", "Story 11.36").
 - **Source documents:** `epics.md` "Story 11.36"; `sprint-change-proposal-2026-12-23-month-only-event-dates.md` (backlog `CC-261223-j4n`) **Section 7 (the specification of this story)**, Section 4.1 (the name rule inputs, rule M terms, "Extraction" name rule), Section 1 (finding 2 and the owner decision), Section 9 (Q-a, Q-j, Q-l, A14, A15); `measure-core-name-dedup.ts` (Story 11.32, the pattern). Read only, never edited here: AD-30, AD-58, AD-63, the PRD, the dedup matcher (`match-event-to-existing.ts`, `match-scoring.ts`), the extraction prompt, schema and fingerprint.
@@ -115,11 +115,11 @@ Round 1 resolution (2026-12-25): the owner answered the decisions in the review 
 
 The order is the proposal's: **no count is opened before the labels exist.**
 
-- [ ] **O1. Sample run** (`sample --seed <n> --out <repo>\private\month-dates`, from the owner's machine with the `backup_ro` login as `DATABASE_URL` for that one command), after the owner's go-ahead. Record the seed, the two sample sizes and **the sha256 of the two labels files and of the counts file** printed by the run (counts only; no URL, name or id in this file).
-- [ ] **O2. Blind labelling.** The owner fills the `label` column of **both labels files without opening the counts file** and without running `counts`. Recompute the two labels hashes after labelling and record them in this story **before** O3.
-- [ ] **O3. Counts run** (`counts`, same login and route, after a second go-ahead): record D1 to D6 (counts only) in this story.
-- [ ] **O4. Decide** (`decide --events-labels ... --pairs-labels ... --counts-file ...`, local files only): record the chosen name rule (or `NO RULE MEETS THE LIMIT` and the owner's decision), the label counts and the pair label report in this story.
-- [ ] **O5. Hand-off.** Tell Story 11.34's creator the rule (its `monthNameDropped` default R2 is replaced by it); give the D6 share to the AD-63 note; give D1's size to `IDEA-261223-mmq` (the labelled check of the precedent rows) and the pair label report to Story 11.37 as prior evidence only. No document is edited by this story.
+- [x] **O1. Sample run** (`sample --seed <n> --out <repo>\private\month-dates`, from the owner's machine with the `backup_ro` login as `DATABASE_URL` for that one command), after the owner's go-ahead. Record the seed, the two sample sizes and **the sha256 of the two labels files and of the counts file** printed by the run (counts only; no URL, name or id in this file).
+- [x] **O2. Blind labelling.** The owner fills the `label` column of **both labels files without opening the counts file** and without running `counts`. Recompute the two labels hashes after labelling and record them in this story **before** O3.
+- [x] **O3. Counts run** (`counts`, same login and route, after a second go-ahead): record D1 to D6 (counts only) in this story.
+- [x] **O4. Decide** (`decide --events-labels ... --pairs-labels ... --counts-file ...`, local files only): record the chosen name rule (or `NO RULE MEETS THE LIMIT` and the owner's decision), the label counts and the pair label report in this story.
+- [x] **O5. Hand-off.** Tell Story 11.34's creator the rule (its `monthNameDropped` default R2 is replaced by it); give the D6 share to the AD-63 note; give D1's size to `IDEA-261223-mmq` (the labelled check of the precedent rows) and the pair label report to Story 11.37 as prior evidence only. No document is edited by this story.
 
 ## Production run record
 
@@ -134,6 +134,25 @@ Counts, hashes and ids only. Read only, run from the owner's machine with the `b
   - pairs 3 and 11: labelled by the owner (the two the session was unsure of); the other 18: labelled by the session from the post captions and shown to the owner in chat. One post of pair 7 was deleted, so that pair was judged from the event names.
   - Result: events 29 EVENT, 0 NOT AN EVENT, 1 UNSURE; pairs 19 SAME, 1 DIFFERENT.
   - sha256 after labelling: events `52145c14377eba9a96ee8e8bab04ff6c1bb32659f83ea7c5dcb6fc32e68a33c4`, pairs `3e268a2fd662eb9f18b51083ef522841335e7859e49eeff6b67b50a828761ab8`.
+- **O3, counts (2026-12-25, commit `b1e46958`, autopilot go-ahead of the owner):** exit 0, read only. A first run from the commit before the precision fix was made by mistake and its figures were discarded (read only, nothing changed). Counts:
+  - live events 7910, active events 1421.
+  - D1, whole-month rows stored as `day`, single month: rows 145, events 136 (active rows 65, events 60; past rows 80, events 76); by source roundup 5 / curator 32 / other 108 rows; by stage event 137, registration 8; with a start time 5, without 140. Multi month: rows 26, events 26 (active 21, past 5; roundup 2, curator 10, other 14; all stage event, no start time).
+  - D1, rows already marked `month`: rows 106, events 106, all active.
+  - D2, all not deleted: day 1 has 132 rows, mean of days 2 to 28 is 70.7, excess 61.3 (by stage: event 127, announcement 4, preparation 1). Active base: day 1 has 65 rows, mean 25.6, excess 39.4 (event 60, announcement 4, preparation 1).
+  - D3, active base: roundup 221 events, curator 721; events dropped by R1 / R2 / R3 / R4: roundup 13 / 11 / 42 / 192, curator 28 / 12 / 50 / 358. All not deleted: roundup 494, curator 2697; dropped: roundup 35 / 19 / 69 / 285, curator 129 / 53 / 174 / 1141.
+  - D4 and D5: 374 month proxies; strong-name pairs 52 (D4 34, D5 18); place anchor D4 yes 11 / no 23, D5 yes 3 / no 15; name relation D4 EQUAL 21 / CONTAINMENT 13, D5 EQUAL 10 / CONTAINMENT 8; existing suggestion none 50, pending 2; existing merge none 52.
+  - **D6:** month-only look-alikes **7.0%** (60 active events with a whole-month `day` row + excess 39.4, over 1421); with the events already marked `month` added **14.5%** (166 + 39.4). AD-63 note threshold 1%: above on both.
+- **O4, decide (2026-12-25, local files only):** input sha256 equal to the recorded ones (events `52145c14377eba9a96ee8e8bab04ff6c1bb32659f83ea7c5dcb6fc32e68a33c4`, pairs `3e268a2fd662eb9f18b51083ef522841335e7859e49eeff6b67b50a828761ab8`, counts `9b29dfc50624c75cd41608af93a4a16f03f8b8e8c91e08d588b0b4196ea81b7a`).
+  - Event labels: EVENT 29, NOT AN EVENT 0, UNSURE 1 (n = 29). By stratum 0-1: 10 / 0 / 0; 2: 9 / 0 / 1; 3+: 10 / 0 / 0. By source: roundup 8 / 0 / 0, curator 21 / 0 / 1.
+  - EVENT items dropped in the sample: R1 10, R2 4, R3 8, R4 20; NOT AN EVENT dropped: 0 for every rule. Population-weighted (frame 942, indicative): R1 4.4%, R2 1.7%, R3 7.4%, R4 59.8% of EVENT items lost.
+  - Script result: `NO RULE MEETS THE LIMIT` (R2 named as the default, not chosen).
+  - **Owner decision (2026-12-25, root session): no name filter.** Every item is kept whatever its name. The owner saw the four sampled events R2 would drop, and that the choice changes the plan of Story 11.34.
+  - Pair labels, prior evidence for Story 11.37 only: D4 anchor yes SAME 4, no SAME 6; D5 anchor yes SAME 1, no SAME 8 and DIFFERENT 1; all SAME 19, DIFFERENT 1. Labelled as described in O2.
+- **O5, hand-off (recorded here; no other document edited):**
+  - **Story 11.34:** apply **no name rule** to month-only items of roundup and curator posts. This replaces the planned default R2 (`monthNameDropped`), which the proposal (Section 4.1 and Section 7) and `epics.md` still describe; its creator follows this record.
+  - **AD-63 note:** D6 is 7.0% (look-alikes only) and 14.5% (with marked `month` events).
+  - **`IDEA-261223-mmq`:** 145 single-month rows stored as `day` (136 events), plus 26 multi-month rows.
+  - **Story 11.37:** the pair labels above, as prior evidence only.
 
 ## Dev Notes
 
@@ -321,8 +340,8 @@ All tests in `apps/backend/scripts/measure-month-dates.test.ts` (`node:test`, as
 
 ## Completion Status
 
-- Created 2026-12-24 (`ready-for-dev`); claimed `in-progress` through the early status pull request (CLAUDE.md section 6); built 2026-12-24 by `bmad-dev-story` and set to `review` with the code. Never `done` by an agent: the owner decides, after steps O1 to O5.
-- Build tasks 1 to 7 and the build deliverables are done; the review deliverable (acceptance, edge cases, blind pass, claims reproduced) and the owner steps O1 to O5 are open and not the dev agent's.
+- Created 2026-12-24 (`ready-for-dev`); claimed `in-progress` through the early status pull request (CLAUDE.md section 6); built 2026-12-24 by `bmad-dev-story` and set to `review` with the code. The owner's instruction of 2026-12-25 (root session): set `done` once all the work is finished. Steps O1 to O5 were run that day; the story is `done`.
+- Build tasks 1 to 7, the build deliverables, the review (findings and resolution above) and the steps O1 to O5 are done. Merged by pull requests #444 (script) and #451 (rows marked `month` counted apart).
 
 ## Dev Agent Record
 
@@ -375,3 +394,4 @@ The script follows the Story 11.32 shape: pure functions over plain rows (D1 to 
 
 - 2026-12-24: story created from `sprint-change-proposal-2026-12-23-month-only-event-dates.md` Section 7 (bmad-create-story).
 - 2026-12-24: built (bmad-dev-story): `measure-month-dates.ts` with `counts`, `sample` and `decide`, and its test; Pre-Coding Approval Gate state recorded from the decisions file; status `review`.
+- 2026-12-25: script reads `date_precision` (#451); steps O1 to O5 run and recorded; owner decision: no name filter; status `done`.

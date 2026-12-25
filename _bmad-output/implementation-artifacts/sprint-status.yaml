@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-24T22:22:32Z
+last_updated: 2026-12-24T22:49:31Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2615,8 +2615,8 @@ development_status:
   # Added 2026-12-23 (CC-261223-j4n, sprint-change-proposal-2026-12-23-month-only-event-dates.md): month-only dates stored with schedules.date_precision, kept out of day filters, matched later by rule M (capped at mid).
   11-33-store-month-only-dates-with-a-precision-marker-and-keep-them-out-of-day-filters-day-matching-and-notifications: done
   11-34-extract-month-only-dates-as-month-precision-through-the-replay-gate: backlog
-  11-35-match-month-placeholders-and-real-dates-in-shadow-mode-rule-m: backlog
-  11-36-measure-month-range-rows-invented-first-of-month-days-and-roundup-name-quality-read-only: review
+  11-35-match-month-placeholders-and-real-dates-in-shadow-mode-rule-m: in-progress
+  11-36-measure-month-range-rows-invented-first-of-month-days-and-roundup-name-quality-read-only: done
   11-37-label-a-sample-of-month-rule-pairs-before-reading-the-log-decide-the-switch-scan-stored-pairs: backlog
   epic-11-retrospective: optional
   epic-12: in-progress
@@ -2640,7 +2640,7 @@ development_status:
   # Added 2026-12-04 (owner, Gate 2 of 12.5): the registration read and the Register button. Waits for 12.1b.
   12-5a-read-the-registration-options-and-show-the-register-call-to-action-in-the-bar: done
   # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): 12.6 absorbs 12.7, 12.8 absorbs 12.9, 12.10 absorbs 12.11z.
-  12-6-open-a-sheet-for-several-registration-options-and-show-the-tiers-and-the-from-price-beside-the-buttons: in-progress
+  12-6-open-a-sheet-for-several-registration-options-and-show-the-tiers-and-the-from-price-beside-the-buttons: done
   12-8-detect-registration-phones-deterministically-scrub-free-text-and-delete-them-after-the-event: done
   # Added 2026-12-20 (owner, Gate 1 of Story 12.8): the 30-day caption blank, which the epic called existing.
   12-8a-blank-post-captions-30-days-after-their-events-end: done
@@ -2656,9 +2656,9 @@ development_status:
   epic-13-retrospective: optional
   epic-15: in-progress
   15-1-rank-and-merge-discovery-buckets-in-one-pure-module: done
-  15-2-add-the-discovery-tables-settings-and-the-server-switch: backlog
+  15-2-add-the-discovery-tables-settings-and-the-server-switch: in-progress
   15-3-record-viewed-events-and-show-them-on-a-history-page: backlog
-  15-4-read-discovery-through-the-discovery-query: backlog
+  15-4-read-discovery-through-the-discovery-query: in-progress
   15-5-build-and-refresh-a-personal-bucket-within-limits: backlog
   15-6-give-signed-out-visitors-a-shared-fresh-order: backlog
   15-7-show-the-personal-order-on-the-discovery-page: backlog

@@ -11,7 +11,9 @@ import { REPO_ROOT, collectFiles, type ScannedFile } from '../lib/test-support/s
  * not parsed: the web app keeps its documents in `.graphql` files (codegen input).
  */
 const FIELDS = ['eventTiers', 'fromPrice'];
-const ALLOWED_DOCUMENTS: Record<string, string> = {};
+const ALLOWED_DOCUMENTS: Record<string, string> = {
+  getEventBySlug: 'Story 12.6 Part B, Task B2: the single-event detail read (the "Harga" section and the "Mulai dari" lines); the API is deployed',
+};
 
 export function documentsRequestingFields(files: readonly ScannedFile[], fields: readonly string[] = FIELDS): string[] {
   const found: string[] = [];

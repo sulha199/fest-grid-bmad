@@ -1434,6 +1434,163 @@ describe("EventDetailWrapper", () => {
         mockIntlMessages = null
       })
 
+      // Story 12.6 Part B (owner gate 2026-12-24): the "Harga" section, the "from" line in the side card and the sheet header.
+      const tiers = (...items: Array<Record<string, unknown>>) =>
+        items.map((i) => ({ kind: "VARIANT", audience: "PUBLIC", conditions: null, price: null, startDate: null, endDate: null, lowConfidence: false, ...i }))
+      // With the real messages the region name is translated, so the side card is found by its class.
+      const realAside = async () =>
+        waitFor(() => {
+          const card = screen.getAllByRole("region").find((el) => el.className.includes("lg:w-[352px]"))
+          expect(card).toBeTruthy()
+          return card as HTMLElement
+        })
+      const setTiers = (list: unknown[], fromPrice: number | null) => {
+        ;(currentMockEvent as any).eventTiers = list
+        ;(currentMockEvent as any).fromPrice = fromPrice
+      }
+
+      it("English: the price section sits between About and the schedule, shows two rows collapsed, cheapest first, vendor and ended last", async () => {
+        mockIntlMessages = enMessages as never
+        mockLocale = "en"
+        upcoming()
+        setTiers(
+          tiers(
+            { label: "Pre-sale", price: 20000, endDate: "2026-07-01" },
+            { label: "Booth", audience: "VENDOR", price: 100000 },
+            { label: "Regular", price: 75000 },
+            { label: "Early bird", price: 50000, conditions: "First 100 tickets" },
+          ),
+          50000,
+        )
+        renderIn()
+        const heading = await screen.findByRole("heading", { name: "Price" })
+        const section = heading.closest("section") as HTMLElement
+        expect(within(section).getAllByRole("listitem")).toHaveLength(2)
+        const names = within(section).getAllByRole("listitem").map((li) => li.textContent ?? "")
+        expect(names[0]).toContain("Early bird")
+        expect(names[0]).toContain("First 100 tickets")
+        expect(names[1]).toContain("Regular")
+        const toggle = within(section).getByRole("button", { name: "Show all prices (4)" })
+        await userEvent.click(toggle)
+        const all = within(section).getAllByRole("listitem").map((li) => li.textContent ?? "")
+        expect(all[2]).toContain("Booth")
+        expect(all[3]).toContain("Pre-sale")
+        expect(all[3]).toContain("Ended")
+        expect(within(section).getByText(/^From Rp\s50,000$/)).toBeInTheDocument()
+      })
+
+      it("Indonesian: 'Harga', 'Mulai dari Rp 50.000' in the side card, and no button carries a price", async () => {
+        mockIntlMessages = idMessages as never
+        mockLocale = "id"
+        upcoming()
+        setTiers(tiers({ label: "Early bird", price: 50000 }), 50000)
+        withOptions([option()])
+        renderIn()
+        expect(await screen.findByRole("heading", { name: "Harga" })).toBeInTheDocument()
+        const card = await realAside()
+        expect(within(card).getByText(/Mulai dari\s+Rp\s*50\.000/)).toBeInTheDocument()
+        for (const control of [...within(card).queryAllByRole("button"), ...within(card).queryAllByRole("link")]) expect(control.textContent).not.toMatch(/Rp/)
+      })
+
+      // Review round 3: the section counts "today" in the EVENT's zone (like the API's `fromPrice`), with the viewer's zone only as the fallback.
+      const meWithTimezone = (timezone: string, gate?: Promise<void>) =>
+        server.use(
+          api.query("me", async () => {
+            if (gate) await gate
+            return HttpResponse.json({ data: { me: { id: "u_1", email: "test@example.com", role: currentMockMeRole, timezone } } })
+          }),
+        )
+      const zoneTiers = () =>
+        tiers({ label: "Flash sale", price: 20000, endDate: "2026-08-01" }, { label: "Regular", price: 75000 })
+
+      it("a tier ending today in the viewer's zone but already past in the event's zone is drawn as ended (the event's zone decides)", async () => {
+        mockIntlMessages = enMessages as never
+        mockLocale = "en"
+        // 12:00 UTC: 2026-08-02 in Kiritimati (the event's zone) and still 2026-08-01 in Pago Pago (the viewer's zone).
+        vi.setSystemTime(new Date("2026-08-01T12:00:00Z"))
+        meWithTimezone("Pacific/Pago_Pago")
+        setSchedules({ eventStartDate: "2026-09-01", timezone: "Pacific/Kiritimati" })
+        setTiers(zoneTiers(), 75000)
+        renderIn()
+        const section = ((await screen.findByRole("heading", { name: "Price" })).closest("section")) as HTMLElement
+        // Viewer's zone would keep "Flash sale" active and first (cheapest); the event's zone puts it last, under the ended group.
+        const rows = within(section).getAllByRole("listitem").map((li) => li.textContent ?? "")
+        expect(rows).toHaveLength(2)
+        expect(rows[0]).toContain("Regular")
+        expect(rows[1]).toContain("Flash sale")
+        expect(rows[1]).toContain("Ended")
+      })
+
+      it("the reverse: still today in the event's zone (past in the viewer's zone) keeps the tier active", async () => {
+        mockIntlMessages = enMessages as never
+        mockLocale = "en"
+        // 12:00 UTC: 2026-08-01 in Pago Pago (the event's zone) and 2026-08-02 in Kiritimati (the viewer's zone).
+        vi.setSystemTime(new Date("2026-08-01T12:00:00Z"))
+        meWithTimezone("Pacific/Kiritimati")
+        setSchedules({ eventStartDate: "2026-09-01", timezone: "Pacific/Pago_Pago" })
+        setTiers(zoneTiers(), 20000)
+        renderIn()
+        const section = ((await screen.findByRole("heading", { name: "Price" })).closest("section")) as HTMLElement
+        const rows = within(section).getAllByRole("listitem").map((li) => li.textContent ?? "")
+        expect(rows[0]).toContain("Flash sale")
+        expect(rows[0]).not.toContain("Ended")
+      })
+
+      it("holds the section back until the viewer's zone has settled: no 'Price' heading first, then the right grouping at once", async () => {
+        mockIntlMessages = enMessages as never
+        mockLocale = "en"
+        vi.setSystemTime(new Date("2026-08-01T12:00:00Z"))
+        let release!: () => void
+        meWithTimezone("Pacific/Pago_Pago", new Promise<void>((resolve) => { release = resolve }))
+        setSchedules({ eventStartDate: "2026-09-01", timezone: "Pacific/Kiritimati" })
+        setTiers(zoneTiers(), 75000)
+        renderIn()
+        // The page is up (its heading is drawn), but the section is not drawn while the zone is unsettled.
+        await screen.findAllByText("Test Event")
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        expect(screen.queryByRole("heading", { name: "Price" })).toBeNull()
+        release()
+        const section = ((await screen.findByRole("heading", { name: "Price" })).closest("section")) as HTMLElement
+        // First paint of the section is already the final order: no re-sort afterwards.
+        expect(within(section).getAllByRole("listitem")[0].textContent).toContain("Regular")
+      })
+
+      it("no tiers: no section and no line; the served fromPrice is shown as it is (never recomputed)", async () => {
+        upcoming()
+        withOptions([option()])
+        renderIn()
+        await aside()
+        expect(screen.queryByRole("heading", { name: "EventDetailsPage.pricesHeading" })).toBeNull()
+        expect(screen.queryByText(/priceFromText/)).toBeNull()
+      })
+
+      it("a tier without a price shows its label only, and a low-confidence tier carries the mark", async () => {
+        mockIntlMessages = enMessages as never
+        mockLocale = "en"
+        upcoming()
+        setTiers(tiers({ label: "Open to all" }, { label: "Poster price", price: 10000, lowConfidence: true }), 10000)
+        renderIn()
+        const section = ((await screen.findByRole("heading", { name: "Price" })).closest("section")) as HTMLElement
+        expect(within(section).getByText("Open to all")).toBeInTheDocument()
+        expect(within(section).getByText("Read from the image, please check")).toBeInTheDocument()
+        expect(within(section).queryByRole("button")).toBeNull()
+      })
+
+      it("the sheet header shows the served 'from' price under the title", async () => {
+        mockIntlMessages = enMessages as never
+        mockLocale = "en"
+        upcoming()
+        setTiers(tiers({ label: "Early bird", price: 50000 }), 50000)
+        withOptions([option({ id: LINK_B, destinationHost: "z.example", label: null }), option({ id: LINK_A })])
+        renderIn()
+        const card = await realAside()
+        await userEvent.click(await within(card).findByRole("button", { name: /Choose registration/ }))
+        const dialog = await screen.findByRole("dialog", { name: "Choose registration" })
+        expect(within(dialog).getByText(/^From Rp\s50,000$/)).toBeInTheDocument()
+        await userEvent.keyboard("{Escape}")
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+      })
+
       // Story 12.6 Part A (lifts the 12.5a rule "only the primary option is shown", owner 2026-12-23).
       describe("Story 12.6 Part A: the sheet of several options", () => {
         // A sheet left open by a test must not leak Radix's body lock into the next one.
