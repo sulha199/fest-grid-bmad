@@ -112,3 +112,8 @@ Start condition checked by the root on 2026-12-25: slices C13 and C14 are merged
 
 - Fix the four open items of "Review Findings (round 2)" in one small session, with no third review, and set Story 15.5 to `done` in the story file and in `sprint-status.yaml`. The end-of-slice review and CI check the result. (owner, 2026-12-25, question of the root session)
 
+
+## Merge of `origin/master` with C16, 2026-12-25
+
+- Conflicts covered by the `_bmad-output` rule and table 6.3 were resolved by the root and reported. Outside them: `notifier.test.ts` (both sides' cases kept), `read-buckets.test.ts` (this branch's calls, C16's removal of the anonymous assertions) and the Story 15.5 story file (this branch's version; master held this branch's own earlier checkpoint). (owner, 2026-12-25, question of the root session)
+- One failure only in the full test run of the merged tree: the ratchet of Story 15.11 flagged `user-bucket-store.ts` of Story 15.5. The store is the signed-in writer and takes `dailyRunAt` by contracts section 2, so the ratchet now exempts it, as it already did the anonymous store (root, not an owner answer).
