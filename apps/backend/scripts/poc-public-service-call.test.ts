@@ -64,17 +64,19 @@ test('the two keyword lists hold exactly the owner terms; the G4 list is a subse
     utility: ['pemadaman'],
   });
   assert.deepStrictEqual(terms(P.PUBLIC_SERVICE_CANDIDATE_CUES), {
-    sim: ['SIM'],
+    sim: ['SIM', 'simkeliling', 'simkel'],
     road: ['penutupan jalan', 'jalan ditutup', 'rekayasa lalu lintas'],
-    tax: ['pajak kendaraan', 'pemutihan pajak', 'samsat'],
+    tax: ['pajak kendaraan', 'pemutihan pajak', 'samsat', 'samsatkeliling'],
     toll: ['tol'],
     operator: ['layanan operator', 'Telkomsel', 'Indosat', 'IM3', 'XL Axiata', 'Smartfren', 'by.U'],
     utility: ['pemadaman', 'PLN', 'PDAM', 'PGN'],
+    service: ['pelayanan', 'paspor', 'imigrasi', 'BPJS', 'disdukcapil', 'satlantas', 'dishub'],
   });
   for (const g of P.PUBLIC_SERVICE_G4_CUES) {
     const wide = P.PUBLIC_SERVICE_CANDIDATE_CUES.find((x) => x.group === g.group)!;
     for (const term of g.terms) assert.ok(wide.terms.includes(term), `${g.group}/${term}`);
   }
+  assert.deepStrictEqual(P.PUBLIC_SERVICE_G4_CUES.map((g) => g.group), ['sim', 'road', 'tax', 'toll', 'operator', 'utility'], 'the G4 list does not change');
   const all = P.PUBLIC_SERVICE_CANDIDATE_CUES.flatMap((g) => [...g.terms]);
   assert.ok(!all.some((t) => t.toLowerCase() === 'xl'), 'plain XL is deliberately not a term');
   assert.notStrictEqual(P.cueListSha256(P.PUBLIC_SERVICE_G4_CUES), P.cueListSha256(P.PUBLIC_SERVICE_CANDIDATE_CUES));
@@ -162,6 +164,44 @@ test('controlStratumOf and drawControls: no keyword, three strata 7/7/6, the sho
   // a post that carries a keyword is never a control, whatever its type
   const keyworded = [...pool({ perGroup: 0, civic: 0, promotion: 0, other: 0 }), postRow('civ-kw', 'Fixture PLN notice', ['e'], ['CIVIC'])];
   assert.strictEqual(P.drawControls(keyworded, seededRandom(1)).length, 0);
+});
+
+test('fill: keyword candidates short of 40 are topped up from OTHER-typed then CIVIC-typed posts that match no keyword, never a control', () => {
+  const rows = [
+    ...pool({ perGroup: 1, civic: 40, promotion: 10, other: 10, excluded: 0 }),
+    ...Array.from({ length: 5 }, (_, i) => postRow(`fo-${i}`, `Fixture misc ${i}`, undefined, ['OTHER'])),
+    postRow('fo-kw', 'Fixture PLN misc', undefined, ['OTHER']),
+  ];
+  const sample = P.drawSample(rows, 7);
+  const cands = sample.filter((s) => s.group === 'candidate');
+  const controls = sample.filter((s) => s.group === 'control');
+  assert.strictEqual(cands.length, 40);
+  assert.strictEqual(cands.filter((c) => c.stratum === 'keyword').length, 7); // six groups + fo-kw
+  const fillOther = cands.filter((c) => c.stratum === 'fill-other');
+  const fillCivic = cands.filter((c) => c.stratum === 'fill-civic');
+  assert.strictEqual(fillOther.length, 5);
+  assert.ok(fillOther.every((c) => c.row.id.startsWith('fo-') && c.cueGroup === 'none'));
+  assert.strictEqual(fillCivic.length, 28);
+  assert.ok(fillCivic.every((c) => c.row.id.startsWith('civic-') && c.cueGroup === 'none'));
+  // the controls keep 7/7/6 and no post is both
+  assert.deepStrictEqual(['civic', 'promotion', 'other'].map((k) => controls.filter((c) => c.stratum === k).length), [7, 7, 6]);
+  assert.strictEqual(new Set(sample.map((s) => s.row.id)).size, sample.length);
+  assert.ok(!cands.some((c) => c.stratum.startsWith('fill') && P.matchCueGroups(P.candidateText(c.row), P.PUBLIC_SERVICE_CANDIDATE_CUES).length > 0));
+  // deterministic
+  assert.deepStrictEqual(P.drawSample([...rows].reverse(), 7).map((s) => [s.row.id, s.stratum]), sample.map((s) => [s.row.id, s.stratum]));
+  // no fill when 40 keyword posts exist
+  assert.ok(P.drawSample(pool(), 5).every((s) => !s.stratum.startsWith('fill')));
+  // OTHER posts first: with few OTHER posts and plenty of CIVIC, every OTHER post is drawn
+  assert.ok(fillOther.length === 5);
+});
+
+test('the counts file names why a fill post was drawn and still parses', () => {
+  const rows = [...pool({ perGroup: 1, civic: 40, promotion: 10, other: 10, excluded: 0 }), ...Array.from({ length: 3 }, (_, i) => postRow(`fo-${i}`, `Fixture misc ${i}`, undefined, ['OTHER']))];
+  const f = P.buildSampleFiles(P.drawSample(rows, 9), { seed: 9, generated: NOW, outOfScope: 0 });
+  assert.ok(f.counts.includes('	fill-other	') && f.counts.includes('	fill-civic	'));
+  const parsed = P.parseCountsFile(f.counts);
+  assert.strictEqual(parsed.candidates, 40);
+  assert.strictEqual(parsed.rows.filter((r) => r.stratum === 'fill-other').length, 3);
 });
 
 test('drawSample is a pure function of the rows and the seed', () => {
