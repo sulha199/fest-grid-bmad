@@ -80,6 +80,22 @@ Source: `epics.md`, "Story 15.3" (its four criteria are AC 1 to 4 and 9 to 12 be
 - [ ] Task W4: The recording hook on the detail page (level 0 on open, one further call at 10 s or on leaving after 5 s), nothing when signed out or the switch is off (AC: #12, #13)
 - [ ] Task W5: Locale keys in `en.json` and `id.json`, accessibility and the three suites, tests (integration for the page and hook; one E2E for the critical flow open an event, see it in History, clear all) (AC: #14)
 
+### Review Findings
+
+Code review of the API batch (`de0d86c..14841e0`), three layers (Blind Hunter, Edge Case Hunter, Acceptance Auditor). No decision-needed, no high or medium finding. Web tasks stay unchecked for batch `s-C15-web`.
+
+- [ ] [Review][Patch] The 90-day delete re-checks only `id IN (...)`: a row re-viewed after the inner SELECT is deleted anyway. Repeat `last_viewed_at < cutoff` in the outer DELETE [apps/backend/src/lib/discovery/delete-expired-event-views.ts:20]
+- [ ] [Review][Patch] `batchSize <= 0` never leaves the delete loop (`0 < 0` is false). Clamp to at least 1 or break on an empty batch [apps/backend/src/lib/discovery/delete-expired-event-views.ts:25]
+- [ ] [Review][Patch] The `history: true` + `expression` test case ends in `.catch(() => undefined)`, so it asserts nothing; use a valid `FilterNodeInput` and drop the catch. Also add the `history` + `query` combination AC 5 lists [apps/backend/src/schema/view-history.test.ts]
+- [ ] [Review][Patch] No test makes `clearViewHistory` fail after the delete and checks the rows survive (only `markDiscoveryInputsChanged` in a caller transaction is tested) [apps/backend/src/schema/view-history.test.ts]
+- [ ] [Review][Patch] Level 1 and 2 update sets `updated_at` and returns true even when `GREATEST` changes nothing; add `AND read_level < level` (and `last_viewed_at >= cutoff`) to the WHERE [apps/backend/src/lib/discovery/event-view-writers.ts:30]
+- [ ] [Review][Patch] The hydrate select (b) does not filter `deleted_at`, and a page can come back shorter than `limit` with `hasMore` true after a delete or merge between the two statements; add `isNull(events.deletedAt)` and derive the cursor from the page entries [apps/backend/src/lib/discovery/read-view-history.ts:77]
+- [ ] [Review][Patch] `delete-expired-event-views.test.ts` asserts exact `{ deleted: 3 }` / `{ deleted: 2 }` over the whole table; assert on the test user's own rows [apps/backend/src/lib/discovery/delete-expired-event-views.test.ts:156]
+- [x] [Review][Defer] No per-user row cap or bound on the `viewed` CTE of the History read (bounded by live events today) [apps/backend/src/lib/discovery/read-view-history.ts:47] — deferred, not caused by a defect in this change
+- [x] [Review][Defer] The delete loop has no wall-clock budget; a very large first backlog could time out the Notifier (idempotent, the next daily run continues; the table is new, so the backlog starts empty) [apps/backend/src/lib/discovery/delete-expired-event-views.ts:18] — deferred
+
+Dismissed (11): `totalCount` 0 (contract: no count statement); keep switch off still shows old history (by design, AD-68); `GREATEST` on a repeat level-0 view and the default `limit` of 50 (equivalent, harmless); level 1/2 before level 0 is a no-op (client order, documented); clear-versus-record race (accepted); merge-winner keyset jump (inherent to a keyset on a mutable key); Task 5.2 `high-level-overview.md` (no Notifier node there, the Completion Notes say so); `resolveRequestNow` (honours the pinned `now` only when `NODE_ENV` is `test`); Notifier `now` not injectable (the test pins what matters); unverifiable Completion Notes claims; cursor shapes (no gap found).
+
 ## Dev Notes
 
 ### Planned-changes block and read-before-edit list

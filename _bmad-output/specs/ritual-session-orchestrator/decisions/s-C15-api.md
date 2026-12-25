@@ -56,6 +56,12 @@ Start condition checked by the root on 2026-12-25: slices C13 and C14 are merged
 
 - Pre-Coding Approval Gate: approved by delegate: decider on 2026-12-25. Source: _bmad-output/specs/ritual-session-orchestrator/decisions/s-C15-api.md#Story 15.3
 
+### Relayed answer 2026-12-25 (owner)
+
+- Question: Code review of Story 15.3 (API batch, commit 14841e0) is done: 0 decision-needed, 7 patch, 2 defer, 11 dismissed. No high or medium findings. The patches are all small: (1) 90-day delete re-checks the cutoff in the outer DELETE, (2) batchSize<=0 loop guard, (3) fix the swallowed `.catch` in the history+expression test and add history+query, (4) add a clearViewHistory rollback test, (5) level 1/2 update only when it raises read_level, (6) hydrate select filters deleted events and the cursor comes from page entries, (7) delete test asserts only its own rows. How should I handle the 7 patches? The findings are already in the story file.
+- Answer: Leave as action items. Decided by the root session from the owner's rule of 2026-12-04, not a new owner answer (_bmad-output/specs/ritual-session-orchestrator/root-consultant-spec.md, section 11.1 'Follow-up round': the reviewer never applies patches; the author lane fixes them).
+- Request: 2172fcf2-9354-4501-88bc-8afa9ebf1b06
+
 ## Story 15.5
 
 - Section 6.2 of `discovery-shared-contracts.md`: before backend work, `git fetch origin claude/s-C16`. If C16 is not merged and its branch holds the code, take `load-candidates.ts` and its test unchanged and copy the two shared lines of section 2.3 character for character; if the branch does not hold the code yet, write the signatures of sections 2.1 and 2.3. (that document, section 6.2)
