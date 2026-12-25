@@ -1,4 +1,5 @@
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { activeOnly } from '@festgrid/graphql-select';
 import { events, posts, socialMediaAccountProfiles } from '@festgrid/database';
 import { db } from '../../db/client.js';
 import type { EventParent } from '../graphql-mappers.js';
@@ -79,7 +80,7 @@ export async function readViewHistoryPage(args: {
     .from(events)
     .leftJoin(posts, eq(events.postId, posts.id))
     .leftJoin(socialMediaAccountProfiles, eq(posts.accountId, socialMediaAccountProfiles.id))
-    .where(inArray(events.id, page.map((row) => row.id)))) as EventParent[];
+    .where(and(inArray(events.id, page.map((row) => row.id)), activeOnly(events)))) as EventParent[];
   const byId = new Map(rows.map((row) => [row.id, row]));
   const items: EventParent[] = [];
   for (const entry of page) {

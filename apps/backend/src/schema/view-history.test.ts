@@ -9,7 +9,8 @@ import { resolvers } from './resolvers.js';
 import { db, enableQueryDebug, resetExecutedQueryCount, getExecutedQueryCount } from '../db/client.js';
 import { snapshotUserSettingsUserIds, deleteUserSettingsCreatedSince } from '../lib/test-support/user-settings-cleanup.js';
 import { markDiscoveryInputsChanged } from '../lib/discovery/user-discovery-state.js';
-import { parseViewHistoryCursor } from '../lib/discovery/read-view-history.js';
+import { parseViewHistoryCursor, readViewHistoryPage } from '../lib/discovery/read-view-history.js';
+import { clearViewHistory } from '../lib/discovery/event-view-writers.js';
 
 // Story 15.3 (API batch): `recordEventView`, `Query.events(history: true)`, `keepViewHistory`, `clearViewHistory` on the real test database,
 // through the real Yoga harness. Fixtures live on far-future dates with a unique name prefix; `context.now` is pinned (testing.md "Time in Tests").
@@ -298,12 +299,53 @@ test('View history API (Story 15.3)', async (t) => {
     await bad(`query { events(history: true, perDayLimit: 3) ${sel} }`);
     await bad(`query { events(history: true, includeSoftDeleted: true) ${sel} }`);
     await bad(`query { events(history: true, includeMyArchived: true) ${sel} }`);
-    await bad(`query { events(history: true, expression: { type: "keyword", value: "x" }) ${sel} }`).catch(() => undefined);
+    await bad(`query { events(history: true, expression: { op: "eq", field: "types", value: "x" }) ${sel} }`);
+    await bad(`query { events(history: true, query: { operator: "AND", field: "eventName", value: "x" }) ${sel} }`);
     await bad(`query { events(historyCursor: "2036-03-10T05:00:00.000Z|00000000-0000-4000-8000-0000000000aa") ${sel} }`);
     await bad(`query { events(history: true, historyCursor: "nope") ${sel} }`);
     await bad(`query { events(history: true, historyCursor: "2036-03-10T05:00:00Z|00000000-0000-4000-8000-0000000000aa") ${sel} }`);
     await bad(`query { events(history: true, historyCursor: "2036-03-10T05:00:00.000Z|not-a-uuid") ${sel} }`);
     enableQueryDebug(false);
+  });
+
+  await t.test('levels 1 and 2 return false and write nothing when the level is not higher or the row is past the 90 days', async () => {
+    await seedView(me, b, at(DAY), 2);
+    await seedView(me, old, new Date(NOW.getTime() - 90 * DAY - HOUR), 0);
+    const before = await rowOf(me, b);
+    mockNow = new Date(NOW.getTime() + HOUR);
+    assert.strictEqual((await record(b, 1)).data.recordEventView, false, 'a lower level changes nothing');
+    assert.strictEqual((await record(b, 2)).data.recordEventView, false, 'the same level changes nothing');
+    assert.strictEqual((await rowOf(me, b)).updatedAt.getTime(), before.updatedAt.getTime(), 'updated_at is not moved by a no-op');
+    assert.strictEqual((await record(old, 2)).data.recordEventView, false, 'an expired row is not raised');
+    assert.strictEqual((await rowOf(me, old)).readLevel, 0);
+    mockNow = NOW;
+    await clean();
+  });
+
+  await t.test('the History page leaves out an event soft-deleted between the page statement and the row statement', async () => {
+    await seedView(me, a, at(HOUR));
+    await seedView(me, b, at(2 * HOUR));
+    await seedView(me, c, at(3 * HOUR));
+    let pending: Promise<unknown> | null = null;
+    const page = await readViewHistoryPage({
+      userId: me,
+      now: NOW,
+      limit: 2,
+      cursor: null,
+      items: {
+        // `select` runs after the page statement and before the row statement: queue the soft delete on the one connection in between.
+        select: () => {
+          pending = db.update(events).set({ deletedAt: new Date() }).where(eq(events.id, a)).then(() => undefined);
+          return {};
+        },
+        hydrate: async () => undefined,
+      },
+    });
+    await pending;
+    await db.update(events).set({ deletedAt: null }).where(eq(events.id, a));
+    assert.deepStrictEqual(page.items.map((item) => item.id).filter((id) => mine.includes(id)), [b], 'the deleted event is not returned');
+    assert.strictEqual(page.hasMore, true, 'the page had more entries than the limit');
+    await clean();
   });
 
   await t.test('cursor parser accepts only <ISO ms UTC>|<uuid>', () => {
@@ -369,6 +411,17 @@ test('View history API (Story 15.3)', async (t) => {
     assert.strictEqual(again.inputsChangedAt?.getTime(), NOW.getTime() + HOUR, 'an empty history still sets the mark');
     mockNow = NOW;
     await db.delete(userSettings).where(eq(userSettings.userId, me));
+    await clean();
+  });
+
+  await t.test('clearViewHistory is atomic: when the mark fails after the delete, the history rows survive', async () => {
+    await seedView(me, a, at(HOUR));
+    await seedView(me, b, at(2 * HOUR));
+    await db.delete(userDiscoveryState).where(eq(userDiscoveryState.userId, me));
+    // An invalid `now` makes `markDiscoveryInputsChanged` throw (`toISOString`) after the DELETE ran inside the transaction.
+    await assert.rejects(clearViewHistory({ userId: me, now: new Date(Number.NaN) }), RangeError);
+    assert.strictEqual((await viewsOf(me)).length, 2, 'the delete is rolled back with the failed mark');
+    assert.strictEqual((await db.select().from(userDiscoveryState).where(eq(userDiscoveryState.userId, me))).length, 0);
     await clean();
   });
 

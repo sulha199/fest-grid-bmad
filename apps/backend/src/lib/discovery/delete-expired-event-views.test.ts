@@ -49,18 +49,37 @@ test('deleteExpiredEventViews (Story 15.3)', async (t) => {
     } finally {
       console.log = original;
     }
-    assert.deepStrictEqual(result, { deleted: 3 });
+    // The table is shared with other tests, so the count is a lower bound; what matters is this user's own rows.
+    assert.ok(result.deleted >= 3, `at least the 3 own expired rows, got ${result.deleted}`);
     const kept = (await db.select().from(eventViews).where(eq(eventViews.userId, user.id))).map((row) => row.eventId).sort();
     assert.deepStrictEqual(kept, [eventIds[3], eventIds[4]].sort());
     const logged = lines.join('\n');
-    assert.match(logged, /"deleted":3/);
+    assert.match(logged, new RegExp(`"deleted":${result.deleted}[,}]`));
     for (const id of [user.id, ...eventIds]) assert.ok(!logged.includes(id), 'the log line holds the count only');
 
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'false';
-    assert.deepStrictEqual(await deleteExpiredEventViews({ now: new Date(NOW.getTime() + 200 * DAY) }), { deleted: 2 }, 'runs with the switch off');
+    const later = await deleteExpiredEventViews({ now: new Date(NOW.getTime() + 200 * DAY) });
+    assert.ok(later.deleted >= 2, 'runs with the switch off');
+    assert.strictEqual((await db.select().from(eventViews).where(eq(eventViews.userId, user.id))).length, 0, 'the two kept rows are expired 200 days later');
   });
 
-  await t.test('an empty table is a no-op', async () => {
-    assert.deepStrictEqual(await deleteExpiredEventViews({ now: NOW }), { deleted: 0 });
+  await t.test('a run with nothing of its own expired deletes none of this user\'s rows', async () => {
+    await db.insert(eventViews).values({ userId: user.id, eventId: eventIds[0], lastViewedAt: new Date(NOW.getTime() - DAY) });
+    const result = await deleteExpiredEventViews({ now: NOW });
+    assert.ok(Number.isInteger(result.deleted) && result.deleted >= 0);
+    assert.strictEqual((await db.select().from(eventViews).where(eq(eventViews.userId, user.id))).length, 1, 'a row inside the 90 days stays');
+  });
+
+  await t.test('a batch size of 0 or less (or a fraction) still ends and deletes everything expired', async () => {
+    for (const batchSize of [0, -3, 0.5]) {
+      await db.delete(eventViews).where(eq(eventViews.userId, user.id));
+      await db.insert(eventViews).values([
+        { userId: user.id, eventId: eventIds[1], lastViewedAt: new Date(NOW.getTime() - 100 * DAY) },
+        { userId: user.id, eventId: eventIds[2], lastViewedAt: new Date(NOW.getTime() - 101 * DAY) },
+      ]);
+      const result = await deleteExpiredEventViews({ now: NOW, batchSize });
+      assert.ok(result.deleted >= 2, `batchSize ${batchSize}: got ${result.deleted}`);
+      assert.strictEqual((await db.select().from(eventViews).where(eq(eventViews.userId, user.id))).length, 0, `batchSize ${batchSize}`);
+    }
   });
 });
