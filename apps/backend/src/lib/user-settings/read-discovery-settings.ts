@@ -13,10 +13,11 @@ export type DiscoverySettings = { personalizationEnabled: boolean; keepViewHisto
 
 /**
  * The one reader of the two Personalized Discovery flags. One `SELECT` of the two columns; it never creates a row (a read must not grow
- * `user_settings`: the row-count ratchet, AD-68). Stories 15.3, 15.4, 15.5 and 15.10 read the flags through it and write no default of their own.
+ * `user_settings`: the row-count ratchet, AD-68). Story 15.5: the optional `executor` is a transaction, so the bucket writer reads the flag on the
+ * connection it already holds (the API's `db` is one connection: a read through `db` inside an open transaction would wait for it forever). Stories 15.3, 15.4, 15.5 and 15.10 read the flags through it and write no default of their own.
  */
-export async function readDiscoverySettings(userId: string): Promise<DiscoverySettings> {
-  const [row] = await db
+export async function readDiscoverySettings(userId: string, executor: Pick<typeof db, 'select'> = db): Promise<DiscoverySettings> {
+  const [row] = await executor
     .select({ personalizationEnabled: userSettings.personalizationEnabled, keepViewHistory: userSettings.keepViewHistory })
     .from(userSettings)
     .where(eq(userSettings.userId, userId))

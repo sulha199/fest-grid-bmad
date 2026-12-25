@@ -201,6 +201,7 @@ Everything here is created by **15.7** unless noted; 15.8 to 15.10 use it.
 ### 4.1 Query and cache
 
 - Documents in `src/features/discovery/*.graphql`. The list document is `getDiscovery` and **aliases the field**: `events: discovery(input: $input, limit: $limit, offset: $offset, timezone: $timezone) { ... }`, with the item fields of `getEvents`. Its pages then have the shape the existing favorite updates already patch.
+- Page size: 10, as the list today. The web always sends `limit` and never relies on the server default of 50: a card counts as discovered when it is returned, not when it is seen (PRD FR152). (owner, 2026-12-25)
 - Query key prefix `['discovery', { viewer, list, day, timezone }]`, never under `['events']`. The favorite updates in `home-content.tsx` and `EventDetailWrapper.tsx` (`patchListCache`) add this prefix.
 - `useDiscoveryListMode(): { isDiscoveryList: boolean; list: DiscoveryList }`: true only with no search, type, category, location or AI filter. It decides the card menu (15.8), refresh and next batch.
 

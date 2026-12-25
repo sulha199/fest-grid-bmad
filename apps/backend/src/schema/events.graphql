@@ -193,6 +193,8 @@ type EventTier {
 
 type Event {
   id: ID!
+  # Story 15.3 (AD-68 rule 4): set only on the items of Query.events(history: true), ISO 8601 UTC; null on every other query. A plain value, not a field resolver.
+  lastViewedAt: String
   eventName: String!
   slug: String!
   description: String
@@ -344,7 +346,7 @@ type FilterNode {
 }
 
 extend type Query {
-  events(query: EventQueryConditionInput, filter: EventFilterInput, expression: FilterNodeInput, limit: Int, offset: Int, perDayLimit: Int, includeSoftDeleted: Boolean, includeMyArchived: Boolean, timezone: String): EventConnection!
+  events(query: EventQueryConditionInput, filter: EventFilterInput, expression: FilterNodeInput, limit: Int, offset: Int, perDayLimit: Int, includeSoftDeleted: Boolean, includeMyArchived: Boolean, timezone: String, history: Boolean, historyCursor: String): EventConnection!
   event(id: ID!, includeMyArchived: Boolean): Event
   eventBySlug(slug: String!, includeMyArchived: Boolean): Event
   instagramEmbedBySlug(slug: String!): InstagramEmbedBySlug!

@@ -345,6 +345,16 @@ export enum DiscoveryList {
   Today = 'TODAY'
 }
 
+export type DiscoveryRefresh = {
+  __typename?: 'DiscoveryRefresh';
+  bucket: DiscoveryInfo;
+};
+
+
+export type DiscoveryRefreshBucketArgs = {
+  list: DiscoveryList;
+};
+
 export enum DiscoverySource {
   Anonymous = 'ANONYMOUS',
   Date = 'DATE',
@@ -387,6 +397,7 @@ export type Event = {
   isExpiredForCurrentUser: Scalars['Boolean']['output'];
   isFavorited: Scalars['Boolean']['output'];
   isHiddenForCurrentUser: Scalars['Boolean']['output'];
+  lastViewedAt?: Maybe<Scalars['String']['output']>;
   links?: Maybe<Array<EventLinkDescriptor>>;
   location?: Maybe<Scalars['String']['output']>;
   /** Place names for searching `location` on a map, most specific first. Null when none are known: older rows, or the location text was corrected. */
@@ -974,6 +985,7 @@ export type Mutation = {
   applyPostReextraction: ApplyPostReextractionResult;
   castVote: AccountVote;
   clearAccountDefaultLocation: SocialMediaAccountProfile;
+  clearViewHistory: Scalars['Boolean']['output'];
   createApiKey: ApiKey;
   createUserLocation: UserLocation;
   createWidget: Widget;
@@ -991,6 +1003,8 @@ export type Mutation = {
   markJobsOpened: Scalars['Boolean']['output'];
   markSubscriptionViewed: Subscription;
   previewPostReextraction: StartPostReextractionPreviewResult;
+  recordEventView: Scalars['Boolean']['output'];
+  refreshDiscoveryBucket: DiscoveryRefresh;
   registerEmbedDomain: EmbedDomain;
   registerFcmToken: Scalars['Boolean']['output'];
   removeSubscription: Subscription;
@@ -1161,6 +1175,19 @@ export type MutationMarkSubscriptionViewedArgs = {
 export type MutationPreviewPostReextractionArgs = {
   postId?: InputMaybe<Scalars['ID']['input']>;
   url?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationRecordEventViewArgs = {
+  eventId: Scalars['ID']['input'];
+  level: Scalars['Int']['input'];
+};
+
+
+export type MutationRefreshDiscoveryBucketArgs = {
+  latitude?: InputMaybe<Scalars['Float']['input']>;
+  longitude?: InputMaybe<Scalars['Float']['input']>;
+  timezone?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -1674,6 +1701,8 @@ export type QueryEventLinksForCorrectionArgs = {
 export type QueryEventsArgs = {
   expression?: InputMaybe<FilterNodeInput>;
   filter?: InputMaybe<EventFilterInput>;
+  history?: InputMaybe<Scalars['Boolean']['input']>;
+  historyCursor?: InputMaybe<Scalars['String']['input']>;
   includeMyArchived?: InputMaybe<Scalars['Boolean']['input']>;
   includeSoftDeleted?: InputMaybe<Scalars['Boolean']['input']>;
   limit?: InputMaybe<Scalars['Int']['input']>;
@@ -2303,6 +2332,7 @@ export type UpdateUserLocationInput = {
 
 export type UpdateUserSettingsInput = {
   hidePastEventsAfterDays?: InputMaybe<Scalars['Int']['input']>;
+  keepViewHistory?: InputMaybe<Scalars['Boolean']['input']>;
   pushNotificationsEnabled?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
@@ -2328,6 +2358,7 @@ export type UserSettings = {
   createdAt: Scalars['String']['output'];
   hidePastEventsAfterDays: Scalars['Int']['output'];
   id: Scalars['ID']['output'];
+  keepViewHistory: Scalars['Boolean']['output'];
   personalizationAvailable: Scalars['Boolean']['output'];
   pushNotificationsEnabled: Scalars['Boolean']['output'];
   updatedAt: Scalars['String']['output'];

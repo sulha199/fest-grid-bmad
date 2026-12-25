@@ -1486,6 +1486,11 @@ Not implemented here per this investigation's explicit scope (investigation only
 - Stories 15.7, 15.12: a call with `ids` answers `source: OWN` for any signed-in caller with the switch on and `personalized` not false (`read-pipeline.ts:226`), without reading `personalizationEnabled`, while AC 3 of 15.4 and AD-65 rule 7 say personalization off gives `DATE`; a signed-out `ids` call always says `DATE` even when its ids came from the anonymous bucket. Disclosed in the story's Query plan and closed by per-story review, but the AC text was not amended and the impression event of 15.7 and 15.12 reads `source`. Decide the label (amend AC 3, or read the settings on `ids`) before they ship.
 - `discovery-switch-single-read.ratchet.test.ts:17`: the `SWITCH_READ` regex misses a destructured read (`const { DISCOVERY_PERSONALIZATION_ENABLED } = process.env`) and `stripComments` drops text after a `//` inside a string on the same line; the negative controls cover neither shape.
 
+## Deferred from: code review of story-15.3 (2026-12-25)
+
+- History read has no per-user row cap or bound on the viewed CTE; bounded by live events today (`read-view-history.ts`).
+- The 90-day delete loop has no wall-clock budget; a very large first backlog could time out the Notifier, the next daily run continues (`delete-expired-event-views.ts`).
+
 ## Deferred from: code review of story-16-1 (2026-12-25)
 
 - Story 16.1 (`scout_filters.saved_location_id`): `ON DELETE SET NULL` only runs on a hard delete of the `user_locations` row, and that table is soft-deleted (`deleted_at`). A `SAVED_LOCATION` filter can therefore point at a soft-deleted location; the stories that read or write a filter's place (16.4 condition builder, 16.6 API, 16.8 to 16.10 editor, store and page; not 16.3, the catalogue version) must treat such a row as gone, and a test there should cover it.
@@ -1507,6 +1512,45 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
   summary: The profile user menu does not follow the WAI-ARIA menu button pattern required for a hand-rolled menu (no focus on the first item, no arrow, Home or End keys).
   evidence: `packages/ui/src/core/app-shell/UserMenu.tsx` only handles Escape, outside click and Tab at the ends; `frontend-ui.md` Accessibility rule 4. Now reaches signed-out visitors too.
+
+## Deferred from: Story 15.5 (2026-12-25)
+
+- Three chain-walk statements now exist for "event id to merge winner": `read-view-history.ts` (Story 15.3), `winnersOfIdsSql` in `read-pipeline.ts` (Story 15.4) and `resolveWinners` in `build-user-bucket.ts` (this story). One shared helper is a refactor of three files owned by three stories; left for a cleanup story. The duplicated `UUID_PATTERN` is the same kind of cleanup.
+- Loader items from the entry of Story 15.5 above stay open (row cap, venue de-duplication, month rows, tie-break, default-order pick written twice). Measured on a local database with a 3,000-event catalogue (2026-12-25): candidates of the three lists 104 ms, whole build 194 ms, read p95 33 ms, so no stop was needed; a production catalogue is larger and the owner's production figures decide.
+- `events.created_at` has no index: the staleness check "an active event was created after `generated_at`" scans for it on every fresh read of a signed-in first call (one statement, only when every other reason says fresh). Measured inside the read figures above; revisit with the production figures.
+
+## Deferred from: code review of story-15.5 (2026-12-25)
+
+- The staleness check scans `events.created_at` (no index) on every fresh signed-in first read and in the refresh mutation; measure on prod after release.
+- Build inputs (favorites, calendar additions, 90 days of views) and the three candidate loads have no cap; measured locally only.
+- `recordDiscoveryRead` repeats the user-settings read of the same request and the query-count ceilings were raised (6 to 9, 9 to 12); fold into the settings read in Story 15.9.
+- `measure-discovery-build.ts` measures the build once, by parts, and does not validate its numeric arguments.
+- `resolvers.test.ts` loosens the `durableImageUrl` assertion, unrelated to Story 15.5.
+
+## Deferred from: code review round 2 of story-15.5 (2026-12-25)
+
+- `dayChanged` is derived from the client's `timezone` argument and exempts a build from the 30 minutes (`refresh-discovery-bucket.ts`, `read-own-bucket.ts`): a client that alternates two zones a day apart can spend its own six daily slots on demand. The cap of 6 holds and only the caller's own budget is spent, so no harm to others; revisit if the budget is ever shared.
+- `inputs_changed_at` is the request-start time of the location mutation while `generated_at` is the request-start time of the build: a build that starts after the location request but reads its inputs before that request commits is served as fresh without the new location until the next staleness reason. Narrow window; fix when the mark can use commit time.
+- Test and script hygiene: an uncleared 15 s timer in `user-bucket-store.test.ts`; a fixed trigger name in `user-locations.test.ts`; the "two claims started together" test runs on one connection, so it does not show real concurrency; the AC 14 runtime key check compares a literal with a literal (the compile-time assignability is the real check); `measure-discovery-build.ts` imports `db` before its local-only assertion; `user-bucket.ratchet.test.ts` misses quoted identifiers and `UPDATE ONLY`.
+- Stale comments in `load-candidates.ts` ("Story 15.5 moves it into the ranking config", "replaces this local type") come from C16's version taken unchanged (AC 14); fix them in C16's file, not here.
+
+## Deferred from: code review of slice C15 (2026-12-25)
+
+- Clear history and a keep-history switch turned off leave the already stored bucket, `discovered_ids` and older `event_views` rows feeding ranking until the next refresh or expiry (`event-view-writers.ts`, `build-user-bucket.ts`); decide in the web batch together with the legal text whether the build reads views only while `keepViewHistory` is on.
+- `events(history: true)` answers `totalCount: 0` and sets `Event.lastViewedAt` by mutating the row after the select; only the `events` list asserts it (`read-view-history.ts`, `resolvers.ts`).
+- `recordEventView` has no per-user budget and answers `false` for six different reasons (`resolvers.ts`).
+- `refreshDiscoveryBucket` does not catch a throw of `readUserBucketRow` or `isRowStale`, while the read path serves `DATE` (`refresh-discovery-bucket.ts`).
+- `lockUserDiscoveryState` does not check `rows[0]` (account deleted mid-build); the 90-day cutoff, the UUID regexes and the `string_to_array` cast are written in several files (`user-discovery-state.ts`, `user-bucket-store.ts`, `read-view-history.ts`).
+- Test hygiene: a 2036 event in `read-own-bucket.test.ts` can make other files' rows read stale; `discovery.test.ts` reads through the `storedRowOnly` seam; `event_views` has three writers and no single-writer ratchet.
+
+## Deferred from: code review round 2 of slice C15 (2026-12-25)
+
+- `recordEventView(loserId, 0)` after a merge returns `false` and writes nothing, because the writer requires `deleted_at IS NULL` and a merge soft-deletes the loser (`event-view-writers.ts:25-26`); 15.3 AC 3 only tests "recorded live, merged later". Decide in the web batch: the client always sends the id it shows (the winner), or the writer resolves the winner.
+- `loadUserBuildInputs` keeps one Not interested entry per mark, not per merge winner, so a marked loser and a marked winner count twice in the "3 marks in 7 days" rule (`build-user-bucket.ts:106-109`, `packages/domain` `signals.ts`).
+- `event_views` expiry does not mark the inputs changed, so an exemption from demotion lasts until the next rebuild (`delete-expired-event-views.ts`); `open_days` is derived from the client's `timezone` and written whatever `keepViewHistory` says (`record-discovery-read.ts`).
+- `Query.events(history: true)` checks its arguments before `requireAuth` (`resolvers.ts:3778-3790`); a signed-out call with bad arguments answers `BAD_USER_INPUT`, as the test pins.
+- `refreshDiscoveryBucket` and `queryOwnBucket` each read the row and check staleness, so one refresh with three `bucket` aliases costs more statements than the budget table in `2-backend.md` says; three merge-winner walks (`read-pipeline.ts`, `build-user-bucket.ts`, `read-view-history.ts`) share only the depth cap.
+- Wording: 15.5 AC 18 ("no change to `Query.events`") and Task 8.2 ("diagram files unchanged") hold for 15.5's own diff only; 15.3 changes both in the same pull request. No recorded green full backend run for the final HEAD (CI runs it).
 
 ## Deferred from: code review of story-16-2 (2026-12-25)
 
