@@ -5,7 +5,7 @@ import { useTranslations, useLocale } from "next-intl";
 import { useInfiniteQuery, InfiniteData, useQueryClient } from "@tanstack/react-query";
 import { EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AIFilterOverlay, BlockingLoader, formatLocalizedNearbyBadgeDistance, useListPaginationController, usePrefersReducedMotion } from "@festgrid/ui";
 import { EventCategory, EventType, withoutHeldInputValues } from "@festgrid/shared-types";
-import { GetEventsDocument, GetEventsQuery, EventQueryConditionInput, useToggleFavoriteMutation, useGetMySubscriptionsQuery } from "@/generated/graphql";
+import { GetEventsDocument, GetEventsQuery, EventQueryConditionInput, useToggleFavoriteMutation, useGetMySubscriptionsQuery, useMeQuery } from "@/generated/graphql";
 import { graphqlClient } from "@/lib/graphql-client";
 import { useQueryState, parseAsString, parseAsArrayOf } from "nuqs";
 import { usePostHog } from "@festgrid/analytics";
@@ -73,6 +73,10 @@ export function FeedContent() {
   );
 
   const showSubscriptionPicker = (subData?.mySubscriptions?.length ?? 0) > 1;
+
+  // Only moderators follow accounts, so only they are asked to when the feed is empty.
+  const { data: meData } = useMeQuery(graphqlClient, undefined, { enabled: !!session && !isLoading });
+  const isModerator = meData?.me?.role === "moderator";
 
   // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
   useRequireSession()
@@ -345,14 +349,14 @@ export function FeedContent() {
                     <p className="text-muted-foreground">
                       {q.trim() || types.length > 0 || categories.length > 0
                         ? t("searchEmptyState")
-                        : t("emptyState")}
+                        : t(isModerator ? "emptyState" : "emptyStateViewer")}
                     </p>
                     {!(q.trim() || types.length > 0 || categories.length > 0) && (
                       <Link
-                        href="/settings/account"
+                        href={isModerator ? "/settings/account" : "/"}
                         className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
                       >
-                        {t("emptyStateCta")}
+                        {t(isModerator ? "emptyStateCta" : "emptyStateViewerCta")}
                       </Link>
                     )}
                   </div>

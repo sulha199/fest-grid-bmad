@@ -142,18 +142,32 @@ describe('SubscribedAccountCard', () => {
     expect(onSubscribeMock).not.toHaveBeenCalled();
   });
 
-  it('disables the button when onSubscribe is not provided, instead of a silent no-op click', () => {
-    render(<SubscribedAccountCard {...defaultProps} />);
+  it('draws no toggle for a viewer who may not follow (no onSubscribe), with or without a labelled button', () => {
+    const { rerender } = render(<SubscribedAccountCard {...defaultProps} onUnsubscribe={vi.fn()} />);
+    expect(screen.queryByTestId('subscribe-toggle')).not.toBeInTheDocument();
+    // The account itself stays on screen.
+    expect(screen.getByText('Test User')).toBeInTheDocument();
 
-    const button = screen.getByTestId('subscribe-toggle');
-    expect(button).toBeDisabled();
+    rerender(<SubscribedAccountCard {...defaultProps} labels={{ followLabel: 'Follow', followingLabel: 'Following' }} />);
+    expect(screen.queryByTestId('subscribe-toggle')).not.toBeInTheDocument();
   });
 
-  it('disables the button when onUnsubscribe is not provided while subscribed', () => {
-    render(<SubscribedAccountCard {...defaultProps} isSubscribed={true} />);
+  it('keeps the toggle for a viewer who already follows and may only unfollow', () => {
+    const onUnsubscribeMock = vi.fn();
+    render(<SubscribedAccountCard {...defaultProps} isSubscribed={true} onUnsubscribe={onUnsubscribeMock} />);
 
-    const button = screen.getByTestId('subscribe-toggle');
-    expect(button).toBeDisabled();
+    fireEvent.click(screen.getByTestId('subscribe-toggle'));
+    expect(onUnsubscribeMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws no toggle while the status loads for a viewer who may not follow', () => {
+    render(<SubscribedAccountCard {...defaultProps} isStatusLoading={true} onUnsubscribe={vi.fn()} />);
+    expect(screen.queryByTestId('subscribe-toggle')).not.toBeInTheDocument();
+  });
+
+  it('draws no toggle when onUnsubscribe is not provided while subscribed', () => {
+    render(<SubscribedAccountCard {...defaultProps} isSubscribed={true} onSubscribe={vi.fn()} />);
+    expect(screen.queryByTestId('subscribe-toggle')).not.toBeInTheDocument();
   });
 
   it('custom labels override the defaults', () => {
@@ -449,9 +463,9 @@ describe('SubscribedAccountCard', () => {
       expect(screen.getByTestId('subscribe-toggle')).toBeDisabled();
     });
 
-    it('is disabled without a handler, as the icon toggle is', () => {
+    it('is not drawn without a handler, as the icon toggle is not', () => {
       render(<SubscribedAccountCard {...defaultProps} labels={followLabels} />);
-      expect(screen.getByTestId('subscribe-toggle')).toBeDisabled();
+      expect(screen.queryByTestId('subscribe-toggle')).not.toBeInTheDocument();
     });
 
     it('stays the icon-only toggle when only one of the two follow labels is given, and for the list variant nothing renders', () => {

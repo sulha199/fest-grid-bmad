@@ -44,6 +44,10 @@ vi.mock("next-intl", () => {
   };
 });
 
+vi.mock("@/i18n/navigation", () => ({
+  Link: ({ children, href, className }: any) => <a href={href} className={className}>{children}</a>,
+}));
+
 const mockEvent = {
   id: "evt_1",
   eventName: "Test Event",
@@ -346,6 +350,36 @@ describe("CorrectionDialog", () => {
         source: "ai_assisted",
       });
     });
+  });
+
+  // Only a moderator can add an API key, so nobody else is told about "your key".
+  it.each([
+    ["NO_API_KEY", true, "AiAssistedCorrection.errorNoApiKey", "/settings/account?tab=api-keys"],
+    ["NO_API_KEY", false, "AiAssistedCorrection.errorNewPostUnavailable", null],
+    ["QUOTA_EXHAUSTED", true, "AiAssistedCorrection.errorQuotaExhausted", null],
+    ["QUOTA_EXHAUSTED", false, "AiAssistedCorrection.errorAiUnavailable", null],
+  ])("a %s refusal with isModerator=%s shows its own message", async (errorCode, isModerator, message, href) => {
+    server.use(
+      api.mutation("extractEventDataFromUrl", () =>
+        HttpResponse.json({
+          data: { extractEventDataFromUrl: { jobId: null, data: null, errorCode, errorMessage: "refused" } },
+        })
+      )
+    );
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <CorrectionDialog isOpen={true} isModerator={isModerator} onClose={handleClose} event={mockEvent as any} />
+      </QueryClientProvider>
+    );
+    await waitForFormReady();
+
+    fireEvent.click(await screen.findByRole("button", { name: "AiAssistedCorrection.triggerButtonLabel" }));
+    fireEvent.change(await screen.findByLabelText("AiAssistedCorrection.urlInputLabel"), { target: { value: "https://instagram.com/p/123" } });
+    fireEvent.click(screen.getByRole("button", { name: "AiAssistedCorrection.extractButtonLabel" }));
+
+    const shown = await screen.findByText(message);
+    expect(shown.closest("a")?.getAttribute("href") ?? null).toBe(href);
   });
 
   it("hides the AI-assisted trigger for CURATOR_GUIDE accounts (AC2 / Task 6)", async () => {

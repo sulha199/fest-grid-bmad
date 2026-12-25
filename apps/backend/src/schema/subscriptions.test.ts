@@ -54,7 +54,8 @@ test('Subscriptions and API Keys resolvers integration', async (t) => {
   await t.test('setup - get test users and clear existing data', async () => {
     const seededUsers = await db.select().from(users).limit(2);
     assert.ok(seededUsers.length >= 2, 'Should have at least 2 users for cross-user tests');
-    testUser = seededUsers[0];
+    // Following and adding a key are moderator-only, so the acting user of this file is a moderator.
+    testUser = { ...seededUsers[0], role: 'moderator' };
     anotherUser = seededUsers[1];
 
     await db.delete(subscriptions).where(eq(subscriptions.userId, testUser.id));
@@ -462,7 +463,9 @@ test('Subscriptions and API Keys resolvers integration', async (t) => {
     // who is exempt from the cap.
     const capSuffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const [capUser] = await db.insert(users).values({ email: `cap9b-${capSuffix}@example.test` }).returning();
-    mockUser = { userId: capUser.id, role: capUser.role };
+    // Only moderators pass the resolver's role check, and a moderator row is exempt from the cap. A moderator context over
+    // a plain user row is the one way to keep the cap's GraphQL error mapping covered: the cap itself reads the row.
+    mockUser = { userId: capUser.id, role: 'moderator' };
     const capProfileIds: string[] = [];
     const makeProfile = async (n: number) => {
       const [profile] = await db.insert(socialMediaAccountProfiles).values({

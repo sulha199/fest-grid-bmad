@@ -4137,6 +4137,8 @@ Beyond the literal AC text above, this story's creation also added (per this wor
 
 ### Story 3.12: Consolidate Account Settings into a tabbed shell
 
+**Sync note 2026-12-25 (owner, quick-dev):** `/settings/account`, `/posts/select`, the onboarding wizard, following an account and adding a Gemini API key are for moderators only; the menu entries show to moderators and the API refuses the two writes from anyone else (PRD Section 3.7). Acceptance criteria below that say "a user" or "a subscriber" mean a moderator.
+
 **As a** subscriber,
 **I want** API Keys, Subscribed Accounts, Posts, and Notifications consolidated into one tabbed "Account Settings" page (`/settings/account`), with the queue-status page's API-key-health banner and pending-extraction counts absorbed into the relevant tabs,
 **So that** I manage my account in one place instead of navigating between five separate settings pages.
@@ -8115,6 +8117,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Depends on:** 16.5, 16.6, 16.10.
 
 ### Story 16.12: Put Scout in the navigation and give the Feed to moderators
+
+**Sync note 2026-12-25 (owner, quick-dev):** the onboarding wizard is now for moderators only, so the "Discovery for anyone else" ending of the wizard has no visitor to apply to; the Feed gate and the menu move are unchanged.
 
 **As a** user, **I want** Scout in the main menu, **so that** I find it; **as the** owner, **I want** the Feed kept for moderators.
 

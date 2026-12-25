@@ -7,6 +7,8 @@ export interface ProfileMenuEntry {
   icon: LucideIcon;
   requiresModerator?: boolean;
   requiresApiKey?: boolean;
+  /** Draws a rule above the entry: the moderator tools section. Not every moderator-only entry starts a section. */
+  dividerBefore?: boolean;
 }
 
 export const profileMenuEntries: ProfileMenuEntry[] = [
@@ -33,6 +35,7 @@ export const profileMenuEntries: ProfileMenuEntry[] = [
     labelKey: 'accountSettings',
     href: '/settings/account',
     icon: Radio,
+    requiresModerator: true,
   },
   {
     // Story 10.4 (Jobs page): after Account Settings, not a sixth main-navigation item. The finished-since-last-visit
@@ -47,6 +50,7 @@ export const profileMenuEntries: ProfileMenuEntry[] = [
     labelKey: 'manualPostSelection',
     href: '/posts/select',
     icon: Sparkles,
+    requiresModerator: true,
   },
   {
     id: 'reports',
@@ -72,6 +76,7 @@ export const profileMenuEntries: ProfileMenuEntry[] = [
     href: '/moderator/items',
     icon: ShieldAlert,
     requiresModerator: true,
+    dividerBefore: true,
   },
   {
     id: 'moderator-tools',
@@ -79,6 +84,7 @@ export const profileMenuEntries: ProfileMenuEntry[] = [
     href: '/moderator/tools',
     icon: Activity,
     requiresModerator: true,
+    dividerBefore: true,
   },
 ];
 

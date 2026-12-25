@@ -41,11 +41,10 @@ export function SubscribedAccountCard({
       : labels?.followLabel;
 
   const handleClick = isStatusLoading ? undefined : isSubscribed ? onUnsubscribe : onSubscribe;
-  const isDisabled =
-    !!isStatusLoading ||
-    !!isTogglePending ||
-    (!isSubscribed && !onSubscribe) ||
-    (isSubscribed && !onUnsubscribe);
+  // The toggle is drawn only for an action the viewer may take: Follow needs `onSubscribe` (moderators), Following needs
+  // `onUnsubscribe`. While the status loads it is unknown which one applies, so only a viewer who may follow sees it.
+  const hasAction = isStatusLoading || !isSubscribed ? !!onSubscribe : !!onUnsubscribe;
+  const isDisabled = !!isStatusLoading || !!isTogglePending;
 
   const primaryLabel = getAccountIdentityLabel(
     account.displayName,
@@ -101,7 +100,7 @@ export function SubscribedAccountCard({
           {identityContent}
         </div>
       )}
-      {isLabelledFollow && (
+      {isLabelledFollow && hasAction && (
         <div className="ms-4 flex-shrink-0">
           <button
             type="button"
@@ -123,7 +122,7 @@ export function SubscribedAccountCard({
           </button>
         </div>
       )}
-      {variant !== 'list' && !isLabelledFollow && (
+      {variant !== 'list' && !isLabelledFollow && hasAction && (
         <div className="ms-4 flex-shrink-0">
           <button
             type="button"

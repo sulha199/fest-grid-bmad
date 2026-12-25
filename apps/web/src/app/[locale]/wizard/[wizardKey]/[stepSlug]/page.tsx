@@ -6,6 +6,7 @@ import { buildPageMetadata } from '@/lib/metadata';
 import { wizardRegistry } from '@/features/wizard/wizard-registry';
 import { buildWizardMetadataKeys } from '@/features/wizard/metadata-key';
 import { WizardPageContent } from './wizard-page-content';
+import { ModeratorGate } from '@/features/auth/moderator-gate';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,9 +52,11 @@ export default async function WizardStepPage({ params }: { params: Promise<PageP
     notFound();
   }
 
+  const content = <WizardPageContent wizardKey={wizardKey} stepSlug={stepSlug} />;
+
   return (
     <Suspense fallback={<RouteLoader />}>
-      <WizardPageContent wizardKey={wizardKey} stepSlug={stepSlug} />
+      {wizard.requiresModerator ? <ModeratorGate>{content}</ModeratorGate> : content}
     </Suspense>
   );
 }
