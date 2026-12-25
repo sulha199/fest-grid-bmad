@@ -4464,3 +4464,19 @@ items:
      ref: [planning-artifacts/sprint-change-proposal-2026-12-25-public-service-event-type.md],
      touches: [pkg:shared-types],
      note: "value: the owner dropped it on 2026-12-25 (\"public service saja\"). It would be an audience category (AD-44 keeps categories audience-neutral), overlaps EDUCATION and CAREER, needs the main prompt and the replay gate, and a 26th category worsens IDEA-261221-sqm."}
+
+  BUG-261225-kcu:
+    {type: bug, status: backlog, created: 2026-12-25,
+     impact: compliance, effort: m,
+     title: "Privacy gaps the new Privacy Policy had to disclose: PostHog not reset on sign-out, no deletion period for some data, image opt-in mismatch, no Terms link at sign-in",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:auth, pkg:analytics, app:backend, app:infrastructure],
+     note: "Deferred from: quick-dev review of user-menu-legal-pages (2026-12-25). 4 findings."}
+
+  FIND-261225-ikg:
+    {type: finding, status: backlog, created: 2026-12-25,
+     impact: user-visible, effort: s,
+     title: "The profile user menu lacks the WAI-ARIA menu keyboard pattern (focus on first item, arrows, Home, End)",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui],
+     note: "Deferred from: quick-dev review of user-menu-legal-pages (2026-12-25). 1 finding, the fifth of that section."}

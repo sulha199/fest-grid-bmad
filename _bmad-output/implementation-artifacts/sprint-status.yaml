@@ -2663,19 +2663,19 @@ development_status:
   15-2-add-the-discovery-tables-settings-and-the-server-switch: done
   15-3-record-viewed-events-and-show-them-on-a-history-page: in-progress
   15-4-read-discovery-through-the-discovery-query: done
-  15-5-build-and-refresh-a-personal-bucket-within-limits: backlog
+  15-5-build-and-refresh-a-personal-bucket-within-limits: in-progress
   15-6-give-signed-out-visitors-a-shared-fresh-order: in-progress
   15-7-show-the-personal-order-on-the-discovery-page: backlog
   15-8-dismiss-events-with-not-interested: backlog
   15-9-move-discovered-events-down-and-add-the-next-batch: backlog
   15-10-control-personalization-in-settings: backlog
-  15-11-run-the-daily-rebuild: backlog
+  15-11-run-the-daily-rebuild: in-progress
   15-12-rebuild-frequent-users-daily-and-give-returning-users-a-merged-list: backlog
   epic-15-retrospective: optional
   # Added 2026-12-25: Scout (PRD 3.23, FR157 to FR166; spine AD-70 to AD-75; planning-artifacts/scout-shared-contracts.md).
   epic-16: backlog
-  16-1-fix-the-scout-data-structure-tables-and-shared-types: backlog
-  16-2-sort-events-by-start-time-inside-a-day: backlog
+  16-1-fix-the-scout-data-structure-tables-and-shared-types: in-progress
+  16-2-sort-events-by-start-time-inside-a-day: in-progress
   16-3-tell-clients-when-the-event-catalogue-has-changed: backlog
   16-4-turn-saved-filters-into-one-safe-condition: backlog
   16-5-show-one-coming-soon-popup-and-record-interest: backlog

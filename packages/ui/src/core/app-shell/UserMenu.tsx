@@ -1,12 +1,29 @@
 'use client';
 
 import * as React from 'react';
-import { LogOut, X } from 'lucide-react';
-import { profileMenuEntries, ProfileMenuEntry } from './profile-menu-entries';
+import { Check, Languages, LogIn, LogOut, X } from 'lucide-react';
+import { legalMenuEntries, profileMenuEntries, ProfileMenuEntry } from './profile-menu-entries';
 import { CountBadge } from '../count-badge';
 import { OVERLAY_MODAL_Z } from '../overlay-z';
 
+const ITEM_CLASS = 'min-h-11 w-full flex items-center gap-3 px-4 py-2 hover:bg-muted text-sm rounded-md transition-colors text-start';
+
+export interface LanguageOption {
+  /** The locale code (`en`, `id`), also used as the button's `lang`. */
+  code: string;
+  /** The language's own name, never translated ("Bahasa Indonesia"). */
+  label: string;
+}
+
 export interface UserMenuProps {
+  /** `false` shows the signed-out menu: Log in, language and the legal pages, with no account header and no Log Out. */
+  isAuthenticated?: boolean;
+  /** Where the signed-out menu's "Log in" goes. Supplied by the caller: `login-gates.ratchet.test.ts` keeps the path out of this file. */
+  loginHref?: string;
+  /** The languages the visitor can switch to. Fewer than two: no language group. */
+  languageOptions?: LanguageOption[];
+  currentLanguage?: string;
+  onSelectLanguage?: (code: string) => void;
   /** From `lg`, in a collapsed sidebar: the menu opens beside the 76 px sidebar instead of over it. */
   collapsed?: boolean;
   isOpen: boolean;
@@ -34,6 +51,11 @@ export interface UserMenuProps {
 }
 
 export function UserMenu({
+  isAuthenticated = true,
+  loginHref,
+  languageOptions = [],
+  currentLanguage,
+  onSelectLanguage,
   collapsed = false,
   isOpen,
   onClose,
@@ -50,6 +72,7 @@ export function UserMenu({
   resolveHref,
 }: UserMenuProps) {
   const menuRef = React.useRef<HTMLDivElement>(null);
+  const languageLabelId = React.useId();
 
   // Outside click & escape listeners
   React.useEffect(() => {
@@ -85,12 +108,14 @@ export function UserMenu({
   if (!isOpen) return null;
 
   // Filter entries based on role
-  const visibleEntries = profileMenuEntries.filter((entry) => {
-    if (entry.requiresModerator) {
-      return role === 'moderator';
-    }
-    return true;
-  });
+  const visibleEntries = isAuthenticated
+    ? profileMenuEntries.filter((entry) => {
+        if (entry.requiresModerator) {
+          return role === 'moderator';
+        }
+        return true;
+      })
+    : [];
 
   const handleKeyDownOnFirstItem = (e: React.KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Tab' && e.shiftKey) {
@@ -122,14 +147,20 @@ export function UserMenu({
         {/* Mobile Header (with Close Button) */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-border lg:hidden">
           <div className="flex-1 min-w-0 flex items-center gap-3">
-            {avatarUrl ? (
-              <img src={avatarUrl} alt="" referrerPolicy="no-referrer" className="h-8 w-8 rounded-full object-cover flex-shrink-0" />
+            {!isAuthenticated ? (
+              <span className="font-semibold text-sm truncate">{labels.menu || 'Menu'}</span>
             ) : (
-              <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center text-muted-foreground font-medium flex-shrink-0">
-                {(displayName || 'U')[0].toUpperCase()}
-              </div>
+              <>
+                {avatarUrl ? (
+                  <img src={avatarUrl} alt="" referrerPolicy="no-referrer" className="h-8 w-8 rounded-full object-cover flex-shrink-0" />
+                ) : (
+                  <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center text-muted-foreground font-medium flex-shrink-0">
+                    {(displayName || 'U')[0].toUpperCase()}
+                  </div>
+                )}
+                <span className="font-semibold text-sm truncate">{displayName || 'User'}</span>
+              </>
             )}
-            <span className="font-semibold text-sm truncate">{displayName || 'User'}</span>
           </div>
           <button
             type="button"
@@ -141,17 +172,19 @@ export function UserMenu({
           </button>
         </div>
 
-        {/* Desktop Header */}
-        <div className="hidden lg:flex items-center gap-3 px-4 py-3 border-b border-border mb-1">
-          {avatarUrl ? (
-            <img src={avatarUrl} alt="" referrerPolicy="no-referrer" className="h-8 w-8 rounded-full object-cover flex-shrink-0" />
-          ) : (
-            <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center text-muted-foreground font-medium flex-shrink-0">
-              {(displayName || 'U')[0].toUpperCase()}
-            </div>
-          )}
-          <span className="font-semibold text-sm truncate min-w-0">{displayName || 'User'}</span>
-        </div>
+        {/* Desktop Header (signed in only: a signed-out visitor has no account to name) */}
+        {isAuthenticated && (
+          <div className="hidden lg:flex items-center gap-3 px-4 py-3 border-b border-border mb-1">
+            {avatarUrl ? (
+              <img src={avatarUrl} alt="" referrerPolicy="no-referrer" className="h-8 w-8 rounded-full object-cover flex-shrink-0" />
+            ) : (
+              <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center text-muted-foreground font-medium flex-shrink-0">
+                {(displayName || 'U')[0].toUpperCase()}
+              </div>
+            )}
+            <span className="font-semibold text-sm truncate min-w-0">{displayName || 'User'}</span>
+          </div>
+        )}
 
         {/* Links List */}
         <ul className="flex-1 min-h-0 overflow-y-auto px-2 lg:px-1 space-y-0.5">
@@ -172,7 +205,7 @@ export function UserMenu({
                     href={resolveHref ? resolveHref(entry) : (entry.href || '#')}
                     onClick={onClose}
                     onKeyDown={isFirst ? handleKeyDownOnFirstItem : undefined}
-                    className="min-h-11 w-full flex items-center gap-3 px-4 py-2 hover:bg-muted text-sm rounded-md transition-colors text-start"
+                    className={ITEM_CLASS}
                   >
                     <Icon
                       className="h-4 w-4 text-muted-foreground"
@@ -196,24 +229,98 @@ export function UserMenu({
             );
           })}
 
-          {/* Trailing divider always before Log Out */}
+          {!isAuthenticated && (
+            <li>
+              <Link
+                href={loginHref || '#'}
+                onClick={onClose}
+                onKeyDown={handleKeyDownOnFirstItem}
+                className={ITEM_CLASS}
+              >
+                <LogIn aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
+                <span className="flex-1">{labels.login || 'Log In'}</span>
+              </Link>
+            </li>
+          )}
+
           <li className="my-1 border-t border-border" aria-hidden="true" />
 
-          {/* Log Out Trigger */}
-          <li>
-            <button
-              type="button"
-              onClick={() => {
-                onSignOut();
-                onClose();
-              }}
-              onKeyDown={handleKeyDownOnLastItem}
-              className="min-h-11 w-full flex items-center gap-3 px-4 py-2 hover:bg-muted text-sm text-destructive dark:text-red-400 hover:text-destructive dark:hover:text-red-400 rounded-md transition-colors text-start"
-            >
-              <LogOut className="h-4 w-4" />
-              <span>{labels.logout || 'Log Out'}</span>
-            </button>
-          </li>
+          {languageOptions.length > 1 && (
+            <li>
+              <div role="group" aria-labelledby={languageLabelId} className="px-4 py-2">
+                <span id={languageLabelId} className="flex items-center gap-3 text-sm">
+                  <Languages aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
+                  {labels.language || 'Language'}
+                </span>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {languageOptions.map((option) => {
+                    const isCurrent = option.code === currentLanguage;
+                    return (
+                      <button
+                        key={option.code}
+                        type="button"
+                        lang={option.code}
+                        aria-pressed={isCurrent}
+                        onClick={() => {
+                          onClose();
+                          // The button goes away with the menu: focus goes back to the trigger instead of being lost.
+                          triggerRef.current?.focus();
+                          if (!isCurrent) onSelectLanguage?.(option.code);
+                        }}
+                        className={`inline-flex items-center justify-center gap-1 min-h-11 flex-1 whitespace-nowrap rounded-md border-2 border-ink px-3 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary ${isCurrent ? 'bg-brand text-brand-foreground' : 'bg-card text-foreground hover:bg-muted'}`}
+                      >
+                        {/* A mark as well as the fill: colour is never the only signal (WCAG 1.4.1). */}
+                        {isCurrent && <Check aria-hidden="true" className="h-4 w-4 flex-shrink-0" />}
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </li>
+          )}
+
+          {legalMenuEntries.map((entry, index) => {
+            const Icon = entry.icon;
+            // Signed out, the last legal link is the menu's last item; signed in, Log Out is.
+            const isLastItem = !isAuthenticated && index === legalMenuEntries.length - 1;
+            return (
+              <li key={entry.id}>
+                <Link
+                  href={entry.href || '#'}
+                  onClick={onClose}
+                  onKeyDown={isLastItem ? handleKeyDownOnLastItem : undefined}
+                  className={ITEM_CLASS}
+                >
+                  <Icon aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
+                  <span className="flex-1">{labels[entry.labelKey] || entry.labelKey}</span>
+                </Link>
+              </li>
+            );
+          })}
+
+          {isAuthenticated && (
+            <>
+              {/* Trailing divider always before Log Out */}
+              <li className="my-1 border-t border-border" aria-hidden="true" />
+
+              {/* Log Out Trigger */}
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSignOut();
+                    onClose();
+                  }}
+                  onKeyDown={handleKeyDownOnLastItem}
+                  className="min-h-11 w-full flex items-center gap-3 px-4 py-2 hover:bg-muted text-sm text-destructive dark:text-red-400 hover:text-destructive dark:hover:text-red-400 rounded-md transition-colors text-start"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span>{labels.logout || 'Log Out'}</span>
+                </button>
+              </li>
+            </>
+          )}
         </ul>
       </div>
     </>

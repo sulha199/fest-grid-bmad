@@ -66,7 +66,11 @@
     "goCallTitle": "Call the organizer | FestDaily",
     "goCallDescription": "A phone number for an event.",
     "goWarningTitle": "Check this link | FestDaily",
-    "goWarningDescription": "This page asks you to check a link before you continue."
+    "goWarningDescription": "This page asks you to check a link before you continue.",
+    "termsTitle": "Terms of Service | FestDaily",
+    "termsDescription": "The terms for using FestDaily.",
+    "privacyTitle": "Privacy Policy | FestDaily",
+    "privacyDescription": "What data FestDaily collects and how it is used."
   },
   "ModeratorToolsPage": {
     "actorRunsTabLabel": "Actor Runs",
@@ -946,7 +950,8 @@
     "feed": "Feed",
     "favorites": "Favorites",
     "calendar": "Calendar",
-    "login": "Log In"
+    "login": "Log In",
+    "menu": "Menu"
   },
   "SavedLocationsPage": {
     "title": "My Locations",
@@ -1063,7 +1068,10 @@
     "close": "Close",
     "jobs": "Jobs",
     "jobsBadgeLabel": "{count, plural, one {# job finished since you last looked} other {# jobs finished since you last looked}}",
-    "moderatorPendingLabel": "{count, plural, one {# moderator item waiting} other {# moderator items waiting}}"
+    "moderatorPendingLabel": "{count, plural, one {# moderator item waiting} other {# moderator items waiting}}",
+    "language": "Language",
+    "terms": "Terms of Service",
+    "privacy": "Privacy Policy"
   },
   "MyAIFiltersPage": {
     "title": "My AI Filters",
@@ -1683,5 +1691,8 @@
     "checkFailedRetryLabel": "Try again in",
     "checkFailedReady": "You can check this link again now.",
     "checkFailedUnknown": "Please try the check again in a moment."
+  },
+  "Legal": {
+    "lastUpdated": "Last updated: {date}"
   }
 }

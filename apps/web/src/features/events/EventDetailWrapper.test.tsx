@@ -535,7 +535,7 @@ describe("EventDetailWrapper", () => {
     const ended = () => setSchedules({ eventStartDate: "2026-07-01", eventEndDate: "2026-07-02" })
     const upcoming = () => setSchedules({ eventStartDate: "2026-09-01" })
 
-    const labelsMap = { discover: "Discover", feed: "Feed", favorites: "Favorites", calendar: "Calendar", login: "Login" }
+    const labelsMap = { discover: "Discover", feed: "Feed", favorites: "Favorites", calendar: "Calendar", login: "Login", menu: "Menu" }
     const ShellLink = ({ href, children, className }: any) => <a href={href} className={className}>{children}</a>
     const renderIn = (opts: { modal?: boolean; shell?: boolean } = {}) => {
       const node = (

@@ -114,6 +114,7 @@ The following documents contain detailed specifications, architectures, and desi
 
 ### Development Workflow Rules
 
+- **Legal documents upkeep (added 2026-12-25):** a `bmad-quick-dev` run, or a story moving to `review` or `done`, that changes what the Terms of Service or the Privacy Policy say (personal data, vendors, cookies and storage, retention, sign-in, notifications, AI use, data sources, user content, payment) updates `apps/web/content/legal/{terms,privacy}.{en,id}.md` in the same pull request; otherwise it records `Legal docs: no change`. The full trigger list is in the root `CLAUDE.md`, §8 "Legal Documents Upkeep".
 - **Pull Request Template:** The PR template **must** include a mandatory checklist item: "[ ] I have confirmed that any new complex business logic has been moved to the `packages/domain` package and is 100% unit tested."
 
 ---
