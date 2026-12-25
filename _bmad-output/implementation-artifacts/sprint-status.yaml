@@ -2619,7 +2619,7 @@ development_status:
   11-36-measure-month-range-rows-invented-first-of-month-days-and-roundup-name-quality-read-only: done
   11-37-label-a-sample-of-month-rule-pairs-before-reading-the-log-decide-the-switch-scan-stored-pairs: backlog
   # Added 2026-12-25 (CC-261225-sda, sprint-change-proposal-2026-12-25-public-service-event-type.md): the Public Service type, set from the post-extraction call.
-  11-38-measure-how-precisely-the-post-extraction-call-can-tell-a-public-service-post-read-only-poc: backlog
+  11-38-measure-how-precisely-the-post-extraction-call-can-tell-a-public-service-post-read-only-poc: review
   11-39-add-the-public-service-type-set-from-the-post-extraction-call-through-the-replay-gate: backlog
   11-40-offer-the-public-service-type-in-the-web-filters-and-the-correction-form: backlog
   epic-11-retrospective: optional
@@ -2664,12 +2664,12 @@ development_status:
   15-3-record-viewed-events-and-show-them-on-a-history-page: in-progress
   15-4-read-discovery-through-the-discovery-query: done
   15-5-build-and-refresh-a-personal-bucket-within-limits: in-progress
-  15-6-give-signed-out-visitors-a-shared-fresh-order: in-progress
+  15-6-give-signed-out-visitors-a-shared-fresh-order: done
   15-7-show-the-personal-order-on-the-discovery-page: backlog
   15-8-dismiss-events-with-not-interested: backlog
   15-9-move-discovered-events-down-and-add-the-next-batch: backlog
   15-10-control-personalization-in-settings: backlog
-  15-11-run-the-daily-rebuild: in-progress
+  15-11-run-the-daily-rebuild: done
   15-12-rebuild-frequent-users-daily-and-give-returning-users-a-merged-list: backlog
   epic-15-retrospective: optional
   # Added 2026-12-25: Scout (PRD 3.23, FR157 to FR166; spine AD-70 to AD-75; planning-artifacts/scout-shared-contracts.md).

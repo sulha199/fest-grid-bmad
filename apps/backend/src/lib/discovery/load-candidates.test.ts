@@ -4,7 +4,7 @@ import { eq, inArray, like } from 'drizzle-orm';
 import { users, events, schedules, posts, socialMediaAccountProfiles, eventNotInterested } from '@festgrid/database';
 import { db } from '../../db/client.js';
 import { buildDefaultEventDateOrder } from '../events/event-list-conditions.js';
-import { loadDiscoveryCandidates, DISCOVERY_CANDIDATE_WINDOW_DAYS } from './load-candidates.js';
+import { loadDiscoveryCandidates, loadDiscoveryCandidatesByList, DISCOVERY_CANDIDATE_WINDOW_DAYS } from './load-candidates.js';
 
 // Story 15.4 AC 9 and Task 4: the candidate loader, on the real test database. Far-future dates and a pinned `now`.
 const PREFIX = 'discovery-candidates-15-4 ';
@@ -122,5 +122,35 @@ test('loadDiscoveryCandidates (Story 15.4)', async (t) => {
     const byLoader = dayRows.sort((a, b) => (a.startDate! < b.startDate! ? -1 : a.startDate! > b.startDate! ? 1 : a.id.localeCompare(b.id))).map((row) => row.id);
     const byList = (await db.select({ id: events.id }).from(events).where(inArray(events.id, byLoader)).orderBy(buildDefaultEventDateOrder('2036-03-10'))).map((row) => row.id);
     assert.deepStrictEqual(byLoader, byList);
+  });
+
+  // Story 15.6 Task 1: the optional `list` and `ids` options and the per-list wrapper.
+  const todayEvent = await seed('today 15-6', [{ start: '2036-03-10', main: true }]);
+  const dayThree = await seed('day 3 15-6', [{ start: '2036-03-13', main: true }]);
+  const dayEight = await seed('day 8 15-6', [{ start: '2036-03-18', main: true }]);
+  const mine = (rows: { id: string }[]) => rows.map((row) => row.id).filter((id) => eventIds.includes(id)).sort();
+
+  await t.test('list option: TODAY and NEXT_7_DAYS use the list\'s own window, ANYTIME keeps the 60 days (Story 15.6, AD-64 rule 9)', async () => {
+    const base = { userId: null, now: NOW, timezone: 'Asia/Jakarta' };
+    assert.deepStrictEqual(mine(await loadDiscoveryCandidates({ ...base, list: 'TODAY' })), [todayEvent]);
+    assert.deepStrictEqual(mine(await loadDiscoveryCandidates({ ...base, list: 'NEXT_7_DAYS' })), [todayEvent, dayThree].sort());
+    const anytime = mine(await loadDiscoveryCandidates({ ...base, list: 'ANYTIME' }));
+    assert.deepStrictEqual(anytime, mine(await loadDiscoveryCandidates(base)), 'ANYTIME is the default');
+    assert.ok(anytime.includes(dayEight) && anytime.includes(lastDay) && !anytime.includes(afterLastDay));
+    assert.ok(!mine(await loadDiscoveryCandidates({ ...base, list: 'TODAY' })).includes(dayThree));
+  });
+
+  await t.test('ids option: only those events, through the same visibility, no 60-day window; empty ids load nothing', async () => {
+    const base = { userId: null, now: NOW, timezone: 'Asia/Jakarta' };
+    const rows = await loadDiscoveryCandidates({ ...base, ids: [dayThree, ended, afterLastDay, '00000000-0000-4000-8000-0000000000ff'] });
+    assert.deepStrictEqual(rows.map((row) => row.id).sort(), [dayThree, afterLastDay].sort(), 'the ended event is dropped, a day-61 event is kept (no window)');
+    assert.deepStrictEqual(await loadDiscoveryCandidates({ ...base, ids: [] }), []);
+  });
+
+  await t.test('loadDiscoveryCandidatesByList: one array per list, each in its window', async () => {
+    const lists = await loadDiscoveryCandidatesByList({ userId: null, now: NOW, timezone: 'Asia/Jakarta' });
+    assert.deepStrictEqual(mine(lists.today), [todayEvent]);
+    assert.ok(mine(lists.next7).includes(dayThree) && !mine(lists.next7).includes(dayEight));
+    assert.ok(mine(lists.anytime).includes(dayEight));
   });
 });

@@ -30,6 +30,8 @@ export const OpsMetric = {
   PollDrainHintedLongPollHit: 'PollDrainHintedLongPollHit',
   /** A `longPollHint` receive found nothing: a billed 20 s the hint did not need (a wrong hint, or a message that never landed). */
   PollDrainHintedLongPollMiss: 'PollDrainHintedLongPollMiss',
+  /** Story 15.11 (AD-67 rule 5): the last tick of the daily discovery run ended with work left (the anonymous row still due, or users left). One alarm watches it; the infra stack test pins the name. */
+  DiscoveryDailyRunIncomplete: 'DiscoveryDailyRunIncomplete',
 } as const;
 
 export type OpsMetricName = (typeof OpsMetric)[keyof typeof OpsMetric];

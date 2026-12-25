@@ -26,6 +26,7 @@ graph TD
             L_BDWebhook[Lambda: Bright Data Webhook]
             L_AI[Lambda: AI Processor]
             L_Ingest[Lambda: Ingestor]
+            L_Notify[Lambda: Notifier]
         end
 
         subgraph Queues
@@ -76,7 +77,10 @@ graph TD
     
     APIGW --> L_API
 
-    EventBridge -- triggers --> L_Scrape
+    EventBridge -- daily at 03:15 UTC (cron) --> L_Scrape
+    EventBridge -- prod only, every 5 minutes 04:30 to 05:55 UTC: daily discovery rebuild of the signed-out lists, after the scrape has settled --> L_Notify
+    L_Notify -- builds the anonymous discovery lists --> Supabase
+    L_Notify -- reads the queue depth only --> SQS_Ingest
     L_Scrape -- triggers async job (webhooks param) --> Apify
     L_Scrape -- polls/recovers (sweep) --> Apify
     EventBridge -- every 5 minutes: job sweep (expiry, queue promotion, re-admission, late Bright Data results, deletion of registration phones past event end + 1 day, blanking of stored post captions 30 days after their events end, display-flag healing and highlight recompute of active events, job-finished notices) --> L_Scrape

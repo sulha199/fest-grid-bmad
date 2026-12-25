@@ -716,10 +716,14 @@ export class FestgridBackendStack extends cdk.Stack {
       handler: 'handler',
       ...sharedLambdaProps,
       timeout: cdk.Duration.seconds(300),
+      // Story 15.11 (AD-67 rule 5): the daily discovery rebuild runs here; 1024 MB is a start value, to be tuned from the measured Max Memory Used.
+      memorySize: 1024,
       environment: {
         // Story 15.2 (AD-69 rule 1): the Personalized Discovery server switch, default off ('false'), on the API Lambda (serves Query.discovery and its mutations)
         // and the Notifier Lambda (runs the daily rebuild) only. Only the string 'true' turns it on; the owner sets it after the counsel review of AD-69.
         DISCOVERY_PERSONALIZATION_ENABLED: process.env.DISCOVERY_PERSONALIZATION_ENABLED || 'false',
+        // Story 15.11 (AD-67 rule 2): the wait rule reads the depth of DataIngestionQueue (sqs:GetQueueAttributes only, granted below).
+        DATA_INGESTION_QUEUE_URL: dataIngestionQueue.queueUrl,
         STAGE: stageName,
         BACKEND_PORT: '4000',
         DATABASE_URL: dbUrlSecret.secretValue.unsafeUnwrap(),
@@ -759,9 +763,10 @@ export class FestgridBackendStack extends cdk.Stack {
       }));
     }
 
-    // EventBridge Schedule -> L_Scrape (seed run)
+    // EventBridge Schedule -> L_Scrape (seed run). Story 15.11 (AD-67 rule 1): a fixed 03:15 UTC in every stage (was rate(1 day)), so the
+    // daily discovery rebuild (04:30 to 05:55 UTC, prod) has a known scrape to wait for. `festgrid-backend-stack.test.ts` pins this string.
     const scraperScheduleRule = new events.Rule(this, `ScraperScheduleRule-${stageName}`, {
-      schedule: events.Schedule.rate(cdk.Duration.days(1)),
+      schedule: events.Schedule.expression('cron(15 3 * * ? *)'),
     });
     scraperScheduleRule.addTarget(new targets.LambdaFunction(scraperLambda));
 
@@ -820,6 +825,19 @@ export class FestgridBackendStack extends cdk.Stack {
       ingestorPollAndDrainRule.addTarget(new targets.LambdaFunction(ingestorLambda, {
         event: events.RuleTargetInput.fromObject({ jobType: 'poll-and-drain' }),
       }));
+
+      // Story 15.11 (AD-67 rule 1): the daily discovery rebuild ticks the Notifier every 5 minutes from 04:30 to 05:55 UTC, two rules because one
+      // cron expression cannot start at minute 30 of one hour and cover the next. No automatic retry (retryAttempts 0); the branch never throws,
+      // so the Lambda's own async retry never runs it twice either. `daily-rebuild.ts` holds the same times as constants.
+      for (const [id, expression] of [['A', 'cron(30/5 4 * * ? *)'], ['B', 'cron(0/5 5 * * ? *)']] as const) {
+        const rule = new events.Rule(this, `DiscoveryRebuildRule${id}-${stageName}`, {
+          schedule: events.Schedule.expression(expression),
+        });
+        rule.addTarget(new targets.LambdaFunction(notifierLambda, {
+          event: events.RuleTargetInput.fromObject({ jobType: 'discovery-rebuild' }),
+          retryAttempts: 0,
+        }));
+      }
     }
 
     // 5. IAM Permissions
@@ -832,6 +850,8 @@ export class FestgridBackendStack extends cdk.Stack {
     // ESM -- a harmless no-op duplicate grant on dev/staging, where the ESM's implicit grant
     // already covers the same actions.
     scrapingQueue.grantConsumeMessages(scraperLambda);
+    // Story 15.11: the Notifier reads the ingestion queue's depth, nothing else (no receive, delete or send).
+    dataIngestionQueue.grant(notifierLambda, 'sqs:GetQueueAttributes');
     aiProcessingQueue.grantConsumeMessages(aiProcessorLambda);
     // AD-52 Rule 5: the resume pass at the start of each 5-minute tick re-enqueues posts whose failed extraction has a
     // retry due (through enqueuePostForProcessing), so the AI Lambda also sends to its own input queue.
@@ -1211,6 +1231,20 @@ export class FestgridBackendStack extends cdk.Stack {
       });
       noPostsSavedAlarm.addAlarmAction(notifyOps);
       noPostsSavedAlarm.addOkAction(notifyOps);
+
+      // Story 15.11 (AD-67 rule 5): the last tick of the daily discovery rebuild emits this metric when the anonymous row was still due
+      // (or, from Story 15.12, users were left). Quiet days emit nothing, so missing data is fine.
+      const discoveryDailyRunIncompleteAlarm = new cloudwatch.Alarm(this, `DiscoveryDailyRunIncompleteAlarm-${stageName}`, {
+        alarmName: `festgrid-${stageName}-discovery-daily-run-incomplete`,
+        alarmDescription:
+          'The last tick of the daily discovery rebuild (05:55 UTC) ended with work left: the anonymous list was not rebuilt today (or users were left). Find the discovery_rebuild_tick and discovery_rebuild_tick_failed lines in the Notifier Lambda log.',
+        metric: opsMetric('DiscoveryDailyRunIncomplete', cdk.Duration.hours(1)),
+        threshold: 1,
+        evaluationPeriods: 1,
+        comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+        treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+      });
+      discoveryDailyRunIncompleteAlarm.addAlarmAction(notifyOps);
     }
   }
 }
