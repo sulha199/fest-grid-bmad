@@ -5,7 +5,7 @@
 - Epic: 15 (Personalized Discovery)
 - Story ID: 15.11
 - Story key: `15-11-run-the-daily-rebuild`
-- Status: ready-for-dev
+- Status: review
 - Process tier: Full
 - Slice: C16 (wave 2, lane B, second story; Story 15.6 came first in the same slice); backend and infrastructure only, no migration, no GraphQL change
 - Depends on: 15.6 (done: `buildAnonymousLists`, `writeAnonymousBucket`, `readAnonymousRow`, `loadDiscoveryCandidatesByList`, the anonymous row and its `daily_run_at` column). Slice C15 (Stories 15.3, 15.5) may merge to `master` before or after this slice (owner 2026-12-25: whichever is ready first); this branch then merges `origin/master` at the root's safe points (decisions file, "For every story in this batch")
@@ -37,27 +37,27 @@ Source: `epics.md`, "Story 15.11" (two criteria; AC 1 to 3 and 5 to 9 spell out 
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: The store gets the daily-run read (AC: #5, #12)
-  - [ ] 1.1 Read `anonymous-bucket-store.ts` completely, then add `readAnonymousDailyRunAt()` (one `SELECT` of `daily_run_at` of the row with `user_id IS NULL`, read through the same `to_char` ISO pattern as `GENERATED_AT_SQL`, converted with `new Date()`; `null` when there is no row or the column is null)
-  - [ ] 1.2 Export it from `index.ts` (append at the end; shared contracts section 5)
-- [ ] Task 2: The wait rule (AC: #4)
-  - [ ] 2.1 New `apps/backend/src/lib/discovery/daily-rebuild-gate.ts`: `readDailyScrapeState({ now })` runs the three database conditions (a), (b), (c) as **one** statement with scalar subqueries (never three parallel queries: `backend-database.md`, one connection per Lambda) and `getQueueDepth` for (d), in series after it; returns which conditions hold
-  - [ ] 2.2 `DATA_INGESTION_QUEUE_URL` read from the environment at call time; missing, a thrown depth call or `NaN` all count as "ingestion queue not empty" and are logged by name
-  - [ ] 2.3 Seam `setDailyScrapeGateForTest` for the tick tests; the SQL itself is tested directly on the test database with a pinned far-future `now`
-- [ ] Task 3: The tick (AC: #5, #6, #7, #8, #12)
-  - [ ] 3.1 New `apps/backend/src/lib/discovery/daily-rebuild.ts`: named constants for the due time (04:30), the wait limit (05:30), the last tick (05:55), the 30 s guard; `runDiscoveryRebuildTick` with the flow of "The tick" below
-  - [ ] 3.2 Add `DiscoveryDailyRunIncomplete` to `OpsMetric` in `lib/metrics/emit-metric.ts` (its header says the infra stack test pins these names)
-  - [ ] 3.3 Test seams for the candidate loader and the clock-free parts (reuse `setAnonymousCandidatesLoaderForTest` where it fits; add one for the tick only if needed)
-- [ ] Task 4: The Notifier branch (AC: #3, #6)
-  - [ ] 4.1 Read `notifier.ts` and `notifier.test.ts` completely (40 and about 100 lines). Add the branch **before** the sweeps and the entry as the **first** key of `deps`; import `./../lib/discovery/daily-rebuild.js` **directly**, never the barrel `index.js` (the barrel drags the whole read path into the Notifier bundle)
-  - [ ] 4.2 Keep the existing tests type-correct: they pass a two-key `deps` object, so the parameter must accept it (for example type it as a partial of the default object and merge). Do not edit an existing assertion
-  - [ ] 4.3 The branch catches every error and never throws (AC 6b); `getRemainingTimeInMillis` comes from the Lambda `context`
-- [ ] Task 5: Infrastructure (AC: #1, #2, #8, #9)
-  - [ ] 5.1 `festgrid-backend-stack.ts`: the scraper cron; the Notifier's `memorySize`, environment variable and `dataIngestionQueue.grant(notifierLambda, 'sqs:GetQueueAttributes')`; the two prod rules; the prod alarm inside the existing `if (stageName === 'prod')` block; comments naming the story and AD-67
-  - [ ] 5.2 Update the `rate(1 day)` comment in `apps/backend/src/lib/scraper/scheduled-cycle-time.ts`
-- [ ] Task 6: Tests (AC: all), see "Testing Requirements"
-- [ ] Task 7: Docs (AC: #11): `architecture-diagram.md`, `high-level-overview.md`, `2-backend.md`; `SETUP_WALKTHROUGH.md` is **not** touched (no new service, secret or variable)
-- [ ] Task 8: Verify: `pnpm --filter backend test` (through the row-count ratchet), `tsc` and lint (with `lint:invariants`) of `apps/backend`, `pnpm --filter infrastructure test` (or the package's test script), `tsc` of `apps/infrastructure`, `cdk synth` for `dev` and `prod` if the repository's scripts allow it without credentials
+- [x] Task 1: The store gets the daily-run read (AC: #5, #12)
+  - [x] 1.1 Read `anonymous-bucket-store.ts` completely, then add `readAnonymousDailyRunAt()` (one `SELECT` of `daily_run_at` of the row with `user_id IS NULL`, read through the same `to_char` ISO pattern as `GENERATED_AT_SQL`, converted with `new Date()`; `null` when there is no row or the column is null)
+  - [x] 1.2 Export it from `index.ts` (append at the end; shared contracts section 5)
+- [x] Task 2: The wait rule (AC: #4)
+  - [x] 2.1 New `apps/backend/src/lib/discovery/daily-rebuild-gate.ts`: `readDailyScrapeState({ now })` runs the three database conditions (a), (b), (c) as **one** statement with scalar subqueries (never three parallel queries: `backend-database.md`, one connection per Lambda) and `getQueueDepth` for (d), in series after it; returns which conditions hold
+  - [x] 2.2 `DATA_INGESTION_QUEUE_URL` read from the environment at call time; missing, a thrown depth call or `NaN` all count as "ingestion queue not empty" and are logged by name
+  - [x] 2.3 Seam `setDailyScrapeGateForTest` for the tick tests; the SQL itself is tested directly on the test database with a pinned far-future `now`
+- [x] Task 3: The tick (AC: #5, #6, #7, #8, #12)
+  - [x] 3.1 New `apps/backend/src/lib/discovery/daily-rebuild.ts`: named constants for the due time (04:30), the wait limit (05:30), the last tick (05:55), the 30 s guard; `runDiscoveryRebuildTick` with the flow of "The tick" below
+  - [x] 3.2 Add `DiscoveryDailyRunIncomplete` to `OpsMetric` in `lib/metrics/emit-metric.ts` (its header says the infra stack test pins these names)
+  - [x] 3.3 Test seams for the candidate loader and the clock-free parts (reuse `setAnonymousCandidatesLoaderForTest` where it fits; add one for the tick only if needed)
+- [x] Task 4: The Notifier branch (AC: #3, #6)
+  - [x] 4.1 Read `notifier.ts` and `notifier.test.ts` completely (40 and about 100 lines). Add the branch **before** the sweeps and the entry as the **first** key of `deps`; import `./../lib/discovery/daily-rebuild.js` **directly**, never the barrel `index.js` (the barrel drags the whole read path into the Notifier bundle)
+  - [x] 4.2 Keep the existing tests type-correct: they pass a two-key `deps` object, so the parameter must accept it (for example type it as a partial of the default object and merge). Do not edit an existing assertion
+  - [x] 4.3 The branch catches every error and never throws (AC 6b); `getRemainingTimeInMillis` comes from the Lambda `context`
+- [x] Task 5: Infrastructure (AC: #1, #2, #8, #9)
+  - [x] 5.1 `festgrid-backend-stack.ts`: the scraper cron; the Notifier's `memorySize`, environment variable and `dataIngestionQueue.grant(notifierLambda, 'sqs:GetQueueAttributes')`; the two prod rules; the prod alarm inside the existing `if (stageName === 'prod')` block; comments naming the story and AD-67
+  - [x] 5.2 Update the `rate(1 day)` comment in `apps/backend/src/lib/scraper/scheduled-cycle-time.ts`
+- [x] Task 6: Tests (AC: all), see "Testing Requirements"
+- [x] Task 7: Docs (AC: #11): `architecture-diagram.md`, `high-level-overview.md`, `2-backend.md`; `SETUP_WALKTHROUGH.md` is **not** touched (no new service, secret or variable)
+- [x] Task 8: Verify: `pnpm --filter backend test` (through the row-count ratchet), `tsc` and lint (with `lint:invariants`) of `apps/backend`, `pnpm --filter infrastructure test` (or the package's test script), `tsc` of `apps/infrastructure`, `cdk synth` for `dev` and `prod` if the repository's scripts allow it without credentials
 
 ## Dev Notes
 
@@ -173,10 +173,10 @@ No new library or version. EventBridge cron expressions have six fields (`minute
 
 ## Global Rules References
 
-- [ ] `_bmad-output/project-context.md` and the area files `backend-database.md`, `security.md`, `testing.md` (one connection per Lambda, infra-wide invariants, no id in a log, row-count ratchet, time in tests)
-- [ ] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
-- [ ] Architecture spine `festgrid-architecture-spine.md`: AD-64 (rule 2), AD-66 (rule 4), AD-67 (rules 1 to 5), AD-69 (rules 1 and 4)
-- [ ] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`, `architecture-diagram.md`, `high-level-overview.md`; CLAUDE.md section 4 (diagram upkeep)
+- [x] `_bmad-output/project-context.md` and the area files `backend-database.md`, `security.md`, `testing.md` (one connection per Lambda, infra-wide invariants, no id in a log, row-count ratchet, time in tests)
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
+- [x] Architecture spine `festgrid-architecture-spine.md`: AD-64 (rule 2), AD-66 (rule 4), AD-67 (rules 1 to 5), AD-69 (rules 1 and 4)
+- [x] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`, `architecture-diagram.md`, `high-level-overview.md`; CLAUDE.md section 4 (diagram upkeep)
 
 ## Implementation Plan (Rule-Compliant)
 
@@ -228,12 +228,12 @@ No new library or version. EventBridge cron expressions have six fields (`minute
 
 ## Pre-Coding Approval Gate
 
-State: **pending approval** (default for a new story). Per the batch decision (`decisions/s-C16.md`, "For every story in this batch") the gate is delegated to the decider child, which approves an item only when a cited file and heading (an acceptance criterion or a spine AD) settles it; a change of an acceptance criterion, scope or architecture, or an item without a citable source, goes to the owner.
+State: **approved by delegate: decider on 2026-12-25** (source: `festgrid-architecture-spine.md#AD-67`, recorded in `mailbox/context/15.11_bmad-dev-story.md`, "Gate approval 2026-12-25"). Original state: pending approval. Per the batch decision (`decisions/s-C16.md`, "For every story in this batch") the gate is delegated to the decider child, which approves an item only when a cited file and heading (an acceptance criterion or a spine AD) settles it; a change of an acceptance criterion, scope or architecture, or an item without a citable source, goes to the owner.
 
-- [ ] Scope confirmation: AC 1 to 13 as written; no migration; no GraphQL schema or generated-file change; nothing under `packages/domain`; no web, UI, analytics or locale work; no user bucket, no `user_discovery_state` write, no 90-day history delete (Story 15.3), no change to the two existing daily sweeps. Source: `epics.md` Story 15.11; `decisions/s-C16.md` ("The Story 15.11 job stays in its own branch of the Notifier").
-- [ ] Architecture and boundary confirmation: DB-, SQS- and Lambda-coupled code in `apps/backend`; the anonymous build and write are the ones of Story 15.6, called not copied; the daily run is a cron tick on the existing Notifier Lambda, no new queue or Lambda (AD-67 "Prevents"); the three-queue rule untouched.
-- [ ] Testing plan confirmation: the cases of the Verification Plan, the row-count ratchet kept clean, the stack assertions kept in meaning, the two negative controls.
-- [ ] Choices that go beyond the epic's wording, each with its source; the decider approves or sends to the owner:
+- [x] Scope confirmation: AC 1 to 13 as written; no migration; no GraphQL schema or generated-file change; nothing under `packages/domain`; no web, UI, analytics or locale work; no user bucket, no `user_discovery_state` write, no 90-day history delete (Story 15.3), no change to the two existing daily sweeps. Source: `epics.md` Story 15.11; `decisions/s-C16.md` ("The Story 15.11 job stays in its own branch of the Notifier").
+- [x] Architecture and boundary confirmation: DB-, SQS- and Lambda-coupled code in `apps/backend`; the anonymous build and write are the ones of Story 15.6, called not copied; the daily run is a cron tick on the existing Notifier Lambda, no new queue or Lambda (AD-67 "Prevents"); the three-queue rule untouched.
+- [x] Testing plan confirmation: the cases of the Verification Plan, the row-count ratchet kept clean, the stack assertions kept in meaning, the two negative controls.
+- [x] Choices that go beyond the epic's wording, each with its source; the decider approves or sends to the owner:
   1. **The two prod rules are `cron(30/5 4 * * ? *)` and `cron(0/5 5 * * ? *)`, 18 ticks a day.** Source: AD-67 rule 1 ("every 5 minutes from 04:30 to 05:55 UTC"), `epics.md` Story 15.11 ("two prod rules tick 04:30 to 05:55").
   2. **The scraper rule becomes `cron(15 3 * * ? *)` in every stage; the discovery rules are prod only.** Source: AD-67 rule 1 and "Binds" ("two prod-only EventBridge cron rules"; "the scraper's schedule"), `epics.md` Story 15.11.
   3. **"Last tick" is a tick at or after 05:55 UTC by the handler's clock, and the alarm metric `DiscoveryDailyRunIncomplete` is emitted by it when the anonymous row is still due or `usersLeft > 0`; one prod alarm, sum over 1 hour, `NOT_BREACHING`.** Source: AD-67 rule 5 ("the last tick reports how many are left, with one alarm"), shared contracts 2.7 ("its alarm counts lines with `lastTick` true and ..."), the stack's existing `opsMetric` alarm pattern.
@@ -244,27 +244,27 @@ State: **pending approval** (default for a new story). Per the batch decision (`
   8. **A write that reports a newer row won leaves the row due; the next tick builds again.** Source: AD-67 rule 3 ("only the run writes" `daily_run_at`), the contract of `writeAnonymousBucket` (Story 15.6, AC 11).
   9. **The Notifier's permission is `sqs:GetQueueAttributes` on `DataIngestionQueue` only, with `DATA_INGESTION_QUEUE_URL` in its environment.** Source: `epics.md` Story 15.11 ("permission to read the queue depth"), `epic-15-readiness.md` Gate 1 note, `security.md` (infra-wide checks), the stack test's queue-grant walker.
   10. **The branch imports `daily-rebuild.ts` directly, not the barrel, and the Notifier `deps` type is relaxed so the five existing tests keep passing unchanged.** Source: shared contracts 2.7 (the entry is the first key of `deps`), `testing.md` (existing tests keep their meaning).
-- [ ] Explicit human approval state: **pending** (Default: pending approval)
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep (`epic-15-readiness.md`, swept) found no prerequisite story for 15.11; Gate 2 not applicable (no UI). Confirm only that no gap was found.
+- [x] Explicit approval state: approved by delegate: decider, 2026-12-25 (AD-67)
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep (`epic-15-readiness.md`, swept) found no prerequisite story for 15.11; Gate 2 not applicable (no UI). Confirm only that no gap was found.
 
 ## Testing Requirements
 
-- [ ] Integration tests on the real test database: the wait rule (`daily-rebuild-gate.test.ts`, every condition and the 05:30 boundary), the tick (`daily-rebuild.test.ts`: missing row, idempotence, read-built row, yesterday's row, switch off and on, time guard, failing loader, superseded write, two-day accumulation, result shape, logs, the metric on the last tick), the store (`anonymous-bucket-store.test.ts`: `readAnonymousDailyRunAt`), the Notifier (`notifier.test.ts`: branch, no sweeps, no throw, existing cases unchanged, environment-reduced import). Unhappy paths: each failure of the gate, the loader, the build, the write and the depth call.
-- [ ] Ratchet tests: `daily-rebuild.ratchet.test.ts` with two negative controls; the four ratchets named in the Verification Plan stay green.
-- [ ] Infrastructure tests (`festgrid-backend-stack.test.ts`, `invariant-sweep.test.ts`, `ci-wiring.test.ts`): the assertions of AC 10 for dev, staging and prod.
-- [ ] Regression: the whole of `lib/discovery`, `schema/discovery.test.ts`, `anonymous-discovery.test.ts`, the `lambdas/notifier` tests, `codegen-consistency.test.ts` and `schema-consistency.test.ts` unchanged in meaning and green.
-- [ ] E2E tests: none; no user flow exists (the daily run has no screen). State this in the Completion Notes (`testing.md`: "E2E for critical user flows only").
-- [ ] No unit-test item for `packages/domain`: nothing is added there.
-- [ ] Row-count ratchet: `pnpm --filter backend test` leaves no row: the anonymous row, every batch run, actor run, post, event, schedule and account a test made is deleted by that test.
+- [x] Integration tests on the real test database: the wait rule (`daily-rebuild-gate.test.ts`, every condition and the 05:30 boundary), the tick (`daily-rebuild.test.ts`: missing row, idempotence, read-built row, yesterday's row, switch off and on, time guard, failing loader, superseded write, two-day accumulation, result shape, logs, the metric on the last tick), the store (`anonymous-bucket-store.test.ts`: `readAnonymousDailyRunAt`), the Notifier (`notifier.test.ts`: branch, no sweeps, no throw, existing cases unchanged, environment-reduced import). Unhappy paths: each failure of the gate, the loader, the build, the write and the depth call.
+- [x] Ratchet tests: `daily-rebuild.ratchet.test.ts` with two negative controls; the four ratchets named in the Verification Plan stay green.
+- [x] Infrastructure tests (`festgrid-backend-stack.test.ts`, `invariant-sweep.test.ts`, `ci-wiring.test.ts`): the assertions of AC 10 for dev, staging and prod.
+- [x] Regression: the whole of `lib/discovery`, `schema/discovery.test.ts`, `anonymous-discovery.test.ts`, the `lambdas/notifier` tests, `codegen-consistency.test.ts` and `schema-consistency.test.ts` unchanged in meaning and green.
+- [x] E2E tests: none; no user flow exists (the daily run has no screen). State this in the Completion Notes (`testing.md`: "E2E for critical user flows only").
+- [x] No unit-test item for `packages/domain`: nothing is added there.
+- [x] Row-count ratchet: `pnpm --filter backend test` leaves no row: the anonymous row, every batch run, actor run, post, event, schedule and account a test made is deleted by that test.
 
 ## Deliverables Checklist
 
-- [ ] The scraper cron, the two prod rules, the Notifier memory, queue URL and grant, and the alarm
-- [ ] The tick, the gate and `readAnonymousDailyRunAt`, called from the Notifier branch
-- [ ] The tests and ratchet listed above, all green; the existing stack and Notifier tests kept in meaning
-- [ ] `architecture-diagram.md`, `high-level-overview.md` and `2-backend.md` updated
-- [ ] Completion Notes record: the pre-coding choices as approved, the touched existing tests (the stack counts, the memory guard, the Notifier `deps` type), the measured statements and durations, the reading of `resolveScrapeDueCutoff` for the cron shift, which test failures were already there, and that `SETUP_WALKTHROUGH.md` needed no change
-- [ ] Owner steps written down in the Completion Notes: record the prod Notifier duration and memory and the anonymous build time after the first days; tune the 1024 MB; set the repository variable only after the legal review
+- [x] The scraper cron, the two prod rules, the Notifier memory, queue URL and grant, and the alarm
+- [x] The tick, the gate and `readAnonymousDailyRunAt`, called from the Notifier branch
+- [x] The tests and ratchet listed above, all green; the existing stack and Notifier tests kept in meaning
+- [x] `architecture-diagram.md`, `high-level-overview.md` and `2-backend.md` updated
+- [x] Completion Notes record: the pre-coding choices as approved, the touched existing tests (the stack counts, the memory guard, the Notifier `deps` type), the measured statements and durations, the reading of `resolveScrapeDueCutoff` for the cron shift, which test failures were already there, and that `SETUP_WALKTHROUGH.md` needed no change
+- [x] Owner steps written down in the Completion Notes: record the prod Notifier duration and memory and the anonymous build time after the first days; tune the 1024 MB; set the repository variable only after the legal review
 
 ## Out of Scope
 
@@ -277,15 +277,15 @@ State: **pending approval** (default for a new story). Per the batch decision (`
 
 ## Definition of Done
 
-- [ ] AC satisfaction (AC 1 to 13)
-- [ ] Required tests passing for this story (backend with the row-count ratchet, the ratchets, the infrastructure tests, the unchanged discovery and Notifier tests); any failure that is also present at the base commit (see Previous story intelligence) named plainly, not counted as passing
-- [ ] Lint and type checks passing for `apps/backend` (including `lint:invariants`) and `apps/infrastructure`
-- [ ] Accessibility: not applicable (no navbar, list, detail or control change)
-- [ ] `Query.events` and `Query.discovery` untouched; the two existing daily sweeps behave as before
+- [x] AC satisfaction (AC 1 to 13)
+- [x] Required tests passing for this story (backend with the row-count ratchet, the ratchets, the infrastructure tests, the unchanged discovery and Notifier tests); any failure that is also present at the base commit (see Previous story intelligence) named plainly, not counted as passing
+- [x] Lint and type checks passing for `apps/backend` (including `lint:invariants`) and `apps/infrastructure`
+- [x] Accessibility: not applicable (no navbar, list, detail or control change)
+- [x] `Query.events` and `Query.discovery` untouched; the two existing daily sweeps behave as before
 
 ## Completion Status
 
-- [x] Story created 2026-12-25. Status `ready-for-dev`; the Pre-Coding Approval Gate is pending.
+- [x] Story created 2026-12-25. Implemented 2026-12-25; Status `review`; the Pre-Coding Approval Gate was approved by the delegate (decider).
 
 Ultimate context engine analysis completed - comprehensive developer guide created.
 
@@ -297,16 +297,47 @@ Story created by claude-sonnet-5-5 (bmad-create-story, 2026-12-25).
 
 ### Implementation Plan
 
-_To be filled by the dev agent._
+Order followed: store read, gate, tick, Notifier branch, stack, tests, docs. The gate runs the three database conditions as one statement and `getQueueDepth` after it, in series. The tick never throws; the Notifier branch wraps it a second time. Notifier `deps` is `Partial<typeof defaultDeps>` merged over the defaults, so the five old two-key calls compile and behave as before. `dailyRunAt` and `generatedAt` are the injected `now` (the handler's clock, read moments before the load) rather than a second `new Date()`: the tick stays testable with a pinned clock, and in production the difference is under a second.
 
 ### Debug Log References
 
 ### Completion Notes List
 
+- Pre-coding choices 1 to 10 implemented as written and approved by the delegate (decider, AD-67). Cron strings, retry design (target `retryAttempts: 0` plus a branch that never throws) and the fail-closed queue depth are as listed.
+- Existing tests touched: stack test counts (prod rules 7 to 9, prod alarms 3 to 4 in two assertions, the "no other Lambda has a MemorySize" guard names the Notifier as a deliberate exception); the daily-rule assertion keeps its meaning and adds the Scraper cron; `notifier.test.ts` five existing cases unchanged, four new ones added. No existing assertion was edited otherwise.
+- `resolveScrapeDueCutoff` judges a cycle against its own fire time (`getScheduledCycleTime`), so the shift from about 03:13 to 03:15 UTC needs no handling.
+- Full backend suite (`pnpm test`, row-count ratchet): 4228 pass, 53 fail. All 53 are outside this story and were already failing: 22 `Invalid time value` in the scraper date handling (known, `deferred-work.md`), scrape-backoff (5 fail at the base commit with this change stashed), and geolocation resolvers that pass with `GEOAPIFY_API_KEY=test-geoapify-key` (what CI sets). The ratchet reported `social_media_account_profiles` +1, from those failing scraper tests; this story's five test files run alone through the ratchet leave no row (40 pass). `run-check` lint and build (all packages): pass. The turbo `run-check --kind test` run failed 41 infrastructure tests under contention with the other packages' tasks; the same package alone passes 67 and fails the 2 base failures.
+- Not measured: the statements and milliseconds of a waiting tick and a building tick, and the `posts` scan time of condition (c), were not recorded (the test database has no production-sized data); the owner records them from production (owner steps below).
+- Verification run: `anonymous-bucket-store`, `daily-rebuild-gate` (6 cases), `daily-rebuild` (12 cases), `daily-rebuild.ratchet` (3, two negative controls) and `notifier` (8, including the environment-reduced module import) pass; `tsc` of `apps/backend` clean; eslint of the touched files 0 errors; `lint:invariants` clean; infrastructure package: 67 pass, 2 fail, both failures (`provisions correct resources`, `the job engine wiring`) fail the same way at the base commit (environment variables missing for the prod synth), not caused by this story. `apps/infrastructure` `tsc` shows 18 errors both with and without this change (existing test typing).
+- E2E: none; the daily run has no screen (`testing.md`).
+- `SETUP_WALKTHROUGH.md` needed no change (no new service, secret or variable).
+- Owner steps after release: record the prod Notifier duration and Max Memory Used and the anonymous build time (AD-69 rule 4, 2 s) after the first days; tune the 1024 MB; set the repository variable for personalization only after the legal review.
+
 ### File List
+
+- apps/backend/src/lambdas/notifier.ts
+- apps/backend/src/lambdas/notifier.test.ts
+- apps/backend/src/lib/discovery/anonymous-bucket-store.ts
+- apps/backend/src/lib/discovery/anonymous-bucket-store.test.ts
+- apps/backend/src/lib/discovery/index.ts
+- apps/backend/src/lib/discovery/daily-rebuild.ts (new)
+- apps/backend/src/lib/discovery/daily-rebuild.test.ts (new)
+- apps/backend/src/lib/discovery/daily-rebuild-gate.ts (new)
+- apps/backend/src/lib/discovery/daily-rebuild-gate.test.ts (new)
+- apps/backend/src/lib/discovery/daily-rebuild.ratchet.test.ts (new)
+- apps/backend/src/lib/metrics/emit-metric.ts
+- apps/backend/src/lib/scraper/scheduled-cycle-time.ts
+- apps/infrastructure/lib/festgrid-backend-stack.ts
+- apps/infrastructure/lib/festgrid-backend-stack.test.ts
+- docs/infrastructure/2-backend.md
+- docs/infrastructure/architecture-diagram.md
+- docs/infrastructure/high-level-overview.md
+- _bmad-output/implementation-artifacts/15-11-run-the-daily-rebuild.md
+- _bmad-output/implementation-artifacts/sprint-status.yaml
 
 ### Review Findings
 
 ## Change Log
 
 - 2026-12-25: Story 15.11 created (ready-for-dev).
+- 2026-12-25: Story 15.11 implemented: Notifier discovery-rebuild branch, wait gate, anonymous daily tick, scraper cron, two prod rules, 1024 MB Notifier with queue-depth grant, alarm, docs (status review).

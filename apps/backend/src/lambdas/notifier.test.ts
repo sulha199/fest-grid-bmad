@@ -71,4 +71,59 @@ test('notifier lambda handler tests', async (t) => {
 
     assert.strictEqual(scraperAlertCallCount, 1, 'sendScraperProviderDownAlerts should still run even though the other sweep threw first');
   });
+
+  // Story 15.11 (AD-67 rule 5, AC 3 and 6b): the discovery-rebuild branch returns before the sweeps and never throws.
+  await t.test('jobType discovery-rebuild runs the tick once, passes the clock and the remaining time, and calls neither sweep', async () => {
+    const calls: Array<{ now: Date; remaining: number }> = [];
+    let sweeps = 0;
+    await handler({ jobType: 'discovery-rebuild' }, { getRemainingTimeInMillis: () => 123_456 }, {
+      runDiscoveryRebuildTick: async (args: { now: Date; getRemainingTimeInMillis: () => number }) => {
+        calls.push({ now: args.now, remaining: args.getRemainingTimeInMillis() });
+        return { state: 'RAN' as const, anonymousBuilt: false, usersBuilt: 0, usersFailed: 0, usersLeft: 0 };
+      },
+      sendQuotaWarningEmails: async () => { sweeps++; },
+      sendScraperProviderDownAlerts: async () => { sweeps++; },
+    });
+    assert.strictEqual(calls.length, 1);
+    assert.ok(calls[0].now instanceof Date);
+    assert.strictEqual(calls[0].remaining, 123_456);
+    assert.strictEqual(sweeps, 0, 'no sweep runs for a rebuild tick');
+  });
+
+  await t.test('a tick that throws does not make the handler throw (so no Lambda retry runs it twice); the error is logged by name only', async () => {
+    const realError = console.error;
+    const lines: string[] = [];
+    console.error = (...a: unknown[]) => { lines.push(a.map(String).join(' ')); };
+    try {
+      await handler({ jobType: 'discovery-rebuild' }, {}, {
+        runDiscoveryRebuildTick: async () => { throw new TypeError('secret text'); },
+      });
+    } finally {
+      console.error = realError;
+    }
+    assert.ok(lines.some((l) => l.includes('discovery_rebuild_tick_failed') && l.includes('TypeError')));
+    assert.ok(!lines.join(' ').includes('secret text'));
+  });
+
+  await t.test('an event without jobType never calls the tick (the daily rule and a manual invoke keep the sweeps)', async () => {
+    let ticks = 0;
+    let quota = 0;
+    await handler({ source: 'aws.events' }, {}, {
+      runDiscoveryRebuildTick: async () => { ticks++; return { state: 'RAN' as const, anonymousBuilt: false, usersBuilt: 0, usersFailed: 0, usersLeft: 0 }; },
+      sendQuotaWarningEmails: async () => { quota++; },
+      sendScraperProviderDownAlerts: async () => {},
+    });
+    assert.deepStrictEqual([ticks, quota], [0, 1]);
+  });
+
+  await t.test('the Notifier module graph loads with only the Notifier\'s environment variables', async () => {
+    const { spawnSync } = await import('node:child_process');
+    const env: Record<string, string> = {
+      PATH: process.env.PATH ?? '', STAGE: 'dev', BACKEND_PORT: '4000', DATABASE_URL: process.env.DATABASE_URL ?? '',
+      DISCOVERY_PERSONALIZATION_ENABLED: 'false', DATA_INGESTION_QUEUE_URL: 'https://sqs.test/q', SES_FROM_EMAIL_ADDRESS: 'a@example.test',
+      WEB_APP_BASE_URL: 'http://localhost:3000', AWS_REGION: 'us-east-1',
+    };
+    const result = spawnSync(process.execPath, ['--import', 'tsx', '-e', "import('./src/lambdas/notifier.ts').then(() => process.exit(0), (e) => { console.error(e?.name); process.exit(1); })"], { env, cwd: process.cwd(), encoding: 'utf8' });
+    assert.strictEqual(result.status, 0, `notifier import failed: ${result.stderr}`);
+  });
 });

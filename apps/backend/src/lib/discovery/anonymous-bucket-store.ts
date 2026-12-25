@@ -109,3 +109,16 @@ export async function writeAnonymousBucket({ lists, forDay, generatedAt, builtBy
   `)) as unknown as Array<{ id: string }>;
   return rows.length > 0;
 }
+
+/**
+ * Story 15.11 (shared contracts 2.4, used by 15.12): when the daily run last built the anonymous row. `null` when there is no row, or the row
+ * was never built by the daily run (a build by a read never sets it). One `SELECT`.
+ */
+export async function readAnonymousDailyRunAt(): Promise<Date | null> {
+  const rows = (await db.execute(sql`
+    SELECT to_char(daily_run_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS daily_run_at
+    FROM discovery_buckets WHERE user_id IS NULL LIMIT 1
+  `)) as unknown as Array<{ daily_run_at: string | null }>;
+  const value = rows[0]?.daily_run_at;
+  return value ? new Date(value) : null;
+}

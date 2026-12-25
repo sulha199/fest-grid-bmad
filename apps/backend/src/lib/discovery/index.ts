@@ -8,3 +8,6 @@ export { writeAnonymousBucket, ANONYMOUS_BUILD_LEASE_SECONDS } from './anonymous
 export { loadDiscoveryCandidates, loadDiscoveryCandidatesByList, DISCOVERY_CANDIDATE_WINDOW_DAYS } from './load-candidates.js';
 export type { DiscoveryCandidateRow } from './load-candidates.js';
 export { setLocationCandidatesLoaderForTest } from './order-anonymous-by-location.js';
+export { readAnonymousDailyRunAt } from './anonymous-bucket-store.js';
+export { runDiscoveryRebuildTick } from './daily-rebuild.js';
+export type { DiscoveryRebuildTickResult } from './daily-rebuild.js';

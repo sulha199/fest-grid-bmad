@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { discoveryBuckets } from '@festgrid/database';
 import { DISCOVERY_ALGO_VERSION } from '@festgrid/domain/discovery';
 import { db } from '../../db/client.js';
-import { ANONYMOUS_BUILD_LEASE_SECONDS, claimAnonymousBuild, readAnonymousLists, readAnonymousRow, writeAnonymousBucket } from './anonymous-bucket-store.js';
+import { ANONYMOUS_BUILD_LEASE_SECONDS, claimAnonymousBuild, readAnonymousDailyRunAt, readAnonymousLists, readAnonymousRow, writeAnonymousBucket } from './anonymous-bucket-store.js';
 
 // Story 15.6 AC 4, 5, 10, 11: the claim, the write and the read of the one anonymous row, on the real test database. The row is global state:
 // every test starts from no row and the file deletes it at the end (row-count ratchet).
@@ -81,5 +81,16 @@ test('anonymous bucket store (Story 15.6)', async (t) => {
       writeAnonymousBucket({ ...base, generatedAt: new Date('2036-03-10T05:00:01.000Z') }),
     ]);
     assert.strictEqual(await rowCount(), 1);
+  });
+
+  await t.test('readAnonymousDailyRunAt (Story 15.11): null with no row, null for a row never built by the daily run, the time (to the millisecond) after a daily write', async () => {
+    await deleteRow();
+    assert.strictEqual(await readAnonymousDailyRunAt(), null);
+    const generatedAt = new Date('2036-03-10T05:00:00.000Z');
+    await writeAnonymousBucket({ lists: { anytime: [A], today: [], next7: [] }, forDay: '2036-03-10', generatedAt, builtBy: 'INLINE' });
+    assert.strictEqual(await readAnonymousDailyRunAt(), null);
+    const dailyRunAt = new Date('2036-03-10T05:01:02.345Z');
+    await writeAnonymousBucket({ lists: { anytime: [A], today: [], next7: [] }, forDay: '2036-03-10', generatedAt: new Date('2036-03-10T05:01:02.345Z'), builtBy: 'DAILY', dailyRunAt });
+    assert.strictEqual((await readAnonymousDailyRunAt())?.toISOString(), dailyRunAt.toISOString());
   });
 });

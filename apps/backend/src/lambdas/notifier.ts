@@ -1,16 +1,31 @@
 import type { EventBridgeEvent, Context } from 'aws-lambda';
+import { runDiscoveryRebuildTick } from '../lib/discovery/daily-rebuild.js';
 import * as orchestration from '../lib/notifications/send-quota-warning-emails.js';
 import * as scraperProviderAlerts from '../lib/notifications/send-scraper-provider-down-alerts.js';
+
+const defaultDeps = {
+  runDiscoveryRebuildTick,
+  sendQuotaWarningEmails: orchestration.sendQuotaWarningEmails,
+  sendScraperProviderDownAlerts: scraperProviderAlerts.sendScraperProviderDownAlerts,
+};
 
 export const handler = async (
   event: EventBridgeEvent<string, unknown> | any,
   context: Context | any,
-  deps = {
-    sendQuotaWarningEmails: orchestration.sendQuotaWarningEmails,
-    sendScraperProviderDownAlerts: scraperProviderAlerts.sendScraperProviderDownAlerts,
-  }
+  deps: Partial<typeof defaultDeps> = defaultDeps
 ): Promise<void> => {
+  const { runDiscoveryRebuildTick: rebuildTick, sendQuotaWarningEmails, sendScraperProviderDownAlerts } = { ...defaultDeps, ...deps };
   console.log('Notifier lambda invoked', JSON.stringify({ event }));
+
+  // Story 15.11 (AD-67 rule 5): the daily discovery rebuild tick returns before the sweeps. It never throws, so no Lambda-level retry runs it twice.
+  if (event?.jobType === 'discovery-rebuild') {
+    try {
+      await rebuildTick({ now: new Date(), getRemainingTimeInMillis: () => context?.getRemainingTimeInMillis?.() ?? 0 });
+    } catch (err) {
+      console.error(JSON.stringify({ event: 'discovery_rebuild_tick_failed', message: err instanceof Error ? err.name : 'error' }));
+    }
+    return;
+  }
 
   // Each daily sweep call is wrapped in its own try/catch so a failure in one
   // doesn't silently swallow or prevent the other's own error handling
@@ -19,14 +34,14 @@ export const handler = async (
   let hadFailure = false;
 
   try {
-    await deps.sendQuotaWarningEmails();
+    await sendQuotaWarningEmails();
   } catch (err) {
     hadFailure = true;
     console.error('Notifier Lambda: sendQuotaWarningEmails failed:', err);
   }
 
   try {
-    await deps.sendScraperProviderDownAlerts();
+    await sendScraperProviderDownAlerts();
   } catch (err) {
     hadFailure = true;
     console.error('Notifier Lambda: sendScraperProviderDownAlerts failed:', err);
