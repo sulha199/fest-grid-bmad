@@ -437,6 +437,8 @@ export class FestgridBackendStack extends cdk.Stack {
         // Story 11.30 (AD-30 Rule 7, planned rule B): the core-name dedup clue switch, default off ('false'), on every Lambda that runs the matcher
         // (the Ingestor, the AI-processor's re-extract preview, the API's re-extract Apply). Off: the clue is computed and logged, today's decision is used.
         DEDUP_CORE_NAME_CLUE: process.env.DEDUP_CORE_NAME_CLUE || 'false',
+        // Story 11.35 (AD-30 Rule 7, planned rule M): the month-placeholder switch (`off` default, `place`, `all`), on the same three Lambdas.
+        DEDUP_MONTH_PLACEHOLDER: process.env.DEDUP_MONTH_PLACEHOLDER || 'off',
         // Story 15.2 (AD-69 rule 1): the Personalized Discovery server switch, default off ('false'), on the API Lambda (serves Query.discovery and its mutations)
         // and the Notifier Lambda (runs the daily rebuild) only. Only the string 'true' turns it on; the owner sets it after the counsel review of AD-69.
         DISCOVERY_PERSONALIZATION_ENABLED: process.env.DISCOVERY_PERSONALIZATION_ENABLED || 'false',
@@ -681,6 +683,8 @@ export class FestgridBackendStack extends cdk.Stack {
         // Story 11.30 (AD-30 Rule 7, planned rule B): the core-name dedup clue switch, default off ('false'), on every Lambda that runs the matcher
         // (the Ingestor, the AI-processor's re-extract preview, the API's re-extract Apply). Off: the clue is computed and logged, today's decision is used.
         DEDUP_CORE_NAME_CLUE: process.env.DEDUP_CORE_NAME_CLUE || 'false',
+        // Story 11.35 (AD-30 Rule 7, planned rule M): the month-placeholder switch (`off` default, `place`, `all`), on the same three Lambdas.
+        DEDUP_MONTH_PLACEHOLDER: process.env.DEDUP_MONTH_PLACEHOLDER || 'off',
       },
     });
 
@@ -700,6 +704,8 @@ export class FestgridBackendStack extends cdk.Stack {
         // Story 11.30 (AD-30 Rule 7, planned rule B): the core-name dedup clue switch, default off ('false'), on every Lambda that runs the matcher
         // (the Ingestor, the AI-processor's re-extract preview, the API's re-extract Apply). Off: the clue is computed and logged, today's decision is used.
         DEDUP_CORE_NAME_CLUE: process.env.DEDUP_CORE_NAME_CLUE || 'false',
+        // Story 11.35 (AD-30 Rule 7, planned rule M): the month-placeholder switch (`off` default, `place`, `all`), on the same three Lambdas.
+        DEDUP_MONTH_PLACEHOLDER: process.env.DEDUP_MONTH_PLACEHOLDER || 'off',
         SECRETS_SYNCED_AT: secretsSyncedAt,
       },
     });

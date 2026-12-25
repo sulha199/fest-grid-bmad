@@ -740,6 +740,8 @@ export const eventMerges = pgTable('event_merges', {
   repointedAliasIds: jsonb('repointed_alias_ids').$type<string[]>().default([]).notNull(),
   // Story 12.1 -- ids only, never a URL, label or number (a phone option is personal data). Undo moves them back and tolerates a row that no longer exists.
   repointedRegistrationOptionIds: jsonb('repointed_registration_option_ids').$type<string[]>().default([]).notNull(),
+  // Story 11.35 -- ids only: the schedule rows the merge copied onto the winner (step 3). Undo deletes the ones still `month` and referenced by nothing; a journal row from before this column has [] and leaves its copies, as before.
+  copiedScheduleIds: jsonb('copied_schedule_ids').$type<string[]>().default([]).notNull(),
   ...timestamps,
   undoneAt: timestamp('undone_at', { withTimezone: true }),
 });
@@ -940,14 +942,14 @@ export const favorites = pgTable('favorites', {
   eventIdIdx: index('idx_favorites_event_id').on(t.eventId).where(sql`deleted_at IS NULL`),
 }));
 
-// Story 15.2 (AD-64, AD-66 rule 7, AD-67, AD-68): the Personalized Discovery tables. Server-only (RLS on, no policy, migration 0113) and
+// Story 15.2 (AD-64, AD-66 rule 7, AD-67, AD-68): the Personalized Discovery tables. Server-only (RLS on, no policy, migration 0114) and
 // no `deleted_at` on any of them: derived or log-like data, deleted for real (AD-68 rule 6, outside AD-8). The CHECK constraints and the
-// one-anonymous-row partial unique index are hand-written in migration 0113 (drizzle-kit drops them); they are not repeated here.
+// one-anonymous-row partial unique index are hand-written in migration 0114 (drizzle-kit drops them); they are not repeated here.
 
 /** AD-64: the stored discovery lists of one user, or of everyone who is not signed in (the one row whose `user_id` is null). */
 export const discoveryBuckets = pgTable('discovery_buckets', {
   id: uuid('id').defaultRandom().primaryKey(),
-  // Null = the anonymous bucket. A unique constraint lets any number of null rows in, so migration 0113 adds the partial unique index
+  // Null = the anonymous bucket. A unique constraint lets any number of null rows in, so migration 0114 adds the partial unique index
   // `discovery_buckets_one_anonymous_idx` (one row where user_id IS NULL).
   userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).unique(),
   // CHECK (cardinality(col) <= 600) on each of the three lists, in the migration.
@@ -995,7 +997,7 @@ export const eventViews = pgTable('event_views', {
   ...timestamps,
 }, (t) => ({
   unq: unique('event_views_user_id_event_id_unique').on(t.userId, t.eventId),
-  // The History page order (Story 15.3). Builder-level approximation: the DESC ordering is hand-written in migration 0113.
+  // The History page order (Story 15.3). Builder-level approximation: the DESC ordering is hand-written in migration 0114.
   historyIdx: index('idx_event_views_user_history').on(t.userId, t.lastViewedAt, t.eventId),
   // The 90-day delete of the daily sweep never scans the table.
   lastViewedIdx: index('idx_event_views_last_viewed_at').on(t.lastViewedAt),

@@ -25,7 +25,8 @@ import { EventActionPanel } from '../features/events/EventActionPanel';
 import { EventHeaderActions } from '../features/events/EventHeaderActions';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { DestinationCaution } from '../features/events/DestinationCaution';
-import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations, RegistrationSheetHarness } from './event-action-support';
+import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations, RegistrationSheetHarness, tiersSectionProps } from './event-action-support';
+import { EventTiersSection } from '../features/events/EventTiersSection';
 import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
 import { CorrectionForm } from '../features/events/CorrectionForm';
 import { bodyTestLabels } from '../features/events/test-body-labels';
@@ -763,6 +764,20 @@ describe('keyboard: the sheet of registration options (Story 12.6)', () => {
       expect(button).toHaveFocus();
     });
   });
+  it('the "from" line (side card and sheet header) is text, not a Tab stop: the first Tab from the side card reaches its button', async () => {
+    const user = userEvent.setup();
+    render(<RegistrationSheetHarness />);
+    expect(screen.getByText('From Rp50.000')).toBeInTheDocument();
+    await user.tab();
+    expect(document.activeElement).not.toBe(screen.getByText('From Rp50.000'));
+    expect(document.activeElement?.tagName).toBe('BUTTON');
+    await user.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('From Rp50.000')).toBeInTheDocument();
+    await user.tab();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(within(dialog).getByText('From Rp50.000'));
+  });
   it('Tab order inside: the close button, then each row in order (the post link before its action), closed rows keep their link', async () => {
     const user = userEvent.setup();
     render(<RegistrationSheetHarness />);
@@ -1130,5 +1145,30 @@ describe('contact the organizer (Story 12.10 part B): keyboard', () => {
       await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Preview your message' })).toBeNull());
       expect(trigger).toHaveFocus();
     }
+  });
+});
+
+describe('keyboard: the price section (Story 12.6 Part B)', () => {
+  it('Tab reaches the toggle, Enter and Space expand and collapse it, and focus stays on the toggle', async () => {
+    const user = userEvent.setup();
+    render(<EventTiersSection {...tiersSectionProps} />);
+    await user.tab();
+    const toggle = screen.getByRole('button', { name: 'Show all prices (5)' });
+    expect(toggle).toHaveFocus();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    await user.keyboard('{Enter}');
+    const open = screen.getByRole('button', { name: 'Show less' });
+    expect(open).toHaveFocus();
+    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+    await user.keyboard(' ');
+    expect(screen.getByRole('button', { name: 'Show all prices (5)' })).toHaveFocus();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  });
+  it('collapsed, nothing but the toggle is a Tab stop (the hidden rows are not in the document)', async () => {
+    const user = userEvent.setup();
+    render(<EventTiersSection {...tiersSectionProps} />);
+    await user.tab();
+    await user.tab();
+    expect(document.body).toHaveFocus();
   });
 });

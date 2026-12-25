@@ -10,8 +10,7 @@ type Ledger = NonNullable<PrototypeParityRule['acceptedDeviations']>;
 
 export const REGISTRATION_SHEET_PHONE_LEDGERS: Record<string, Ledger> = {
   "phone-options-light": [
-    { anchor: "title", property: "box.y", live: "45.75px", reference: "35.75px", reason: R.SUB_DERIVED, status: 'open' },
-    { anchor: "subtitle", property: "(element)", live: "missing", reference: "present", reason: R.SUB, status: 'open' },
+    { anchor: "subtitle", property: "font-family", live: "\"JetBrains Mono\", monospace, ui-monospace, SFMono-Regular, monospace", reference: "\"JetBrains Mono\", monospace", reason: R.C_FONTSTACK },
     { anchor: "close", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 2px 2px 0px 0px", reference: "rgb(17, 17, 17) 2px 2px 0px 0px", reason: R.SHADOW },
     { anchor: "row1", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 4px 4px 0px 0px", reference: "rgb(17, 17, 17) 4px 4px 0px 0px", reason: R.SHADOW },
     { anchor: "row1-price", property: "(element)", live: "missing", reference: "present", reason: R.CHIPS },
@@ -45,8 +44,7 @@ export const REGISTRATION_SHEET_PHONE_LEDGERS: Record<string, Ledger> = {
   ],
   "phone-options-dark": [
     { anchor: "sheet", property: "color", live: "rgb(246, 244, 224)", reference: "rgb(253, 252, 240)", reason: R.DARKTOKEN },
-    { anchor: "title", property: "box.y", live: "45.75px", reference: "35.75px", reason: R.SUB_DERIVED, status: 'open' },
-    { anchor: "subtitle", property: "(element)", live: "missing", reference: "present", reason: R.SUB, status: 'open' },
+    { anchor: "subtitle", property: "font-family", live: "\"JetBrains Mono\", monospace, ui-monospace, SFMono-Regular, monospace", reference: "\"JetBrains Mono\", monospace", reason: R.C_FONTSTACK },
     { anchor: "close", property: "color", live: "rgb(246, 244, 224)", reference: "rgb(253, 252, 240)", reason: R.DARKTOKEN },
     { anchor: "close", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(237, 235, 212) 2px 2px 0px 0px", reference: "rgb(253, 252, 240) 2px 2px 0px 0px", reason: R.DARKINK },
     { anchor: "row1", property: "color", live: "rgb(246, 244, 224)", reference: "rgb(253, 252, 240)", reason: R.DARKTOKEN },
@@ -91,8 +89,7 @@ export const REGISTRATION_SHEET_PHONE_LEDGERS: Record<string, Ledger> = {
     { anchor: "row3-closed-text", property: "(element)", live: "present", reference: "missing", reason: R.CLOSED_TEXT },
   ],
   "phone-two-options-light": [
-    { anchor: "title", property: "box.y", live: "45.75px", reference: "35.75px", reason: R.SUB_DERIVED, status: 'open' },
-    { anchor: "subtitle", property: "(element)", live: "missing", reference: "present", reason: R.SUB, status: 'open' },
+    { anchor: "subtitle", property: "font-family", live: "\"JetBrains Mono\", monospace, ui-monospace, SFMono-Regular, monospace", reference: "\"JetBrains Mono\", monospace", reason: R.C_FONTSTACK },
     { anchor: "close", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 2px 2px 0px 0px", reference: "rgb(17, 17, 17) 2px 2px 0px 0px", reason: R.SHADOW },
     { anchor: "row1", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 4px 4px 0px 0px", reference: "rgb(17, 17, 17) 4px 4px 0px 0px", reason: R.SHADOW },
     { anchor: "row1-price", property: "(element)", live: "missing", reference: "present", reason: R.CHIPS },
@@ -108,8 +105,7 @@ export const REGISTRATION_SHEET_PHONE_LEDGERS: Record<string, Ledger> = {
     { anchor: "row2-action", property: "padding-left", live: "16px", reference: "0px", reason: R.PAD, status: 'accepted' },
   ],
   "phone-four-options-light": [
-    { anchor: "title", property: "box.y", live: "45.75px", reference: "35.75px", reason: R.SUB_DERIVED, status: 'open' },
-    { anchor: "subtitle", property: "(element)", live: "missing", reference: "present", reason: R.SUB, status: 'open' },
+    { anchor: "subtitle", property: "font-family", live: "\"JetBrains Mono\", monospace, ui-monospace, SFMono-Regular, monospace", reference: "\"JetBrains Mono\", monospace", reason: R.C_FONTSTACK },
     { anchor: "close", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 2px 2px 0px 0px", reference: "rgb(17, 17, 17) 2px 2px 0px 0px", reason: R.SHADOW },
     { anchor: "row1", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 4px 4px 0px 0px", reference: "rgb(17, 17, 17) 4px 4px 0px 0px", reason: R.SHADOW },
     { anchor: "row1-price", property: "(element)", live: "missing", reference: "present", reason: R.CHIPS },
@@ -149,8 +145,7 @@ export const REGISTRATION_SHEET_PHONE_LEDGERS: Record<string, Ledger> = {
   ],
   "phone-states-lowconf-light": [
     { anchor: "sheet", property: "box.height", live: "367.13px", reference: "717.39px", reason: R.FRAMEMIX },
-    { anchor: "title", property: "box.y", live: "45.75px", reference: "35.75px", reason: R.SUB_DERIVED, status: 'open' },
-    { anchor: "subtitle", property: "(element)", live: "missing", reference: "present", reason: R.SUB, status: 'open' },
+    { anchor: "subtitle", property: "font-family", live: "\"JetBrains Mono\", monospace, ui-monospace, SFMono-Regular, monospace", reference: "\"JetBrains Mono\", monospace", reason: R.C_FONTSTACK },
     { anchor: "close", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 2px 2px 0px 0px", reference: "rgb(17, 17, 17) 2px 2px 0px 0px", reason: R.SHADOW },
     { anchor: "body", property: "box.height", live: "275.13px", reference: "625.39px", reason: R.FRAMEMIX },
     { anchor: "row1", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 4px 4px 0px 0px", reference: "rgb(17, 17, 17) 4px 4px 0px 0px", reason: R.SHADOW },
@@ -163,8 +158,7 @@ export const REGISTRATION_SHEET_PHONE_LEDGERS: Record<string, Ledger> = {
   "phone-states-lowconf-dark": [
     { anchor: "sheet", property: "box.height", live: "367.13px", reference: "717.39px", reason: R.FRAMEMIX },
     { anchor: "sheet", property: "color", live: "rgb(246, 244, 224)", reference: "rgb(253, 252, 240)", reason: R.DARKTOKEN },
-    { anchor: "title", property: "box.y", live: "45.75px", reference: "35.75px", reason: R.SUB_DERIVED, status: 'open' },
-    { anchor: "subtitle", property: "(element)", live: "missing", reference: "present", reason: R.SUB, status: 'open' },
+    { anchor: "subtitle", property: "font-family", live: "\"JetBrains Mono\", monospace, ui-monospace, SFMono-Regular, monospace", reference: "\"JetBrains Mono\", monospace", reason: R.C_FONTSTACK },
     { anchor: "close", property: "color", live: "rgb(246, 244, 224)", reference: "rgb(253, 252, 240)", reason: R.DARKTOKEN },
     { anchor: "close", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(237, 235, 212) 2px 2px 0px 0px", reference: "rgb(253, 252, 240) 2px 2px 0px 0px", reason: R.DARKINK },
     { anchor: "body", property: "box.height", live: "275.13px", reference: "625.39px", reason: R.FRAMEMIX },
@@ -185,8 +179,7 @@ export const REGISTRATION_SHEET_PHONE_LEDGERS: Record<string, Ledger> = {
   ],
   "phone-states-loading-light": [
     { anchor: "sheet", property: "box.height", live: "682px", reference: "717.39px", reason: R.FRAMEMIX },
-    { anchor: "title", property: "box.y", live: "45.75px", reference: "35.75px", reason: R.SUB_DERIVED, status: 'open' },
-    { anchor: "subtitle", property: "(element)", live: "missing", reference: "present", reason: R.SUB, status: 'open' },
+    { anchor: "subtitle", property: "font-family", live: "\"JetBrains Mono\", monospace, ui-monospace, SFMono-Regular, monospace", reference: "\"JetBrains Mono\", monospace", reason: R.C_FONTSTACK },
     { anchor: "close", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 2px 2px 0px 0px", reference: "rgb(17, 17, 17) 2px 2px 0px 0px", reason: R.SHADOW },
     { anchor: "body", property: "box.height", live: "590px", reference: "625.39px", reason: R.FRAMEMIX },
     { anchor: "loading-caption", property: "color", live: "rgb(64, 64, 64)", reference: "rgb(17, 17, 17)", reason: R.OPACITY },
@@ -221,8 +214,7 @@ export const REGISTRATION_SHEET_PHONE_LEDGERS: Record<string, Ledger> = {
   "phone-states-loading-dark": [
     { anchor: "sheet", property: "box.height", live: "682px", reference: "717.39px", reason: R.FRAMEMIX },
     { anchor: "sheet", property: "color", live: "rgb(246, 244, 224)", reference: "rgb(253, 252, 240)", reason: R.DARKTOKEN },
-    { anchor: "title", property: "box.y", live: "45.75px", reference: "35.75px", reason: R.SUB_DERIVED, status: 'open' },
-    { anchor: "subtitle", property: "(element)", live: "missing", reference: "present", reason: R.SUB, status: 'open' },
+    { anchor: "subtitle", property: "font-family", live: "\"JetBrains Mono\", monospace, ui-monospace, SFMono-Regular, monospace", reference: "\"JetBrains Mono\", monospace", reason: R.C_FONTSTACK },
     { anchor: "close", property: "color", live: "rgb(246, 244, 224)", reference: "rgb(253, 252, 240)", reason: R.DARKTOKEN },
     { anchor: "close", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(237, 235, 212) 2px 2px 0px 0px", reference: "rgb(253, 252, 240) 2px 2px 0px 0px", reason: R.DARKINK },
     { anchor: "body", property: "box.height", live: "590px", reference: "625.39px", reason: R.FRAMEMIX },
@@ -259,8 +251,7 @@ export const REGISTRATION_SHEET_PHONE_LEDGERS: Record<string, Ledger> = {
     { anchor: "skeleton3-action", property: "background-color", live: "rgb(43, 43, 43)", reference: "rgb(253, 252, 240)", reason: R.SKELETON },
   ],
   "tablet-options-light": [
-    { anchor: "title", property: "box.y", live: "45.75px", reference: "35.75px", reason: R.SUB_DERIVED, status: 'open' },
-    { anchor: "subtitle", property: "(element)", live: "missing", reference: "present", reason: R.SUB, status: 'open' },
+    { anchor: "subtitle", property: "font-family", live: "\"JetBrains Mono\", monospace, ui-monospace, SFMono-Regular, monospace", reference: "\"JetBrains Mono\", monospace", reason: R.C_FONTSTACK },
     { anchor: "close", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 2px 2px 0px 0px", reference: "rgb(17, 17, 17) 2px 2px 0px 0px", reason: R.SHADOW },
     { anchor: "row1", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 4px 4px 0px 0px", reference: "rgb(17, 17, 17) 4px 4px 0px 0px", reason: R.SHADOW },
     { anchor: "row1-price", property: "(element)", live: "missing", reference: "present", reason: R.CHIPS },
@@ -294,8 +285,7 @@ export const REGISTRATION_SHEET_PHONE_LEDGERS: Record<string, Ledger> = {
   ],
   "desktop-dialog-light": [
     { anchor: "sheet", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 4px 4px 0px 0px", reference: "rgb(17, 17, 17) 4px 4px 0px 0px", reason: R.SHADOW },
-    { anchor: "title", property: "box.y", live: "25.75px", reference: "15.75px", reason: R.SUB_DERIVED, status: 'open' },
-    { anchor: "subtitle", property: "(element)", live: "missing", reference: "present", reason: R.SUB, status: 'open' },
+    { anchor: "subtitle", property: "font-family", live: "\"JetBrains Mono\", monospace, ui-monospace, SFMono-Regular, monospace", reference: "\"JetBrains Mono\", monospace", reason: R.C_FONTSTACK },
     { anchor: "close", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 2px 2px 0px 0px", reference: "rgb(17, 17, 17) 2px 2px 0px 0px", reason: R.SHADOW },
     { anchor: "row1", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 4px 4px 0px 0px", reference: "rgb(17, 17, 17) 4px 4px 0px 0px", reason: R.SHADOW },
     { anchor: "row1-price", property: "(element)", live: "missing", reference: "present", reason: R.CHIPS },
@@ -330,8 +320,7 @@ export const REGISTRATION_SHEET_PHONE_LEDGERS: Record<string, Ledger> = {
   "desktop-dialog-dark": [
     { anchor: "sheet", property: "color", live: "rgb(246, 244, 224)", reference: "rgb(253, 252, 240)", reason: R.DARKTOKEN },
     { anchor: "sheet", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(237, 235, 212) 4px 4px 0px 0px", reference: "rgb(253, 252, 240) 4px 4px 0px 0px", reason: R.DARKINK },
-    { anchor: "title", property: "box.y", live: "25.75px", reference: "15.75px", reason: R.SUB_DERIVED, status: 'open' },
-    { anchor: "subtitle", property: "(element)", live: "missing", reference: "present", reason: R.SUB, status: 'open' },
+    { anchor: "subtitle", property: "font-family", live: "\"JetBrains Mono\", monospace, ui-monospace, SFMono-Regular, monospace", reference: "\"JetBrains Mono\", monospace", reason: R.C_FONTSTACK },
     { anchor: "close", property: "color", live: "rgb(246, 244, 224)", reference: "rgb(253, 252, 240)", reason: R.DARKTOKEN },
     { anchor: "close", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(237, 235, 212) 2px 2px 0px 0px", reference: "rgb(253, 252, 240) 2px 2px 0px 0px", reason: R.DARKINK },
     { anchor: "row1", property: "color", live: "rgb(246, 244, 224)", reference: "rgb(253, 252, 240)", reason: R.DARKTOKEN },

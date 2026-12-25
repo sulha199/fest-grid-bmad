@@ -78,6 +78,17 @@ query getEventBySlug($slug: String!) {
     hashtags
     organizerName
     contactInfo
+    fromPrice
+    eventTiers {
+      label
+      kind
+      audience
+      conditions
+      price
+      startDate
+      endDate
+      lowConfidence
+    }
     hasPrivateContact
     links {
       id

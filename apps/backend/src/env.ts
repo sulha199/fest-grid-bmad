@@ -73,6 +73,8 @@ export interface BackendEnv {
   tierMergeEnabled: boolean;
   /** Story 11.30 (AD-30 Rule 7, planned rule B): core-name dedup clue switch, on every Lambda that runs the matcher. `true` only for the exact string "true"; unset or anything else is off (shadow mode: the with-clue decision is computed and logged, today's decision is used). */
   dedupCoreNameClue: boolean;
+  /** Story 11.35 (AD-30 Rule 7, planned rule M): month-placeholder switch, on every Lambda that runs the matcher: `off` (default), `place` or `all`; anything else is `off`. Off: rule M is computed and logged, today's decision is used. */
+  dedupMonthPlaceholder: DedupMonthPlaceholderMode;
   // Story 3.6s (AC7) — an explicit response-size cap on the Gemini extraction call.
   geminiMaxOutputTokens: number;
   // Story 0.i2c — callVendor's (apps/backend/src/lib/vendor-gateway/guarded-call.ts)
@@ -351,10 +353,23 @@ export function isDedupCoreNameClueOn(): boolean {
   return process.env.DEDUP_CORE_NAME_CLUE === 'true';
 }
 
+/** Story 11.35: how rule M (the month-placeholder match) acts. `off` (the default): computed and logged only; `place`: only pairs with a place anchor act; `all`: the name-only branch acts too. */
+export type DedupMonthPlaceholderMode = 'off' | 'place' | 'all';
+
+/**
+ * Story 11.35 (AD-30 Rule 7, planned rule M): the month-placeholder switch, the one place `DEDUP_MONTH_PLACEHOLDER` is read. Anything
+ * other than the exact strings `place` and `all` is `off`. A function for the same reason as `isDedupCoreNameClueOn`.
+ */
+export function getDedupMonthPlaceholderMode(): DedupMonthPlaceholderMode {
+  // eslint-disable-next-line turbo/no-undeclared-env-vars
+  const value = process.env.DEDUP_MONTH_PLACEHOLDER;
+  return value === 'place' || value === 'all' ? value : 'off';
+}
+
 /**
  * Story 15.2 (AD-69 rule 1): the Personalized Discovery server switch, the one place `DISCOVERY_PERSONALIZATION_ENABLED` is read. A function
  * (not `loadBackendEnv()`) so the Notifier Lambda, which carries no `BACKEND_PORT`, can read it without loading the whole environment.
- * Only the exact string `true` switches it on; unset or empty is off. No code reads it yet: Stories 15.4, 15.5, 15.11 and 15.12 import this one function.
+ * Only the exact string `true` switches it on; unset or empty is off. Story 15.4 reads it (the discovery read path and `UserSettings.personalizationAvailable`); Stories 15.5, 15.11 and 15.12 import this same function.
  */
 export function isDiscoveryPersonalizationOn(): boolean {
   // eslint-disable-next-line turbo/no-undeclared-env-vars
@@ -517,6 +532,7 @@ export function loadBackendEnv(): BackendEnv {
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     tierMergeEnabled: process.env.TIER_MERGE_ENABLED === 'true',
     dedupCoreNameClue: isDedupCoreNameClueOn(),
+    dedupMonthPlaceholder: getDedupMonthPlaceholderMode(),
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     geminiMaxOutputTokens: parseInt(process.env.GEMINI_MAX_OUTPUT_TOKENS || '8192', 10),
     // eslint-disable-next-line turbo/no-undeclared-env-vars

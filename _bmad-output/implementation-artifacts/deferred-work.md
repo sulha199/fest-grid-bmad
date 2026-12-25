@@ -1439,6 +1439,34 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `EventTier.label` and `conditions` are free caption text served by an uncached public field with no phone-number check and no retention window; not verified that extraction can put a number there.
 - `slice-ledgers/C6.md` entry for batch s-C6-partb-api omits `packages/graphql-select` from "Shared surfaces touched" and ends before commit `56b141b1` (the pipeline writes the ledger; fix in the pipeline).
 
+## Deferred from: code review of story-15.1 (2026-12-24)
+
+- `DiscoveryConfig` is not validated: an empty `slots*` array throws on `CHAINS[undefined]`, and `maxListSize` of 0 or `lowering.marks` below 2 misbehave silently. Only a caller-supplied config can do it.
+- `boundary.test.ts` is a regex over source text: it misses `require()`, dynamic `import()`, `performance.now` and subfolders, and accepts `../events/buildEventsQueryCondition.js` without checking it is itself pure.
+- The golden test pins the `buildBucket` signal path only; the anonymous and no-signal paths, `accumulateBucket`, `mergeBuckets` and `orderByProximity` can change order without bumping `DISCOVERY_ALGO_VERSION`.
+- `ListFiller.pickAllowed` rescans from the cursor start for each slot: worst case (thousands of candidates from one account) is O(slots x candidates); no worst-case fixture.
+- `selectDemotedIds`: a READ signal of a Not-interested event is dropped from interest but still exempts that event from demotion.
+- `seededHash` hashes UTF-16 code units, not UTF-8 bytes, and `|` is ambiguous between seed and id; harmless for uuids, relevant only if the order is ported to SQL.
+
+## Deferred from: slice review C13 (2026-12-24)
+
+- `buildBucket` throws a RangeError for `now = new Date(NaN)` (`resolveTodayISO` formats it), while `isStale` returns stale for the same input; an invalid or empty `timeZone` silently falls back to the UTC day.
+- `config.ts` comment says the golden test fails until `DISCOVERY_ALGO_VERSION` is bumped; it does not (the golden file holds its own hand-typed version). Only the failure message asks for the bump. Reword the comment or store a hash with the version.
+- Golden fixture has venues at exactly 10 and 30 km (`venueAt`, 111.195 km per degree); the golden order depends on last-ulp `Math.acos` behaviour.
+- `accountId: ''` counts as an account for the 2-in-10 and 20-per-list caps; only `null` is exempt. Religion or holiday cap treats a card with any neutral category as neutral (stricter than the signals side); undocumented.
+- Fallback chains (`CHAINS` in `build-bucket.ts`) and tier ordinals are code, not config; `orderByProximity` uses `Infinity - Infinity` (NaN) as an accidental tie fall-through for two null dates.
+- Example 5 ("A still leads" after lowering) is pinned at signals level only, not through `buildBucket` on the example-1 candidates.
+
+## Deferred from: slice review 1 of C6 (Story 12.6 Part B web) (2026-12-24)
+
+- `apps/web/src/features/events/EventDetailWrapper.tsx` (`tiersToday` hold): the "Harga" section is absent from the server HTML and appears after hydration (it waits for the clock and the zone), so a cold open of an event with tiers shifts the content below it; the skeleton does not draw it (accepted in the gate as data dependent); the section's "ended" zone (viewer's zone when no schedule is RESOLVED) can differ from the API's Asia/Jakarta for a few hours a day (recorded root decision).
+- `EventTiersSection.tsx` toggle "Lihat semua harga (N)": N counts every row, ended ones included, so 2 active and 3 ended tiers read "(5)"; product call, not recorded.
+- `EventTiersSection.tsx`: after "Ringkas" the toggle moves up and focus is not scrolled into view (a long page can leave it under the sticky header); the Free chip sorts first among priced tiers (an addition to the gate, tested, in `frontend-ui.md`).
+- `event-tiers-section.ts` `todayIsoInZone` relies on the `en-CA` locale giving `YYYY-MM-DD` with no guard; `startDate` is requested but unread (a tier that has not started shows as an ordinary active row).
+- "Mulai dari" line is drawn by `EventActionPanel.tsx` (standalone branch) and `RegistrationStatusBlock.tsx` with the same class string; a shared line component would remove the `!(!pending && REGISTER && registration)` coupling. The standalone branch (non-REGISTER primary, pending or failed read) has no test.
+- Tests cover the page route only for the wrapper cases (the popup path is covered by e2e written but not run); the sheet header line is tested from the side card only (not the bar); `seed.ts` has no assertion of its five tiers, which three e2e specs rely on; `mapper.test.ts` label parity uses substring checks on `mapper.ts` and a fixed count of 8.
+- Process: browser proof (e2e, a11y, parity) and the owner's screenshots (AC 13) were not run in the sandbox; `done` should wait for a green CI.
+
 ## Deferred from: code review of story-15.2 (2026-12-24)
 
 - Story 15.6: the anonymous bucket row has no Drizzle-typed conflict target. `user_id` is nullable and unique, so `ON CONFLICT (user_id)` never fires for NULL; the upsert must target the partial index (`ON CONFLICT ((1)) WHERE user_id IS NULL`, raw SQL) or two concurrent first builds raise 23505. The index is hand-written and `schema.ts` does not model it.

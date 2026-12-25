@@ -8,7 +8,7 @@ import type { RegistrationStatusBlockProps } from './RegistrationStatusBlock.typ
  * and text, with the pulsing dot), one host line ("Opens {host}", or the caution text which contains the host), and for an option read from
  * an image the mark and a link to the original post. Props only, no `next-intl`; text is at least 12 px. Plain text, not a live region.
  */
-export function RegistrationStatusBlock({ variant, status, hostText, caution, lowConfidence, className }: RegistrationStatusBlockProps) {
+export function RegistrationStatusBlock({ variant, status, hostText, caution, lowConfidence, fromPriceText = null, className }: RegistrationStatusBlockProps) {
   const onBar = variant === 'bar';
   const textClass = onBar ? 'text-cta-bar-foreground' : 'text-card-foreground';
   const mutedClass = onBar ? 'text-cta-bar-foreground' : 'text-muted-foreground';
@@ -42,6 +42,11 @@ export function RegistrationStatusBlock({ variant, status, hostText, caution, lo
             <span className="min-w-0 line-clamp-2">{status.text}</span>
           </p>
         </div>
+      )}
+      {fromPriceText && variant === 'aside' && (
+        <p data-from-price className="mt-0.5 font-mono text-xs font-normal leading-normal text-foreground">
+          {fromPriceText}
+        </p>
       )}
       {caution ? (
         <DestinationCaution kind={caution.kind} label={caution.label} tone={onBar ? 'onBar' : 'default'} className="[overflow-wrap:anywhere]" />

@@ -22,5 +22,7 @@ export interface RegistrationStatusBlockProps {
   hostText: string | null;
   caution: DestinationCautionProps | null;
   lowConfidence: RegistrationLowConfidence | null;
+  /** Story 12.6 Part B: the side card's "Mulai dari Rp X" line, drawn after the status text inside the block (the frame's order). `aside` only. */
+  fromPriceText?: string | null;
   className?: string;
 }

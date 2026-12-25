@@ -164,6 +164,7 @@ test('buildDedupReviewExport (AI dedup review, piece B1)', async (t) => {
     assert.strictEqual(first.newEvent.location, 'Somewhere');
     assert.strictEqual(first.newEvent.schedules[0].location, 'Grand Mall');
     assert.strictEqual(first.newEvent.schedules[0].startDate, '2026-12-05');
+    assert.strictEqual(first.newEvent.schedules[0].datePrecision, 'day', 'Story 11.35: the schedule precision is exported as a code beside startDate');
     assert.deepStrictEqual(first.candidate.links, ['https://register.example.com/run']);
     assert.strictEqual(first.candidate.detailLevel, 'full');
     assert.deepStrictEqual(first.candidate.sourcePosts, [{ isPrimary: true, accountType: 'ORGANIZER_VENUE_EVENT', publishedAt: '2026-01-01T00:00:00.000Z' }]);
@@ -184,6 +185,17 @@ test('buildDedupReviewExport (AI dedup review, piece B1)', async (t) => {
       assert.ok(Number.isFinite(pair.signals.coreNameSimilarity) && pair.signals.coreNameSimilarity >= 0 && pair.signals.coreNameSimilarity <= 1);
       assert.strictEqual(typeof pair.signals.coreLift, 'boolean');
       assert.ok(!JSON.stringify(pair).includes('coreEventName'));
+    }
+  });
+
+  await t.test('Story 11.35: the evidence carries the rule-M case code (null unless rule M lifted the pair) and the name-only flag, codes only', async () => {
+    const report = await buildDedupReviewExport(db, base);
+    for (const pair of report.pairs) {
+      assert.strictEqual(pair.signals.monthRule, null, 'no month row exists in this fixture set');
+      assert.strictEqual(pair.signals.monthNameOnly, false);
+      for (const event of [pair.candidate, pair.newEvent]) {
+        for (const schedule of event.schedules) assert.ok(schedule.datePrecision === 'day' || schedule.datePrecision === 'month');
+      }
     }
   });
 

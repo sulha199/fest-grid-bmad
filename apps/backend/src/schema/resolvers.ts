@@ -2226,8 +2226,10 @@ export const resolvers: Resolvers = {
     // Story 3.6w (AC1, AC3) -- the suggested-match list's Accept/Reject action. The accept/reject
     // logic lives in `resolveSuggestedMatch` (AD-30 Rule 9), the one entry point every caller
     // shares; this resolver only opens the transaction, maps its typed errors to GraphQL codes and
-    // shapes the response. ACCEPT merges the suggestion's eventId (the newly-ingested event, the
-    // loser) into its candidateEventId (the existing event, the winner); REJECT is a recorded
+    // shapes the response. ACCEPT merges the suggestion's eventId (the newly-ingested event) and
+    // its candidateEventId (the existing event) through `mergeEvents`; the candidate is the winner,
+    // except that a dated new event wins against a month-only stub candidate (Story 11.35 winner
+    // rule, `chooseWinnerEventId`); REJECT is a recorded
     // dismissal with no merge side effects (AC3). Both run in one transaction with the suggestion
     // row locked, so a concurrent resolve cannot overwrite this one.
     resolveSuggestedEventMatch: async (_, { id, action, clues, note }, context, info) => {

@@ -1,5 +1,5 @@
 {
-  "id": "719b2f23-442d-41f6-85c6-8d8d2c995341",
+  "id": "49e32411-e819-4eae-9cd4-79964a3b2a6b",
   "prevId": "3a9f7bfd-908a-4677-b636-45b7f67d6d81",
   "version": "6",
   "dialect": "postgresql",
@@ -1204,116 +1204,6 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {}
     },
-    "public.discovery_buckets": {
-      "name": "discovery_buckets",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "anytime_ids": {
-          "name": "anytime_ids",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::uuid[]"
-        },
-        "today_ids": {
-          "name": "today_ids",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::uuid[]"
-        },
-        "next7_ids": {
-          "name": "next7_ids",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::uuid[]"
-        },
-        "for_day": {
-          "name": "for_day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "generated_at": {
-          "name": "generated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "daily_run_at": {
-          "name": "daily_run_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "built_by": {
-          "name": "built_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "algo_version": {
-          "name": "algo_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "discovery_buckets_user_id_users_id_fk": {
-          "name": "discovery_buckets_user_id_users_id_fk",
-          "tableFrom": "discovery_buckets",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "discovery_buckets_user_id_unique": {
-          "name": "discovery_buckets_user_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "user_id"
-          ]
-        }
-      }
-    },
     "public.embed_domains": {
       "name": "embed_domains",
       "schema": "",
@@ -1681,6 +1571,13 @@
           "notNull": true,
           "default": "'[]'::jsonb"
         },
+        "copied_schedule_ids": {
+          "name": "copied_schedule_ids",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1759,94 +1656,6 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {}
-    },
-    "public.event_not_interested": {
-      "name": "event_not_interested",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event_id": {
-          "name": "event_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "idx_event_not_interested_user_created": {
-          "name": "idx_event_not_interested_user_created",
-          "columns": [
-            "user_id",
-            "created_at"
-          ],
-          "isUnique": false
-        },
-        "idx_event_not_interested_event_id": {
-          "name": "idx_event_not_interested_event_id",
-          "columns": [
-            "event_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "event_not_interested_user_id_users_id_fk": {
-          "name": "event_not_interested_user_id_users_id_fk",
-          "tableFrom": "event_not_interested",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "event_not_interested_event_id_events_id_fk": {
-          "name": "event_not_interested_event_id_events_id_fk",
-          "tableFrom": "event_not_interested",
-          "tableTo": "events",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "event_not_interested_user_id_event_id_unique": {
-          "name": "event_not_interested_user_id_event_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "user_id",
-            "event_id"
-          ]
-        }
-      }
     },
     "public.event_posts": {
       "name": "event_posts",
@@ -2005,123 +1814,6 @@
           "nullsNotDistinct": false,
           "columns": [
             "slug"
-          ]
-        }
-      }
-    },
-    "public.event_views": {
-      "name": "event_views",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event_id": {
-          "name": "event_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "last_viewed_at": {
-          "name": "last_viewed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "read_level": {
-          "name": "read_level",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "idx_event_views_user_history": {
-          "name": "idx_event_views_user_history",
-          "columns": [
-            "user_id",
-            "last_viewed_at",
-            "event_id"
-          ],
-          "isUnique": false
-        },
-        "idx_event_views_last_viewed_at": {
-          "name": "idx_event_views_last_viewed_at",
-          "columns": [
-            "last_viewed_at"
-          ],
-          "isUnique": false
-        },
-        "idx_event_views_event_id": {
-          "name": "idx_event_views_event_id",
-          "columns": [
-            "event_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "event_views_user_id_users_id_fk": {
-          "name": "event_views_user_id_users_id_fk",
-          "tableFrom": "event_views",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "event_views_event_id_events_id_fk": {
-          "name": "event_views_event_id_events_id_fk",
-          "tableFrom": "event_views",
-          "tableTo": "events",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "event_views_user_id_event_id_unique": {
-          "name": "event_views_user_id_event_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "user_id",
-            "event_id"
           ]
         }
       }
@@ -5377,114 +5069,6 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {}
     },
-    "public.user_discovery_state": {
-      "name": "user_discovery_state",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "open_days": {
-          "name": "open_days",
-          "type": "date[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::date[]"
-        },
-        "last_opened_at": {
-          "name": "last_opened_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reset_at": {
-          "name": "reset_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "inputs_changed_at": {
-          "name": "inputs_changed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "discovered_ids": {
-          "name": "discovered_ids",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::uuid[]"
-        },
-        "last_on_demand_build_at": {
-          "name": "last_on_demand_build_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "on_demand_day": {
-          "name": "on_demand_day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "on_demand_count": {
-          "name": "on_demand_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "daily_run_failure_day": {
-          "name": "daily_run_failure_day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "daily_run_failure_count": {
-          "name": "daily_run_failure_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "user_discovery_state_user_id_users_id_fk": {
-          "name": "user_discovery_state_user_id_users_id_fk",
-          "tableFrom": "user_discovery_state",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {}
-    },
     "public.user_locations": {
       "name": "user_locations",
       "schema": "",
@@ -5623,20 +5207,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "personalization_enabled": {
-          "name": "personalization_enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "keep_view_history": {
-          "name": "keep_view_history",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
         },
         "created_at": {
           "name": "created_at",
