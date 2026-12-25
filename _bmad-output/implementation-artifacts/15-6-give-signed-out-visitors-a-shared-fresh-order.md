@@ -110,7 +110,7 @@ A returned row means "you claimed it": the row was missing (a placeholder with a
 
 ### The write
 
-`writeAnonymousBucket({ lists, forDay, generatedAt, builtBy, dailyRunAt? })`: `INSERT ... ON CONFLICT ((1)) WHERE user_id IS NULL DO UPDATE SET anytime_ids, today_ids, next7_ids, for_day, generated_at, built_by, algo_version, updated_at = now() [, daily_run_at when passed] WHERE discovery_buckets.generated_at < EXCLUDED.generated_at`. Arrays are bound as one `string_to_array(csv, ',')::uuid[]` text parameter each (the pooler runs `prepare: false`; same trick as `winnersOfIdsSql`), an empty list as `'{}'`. Every list is at most 600 (the CHECK rejects more; `accumulateBucket` already cut it) and holds no duplicate and no NULL (deferred from 15.2). When the guard `generated_at <` skips the update (a newer write won), the caller serves the lists it built and logs it. `builtBy` is `'INLINE'` for the read and `'DAILY'` for Story 15.11.
+`writeAnonymousBucket({ lists, forDay, generatedAt, builtBy, dailyRunAt? })`: `INSERT ... ON CONFLICT ((1)) WHERE user_id IS NULL DO UPDATE SET anytime_ids, today_ids, next7_ids, for_day, generated_at, built_by, algo_version, updated_at = now() [, daily_run_at when passed] WHERE discovery_buckets.generated_at < EXCLUDED.generated_at OR discovery_buckets.for_day < EXCLUDED.for_day OR discovery_buckets.algo_version <> EXCLUDED.algo_version`. Arrays are bound as one `string_to_array(csv, ',')::uuid[]` text parameter each (the pooler runs `prepare: false`; same trick as `winnersOfIdsSql`), an empty list as `'{}'`. Every list is at most 600 (the CHECK rejects more; `accumulateBucket` already cut it) and holds no duplicate and no NULL (deferred from 15.2). When the guard skips the update (a newer write of the same day and algorithm version won), the caller serves the lists it built and logs it. `builtBy` is `'INLINE'` for the read and `'DAILY'` for Story 15.11.
 
 ### The reader
 
@@ -218,7 +218,7 @@ No new library or version. Drizzle ORM and the `postgres` client are pinned; the
 - AD-64 rule 2 (anonymous accumulates) -> AC 3, Task 3, `accumulateBucket`.
 - AD-64 rule 1 (one pipeline, also for the previous list) and AD-69 rule 5 (ratchet) -> AC 3, AC 12, `survivingIds`.
 - AD-64 rule 9 (the list's date condition, no second filter) -> AC 2, Task 1.
-- AD-64 rule 4 (a write wins only over an older `generated_at`) -> AC 11.
+- AD-64 rule 4 (a write wins only over an older `generated_at`, and, since the review of this story, also over an earlier `for_day` or a different `algo_version`) -> AC 11.
 - AD-65 rule 6 (`orderByProximity` for `ANONYMOUS` with a location, before the first response; location not stored) -> AC 7, Task 5.
 - AD-65 rule 7 (public field, user id from the context only) -> AC 1, AC 8; the story adds no argument.
 - AD-66 rule 2 (a failed build serves the old row, else date order) -> AC 6.
@@ -319,7 +319,7 @@ Story created by claude-sonnet-5-5 (bmad-create-story, 2026-12-25).
 
 ### Debug Log References
 
-- First reader test run: the "another `algo_version`" case failed because the test reused the `now` of the previous rebuild, and a write wins only over an older `generated_at` (AC 11). The test now uses a later `now`; the code is as designed.
+- First reader test run: the "another `algo_version`" case failed because the test reused the `now` of the previous rebuild, and a write then won only over an older `generated_at` (AC 11; the review later added the `for_day` and `algo_version` branches). The test now uses a later `now`; the code is as designed.
 - The ratchet's negative control replaced only the first `userId: null` (inside a comment); it now replaces all.
 
 ### Completion Notes List

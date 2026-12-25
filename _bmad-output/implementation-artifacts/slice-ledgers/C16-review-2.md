@@ -39,4 +39,8 @@ Already deferred by earlier reviews and not repeated: alarm blind to a killed or
 - Acceptance Auditor 3, 9, 10: overlap of read and tick builds (deferred), the old "at most 3" bound replaced by the real bounds in `anonymous-discovery.test.ts` (coverage exists), `readClock` and `lastTick` locals (intended by AC 8, deferred).
 - Review 1 items "Failed tick reports `state: 'RAN'`" and the Notifier bundle size: unchanged, still dismissed.
 
-Result: patches
+## Closed by the root (2026-12-25)
+
+Patch 1 applied by the root (docs and story text only), on the owner's answer to apply every patch of this slice (`decisions/s-C16.md`). No third review.
+
+Result: clean
