@@ -23,6 +23,19 @@
 - **No "Segarkan" button.** The owner asks why it is needed with a good cache; the architecture step confirms that no case needs it.
 - **Shared coming-soon component** (popup) with a "tell me when it is built" button, and two-stage tracking.
 
+## Owner feedback, round 3 (2026-12-25)
+
+- **The feature id is sent with `coming_soon_opened`** as well as with the subscribe event.
+- **The bell must be easy to read as on or off.**
+- Go on to the PRD and the architecture step.
+
+## Bell states
+
+- **Off:** an outline bell on a white tile.
+- **On:** the app's "chosen" look: an ink tile with a solid yellow bell that rings, and the line "Notifikasi menunggu fitur" under the filter summary. The two differ in shape and fill, not only in colour.
+- The bell has a fixed spoken name and `aria-pressed`.
+- Assumption: "on" means the user asked to be notified about **that filter**. Nothing is sent until the feature exists. Tapping an off bell opens the coming-soon popup; "Kabari saya" turns it on. Tapping an on bell shows the confirmation with "Matikan".
+
 ## Behaviour in the prototype
 
 - Editor (bottom sheet): keyword, time, location, type, category. All filled parts must match; any one choice inside a part is enough. An empty filter cannot be saved.
@@ -34,6 +47,7 @@
 ## Shared coming-soon component (proposal)
 
 - A core component in `packages/ui/src/core/`, with tracking passed in as callbacks (as `UpgradeCta` does).
+- `featureId` is a required input of the component and is sent in **both** events (owner requirement).
 - Stage 1, popup opened: `coming_soon_opened { featureId, surface, interestScore: 1 }`.
 - Stage 2, "Kabari saya": `coming_soon_subscribed { featureId, surface, interestScore: 5 }`. The score values are placeholders.
 - Feature ids here: `scout_extra_filter`, `scout_filter_notification`. No filter contents and no location in either event.
@@ -69,6 +83,8 @@ Owner requirement: ids are cached with a last-update value; a changed value clea
 
 ## Open questions
 
-1. **Followed accounts.** With the Feed for moderators only, a regular user who follows accounts has no list of their events. Proposal: a part "from accounts I follow" in a filter.
-2. **Running events.** Under their start date they sit on top and, on a phone, push today's events below. Keep, or list them under today?
-3. **Paging.** Scroll loading (the app's list rule) or numbered pages?
+Not answered when the PRD step started. Until the owner says otherwise:
+
+1. **Followed accounts** (open). With the Feed for moderators only, a regular user who follows accounts has no list of their events. Proposal: a part "from accounts I follow" in a filter.
+2. **Running events.** They sit under their start date, as the owner asked; on a phone that pushes today's events below.
+3. **Paging.** Scroll loading, the app's list rule.
