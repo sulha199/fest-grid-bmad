@@ -89,3 +89,8 @@ Start condition checked by the root on 2026-12-25: slices C13 and C14 are merged
 
 - The Discovery screen asks for 10 events per page, as the list does today; it always sends `limit` and never relies on the server default of 50, because a card counts as discovered when it is returned, not when it is seen (PRD FR152). (owner, 2026-12-25, typed in the root session: "discovery 10")
 - To do in this batch after the running step: add this line to `discovery-shared-contracts.md`, section 4.1, so that C17 reads it. (root)
+
+## Story 15.3: after the third review, 2026-12-25 (owner)
+
+- Fix both open items of "Review Findings (round 3)" now, in one small session, with no fourth review. The end-of-slice review and CI check the result. (owner, 2026-12-25, question of the root session)
+
