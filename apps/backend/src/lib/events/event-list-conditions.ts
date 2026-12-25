@@ -31,8 +31,24 @@ export function flaggedOrNoFlaggedRowSql(eventId: unknown) {
  * file (never user input).
  */
 export function nextDateSortSql(alias: string) {
+  return sql.raw(nextDateSortText(alias));
+}
+
+function nextDateSortText(alias: string): string {
+  return `(CASE WHEN ${alias}.date_precision = 'month' THEN COALESCE(${alias}.display_end_date, ${alias}.display_start_date) ELSE ${alias}.display_start_date END)`;
+}
+
+/**
+ * Story 16.2 (AD-70 rule 1, contracts 6.4): the sort timestamp of a schedule row in the default order, `nextDateSortSql` plus a time:
+ * its `event_start_time`, `23:59:59.999998` when it has none (after the timed rows of its day), and `23:59:59.999999` for a `month` row
+ * (after the dated rows of its month, which already sorts by that month's last day). `date + time` is a `timestamp` (no zone): it is only
+ * ordered, never compared with a `timestamptz`. The domain mirrors it by `scheduleSortKey` (`packages/domain/src/events/schedule-sort-key.ts`;
+ * the parity test keeps the two equal). `nextDateSortSql` stays: the Discovery candidate loader (`load-candidates.ts`) uses it.
+ * `alias` is a literal of this file (never user input).
+ */
+export function nextSortTimestampSql(alias: string) {
   return sql.raw(
-    `(CASE WHEN ${alias}.date_precision = 'month' THEN COALESCE(${alias}.display_end_date, ${alias}.display_start_date) ELSE ${alias}.display_start_date END)`
+    `(${nextDateSortText(alias)} + CASE WHEN ${alias}.date_precision = 'month' THEN time '23:59:59.999999' ELSE COALESCE(${alias}.event_start_time, time '23:59:59.999998') END)`
   );
 }
 
@@ -190,14 +206,19 @@ export const eventListRowProjection = {
 };
 
 /**
- * The default (Discovery) order of the flat list, `ORDER BY` fragment: the event's next-upcoming schedule date, falling back to its main
- * schedule date, then to its earliest-start schedule date (Story 2.7). Keep this chain (upcoming → main → earliest-start) in sync with
- * `packages/domain/src/events/selectDisplaySchedule.ts`, including the same-date tie-break on event_start_time ASC NULLS LAST. `today` is
- * the viewer's day (`yyyy-mm-dd`).
+ * The default (Discovery) order of the flat list, `ORDER BY` fragment: the event's next-upcoming schedule, falling back to its main
+ * schedule, then to its earliest schedule (Story 2.7), each read as ONE timestamp (`nextSortTimestampSql`): the date, then the start time
+ * (Story 16.2, AD-70 rule 1). Keep this chain (upcoming → main → earliest) and the key in sync with
+ * `packages/domain/src/events/selectDisplaySchedule.ts` and `schedule-sort-key.ts`; the parity test
+ * `event-sort-order.parity.test.ts` runs both on the same fixtures. `today` is the viewer's day (`yyyy-mm-dd`).
  *
- * The key is a date, and hundreds of events share one, so it alone is not a total order: under LIMIT/OFFSET Postgres may break the ties
- * differently per page, which repeated one card and skipped another while Discovery scrolled (2026-10-30: one pass over 664 rows held 614
- * distinct events). `events.id` as the last key makes the order total; a new sort key goes before it, never after.
+ * Each subquery RETURNS the timestamp, never only the date: the time must reach the outer key, and the time always belongs to the schedule
+ * that gives the date (no second `COALESCE` for the time). An event whose next schedule has no time sorts as an untimed row of that day,
+ * never at the time of its main schedule.
+ *
+ * The key is a timestamp, and many events share one, so it alone is not a total order: under LIMIT/OFFSET Postgres may break the ties
+ * differently per page, which repeated one card and skipped another while Discovery scrolled (2026-10-30: one pass over 664 rows held
+ * 614 distinct events). `events.id` as the last key makes the order total; a new sort key goes before it, never after.
  * Story 11.13 (AD-58 Rule 3): every subquery reads the DISPLAY date of the flagged rows (`is_display`). A main row that is not flagged has
  * no display date, so the key falls through to the earliest flagged row.
  * Story 11.33 (AD-58 planned amendment 3): a `month` row sorts by the LAST day of its month (`nextDateSortSql`), so a month-only event
@@ -206,19 +227,19 @@ export const eventListRowProjection = {
 export function buildDefaultEventDateOrder(today: string): SQL {
   return sql`
             COALESCE(
-              (SELECT ${nextDateSortSql('s2')} FROM schedules s2
+              (SELECT ${nextSortTimestampSql('s2')} FROM schedules s2
                 WHERE s2.event_id = ${events.id}
                   AND s2.is_display
                   AND COALESCE(s2.display_end_date, s2.display_start_date) >= ${today}
-                ORDER BY ${nextDateSortSql('s2')} ASC, s2.event_start_time ASC NULLS LAST
+                ORDER BY ${nextSortTimestampSql('s2')} ASC
                 LIMIT 1),
-              (SELECT ${nextDateSortSql('s3')} FROM schedules s3
+              (SELECT ${nextSortTimestampSql('s3')} FROM schedules s3
                 WHERE s3.event_id = ${events.id} AND s3.is_main_schedule = true AND s3.is_display
-                ORDER BY ${nextDateSortSql('s3')} ASC, s3.event_start_time ASC NULLS LAST
+                ORDER BY ${nextSortTimestampSql('s3')} ASC
                 LIMIT 1),
-              (SELECT ${nextDateSortSql('s4')} FROM schedules s4
+              (SELECT ${nextSortTimestampSql('s4')} FROM schedules s4
                 WHERE s4.event_id = ${events.id} AND s4.is_display
-                ORDER BY ${nextDateSortSql('s4')} ASC, s4.event_start_time ASC NULLS LAST
+                ORDER BY ${nextSortTimestampSql('s4')} ASC
                 LIMIT 1)
             ) ASC,
             ${events.id} ASC

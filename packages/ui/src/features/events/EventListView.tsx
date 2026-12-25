@@ -3,7 +3,6 @@ import { EventListViewItem, EventListViewProps } from './EventListView.types';
 import { GridContainer } from '../../core/grid-container';
 import { useGridColumns } from './GridColumnsContext';
 import { selectDisplaySchedule, selectCardDisplaySchedule, resolveScheduleTimezone, getDummyDateLabelParts, getMonthDateParts } from '@festgrid/domain/events';
-import { useScopedTimezone } from '../../hooks';
 
 /** The "wide" mode of the column toggle: one column on a phone or tablet, two wide columns from `lg` (the desktop sidebar) up (module constant: GridContainer memoizes on it). */
 const WIDE_COLUMN_COUNTS = { base: 1, md: 1, lg: 2, xl: 2, twoXl: 2 };
@@ -28,11 +27,11 @@ export function EventListView<TEvent extends EventListViewItem>({
   loadingMoreLabel,
   skeletonCount = 6,
   className,
+  viewerTimezone,
 }: EventListViewProps<TEvent>) {
   // The header's column toggle (owner prototype 2026-12-22): "wide" is one column on a phone or tablet and two wide columns from `lg` up,
   // the other mode is the multi-column masonry that adds a column per breakpoint.
   const columns = useGridColumns();
-  const viewerTimezone = useScopedTimezone();
   const gridProps =
     columns === 1
       ? { columnCounts: WIDE_COLUMN_COUNTS, className }
@@ -86,6 +85,7 @@ export function EventListView<TEvent extends EventListViewItem>({
             // back to the main schedule, then the first schedule), instead of
             // always preferring the main schedule.
             // Story 11.14: the row choice follows the venue day for a flagged dummy-date row (`selectCardDisplaySchedule`).
+            // Story 16.2 (AD-70 rule 3): `viewerTimezone` is the viewer's day the list is sorted by, so the card shows the date of its place in the list.
             const displaySchedule = selectCardDisplaySchedule(event.schedules ?? [], new Date(), viewerTimezone, selectDisplaySchedule);
             // Story 2.7 — the display schedule drives the shown date, but price
             // (and by extension any other main-schedule-only field this pattern is

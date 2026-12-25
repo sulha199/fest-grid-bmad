@@ -298,6 +298,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
             content: (
               <EventListView
                 status={listStatus === "pending" ? "loading" : listStatus}
+                viewerTimezone={timezone}
                 events={events}
                 errorMessage={t("errorState")}
                 errorDetail={error?.message || "Unknown error"}

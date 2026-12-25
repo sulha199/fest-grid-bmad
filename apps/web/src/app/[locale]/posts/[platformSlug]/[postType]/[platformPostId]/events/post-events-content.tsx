@@ -193,6 +193,7 @@ export default function PostEventsContent({ postId, account }: PostEventsContent
 
       <EventListView
         status={listStatus}
+        viewerTimezone={timezone}
         events={events}
         errorMessage={tPage("errorState")}
         errorDetail={idSnapshotError?.message || error?.message || "Unknown error"}

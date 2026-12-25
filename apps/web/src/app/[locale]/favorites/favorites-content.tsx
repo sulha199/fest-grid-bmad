@@ -434,6 +434,7 @@ export function FavoritesContent() {
             content: (
                 <EventListView
                   status={listStatus}
+                  viewerTimezone={timezone}
                 events={events}
                 errorMessage={t("errorState")}
                 errorDetail={idSnapshotError?.message || error?.message || "Unknown error"}

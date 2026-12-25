@@ -1486,6 +1486,10 @@ Not implemented here per this investigation's explicit scope (investigation only
 - Stories 15.7, 15.12: a call with `ids` answers `source: OWN` for any signed-in caller with the switch on and `personalized` not false (`read-pipeline.ts:226`), without reading `personalizationEnabled`, while AC 3 of 15.4 and AD-65 rule 7 say personalization off gives `DATE`; a signed-out `ids` call always says `DATE` even when its ids came from the anonymous bucket. Disclosed in the story's Query plan and closed by per-story review, but the AC text was not amended and the impression event of 15.7 and 15.12 reads `source`. Decide the label (amend AC 3, or read the settings on `ids`) before they ship.
 - `discovery-switch-single-read.ratchet.test.ts:17`: the `SWITCH_READ` regex misses a destructured read (`const { DISCOVERY_PERSONALIZATION_ENABLED } = process.env`) and `stripComments` drops text after a `//` inside a string on the same line; the negative controls cover neither shape.
 
+## Deferred from: code review of story-16-1 (2026-12-25)
+
+- Story 16.1 (`scout_filters.saved_location_id`): `ON DELETE SET NULL` only runs on a hard delete of the `user_locations` row, and that table is soft-deleted (`deleted_at`). A `SAVED_LOCATION` filter can therefore point at a soft-deleted location; the stories that read or write a filter's place (16.4 condition builder, 16.6 API, 16.8 to 16.10 editor, store and page; not 16.3, the catalogue version) must treat such a row as gone, and a test there should cover it.
+
 ## Deferred from: quick-dev review of user-menu-legal-pages (2026-12-25)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
@@ -1503,6 +1507,32 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
   summary: The profile user menu does not follow the WAI-ARIA menu button pattern required for a hand-rolled menu (no focus on the first item, no arrow, Home or End keys).
   evidence: `packages/ui/src/core/app-shell/UserMenu.tsx` only handles Escape, outside click and Tab at the ends; `frontend-ui.md` Accessibility rule 4. Now reaches signed-out visitors too.
+
+## Deferred from: code review of story-16-2 (2026-12-25)
+
+- Story 16.2 (`select-card-display-schedule.ts`): the Story 11.14 label-row rescue sort orders by `localeCompare` on the start date and the raw `eventStartTime` (`'99'` for none), not by the shared sort key of `schedule-sort-key.ts`: `09:00` and `09:00:00` compare unequal and a month row has no rule there. Only reached when a flagged label row is rescued; AC 4 says to keep that logic as it is.
+- Story 16.2 (`EventListView.tsx`): a page left open past the viewer's midnight renders cards with `new Date()` while the loaded order used the day of the fetch, so a card can show the next schedule before the list is refetched. The same gap existed with the UTC day.
+- Story 16.2 (`schedule-sort-key.ts`): a schedule payload without `datePrecision` (a list document that does not select it) reads a month row as a day row at its first day. AC 7 keeps the list documents unchanged; the Archive card shows a date only.
+- Story 16.2 (`schedule-sort-key.ts`): a stored time `24:00:00` is valid in Postgres (the SQL key is the next midnight) and counts as "no time" in the domain. No writer produces it today.
+
+## Deferred from: code review of slice C19 (2026-12-25)
+
+- Migration 0115 (`scout_filters`): both indexes are partial, so no index serves `ON DELETE CASCADE` from `users` for soft-deleted rows, the Story 16.6 "highest position + 1, deleted rows counted" read, or `ON DELETE SET NULL` on `saved_location_id` (no index on that column). Harmless while the table is small; the indexes are copied from scout-shared-contracts 3.1, so a change is a contract change (a new migration). Decide before 16.6 ships or when the table grows.
+- Migration 0115 CHECKs: `cardinality(types) > 0` counts an array holding only NULL, and `keyword` accepts a whitespace-only string, so such a row passes `scout_filters_not_empty_check`. The 16.5/16.6 writer must trim and reject both; pin it with a test there.
+- `scout_filters` `SAVED_LOCATION` with a NULL `saved_location_id` is valid on INSERT (it must stay valid after `SET NULL`); the 16.6 create path must refuse a null id.
+- `apps/backend/src/lib/discovery/load-candidates.ts:85`: the Discovery candidate loader keeps `nextDateSortSql ASC, event_start_time ASC NULLS LAST, id`, a third mechanism beside the list's SQL key and `scheduleSortKey`. A month row with a start time, or two rows on one date, can be picked differently from the list. Reads only the date today; no test pins it to the shared key.
+- `resolveEventSortDay` / `selectDisplaySchedule` with an invalid `viewerTimezone` count the UTC day, while the server's `resolveViewerTimezone` falls back to the stored zone, the browser zone, then the default. The web always sends a valid zone; direct API callers see a different day for the card and the list.
+- `Query.events` pages by OFFSET and each request recomputes the viewer day, so a viewer's midnight between two page fetches can repeat or skip a card (the card-side midnight gap is already deferred above).
+- `EventListView.viewerTimezone` is optional and falls back to the UTC day; the ratchet scans `apps/web/src` only, so a new consumer (a Scout results list, Story 16.10) that wraps it in `ScopedLocaleProvider` silently loses the zone. Make the prop required, or extend the ratchet, when the next consumer is added.
+- Sort key vs domain parity fixtures miss: `24:00:00` / `23:59:60`, a real time equal to the untimed or month marker, several `is_main_schedule` rows or tied stamps, rows without `isDisplay`, and the end-date fallback (`display_end_date` null, `event_end_date` set; SQL `COALESCE(display_end_date, display_start_date)` against domain `displayEndDate ?? eventEndDate ?? start`). `HH:MM` against `HH:MM:SS` fixtures prove nothing in the database (the `time` column normalises both). No test runs `selectCardDisplaySchedule` against the SQL order on the shared fixtures, and no test reads `Query.discovery` with start times (AC 1 and AC 4).
+- Wall-clock key compared across venue zones (a 19:00 WIT event ties a 19:00 WIB one). By design of AD-70 (venue wall clock, viewer day); recorded as a known limit.
+
+## Deferred from: code review of slice C19, round 2 (2026-12-25)
+
+- `apps/web/src/app/[locale]/archive/archive-content.tsx:70` and `.../posts/.../events/post-events-content.tsx:83` use `useViewerTimezone()` and do not wait for `settled` (the other pages use `useViewerTimezoneState` and `enabled`). A signed-in viewer whose stored zone differs from the browser zone gets one request and render with the browser zone, then a refetch when `me` resolves (zone is in the query key, so list and cards stay consistent; the cost is one extra request and a flash).
+- `packages/database/migrations/0115_good_masked_marvel.sql` (`feature_interests`): no database cap on rows per user and no retention; the closed list of feature ids lives in code (`isComingSoonFeatureId`). Decide cap and clean-up with the writer story (16.5/16.6).
+- Contract 6.4 says a Scout day label and its card use the same row, but `resolveEventSortDay` calls `selectDisplaySchedule`, while the card calls `selectCardDisplaySchedule` (label-row rescue and skip by venue zone). For a rescued or skipped label row a day label and its card can differ. Stories 16.9 and 16.10 must pick one source of the row.
+- `apps/web/src/event-list-view-viewer-timezone.ratchet.test.ts:40` checks that `viewerTimezone` is passed, not its value (`undefined` or a hard-coded zone passes); only `home-content` has a value test.
 
 ## Deferred from: code review of story-15.6 (2026-12-25)
 

@@ -10,6 +10,7 @@ export * from './computePastEventThreshold.js';
 export * from './computeLatestScheduleEnd.js';
 export * from './isThumbnailStillRelevant.js';
 export * from './selectDisplaySchedule.js';
+export * from './event-sort-day.js';
 export * from './calendar-layout.js';
 export * from './types.js';
 export * from './transform-gemini-response-to-event-info.js';
