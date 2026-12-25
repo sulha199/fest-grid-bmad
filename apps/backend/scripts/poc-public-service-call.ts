@@ -98,17 +98,22 @@ export const PUBLIC_SERVICE_G4_CUES: readonly CueGroup[] = [
 ];
 
 const CANDIDATE_EXTRA_TERMS: Readonly<Record<string, readonly string[]>> = {
+  sim: ['simkeliling', 'simkel'],
   road: ['rekayasa lalu lintas'],
-  tax: ['samsat'],
+  tax: ['samsat', 'samsatkeliling'],
   operator: ['Telkomsel', 'Indosat', 'IM3', 'XL Axiata', 'Smartfren', 'by.U'],
   utility: ['PLN', 'PDAM', 'PGN'],
 };
 
 /** The candidate list (mode `sample`, on the caption and the stored event names): the G4 list plus the extra terms. Plain `XL` is NOT a term (shirt sizes). */
-export const PUBLIC_SERVICE_CANDIDATE_CUES: readonly CueGroup[] = PUBLIC_SERVICE_G4_CUES.map((g) => ({
-  group: g.group,
-  terms: [...g.terms, ...(CANDIDATE_EXTRA_TERMS[g.group] ?? [])],
-}));
+export const PUBLIC_SERVICE_CANDIDATE_CUES: readonly CueGroup[] = [
+  ...PUBLIC_SERVICE_G4_CUES.map((g) => ({
+    group: g.group,
+    terms: [...g.terms, ...(CANDIDATE_EXTRA_TERMS[g.group] ?? [])],
+  })),
+  // owner, 2026-12-25 (sample pool widened): general service terms, candidate list only
+  { group: 'service', terms: ['pelayanan', 'paspor', 'imigrasi', 'BPJS', 'disdukcapil', 'satlantas', 'dishub'] },
+];
 
 interface CompiledTerm {
   group: string;
@@ -178,7 +183,9 @@ export interface PostPopulation {
 }
 
 export type SampleGroup = 'candidate' | 'control';
-export type SampleStratum = 'keyword' | ControlStratum;
+/** `keyword`: matched the candidate list; `fill-other` / `fill-civic`: no keyword, drawn to fill the 40 places from OTHER-typed, then CIVIC-typed posts. */
+export type SampleStratum = 'keyword' | 'fill-other' | 'fill-civic' | ControlStratum;
+export const FILL_STRATA = ['fill-other', 'fill-civic'] as const;
 
 export interface SampledPost {
   index: number;
@@ -214,6 +221,24 @@ function sortedById(rows: readonly PostRow[]): PostRow[] {
 export interface DrawnCandidate {
   row: PostRow;
   cueGroup: string;
+  stratum?: 'keyword' | 'fill-other' | 'fill-civic';
+}
+
+/** Posts that match no keyword, OTHER-typed ones first, then CIVIC-typed ones, each in seeded order; at most `needed`. Never a post in `exclude`. */
+export function drawFillCandidates(rows: readonly PostRow[], random: () => number, exclude: ReadonlySet<string>, needed: number, list: readonly CueGroup[] = PUBLIC_SERVICE_CANDIDATE_CUES): DrawnCandidate[] {
+  if (needed <= 0) return [];
+  const other: PostRow[] = [];
+  const civic: PostRow[] = [];
+  for (const row of sortedById(rows)) {
+    if (exclude.has(row.id) || matchCueGroups(candidateText(row), list).length > 0) continue;
+    const types = new Set(row.events.flatMap((e) => e.types));
+    if (types.has('OTHER')) other.push(row);
+    else if (types.has('CIVIC')) civic.push(row);
+  }
+  return [
+    ...shuffle(other, random).map((row) => ({ row, cueGroup: 'none', stratum: 'fill-other' as const })),
+    ...shuffle(civic, random).map((row) => ({ row, cueGroup: 'none', stratum: 'fill-civic' as const })),
+  ].slice(0, needed);
 }
 
 /** Up to 40 posts that match the candidate list, round robin over its groups, each group's posts in seeded order. */
@@ -279,7 +304,7 @@ export function drawControls(rows: readonly PostRow[], random: () => number, lis
 /** Shuffles both draws together and assigns the `index` (1 to n), so the order carries no group information. */
 export function assignIndexes(candidates: readonly DrawnCandidate[], controls: ReadonlyArray<{ row: PostRow; stratum: ControlStratum }>, random: () => number): SampledPost[] {
   const all: Array<Omit<SampledPost, 'index'>> = [
-    ...candidates.map((c) => ({ row: c.row, group: 'candidate' as const, stratum: 'keyword' as const, cueGroup: c.cueGroup })),
+    ...candidates.map((c) => ({ row: c.row, group: 'candidate' as const, stratum: c.stratum ?? ('keyword' as const), cueGroup: c.cueGroup })),
     ...controls.map((c) => ({ row: c.row, group: 'control' as const, stratum: c.stratum, cueGroup: 'none' })),
   ];
   return shuffle(all, random).map((s, i) => ({ ...s, index: i + 1 }));
@@ -291,7 +316,9 @@ export function drawSample(rows: readonly PostRow[], seed: number): SampledPost[
   const candidates = drawCandidates(rows, random);
   const drawn = new Set(candidates.map((c) => c.row.id));
   const controls = drawControls(rows.filter((r) => !drawn.has(r.id)), random);
-  return assignIndexes(candidates, controls, random);
+  for (const c of controls) drawn.add(c.row.id); // the fill never takes a control and never reduces the controls
+  const fill = drawFillCandidates(rows, random, drawn, CANDIDATE_TOTAL - candidates.length);
+  return assignIndexes([...candidates, ...fill], controls, random);
 }
 
 /* ----------------------------------------------------------------------------------------------------------------------------------- */
@@ -531,7 +558,7 @@ export function parseCountsFile(text: string): CountsFile {
     const stratum = c[2];
     if (index < 1 || seen.has(index) || events < 1 || events > MAX_EVENTS_PER_POST) fail();
     if (group !== 'candidate' && group !== 'control') fail();
-    if (group === 'candidate' ? stratum !== 'keyword' : !(CONTROL_STRATA as readonly string[]).includes(stratum)) fail();
+    if (group === 'candidate' ? !(['keyword', ...FILL_STRATA] as string[]).includes(stratum) : !(CONTROL_STRATA as readonly string[]).includes(stratum)) fail();
     if (c[3] !== postArm(events)) fail();
     if (!cueGroups.has(c[5]) || c[6] === '') fail();
     seen.add(index);

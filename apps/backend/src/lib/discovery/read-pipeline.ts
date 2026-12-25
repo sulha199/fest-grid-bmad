@@ -17,6 +17,7 @@ import {
 import { readOwnBucket } from './read-own-bucket.js';
 import type { DiscoveryListName, StoredDiscoveryBucket } from './bucket-types.js';
 import { readAnonymousBucket } from './read-anonymous-bucket.js';
+import { orderAnonymousByLocation } from './order-anonymous-by-location.js';
 
 /** AD-64 rule 1: a merge chain is followed at most this many hops; a longer one is dropped, never served half resolved. */
 export const MERGE_CHAIN_DEPTH_CAP = 5;
@@ -52,6 +53,8 @@ export type DiscoveryReadArgs = {
   /** The viewer's day, `yyyy-mm-dd` (the default order's "upcoming" boundary). */
   today: string;
   wantsTotalCount: boolean;
+  /** Story 15.6 AC 7: the visitor's location, sent with the first call; used for that request only (never stored, never logged). */
+  location?: { latitude: number; longitude: number } | null;
   items: DiscoveryItemsHooks;
 };
 
@@ -134,7 +137,7 @@ function winnersOfIdsSql(ids: string[]): SQL {
 }
 
 /** Steps 1 to 5 for a list of ids (stored or sent): the surviving ids, in the order of their first position. One statement. */
-async function survivingIds(ids: string[], conditions: PipelineConditions): Promise<string[]> {
+export async function survivingIds(ids: string[], conditions: PipelineConditions): Promise<string[]> {
   if (ids.length === 0) return [];
   const rows = (await db.execute(sql`
     ${winnersOfIdsSql(ids)}
@@ -168,7 +171,7 @@ function itemsBaseQuery(select: Record<string, PgColumn | SQL>) {
 async function resolveStoredBucket(args: DiscoveryReadArgs): Promise<StoredDiscoveryBucket | null> {
   if (args.input.personalized === false) return null;
   // AD-69 rule 1: the anonymous bucket is not under the server switch (FR154, AD-67 rule 3), so a signed-out caller is decided before it.
-  if (!args.userId) return readAnonymousBucket(args.input.list);
+  if (!args.userId) return readAnonymousBucket(args.input.list, { now: args.now });
   if (!isDiscoveryPersonalizationOn()) return null;
   const settings = await readDiscoverySettings(args.userId);
   if (!settings.personalizationEnabled) return null;
@@ -187,7 +190,7 @@ async function resolveStoredBucket(args: DiscoveryReadArgs): Promise<StoredDisco
  * 1. merged ids resolved to the winner (chain depth capped), 2. duplicates dropped (first position wins), 3. the caller's Not interested out,
  * 4. default visibility (past events out at once) and 5. the time window of the list. Steps 1 and 2 are `winnersOfIdsSql`; steps 3 to 5 are
  * `buildPipelineConditions`, applied to a list of ids by `survivingIds` and to the date order by the `WHERE` of the page and the count.
- * The statements run one after another (one connection per Lambda). Read-only: it writes nothing.
+ * The statements run one after another (one connection per Lambda). Read-only, except the one anonymous row that a signed-out first call may claim and build (Story 15.6).
  */
 export async function readDiscoveryPage(args: DiscoveryReadArgs): Promise<DiscoveryPage> {
   const startedAt = Date.now();
@@ -223,7 +226,10 @@ export async function readDiscoveryPage(args: DiscoveryReadArgs): Promise<Discov
 
   if (callKind === 'ids') {
     // The caller pins ids it was given before: they are served exactly, in the order sent, after the same rules. A short page is normal.
-    source = args.userId && args.input.personalized !== false && isDiscoveryPersonalizationOn() ? 'OWN' : 'DATE';
+    // Story 15.6 AC 9: a signed-out caller can only hold ids that came from the anonymous bucket, so its label is `ANONYMOUS` (`DATE` with
+    // `personalized: false`). The signed-in label is not touched here (Stories 15.7 and 15.12).
+    if (!args.userId) source = args.input.personalized !== false ? 'ANONYMOUS' : 'DATE';
+    else source = args.input.personalized !== false && isDiscoveryPersonalizationOn() ? 'OWN' : 'DATE';
     const surviving = await survivingIds(args.input.ids ?? [], conditions);
     pageItems = await loadByIds(surviving);
   } else if (callKind === 'continuation') {
@@ -236,6 +242,15 @@ export async function readDiscoveryPage(args: DiscoveryReadArgs): Promise<Discov
       storedSurvivors = await survivingIds(bucket.ids.slice(0, DISCOVERY_STORED_LIST_MAX), conditions);
     }
     if (bucket && storedSurvivors.length > 0) {
+      // AD-65 rule 6: the anonymous list is reordered by the visitor's location before the first response (never an own bucket).
+      if (bucket.source === 'ANONYMOUS' && args.location) {
+        // A reorder failure never fails the list (AD-66 rule 2, review of 15.6): the stored order is served. Error name only, no coordinate.
+        try {
+          storedSurvivors = await orderAnonymousByLocation({ ids: storedSurvivors, location: args.location, now: args.now, timezone: args.timezone, list: args.input.list });
+        } catch (error) {
+          console.error(JSON.stringify({ event: 'discovery_anonymous_reorder_failed', message: error instanceof Error ? error.name : 'error' }));
+        }
+      }
       source = bucket.source;
       generatedAt = bucket.generatedAt.toISOString();
       pageItems = await loadByIds(storedSurvivors.slice(0, args.limit));

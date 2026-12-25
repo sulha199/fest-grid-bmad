@@ -4385,6 +4385,7 @@ export const resolvers: Resolvers = {
         timezone: viewerTimezone,
         today: resolveTodayISO(now, viewerTimezone),
         wantsTotalCount: getRequestedFieldNames(info).has('totalCount'),
+        location: hasLatitude ? { latitude: input.latitude as number, longitude: input.longitude as number } : null,
         items: {
           select: (fieldMap) => buildOptimizedDrizzleSelect(events, info, {
             path: 'items',

@@ -160,6 +160,10 @@ test('Query.discovery (Story 15.4)', async (t) => {
   const DATE_ORDER_ALL = [e1, e7, e2, e8, e9, e3, e11];
 
   mockNow = NOW;
+  // Story 15.6: the anonymous reader now builds and stores the one global anonymous row. These Story 15.4 tests are about the date order and the
+  // pipeline, so the reader is a stub that finds no row; the real reader is tested in `anonymous-discovery.test.ts`.
+  const noAnonymousRow = async () => null;
+  setAnonymousBucketQueryForTest(noAnonymousRow);
 
   await t.test('signed out: DATE, no ids, no generatedAt, stale false, totalCount of the window', async () => {
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
@@ -298,7 +302,7 @@ test('Query.discovery (Story 15.4)', async (t) => {
       mockUser = { userId: me.id, role: 'user' };
       assert.strictEqual((await ok({ list: 'ANYTIME' })).discovery.source, 'DATE');
     } finally {
-      setAnonymousBucketQueryForTest(null);
+      setAnonymousBucketQueryForTest(noAnonymousRow);
     }
   });
 
@@ -476,7 +480,7 @@ test('Query.discovery (Story 15.4)', async (t) => {
     // ids: filter, items, timezone: at most 4.
     assert.ok((await count({ list: 'ANYTIME', ids: [e1, e2] })) <= 4);
     mockUser = null;
-    // Signed out: no settings read and no timezone read.
+    // Signed out with no anonymous row (the stub): no settings read and no timezone read. The real reader's counts are pinned in `anonymous-discovery.test.ts` (Story 15.6).
     assert.ok((await count({ list: 'ANYTIME' })) <= 3);
     // AD-17: the count statement runs only when `totalCount` is requested (exactly one statement less without it).
     const withoutTotal = async () => {
