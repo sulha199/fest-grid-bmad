@@ -51,12 +51,16 @@ export const CONTROL_STRATA = ['civic', 'promotion', 'other'] as const;
 export type ControlStratum = (typeof CONTROL_STRATA)[number];
 export const MAX_EVENTS_PER_POST = 10;
 export const MIN_LABELLED = 10;
+/** Hard negatives (keyword candidates labelled NOT) needed for a verdict (owner, 2026-12-25, review round 1 R2). */
+export const MIN_HARD_NEGATIVES = 5;
 export const RECALL_PERCENT = 80;
 export const CONTROL_FP_PERCENT = 10;
 export const HARD_FP_PERCENT = 20;
 export const DEFAULT_INTERVAL_MS = 4200;
 export const TRANSIENT_WAIT_MS = 20_000;
 export const TRANSIENT_RUN_STOP = 3;
+/** One model request may take this long; after it the request is aborted and counts as a transient failure (R5). */
+export const REQUEST_TIMEOUT_MS = 120_000;
 export const MAX_REQUESTS_LIMIT = 100_000;
 export const API_KEY_VARIABLE = 'EXTRACTION_EVAL_GEMINI_API_KEY';
 
@@ -595,10 +599,26 @@ export function cellKey(index: number, arm: Wording): string {
   return `${index}:${arm}`;
 }
 
+const ANSWERS_HEADER_PREFIX = '# inputs_sha256=';
+
+/** The first line of an answers file: the sha256 of the inputs file the answers were made from (R4). */
+export function answersHeaderLine(inputsText: string): string {
+  return `${ANSWERS_HEADER_PREFIX}${sha256(inputsText)}`;
+}
+
+/** Refuses an answers file that is not tied to this inputs file (a stale or foreign file, or one without the header). */
+export function checkAnswersTie(answersText: string, inputsText: string): void {
+  const first = dataLines(answersText)[0];
+  if (first !== answersHeaderLine(inputsText)) {
+    throw new RefusalError('Refused: the answers file was not made from this inputs file (or has no header); use a new --answers file for a new sample.');
+  }
+}
+
 export function parseAnswers(text: string): AnswerCell[] {
   const out: AnswerCell[] = [];
   const seen = new Set<string>();
   dataLines(text).forEach((line, i) => {
+    if (i === 0 && line.startsWith(ANSWERS_HEADER_PREFIX)) return;
     const fail = (): never => {
       throw new RefusalError(`Refused: answers line ${i + 1} is not valid.`);
     };
@@ -635,7 +655,7 @@ export interface ModelResult {
   usage?: { promptTokens?: number; outputTokens?: number; thinkingTokens?: number };
 }
 
-export type CallGemini = (apiKey: string, request: ModelRequest) => Promise<ModelResult>;
+export type CallGemini = (apiKey: string, request: ModelRequest, signal?: AbortSignal) => Promise<ModelResult>;
 
 export interface ModelFailure {
   name: string;
@@ -647,9 +667,34 @@ export interface ModelFailure {
 export function classifyModelError(error: unknown): ModelFailure {
   const e = error as { name?: unknown; status?: unknown; statusCode?: unknown; originalError?: { status?: unknown; statusCode?: unknown } } | null;
   const name = typeof e?.name === 'string' ? e.name.slice(0, 60) : typeof error;
+  if (name === 'ModelTimeoutError') return { name, status: null, transient: true };
   const raw = name === 'GeminiRateLimitedError' ? 429 : (e?.status ?? e?.statusCode ?? e?.originalError?.status ?? e?.originalError?.statusCode);
   const status = typeof raw === 'number' ? raw : null;
   return { name, status, transient: status === 429 || status === 503 };
+}
+
+class ModelTimeoutError extends Error {
+  constructor() {
+    super('model request timed out');
+    this.name = 'ModelTimeoutError';
+  }
+}
+
+/** One request with a limit: the signal aborts the client, and the race frees the run even if the client ignores the signal. */
+async function callWithTimeout(callGemini: CallGemini, apiKey: string, request: ModelRequest, limitMs: number): Promise<ModelResult> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new ModelTimeoutError());
+    }, limitMs);
+  });
+  try {
+    return await Promise.race([callGemini(apiKey, request, controller.signal), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export class ModelRunError extends Error {
@@ -696,6 +741,8 @@ export interface RunArmsInput {
   intervalMs: number;
   sleep: (ms: number) => Promise<void>;
   now: () => number;
+  /** Limit of one request; defaults to `REQUEST_TIMEOUT_MS`. */
+  requestTimeoutMs?: number;
   /** Called with one JSON line per finished cell (the caller appends it to the answers file). */
   append: (line: string) => void;
 }
@@ -728,7 +775,7 @@ export async function runArms(input: RunArmsInput): Promise<RunSummary> {
       requests += 1;
       let result: ModelResult;
       try {
-        result = await input.callGemini(input.apiKey, buildArmRequest(wording, { caption: post.caption, eventNames: post.eventNames }));
+        result = await callWithTimeout(input.callGemini, input.apiKey, buildArmRequest(wording, { caption: post.caption, eventNames: post.eventNames }), input.requestTimeoutMs ?? REQUEST_TIMEOUT_MS);
       } catch (error) {
         const failure = classifyModelError(error);
         if (!failure.transient) throw new ModelRunError(failure);
@@ -786,8 +833,10 @@ export interface WordingResult {
   controlFalsePositives: number;
   hardNegatives: number;
   hardFalsePositives: number;
-  /** The cells that were not a usable answer (scored as "not positive", counted here). */
+  /** The cells that were not a usable answer (a miss on a positive, a false positive on a negative; counted here). */
   malformed: number;
+  /** Scored posts whose answer returned fewer events than were sent (counts only). */
+  fewerEventsReturned: number;
   recallOk: boolean;
   controlsOk: boolean;
   hardOk: boolean;
@@ -814,6 +863,11 @@ function positiveUnder(wording: 'A' | 'B', cell: AnswerCell): boolean {
   return cell.status === 'ok' && (wording === 'A' ? cell.flags.some(Boolean) : cell.modes.includes(INFORM_MODE));
 }
 
+/** On a post labelled NOT an unusable answer counts as a false positive (owner, 2026-12-25, R1); on a positive it is a miss. */
+function falsePositiveUnder(wording: 'A' | 'B', cell: AnswerCell): boolean {
+  return cell.status === 'malformed' || positiveUnder(wording, cell);
+}
+
 /** Applies the rule of Story 11.38 by integer tests. A positive is a post the owner labelled PUBLIC_SERVICE, from either draw. */
 export function decide(labels: ReadonlyMap<number, Label>, counts: CountsFile, answers: readonly AnswerCell[]): Decision {
   const byIndex = new Map(counts.rows.map((r) => [r.index, r]));
@@ -825,8 +879,13 @@ export function decide(labels: ReadonlyMap<number, Label>, counts: CountsFile, a
   const unsure = rowsOf((_r, l) => l === 'UNSURE').length;
   const base = { positives: positives.length, controls: controls.length, hardNegatives: hardNegatives.length, unsure };
   const empty = { results: [] as WordingResult[], pReadSpend: { positives: 0, controls: 0 } };
-  if (positives.length < MIN_LABELLED || controls.length < MIN_LABELLED) return { verdict: VERDICT_INSUFFICIENT, ...base, missingCells: 0, ...empty };
+  if (positives.length < MIN_LABELLED || controls.length < MIN_LABELLED || hardNegatives.length < MIN_HARD_NEGATIVES) return { verdict: VERDICT_INSUFFICIENT, ...base, missingCells: 0, ...empty };
 
+  // an answers file made for another sample is refused (R4): every cell must belong to a counted post with the same number of events sent
+  for (const c of answers) {
+    const row = byIndex.get(c.index);
+    if (!row || row.events !== c.eventsSent) throw new RefusalError('Refused: the answers file does not match the counts file (another sample?).');
+  }
   const cells = new Map(answers.map((c) => [cellKey(c.index, c.arm), c]));
   const used = [...positives, ...controls, ...hardNegatives];
   const missingCells = used.reduce((n, r) => n + WORDINGS.filter((w) => !cells.has(cellKey(r.index, w))).length, 0);
@@ -836,8 +895,8 @@ export function decide(labels: ReadonlyMap<number, Label>, counts: CountsFile, a
   const readsSpend = (r: CountsRow) => cellOf(r, 'P').modes.includes('spend');
   const results = (['A', 'B'] as const).map((wording): WordingResult => {
     const truePositives = positives.filter((r) => positiveUnder(wording, cellOf(r, wording))).length;
-    const controlFalse = controls.filter((r) => positiveUnder(wording, cellOf(r, wording)));
-    const hardFalse = hardNegatives.filter((r) => positiveUnder(wording, cellOf(r, wording)));
+    const controlFalse = controls.filter((r) => falsePositiveUnder(wording, cellOf(r, wording)));
+    const hardFalse = hardNegatives.filter((r) => falsePositiveUnder(wording, cellOf(r, wording)));
     const falseNegatives = positives.filter((r) => !positiveUnder(wording, cellOf(r, wording)));
     const originOf = (r: CountsRow): FalsePositiveOrigin => (r.stratum === 'civic' ? 'civic control' : r.stratum === 'promotion' ? 'promotion control' : 'other control');
     const falsePositivesByOrigin: Record<FalsePositiveOrigin, number> = { 'promotion control': 0, 'civic control': 0, 'other control': 0, 'hard negative': hardFalse.length };
@@ -854,6 +913,7 @@ export function decide(labels: ReadonlyMap<number, Label>, counts: CountsFile, a
       hardNegatives: hardNegatives.length,
       hardFalsePositives: hardFalse.length,
       malformed: used.filter((r) => cellOf(r, wording).status === 'malformed').length,
+      fewerEventsReturned: used.filter((r) => cellOf(r, wording).eventsReturned < cellOf(r, wording).eventsSent).length,
       recallOk,
       controlsOk,
       hardOk,
@@ -874,18 +934,18 @@ export function formatDecision(d: Decision): string[] {
     `labelled positives (PUBLIC_SERVICE, either draw): ${d.positives}; controls labelled NOT: ${d.controls}; hard negatives (keyword candidates labelled NOT): ${d.hardNegatives}; UNSURE (in no rate): ${d.unsure}`,
   ];
   if (d.verdict === VERDICT_INSUFFICIENT) {
-    lines.push(`${VERDICT_INSUFFICIENT}: at least ${MIN_LABELLED} positives and ${MIN_LABELLED} controls are needed; treated as "neither qualifies": stop and ask the owner.`);
+    lines.push(`${VERDICT_INSUFFICIENT}: at least ${MIN_LABELLED} positives, ${MIN_LABELLED} controls and ${MIN_HARD_NEGATIVES} hard negatives are needed; treated as "neither qualifies": stop and ask the owner.`);
     return lines;
   }
   if (d.verdict === VERDICT_INCOMPLETE) {
     lines.push(`${VERDICT_INCOMPLETE}: ${d.missingCells} answer cell(s) are missing (never scored as zero); run \`run\` again with the same files to continue.`);
     return lines;
   }
-  if (d.hardNegatives === 0) lines.push('hard negatives: none labelled NOT, so the 20% limit has no evidence behind it.');
   lines.push(`arm P (production wording) reads spend in any event: ${d.pReadSpend.positives} of ${d.positives} positives, ${d.pReadSpend.controls} of ${d.controls} controls`);
   for (const r of d.results) {
     lines.push(
-      `wording ${r.wording}: positives ${r.positives}, true positives ${r.truePositives} (recall test ${r.recallOk ? 'pass' : 'fail'}); controls ${r.controls}, control false positives ${r.controlFalsePositives} (test ${r.controlsOk ? 'pass' : 'fail'}); hard negatives ${r.hardNegatives}, hard false positives ${r.hardFalsePositives} (test ${r.hardOk ? 'pass' : 'fail'}); not-usable answers ${r.malformed}; ${r.qualifies ? 'QUALIFIES' : 'does not qualify'}`,
+      `wording ${r.wording}: positives ${r.positives}, true positives ${r.truePositives} (recall test ${r.recallOk ? 'pass' : 'fail'}); controls ${r.controls}, control false positives ${r.controlFalsePositives} (test ${r.controlsOk ? 'pass' : 'fail'}); hard negatives ${r.hardNegatives}, hard false positives ${r.hardFalsePositives} (test ${r.hardOk ? 'pass' : 'fail'}); not-usable answers ${r.malformed} (counted as false positives on a NOT post, as a miss on a positive); ${r.qualifies ? 'QUALIFIES' : 'does not qualify'}`,
+      `wording ${r.wording}: scored posts that returned fewer events than were sent: ${r.fewerEventsReturned}`,
       `wording ${r.wording} false positives by origin: ${(Object.keys(r.falsePositivesByOrigin) as FalsePositiveOrigin[]).map((k) => `${k} ${r.falsePositivesByOrigin[k]}`).join(', ')}; false negatives read as spend by P ${r.falseNegativesReadAsSpend}, otherwise ${r.falseNegativesOther}`
     );
   }
@@ -1150,16 +1210,20 @@ export async function runModel(command: Extract<Command, { mode: 'run' }>, io: P
   const labelsText = readFileOrRefuse(command.labels, '--labels');
   if (command.labelsSha256 !== undefined && sha256(labelsText) !== command.labelsSha256) throw new RefusalError('Refused: the labels file differs from --labels-sha256.');
   const labels = parseLabels(labelsText);
-  const inputs = parseInputs(readFileOrRefuse(command.inputs, '--inputs'));
+  const inputsText = readFileOrRefuse(command.inputs, '--inputs');
+  const inputs = parseInputs(inputsText);
   if (inputs.length !== labels.size || inputs.some((i) => !labels.has(i.index))) throw new RefusalError('Refused: the inputs file and the labels file hold different indexes.');
   if (!isAllowedOutputDirectory(path.dirname(path.resolve(command.answers)), io.repoRoot)) {
     throw new RefusalError('Refused: --answers must be outside the repository or inside a folder named private/ (gitignored).');
   }
-  const existing = fs.existsSync(command.answers) ? parseAnswers(fs.readFileSync(command.answers, 'utf8')) : [];
+  const answersExist = fs.existsSync(command.answers) && fs.statSync(command.answers).size > 0;
+  if (answersExist) checkAnswersTie(fs.readFileSync(command.answers, 'utf8'), inputsText);
+  const existing = answersExist ? parseAnswers(fs.readFileSync(command.answers, 'utf8')) : [];
   if (existing.some((c) => !labels.has(c.index))) throw new RefusalError('Refused: the answers file holds an index the labels file does not.');
   if (!io.loadCallGemini) throw new RefusalError('Refused: no model client is wired (internal).');
   const callGemini = await io.loadCallGemini();
   fs.mkdirSync(path.dirname(path.resolve(command.answers)), { recursive: true });
+  if (!answersExist) fs.writeFileSync(command.answers, `${answersHeaderLine(inputsText)}\n`);
   const summary = await runArms({
     inputs,
     existing,

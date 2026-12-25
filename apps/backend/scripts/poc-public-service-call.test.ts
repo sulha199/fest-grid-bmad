@@ -464,6 +464,7 @@ function runArms(o: Partial<P.RunArmsInput> & { inputs: P.InputRow[]; call: P.Ca
     apiKey: 'test-key',
     maxRequests: o.maxRequests ?? 1000,
     intervalMs: o.intervalMs ?? 4200,
+    ...(o.requestTimeoutMs === undefined ? {} : { requestTimeoutMs: o.requestTimeoutMs }),
     sleep: async (ms) => {
       sleeps.push(ms);
     },
@@ -627,10 +628,6 @@ test('decide: controls 10% and one over; hard negatives 20% and one over; both l
   assert.strictEqual(verdictOf({ ...base, a: { ...PASS, controlFp: 2 } }).results[0].qualifies, false);
   assert.strictEqual(verdictOf({ ...base, a: { tp: 7, controlFp: 0, hardFp: 0 } }).results[0].qualifies, false);
   assert.strictEqual(verdictOf({ ...base, a: { tp: 8, controlFp: 1, hardFp: 1 } }).results[0].qualifies, true);
-  // no hard negatives labelled: the limit holds trivially and the report says it has no evidence
-  const none = verdictOf({ ...base, hard: 0 });
-  assert.strictEqual(none.results[0].hardOk, true);
-  assert.ok(P.formatDecision(none).join('\n').includes('has no evidence'));
 });
 
 test('decide: both qualify gives A; only B gives B; only A gives A; neither stops and asks', () => {
@@ -701,6 +698,150 @@ test('formatDecision prints counts only', () => {
   const text = lines.join('\n');
   assert.ok(text.includes('wording A: positives 10, true positives 8') && text.includes('wording B:') && text.includes('verdict: A'));
   assert.ok(!text.includes('https://') && !text.includes('id-'));
+});
+
+/* Review round 1 answers (owner, 2026-12-25): R1 to R5 */
+
+function breakCells(x: ReturnType<typeof scenario>, wording: 'A' | 'B', pick: (row: P.CountsRow, label: P.Label) => boolean, take: number) {
+  let n = 0;
+  for (const row of x.counts.rows) {
+    if (n >= take || !pick(row, x.labels.get(row.index)!)) continue;
+    const cell = x.answers.find((c) => c.index === row.index && c.arm === wording)!;
+    cell.status = 'malformed';
+    cell.flags = [];
+    cell.modes = [];
+    cell.eventsReturned = 0;
+    n += 1;
+  }
+}
+
+test('R1: a malformed answer on a post labelled NOT is a false positive, for both limits; on a positive it is a miss', () => {
+  // 10 controls with one malformed cell: 1 of 10 is still within 10%; two are over
+  const one = scenario(base);
+  breakCells(one, 'A', (r, l) => l === 'NOT' && r.group === 'control', 1);
+  const a1 = P.decide(one.labels, one.counts, one.answers).results[0];
+  assert.deepStrictEqual([a1.controlFalsePositives, a1.controlsOk, a1.malformed], [1, true, 1]);
+  const two = scenario(base);
+  breakCells(two, 'A', (r, l) => l === 'NOT' && r.group === 'control', 2);
+  const a2 = P.decide(two.labels, two.counts, two.answers).results[0];
+  assert.deepStrictEqual([a2.controlFalsePositives, a2.controlsOk, a2.qualifies], [2, false, false]);
+  // hard negatives: 2 malformed of 5 is 40%, over the 20% limit; the origin share counts them
+  const hard = scenario(base);
+  breakCells(hard, 'A', (r, l) => l === 'NOT' && r.group === 'candidate', 2);
+  const d = P.decide(hard.labels, hard.counts, hard.answers);
+  assert.deepStrictEqual([d.results[0].hardFalsePositives, d.results[0].hardOk, d.results[0].falsePositivesByOrigin['hard negative']], [2, false, 2]);
+  assert.strictEqual(d.verdict, 'B');
+  // the reproduced case of the review: every negative malformed under A no longer qualifies
+  const all = scenario(base);
+  breakCells(all, 'A', (_r, l) => l === 'NOT', 99);
+  assert.strictEqual(P.decide(all.labels, all.counts, all.answers).results[0].qualifies, false);
+  // on a positive a malformed cell is a miss (unchanged)
+  const miss = scenario(base);
+  breakCells(miss, 'A', (_r, l) => l === 'PUBLIC_SERVICE', 3);
+  assert.strictEqual(P.decide(miss.labels, miss.counts, miss.answers).results[0].truePositives, 7);
+});
+
+test('R2: fewer than 5 hard negatives is INSUFFICIENT LABELS (stop and ask); 5 is enough', () => {
+  assert.strictEqual(P.MIN_HARD_NEGATIVES, 5);
+  assert.strictEqual(verdictOf({ ...base, hard: 0 }).verdict, P.VERDICT_INSUFFICIENT);
+  assert.strictEqual(verdictOf({ ...base, hard: 4 }).verdict, P.VERDICT_INSUFFICIENT);
+  assert.strictEqual(verdictOf({ ...base, hard: 5 }).verdict, 'A');
+  const text = P.formatDecision(verdictOf({ ...base, hard: 4 })).join('\n');
+  assert.ok(text.includes('INSUFFICIENT LABELS') && text.includes('5 hard negatives') && text.includes('stop and ask'));
+});
+
+test('R3: decide prints, per wording, the scored posts whose answer returned fewer events than were sent', () => {
+  const x = scenario(base);
+  // two scored posts: their answers under A return 0 events for the 1 sent; B none
+  for (const c of x.answers.filter((a) => a.arm === 'A').slice(0, 2)) c.eventsReturned = 0;
+  const d = P.decide(x.labels, x.counts, x.answers);
+  assert.deepStrictEqual(d.results.map((r) => r.fewerEventsReturned), [2, 0]);
+  const text = P.formatDecision(d).join('\n');
+  assert.ok(text.includes('wording A: scored posts that returned fewer events than were sent: 2'));
+  assert.ok(text.includes('wording B: scored posts that returned fewer events than were sent: 0'));
+});
+
+test('R4: an answers file is tied to its inputs file; a stale or foreign one is refused', async () => {
+  const header = P.answersHeaderLine('inputs-text-one');
+  assert.strictEqual(P.answersHeaderLine('inputs-text-one'), header);
+  assert.notStrictEqual(P.answersHeaderLine('inputs-text-two'), header);
+  assert.doesNotThrow(() => P.checkAnswersTie(`${header}\n`, 'inputs-text-one'));
+  assert.throws(() => P.checkAnswersTie(`${header}\n`, 'inputs-text-two'), RefusalError);
+  assert.throws(() => P.checkAnswersTie('', 'inputs-text-one'), RefusalError, 'an answers file with no header is not tied to anything');
+  // the header line is read past by the strict answers parser
+  assert.deepStrictEqual(P.parseAnswers(`${header}\n`), []);
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'p38-tie-'));
+  try {
+    const rows = pool({ perGroup: 3, civic: 4, promotion: 4, other: 4 });
+    const f = P.buildSampleFiles(P.drawSample(rows, 5), { seed: 5, generated: NOW, outOfScope: 0 });
+    P.writeSampleFiles(tmp, f, REPO_ROOT);
+    const filled = fillLabels(f.labels, () => 'NOT');
+    fs.writeFileSync(path.join(tmp, 'labels-filled.tsv'), filled);
+    const answers = path.join(tmp, 'answers.jsonl');
+    const args = ['run', '--labels', path.join(tmp, 'labels-filled.tsv'), '--inputs', path.join(tmp, P.INPUTS_FILE), '--answers', answers, '--max-requests', '3', '--usd-per-million-input', '0.1', '--usd-per-million-output', '0.4', '--interval-ms', '0'];
+    const model = stubModel();
+    const env = { [P.API_KEY_VARIABLE]: 'k' };
+    const loadCallGemini = async () => model.call;
+    let r = pocIo(args, { env, loadCallGemini });
+    assert.strictEqual(await P.runPoc(r.io), 0, r.err.join('\n'));
+    assert.strictEqual(model.requests.length, 3);
+    assert.strictEqual(fs.readFileSync(answers, 'utf8').split('\n')[0], P.answersHeaderLine(fs.readFileSync(path.join(tmp, P.INPUTS_FILE), 'utf8')));
+    // the same files continue
+    r = pocIo(args, { env, loadCallGemini });
+    assert.strictEqual(await P.runPoc(r.io), 0, r.err.join('\n'));
+    assert.strictEqual(model.requests.length, 6);
+    // a second sample (other seed, same folder layout elsewhere) reusing the old answers file is refused, with no request
+    const other = fs.mkdtempSync(path.join(os.tmpdir(), 'p38-tie2-'));
+    try {
+      const g = P.buildSampleFiles(P.drawSample(rows, 6), { seed: 6, generated: NOW, outOfScope: 0 });
+      P.writeSampleFiles(other, g, REPO_ROOT);
+      fs.writeFileSync(path.join(other, 'labels-filled.tsv'), fillLabels(g.labels, () => 'NOT'));
+      const foreign = args.map((a) => (a === path.join(tmp, 'labels-filled.tsv') ? path.join(other, 'labels-filled.tsv') : a === path.join(tmp, P.INPUTS_FILE) ? path.join(other, P.INPUTS_FILE) : a));
+      r = pocIo(foreign, { env, loadCallGemini });
+      assert.strictEqual(await P.runPoc(r.io), 2);
+      assert.ok(/not made from this inputs file/.test(r.err.join('')));
+      assert.strictEqual(model.requests.length, 6);
+    } finally {
+      fs.rmSync(other, { recursive: true, force: true });
+    }
+    // a headerless (old format) file is refused too
+    fs.writeFileSync(answers, '\n');
+    r = pocIo(args, { env, loadCallGemini });
+    assert.strictEqual(await P.runPoc(r.io), 2);
+    assert.strictEqual(model.requests.length, 6);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  // decide: a cell whose events sent differs from the counts file's row, or whose index is not in it, is refused
+  const x = scenario(base);
+  x.answers[0].eventsSent = 3;
+  assert.throws(() => P.decide(x.labels, x.counts, x.answers), RefusalError);
+  const y = scenario(base);
+  y.answers.push({ ...y.answers[0], index: 9999 });
+  assert.throws(() => P.decide(y.labels, y.counts, y.answers), RefusalError);
+});
+
+test('R5: a request that never answers is aborted after the limit and counts as a transient failure', async () => {
+  assert.strictEqual(P.REQUEST_TIMEOUT_MS, 120_000);
+  const signals: Array<AbortSignal | undefined> = [];
+  const hang: P.CallGemini = (_key, _request, signal) => {
+    signals.push(signal);
+    return new Promise<P.ModelResult>(() => {});
+  };
+  const lines: string[] = [];
+  const sleeps: number[] = [];
+  const summary = await runArms({ inputs: inputRows(2), call: hang, lines, sleeps, requestTimeoutMs: 15, intervalMs: 0 });
+  assert.strictEqual(summary.stopped, 'rate-limit');
+  assert.deepStrictEqual([summary.requests, summary.newCells, lines.length], [3, 0, 0]);
+  assert.ok(signals.length === 3 && signals.every((s) => s && s.aborted), 'each request got a signal, aborted at the limit');
+  assert.ok(sleeps.includes(P.TRANSIENT_WAIT_MS));
+  // a timeout then a good answer: the run goes on
+  let n = 0;
+  const model = stubModel();
+  const once: P.CallGemini = (key, request, signal) => (++n === 1 ? new Promise<P.ModelResult>(() => {}) : model.call(key, request, signal));
+  const ok = await runArms({ inputs: inputRows(1), call: once, requestTimeoutMs: 15, intervalMs: 0 });
+  assert.deepStrictEqual([ok.stopped, ok.newCells, ok.requests], ['done', 3, 4]);
 });
 
 /* ------------------------------------------------------------------------------------------------------------------------------ */
