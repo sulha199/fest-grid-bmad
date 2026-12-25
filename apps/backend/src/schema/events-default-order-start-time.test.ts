@@ -12,6 +12,8 @@ import { inArray, like } from 'drizzle-orm';
  * Story 16.2 (AD-70 rule 1, AC 1): `Query.events`' default order is date, then start time, then event id. Real-Postgres Yoga harness as
  * `events-default-order-tiebreak.test.ts`. The request's `now` is pinned (`context.now`, test builds only) and the zone is `UTC`, so
  * "today" is 2033-03-10 whatever day the suite runs; every fixture lives on far-future dates under a unique name prefix.
+ * Note: the `HH:MM` and `HH:MM:SS` fixtures go into a Postgres `time` column, which stores both the same, so they prove the database order
+ * only; the text-shape equality (`09:00` against `09:00:00`) is proven by the domain unit tests (`normalizeSortTime`).
  */
 const schemaDir = path.resolve(process.cwd(), 'src/schema');
 const files = fs.readdirSync(schemaDir).filter((f) => f.endsWith('.graphql'));
@@ -32,6 +34,14 @@ const yoga = createYoga({
   schema,
   context: () => ({ user: null, now: NOW, clientIp: { address: null, source: 'none' } }) as any,
 });
+
+const DISCOVERY_QUERY = `
+  query D($input: DiscoveryInput!, $limit: Int, $timezone: String) {
+    discovery(input: $input, limit: $limit, timezone: $timezone) {
+      items { id eventName }
+    }
+  }
+`;
 
 const EVENTS_QUERY = `
   query Events($query: EventQueryConditionInput, $offset: Int, $limit: Int, $timezone: String) {
@@ -119,6 +129,23 @@ test('Query.events default order: date, then start time, then id', async (t) => 
       named('g-month'),
     ];
     assert.deepStrictEqual(mine(items), expected);
+  });
+
+  // AC 1 names Discovery: the date-order read (`personalized: false`) shares the one order fragment. The 7-day window of the pinned
+  // "today" (2033-03-10) holds the first eight fixtures; the later ones fall outside it.
+  await t.test('Query.discovery in the date order lists the same events by date, then start time, then id', async () => {
+    const response = await yoga.fetch('http://yoga/graphql', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: DISCOVERY_QUERY, variables: { input: { list: 'NEXT_7_DAYS', personalized: false }, limit: 50, timezone: 'UTC' } }),
+    });
+    const result = await response.json();
+    assert.ok(!result.errors, `GraphQL errors returned: ${JSON.stringify(result.errors)}`);
+    const named = (n: string) => nameToId.get(n) as string;
+    const tiePair = ['d-1830-short', 'e-1830-long'].map(named).sort();
+    assert.deepStrictEqual(mine(result.data.discovery.items), [
+      named('running'), named('today'), named('a-0900'), named('b-0930'), named('c-untimed'), ...tiePair, named('f-next-untimed'),
+    ]);
   });
 
   await t.test('paging with a small limit walks the same sequence', async () => {

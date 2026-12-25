@@ -2,7 +2,7 @@ import test from 'node:test';
 import * as assert from 'node:assert';
 import { inArray, like } from 'drizzle-orm';
 import { events, schedules } from '@festgrid/database';
-import { resolveEventSortDay, resolveTodayISO, type SelectableSchedule } from '@festgrid/domain/events';
+import { resolveEventSortDay, resolveTodayISO, selectCardDisplaySchedule, type CardSelectableSchedule, type SelectableSchedule } from '@festgrid/domain/events';
 import { db } from '../../db/client.js';
 import { buildDefaultEventDateOrder } from './event-list-conditions.js';
 
@@ -110,6 +110,24 @@ test('the database order and the domain day rule give the same event order', asy
       assert.deepStrictEqual(
         sqlOrder.map((id) => nameById.get(id)),
         domainOrder.map((id) => nameById.get(id)),
+      );
+
+      // Story 16.2 review (AC 3, AC 4, AD-70 rule 3): the card chooser (`selectCardDisplaySchedule`, with its label-row correction) picks the
+      // row a card shows; the order of those rows' sort keys must be the SQL order too ("the date on a card is the date the list is sorted by").
+      const cardOrder = createdEventIds
+        .map((id) => {
+          const pick = selectCardDisplaySchedule(schedulesByEvent.get(id) as CardSelectableSchedule[], now, zone);
+          assert.ok(pick, `event ${nameById.get(id)} has a card row`);
+          const day = resolveEventSortDay([pick], now, zone);
+          assert.ok(day, `the card row of ${nameById.get(id)} has a day`);
+          return { id, key: day.sortKey };
+        })
+        .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : a.id < b.id ? -1 : 1))
+        .map((entry) => entry.id);
+
+      assert.deepStrictEqual(
+        cardOrder.map((id) => nameById.get(id)),
+        sqlOrder.map((id) => nameById.get(id)),
       );
     });
   }

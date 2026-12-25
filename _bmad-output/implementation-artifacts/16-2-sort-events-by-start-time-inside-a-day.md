@@ -317,7 +317,7 @@ State: **approved** by delegate: decider on 2026-12-25 (recorded in `decisions/s
 
 ## Completion Status
 
-- [x] Implementation complete. Status `review`; the Pre-Coding Approval Gate was approved (delegate: decider, 2026-12-25). All 8 tasks done, all verification commands run (see Completion Notes).
+- [x] Implementation complete. Status `done` (review rounds 1 and 2 closed, root fixes applied, 2026-12-25); the Pre-Coding Approval Gate was approved (delegate: decider, 2026-12-25). All 8 tasks done, all verification commands run (see Completion Notes).
 
 Ultimate context engine analysis completed - comprehensive developer guide created.
 
@@ -364,7 +364,7 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, slice C19.
 - ✅ Resolved review finding [low]: parity test gained a registration label row whose display dates differ from its real dates and a month row with no end date (17 fixtures now); the database and domain orders agree at all four instants. ✅ Resolved review finding [low]: the parity test header no longer says `EventListView` uses `resolveEventSortDay`.
 - **Class search:** the false "`EventListView` uses `resolveEventSortDay`" claim appears nowhere else (grep over `apps`, `packages`, `docs`). The fixture gap (a row whose display dates differ from its real dates) is the only parity-test input class missing; no other test or production code changed.
 - **Test that fails without the fix:** the new fixtures are the test. Checked by a temporary mutation (domain `scheduleStartDate` ignoring `displayStartDate`): 3 of 4 instant cases failed, then reverted. The comment fix has no behaviour, so no test is possible for it.
-- Final runs: lint 8/8 and build 8/8 pass; the full test run shows only `[infrastructure]` failures (missing prod deploy variables, as recorded above; two when that package runs alone on the untouched tree, 37 inside the full run), none elsewhere. Legal docs: no change. No production code, AC, scope or architecture changed.
+- Final runs: lint 8/8 and build 8/8 pass; the full test run of the backend (re-run 2026-12-25 in the slice review patch round) shows 4,168 of 4,226 passing and 53 failing, all in scraper batch targeting (`get-scrape-targets`, scrape backoff, scraper lambda daily-batch) and in geolocation / account default location / user locations resolvers (no network in this sandbox), none in a file this story touched; this corrects the earlier statement that only `[infrastructure]` failed. The `[infrastructure]` failures are recorded in the Completion Notes above and in Story 16.1; they were not re-run in this round, and the cause there (missing prod deploy variables here, `Failed to bundle asset` in 16.1) is not settled by this round. Legal docs: no change. No production code, AC, scope or architecture changed.
 
 ### File List
 
@@ -403,3 +403,5 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, slice C19.
 - 2026-12-25: Story created (`bmad-create-story`, slice C19). Status `ready-for-dev`.
 - 2026-12-25: Implemented (`bmad-dev-story`, slice C19): shared sort key and `resolveEventSortDay` in `packages/domain`, one timestamp per subquery in `buildDefaultEventDateOrder`, `viewerTimezone` on `EventListView` and its six pages, parity, paging, order and ratchet tests, `EXPLAIN` before and after (ratio 0.91 and 0.99), docs sentence. Status `review`.
 - 2026-12-25: Addressed code review findings - 2 items resolved (follow-up round, `bmad-dev-story`): parity fixtures for a registration label row and a month row without an end date; parity test header comment corrected. Status `review`.
+- 2026-12-25: Code review round 2 (`bmad-code-review`): 2 text findings; the root fixed both (the text that contradicted the diff, and the ratchet comment) and moved the story to `done`.
+- 2026-12-25: Slice review round 1 patches (`bmad-quick-dev`): the card chooser added to the parity test, a `Query.discovery` read added to the order test, the real cause of the failing suites corrected in Completion Notes. Status `done`.
