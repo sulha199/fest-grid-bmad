@@ -1,17 +1,24 @@
-import { and, eq } from 'drizzle-orm';
-import { eventMatchCandidates } from '@festgrid/database';
-import { parseDedupDecisionClues, parseDedupDecisionNote, type DedupDecisionClue } from '@festgrid/domain/events';
+import { and, eq, inArray } from 'drizzle-orm';
+import { eventMatchCandidates, events, schedules } from '@festgrid/database';
+import { isMonthOnlySchedules, parseDedupDecisionClues, parseDedupDecisionNote, type DedupDecisionClue } from '@festgrid/domain/events';
 import { assertResolutionSource, mergeEvents, type ResolutionSource } from './merge-events.js';
 import type { DbExecutor } from './set-event-primary-post.js';
+import { isOrganizerAuthoredPost } from '../posts/is-organizer-authored-post.js';
 
 /**
  * AD-30 Rule 9 -- the one place a pending `event_match_candidates` suggestion is accepted or
  * rejected. `Mutation.resolveSuggestedEventMatch` calls it (and so will any operator or automated
  * reviewer), so every path applies the same checks and writes the same rows.
  *
- * ACCEPT merges the suggestion's `eventId` (the newly ingested event, the loser) into its
- * `candidateEventId` (the existing event, the winner) through `mergeEvents()`, which also flips the
- * suggestion to `accepted` and journals the merge. REJECT records a dismissal and nothing else.
+ * ACCEPT merges the pair through `mergeEvents()`, which also flips the suggestion to `accepted` and journals the merge. As a rule the
+ * suggestion's `candidateEventId` (the existing event) is the winner and its `eventId` (the newly ingested event) the loser.
+ * **Winner rule (Story 11.35, no switch; narrowed by the owner 2026-12-25):** the NEW event wins only when the CANDIDATE is a month-only
+ * STUB (every schedule row `month`; its primary post is not organizer-authored, i.e. roundup- or curator-sourced, or it has none) and the
+ * new event is dated (at least one row, and not month-only). Then the dated new event keeps its primary post, slug, `detail_level` and
+ * `notified_at` and absorbs the placeholder (an M1 pair). In every other combination the candidate wins as before: a month-only
+ * ORGANIZER-authored candidate stays the winner (it receives the date and notifies, Story 11.33); a month-only NEW event, stub or not,
+ * loses to a dated candidate; both month-only, both dated, or a new event with no schedule row at all, the candidate wins.
+ * `winnerEventId` in the result is the real winner. REJECT records a dismissal and nothing else.
  *
  * The caller owns the transaction (as `drainMatchBacklog` does): this function never opens one, so
  * a caller can roll the whole thing back (a dry run) or wrap several decisions. The suggestion row
@@ -63,6 +70,26 @@ export class SuggestedMatchNotPendingError extends Error {}
 /** The action is neither ACCEPT nor REJECT. Checked after the pending check, as the resolver always did. */
 export class SuggestedMatchInvalidActionError extends Error {}
 
+/**
+ * The merge winner of an accepted pair: the new (dated) event only when the candidate is a month-only STUB and the new event is not
+ * month-only; otherwise the candidate (today's rule). A month-only side is a stub when its primary post is missing or is not organizer-authored
+ * (`isOrganizerAuthoredPost`, the predicate the notification eligibility uses).
+ */
+async function chooseWinnerEventId(tx: DbExecutor, candidateEventId: string, newEventId: string): Promise<string> {
+  const rows = await tx
+    .select({ eventId: schedules.eventId, datePrecision: schedules.datePrecision })
+    .from(schedules)
+    .where(inArray(schedules.eventId, [candidateEventId, newEventId]));
+  const candidateMonthOnly = isMonthOnlySchedules(rows.filter((row) => row.eventId === candidateEventId));
+  const newRows = rows.filter((row) => row.eventId === newEventId);
+  // The new side must have at least one row, and only `day` rows count as "dated": a schedule-less new event never absorbs the candidate.
+  const newIsDated = newRows.length > 0 && !isMonthOnlySchedules(newRows);
+  if (!candidateMonthOnly || !newIsDated) return candidateEventId;
+  const [candidate] = await tx.select({ postId: events.postId }).from(events).where(eq(events.id, candidateEventId)).limit(1);
+  const candidateIsStub = !candidate?.postId || !(await isOrganizerAuthoredPost(candidate.postId, tx));
+  return candidateIsStub ? newEventId : candidateEventId;
+}
+
 export async function resolveSuggestedMatch(tx: DbExecutor, input: ResolveSuggestedMatchInput): Promise<ResolveSuggestedMatchResult> {
   const { id, action, moderatorId, via = 'moderator' } = input;
   assertResolutionSource(via);
@@ -78,11 +105,13 @@ export async function resolveSuggestedMatch(tx: DbExecutor, input: ResolveSugges
   }
 
   if (action === 'ACCEPT') {
-    const { merge, gainedFirstDisplayedDayRow } = await mergeEvents(tx, suggestion.candidateEventId, suggestion.eventId, moderatorId, suggestion.id, via);
+    const winnerEventId = await chooseWinnerEventId(tx, suggestion.candidateEventId, suggestion.eventId);
+    const loserEventId = winnerEventId === suggestion.candidateEventId ? suggestion.eventId : suggestion.candidateEventId;
+    const { merge, gainedFirstDisplayedDayRow } = await mergeEvents(tx, winnerEventId, loserEventId, moderatorId, suggestion.id, via);
     // `mergeEvents` flips the suggestion to accepted; the reason is written right after, in the same transaction.
     // Always written, null included: a row the owner reopened by SQL must not keep a stale reason into its new resolution.
     await tx.update(eventMatchCandidates).set({ resolutionClues: clues, resolutionNote: note }).where(and(eq(eventMatchCandidates.id, id), eq(eventMatchCandidates.status, 'accepted')));
-    return { mergeId: merge.id, winnerEventId: suggestion.candidateEventId, gainedFirstDisplayedDayRow };
+    return { mergeId: merge.id, winnerEventId, gainedFirstDisplayedDayRow };
   }
 
   if (action === 'REJECT') {

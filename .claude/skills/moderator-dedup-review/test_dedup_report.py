@@ -36,7 +36,7 @@ def event(name='Example Run 10K', **over):
     base = {
         'name': name, 'slug': 'ig_p_Example1', 'location': 'Example Hall', 'links': ['example.org/run'],
         'detailLevel': 'full', 'categories': ['SPORTS_AND_FITNESS'], 'types': ['RACE'],
-        'schedules': [{'isMain': True, 'startDate': '2026-11-20', 'endDate': None, 'startTime': '06:00:00',
+        'schedules': [{'isMain': True, 'startDate': '2026-11-20', 'datePrecision': 'day', 'endDate': None, 'startTime': '06:00:00',
                        'endTime': None, 'timezone': None, 'title': 'Race day', 'location': 'Example Hall'}],
         'sourcePosts': [{'isPrimary': True, 'accountType': 'ORGANIZER_VENUE_EVENT', 'publishedAt': '2026-11-01T03:00:00.000Z'}],
     }
@@ -50,7 +50,7 @@ def pair(suggestion_id=A, tier='mid', candidate=None, new=None, undone=0):
         'signals': {'tier': tier, 'scoredTier': tier, 'score': 0.5, 'promotedByRule': False, 'promotionRule': None,
                     'stubRepeat': False, 'venueMatch': True, 'nameSimilarity': 0.6, 'minDayDiff': 0,
                     'organizerMatch': True, 'sharedLink': False,
-                    'coreNameSimilarity': 0.4, 'coreLift': False},
+                    'coreNameSimilarity': 0.4, 'coreLift': False, 'monthRule': None, 'monthNameOnly': False},
         'sameAccount': True, 'undoneMergeCount': undone,
         'candidate': candidate or event(), 'newEvent': new or event('Example Run 10 K'), 'evidenceHash': HASH,
     }
@@ -1752,9 +1752,54 @@ class ExportContractTests(Base):
         wrong['signals']['coreLift'] = 'yes'
         self.assertEqual(self.load(export_payload([wrong]))[0], dr.EXIT_BAD_REPORT)
 
+    def test_a_pair_without_the_month_rule_signals_or_the_schedule_precision_is_refused(self):
+        for key in ('monthRule', 'monthNameOnly'):
+            bad = pair(A)
+            del bad['signals'][key]
+            code, _, err = self.load(export_payload([bad]))
+            self.assertEqual(code, dr.EXIT_BAD_REPORT, key)
+            self.assertIn(key, err)
+        for value in ('m4', 'M1', 1, True):
+            wrong = pair(A)
+            wrong['signals']['monthRule'] = value
+            self.assertEqual(self.load(export_payload([wrong]))[0], dr.EXIT_BAD_REPORT, value)
+        wrong = pair(A)
+        wrong['signals']['monthNameOnly'] = 'yes'
+        self.assertEqual(self.load(export_payload([wrong]))[0], dr.EXIT_BAD_REPORT)
+        for value in ('m1', 'm2', 'm3', None):
+            fine = pair(A)
+            fine['signals']['monthRule'] = value
+            self.assertEqual(self.load(export_payload([fine]))[0], 0, value)
+        for side in ('candidate', 'newEvent'):
+            for bad_value in (None, 'week', 'DAY'):
+                bad = pair(A)
+                bad[side]['schedules'][0]['datePrecision'] = bad_value
+                code, _, err = self.load(export_payload([bad]))
+                self.assertEqual(code, dr.EXIT_BAD_REPORT, (side, bad_value))
+                self.assertIn('datePrecision', err)
+            missing = pair(A)
+            del missing[side]['schedules'][0]['datePrecision']
+            self.assertEqual(self.load(export_payload([missing]))[0], dr.EXIT_BAD_REPORT)
+
+    def test_a_month_row_is_printed_as_a_whole_month_in_the_brief_and_the_rule_m_clue_is_stated(self):
+        month = pair(A, candidate=event(schedules=[{'isMain': True, 'startDate': '2026-11-01', 'datePrecision': 'month', 'endDate': '2026-11-30',
+                                                    'startTime': None, 'endTime': None, 'timezone': None, 'title': None, 'location': None}]))
+        month['signals']['monthRule'] = 'm1'
+        month['signals']['monthNameOnly'] = True
+        header, text, clues, cuts = dr.build_brief(month, {})
+        self.assertIn('whole month', text)
+        self.assertTrue(any('rule M' in clue and 'm1' in clue and 'name only' in clue for clue in clues))
+        day = dr.build_brief(pair(A), {})[2]
+        self.assertFalse(any('rule M' in clue for clue in day))
+
     def test_core_name_only_is_a_floor_reason(self):
         self.assertIn('core-name-only', dr.FLOOR_REASONS)
         self.assertIn('core-name-only', dr.ALL_REASONS)
+
+    def test_month_rule_only_is_a_floor_reason(self):
+        self.assertIn('month-rule-only', dr.FLOOR_REASONS)
+        self.assertIn('month-rule-only', dr.ESCALATION_REASONS)
+        self.assertIn('month-rule-only', dr.ALL_REASONS)
 
     def test_the_sum_of_pending_and_resolved_must_be_the_number_of_ids_sent(self):
         payload = export_payload(skip_resolved=[skip_row(B)])

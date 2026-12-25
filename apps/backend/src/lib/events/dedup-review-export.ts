@@ -154,6 +154,7 @@ async function loadEventEvidence(executor: DbExecutor, eventId: string): Promise
       schedules: scheduleRows.map((s) => ({
         isMain: s.isMainSchedule,
         startDate: String(s.eventStartDate),
+        datePrecision: s.datePrecision,
         endDate: s.eventEndDate === null ? null : String(s.eventEndDate),
         startTime: s.eventStartTime ?? null,
         endTime: s.eventEndTime ?? null,
@@ -206,6 +207,9 @@ export async function buildDedupReviewPair(
       sharedLink: evaluation.sharedLink,
       coreNameSimilarity: evaluation.coreNameSimilarity,
       coreLift: evaluation.coreLift,
+      // Story 11.35: the case code only when rule M lifted the pair (the floor reads it), never a name; the schedule precision above is a code too.
+      monthRule: evaluation.monthLift ? evaluation.monthCase : null,
+      monthNameOnly: evaluation.monthLift && evaluation.monthNameOnly,
     },
     sameAccount: [...candidate.accountIds].some((id) => newEvent.accountIds.has(id)),
     undoneMergeCount: Number(undone),

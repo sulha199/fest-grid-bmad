@@ -437,6 +437,8 @@ export class FestgridBackendStack extends cdk.Stack {
         // Story 11.30 (AD-30 Rule 7, planned rule B): the core-name dedup clue switch, default off ('false'), on every Lambda that runs the matcher
         // (the Ingestor, the AI-processor's re-extract preview, the API's re-extract Apply). Off: the clue is computed and logged, today's decision is used.
         DEDUP_CORE_NAME_CLUE: process.env.DEDUP_CORE_NAME_CLUE || 'false',
+        // Story 11.35 (AD-30 Rule 7, planned rule M): the month-placeholder switch (`off` default, `place`, `all`), on the same three Lambdas.
+        DEDUP_MONTH_PLACEHOLDER: process.env.DEDUP_MONTH_PLACEHOLDER || 'off',
         GEMINI_FILTER_MODEL: process.env.GEMINI_FILTER_MODEL,
         API_KEY_INVALID_ATTEMPTS_THRESHOLD: process.env.API_KEY_INVALID_ATTEMPTS_THRESHOLD,
         GEMINI_POSTS_PER_KEY_PER_CYCLE: process.env.GEMINI_POSTS_PER_KEY_PER_CYCLE,
@@ -678,6 +680,8 @@ export class FestgridBackendStack extends cdk.Stack {
         // Story 11.30 (AD-30 Rule 7, planned rule B): the core-name dedup clue switch, default off ('false'), on every Lambda that runs the matcher
         // (the Ingestor, the AI-processor's re-extract preview, the API's re-extract Apply). Off: the clue is computed and logged, today's decision is used.
         DEDUP_CORE_NAME_CLUE: process.env.DEDUP_CORE_NAME_CLUE || 'false',
+        // Story 11.35 (AD-30 Rule 7, planned rule M): the month-placeholder switch (`off` default, `place`, `all`), on the same three Lambdas.
+        DEDUP_MONTH_PLACEHOLDER: process.env.DEDUP_MONTH_PLACEHOLDER || 'off',
       },
     });
 
@@ -697,6 +701,8 @@ export class FestgridBackendStack extends cdk.Stack {
         // Story 11.30 (AD-30 Rule 7, planned rule B): the core-name dedup clue switch, default off ('false'), on every Lambda that runs the matcher
         // (the Ingestor, the AI-processor's re-extract preview, the API's re-extract Apply). Off: the clue is computed and logged, today's decision is used.
         DEDUP_CORE_NAME_CLUE: process.env.DEDUP_CORE_NAME_CLUE || 'false',
+        // Story 11.35 (AD-30 Rule 7, planned rule M): the month-placeholder switch (`off` default, `place`, `all`), on the same three Lambdas.
+        DEDUP_MONTH_PLACEHOLDER: process.env.DEDUP_MONTH_PLACEHOLDER || 'off',
         SECRETS_SYNCED_AT: secretsSyncedAt,
       },
     });

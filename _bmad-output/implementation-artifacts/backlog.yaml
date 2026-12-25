@@ -4160,9 +4160,17 @@ items:
      impact: user-visible, effort: l,
      title: "Month-only event dates: a precision marker on schedules, kept out of day filters, matched to the real post later",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
-     stories: [11-33-store-month-only-dates-with-a-precision-marker-and-keep-them-out-of-day-filters-day-matching-and-notifications, 11-36-measure-month-range-rows-invented-first-of-month-days-and-roundup-name-quality-read-only, 11-34-extract-month-only-dates-as-month-precision-through-the-replay-gate],
+     stories: [11-33-store-month-only-dates-with-a-precision-marker-and-keep-them-out-of-day-filters-day-matching-and-notifications, 11-35-match-month-placeholders-and-real-dates-in-shadow-mode-rule-m, 11-36-measure-month-range-rows-invented-first-of-month-days-and-roundup-name-quality-read-only, 11-34-extract-month-only-dates-as-month-precision-through-the-replay-gate],
      touches: [pkg:database, pkg:domain, pkg:graphql-select, pkg:ui, app:backend, app:infrastructure, web:events, cross:ai-extraction, cross:prd, cross:architecture],
      note: "Stories 11.36 (L13), 11.33 (C11, column and readers), 11.34 (L12, prompt via gate), 11.35 (C12, rule M shadow), 11.37 (L14). Owner: option A; daily and weekly patterns not stored; Q-l answered. Open: Q-a, Q-m. 11.33 file made 2026-12-23; 11.36 file made 2026-12-24."}
+
+  IDEA-261224-src:
+    {type: idea, status: backlog, created: 2026-12-24, parent: CC-261223-j4n,
+     impact: user-visible, effort: s,
+     title: "Moderator duplicate-events dialog: say which event survives when a month placeholder is merged",
+     ref: [implementation-artifacts/11-35-match-month-placeholders-and-real-dates-in-shadow-mode-rule-m.md],
+     touches: [web:moderation, pkg:ui],
+     note: "Found at Story 11.35 creation. DuplicateEventsPage.mergeConfirmDescription (en, id) says the new extraction merges into the existing event; wrong only for M1 pairs with a month-only stub candidate (organizer-authored candidate stays winner). Copy only."}
 
   IDEA-261223-mmq:
     {type: idea, status: backlog, created: 2026-12-23, parent: CC-261223-j4n,
@@ -4377,6 +4385,22 @@ items:
      ref: [backlog/FIND-261224-tm2-ci-flakes-of-the-week-2026-12-17-to-24.md],
      touches: [web:events, app:backend, cross:process],
      note: "Five causes fixed (axe mid-transition, doubled header, sub-pixel height, 100 ms test budget, focus timer)."}
+
+  FIND-261224-h6a:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 15.1 review leftovers: config validation, boundary-test and golden-test reach, pickAllowed worst case",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:domain],
+     note: "Deferred from: code review of story-15.1 (2026-12-24). 6 findings."}
+
+  FIND-261224-ucc:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 15.1 slice review leftovers: invalid now and timeZone, golden version comment, empty accountId, example 5 at bucket level",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:domain],
+     note: "Deferred from: slice review C13 (2026-12-24)"}
 
   BUG-261224-wu4:
     {type: bug, status: backlog, created: 2026-12-24,
