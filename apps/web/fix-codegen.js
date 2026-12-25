@@ -30,6 +30,9 @@ content = content.replace(/export type ScheduleStage =[\s\S]*?;\r?\n/g, '');
 // Replace duplicate DatePrecision (the calendar export document selects it, so the operations plugin re-declares the enum as a union type)
 content = content.replace(/export type DatePrecision =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type HighlightKind =[\s\S]*?;\r?\n/g, '');
+// Story 12.6 Part B: the event query selects the tier enums, so the operations plugin re-declares them as union types
+content = content.replace(/export type EventTierAudience =[\s\S]*?;\r?\n/g, '');
+content = content.replace(/export type EventTierKind =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type PostEventsCompleteness =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type ReextractionDedupTier =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type RegistrationMessageLocale =[\s\S]*?;\r?\n/g, '');

@@ -49,6 +49,8 @@ export * from './registration-window-state';
 export * from './RegistrationStatusBlock';
 export * from './RegistrationOptionRow';
 export * from './RegistrationOptionRow.types';
+export * from './EventTiersSection';
+export * from './EventTiersSection.types';
 export * from './RegistrationSheet';
 export * from './RegistrationSheet.types';
 export * from './EventActionRegisterOptionsButton';

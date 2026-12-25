@@ -37,6 +37,9 @@ const REGISTRATION = {
   status: { caption: 'Status pendaftaran', text: 'Terbuka s.d. 11 Nov' },
 };
 
+/** Story 12.6 Part B: the card's "Mulai dari" line, fictional price (the frame draws "Mulai dari Rp 25.000"). */
+const FROM_PRICE_TEXT = 'Mulai dari Rp 25.000';
+
 function documentTemplate(dark: boolean) {
   return (bodyHtml: string): string =>
     `<!doctype html><html${dark ? ' class="dark"' : ''}><head><meta charset="utf-8"><style>${getParityCss()}</style>` +
@@ -51,7 +54,7 @@ const ANCHORS: PrototypeParityRule['anchors'] = [
   { name: 'card', selector: ':scope', referenceSelector: ':scope', properties: [...SKIN, 'padding-top', 'padding-left'] },
   { name: 'status-caption', selector: ':scope [data-registration-status-block] p:first-child', referenceSelector: ':scope > div:first-child > span', measure: 'text', compareBox: ['height'], properties: ['font-size', 'font-weight', 'text-transform', 'letter-spacing'] },
   { name: 'status-text', selector: ':scope [data-registration-status-block] p + p > span:last-child', referenceSelector: ':scope > div:first-child > div', measure: 'text', compareBox: ['height'], properties: ['font-size', 'font-weight'] },
-  { name: 'from-price', selector: ':scope [data-from-price]', referenceSelector: ':scope > div:first-child > p', properties: [] },
+  { name: 'from-price', selector: ':scope [data-from-price]', referenceSelector: ':scope > div:first-child > p', measure: 'text', compareBox: ['y', 'height'], properties: ['font-size', 'font-weight', 'line-height', 'color'] },
   { name: 'primary', selector: ':scope [data-registration-options-trigger]', referenceSelector: ':scope > button', compareBox: ['x', 'width', 'height'], properties: PRIMARY },
   { name: 'primary-icon', selector: ':scope [data-registration-options-trigger] > svg', referenceSelector: ':scope > button > svg', compareBox: ['width', 'height'], properties: ['color'] },
   { name: 'secondary1', selector: ':scope > div:last-child > div:first-child button', referenceSelector: ':scope > div:last-child > button:nth-child(1)', compareBox: ['height'], properties: SKIN },
@@ -75,7 +78,7 @@ export function buildRegistrationSheetAsideEntry(v: AsideVariant, acceptedDeviat
     render: {
       kind: 'client-bundle',
       entryFile: ENTRY_FILE,
-      beforeScript: `window.__EVENT_ACTION_PANEL__ = ${JSON.stringify({ variant: 'aside', timeState: 'UPCOMING', hasPlace: true, canAddToCalendar: true, registration: REGISTRATION, labels: LABELS })};`,
+      beforeScript: `window.__EVENT_ACTION_PANEL__ = ${JSON.stringify({ variant: 'aside', timeState: 'UPCOMING', hasPlace: true, canAddToCalendar: true, registration: REGISTRATION, fromPriceText: FROM_PRICE_TEXT, labels: LABELS })};`,
       waitForSelector: 'body[data-ready]',
       documentTemplate: documentTemplate(v.dark),
     },

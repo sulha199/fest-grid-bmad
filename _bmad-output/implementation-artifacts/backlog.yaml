@@ -4319,6 +4319,13 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, pkg:domain],
      note: "Deferred from: slice review 1 of C6 (Story 12.6 Part B API) (2026-12-24). 7 findings."}
+  FIND-261224-ej3:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 12.6 Part B web slice review deferrals: Harga hold and layout shift, toggle count, from-line duplication, test gaps",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events, pkg:ui],
+     note: "Deferred from: slice review 1 of C6 (Story 12.6 Part B web) (2026-12-24). 7 findings."}
   BUG-261224-tqr:
     {type: bug, status: backlog, created: 2026-12-24,
      impact: user-visible, effort: s,
@@ -4378,3 +4385,10 @@ items:
      ref: [backlog/FIND-261224-tm2-ci-flakes-of-the-week-2026-12-17-to-24.md],
      touches: [web:events, app:backend, cross:process],
      note: "Five causes fixed (axe mid-transition, doubled header, sub-pixel height, 100 ms test budget, focus timer)."}
+
+  BUG-261224-wu4:
+    {type: bug, status: backlog, created: 2026-12-24,
+     impact: user-visible, effort: xs,
+     title: "Related-event cards on the detail page show English status words (Upcoming, In 7 days) on the /id page",
+     ref: [], touches: [web:events, pkg:ui, cross:i18n],
+     note: "Missed by BUG-044: EventDetailView sends statusLabels to the compact card only for month rows."}
