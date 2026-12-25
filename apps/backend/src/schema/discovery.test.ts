@@ -214,6 +214,47 @@ test('Query.discovery (Story 15.4)', async (t) => {
     assert.ok(ours(page.items).includes(e8), 'another user did not mark e8');
   });
 
+  await t.test('a stored row with an empty list, or whose ids all drop out, serves the date order as DATE (owner, 2026-12-25)', async () => {
+    process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
+    const [other] = await db.insert(users).values({ email: `discovery-154-c-${Math.random()}@example.com`, name: 'Empty bucket', role: 'user' }).returning();
+    createdUserIds.push(other.id);
+    await db.insert(discoveryBuckets).values({
+      userId: other.id, anytimeIds: [], todayIds: [e4, e5], next7Ids: [], forDay: '2036-03-10', generatedAt, builtBy: 'ON_DEMAND', algoVersion: 1,
+    });
+    try {
+      mockUser = { userId: other.id, role: 'user' };
+      const empty = await ok({ list: 'ANYTIME' });
+      assert.deepStrictEqual(empty.discovery, { ids: [], generatedAt: null, stale: false, source: 'DATE' });
+      assert.deepStrictEqual(ours(empty.items), DATE_ORDER_ALL);
+      // Every stored id is ended or soft deleted: nothing survives, so the date order again.
+      const dead = await ok({ list: 'TODAY' });
+      assert.strictEqual(dead.discovery.source, 'DATE');
+      assert.deepStrictEqual(dead.discovery.ids, []);
+      mockUser = null;
+      assert.deepStrictEqual(dead.items.map((i) => i.id), (await ok({ list: 'TODAY' })).items.map((i) => i.id), 'the same page a signed-out caller gets');
+    } finally {
+      await db.delete(discoveryBuckets).where(eq(discoveryBuckets.userId, other.id));
+    }
+  });
+
+  await t.test('a month-only event is matched exactly as in Query.events on the first and the last day of its month (AC 7)', async () => {
+    mockUser = null;
+    const saved = mockNow;
+    try {
+      for (const day of ['2036-03-01T05:00:00Z', '2036-03-31T05:00:00Z']) {
+        mockNow = new Date(day);
+        for (const list of ['TODAY', 'NEXT_7_DAYS'] as const) {
+          const discovered = ours((await ok({ list }, { limit: 50 })).items);
+          const listed = await gql(`query($f: EventFilterInput) { events(filter: $f, limit: 1000) { items { id } } }`, { f: { temporalFilter: list } });
+          assert.ok(!listed.errors, JSON.stringify(listed.errors));
+          assert.deepStrictEqual(discovered, ours(listed.data.events.items), `${day} ${list}: same events as the list, the month event included or not as the list decides`);
+        }
+      }
+    } finally {
+      mockNow = saved;
+    }
+  });
+
   await t.test('a failed bucket read serves DATE, never an error', async () => {
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
     mockUser = { userId: me.id, role: 'user' };
@@ -317,17 +358,31 @@ test('Query.discovery (Story 15.4)', async (t) => {
     mockUser = null;
     // Signed out: no settings read and no timezone read.
     assert.ok((await count({ list: 'ANYTIME' })) <= 3);
+    // AD-17: the count statement runs only when `totalCount` is requested (exactly one statement less without it).
+    const withoutTotal = async () => {
+      enableQueryDebug(true);
+      resetExecutedQueryCount();
+      const result = await gql(`query($input: DiscoveryInput!) { discovery(input: $input) { items { id } hasMore } }`, { input: { list: 'ANYTIME' } });
+      assert.ok(!result.errors, JSON.stringify(result.errors));
+      const n = getExecutedQueryCount();
+      enableQueryDebug(false);
+      return n;
+    };
+    assert.strictEqual((await count({ list: 'ANYTIME' })) - (await withoutTotal()), 1, 'one count statement more when totalCount is asked');
   });
 
   await t.test('no writes: the Discovery tables and settings do not change over a call', async () => {
     mockUser = { userId: me.id, role: 'user' };
-    const counts = async () => (await Promise.all([
-      db.select({ n: sql<number>`count(*)::int` }).from(userDiscoveryState),
-      db.select({ n: sql<number>`count(*)::int` }).from(discoveryBuckets),
-      db.select({ n: sql<number>`count(*)::int` }).from(eventViews),
-      db.select({ n: sql<number>`count(*)::int` }).from(userSettings),
-      db.select({ n: sql<number>`count(*)::int` }).from(eventNotInterested),
-    ])).map((r) => r[0].n);
+    // One after another: four or more queries in flight on the one connection are unsafe (backend-database.md).
+    const counts = async () => {
+      const tables = [userDiscoveryState, discoveryBuckets, eventViews, userSettings, eventNotInterested];
+      const result: number[] = [];
+      for (const table of tables) {
+        const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(table);
+        result.push(row.n);
+      }
+      return result;
+    };
     const before = await counts();
     await ok({ list: 'ANYTIME' });
     await ok({ list: 'TODAY', ids: [e1] });
@@ -383,5 +438,52 @@ test('Query.discovery (Story 15.4)', async (t) => {
     assert.ok(rejected.errors, 'the field is not in UpdateUserSettingsInput');
     const updated = await gql(`mutation { updateUserSettings(input: { hidePastEventsAfterDays: 3 }) { personalizationAvailable } }`);
     assert.strictEqual(updated.data.updateUserSettings.personalizationAvailable, false);
+  });
+});
+
+test('Query.discovery merge chains (Story 15.4, AD-64 rule 1: depth capped at 5)', async (t) => {
+  const PREFIX_CHAIN = 'discovery-15-4-chain ';
+  await db.delete(events).where(like(events.eventName, `${PREFIX_CHAIN}%`));
+  const envBefore = process.env.DISCOVERY_PERSONALIZATION_ENABLED;
+  const chain: string[] = [];
+  // c[0] merged into c[1] ... merged into c[6], the winner: c[0] is six hops below it, c[1] five.
+  for (let i = 0; i < 7; i += 1) {
+    const [event] = await db.insert(events).values({ eventName: `${PREFIX_CHAIN}c${i}`, location: 'Test City' }).returning();
+    await db.insert(schedules).values({ eventId: event.id, eventStartDate: '2036-03-20', isMainSchedule: true });
+    chain.push(event.id);
+  }
+  for (let i = 0; i < 6; i += 1) {
+    await db.update(events).set({ deletedAt: new Date(), mergedIntoEventId: chain[i + 1] }).where(eq(events.id, chain[i]));
+  }
+  const winner = chain[6];
+  const [viewer] = await db.insert(users).values({ email: `discovery-154-chain-${Math.random()}@example.com`, name: 'Chain', role: 'user' }).returning();
+  t.after(async () => {
+    mockUser = null;
+    mockNow = null;
+    process.env.DISCOVERY_PERSONALIZATION_ENABLED = envBefore;
+    if (envBefore === undefined) delete process.env.DISCOVERY_PERSONALIZATION_ENABLED;
+    await db.delete(eventNotInterested).where(eq(eventNotInterested.userId, viewer.id));
+    await db.delete(events).where(inArray(events.id, chain));
+    await db.delete(users).where(eq(users.id, viewer.id));
+  });
+  process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
+  mockNow = NOW;
+  mockUser = { userId: viewer.id, role: 'user' };
+  const served = async (ids: string[]) => (await ok({ list: 'ANYTIME', ids })).items.map((i) => i.id);
+
+  await t.test('a loser of a loser resolves to the winner, once; a chain of six hops is dropped', async () => {
+    assert.deepStrictEqual(await served([chain[2]]), [winner]);
+    assert.deepStrictEqual(await served([chain[1]]), [winner], 'five hops is the cap and still served');
+    assert.deepStrictEqual(await served([chain[0]]), [], 'six hops is over the cap');
+    assert.deepStrictEqual(await served([chain[0], chain[3], winner]), [winner], 'one winner, first position wins');
+  });
+
+  await t.test('a Not interested mark on a loser excludes the winner through the chain, to the same depth', async () => {
+    await db.insert(eventNotInterested).values({ userId: viewer.id, eventId: chain[0] });
+    assert.deepStrictEqual(await served([winner]), [winner], 'a mark six hops below does not reach the winner');
+    await db.delete(eventNotInterested).where(eq(eventNotInterested.userId, viewer.id));
+    await db.insert(eventNotInterested).values({ userId: viewer.id, eventId: chain[1] });
+    assert.deepStrictEqual(await served([winner]), [], 'a mark five hops below excludes the winner');
+    assert.deepStrictEqual(await served([chain[4]]), [], 'and so does an id that resolves to it');
   });
 });

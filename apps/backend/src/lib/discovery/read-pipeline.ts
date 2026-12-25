@@ -14,7 +14,8 @@ import {
   buildEventListVisibilityConditions,
   eventListRowProjection,
 } from '../events/event-list-conditions.js';
-import { readOwnBucket, type DiscoveryListName, type StoredDiscoveryBucket } from './read-own-bucket.js';
+import { readOwnBucket } from './read-own-bucket.js';
+import type { DiscoveryListName, StoredDiscoveryBucket } from './bucket-types.js';
 import { readAnonymousBucket } from './read-anonymous-bucket.js';
 
 /** AD-64 rule 1: a merge chain is followed at most this many hops; a longer one is dropped, never served half resolved. */
@@ -74,16 +75,19 @@ export function classifyDiscoveryCall(input: DiscoveryReadInput, offset: number)
  */
 function notInterestedCondition(userId: string | null): SQL | undefined {
   if (!userId) return undefined;
-  return sql`NOT EXISTS (
-    SELECT 1 FROM ${eventNotInterested} ni
-    WHERE ni.user_id = ${userId}
-      AND (ni.event_id = ${events.id} OR ni.event_id IN (
-        WITH RECURSIVE losers(id, depth) AS (
-          SELECT l.id, 1 FROM events l WHERE l.merged_into_event_id = ${events.id}
-          UNION ALL
-          SELECT l2.id, losers.depth + 1 FROM events l2 JOIN losers ON l2.merged_into_event_id = losers.id WHERE losers.depth < ${sql.raw(String(MERGE_CHAIN_DEPTH_CAP))}
-        )
-        SELECT id FROM losers))
+  // One uncorrelated set, built once per statement: the caller's marked events and the winners above them (walking up `merged_into_event_id`,
+  // primary-key lookups, same depth cap). An event is out when it is in that set; `events.merged_into_event_id` has no index, so the
+  // walk goes up, never down per event row.
+  return sql`${events.id} NOT IN (
+    WITH RECURSIVE marked(id, next_id, depth) AS (
+      SELECT e.id, e.merged_into_event_id, 0
+      FROM ${eventNotInterested} ni JOIN events e ON e.id = ni.event_id
+      WHERE ni.user_id = ${userId}
+      UNION ALL
+      SELECT e2.id, e2.merged_into_event_id, marked.depth + 1
+      FROM marked JOIN events e2 ON e2.id = marked.next_id WHERE marked.depth < ${sql.raw(String(MERGE_CHAIN_DEPTH_CAP))}
+    )
+    SELECT id FROM marked
   )`;
 }
 
@@ -227,11 +231,14 @@ export async function readDiscoveryPage(args: DiscoveryReadArgs): Promise<Discov
   } else {
     const bucket = await resolveStoredBucket(args);
     if (bucket) {
+      storedSurvivors = await survivingIds(bucket.ids.slice(0, DISCOVERY_STORED_LIST_MAX), conditions);
+    }
+    if (bucket && storedSurvivors.length > 0) {
       source = bucket.source;
       generatedAt = bucket.generatedAt.toISOString();
-      storedSurvivors = await survivingIds(bucket.ids.slice(0, DISCOVERY_STORED_LIST_MAX), conditions);
       pageItems = await loadByIds(storedSurvivors.slice(0, args.limit));
     } else {
+      // No row, an empty list, or no stored id left after the pipeline (owner, 2026-12-25): the date order, as if there were no bucket.
       pageItems = [];
       await loadDatePage([]);
     }

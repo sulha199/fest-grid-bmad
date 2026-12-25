@@ -1,20 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { discoveryBuckets } from '@festgrid/database';
 import { db } from '../../db/client.js';
+import type { DiscoveryListName, StoredDiscoveryBucket } from './bucket-types.js';
 
-/** The three lists of a bucket (AD-64: one stored order per list). */
-export type DiscoveryListName = 'ANYTIME' | 'TODAY' | 'NEXT_7_DAYS';
-
-/**
- * Story 15.4 AC 11: what a stored-ids reader returns to the read pipeline. `null` means "no bucket": the pipeline then serves the date order.
- * Both `read-own-bucket.ts` (Story 15.5 builds and refreshes the signed-in bucket) and `read-anonymous-bucket.ts` (Story 15.6 fills the
- * anonymous one) return this shape, so the pipeline does not change when either story fills its bucket.
- */
-export type StoredDiscoveryBucket = {
-  ids: string[];
-  generatedAt: Date;
-  source: 'OWN' | 'ANONYMOUS';
-};
+export type { DiscoveryListName, StoredDiscoveryBucket } from './bucket-types.js';
 
 const LIST_COLUMNS = {
   ANYTIME: discoveryBuckets.anytimeIds,

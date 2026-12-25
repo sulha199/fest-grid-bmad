@@ -4329,8 +4329,8 @@ export const resolvers: Resolvers = {
         totalCount
       };
     },
-    // Story 15.4 (AD-64, AD-65): the Discovery read. Public with an optional session, like `Query.events` (`OPTIONAL_AUTH_ROOT_FIELDS`, AD-65
-    // rule 7): the user id comes only from the context, through the same silent probe. Every limit is checked before any database read.
+    // Story 15.4 (AD-64, AD-65): the Discovery read. Public with an optional session, like `Query.events` (declared in `PUBLIC_ROOT_FIELDS`, AD-65
+    // rule 7; it never calls `requireAuth`, so the ratchet does not take it as optional-auth): the user id comes only from the context, through the same silent probe. Every limit is checked before any database read.
     discovery: async (_, { input, limit, offset, timezone: timezoneArg }, context, info) => {
       const badInput = (message: string) => new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT' } });
       const qLimit = limit ?? DISCOVERY_PAGE_LIMIT_MAX;

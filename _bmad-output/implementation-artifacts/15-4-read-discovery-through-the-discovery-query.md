@@ -5,7 +5,7 @@
 - Epic: 15 (Personalized Discovery)
 - Story ID: 15.4
 - Story key: `15-4-read-discovery-through-the-discovery-query`
-- Status: review
+- Status: done
 - Process tier: Full
 - Slice: C14 (wave 1, lane B, after Story 15.2); API only, no migration
 - Depends on: 15.2 (done: tables, `readDiscoverySettings`, `isDiscoveryPersonalizationOn`). Story 15.1 runs in slice C13 at the same time, run by the owner; nothing here touches `packages/domain/src/discovery`, and nothing here imports it (it does not exist on this branch)
@@ -58,6 +58,20 @@ Source: `epics.md`, "Story 15.4" (AC 1 to 5 are its five criteria; AC 6 to 12 on
   - [x] 6.1 `docs/infrastructure/2-backend.md`: a short section "Discovery read path (Story 15.4)" (the query, the pipeline, the two bucket files, no write)
   - [x] 6.2 `architecture-diagram.md` and `high-level-overview.md` are NOT changed: no service, queue, Lambda, schedule, scraper, database or library is added. Say so in the Completion Notes
 - [x] Task 7: Verify: `pnpm --filter backend test` (through the row-count ratchet), `tsc` and lint of `apps/backend`, `pnpm --filter web build` (the web generated file changed)
+
+### Review Findings
+
+Code review 2026-12-24 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; diff `d3a80ef^..HEAD`). Rules read in the review session and by each reviewer: `project-context.md`, `backend-database.md`, `security.md`, `testing.md`.
+
+- [x] [Review][Patch] A stored bucket row whose list is empty, or whose ids all drop out of the pipeline, serves an empty page with `source: OWN`. Owner decision (2026-12-25): fall back to `DATE` (first page in date order, `ids: []`, `generatedAt: null`) when no stored id survives; add tests [apps/backend/src/lib/discovery/read-pipeline.ts:228-233]
+- [x] [Review][Patch] `notInterestedCondition` runs a correlated `WITH RECURSIVE` per event row x Not interested mark, and `events.merged_into_event_id` has no index, so each run scans `events`; it sits in every read (date page, count, id filter). Rewrite uncorrelated: the marked ids plus their winners (walk up `merged_into_event_id`, depth cap 5, primary-key lookups) as one `NOT IN` set, same result, no migration [apps/backend/src/lib/discovery/read-pipeline.ts:75-88]
+- [x] [Review][Patch] The "no writes" test runs a `Promise.all` of 5 count queries on the one `db` connection (four or more in flight is unsafe, `backend-database.md`); run them one after another [apps/backend/src/schema/discovery.test.ts:324]
+- [x] [Review][Patch] Tests the story asks for are missing or weaker: loser of a loser and a chain over the cap (also a Not interested mark through a chain), `totalCount` not requested runs no count statement, a month-only event matching a window that holds its month, loader `startDate` equal to the list's sort date, the 60-day boundary of the loader [discovery.test.ts, load-candidates.test.ts]
+- [x] [Review][Patch] The comment above `Query.discovery` still names `OPTIONAL_AUTH_ROOT_FIELDS`; it is declared in `PUBLIC_ROOT_FIELDS` [apps/backend/src/schema/resolvers.ts:4332]
+- [x] [Review][Patch] Completion Notes say no existing test was edited except `auth-surface.ratchet.test.ts`, but `schedule-display-columns-write-ratchet.test.ts` also got two allowlist entries; add it to the notes and the File List [this file]
+- [x] [Review][Patch] `read-anonymous-bucket.ts` imports its types from `read-own-bucket.ts`, so a 15.5 edit of that file reaches the 15.6 file; move `DiscoveryListName` and `StoredDiscoveryBucket` to a small shared types file [apps/backend/src/lib/discovery/read-anonymous-bucket.ts]
+
+Dismissed as noise or by design (13): `hasMore` false on a stored first call (AC 4); `stale` always false and `for_day` unread (spec: 15.5 wires it); `ids` call served in full, ignoring `limit` and `offset`, and `source` without a settings read (spec, disclosed); `offset` with `excludeIds` counting inside the continuation (AC 4); `readDiscoverySettings` outside the try/catch (spec guards the bucket read only); expired token served as signed out (same as `Query.events`); loader without a row cap, venues not de-duplicated, month-row start date (15.5 measures and ranks); ratchet slice fragility and presence-only order check (stated limit of this ratchet style); `totalCount` 0 on `ids` and continuation (AC 5); the 1,000 `excludeIds` cap (AC 2); `PUBLIC_ROOT_FIELDS` instead of `OPTIONAL_AUTH_ROOT_FIELDS` is sound (the ratchet demands a `requireAuth` call for the latter; the approved behaviour is unchanged).
 
 ## Dev Notes
 
@@ -323,7 +337,8 @@ Story created by claude-sonnet-5-5 (bmad-create-story, 2026-12-24). Implemented 
 - **Pre-coding choices as approved (owner, 2026-12-24):** all nine items of the gate were built as written, with one change in the label of item 9: `Query.discovery` is declared in `PUBLIC_ROOT_FIELDS`, not `OPTIONAL_AUTH_ROOT_FIELDS`, because the ratchet requires an `OPTIONAL` entry to call `requireAuth` in a branch and this resolver never does. Same reason text and source (AD-65 rule 7); the behaviour is the approved one. **Flagged for the owner**: the security rule says a `PUBLIC_ROOT_FIELDS` entry is a product decision; the field being public with an optional session is the approved decision, only the list name differs.
 - **Built as specified:** AC 1 to 12. Points the story left open and how they were decided: a call with `ids` is served in full (at most 50 ids, never cut by `limit`) and takes `source` `OWN` for a signed-in caller with the switch on and `personalized` not false, else `DATE`, with no database read; a missing bucket row gives `DATE`, a row with an empty list gives `OWN` with no items (Story 15.5 builds the row); `limit` below 1 is `BAD_USER_INPUT` as well as above 50; the date order pages do not join the main schedule row (no where condition needs it), the order text is unchanged.
 - **Query counts (as built, pinned as upper bounds by `discovery.test.ts`):** first `OWN` call at most 6, `DATE` first call at most 5, call with `ids` at most 4 (it makes 3), signed out at most 3.
-- **Existing tests touched:** none edited except `auth-surface.ratchet.test.ts` (one new entry). No test read `resolvers.ts` as text for a moved snippet.
+- **Existing tests touched:** `auth-surface.ratchet.test.ts` (one new entry) and `schedule-display-columns-write-ratchet.test.ts` (two files added to its read-only allowlist: `lib/events/event-list-conditions.ts`, `lib/discovery/load-candidates.ts`). No test read `resolvers.ts` as text for a moved snippet.
+- **Code review patches (2026-12-25):** a stored row with no surviving id serves `DATE` (owner's decision); the Not interested condition is one uncorrelated set (marks plus winners above them, no per-row recursion, no index needed); the no-writes test counts one table after another; tests added for chains (two hops, over the cap, Not interested through a chain), the count statement absent without `totalCount`, month rows on the first and last day, the 60-day boundary and the loader's date against the list's order; bucket types moved to `bucket-types.ts`.
 - **Tests added:** `src/schema/discovery.test.ts` (contract, pipeline, windows equal to the list's, call kinds, paging, limits with zero queries, query counts, no writes, authorization, log has no id, `personalizationAvailable`), `src/lib/discovery/load-candidates.test.ts`, `src/lib/discovery/read-buckets.test.ts`, `src/lib/discovery/discovery-read-pipeline.ratchet.test.ts` (with negative controls), `src/lib/events/event-list-conditions.test.ts` (SQL text of the default order, the visibility list, the field map). Loader limit: an event whose only displayed rows have ended is not a candidate (past events are out), so the "only an ended row" step of the three-step pick cannot be reached through the candidate set; the upcoming-over-ended-main and the month row cases are tested.
 - **Verification Plan commands run:** `pnpm --filter @festgrid/database build` was done by the session start hook; backend suite through `run-check.ts --kind test` (full, unfiltered, the row-count ratchet included); `run-check.ts --kind lint` (0 errors, includes `lint:invariants`) and `--kind build` (backend `tsc`, `pnpm --filter web build`): all exit 0. `pnpm codegen` for backend and web regenerated both generated files.
 - **E2E:** none; no user flow exists yet (the first is Story 15.3, the first Discovery screen Story 15.7).
@@ -336,6 +351,7 @@ Story created by claude-sonnet-5-5 (bmad-create-story, 2026-12-24). Implemented 
 - `apps/backend/src/lib/events/event-list-conditions.test.ts` (new)
 - `apps/backend/src/lib/discovery/index.ts` (new)
 - `apps/backend/src/lib/discovery/read-pipeline.ts` (new)
+- `apps/backend/src/lib/discovery/bucket-types.ts` (new, review)
 - `apps/backend/src/lib/discovery/read-own-bucket.ts` (new)
 - `apps/backend/src/lib/discovery/read-anonymous-bucket.ts` (new)
 - `apps/backend/src/lib/discovery/load-candidates.ts` (new)
@@ -348,6 +364,7 @@ Story created by claude-sonnet-5-5 (bmad-create-story, 2026-12-24). Implemented 
 - `apps/backend/src/schema/user-settings.graphql` (modified: `personalizationAvailable`)
 - `apps/backend/src/schema/resolvers.ts` (modified: `Query.events` uses the shared module; `Query.discovery`; `UserSettings.personalizationAvailable`)
 - `apps/backend/src/schema/auth-surface.ratchet.test.ts` (modified: `Query.discovery` in `PUBLIC_ROOT_FIELDS`)
+- `apps/backend/src/schema/schedule-display-columns-write-ratchet.test.ts` (modified: allowlist)
 - `apps/backend/src/lib/graphql-mappers.ts` (modified: `UserSettingsParent`)
 - `apps/backend/codegen.ts` (modified: the `UserSettings` mapper)
 - `apps/backend/src/generated/resolvers-types.ts` (regenerated)
@@ -360,3 +377,4 @@ Story created by claude-sonnet-5-5 (bmad-create-story, 2026-12-24). Implemented 
 
 - 2026-12-24: Story 15.4 created (ready-for-dev).
 - 2026-12-24: Story 15.4 implemented: shared list-conditions module, `Query.discovery` with the one read pipeline, two bucket readers, candidate loader, `UserSettings.personalizationAvailable`, ratchet and tests, docs; status `review`.
+- 2026-12-25: Code review: 7 patches applied (empty bucket falls back to DATE, uncorrelated Not interested set, tests, comment, notes, types file); status `done`.

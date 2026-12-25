@@ -1,4 +1,4 @@
-import type { DiscoveryListName, StoredDiscoveryBucket } from './read-own-bucket.js';
+import type { DiscoveryListName, StoredDiscoveryBucket } from './bucket-types.js';
 
 /**
  * Story 15.4 AC 11: the anonymous bucket reader. No anonymous row is built before Story 15.6, so it returns `null` always, which gives

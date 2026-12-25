@@ -3,6 +3,7 @@ import * as assert from 'node:assert';
 import { eq, inArray, like } from 'drizzle-orm';
 import { users, events, schedules, posts, socialMediaAccountProfiles, eventNotInterested } from '@festgrid/database';
 import { db } from '../../db/client.js';
+import { buildDefaultEventDateOrder } from '../events/event-list-conditions.js';
 import { loadDiscoveryCandidates, DISCOVERY_CANDIDATE_WINDOW_DAYS } from './load-candidates.js';
 
 // Story 15.4 AC 9 and Task 4: the candidate loader, on the real test database. Far-future dates and a pinned `now`.
@@ -48,6 +49,8 @@ test('loadDiscoveryCandidates (Story 15.4)', async (t) => {
   const onlyMain = await seed('only main', [{ start: '2036-03-20', main: true }]);
   const month = await seed('month row', [{ start: '2036-04-01', end: '2036-04-30', main: true, precision: 'month' }]);
   const outside = await seed('outside the 60 days', [{ start: '2036-06-20', main: true }]);
+  const lastDay = await seed('day 60', [{ start: '2036-05-09', main: true }]);
+  const afterLastDay = await seed('day 61', [{ start: '2036-05-10', main: true }]);
   const ended = await seed('ended', [{ start: '2036-03-01', main: true }]);
   const marked = await seed('not interested', [{ start: '2036-03-21', main: true }]);
   const [me] = await db.insert(users).values({ email: `disc-load-${Math.random()}@example.com`, name: 'Loader', role: 'user' }).returning();
@@ -105,5 +108,19 @@ test('loadDiscoveryCandidates (Story 15.4)', async (t) => {
     assert.ok(!mine.has(marked));
     assert.ok(mine.has(upcoming));
     assert.strictEqual(DISCOVERY_CANDIDATE_WINDOW_DAYS, 60);
+  });
+
+  await t.test('the 60-day window: the last day is in, the day after is out', async () => {
+    const rows = await load(null);
+    assert.ok(rows.has(lastDay), 'today + 60 is a candidate');
+    assert.ok(!rows.has(afterLastDay), 'today + 61 is not');
+  });
+
+  await t.test('startDate is the date the list sorts by: candidates sorted by startDate come out in the list\'s default order', async () => {
+    const rows = await load(null);
+    const dayRows = [...rows.values()].filter((row) => row.datePrecision === 'day');
+    const byLoader = dayRows.sort((a, b) => (a.startDate! < b.startDate! ? -1 : a.startDate! > b.startDate! ? 1 : a.id.localeCompare(b.id))).map((row) => row.id);
+    const byList = (await db.select({ id: events.id }).from(events).where(inArray(events.id, byLoader)).orderBy(buildDefaultEventDateOrder('2036-03-10'))).map((row) => row.id);
+    assert.deepStrictEqual(byLoader, byList);
   });
 });
