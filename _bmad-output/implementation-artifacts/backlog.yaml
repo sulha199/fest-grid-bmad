@@ -4493,3 +4493,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [pkg:domain, pkg:ui],
      note: "Deferred from: code review of story-16-2 (2026-12-25). 4 findings."}
+
+  FIND-261225-j3f:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: m,
+     title: "Slice C19 review: scout_filters indexes and CHECK gaps, Discovery loader order, sort-key parity coverage, viewerTimezone fallbacks",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:database, pkg:domain, pkg:ui],
+     note: "Deferred from: code review of slice C19 (2026-12-25). 8 findings."}
