@@ -65,8 +65,8 @@ test('the two keyword lists hold exactly the owner terms; the G4 list is a subse
   });
   assert.deepStrictEqual(terms(P.PUBLIC_SERVICE_CANDIDATE_CUES), {
     sim: ['SIM', 'simkeliling', 'simkel'],
-    road: ['penutupan jalan', 'jalan ditutup', 'rekayasa lalu lintas'],
-    tax: ['pajak kendaraan', 'pemutihan pajak', 'samsat', 'samsatkeliling'],
+    road: ['penutupan jalan', 'jalan ditutup', 'rekayasa lalu lintas', 'pembukaan jalan', 'jalan dibuka'],
+    tax: ['pajak kendaraan', 'pemutihan pajak', 'samsat', 'samsatkeliling', 'diskon pajak'],
     toll: ['tol'],
     operator: ['layanan operator', 'Telkomsel', 'Indosat', 'IM3', 'XL Axiata', 'Smartfren', 'by.U'],
     utility: ['pemadaman', 'PLN', 'PDAM', 'PGN'],
@@ -89,6 +89,11 @@ test('the cue matcher: whole word, case-insensitive, phrase, XL alone matches no
   assert.deepStrictEqual(groups('sim card promo'), ['sim']);
   assert.deepStrictEqual(groups('simple simulation'), []);
   assert.deepStrictEqual(groups('Tol Cipali dibuka'), ['toll']);
+  // owner, 2026-12-25: road opening and tax discount posts join the candidate list
+  assert.deepStrictEqual(groups('Pembukaan jalan baru'), ['road']);
+  assert.deepStrictEqual(groups('Jalan dibuka kembali'), ['road']);
+  assert.deepStrictEqual(groups('Diskon pajak daerah'), ['tax']);
+  assert.deepStrictEqual(P.matchCueGroups('Pembukaan jalan, diskon pajak', P.PUBLIC_SERVICE_G4_CUES), [], 'candidate list only');
   assert.deepStrictEqual(groups('tolong bantu, toleransi'), []);
   assert.deepStrictEqual(groups('Penutupan   jalan Sudirman'), ['road']); // a phrase tolerates any run of spaces
   assert.deepStrictEqual(groups('penutupan, jalan ditutup'), ['road']);

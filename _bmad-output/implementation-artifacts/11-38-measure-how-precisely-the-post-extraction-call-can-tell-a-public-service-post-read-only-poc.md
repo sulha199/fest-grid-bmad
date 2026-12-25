@@ -87,10 +87,10 @@ The order is fixed: **no model result exists before the labels do**, and the G4 
 
 Counts, hashes and sizes only (no URL, name, caption or id). To be filled by the owner's session.
 
-- **O1 (sample):** the first sample (seed 20261225, 8 keyword candidates of 40) was discarded on 2026-12-25 before any label and any model result; nothing from it is used. Second sample: seed ____; candidates ____, controls ____; candidate list sha256 ____; sha256 labels ____, inputs ____, counts ____.
-- **O2 (labelling):** labels sha256 after labelling ____ (recorded before O3); counts: PUBLIC_SERVICE ____, NOT ____, UNSURE ____.
+- **O1 (sample):** the first sample (seed 20261225, 8 keyword candidates of 40) was discarded on 2026-12-25 before any label and any model result; nothing from it is used. Second sample: seed 20261225; candidates 40 (11 by keyword, 29 fill), controls 20; candidate list sha256 `19558aab1d55132d0a1449ce7c51589f83ebeb69dd9a7e3990c3a32f558e3f08`; sha256 labels `a07831272167dee49d1e8fc8c1fd4cd5fa62c5578505229d66e4cb3e07bee061`, inputs `437fddb117dc3fc4d6cc28a838c00059dfe220fa0e1fe0c15b5d45393735b2ee`, counts `937cd8768084bc2f4fef35497eba0ac3b1e6d6f8a08a27943db318bc2e9580d1`.
+- **O2 (labelling):** all 60 labelled by the owner in chat; labels sha256 `494ec657c539a33eaae051d838f4cfd7bf118500d2a652aadc993fd5c529e538` (after the owner changed one label from `UNSURE` to `PUBLIC_SERVICE`, before any model result); counts: PUBLIC_SERVICE 5, NOT 55, UNSURE 0.
 - **O3 (run):** wording sha256 P ____, A ____, B ____; requests ____; tokens in ____, out ____, thinking ____; cost US$ ____.
-- **O4 (decision):** verdict ____; A: positives ____, true positives ____, controls ____, control FP ____, hard negatives ____, hard FP ____; B: the same; errors by origin ____; false negatives read as `spend` ____.
+- **O4 (decision):** interim, on the second sample: `INSUFFICIENT LABELS` (positives 5 of 10 needed; controls labelled NOT 19; hard negatives 36). No model run. The candidate list was then extended (below) and the sample is to be drawn again.
 - **O5 (G4):** G4 cue list sha256 ____ (recorded before the count); candidate list sha256 ____ (from `sample`); union ____; G4-eligible union ____; per group ____.
 - **O6 (hand-off):** ____.
 
@@ -317,6 +317,12 @@ One module, `apps/backend/scripts/poc-public-service-call.ts`, in the shape of `
 - `drawFillCandidates`: when keyword candidates are fewer than 40, the same seeded random fills from posts with no keyword and an event typed `OTHER`, then `CIVIC`; they are candidates (stratum `fill-other` / `fill-civic`, cue group `none` in the counts file, which still parses). The controls are drawn first (7/7/6) and a fill post is never a control. Thresholds and minimums unchanged.
 - Tests first: two new tests failed (red) against the old script, then passed; the file's own test through `run-check.ts` (48 tests, 0 failed), `tsc --noEmit` clean, eslint on the two files: 0 errors (2 warnings that were already there). Legal docs: no change.
 
+### Candidate list extended (2026-12-25, owner, after O2; no model result exists)
+
+- The owner asked to add posts about toll roads, road openings and tax discounts. `tol` already matches every toll mention, so the new candidate terms are `pembukaan jalan`, `jalan dibuka` (road) and `diskon pajak` (tax). The G4 list is unchanged. New candidate cue list sha256 `0f2f955c3a8e319e15fd2ab1f69f5b2956f5edbc3de4268b5fd2e2aed262aaab`.
+- The labels already given are kept: the next draw adds only the newly matched posts to the second sample; the owner labels only those.
+- Test first (the list expectation and matcher cases failed, then 48 of 48 pass through `run-check.ts`), `tsc --noEmit` clean, eslint on the two files: 0 errors. Legal docs: no change.
+
 ### File List
 
 - `apps/backend/scripts/poc-public-service-call.ts` (new)
@@ -350,6 +356,7 @@ Reviewer: `claude-sonnet-5-5`, run outside the pipeline with the owner's approva
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | Candidate list extended with `pembukaan jalan`, `jalan dibuka`, `diskon pajak` (owner); run record O1, O2 and the interim O4 filled. |
 | 2026-12-25 | Review round 1 answers applied (R1 to R5): malformed answer on a NOT post is a false positive; 5 hard negatives minimum; fewer-events line; answers file tied to the inputs file; 120 s request limit. One test each; `epics.md` Story 11.38 decision-rule clause updated. |
 | 2026-12-25 | Review round 1 (three layers, reproduced): 5 open items (R1 to R3 decisions, R4 and R5 patches) written into "Review Findings"; no code changed. |
 | 2026-12-25 | Built the read-only POC script and its tests (Tasks 1 to 8): cue lists, draws, in-memory wordings, files and strict parsers, the run loop, the decision rule, the five modes. Owner steps O1 to O6 left to the owner. Status `ready-for-dev` to `review`. |
