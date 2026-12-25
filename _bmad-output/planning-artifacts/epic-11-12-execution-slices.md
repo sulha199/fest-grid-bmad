@@ -39,7 +39,7 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | L7 Shadow decision | local | 11.24 | C4a plus a sample of 10 would-merge decisions | waits for a sample of 10 would-merge decisions (C4a is done) |
 | L8 Taxonomy release | local | 11.27 | L2 | L2 is done, so this slice can start; one pull request with the gate report; the web keeps the new values out of its inputs; added 2026-12-21 by CC-261221-kjd |
 | C9 Taxonomy in the web | cloud | 11.28 | L8, after its deploy-infrastructure job is green | waits for L8 and its deploy (the board checks the merge, not the deploy); added 2026-12-21 by CC-261221-kjd |
-| L9 Taxonomy backfill | local | 11.29 | L8, merged and deployed | waits for L8 and its deploy (not checked by the board); owner go-ahead per apply; added 2026-12-21 by CC-261221-kjd |
+| L9 Taxonomy backfill | local | 11.29 | L8, merged and deployed; L15 (Story 11.39 deployed) | waits for L8 and its deploy and for L15's Story 11.39 deploy (neither checked by the board); owner go-ahead per apply; added 2026-12-21 by CC-261221-kjd |
 | C10 Core-name clue in shadow | cloud | 11.30 | nothing | can start now; ships dark (switch DEDUP_CORE_NAME_CLUE off, the decision used is identical to today); no file overlap with the card or the taxonomy slices; added 2026-12-23 by CC-261223-ed3 |
 | L11 Core-name and activity-pair measurement | local | 11.32 | nothing | can start now; read-only production run through the read-only route with the owner's go-ahead per step; the owner labels the sample before opening the scores; its route decides merge or link for registration and announcement posts; added 2026-12-23 by CC-261223-ed3 |
 | L10 Core-name switch decision | local | 11.31 | C10, L11, plus one to two weeks of shadow log after that deploy | waits for C10 deployed, L11 done and the shadow period (not checked by the board); the owner labels before reading the log; the old-pair scan needs a go-ahead per apply; the labelling can share the session of the tier-merge shadow decision; added 2026-12-23 by CC-261223-ed3 |
@@ -48,6 +48,7 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | C12 Month rule in shadow | cloud | 11.35 | C10, C11 | after C10 (Story 11.30's core leg) and C11 part A are merged; ships dark (switch DEDUP_MONTH_PLACEHOLDER off, the decision used is identical to today); no prompt change; added 2026-12-23 by CC-261223-j4n |
 | L12 Month-only extraction release | local | 11.34 | L8, C11, L13 | starts only after L8 is merged and deployed (one prompt change at a time; not checked by the board), C11 part A is deployed and L13 has picked the name rule; one pull request with the gate report and the new main fingerprint; added 2026-12-23 by CC-261223-j4n |
 | L14 Month rule switch decision | local | 11.37 | C12, L12, L10 | waits for C12 deployed, L12 released, L10 decided and two to four weeks of shadow log with month items (not checked by the board); the owner labels before reading the log; the stored-pair scan needs a go-ahead per apply; added 2026-12-23 by CC-261223-j4n |
+| L15 Public Service type | local | 11.38, then 11.39, then 11.40 | nothing | can start now; 11.38 is a read-only POC (production read through the read-only route with the owner's go-ahead per step, labels first, Gemini on the owner's key); 11.39 starts only on a qualifying verdict and changes the second call through the replay gate (main and tier fingerprints must not move); 11.40 is a second, web-only pull request after 11.39's deploy; added 2026-12-25 by CC-261225-sda |
 
 Notes:
 - **Status column:** as of 2026-12-16, for people. The program reads `where`, `needs` and the stories from the manifest and `sprint-status.yaml`, not this column; update it when a slice starts or ends.
@@ -60,6 +61,7 @@ Notes:
 - **Taxonomy change (2026-12-21, `sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md`, CC-261221-kjd):** slices L8, C9 and L9 add the `ACTIVITY` type and the `PARENTING` and `NATURE_AND_ADVENTURE` categories. L8 waits for L2 (Story 11.2, the gate only; Story 12.2 is the slice L2b since 2026-12-22) because adding an enum value changes the main prompt and schema (the gate rule); C9 and L9 wait for L8's deploy, which the board cannot check.
 - **Dedup core-name clue (2026-12-23, `sprint-change-proposal-2026-12-23-dedup-core-name-clue.md`, CC-261223-ed3):** slices C10, L11 and L10. C10 (Story 11.30) and L11 (Story 11.32) need nothing and can run beside the card and taxonomy slices (no prompt change, so no replay gate); L10 (Story 11.31) waits for both and for a shadow log of one to two weeks after the C10 deploy, which the board cannot check. All three come before the duplicate sweep of E13 is measured and before or together with Story 13.1.
 - **Month-only dates (2026-12-23, `sprint-change-proposal-2026-12-23-month-only-event-dates.md`, CC-261223-j4n):** slices L13, C11, C12, L12 and L14. L13 (Story 11.36, read-only) and C11 part A (Story 11.33) need nothing; C11 part B waits for its own part A deploy and for C4 (the same card date line); C12 (Story 11.35) waits for C10 and C11; L12 (Story 11.34) changes the main prompt, so it waits for L8's deploy as well as C11 and L13; L14 (Story 11.37) waits for C12, L12, L10 and a shadow period. None of them blocks E13 (AD-63 note).
+- **Public Service type (2026-12-25, `sprint-change-proposal-2026-12-25-public-service-event-type.md`, CC-261225-sda):** slice L15 (Stories 11.38 POC, 11.39 build through the replay gate, 11.40 web inputs). It needs nothing and can start now; L9 (Story 11.29) now waits for Story 11.39's deploy so the backfill is read once, with the final second-call fingerprint, and gains target group G4 for PUBLIC_SERVICE; L12 stays after L9 (one replay gate at a time). The `Youth & Student` category was dropped by the owner.
 - 11.5 and 11.7 port POC rules. The hand-labelled sets are not in the repository, so cloud tests use made-up fixtures. A re-check on the real labels is a local step in L2.
 
 ## Epic 15 (Personalized Discovery): two parallel lanes
@@ -256,8 +258,8 @@ slices:
       - { story: "11.28" }
   L9:
     where: local
-    needs: [L8]
-    note: added 2026-12-21 (CC-261221-kjd); starts only after L8 is deployed (the reader builds the production request); each apply needs the owner's go-ahead after the counts and the fingerprint are shown
+    needs: [L8, L15]
+    note: added 2026-12-21 (CC-261221-kjd); starts only after L8 is deployed (the reader builds the production request); each apply needs the owner's go-ahead after the counts and the fingerprint are shown; also waits for L15 (Story 11.39 deployed, so the second-call reading uses the final fingerprint); gains target group G4 for PUBLIC_SERVICE (added 2026-12-25, CC-261225-sda)
     steps:
       - { story: "11.29" }
   C10:
@@ -308,6 +310,14 @@ slices:
     note: added 2026-12-23 (CC-261223-j4n); starts after C12 is deployed, L12 is released and two to four weeks of shadow log with month items (not checked by the board); the switch is set by the repository variable after the blind sample and the owner's go-ahead; the stored-pair scan needs a go-ahead per apply
     steps:
       - { story: "11.37" }
+  L15:
+    where: local
+    needs: []
+    note: added 2026-12-25 (CC-261225-sda); Story 11.38 is a read-only POC (go-ahead per production step, labels before results); Story 11.39 starts only on a qualifying verdict and moves the second-call fingerprints through the replay gate (main and tier must not move); Story 11.40 lifts the web input hold after 11.39's deploy (not checked by the board)
+    steps:
+      - { story: "11.38" }
+      - { story: "11.39" }
+      - { story: "11.40" }
   C13:
     where: cloud
     needs: []

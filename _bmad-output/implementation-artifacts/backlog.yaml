@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-24"
+last_updated: "2026-12-25"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -4004,7 +4004,7 @@ items:
      title: "Wider taxonomy re-read beyond the three target groups of Story 11.29",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md],
      touches: [app:backend, cross:ai-extraction],
-     note: "For example fun runs typed GATHERING or OTHER and hikes under sport or travel; decide after Story 11.29's counts; same reader and harness."}
+     note: "For example fun runs typed GATHERING or OTHER and hikes under sport or travel; decide after Story 11.29's counts; same reader and harness. The PUBLIC_SERVICE backfill is not here: it is group G4 of Story 11.29."}
 
   IDEA-261221-u2y:
     {type: idea, status: skipped, created: 2026-12-21, parent: CC-261221-kjd,
@@ -4338,7 +4338,7 @@ items:
     {type: idea, status: backlog, created: 2026-12-24,
      impact: user-visible, effort: m,
      title: "A Public Service event type for announcements: mobile SIM service, road closures, vehicle tax discounts, toll road openings",
-     note: "Owner's idea. Set it from the second call, not the main prompt (see Story 11.27). Open product question: shown mixed with events or apart. Few such posts found in production by keyword."}
+     note: "Owner's idea. Set it from the second call, not the main prompt (see Story 11.27). Taken up 2026-12-25 by CC-261225-sda (Stories 11.38 POC, 11.39, 11.40; type PUBLIC_SERVICE; display decided: mixed with events). Few such posts found in production by keyword."}
 
   BUG-261224-bo3:
     {type: bug, status: done, created: 2026-12-24,
@@ -4368,7 +4368,7 @@ items:
      title: "Re-enable the AI filter button and the AI filters settings page, and offer ACTIVITY, PARENTING and NATURE_AND_ADVENTURE to the AI filter prompt",
      ref: [implementation-artifacts/11-28-offer-the-activity-type-and-the-new-categories-in-the-web-filters-and-the-correction-form.md],
      touches: [web:events, pkg:ui, pkg:shared-types, pkg:domain, app:backend, cross:ai-extraction, cross:i18n],
-     note: "Owner paused AI filters 2026-12-24 (Story 11.28: drawer button and settings page say coming soon). Do after Story 11.29 and the owner's check of its counts; one switch, steps in Story 11.28 AC 14."}
+     note: "Owner paused AI filters 2026-12-24 (Story 11.28: drawer button and settings page say coming soon). Do after Story 11.29 and the owner's check of its counts; one switch, steps in Story 11.28 AC 14. From 2026-12-25 the held values also include PUBLIC_SERVICE (Story 11.39; CC-261225-sda)."}
 
   FIND-261224-uef:
     {type: finding, status: backlog, created: 2026-12-24,
@@ -4408,3 +4408,34 @@ items:
      title: "Related-event cards on the detail page show English status words (Upcoming, In 7 days) on the /id page",
      ref: [], touches: [web:events, pkg:ui, cross:i18n],
      note: "Missed by BUG-044: EventDetailView sends statusLabels to the compact card only for month rows."}
+
+  # ── 2026-12-25 ───────────────────────────────────────────────────────────
+  CC-261225-sda:
+    {type: proposal, status: triaged, created: 2026-12-25,
+     impact: user-visible, effort: m,
+     title: "A Public Service event type, set from the post-extraction call (POC first, then the gate, then the web inputs)",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-25-public-service-event-type.md],
+     touches: [pkg:shared-types, pkg:domain, app:backend, web:events, cross:ai-extraction, cross:prd, cross:i18n],
+     note: "Owner 2026-12-25: type only, shown mixed with events, no Youth & Student category, POC of the second call before the build. Stories 11.38, 11.39, 11.40 in slice L15; slice L9 waits for it."}
+
+  IDEA-261225-kv9:
+    {type: idea, status: backlog, created: 2026-12-25, parent: CC-261225-sda,
+     impact: user-visible, effort: m,
+     title: "Show Public Service events apart from the events grid and the Epic 15 ranking",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-25-public-service-event-type.md],
+     touches: [web:events, app:backend],
+     note: "Deferred: the owner chose mixed on 2026-12-25. Revisit after the type has been live for a while and the share of such events in the grid is known."}
+
+  IDEA-261225-vbt:
+    {type: idea, status: skipped, created: 2026-12-25, parent: CC-261225-sda,
+     title: "Backfill PUBLIC_SERVICE on existing events by a separate re-read",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-25-public-service-event-type.md],
+     touches: [app:backend, cross:ai-extraction],
+     note: "value: folded into Story 11.29 as target group G4 (owner, 2026-12-25), so one backfill serves all four values."}
+
+  IDEA-261225-aqq:
+    {type: idea, status: skipped, created: 2026-12-25, parent: CC-261225-sda,
+     title: "A Youth & Student event category",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-25-public-service-event-type.md],
+     touches: [pkg:shared-types],
+     note: "value: the owner dropped it on 2026-12-25 (\"public service saja\"). It would be an audience category (AD-44 keeps categories audience-neutral), overlaps EDUCATION and CAREER, needs the main prompt and the replay gate, and a 26th category worsens IDEA-261221-sqm."}
