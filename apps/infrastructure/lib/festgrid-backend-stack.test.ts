@@ -52,6 +52,18 @@ test('FestgridBackendStack provisions correct resources', () => {
   template.hasResourceProperties('AWS::Events::Rule', {
     ScheduleExpression: 'rate(1 hour)',
   });
+  // Story 15.11 (AD-67 rule 1): the scraper's daily rule is a fixed 03:15 UTC cron in every stage and targets the Scraper; the Notifier keeps rate(1 day).
+  template.hasResourceProperties('AWS::Events::Rule', {
+    ScheduleExpression: 'cron(15 3 * * ? *)',
+    Targets: Match.arrayWith([
+      Match.objectLike({ Arn: { 'Fn::GetAtt': Match.arrayWith([Match.stringLikeRegexp('^ScraperLambda')]) } }),
+    ]),
+  });
+  assert.strictEqual(
+    Object.values(template.findResources('AWS::Events::Rule')).filter((r) => (r.Properties as Record<string, unknown>).ScheduleExpression === 'rate(1 day)').length,
+    1,
+    'exactly one rate(1 day) rule remains (the Notifier daily sweep)'
+  );
 
   // 5b. Assert one of the rate(1 day) rules targets the NotifierLambda specifically
   template.hasResourceProperties('AWS::Events::Rule', {
@@ -646,7 +658,7 @@ test('FestgridBackendStack: prod stack replaces the ESM with scheduled poll-and-
 
     // AC3: exactly 3 new rate(5 minutes) rules, each carrying the poll-and-drain marker
     // payload and targeting one of the 3 Lambdas.
-    template.resourceCountIs('AWS::Events::Rule', 7); // 1 daily scraper + 1 daily notifier + 1 hourly stale-sweep + 1 five-minute job-engine sweep (Story 10.1a) + 3 new poll-and-drain
+    template.resourceCountIs('AWS::Events::Rule', 9); // 1 daily scraper + 1 daily notifier + 1 hourly stale-sweep + 1 five-minute job-engine sweep (Story 10.1a) + 3 new poll-and-drain + 2 discovery rebuild ticks (Story 15.11, 04:30 to 05:55 UTC)
     template.hasResourceProperties('AWS::Events::Rule', {
       ScheduleExpression: 'rate(5 minutes)',
       Targets: Match.arrayWith([
@@ -788,6 +800,8 @@ test('FestgridBackendStack: aiProcessorLambda has the measurement-backed MemoryS
     if (logicalId.startsWith('AIProcessorLambda')) continue;
     if (logicalId.startsWith('ScraperLambda')) continue;
     if (logicalId.startsWith('ApiLambda')) continue;
+    // Story 15.11 (AD-67 rule 5): the Notifier runs the daily discovery rebuild and has its own deliberate 1024 MB (pinned in its own test below).
+    if (logicalId.startsWith('NotifierLambda')) continue;
     // CDK's own internal Custom::S3AutoDeleteObjects singleton handler (an automatic side
     // effect of postMediaBucket's autoDeleteObjects: true in non-prod stages, Story 0.33) --
     // not an application Lambda this file defines, and CDK bakes its own MemorySize: 128
@@ -1256,7 +1270,7 @@ test('FestgridBackendStack: prod has ops alarms that publish to an SNS topic wit
 
   template.resourceCountIs('AWS::SNS::Topic', 1);
   template.hasResourceProperties('AWS::SNS::Subscription', { Protocol: 'email', Endpoint: 'owner@example.test' });
-  template.resourceCountIs('AWS::CloudWatch::Alarm', 3);
+  template.resourceCountIs('AWS::CloudWatch::Alarm', 4);
 
   const topicActions = [{ Ref: Match.stringLikeRegexp('^OpsAlertsTopic') }];
 
@@ -1294,12 +1308,25 @@ test('FestgridBackendStack: prod has ops alarms that publish to an SNS topic wit
     AlarmActions: topicActions,
     OKActions: topicActions,
   });
+  // Story 15.11 (AD-67 rule 5): one alarm for a daily discovery run that ended with work left.
+  template.hasResourceProperties('AWS::CloudWatch::Alarm', {
+    AlarmName: 'festgrid-prod-discovery-daily-run-incomplete',
+    Namespace: 'FestGrid/Backend',
+    MetricName: 'DiscoveryDailyRunIncomplete',
+    Statistic: 'Sum',
+    Period: 3600,
+    Threshold: 1,
+    EvaluationPeriods: 1,
+    ComparisonOperator: 'GreaterThanOrEqualToThreshold',
+    TreatMissingData: 'notBreaching',
+    AlarmActions: topicActions,
+  });
 });
 
 test('FestgridBackendStack: without OPS_ALERT_EMAIL the prod alarms still exist but nothing is subscribed (IDEA-096)', () => {
   const template = synthProdTemplate('TestStackOpsAlertsNoEmail');
 
-  template.resourceCountIs('AWS::CloudWatch::Alarm', 3);
+  template.resourceCountIs('AWS::CloudWatch::Alarm', 4);
   template.resourceCountIs('AWS::SNS::Subscription', 0);
 });
 
@@ -1562,3 +1589,60 @@ for (const stageName of ['dev', 'prod'] as const) {
     assert.strictEqual(props.Architectures, undefined);
   });
 }
+
+// Story 15.11 (AD-67 rules 1 and 5): the daily discovery rebuild. Cron strings are pinned here because the CDK package cannot import
+// `daily-rebuild.ts`; that file's constants (04:30, 05:30, 05:55) pin the same times.
+const DISCOVERY_REBUILD_INPUT = JSON.stringify({ jobType: 'discovery-rebuild' });
+
+function discoveryRebuildRules(template: Template): Array<Record<string, any>> {
+  return Object.values(template.findResources('AWS::Events::Rule'))
+    .map((r) => r.Properties as Record<string, any>)
+    .filter((p) => (p.Targets as Array<{ Input?: string }>).some((t) => t.Input === DISCOVERY_REBUILD_INPUT));
+}
+
+test('FestgridBackendStack: prod has two discovery rebuild rules for the Notifier, with the exact payload and no retry (Story 15.11 AC 2)', () => {
+  const rules = discoveryRebuildRules(synthProdTemplate('TestStackDiscoveryRebuildProd'));
+  assert.deepStrictEqual(rules.map((r) => r.ScheduleExpression).sort(), ['cron(0/5 5 * * ? *)', 'cron(30/5 4 * * ? *)']);
+  for (const rule of rules) {
+    assert.strictEqual(rule.Targets.length, 1);
+    const target = rule.Targets[0];
+    assert.strictEqual(target.Input, DISCOVERY_REBUILD_INPUT, 'the payload is exactly { jobType } and nothing else');
+    assert.ok(String(JSON.stringify(target.Arn)).includes('NotifierLambda'), 'the target is the Notifier');
+    assert.deepStrictEqual(target.RetryPolicy, { MaximumRetryAttempts: 0 });
+  }
+});
+
+for (const stageName of ['dev', 'staging'] as const) {
+  test(`FestgridBackendStack: ${stageName} has no discovery rebuild rule and 4 rules in all (Story 15.11 AC 2)`, () => {
+    const template = Template.fromStack(new FestgridBackendStack(new cdk.App(), `TestStackDiscoveryRebuild-${stageName}`, { stageName }));
+    assert.strictEqual(discoveryRebuildRules(template).length, 0);
+    template.resourceCountIs('AWS::Events::Rule', 4);
+    template.hasResourceProperties('AWS::Events::Rule', { ScheduleExpression: 'cron(15 3 * * ? *)' });
+  });
+}
+
+test('FestgridBackendStack: the Notifier has 1024 MB, keeps 300 s, reads the ingestion queue depth only (Story 15.11 AC 9)', () => {
+  const template = Template.fromStack(new FestgridBackendStack(new cdk.App(), 'TestStackNotifierDepth', { stageName: 'dev' }));
+  const entry = Object.entries(template.findResources('AWS::Lambda::Function')).find(([id]) => id.startsWith('NotifierLambda'));
+  assert.ok(entry, 'expected a NotifierLambda');
+  const props = entry[1].Properties as { MemorySize?: number; Timeout?: number; Environment: { Variables: Record<string, unknown> } };
+  assert.strictEqual(props.MemorySize, 1024);
+  assert.strictEqual(props.Timeout, 300);
+  const queueUrl = props.Environment.Variables.DATA_INGESTION_QUEUE_URL as { Ref: string };
+  assert.ok(queueUrl?.Ref?.startsWith('DataIngestionQueue'), 'DATA_INGESTION_QUEUE_URL is a Ref to the ingestion queue');
+  assert.ok('DISCOVERY_PERSONALIZATION_ENABLED' in props.Environment.Variables, 'the switch stays on the Notifier');
+
+  const resources = template.toJSON().Resources as Record<string, { Type: string; Properties?: any }>;
+  const roleId = Object.keys(resources).find((id) => /^NotifierLambda.*ServiceRole[0-9A-F]+$/.test(id));
+  assert.ok(roleId);
+  const actions: string[] = [];
+  for (const r of Object.values(resources)) {
+    if (r.Type !== 'AWS::IAM::Policy') continue;
+    if (!JSON.stringify(r.Properties.Roles).includes(roleId)) continue;
+    for (const st of r.Properties.PolicyDocument.Statement) {
+      if (!JSON.stringify(st.Resource ?? '').includes('DataIngestionQueue')) continue;
+      actions.push(...[st.Action].flat());
+    }
+  }
+  assert.deepStrictEqual(actions, ['sqs:GetQueueAttributes'], 'no receive, delete or send on the queue');
+});
