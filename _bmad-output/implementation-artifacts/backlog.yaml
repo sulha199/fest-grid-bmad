@@ -4467,10 +4467,11 @@ items:
 
   # ── 2026-12-25 ───────────────────────────────────────────────────────────
   CC-261225-sda:
-    {type: proposal, status: triaged, created: 2026-12-25,
+    {type: proposal, status: promoted, created: 2026-12-25,
      impact: user-visible, effort: m,
      title: "A Public Service event type, set from the post-extraction call (POC first, then the gate, then the web inputs)",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-25-public-service-event-type.md],
+     stories: [11-38-measure-how-precisely-the-post-extraction-call-can-tell-a-public-service-post-read-only-poc],
      touches: [pkg:shared-types, pkg:domain, app:backend, web:events, cross:ai-extraction, cross:prd, cross:i18n],
      note: "Owner 2026-12-25: type only, shown mixed with events, no Youth & Student category, POC of the second call before the build. Stories 11.38, 11.39, 11.40 in slice L15; slice L9 waits for it."}
 
@@ -4511,3 +4512,31 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [pkg:ui],
      note: "Deferred from: quick-dev review of user-menu-legal-pages (2026-12-25). 1 finding, the fifth of that section."}
+
+  FIND-261225-c4m:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Story 15.6 review deferrals: inline anonymous build budget, algo_version flip-flop, weak ratchet scan, 32 red scraper tests",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-15.6 (2026-12-25). 4 findings."}
+
+  FIND-261225-xt8:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Story 15.11 review deferrals: alarm blind to a killed tick, last-tick bound, gate held by unrelated rows, posts scan, no build lease",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, app:infrastructure],
+     note: "Deferred from: code review of story-15.11 (2026-12-25). 5 findings."}
+
+  FIND-261225-hxe:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Slice C16 review deferrals: daily write race, gate on unrelated batch rows, no re-check before write, test cleanup, per-stage infra",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, app:infrastructure],
+     note: "Deferred from: code review of slice C16 (2026-12-25). 8 findings."}
+
+  FIND-261225-zby:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Slice C16 review 2 deferrals: Notifier deps is the Lambda callback, candidates not handed to 15.12, AC 6b wording, test and ratchet nits",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: slice review 2 of C16 (stories 15.6 and 15.11) (2026-12-25). 8 findings."}

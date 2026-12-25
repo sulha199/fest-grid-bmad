@@ -1518,3 +1518,40 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
   summary: The profile user menu does not follow the WAI-ARIA menu button pattern required for a hand-rolled menu (no focus on the first item, no arrow, Home or End keys).
   evidence: `packages/ui/src/core/app-shell/UserMenu.tsx` only handles Escape, outside click and Tab at the ends; `frontend-ui.md` Accessibility rule 4. Now reaches signed-out visitors too.
+
+## Deferred from: code review of story-15.6 (2026-12-25)
+
+- The inline anonymous build has no time budget and a permanently failing build retries every 60 s with only a `console.error` of the error name (no counter, alert or backoff); the first visitor of a day may hit the 28 s Lambda limit. The 2 s budget of AD-69 rule 4 is for Story 15.11 (`read-anonymous-bucket.ts`).
+- `claimAnonymousBuild` and the reader treat any `algo_version` other than the code's as stale (`<>`, as AC 4 says): during a rolling deploy an old-version Lambda can rebuild over a newer row (flip-flop for one lease period). Changing to `<` contradicts the AC text; owner's call.
+- `anonymous-bucket.ratchet.test.ts` scans three hand-listed files; a new file under `lib/discovery` is not covered, the `SET ... daily_run_at` regex is easy to evade and the comment stripper eats text after `//` inside a string.
+- 32 backend tests fail with `Invalid time value` in the scraper date handling (`lambdas/scraper.test.ts`, `get-scrape-targets.test.ts`, `scrape-backoff.test.ts`) at this HEAD, in files Story 15.6 does not touch; likely a real-clock or calendar-date dependence (testing.md "Time in Tests"). The backend CI check is red until it is fixed.
+
+## Deferred from: code review of story-15.11 (2026-12-25)
+
+- The `DiscoveryDailyRunIncomplete` alarm cannot see a tick that never ran, timed out or ran out of memory (metric emitted only inside the last tick, `NOT_BREACHING`), and the anonymous build has no deadline after the 30 s start guard; the Lambda's own async retry (default 2) would rerun a killed tick (idempotent). An alarm for "the Lambda never ran" was Out of Scope of Story 15.11.
+- "Last tick" (`daily-rebuild.ts:82`) is any invocation at or after 05:55 UTC with no upper bound, and a manual `discovery-rebuild` invoke before 04:30 can build early; a manual invoke later in the day raises a false alarm when it fails.
+- The wait gate (`daily-rebuild-gate.ts`) can be held to 05:30 by rows that are not the daily scrape: a post stuck at `is_extracted = false`, a later on-demand `PENDING` actor run, a manual batch row, or a batch row that was never written. Tests cover none of these; measure on production before changing the definitions.
+- Condition (c) scans `posts` with no index on `queued_for_extraction_at` (up to 12 waiting ticks a day); a partial index `WHERE is_extracted = false` is the cheap fix if the measured scan is slow.
+- The daily build takes no lease (`claimAnonymousBuild`): a build slower than the 5-minute tick, or overlapping a read's inline build, runs twice; the `generated_at` guard keeps it correct.
+
+## Deferred from: code review of slice C16 (2026-12-25)
+
+- `anonymous-bucket-store.ts:105` with `daily-rebuild.ts:53`: if a read's inline write lands between the daily `buildStart` and its write with a newer `generated_at`, the daily write returns false, `daily_run_at` stays unset and the next tick rebuilds (self-heals in 5 minutes; a false `DiscoveryDailyRunIncomplete` only if it happens at the last tick). Separate the `daily_run_at` stamp from the list guard if it is ever seen.
+- `daily-rebuild-gate.ts:24-27`: the gate takes the latest `scraper_batch_runs` row since UTC midnight, so a manual or earlier row can pass it before the 03:15 scrape started, and a batch that crashes before completing holds every tick to 05:30. Measure on production first (same family as the 15.11 gate item).
+- `daily-rebuild.ts:41-52`: no re-check of the remaining time between candidate load and write (30 s start guard only); a killed tick logs nothing. Joins the 15.11 "alarm blind to a killed tick" item.
+- `anonymous-bucket-store.ts:78` and `load-candidates.ts`: uuid arrays are passed as comma-joined text (`string_to_array`); a non-UUID value fails the whole write. Ids come from the database, so low risk.
+- `anonymous-bucket-store.ts:101`: the write and claim rely on a partial index not modelled in `schema.ts` (drizzle-kit drops partial-index WHERE clauses); add an index-presence test or model it.
+- `read-pipeline.ts` signed-out `ids` path: the extra `loadDiscoveryCandidates` for location ordering (up to 600 ids in one parameter) runs per first call on the highest-traffic endpoint; the "at most 5 statements" test uses `<=`.
+- Tests under `anonymous-discovery.test.ts`, `read-anonymous-bucket.test.ts`, `build-anonymous-bucket.test.ts`, `daily-rebuild.test.ts`, `anonymous-bucket-store.test.ts` run a blanket `DELETE FROM discovery_buckets WHERE user_id IS NULL` (testing.md asks snapshot-then-delete-created); safe only on the serial runner and a test database.
+- `notifier.ts` `{ ...defaultDeps, ...deps }`: an explicit `undefined` dep overrides the default. `festgrid-backend-stack.ts`: Notifier `memorySize: 1024` and the scraper cron apply to every stage, not only prod. `daily-rebuild.ts:76`: `readClock` widens the tick signature of shared contracts 2.7 (optional, harmless).
+
+## Deferred from: slice review 2 of C16 (stories 15.6 and 15.11) (2026-12-25)
+
+- `notifier.ts` third parameter `deps`: the Node Lambda runtime passes the callback as the third argument of an async handler, so in production `deps` was a function and the old `deps.sendQuotaWarningEmails()` would have thrown a TypeError (caught, `hadFailure`). The new `{ ...defaultDeps, ...deps }` spreads a function as nothing, so the two daily sweeps may start to run for real after this merge. Not verified (read only). Check the Notifier log of the last days for "sendQuotaWarningEmails failed" before merge, and take the test seam out of the handler signature if it is true.
+- `daily-rebuild.ts:35-46`, shared contracts 2.7: `runAnonymousStep` loads the candidates and drops them; Story 15.12 is to start from "the Asia/Jakarta load of the anonymous step" (AD-67 rule 4, once per tick), so it must either reload or change the step. Story 15.12 should return the candidates from the step (nothing loads when the row is not due).
+- `daily-rebuild-gate.ts:44-56` against 15.11 AC 6b: the AC lists a queue-depth error under `discovery_rebuild_tick_failed`, the code follows AC 4(d) (fail closed, logs `discovery_rebuild_gate_queue_unreadable`, never reaches the tick's catch). Safe and pinned by a test; amend the AC text when the story is next touched (an AC change is the owner's).
+- `daily-rebuild.ts:64-71`: a throw after a successful write (the log line) sets `stillDue = true`, a false alarm at the last tick; no test. Low.
+- `build-anonymous-bucket.test.ts:63-71` (15.6 AC 3): the literal example 11 (`E F B C D`) is not asserted and accumulation over two builds is tested for `ANYTIME` only, not `TODAY` and `NEXT_7_DAYS`.
+- `read-buckets.test.ts`: the anonymous assertion was replaced by a stub that is never called; `anonymous-bucket-store.test.ts` `assert.ok(ANONYMOUS_BUILD_LEASE_SECONDS < 3600)` asserts nothing of the lease; `daily-rebuild-gate.test.ts` teardown sets the queue-depth seam to `NaN` instead of restoring it.
+- `anonymous-bucket.ratchet.test.ts` and `daily-rebuild.ratchet.test.ts`: an `indexOf` of -1 in a `slice`, a `dailyRunAt)` shape the regex misses, `read-pipeline.ts` not in the scanned list, and `notifierBranchProblems` accepting a `return;` inside the catch. Joins the 15.6 "ratchet regex weakness" item.
+- `loadDiscoveryCandidates({ ids })` and `writeAnonymousBucket` do not validate that ids are UUIDs (comma-joined text); exported from `index.ts`. Joins the existing comma-join item.
