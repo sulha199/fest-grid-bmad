@@ -369,6 +369,16 @@ This document provides the complete epic and story breakdown for festgrid, decom
 - FR154: Epic 15 - Personalized Discovery (Stories 15.6; PRD 3.21 and 3.22, added 2026-12-24, planned)
 - FR155: Epic 15 - Personalized Discovery (Stories 15.7, 15.10; PRD 3.21 and 3.22, added 2026-12-24, planned)
 - FR156: Epic 15 - Personalized Discovery (Stories 15.3; PRD 3.21 and 3.22, added 2026-12-24, planned)
+- FR157: Epic 16 - Scout (Stories 16.10, 16.12; PRD 3.23, added 2026-12-25, planned)
+- FR158: Epic 16 - Scout (Stories 16.1, 16.4, 16.6, 16.8; PRD 3.23 and 4.25, added 2026-12-25, planned)
+- FR159: Epic 16 - Scout (Stories 16.1, 16.4, 16.7, 16.8; PRD 3.23 and 4.25, added 2026-12-25, planned)
+- FR160: Epic 16 - Scout (Stories 16.4, 16.6, 16.10; PRD 3.23 and 6, added 2026-12-25, planned)
+- FR161: Epic 16 - Scout (Stories 16.9, 16.10; PRD 3.23, added 2026-12-25, planned)
+- FR162: Epic 16 - Scout (Story 16.2; PRD 3.1 and 3.23, added 2026-12-25, planned)
+- FR163: Epic 16 - Scout (Stories 16.3, 16.4, 16.9; PRD 3.23, added 2026-12-25, planned)
+- FR164: Epic 16 - Scout (Stories 16.1, 16.11; PRD 3.23, added 2026-12-25, planned)
+- FR165: Epic 16 - Scout (Stories 16.1, 16.5, 16.11; PRD 3.23 and 4.26, added 2026-12-25, planned)
+- FR166: Epic 16 - Scout (Story 16.12; PRD 3.7, 3.11, 3.12 and 3.23, added 2026-12-25, planned)
 
 ## Epic List
 
@@ -7873,12 +7883,251 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** 15.5, 15.11.
 
-## Epic 16 (Scout) — feature epic (number reserved 2026-12-25; stories not yet written)
+## Epic 16 (Scout) — feature epic
 
-**Source:** PRD Section 3.23 (FR157 to FR166), 4.25 and 4.26; spine AD-70 to AD-75; `planning-artifacts/ux-designs/ux-festgrid-2026-12-25/` (prototype approved by the owner 2026-12-25). **Planned, not yet built.**
+**Source:** PRD Section 3.23 (FR157 to FR166), 4.25, 4.26 and the amendments in Sections 3.7, 3.11, 3.12, 5 and 6; spine AD-70 to AD-75; owner decisions of 2026-12-25. **Planned, not yet built.**
 
 ### Epic 16: Scout
 
-**Capability:** A signed-in user saves up to three filters and opens one list of the events that match any of them, nearest first.
-**FRs covered:** FR157 to FR166.
-**Stories:** not written yet (`bmad-create-epics-and-stories`).
+**Capability:** A signed-in user saves up to three filters and opens one list of the events that match any of them, nearest first. Every event list sorts by start time inside a day. Coming-soon features share one popup that records interest. The Feed becomes a moderator page.
+**FRs covered:** FR157, FR158, FR159, FR160, FR161, FR162, FR163, FR164, FR165, FR166.
+**UX:** `planning-artifacts/ux-designs/ux-festgrid-2026-12-25/` (`EXPERIENCE.md`, `mockups/`; prototype approved by the owner 2026-12-25). Every UI story follows it.
+**Shared contracts:** `planning-artifacts/scout-shared-contracts.md` fixes every table, type, GraphQL shape, query condition, cache entry, component prop, analytics event and file owner that two stories share. **Every story reads its sections 1 and 2 before it is created**, then the sections it names. A story defines no second shape.
+**Order:** 16.1 fixes the data structure and comes before every story that uses it.
+
+| Wave | Stories that can run side by side | Waits for |
+|---|---|---|
+| 1 | 16.1, 16.2 | nothing |
+| 2 | 16.3, 16.4, 16.5, 16.7 | 16.1 |
+| 3 | 16.6, 16.9 | 16.6: 16.4, 16.5 (API); 16.9: 16.3, 16.4 |
+| 4 | 16.8 | 16.6, 16.7 |
+| 5 | 16.10 | 16.2, 16.5, 16.8, 16.9 |
+| 6 | 16.11 | 16.10 |
+| 7 | 16.12 | 16.11 |
+
+**For every story:** a story with an API and a web half makes two pull requests, API first; the web one merges after the API deploy is green. New UI meets WCAG 2.2 AA with the three suites and exists in English and Indonesian. No filter content, place, position or id list reaches analytics, a log or a URL (AD-73 rule 10). Before starting a story that edits a file Epic 15 also edits, read section 12.1 of the shared contracts.
+**Readiness:** `epic-readiness/epic-16-readiness.md`.
+
+### Story 16.1: Fix the Scout data structure: tables and shared types
+
+**As a** developer of any Scout story, **I want** the tables, closed lists and types in place first, **so that** the API, the page and the popup fit together without mapping between shapes.
+
+**Process tier:** Full (migration).
+
+**Acceptance Criteria:**
+
+*   **Given** migration A, **then** `scout_filters` and `feature_interests` exist with exactly the columns, defaults, keys, checks and indexes of the shared contracts, 3.1 and 3.2; `schema.ts` declares both with a comment on each hand-written part, and `migrations-journal-order.ratchet.test.ts` passes.
+*   **And** a database test proves each check: no part filled, a radius without a location kind, an unknown kind or time, a picked place without label or coordinates and a radius outside 1,000 to 50,000 m are refused; deleting a saved location's row keeps the filter with its kind and a null id; deleting a user deletes both tables' rows.
+*   **And** row level security is on for both with no policy, and `row-level-security.test.ts` holds a row of each.
+*   **And** `packages/shared-types` exports `scout.ts` and `coming-soon.ts` as in section 4; a test compares each closed list with the CHECK in the migration.
+*   **And** no resolver, page or seed changes; `docs/infrastructure/3-database.md` describes the tables.
+
+**Shared contracts:** sections 3 (3.1, 3.2), 4 and 11.
+
+**Depends on:** none.
+
+### Story 16.2: Sort events by start time inside a day
+
+**As a** user, **I want** the events of one day in order of start time, **so that** the nearest event comes first.
+
+**Process tier:** Full (it changes the order of the most used query for every list).
+
+**Acceptance Criteria:**
+
+*   **Given** any list in the default order (Discovery search, Feed, account pages, Archive, the date order of `Query.discovery`), **then** events come by date, start time, event id: an event without a time after the timed ones of its day, a month-only event after the dated ones of its month (AD-70 rule 1). The time always belongs to the schedule that gives the date: tested with an event whose next schedule has no time and whose main schedule has one.
+*   **And** the calendar's single-date order, favorites, History and the ranked Discovery lists do not change; their tests stay green without edits.
+*   **And** `selectDisplaySchedule` takes the viewer's zone and the month rule, `resolveEventSortDay` exists, and a parity test runs both against the SQL order on shared fixtures, with instants just before and after local midnight in `Asia/Jakarta` and in a zone west of UTC.
+*   **And** every page that renders `EventListView` passes the viewer's zone, so the date on a card is the date it is sorted by; the correction of `selectCardDisplaySchedule` for flagged label rows is kept.
+*   **And** paging over events with equal date and time repeats and skips none, and the story file records an `EXPLAIN` of the real resolver before and after on about 30,000 events; more than 20% slower stops the story and goes to the owner.
+
+**Shared contracts:** sections 6.4, 11 and 12.1.
+
+**Depends on:** none. Best merged before Story 15.7.
+
+### Story 16.3: Tell clients when the event catalogue has changed
+
+**As a** Scout user, **I want** the app to know cheaply whether anything changed, **so that** it can keep my list and still show new events.
+
+**Process tier:** Full (migration, triggers, GraphQL schema).
+
+**Acceptance Criteria:**
+
+*   **Given** migration B (generated after migration A is on `master`), **then** the table, function and five triggers are those of section 3.3, and a database test proves: one row per writing transaction; insert, delete and a real change of a listed column count; an update of another column, an update to the same value and a rollback do not; of two overlapping transactions the later commit still changes the version; a role without rights on the table can write events and cannot write the table.
+*   **And** writes through extraction, a moderator correction, hide and restore, a merge and its undo, the pin repair and a plain SQL update each change the version; a favorite, a calendar addition, a view, a report, a highlight and an image do not.
+*   **And** `EventConnection.catalogueVersion` is read only when requested, in its own statement before the search; a query-count test shows no extra statement for a list that does not ask. A failed read gives `null` and the list. `Query.discovery` and the history branch give `null`.
+*   **And** the 5-minute sweep folds the rows into the base row; two at once keep the sum; an error does not stop the other steps.
+*   **And** a test fails when a field of `SCOUT_CONDITION_FIELDS` (listed in section 6.3; Story 16.4 exports it), the default visibility conditions or the default order read a column missing from `CATALOGUE_CHANGE_COLUMNS`, and when the triggers in the database differ from that list. A report by the viewer is the one named exception: every card read checks it.
+*   **And** the row-count harness of the backend tests (`run-tests-with-row-count-ratchet.ts`) folds the table before each snapshot, because every test that writes an event now adds a row; the run time of the backend suite and of an extraction write is compared before and after.
+*   **And** `docs/infrastructure/2-backend.md`, `3-database.md` and the sweep line of `architecture-diagram.md` are updated.
+
+**Shared contracts:** sections 3.3, 7.1, 7.2, 11 and 12.1.
+
+**Depends on:** 16.1 (migration order only); the API pull request of Story 15.3.
+
+### Story 16.4: Turn saved filters into one safe condition
+
+**As a** Scout user, **I want** a broken filter to match nothing instead of everything, **so that** I can trust the list.
+
+**Process tier:** Light (pure domain code).
+
+**Acceptance Criteria:**
+
+*   **Given** filters, places, an instant and a zone, **then** `buildScoutCondition` returns the shape of section 6, and the worked example of 6.3 is a test. The `or` group is there for one filter too: a test shows that a single "Today" filter does not switch `Query.events` to the calendar's order.
+*   **And** a filter without its position or saved location is left out whole and reported by `findScoutFilterProblem`; with no usable filter the result is `null`. A keyword without a letter or digit (`#`, `%`) cannot be saved.
+*   **And** the time windows follow 6.2, tested on a Monday, Friday, Saturday and Sunday, on the last day of a month and of a year, on both sides of local midnight, and for a month-only event: found by "This month" on its last day, never by "This weekend".
+*   **And** one rule set validates the parts for the editor and the server; the cap rule, `buildScoutListKey` (the same for reordered filters or values, different for a moved saved location, never holding the device position) and `hasDeviceMoved` are pure.
+*   **And** `buildNotEndedCondition` is taken out of `buildTemporalCondition` with unchanged output; `@festgrid/domain/scout` is exported and in the public API test; coverage is 100%.
+
+**Shared contracts:** sections 4.1, 5 and 6.
+
+**Depends on:** 16.1.
+
+### Story 16.5: Show one coming-soon popup and record interest
+
+**As a** user, **I want** to say that I want an announced feature, **so that** I am told when it is ready.
+
+**Process tier:** Full (database write, GraphQL schema).
+
+**Acceptance Criteria:**
+
+*   **Given** a signed-in user, **then** `myFeatureInterests` and `setFeatureInterest` work as in section 7.1: turning on twice gives `CREATED`, then `UNCHANGED`; turning off deletes the row for real; an unknown id and `scout_filter_notification` are refused; no user sees another user's entry.
+*   **And** `ComingSoonDialog` cannot be used without a `featureId` (type error), has one switch that shows the server's state, and a failed save puts the switch back and says so. It has the project's dialog behaviour (focus, Escape, focus return, overlay tier of AD-33).
+*   **And** the web wrapper sends the three events of section 9 with exactly those properties: `opened` once per opening, the other two only for `CREATED` and `REMOVED`; a repeated or failed request sends nothing. A caller can hand in its own source for the switch (used by Story 16.11).
+*   **And** the `Switch` moves from `apps/web/src/components/ui/switch.tsx` to `packages/ui`, because a core component cannot import from the app; the old path re-exports it, and its three users do not change.
+*   **And** no existing coming-soon message moves to the popup in this story (AD-74 rule 6).
+
+**Shared contracts:** sections 3.2, 4.2, 7, 8.4, 9 and 10.
+
+**Depends on:** 16.1.
+
+### Story 16.6: Save Scout filters for the account
+
+**As a** signed-in user, **I want** my filters stored on the server, **so that** they are the same on every device.
+
+**Process tier:** Full (database write, GraphQL schema, personal data).
+
+**Acceptance Criteria:**
+
+*   **Given** the API of section 7.1, **then** a user lists, creates, updates (all five parts replaced), deletes and restores only their own filters; every field starts with `requireAuth`; the errors are those of the table, and none holds a part of a filter.
+*   **And** the cap holds for two simultaneous creates, and for a create at the same moment as a restore (a concurrency test on a real database): a user who is not a moderator never has more active filters than `MAX_SCOUT_FILTERS_FREE_USER`. `limit` is that number, or `null` for a moderator. With a lowered cap existing filters stay and only create and restore are refused.
+*   **And** a saved location must be the caller's and active; when it is deleted later, the filter is still returned.
+*   **And** a restored filter returns to its place with its bell value; `interestChange` is `UNCHANGED` in this story.
+*   **And** the daily sweep removes filters deleted more than 30 days ago, as its last step, whatever the other steps did.
+*   **And** the cap variable is on the API Lambda (CDK, default 3) and the deploy job passes the repository variable of the same name, so the owner can change it without a code change.
+
+**Shared contracts:** sections 3.1, 4.1, 5, 7, 11 and 12.1.
+
+**Depends on:** 16.1, 16.4, 16.5 (API); Story 15.3 (the daily sweep).
+
+### Story 16.7: Choose where a filter looks
+
+**As a** Scout user, **I want** to pick everywhere, my position, a saved location or any other place, **so that** a filter covers the area I mean.
+
+**Process tier:** Light.
+
+**Acceptance Criteria:**
+
+*   **Given** `ScoutLocationDialog`, **then** it offers the choices of the prototype, and a radius of 1 to 50 km for all but "everywhere"; Cancel changes nothing; the result is a `ScoutFilterLocation` or `null`.
+*   **And** "another place" works by address search without the map, and by a point on the map; its label comes from `previewLocation`, and when that fails the coordinates are the label. Nothing is saved to "My locations".
+*   **And** choosing the device position asks for it only on that tap; refused or unavailable is said in the dialog, and the position itself is not part of the result.
+*   **And** the address search, the preview and the map state are **one hook** in `apps/web/src/features/locations`, taken from `location-form-dialog.tsx` together with `map-picker-sheet.tsx`; the saved-location form and `set-default-location-dialog.tsx`, which each hold a copy today, use it and behave as before (their tests stay green).
+*   **And** the dialog is usable by keyboard and screen reader without the map and carries `ph-no-capture`; no analytics event is sent.
+
+**Shared contracts:** sections 2, 4.1, 8.4 and 10.
+
+**Depends on:** 16.1.
+
+### Story 16.8: Create and edit a filter
+
+**As a** Scout user, **I want** one sheet with all five parts, **so that** I can set up a filter in a minute.
+
+**Process tier:** Light.
+
+**Acceptance Criteria:**
+
+*   **Given** the editor (bottom sheet on a phone), **then** it shows keyword, time, location, type and category as in the prototype and the line that all filled parts must match while one choice per part is enough. Changes apply on Save, not at once: this is a form, not a list filter (AD-18 does not apply).
+*   **And** Save is off with a reason while the filter is empty or invalid (`validateScoutFilterParts`); the server's errors are shown in the sheet and what was entered stays. A cap refusal closes the sheet and opens the coming-soon popup for `scout_extra_filter`.
+*   **And** closing with unsaved changes asks first; Delete removes the filter at once with an undo, as the app's other lists do; an undo refused at the cap says so.
+*   **And** type and category options come through `withoutHeldInputValues`.
+*   **And** documents and the mapper of section 8.1 exist; no other file maps generated types.
+
+**Shared contracts:** sections 4.1, 5, 7.1, 8.1, 8.4 and 10.
+
+**Depends on:** 16.6 (API deployed), 16.7. The popup of 16.5 is wired here for the refusal and in 16.10 for the button.
+
+### Story 16.9: Keep the list on the device and re-check it
+
+**As a** Scout user, **I want** the page to open at once and still be right, **so that** I do not wait for the same search every time.
+
+**Process tier:** Full (personal data on the device, sign-out).
+
+**Acceptance Criteria:**
+
+*   **Given** a valid entry, **when** Scout opens, **then** exactly one request is sent, a card read, and no ID search (tested with counted requests). Without an entry: one ID search, then card reads of 20 ids with the same condition worked out for that moment. After 1,000 ids the next block uses `id notIn`; no request ever has an `offset`.
+*   **And** the entry is dropped for another account, other filter contents (an edited saved location included), a new viewer day, sign-out in this or another tab, and a device that moved more than AD-72 rule 5 allows. It holds only the fields of section 8.2; with a device-position filter nothing is written to storage; blocked storage falls back to memory without an error.
+*   **And** the checks follow AD-72 rules 6 to 8: on open, return and `online`, at most once a minute, as part of a card read. Another version on open: new search before cards are drawn. On return: new search in the background, the topmost visible card stays in place. While scrolling: no card moves, repeats or is skipped, and at most one search per return, also when every answer has a new version.
+*   **And** an event that no longer matches drops out of its card read; a failed check keeps the cards and the entry; with no card to show there is an error state with a retry; offline resumes.
+*   **And** a filter waiting for the position waits, up to the hook's own time limit, and then counts as a problem; a position older than 10 minutes is asked again only when permission is already granted.
+*   **And** `getScoutEvents` selects the item fields of `getEvents`, pinned by a test.
+
+**Shared contracts:** sections 5, 6.3, 8.1, 8.2, 11 and 12.1.
+
+**Depends on:** 16.3 (API deployed), 16.4. The hook gets the filters handed in, so it does not wait for 16.6.
+
+### Story 16.10: Show the Scout page
+
+**As a** signed-in user, **I want** my filters and their events on one page, **so that** I see what is near and soon.
+
+**Process tier:** Full (page gate, cross-page navigation).
+
+**Acceptance Criteria:**
+
+*   **Given** `/scout`, **then** it shows title, subtitle, the filter rows (number, summary, problem line, "or" between them; phone: existing rows and an add button that carries PRO only at the limit; from `lg`: slots with placeholders and an add button that always carries PRO) and the list. Rows can be hidden and shown. With no filter: the empty state with one button and no request for events. With filters but no match, and with no usable filter: a message that says which.
+*   **And** adding past the limit opens the coming-soon popup (`scout_extra_filter`, surface `scout_add_filter`).
+*   **And** events stand under day headings (`h2`) by start date: a past start date says it is still running and stands above today, today and tomorrow are named, a month-only event stands under its month. The order is that of the list; under a heading the card's line shows the start time and distance.
+*   **And** the card mapping inside `EventListView` becomes one function that both lists use, with no copy; its end-of-list text, fixed English today, becomes a label.
+*   **And** the list loads while scrolling, with skeletons, spinner and column choice as in the other lists; the favorite button updates the card here and on the event page.
+*   **And** a card opens the event with `fromList=scout`; Next and Previous follow the pinned list past the loaded cards; after a full reload of the event page they are hidden.
+*   **And** a signed-out visitor sees the title and subtitle under the shared sign-in popup and nothing is fetched; closing it leads to Discovery (AD-75 rule 1).
+*   **And** the page has its metadata, is in the responsive overflow test, carries `ph-no-capture` on the rows, and one end-to-end test covers: create a filter, see its event, open it, go back.
+*   **And** the page is not linked from anywhere yet.
+
+**Shared contracts:** sections 6.4, 8 (8.1 to 8.5), 10, 11 and 12.1.
+
+**Depends on:** 16.2, 16.5, 16.8, 16.9.
+
+### Story 16.11: Ask for notifications per filter with a bell
+
+**As a** Scout user, **I want** a bell on each filter, **so that** I can say which filters I want to hear about.
+
+**Process tier:** Full (database write, GraphQL schema).
+
+**Acceptance Criteria:**
+
+*   **Given** a filter row or the open editor of a saved filter, **then** the bell opens the popup for `scout_filter_notification`, whose switch shows and changes **that** filter's bell through `setScoutFilterNotification`. Nothing is sent to anyone.
+*   **And** the entry in `feature_interests` exists exactly while the user has an active filter with its bell on: created by the first bell on, removed by the last bell off, by deleting that filter and created again by its undo; tested also for two changes at once (AD-74 rule 5).
+*   **And** `coming_soon_subscribed` and `coming_soon_unsubscribed` are sent once for the entry, not per bell, also after a delete or an undo.
+*   **And** on and off differ in shape, fill and a line of text ("Notifikasi menunggu fitur"), and the bell has one fixed spoken name with the filter's number and `aria-pressed`; the row and the bell are two separate controls.
+
+**Shared contracts:** sections 7, 8.4, 9 and 10.
+
+**Depends on:** 16.5, 16.6, 16.10.
+
+### Story 16.12: Put Scout in the navigation and give the Feed to moderators
+
+**As a** user, **I want** Scout in the main menu, **so that** I find it; **as the** owner, **I want** the Feed kept for moderators.
+
+**Process tier:** Full (page gate by role).
+
+**Acceptance Criteria:**
+
+*   **Given** the main navigation, **then** it holds Discovery, Scout, Favorites and Calendar (phone bar and sidebar), and Feed is an entry of the user menu for moderators only, marked as in the prototype.
+*   **And** `/feed` uses `useRequireModerator()`: any other signed-in user goes to Discovery without a request for the Feed's events, a signed-out visitor gets the sign-in popup; the Feed itself does not change.
+*   **And** the onboarding wizard ends on `/feed` for a moderator and on Discovery for anyone else, also while the role is still unknown; a safe `redirect` still wins.
+*   **And** nothing else in the app, its notifications or its emails sends a user to `/feed` (searched, result in the story file).
+*   **And** the four changes are one pull request, merged when the Scout page works in production (AD-75 rule 3); the end-to-end tests that use the Feed sign in as a moderator.
+*   **And** the `[PLANNED: Epic 16]` marks of the PRD sections are resolved with this story.
+
+**Shared contracts:** sections 10, 11 and 12.1.
+
+**Depends on:** 16.10, 16.11.
