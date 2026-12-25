@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.1
 - Story key: `16-1-fix-the-scout-data-structure-tables-and-shared-types`
-- Status: in-progress
+- Status: review
 - Process tier: Full (migration)
 - Slice: C19 (wave 1, first of two: 16.1, then 16.2); migration A of the epic (migration B is Story 16.3's)
 - Depends on: none. Every later Epic 16 story that reads or writes `scout_filters`, `feature_interests` or the two shared type files waits for this one (wave 2 and later).
@@ -306,6 +306,12 @@ Followed the story's task order. Shared types copied from contracts 4.1 and 4.2;
   - `npx tsx scripts/run-tests-with-row-count-ratchet.ts src/db/row-level-security.test.ts` from `apps/backend` with `GEOAPIFY_API_KEY=test-geoapify-key`: 8 of 8 passed, no row left.
   - `@festgrid/domain`, `@festgrid/graphql-select`, `@festgrid/visual-audit`, `@festgrid/analytics` tests: passed in the root `pnpm test`.
   - **Not green, not caused by this story:** (a) `pnpm test` fails in `apps/infrastructure` (37 CDK stack tests: "Failed to bundle asset", the sandbox proxy blocks `registry.npmjs.org/sharp`, "self-signed certificate in certificate chain"); this story changes nothing in `apps/infrastructure`. (b) The full `pnpm --filter backend test` run ended with 4,156 of 4,214 passing and 53 failing, all in scraper batch targeting (`get-scrape-targets`, scrape backoff, scraper lambda daily-batch, provider health) and in user location / geolocation / account default location resolvers (`Invalid time value`, geocoder calls with no network). I ran `get-scrape-targets.test.ts` and `geolocation.test.ts` on a clean checkout of this branch (my changes stashed): the same 8 cases fail there, so these are pre-existing or sandbox failures. I did not run every one of the 53 on the baseline. The row-count ratchet reported no leftover rows from the new tables. The full `apps/web` test run was started and stopped before it finished (the web build, which compiles the changed shared-types package, passed); the change is purely additive there. The owner should expect to see these failures in the pipeline's own run if its environment has the same limits.
+- **Follow-up round (2026-12-25), two review patches, both in `packages/database/scout-tables.schema.test.ts` only (no production code, AC, scope or architecture changed):**
+  - ✅ Resolved review finding [Patch]: the live `scout_filters_location_check` words are now compared with `SCOUT_LOCATION_KINDS` as sorted lists (both directions), the same way as the time-window CHECK. The one-sided `toContain` loops for both lists were removed, as the two-sided comparison covers them.
+  - ✅ Resolved review finding [Patch]: `migration` is `readFileSync` of `0115_good_masked_marvel.sql`; the `readdirSync` search is gone, and so are its import and the two now meaningless `expect(migration).toBeDefined()` lines (a missing file now throws at load).
+  - Other instances of the same cause, searched in the whole story diff: the time-window `toContain` loop had the same one-sided shape (replaced as above); no other `.sql` search or one-sided closed-list comparison exists in the files this story touches (`row-level-security.test.ts`, `schema.ts`, `scout.ts`, `coming-soon.ts`). The `readdirSync` calls of `discovery-tables`, `registration-options` and `outbound-link-blocks` tests are other stories' files, outside the diff, and not touched.
+  - Test that fails without the fix: none can be written without breaking the live database on purpose (a red run needs a CHECK word the code list lacks, or a second migration holding the CREATE TABLE text); the two assertions are a stricter form of the old ones and the case passes on the real 0115 database. Not independently proven red.
+  - Run: `scout-tables.schema.test.ts` 17 of 17 passed; `@festgrid/database` tests (62), unfiltered lint (8 tasks) and unfiltered build (8 tasks) passed. The test change touches no shared code, so the full-repo test run was not repeated; the known sandbox failures of the first round are unchanged.
 - **E2E:** none, by design: no user flow exists yet (the first is Story 16.10; `testing.md`, "E2E for critical user flows only").
 - **Architecture diagram and `high-level-overview.md`:** no change needed (no service, queue, Lambda, scraper, database, hosting provider or major library added).
 - **Still to do after the merge (owner step):** the deploy job runs the migration on production; confirm both tables exist with RLS on.
@@ -329,11 +335,12 @@ Followed the story's task order. Shared types copied from contracts 4.1 and 4.2;
 
 - 2026-12-25: Story created (`bmad-create-story`, slice C19). Status `ready-for-dev`.
 - 2026-12-25: Implemented (`bmad-dev-story`): migration 0115, `scoutFilters` and `featureInterests`, `scout.ts` and `coming-soon.ts`, the schema test, the row level security test additions and `3-database.md`. Merged `origin/master` first. Status `review`.
+- 2026-12-25: Addressed code review findings - 2 items resolved (follow-up round, `bmad-dev-story`): `scout-tables.schema.test.ts` compares the live location CHECK with `SCOUT_LOCATION_KINDS` in both directions, and reads migration `0115_good_masked_marvel.sql` by name. Status `review`.
 
 ### Review Findings
 
 Code review 2026-12-25 (`bmad-code-review`, commit `a4c39649`; Blind Hunter, Edge Case Hunter, Acceptance Auditor all returned). No decision-needed finding. The auditor found no deviation from AC 1 to 7 or from contracts 3.1, 3.2, 4.1, 4.2.
 
-- [ ] [Review][Patch] The live-database comparison of `SCOUT_LOCATION_KINDS` is one-sided: only `toContain` per code word, so a kind added to `scout_filters_location_check` and missing from the code list passes (AC 4 asks for both directions, as `SCOUT_TIME_WINDOWS` already has) [packages/database/scout-tables.schema.test.ts:327]
-- [ ] [Review][Patch] The test finds the migration by searching every `.sql` file for the CREATE TABLE text; a later migration that also contains it would make the text assertions read the wrong file. Read `0115_good_masked_marvel.sql` by name [packages/database/scout-tables.schema.test.ts:64]
+- [x] [Review][Patch] The live-database comparison of `SCOUT_LOCATION_KINDS` is one-sided: only `toContain` per code word, so a kind added to `scout_filters_location_check` and missing from the code list passes (AC 4 asks for both directions, as `SCOUT_TIME_WINDOWS` already has) [packages/database/scout-tables.schema.test.ts:327] — fixed in the follow-up round: both live CHECKs are compared word for word in both directions.
+- [x] [Review][Patch] The test finds the migration by searching every `.sql` file for the CREATE TABLE text; a later migration that also contains it would make the text assertions read the wrong file. Read `0115_good_masked_marvel.sql` by name [packages/database/scout-tables.schema.test.ts:64] — fixed in the follow-up round: the file is read by name.
 - [x] [Review][Defer] A soft delete of a saved location (`user_locations.deleted_at`) never fires `ON DELETE SET NULL`, so a `SAVED_LOCATION` filter keeps pointing at a hidden row; only the hard delete is tested. The reader and the writer of Story 16.3 and later must treat a soft-deleted `user_locations` row as gone. [packages/database/schema.ts] — deferred, belongs to the stories that read the filters

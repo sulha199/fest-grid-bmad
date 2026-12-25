@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, test } from 'vitest';
@@ -61,10 +61,8 @@ async function rejected(tx: Tx, statement: ReturnType<typeof sql>, constraint: s
 }
 
 const migrationDir = join(__dirname, 'migrations');
-const migration = readdirSync(migrationDir)
-  .filter((file) => file.endsWith('.sql'))
-  .map((file) => readFileSync(join(migrationDir, file), 'utf8'))
-  .find((text) => text.includes('CREATE TABLE IF NOT EXISTS "scout_filters"'));
+// The migration of Story 16.1, read by name: a later migration that repeats the CREATE TABLE text can never be read instead.
+const migration = readFileSync(join(migrationDir, '0115_good_masked_marvel.sql'), 'utf8');
 
 let columnRows: { table_name: string; column_name: string; data_type: string; udt_name: string; is_nullable: string; column_default: string | null }[] = [];
 
@@ -307,28 +305,22 @@ test('the two partial indexes of scout_filters exist with their WHERE', async ()
 });
 
 test('SCOUT_TIME_WINDOWS and SCOUT_LOCATION_KINDS equal the words of the CHECKs, in the migration text and in the live database', async () => {
-  expect(migration).toBeDefined();
   const words = (text: string) => Array.from(text.matchAll(/'([A-Z_0-9]+)'/g)).map((m) => m[1]);
 
-  const timeFromSql = migration?.match(/"time_window" IN \(([^)]*)\)/)?.[1] ?? '';
+  const timeFromSql = migration.match(/"time_window" IN \(([^)]*)\)/)?.[1] ?? '';
   expect(words(timeFromSql)).toEqual([...SCOUT_TIME_WINDOWS]);
 
   // The location kinds are the words compared with "location_kind" in the CASE (CURRENT_POSITION, SAVED_LOCATION, PICKED_PLACE).
-  const kindsFromSql = Array.from((migration ?? '').matchAll(/WHEN "location_kind" = '([A-Z_]+)'/g)).map((m) => m[1]);
+  const kindsFromSql = Array.from(migration.matchAll(/WHEN "location_kind" = '([A-Z_]+)'/g)).map((m) => m[1]);
   expect(kindsFromSql).toEqual([...SCOUT_LOCATION_KINDS]);
 
   const live = (await db.execute(sql`
     select conname, pg_get_constraintdef(oid) as def from pg_constraint where conname in ('scout_filters_time_window_check', 'scout_filters_location_check')
   `)) as unknown as { conname: string; def: string }[];
   const liveDef = (name: string) => live.find((r) => r.conname === name)?.def ?? '';
-  for (const word of SCOUT_TIME_WINDOWS) {
-    expect(liveDef('scout_filters_time_window_check')).toContain(`'${word}'`);
-  }
-  for (const word of SCOUT_LOCATION_KINDS) {
-    expect(liveDef('scout_filters_location_check')).toContain(`'${word}'`);
-  }
-  // No word in the live CHECKs is missing from the code lists.
+  // Both directions: every code word is in the live CHECK, and every word of the live CHECK is in the code list.
   expect(words(liveDef('scout_filters_time_window_check')).sort()).toEqual([...SCOUT_TIME_WINDOWS].sort());
+  expect(words(liveDef('scout_filters_location_check')).sort()).toEqual([...SCOUT_LOCATION_KINDS].sort());
 });
 
 test('every id of COMING_SOON_FEATURES passes feature_interests_feature_id_check (a length check only, by design)', async () => {
@@ -387,7 +379,6 @@ test('a filter with arrays, a null time and coordinates round trips through Driz
 });
 
 test('the migration enables row level security on both tables and writes no policy; the foreign keys are the ones of the contracts', () => {
-  expect(migration).toBeDefined();
   for (const table of ['scout_filters', 'feature_interests']) {
     expect(migration).toContain(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY;`);
   }
