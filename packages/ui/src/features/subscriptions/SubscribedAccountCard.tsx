@@ -40,7 +40,15 @@ export function SubscribedAccountCard({
       ? labels?.followingLabel
       : labels?.followLabel;
 
-  const handleClick = isStatusLoading ? undefined : isSubscribed ? onUnsubscribe : onSubscribe;
+  // A viewer who may not follow loses the toggle once unfollowed: hand focus to the account first, so it never falls to <body>.
+  const togglesAway = !!onUnsubscribe && !onSubscribe;
+  const unfollow = togglesAway
+    ? (event?: React.MouseEvent<HTMLElement>) => {
+        (event?.currentTarget.parentElement?.previousElementSibling as HTMLElement | null)?.focus();
+        onUnsubscribe();
+      }
+    : onUnsubscribe;
+  const handleClick = isStatusLoading ? undefined : isSubscribed ? unfollow : onSubscribe;
   // The toggle is drawn only for an action the viewer may take: Follow needs `onSubscribe` (moderators), Following needs
   // `onUnsubscribe`. While the status loads it is unknown which one applies, so only a viewer who may follow sees it.
   const hasAction = isStatusLoading || !isSubscribed ? !!onSubscribe : !!onUnsubscribe;
@@ -96,7 +104,7 @@ export function SubscribedAccountCard({
           {identityContent}
         </a>
       ) : (
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-3 min-w-0" tabIndex={togglesAway ? -1 : undefined}>
           {identityContent}
         </div>
       )}

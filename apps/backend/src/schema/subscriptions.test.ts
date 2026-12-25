@@ -1075,7 +1075,8 @@ test('Subscriptions and API Keys resolvers integration', async (t) => {
     });
 
     await t.test('triggerAccountScrape - non-subscriber caller is rejected', async () => {
-      mockUser = { userId: anotherUser.id, role: anotherUser.role };
+      // A moderator, so the refusal below is the subscription check, not the role check.
+      mockUser = { userId: anotherUser.id, role: 'moderator' };
 
       const response = await yoga.fetch('http://yoga/graphql', {
         method: 'POST',

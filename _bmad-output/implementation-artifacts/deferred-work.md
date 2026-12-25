@@ -1540,3 +1540,18 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `read-buckets.test.ts`: the anonymous assertion was replaced by a stub that is never called; `anonymous-bucket-store.test.ts` `assert.ok(ANONYMOUS_BUILD_LEASE_SECONDS < 3600)` asserts nothing of the lease; `daily-rebuild-gate.test.ts` teardown sets the queue-depth seam to `NaN` instead of restoring it.
 - `anonymous-bucket.ratchet.test.ts` and `daily-rebuild.ratchet.test.ts`: an `indexOf` of -1 in a `slice`, a `dailyRunAt)` shape the regex misses, `read-pipeline.ts` not in the scanned list, and `notifierBranchProblems` accepting a `return;` inside the catch. Joins the 15.6 "ratchet regex weakness" item.
 - `loadDiscoveryCandidates({ ids })` and `writeAnonymousBucket` do not validate that ids are UUIDs (comma-joined text); exported from `index.ts`. Joins the existing comma-join item.
+
+## Deferred from: review of spec-moderator-only-account-settings-and-follow (2026-12-25)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
+  summary: The quota warning email links to `/settings/api-keys`, a page that does not exist; it should point to `/settings/account?tab=api-keys`.
+  evidence: `apps/backend/src/lib/notifications/send-quota-warning-emails.ts:31`; no route under `apps/web/src/app/[locale]/settings/api-keys`. Older than this change.
+- source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
+  summary: AI-assisted correction matches a stored post by its exact URL, so a share link with a query string is treated as a new post and a user without a key is told to use a stored post.
+  evidence: `apps/backend/src/schema/resolvers.ts` (`extractEventFromUrl`, `eq(posts.postUrl, url)` / `eq(posts.originalPostUrl, url)`); no URL normalisation. The matching is older; regular users now have no key, so a miss is a dead end.
+- source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
+  summary: AI-assisted correction on a stored post borrows keys only from the followers of the publishing account, not of co-author or scrape-source accounts.
+  evidence: `apps/backend/src/lib/ai-processor/extract-events-with-gemini.ts` uses `getActiveSubscriberUserIds(post.accountId)` while the batch and re-extract paths use `getActiveSubscriberUserIdsForPost`. Older than this change.
+- source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
+  summary: Changing a moderator back to a regular user leaves their Gemini key, followed accounts and push token in place with no screen to remove them, and the key still reads new post links.
+  evidence: Account Settings is now moderator-only and there is no demotion flow that clears these rows; the owner confirmed no regular user has a key or a follow today. Remove those rows by hand when demoting, or add a cleanup step.

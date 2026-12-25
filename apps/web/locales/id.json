@@ -1223,7 +1223,7 @@
     "errorUnsupportedPlatform": "Platform media sosial ini tidak didukung.",
     "errorNoApiKey": "Kunci API tidak dikonfigurasi. Silakan atur di <link>Pengaturan Kunci API</link>.",
     "errorNewPostUnavailable": "Membaca tautan postingan baru tidak tersedia untuk akun Anda. Pakai tautan postingan yang sudah ada di FestDaily, atau ubah isiannya sendiri.",
-    "errorAiUnavailable": "Pembacaan dengan AI belum bisa dipakai untuk postingan ini saat ini. Coba lagi nanti, atau ubah isiannya sendiri.",
+    "errorAiUnavailable": "Pembacaan dengan AI tidak tersedia untuk postingan ini. Anda bisa mengubah isiannya sendiri.",
     "errorScrapeFailed": "Gagal mengambil data dari postingan media sosial. Silakan coba lagi.",
     "errorExtractionFailed": "AI gagal mengekstrak acara dari postingan ini.",
     "errorQuotaExhausted": "Kuota kunci API Anda telah habis.",

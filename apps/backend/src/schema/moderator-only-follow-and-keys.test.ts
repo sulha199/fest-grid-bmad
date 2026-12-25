@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { createSchema, createYoga } from 'graphql-yoga';
 import { eq } from 'drizzle-orm';
-import { apiKeys, socialMediaAccountProfiles, subscriptions, users } from '@festgrid/database';
+import { apiKeys, fcmTokens, socialMediaAccountProfiles, subscriptions, users } from '@festgrid/database';
 import { db } from '../db/client.js';
 import { resolvers } from './resolvers.js';
 
@@ -37,6 +37,10 @@ const SUBSCRIBE = `mutation S($input: SubscribeToAccountInput!) { subscribeToAcc
 const REMOVE = `mutation R($id: ID!, $action: SoftDeleteAction!) { removeSubscription(id: $id, action: $action) { id } }`;
 const CREATE_KEY = `mutation C($input: CreateApiKeyInput!) { createApiKey(input: $input) { id } }`;
 const DELETE_KEY = `mutation D($id: ID!, $action: SoftDeleteAction!) { deleteApiKey(id: $id, action: $action) { id } }`;
+const SCRAPE = `mutation T($accountId: ID!) { triggerAccountScrape(accountId: $accountId) { triggered } }`;
+const SELECT_POSTS = `mutation P($postIds: [ID!]!) { selectPostsForExtraction(postIds: $postIds) { id } }`;
+const REGISTER_TOKEN = `mutation F($token: String!) { registerFcmToken(token: $token) }`;
+const UNREGISTER_TOKEN = `mutation U($token: String!) { unregisterFcmToken(token: $token) }`;
 
 test('follow and API key mutations are moderator-only', async (t) => {
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -104,5 +108,22 @@ test('follow and API key mutations are moderator-only', async (t) => {
     assert.equal(restore.errors?.[0]?.extensions?.code, 'FORBIDDEN');
     const [after] = await db.select().from(apiKeys).where(eq(apiKeys.id, key.id));
     assert.notEqual(after.deletedAt, null);
+  });
+
+  await t.test('a plain user with an old follow cannot start a scrape or choose posts by hand', async () => {
+    mockUser = { userId: plainUser.id, role: 'user' };
+    await db.delete(subscriptions).where(eq(subscriptions.userId, plainUser.id));
+    await db.insert(subscriptions).values({ userId: plainUser.id, accountId: profile.id });
+
+    assert.equal((await gql(SCRAPE, { accountId: profile.id })).errors?.[0]?.extensions?.code, 'FORBIDDEN');
+    assert.equal((await gql(SELECT_POSTS, { postIds: [profile.id] })).errors?.[0]?.extensions?.code, 'FORBIDDEN');
+  });
+
+  await t.test('a plain user cannot turn push on, and may still turn it off', async () => {
+    mockUser = { userId: plainUser.id, role: 'user' };
+    const token = `modonly-token-${suffix}`;
+    assert.equal((await gql(REGISTER_TOKEN, { token })).errors?.[0]?.extensions?.code, 'FORBIDDEN');
+    assert.equal((await db.select().from(fcmTokens).where(eq(fcmTokens.token, token))).length, 0);
+    assert.ok(!(await gql(UNREGISTER_TOKEN, { token })).errors);
   });
 });

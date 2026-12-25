@@ -1327,13 +1327,11 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
           : undefined,
         isSubscribedToAccount: !!isSubscribedToAccount,
         isSubscribingToAccount: isSubscribingToAccount,
-        onSubscribeToAccount: () => {
-          if (!session) {
-            void requestLogin()
-            return
-          }
-          handleSubscribeToAccount()
-        },
+        onSubscribeToAccount: isModerator
+          ? () => {
+              handleSubscribeToAccount()
+            }
+          : undefined,
         isSubscriptionStatusLoading,
         isUnsubscribingFromAccount,
         onUnsubscribeFromAccount: () => {

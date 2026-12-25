@@ -160,6 +160,16 @@ describe('SubscribedAccountCard', () => {
     expect(onUnsubscribeMock).toHaveBeenCalledTimes(1);
   });
 
+  it('moves focus to the account when a viewer who may not follow unfollows, since the toggle goes away', () => {
+    const onUnsubscribeMock = vi.fn();
+    render(<SubscribedAccountCard {...defaultProps} isSubscribed={true} onUnsubscribe={onUnsubscribeMock} />);
+    const toggle = screen.getByTestId('subscribe-toggle');
+    toggle.focus();
+    fireEvent.click(toggle);
+    expect(onUnsubscribeMock).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(screen.getByRole('link'));
+  });
+
   it('draws no toggle while the status loads for a viewer who may not follow', () => {
     render(<SubscribedAccountCard {...defaultProps} isStatusLoading={true} onUnsubscribe={vi.fn()} />);
     expect(screen.queryByTestId('subscribe-toggle')).not.toBeInTheDocument();

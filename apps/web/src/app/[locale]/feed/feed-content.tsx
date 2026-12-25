@@ -77,6 +77,7 @@ export function FeedContent() {
   // Only moderators follow accounts, so only they are asked to when the feed is empty.
   const { data: meData } = useMeQuery(graphqlClient, undefined, { enabled: !!session && !isLoading });
   const isModerator = meData?.me?.role === "moderator";
+  const isRoleKnown = !!meData?.me;
 
   // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
   useRequireSession()
@@ -351,7 +352,7 @@ export function FeedContent() {
                         ? t("searchEmptyState")
                         : t(isModerator ? "emptyState" : "emptyStateViewer")}
                     </p>
-                    {!(q.trim() || types.length > 0 || categories.length > 0) && (
+                    {isRoleKnown && !(q.trim() || types.length > 0 || categories.length > 0) && (
                       <Link
                         href={isModerator ? "/settings/account" : "/"}
                         className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"

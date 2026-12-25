@@ -2,7 +2,7 @@
 title: 'Account Settings and following accounts are moderator-only'
 type: 'feature'
 created: '2026-12-25'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '42a7bd3064bf03e0a32bca96d6261bb4ff8f9959'
 review_loop_iteration: 0
 context:
@@ -79,6 +79,7 @@ context:
 
 - 2026-12-25 (implementation): the three pages are gated by one `features/auth/moderator-gate.tsx` around the page content; the whole onboarding wizard is marked `requiresModerator`.
 - 2026-12-25 (implementation): two more texts that told a non-moderator about something they cannot have. The Jobs page no longer names "adding accounts". The AI correction dialog says "AI reading is not available for this post" instead of "your API key quota has been exhausted": a user with no key reaches that error when nobody who follows the account has a usable key.
+- 2026-12-25 (review, two subagent reviewers, patches): the role hook keeps a moderator on the page when a later `me` refetch fails and redirects with `replace` (Back no longer bounces); `triggerAccountScrape`, `selectPostsForExtraction` and `registerFcmToken` need a moderator, since only the gated pages call them; the unused organizer follow handler is gated like the co-author one; the Feed shows its button only once the role is known; unfollowing on a co-author row without a follow action moves focus to the account; "AI reading is not available" no longer says to try later; three PRD amendments no longer contradict each other. Deferred (see `deferred-work.md`): quota email link, share-link matching, publisher-only key borrowing, clean-up when a moderator is demoted.
 
 ## Verification
 
