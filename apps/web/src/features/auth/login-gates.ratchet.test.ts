@@ -2,8 +2,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, it, expect } from 'vitest';
 
-// Every sign-in gate opens the shared popup (`useLoginPrompt().requestLogin`, or `useRequireSession` for a whole page). Only the navbar's
-// Login item (the AppShell of `packages/ui`) and the auth callback's error redirect go to the /login page. Any quoted `/login` path
+// Every sign-in gate opens the shared popup (`useLoginPrompt().requestLogin`, or `useRequireSession` for a whole page). Only the signed-out
+// user menu's "Log in" entry (its path is set in the AppShell of `packages/ui`) and the auth callback's error redirect go to the /login page. Any quoted `/login` path
 // counts, so that `push({ pathname })`, `new URL()`, `window.location =` and a constant are seen too.
 const ROOT = join(__dirname, '..', '..', '..', '..', '..');
 const SOURCE_DIRS = ['apps/web/src', 'packages/ui/src'];

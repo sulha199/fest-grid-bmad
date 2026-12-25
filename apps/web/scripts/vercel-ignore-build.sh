@@ -12,6 +12,9 @@ if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
   base=$(git merge-base FETCH_HEAD HEAD) || exit 1
 fi
 
+# The Markdown the web renders as pages (Terms, Privacy): a change there builds, although other `.md` files never do.
+git diff --quiet "$base" HEAD -- apps/web/content || exit 1
+
 git diff --quiet "$base" HEAD -- \
   apps/web \
   apps/backend/src/schema \

@@ -8,6 +8,8 @@ import { SHEET_EVENT_PATH, mockRegistrationSheetApi } from './registration-sheet
 import { settleLayout } from '@festgrid/visual-audit/page-overflow';
 import { openFilterDrawer } from './helpers/filters';
 import { removeLeftoverBlock } from './helpers/link-blocks';
+import { profileMenuTrigger } from './helpers/profile-menu';
+
 /**
  * Accessibility ratchet in a real browser (project-context.md "Accessibility", rule 8): axe-core with the WCAG 2.0,
  * 2.1 and 2.2 A and AA rules, run on the pages the commitment covers (the event list, the event detail, the navbar and
@@ -425,8 +427,8 @@ for (const theme of THEMES) {
       await useTheme(page, theme);
       await page.goto('/en');
       await expect(page.locator('article').first()).toBeVisible({ timeout: 15000 });
-      // The profile trigger is the one button with a popup in the Main navigation (the mobile bar is hidden at this width).
-      await page.locator('nav[aria-label="Main"] button[aria-haspopup="true"]:visible').first().click();
+      // The signed-in profile trigger (the mobile bar is hidden at this width); it appears once the session has loaded.
+      await profileMenuTrigger(page).first().click();
       await expect(page.getByTestId('user-menu').filter({ visible: true })).toBeVisible();
       await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^((?!dark).)*$/);
       await audit(page, `profile menu open desktop ${theme}`);

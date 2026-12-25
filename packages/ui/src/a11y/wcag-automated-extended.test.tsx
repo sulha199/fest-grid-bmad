@@ -112,7 +112,7 @@ describe('WCAG automated ratchet, shared components', () => {
 
   describe('app shell bottom-bar slot (Story 12.5b)', () => {
     const link = ({ href, children, className }: { href: string; className?: string; children: React.ReactNode }) => <a href={href} className={className}>{children}</a>;
-    const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login' };
+    const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login', menu: 'Menu' };
     it('claimed, then released: axe is clean in both states and the claim leaves one Main landmark', async () => {
       const Page = ({ on }: { on: boolean }) => (
         <AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={link} labels={navLabels}>

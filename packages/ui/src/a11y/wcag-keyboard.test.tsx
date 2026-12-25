@@ -7,7 +7,7 @@
  */
 import React from 'react';
 import { ContactSectionHarness, phoneOption, whatsAppOption } from './registration-contact-support';
-import { render, screen, cleanup, within, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { describe, it, expect, afterEach, vi } from 'vitest';
@@ -48,7 +48,7 @@ afterEach(() => {
 function TestLink({ href, children, className, ...rest }: { href: string; className?: string; children: React.ReactNode }) {
   return <a href={href} className={className} {...rest}>{children}</a>;
 }
-const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login' };
+const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login', menu: 'Menu' };
 
 /** Names of the focused elements after each Tab press, de-duplicated in order (the mobile and desktop navbars both exist in jsdom). */
 async function tabOrder(user: ReturnType<typeof userEvent.setup>, presses: number) {
@@ -101,6 +101,55 @@ describe('keyboard: navbar', () => {
     await user.keyboard('{Escape}');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger).toHaveFocus();
+  });
+});
+
+describe('keyboard: signed-out menu', () => {
+  const SignedOut = ({ onSelectLanguage }: { onSelectLanguage?: (code: string) => void }) => (
+    <AppShell
+      isAuthenticated={false} currentPath="/" renderLink={TestLink} labels={navLabels}
+      userMenuLabels={{ language: 'Language', terms: 'Terms of Service', privacy: 'Privacy Policy', close: 'Close' }}
+      languageOptions={[{ code: 'en', label: 'English' }, { code: 'id', label: 'Bahasa Indonesia' }]} currentLanguage="en"
+      onSelectLanguage={onSelectLanguage}
+    >
+      <h1>Page</h1>
+    </AppShell>
+  );
+
+  it('Enter opens it, Tab reaches every entry, Escape closes it and returns focus to the trigger', async () => {
+    const user = userEvent.setup();
+    render(<SignedOut />);
+    const trigger = screen.getAllByRole('button', { name: 'Menu' })[0];
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const menu = screen.getByTestId('user-menu');
+    const entries = [
+      within(menu).getByRole('link', { name: 'Login' }),
+      within(menu).getByRole('button', { name: 'English' }),
+      within(menu).getByRole('button', { name: 'Bahasa Indonesia' }),
+      within(menu).getByRole('link', { name: 'Terms of Service' }),
+      within(menu).getByRole('link', { name: 'Privacy Policy' }),
+    ];
+    entries[0].focus();
+    for (const next of entries.slice(1)) {
+      await user.tab();
+      expect(next).toHaveFocus();
+    }
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+  });
+
+  it('Space on the other language chooses it', async () => {
+    const user = userEvent.setup();
+    const onSelectLanguage = vi.fn();
+    render(<SignedOut onSelectLanguage={onSelectLanguage} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Menu' })[0]);
+    screen.getByRole('button', { name: 'Bahasa Indonesia' }).focus();
+    await user.keyboard(' ');
+    expect(onSelectLanguage).toHaveBeenCalledWith('id');
+    expect(screen.queryByTestId('user-menu')).not.toBeInTheDocument();
   });
 });
 

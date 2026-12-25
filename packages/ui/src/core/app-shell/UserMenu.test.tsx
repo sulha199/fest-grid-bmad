@@ -137,4 +137,84 @@ describe('UserMenu component', () => {
       expect(screen.getByTestId('menu-link-/settings')).not.toHaveTextContent('3');
     });
   });
+
+  describe('signed out', () => {
+    const labels = { menu: 'Menu', login: 'Log In', language: 'Language', terms: 'Terms of Service', privacy: 'Privacy Policy', close: 'Close' };
+    const signedOut = { ...defaultProps, isAuthenticated: false, loginHref: '/login', labels, avatarUrl: undefined, displayName: undefined };
+
+    it('offers only Log in and the legal pages: no account entries, account name or Log Out', () => {
+      render(<UserMenu {...signedOut} role="moderator" />);
+      const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+      expect(hrefs).toEqual(['/login', '/terms', '/privacy']);
+      expect(screen.queryByRole('button', { name: 'Log Out' })).not.toBeInTheDocument();
+      expect(screen.getByText('Menu')).toBeInTheDocument();
+      expect(document.querySelector('img')).toBeNull();
+    });
+
+    it('closes when "Log In" is chosen', () => {
+      const onClose = vi.fn();
+      render(<UserMenu {...signedOut} onClose={onClose} />);
+      fireEvent.click(screen.getByRole('link', { name: 'Log In' }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('language and legal pages', () => {
+    const labels = { ...defaultProps.labels, language: 'Language', terms: 'Terms of Service', privacy: 'Privacy Policy' };
+    const languageOptions = [
+      { code: 'en', label: 'English' },
+      { code: 'id', label: 'Bahasa Indonesia' },
+    ];
+    const menu = (overrides: Partial<React.ComponentProps<typeof UserMenu>> = {}) => (
+      <UserMenu {...defaultProps} labels={labels} languageOptions={languageOptions} currentLanguage="en" {...overrides} />
+    );
+
+    it('keeps the signed-in entries and adds the legal pages before Log Out', () => {
+      render(menu());
+      const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+      expect(hrefs.slice(-2)).toEqual(['/terms', '/privacy']);
+      expect(hrefs).toContain('/settings');
+      expect(screen.getByRole('button', { name: 'Log Out' })).toBeInTheDocument();
+    });
+
+    it('names each language in itself and marks only the current one as pressed', () => {
+      render(menu());
+      expect(screen.getByRole('group', { name: 'Language' })).toBeInTheDocument();
+      const english = screen.getByRole('button', { name: 'English' });
+      const indonesian = screen.getByRole('button', { name: 'Bahasa Indonesia' });
+      expect(english).toHaveAttribute('aria-pressed', 'true');
+      expect(indonesian).toHaveAttribute('aria-pressed', 'false');
+      expect(indonesian).toHaveAttribute('lang', 'id');
+      // Not colour alone: the current language also carries a (decorative) check mark.
+      expect(english.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+      expect(indonesian.querySelector('svg')).toBeNull();
+    });
+
+    it('reports the chosen language and closes', () => {
+      const onSelectLanguage = vi.fn();
+      const onClose = vi.fn();
+      render(menu({ onSelectLanguage, onClose }));
+      fireEvent.click(screen.getByRole('button', { name: 'Bahasa Indonesia' }));
+      expect(onSelectLanguage).toHaveBeenCalledWith('id');
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('only closes, and keeps focus on the trigger, when the current language is chosen', () => {
+      const onSelectLanguage = vi.fn();
+      const onClose = vi.fn();
+      const trigger = document.createElement('button');
+      document.body.appendChild(trigger);
+      render(menu({ onSelectLanguage, onClose, triggerRef: { current: trigger } }));
+      fireEvent.click(screen.getByRole('button', { name: 'English' }));
+      expect(onSelectLanguage).not.toHaveBeenCalled();
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(trigger);
+      trigger.remove();
+    });
+
+    it('shows no language group when there is nothing to switch to', () => {
+      render(menu({ languageOptions: [languageOptions[0]] }));
+      expect(screen.queryByRole('group', { name: 'Language' })).not.toBeInTheDocument();
+    });
+  });
 });
