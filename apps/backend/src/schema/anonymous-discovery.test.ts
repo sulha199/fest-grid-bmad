@@ -8,7 +8,7 @@ import { users, events, schedules } from '@festgrid/database';
 import { resolvers } from './resolvers.js';
 import { db, enableQueryDebug, resetExecutedQueryCount, getExecutedQueryCount } from '../db/client.js';
 import { snapshotUserSettingsUserIds, deleteUserSettingsCreatedSince } from '../lib/test-support/user-settings-cleanup.js';
-import { setOwnBucketQueryForTest, setAnonymousBucketQueryForTest, writeAnonymousBucket } from '../lib/discovery/index.js';
+import { setOwnBucketQueryForTest, setAnonymousBucketQueryForTest, setLocationCandidatesLoaderForTest, writeAnonymousBucket } from '../lib/discovery/index.js';
 
 // Story 15.6: `Query.discovery` for a signed-out caller with the REAL anonymous reader, through the Yoga harness (AC 1, 7, 8, 9, 13).
 // The anonymous row is global state: every test starts from the row this file writes and the file deletes it (row-count ratchet).
@@ -69,6 +69,7 @@ test('Query.discovery, signed out (Story 15.6)', async (t) => {
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = envBefore;
     if (envBefore === undefined) delete process.env.DISCOVERY_PERSONALIZATION_ENABLED;
     setAnonymousBucketQueryForTest(null);
+    setLocationCandidatesLoaderForTest(null);
     setOwnBucketQueryForTest(null);
     enableQueryDebug(false);
     await db.delete(events).where(inArray(events.id, created));
@@ -114,6 +115,15 @@ test('Query.discovery, signed out (Story 15.6)', async (t) => {
     assert.strictEqual((await ok({ list: 'ANYTIME', ids: [far], personalized: false })).discovery.source, 'DATE');
   });
 
+  await t.test('an ids call neither claims nor builds, even when the row is stale and its lease is over', async () => {
+    await db.execute(sql`UPDATE discovery_buckets SET for_day = '2036-03-01', updated_at = now() - interval '1 hour' WHERE user_id IS NULL`);
+    const before = (await db.execute(sql`SELECT updated_at::text AS at FROM discovery_buckets WHERE user_id IS NULL`)) as unknown as { at: string }[];
+    await ok({ list: 'ANYTIME', ids: [far, near] });
+    const after = (await db.execute(sql`SELECT for_day::text AS day, updated_at::text AS at FROM discovery_buckets WHERE user_id IS NULL`)) as unknown as { day: string; at: string }[];
+    assert.strictEqual(after[0].day, '2036-03-01', 'not rebuilt');
+    assert.strictEqual(after[0].at, before[0].at, 'not claimed');
+  });
+
   await t.test('a continuation neither reads nor builds the anonymous row', async () => {
     await db.execute(sql`UPDATE discovery_buckets SET for_day = '2036-03-01', updated_at = now() - interval '1 hour' WHERE user_id IS NULL`);
     const page = await ok({ list: 'ANYTIME', excludeIds: [far] }, { limit: 5 });
@@ -129,6 +139,20 @@ test('Query.discovery, signed out (Story 15.6)', async (t) => {
     assert.deepStrictEqual(located.discovery.ids, [near, far, later], 'near first inside the week, the next week after');
     assert.deepStrictEqual(located.items.map((i) => i.id), [near]);
     assert.deepStrictEqual((await ok({ list: 'ANYTIME' })).discovery.ids, [far, near, later]);
+  });
+
+  await t.test('a failing location reorder serves the stored order, never an error (review of 15.6)', async () => {
+    setLocationCandidatesLoaderForTest(async () => { throw new Error('boom'); });
+    const log = console.error;
+    console.error = () => {};
+    try {
+      const page = await ok({ list: 'ANYTIME', ...JAKARTA });
+      assert.strictEqual(page.discovery.source, 'ANONYMOUS');
+      assert.deepStrictEqual(page.discovery.ids, [far, near, later]);
+    } finally {
+      console.error = log;
+      setLocationCandidatesLoaderForTest(null);
+    }
   });
 
   await t.test('a signed-in call with a location is not reordered (an own bucket is never reordered by it)', async () => {

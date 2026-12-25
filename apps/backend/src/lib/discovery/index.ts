@@ -7,3 +7,4 @@ export { buildAnonymousLists } from './build-anonymous-bucket.js';
 export { writeAnonymousBucket, ANONYMOUS_BUILD_LEASE_SECONDS } from './anonymous-bucket-store.js';
 export { loadDiscoveryCandidates, loadDiscoveryCandidatesByList, DISCOVERY_CANDIDATE_WINDOW_DAYS } from './load-candidates.js';
 export type { DiscoveryCandidateRow } from './load-candidates.js';
+export { setLocationCandidatesLoaderForTest } from './order-anonymous-by-location.js';

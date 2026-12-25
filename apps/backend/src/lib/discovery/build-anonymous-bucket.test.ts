@@ -2,7 +2,10 @@ import test from 'node:test';
 import * as assert from 'node:assert';
 import { inArray, like, sql } from 'drizzle-orm';
 import { events, schedules } from '@festgrid/database';
-import { buildBucket, type DiscoveryCandidate } from '@festgrid/domain/discovery';
+import { readFileSync } from 'node:fs';
+import * as path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { DEFAULT_DISCOVERY_CONFIG, buildBucket, type DiscoveryCandidate } from '@festgrid/domain/discovery';
 import { db } from '../../db/client.js';
 import { writeAnonymousBucket } from './anonymous-bucket-store.js';
 import { buildAnonymousLists } from './build-anonymous-bucket.js';
@@ -61,7 +64,7 @@ test('buildAnonymousLists (Story 15.6)', async (t) => {
     assert.deepStrictEqual(lists.anytime, [...newOnes, b, c, d, winner]);
     assert.ok(!lists.anytime.includes(a) && !lists.anytime.includes(gone) && !lists.anytime.includes(loser));
     assert.strictEqual(new Set(lists.anytime).size, lists.anytime.length, 'no repeat');
-    assert.ok(lists.anytime.length <= 600);
+    assert.ok(lists.anytime.length <= DEFAULT_DISCOVERY_CONFIG.maxListSize);
   });
 
   await t.test('the previous list is cut to its window per list: a stored TODAY list drops an event that is no longer today', async () => {
@@ -73,5 +76,29 @@ test('buildAnonymousLists (Story 15.6)', async (t) => {
   await t.test('with no previous row and no candidate the lists are empty', async () => {
     await db.execute(sql`DELETE FROM discovery_buckets WHERE user_id IS NULL`);
     assert.deepStrictEqual(await buildAnonymousLists({ now: NOW, candidates: { anytime: [], today: [], next7: [] } }), { anytime: [], today: [], next7: [] });
+  });
+
+  await t.test('the list is cut at the stored maximum (600): new ids on top, the earlier list after, the tail cut', async () => {
+    assert.strictEqual(DEFAULT_DISCOVERY_CONFIG.maxListSize, 600);
+    const earlier = await db.insert(events).values(Array.from({ length: 450 }, (_, i) => ({ eventName: `${PREFIX}bulk ${i}`, location: 'Test City' }))).returning({ id: events.id });
+    const earlierIds = earlier.map((row) => row.id);
+    created.push(...earlierIds);
+    await db.insert(schedules).values(earlierIds.map((eventId) => ({ eventId, eventStartDate: '2036-03-25', isMainSchedule: true })));
+    await db.execute(sql`DELETE FROM discovery_buckets WHERE user_id IS NULL`);
+    await writeAnonymousBucket({ lists: { anytime: earlierIds, today: [], next7: [] }, forDay: '2036-03-09', generatedAt: new Date('2036-03-09T05:00:00Z'), builtBy: 'INLINE' });
+    const fresh = Array.from({ length: 300 }, () => randomUUID());
+    const result = await buildAnonymousLists({ now: NOW, candidates: { anytime: fresh.map((id) => cand(id, '2036-03-21')), today: [], next7: [] } });
+    assert.strictEqual(result.anytime.length, 600, 'cut at 600');
+    const firstEarlier = result.anytime.indexOf(earlierIds[0]);
+    assert.ok(firstEarlier > 0, 'new ids sit on top of the earlier list');
+    assert.deepStrictEqual(result.anytime.slice(firstEarlier), earlierIds.slice(0, 600 - firstEarlier), 'the earlier list keeps its order and loses its tail');
+  });
+
+  await t.test('the build passes no personal signal to buildBucket (AC 2): the call carries the fixed anonymous arguments', () => {
+    const source = readFileSync(path.resolve(process.cwd(), 'src/lib/discovery/build-anonymous-bucket.ts'), 'utf8');
+    const call = source.slice(source.indexOf('buildBucket({'), source.indexOf('});', source.indexOf('buildBucket({')));
+    for (const part of ["mode: 'ANONYMOUS'", 'signals: []', 'notInterested: []', 'discoveredIds: []', 'areas: []', 'browserLocation: null', "userSeed: 'anonymous'", 'timeZone: DEFAULT_VIEWER_TIMEZONE']) {
+      assert.ok(call.includes(part), `buildBucket call carries ${part}`);
+    }
   });
 });

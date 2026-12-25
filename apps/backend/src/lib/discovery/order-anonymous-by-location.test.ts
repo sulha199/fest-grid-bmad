@@ -30,18 +30,22 @@ test('orderAnonymousByLocation (Story 15.6)', async (t) => {
   const nearOne = await seed('near, stored second', '2036-03-13', JAKARTA);
   const noVenue = await seed('no venue, stored third', '2036-03-11', null);
   const nextWeekNear = await seed('next week, near', '2036-03-18', JAKARTA);
-  const monthOnly = await seed('month only, near', '2036-03-01', JAKARTA, 'month');
+  const monthOnly = await seed('month only, near', '2036-03-10', JAKARTA, 'month'); // same ISO week as the three day-precision events
   const stored = [farOne, nearOne, noVenue, nextWeekNear, monthOnly];
   const order = (ids: string[], location = JAKARTA) => orderAnonymousByLocation({ ids, location, now: NOW, timezone: 'Asia/Jakarta', list: 'ANYTIME' });
 
   await t.test('within a week the near events first, then the rest in stored order; a later week after; a month-only event after day-precision ones', async () => {
     const result = await order(stored);
-    // Week of 2036-03-10: near, then far and no-venue in stored order. The month-only row starts 2036-03-01 (an earlier week) but is `month` precision.
+    // Week of 2036-03-10: near, then far and no-venue in stored order, then the month-only row (also in that week, `month` precision).
     assert.strictEqual(result.indexOf(nearOne) < result.indexOf(farOne), true);
     assert.strictEqual(result.indexOf(farOne) < result.indexOf(noVenue), true, 'original position within the same week and distance class');
     assert.strictEqual(result.indexOf(noVenue) < result.indexOf(nextWeekNear), true);
     assert.strictEqual(result.length, stored.length);
     assert.deepStrictEqual(new Set(result), new Set(stored));
+    // Ranking example 8 (FR147): inside its ISO week the month-only event, though near, sits after every day-precision event of that week.
+    for (const dayEvent of [nearOne, farOne, noVenue]) {
+      assert.strictEqual(result.indexOf(monthOnly) > result.indexOf(dayEvent), true, 'month-only after day-precision');
+    }
   });
 
   await t.test('an id the loader does not return keeps its place after the others; nothing to order returns the ids as they are', async () => {

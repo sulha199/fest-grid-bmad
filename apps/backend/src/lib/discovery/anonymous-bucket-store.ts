@@ -103,6 +103,8 @@ export async function writeAnonymousBucket({ lists, forDay, generatedAt, builtBy
       for_day = EXCLUDED.for_day, generated_at = EXCLUDED.generated_at, built_by = EXCLUDED.built_by,
       algo_version = EXCLUDED.algo_version, updated_at = now()${dailyUpdate}
     WHERE discovery_buckets.generated_at < EXCLUDED.generated_at
+      OR discovery_buckets.for_day < EXCLUDED.for_day
+      OR discovery_buckets.algo_version <> EXCLUDED.algo_version
     RETURNING id
   `)) as unknown as Array<{ id: string }>;
   return rows.length > 0;

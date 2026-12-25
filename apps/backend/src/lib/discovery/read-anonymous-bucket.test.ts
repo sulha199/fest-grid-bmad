@@ -117,11 +117,33 @@ test('readAnonymousBucket (Story 15.6)', async (t) => {
     assert.deepStrictEqual(new Set(ours(built!.ids)), new Set([e1, e2, e3]));
   });
 
-  await t.test('a write by someone else with a newer generated_at is not overwritten, the build is still served from memory', async () => {
+  await t.test('a stale-day row whose generated_at is newer than the request now (clock skew) is still healed by the build (review of 15.6)', async () => {
     await writeAnonymousBucket({ lists: { anytime: [e3], today: [], next7: [] }, forDay: '2036-03-01', generatedAt: new Date('2036-03-12T00:00:00Z'), builtBy: 'DAILY' });
     await ageLease();
     const served = await quiet(() => readAnonymousBucket('ANYTIME', { now: NOW }));
     assert.deepStrictEqual(new Set(ours(served!.ids)), new Set([e1, e2, e3]));
-    assert.deepStrictEqual((await readAnonymousRow('ANYTIME'))!.ids, [e3]);
+    const row = (await readAnonymousRow('ANYTIME'))!;
+    assert.strictEqual(row.forDay, '2036-03-10', 'the row moved to the day of the build');
+    assert.deepStrictEqual(new Set(ours(row.ids)), new Set([e1, e2, e3]));
+  });
+
+  await t.test('a row for today with the current version and a newer generated_at is not overwritten by an older write', async () => {
+    const newer = (await readAnonymousRow('ANYTIME'))!;
+    const written = await writeAnonymousBucket({ lists: { anytime: [e3], today: [], next7: [] }, forDay: '2036-03-10', generatedAt: new Date(newer.generatedAt.getTime() - 1000), builtBy: 'INLINE' });
+    assert.strictEqual(written, false);
+    assert.deepStrictEqual((await readAnonymousRow('ANYTIME'))!.ids, newer.ids);
+  });
+
+  await t.test('two first reads started together: one builds (one log line), the other gets the date order or the placeholder, one row, no error (AC 5)', async () => {
+    await deleteRow();
+    logs.length = 0;
+    const [first, second] = await quiet(() => Promise.all([readAnonymousBucket('ANYTIME', { now: NOW }), readAnonymousBucket('ANYTIME', { now: NOW })]));
+    const builds = logs.filter((l) => l.includes('"discovery_anonymous_build"'));
+    assert.strictEqual(builds.length, 1, 'exactly one build');
+    assert.ok(!logs.some((l) => l.includes('discovery_anonymous_build_failed')), 'no unique violation, no failure');
+    const results = [first, second];
+    assert.strictEqual(results.filter((b) => b && b.ids.length > 0).length, 1, 'one served the list');
+    assert.strictEqual(results.filter((b) => b === null || b.ids.length === 0).length, 1, 'the other got the date order');
+    assert.strictEqual(Number((await db.execute(sql`SELECT count(*)::int AS n FROM discovery_buckets WHERE user_id IS NULL`))[0].n), 1);
   });
 });

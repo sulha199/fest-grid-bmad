@@ -244,7 +244,12 @@ export async function readDiscoveryPage(args: DiscoveryReadArgs): Promise<Discov
     if (bucket && storedSurvivors.length > 0) {
       // AD-65 rule 6: the anonymous list is reordered by the visitor's location before the first response (never an own bucket).
       if (bucket.source === 'ANONYMOUS' && args.location) {
-        storedSurvivors = await orderAnonymousByLocation({ ids: storedSurvivors, location: args.location, now: args.now, timezone: args.timezone, list: args.input.list });
+        // A reorder failure never fails the list (AD-66 rule 2, review of 15.6): the stored order is served. Error name only, no coordinate.
+        try {
+          storedSurvivors = await orderAnonymousByLocation({ ids: storedSurvivors, location: args.location, now: args.now, timezone: args.timezone, list: args.input.list });
+        } catch (error) {
+          console.error(JSON.stringify({ event: 'discovery_anonymous_reorder_failed', message: error instanceof Error ? error.name : 'error' }));
+        }
       }
       source = bucket.source;
       generatedAt = bucket.generatedAt.toISOString();
