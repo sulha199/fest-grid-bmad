@@ -18,6 +18,8 @@ export function parseViewHistoryCursor(raw: string): ViewHistoryCursor | null {
   if (!match) return null;
   const time = new Date(match[1]);
   if (Number.isNaN(time.getTime()) || time.toISOString() !== match[1]) return null;
+  // PostgreSQL rejects year 0 (and JavaScript round-trips it); no view can predate 1970, so a lower year is malformed.
+  if (time.getUTCFullYear() < 1970) return null;
   return { lastViewedAt: match[1], eventId: match[2].toLowerCase() };
 }
 

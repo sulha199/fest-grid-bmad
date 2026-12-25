@@ -305,6 +305,7 @@ test('View history API (Story 15.3)', async (t) => {
     await bad(`query { events(history: true, historyCursor: "nope") ${sel} }`);
     await bad(`query { events(history: true, historyCursor: "2036-03-10T05:00:00Z|00000000-0000-4000-8000-0000000000aa") ${sel} }`);
     await bad(`query { events(history: true, historyCursor: "2036-03-10T05:00:00.000Z|not-a-uuid") ${sel} }`);
+    await bad(`query { events(history: true, historyCursor: "0000-01-01T00:00:00.000Z|00000000-0000-4000-8000-0000000000aa") ${sel} }`);
     enableQueryDebug(false);
   });
 
@@ -460,6 +461,9 @@ test('View history API (Story 15.3)', async (t) => {
     });
     assert.strictEqual(parseViewHistoryCursor('2036-02-31T05:00:00.000Z|00000000-0000-4000-8000-0000000000aa'), null);
     assert.strictEqual(parseViewHistoryCursor(''), null);
+    assert.strictEqual(parseViewHistoryCursor('0000-01-01T00:00:00.000Z|00000000-0000-4000-8000-0000000000aa'), null);
+    assert.strictEqual(parseViewHistoryCursor('1969-12-31T23:59:59.999Z|00000000-0000-4000-8000-0000000000aa'), null);
+    assert.notStrictEqual(parseViewHistoryCursor('1970-01-01T00:00:00.000Z|00000000-0000-4000-8000-0000000000aa'), null);
   });
 
   await t.test('history costs at most 4 statements in series, writes nothing, and a normal list item has lastViewedAt null', async () => {

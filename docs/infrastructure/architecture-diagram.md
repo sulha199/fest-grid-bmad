@@ -102,6 +102,7 @@ graph TD
     L_Ingest -- new-event push --> FCM
     L_Scrape -- job-finished push, 5-minute job sweep --> FCM
     L_Notify --> SES
+    L_Notify -- 90-day view-history delete --> DB
     L_Ingest -- failure alert --> SES
     L_Scrape -- audit-trail failure alert, job-finished mail to a moderator owner --> SES
     L_HookA -- audit-trail failure alert --> SES
