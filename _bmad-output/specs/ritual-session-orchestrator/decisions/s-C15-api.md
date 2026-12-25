@@ -70,6 +70,10 @@ Start condition checked by the root on 2026-12-25: slices C13 and C14 are merged
 - Read the entries of `_bmad-output/implementation-artifacts/deferred-work.md` that name Story 15.5 before the story file is written. (root)
 - The measurement of the build time and of the 500 ms and 2 s budgets is done on a local database here. The figures from production are a step of the owner after release. (`epic-11-12-execution-slices.md`, "Owner steps outside the slices")
 
+### Gate approval 2026-12-25
+
+- Pre-Coding Approval Gate: approved by delegate: decider on 2026-12-25. Source: _bmad-output/planning-artifacts/festgrid-architecture-spine.md#AD-66: Rebuild Is Asked for by the Client; a Read Never Leaves Work Running
+
 ## HOLD 2026-12-25: row of Story 15.6
 
 - The pipeline held the create step because the row of Story 15.6 went `backlog` to `in-progress`. Checked: it is the claim of slice C16 on `origin/master` (commit cfe5542), brought in by the merge of master the owner asked for; the row equals `origin/master` and this batch did not edit it. Accepted with `--accept-held 15.6` under the owner's rule "when a held row changed because of another session's claim on master (checked first), accept it without asking" (owner, 2026-12-24, `decisions/s-C6-partb-api.md`; applied by the root).
@@ -93,4 +97,3 @@ Start condition checked by the root on 2026-12-25: slices C13 and C14 are merged
 ## Story 15.3: after the third review, 2026-12-25 (owner)
 
 - Fix both open items of "Review Findings (round 3)" now, in one small session, with no fourth review. The end-of-slice review and CI check the result. (owner, 2026-12-25, question of the root session)
-
