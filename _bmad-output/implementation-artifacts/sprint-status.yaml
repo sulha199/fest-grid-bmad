@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-25T03:40:00Z
+last_updated: 2026-12-25T07:00:00Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2669,9 +2669,24 @@ development_status:
   15-8-dismiss-events-with-not-interested: backlog
   15-9-move-discovered-events-down-and-add-the-next-batch: backlog
   15-10-control-personalization-in-settings: backlog
-  15-11-run-the-daily-rebuild: backlog
+  15-11-run-the-daily-rebuild: in-progress
   15-12-rebuild-frequent-users-daily-and-give-returning-users-a-merged-list: backlog
   epic-15-retrospective: optional
+  # Added 2026-12-25: Scout (PRD 3.23, FR157 to FR166; spine AD-70 to AD-75; planning-artifacts/scout-shared-contracts.md).
+  epic-16: backlog
+  16-1-fix-the-scout-data-structure-tables-and-shared-types: in-progress
+  16-2-sort-events-by-start-time-inside-a-day: backlog
+  16-3-tell-clients-when-the-event-catalogue-has-changed: backlog
+  16-4-turn-saved-filters-into-one-safe-condition: backlog
+  16-5-show-one-coming-soon-popup-and-record-interest: backlog
+  16-6-save-scout-filters-for-the-account: backlog
+  16-7-choose-where-a-filter-looks: backlog
+  16-8-create-and-edit-a-filter: backlog
+  16-9-keep-the-list-on-the-device-and-re-check-it: backlog
+  16-10-show-the-scout-page: backlog
+  16-11-ask-for-notifications-per-filter-with-a-bell: backlog
+  16-12-put-scout-in-the-navigation-and-give-the-feed-to-moderators: backlog
+  epic-16-retrospective: optional
 
 action_items:
   - id: correct-course-2026-09-02-1
