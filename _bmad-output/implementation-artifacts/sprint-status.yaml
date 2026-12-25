@@ -2674,8 +2674,8 @@ development_status:
   epic-15-retrospective: optional
   # Added 2026-12-25: Scout (PRD 3.23, FR157 to FR166; spine AD-70 to AD-75; planning-artifacts/scout-shared-contracts.md).
   epic-16: backlog
-  16-1-fix-the-scout-data-structure-tables-and-shared-types: in-progress
-  16-2-sort-events-by-start-time-inside-a-day: in-progress
+  16-1-fix-the-scout-data-structure-tables-and-shared-types: done
+  16-2-sort-events-by-start-time-inside-a-day: done
   16-3-tell-clients-when-the-event-catalogue-has-changed: backlog
   16-4-turn-saved-filters-into-one-safe-condition: backlog
   16-5-show-one-coming-soon-popup-and-record-interest: backlog

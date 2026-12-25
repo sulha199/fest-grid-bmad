@@ -147,6 +147,7 @@ export function ArchiveContent() {
 
       <EventListView
         status={listStatus}
+        viewerTimezone={timezone}
         events={events as any}
         errorMessage={t("errorState")}
         errorDetail={error?.message || "Unknown error"}
