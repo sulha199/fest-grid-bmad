@@ -50,6 +50,26 @@ test('recordDiscoveryRead and isPersonalizationOnFor (Story 15.5)', async (t) =>
     assert.deepStrictEqual((await state(userId)).openDays, days);
   });
 
+  await t.test('a day older than the held span (the viewer\'s zone moved backwards) never makes more than 7 days; the newest 7 stay', async () => {
+    const userId = await fixtures.user('rec-back');
+    for (const n of [14, 15, 16, 17, 18, 19, 20]) await recordDiscoveryRead({ userId, now: day(n), ...base });
+    const held = (await state(userId)).openDays;
+    assert.strictEqual(held.length, 7);
+    const lines: string[] = [];
+    const originalError = console.error;
+    console.error = (...args: unknown[]) => { lines.push(args.map(String).join(' ')); };
+    try {
+      await recordDiscoveryRead({ userId, now: day(5), ...base }); // older than everything held: the table CHECK (at most 7) must not trip
+      await recordDiscoveryRead({ userId, now: day(13), ...base }); // one day before the span
+    } finally {
+      console.error = originalError;
+    }
+    assert.deepStrictEqual(lines, [], 'no failed-record log line');
+    assert.deepStrictEqual((await state(userId)).openDays, held);
+    await recordDiscoveryRead({ userId, now: day(22), ...base }); // a newer day pushes the days out of its 7-day window
+    assert.deepStrictEqual((await state(userId)).openDays, ['2036-03-16', '2036-03-17', '2036-03-18', '2036-03-19', '2036-03-20', '2036-03-22']);
+  });
+
   await t.test('ids and continuation calls write nothing; switch off or the user setting off write nothing', async () => {
     const userId = await fixtures.user('rec-c');
     await recordDiscoveryRead({ userId, now: day(10), ...base, callKind: 'ids' });

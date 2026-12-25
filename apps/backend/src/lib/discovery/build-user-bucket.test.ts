@@ -55,7 +55,8 @@ test('loadUserBuildInputs (Story 15.5, AC 8)', async (t) => {
   await db.insert(eventNotInterested).values({ userId, eventId: notInterested, createdAt: markedAt });
   const location = { name: 'Home', latitude: -6.2, longitude: 106.8, radius: 5000, locationDetails: {} as never };
   await db.insert(userLocations).values([{ userId, ...location }, { userId, ...location, name: 'Gone', radius: 1000, deletedAt: new Date() }]);
-  const discovered = ['00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-0000000000d2'];
+  // Discovered ids are resolved to merge winners like every other event id: a merged loser becomes its winner (once), a soft-deleted or unknown id is dropped.
+  const discovered = [loser, fav, winner, deleted, '00000000-0000-4000-8000-0000000000d1'];
   await db.execute(sql`INSERT INTO user_discovery_state (user_id, discovered_ids) VALUES (${userId}::uuid, string_to_array(${discovered.join(',')}, ',')::uuid[])`);
 
   const inputs = await loadUserBuildInputs({ userId, now: FIXTURE_NOW });
@@ -70,7 +71,7 @@ test('loadUserBuildInputs (Story 15.5, AC 8)', async (t) => {
   assert.ok(inputs.signals.filter((s) => s.eventId === winner).every((s) => s.categories.join() === 'CAT_W'), 'the winner\'s categories are used for the pair');
   assert.deepStrictEqual([...inputs.openedIds].sort(), [read0, read1, read2].sort(), 'every view of any level within 90 days feeds openedIds');
   assert.deepStrictEqual(inputs.notInterested, [{ eventId: notInterested, categories: ['CAT_G'], markedAt: markedAt.toISOString() }]);
-  assert.deepStrictEqual(inputs.discoveredIds, discovered);
+  assert.deepStrictEqual(inputs.discoveredIds, [winner, fav], 'discoveredIds are merge winners, without a duplicate, a deleted or an unknown id');
   assert.deepStrictEqual(inputs.areas, [{ latitude: -6.2, longitude: 106.8, radiusKm: 5 }]);
   assert.ok(!inputs.signals.some((s) => s.eventId === deleted));
 });

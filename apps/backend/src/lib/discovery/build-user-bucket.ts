@@ -72,6 +72,7 @@ export async function loadUserBuildInputs({ userId, now }: { userId: string; now
   const stateRows = (await db.execute(sql`
     SELECT to_json(discovered_ids) AS discovered_ids FROM user_discovery_state WHERE user_id = ${userId}::uuid LIMIT 1
   `)) as unknown as Array<{ discovered_ids: string[] | null }>;
+  const discoveredRaw = stateRows[0]?.discovered_ids ?? [];
   const locationRows = await db.select({ latitude: userLocations.latitude, longitude: userLocations.longitude, radius: userLocations.radius }).from(userLocations)
     .where(and(eq(userLocations.userId, userId), activeOnly(userLocations)));
 
@@ -80,6 +81,7 @@ export async function loadUserBuildInputs({ userId, now }: { userId: string; now
     ...calendarRows.map((r) => r.eventId),
     ...viewRows.map((r) => r.eventId),
     ...markRows.map((r) => r.eventId),
+    ...discoveredRaw,
   ]);
 
   const signals: DiscoverySignal[] = [];
@@ -104,7 +106,8 @@ export async function loadUserBuildInputs({ userId, now }: { userId: string; now
   return {
     signals,
     notInterested,
-    discoveredIds: stateRows[0]?.discovered_ids ?? [],
+    // Resolved to merge winners like the other event ids (AC 8); an id with no live winner is dropped.
+    discoveredIds: [...new Set(discoveredRaw.flatMap((id) => { const winner = winners.get(id); return winner ? [winner.winnerId] : []; }))],
     openedIds: [...opened],
     areas: locationRows.map((row) => ({ latitude: row.latitude, longitude: row.longitude, radiusKm: row.radius / 1000 })),
   };

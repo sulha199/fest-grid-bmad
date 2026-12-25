@@ -3,6 +3,7 @@ import { DISCOVERY_STORED_LIST_MAX, buildPipelineConditions, survivingIds } from
 import { isPersonalizationOnFor } from './personalization-access.js';
 import { isRowStale, readOwnBucket } from './read-own-bucket.js';
 import { rebuildUserBucket } from './rebuild-user-bucket.js';
+import { resolveTodayISO } from '@festgrid/domain/events';
 import { readUserBucketRow } from './user-bucket-store.js';
 import type { DiscoveryListName } from './bucket-types.js';
 
@@ -33,7 +34,9 @@ export async function refreshDiscoveryBucket(args: { userId: string; now: Date; 
   if (!handle.available) return handle;
   const row = await readUserBucketRow(userId, 'ANYTIME');
   const stale = row === null || (await isRowStale(row, { now, timezone }));
-  if (stale) await rebuildUserBucket({ userId, now, timezone, location, builtBy: 'ON_DEMAND' });
+  // A row stale only because its day differs is exempt from the 30 minutes, as on the read path (AC 3); the cap still holds.
+  const dayChanged = row !== null && row.meta.forDay !== resolveTodayISO(now, timezone);
+  if (stale) await rebuildUserBucket({ userId, now, timezone, location, builtBy: 'ON_DEMAND', dayChanged });
   return handle;
 }
 

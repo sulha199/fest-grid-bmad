@@ -136,6 +136,16 @@ test('readOwnBucket and rebuildUserBucket (Story 15.5)', async (t) => {
     assert.strictEqual(await readOwnBucket(revoked, 'ANYTIME', context()), null);
     assert.strictEqual(await readUserBucketRow(revoked, 'ANYTIME'), null);
     assert.deepStrictEqual(await rebuildUserBucket({ userId: revoked, now: new Date(FIXTURE_NOW.getTime() + 31 * 60_000 * 2), timezone: 'Asia/Jakarta', location: null, builtBy: 'ON_DEMAND' }).then((r) => r.status), 'BUILT');
+
+    // SUPERSEDED: a newer row is already stored (another writer won), so this build's write changes nothing; the response still equals the lists it built.
+    const superseded = await fixtures.user('read-superseded');
+    await fresh(superseded, { lists: { anytime: [e3], today: [], next7: [] }, generatedAt: at(1) });
+    const outcome = await rebuildUserBucket({ userId: superseded, now: at(2), timezone: 'Asia/Jakarta', location: null, builtBy: 'ON_DEMAND' });
+    assert.strictEqual(outcome.status, 'BUILT');
+    const stored = await readUserBucketRow(superseded, 'ANYTIME');
+    assert.deepStrictEqual(stored?.ids, [e3], 'the stored (newer) row was not overwritten');
+    assert.ok(outcome.status === 'BUILT' && outcome.generatedAt.getTime() === at(2).getTime());
+    assert.ok(outcome.status === 'BUILT' && outcome.lists.anytime.length > 0 && outcome.lists.anytime.some((id) => id === e1 || id === e2), 'the lists it built are returned');
   });
 
   await t.test('AC 12: the build log carries counts and durations, never an id, a coordinate or a category; a refusal logs the builtBy only', async () => {

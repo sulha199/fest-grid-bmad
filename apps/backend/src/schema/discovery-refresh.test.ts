@@ -95,6 +95,27 @@ test('Mutation.refreshDiscoveryBucket (Story 15.5)', async (t) => {
     assert.strictEqual(second.data.refreshDiscoveryBucket.bucket.source, 'OWN');
   });
 
+  await t.test('a row stale only because its day differs is rebuilt within 30 minutes of the last claim (the day change is exempt), the cap still holds', async () => {
+    const userId = await fixtures.user('mut-day');
+    mockUser = { userId, role: 'user' };
+    // Fresh by age, stale only by day; the last claim was 5 minutes ago and the inputs did not change.
+    await writeUserBucket({ userId, lists: { anytime: [e2], today: [], next7: [] }, forDay: '2036-03-09', generatedAt: new Date(FIXTURE_NOW.getTime() - HOUR), builtBy: 'ON_DEMAND' });
+    await db.update(userDiscoveryState).set({ lastOnDemandBuildAt: new Date(FIXTURE_NOW.getTime() - 5 * 60_000), onDemandDay: '2036-03-10', onDemandCount: 1 }).where(eq(userDiscoveryState.userId, userId));
+    const result = await gql(REFRESH, { tz: 'Asia/Jakarta' });
+    assert.ok(!result.errors, JSON.stringify(result.errors));
+    assert.strictEqual(result.data.refreshDiscoveryBucket.bucket.stale, false, 'rebuilt');
+    assert.strictEqual((await state(userId)).onDemandCount, 2);
+    assert.strictEqual((await readUserBucketRow(userId, 'ANYTIME'))?.meta.forDay, '2036-03-10');
+    // The same situation at the cap is refused: the exemption never skips the cap.
+    const capped = await fixtures.user('mut-day-cap');
+    mockUser = { userId: capped, role: 'user' };
+    await writeUserBucket({ userId: capped, lists: { anytime: [e2], today: [], next7: [] }, forDay: '2036-03-09', generatedAt: new Date(FIXTURE_NOW.getTime() - HOUR), builtBy: 'ON_DEMAND' });
+    await db.update(userDiscoveryState).set({ lastOnDemandBuildAt: new Date(FIXTURE_NOW.getTime() - 5 * 60_000), onDemandDay: '2036-03-10', onDemandCount: 6 }).where(eq(userDiscoveryState.userId, capped));
+    const refused = await gql(REFRESH, { tz: 'Asia/Jakarta' });
+    assert.strictEqual(refused.data.refreshDiscoveryBucket.bucket.stale, true);
+    assert.strictEqual((await state(capped)).onDemandCount, 6);
+  });
+
   await t.test('the server switch off, or personalization off: source DATE, no ids, not stale, no build and no bucket row', async () => {
     const userId = await fixtures.user('mut-d');
     mockUser = { userId, role: 'user' };
@@ -168,6 +189,16 @@ test('Query.discovery builds, records and flags (Story 15.5, AC 1, 2, 10, 11)', 
     await gql(QUERY, { input: { list: 'ANYTIME', ids: [e1] }, tz: 'Asia/Jakarta' });
     assert.strictEqual(await readUserBucketRow(other, 'ANYTIME'), null);
     assert.strictEqual(await state(other), undefined);
+    // A continuation (offset > 0, or `excludeIds`) never builds and never records either.
+    for (const [label, extra] of [['offset', { offset: 10 }], ['excludeIds', { excludeIds: [e1] }]] as const) {
+      const user = await fixtures.user(`q-cont-${label}`);
+      mockUser = { userId: user, role: 'user' };
+      const query = `query D($input: DiscoveryInput!, $tz: String) { discovery(input: $input, limit: 10, timezone: $tz${label === 'offset' ? ', offset: 10' : ''}) { items { id } } }`;
+      const result = await gql(query, { input: { list: 'ANYTIME', ...(label === 'excludeIds' ? extra : {}) }, tz: 'Asia/Jakarta' });
+      assert.ok(!result.errors, JSON.stringify(result.errors));
+      assert.strictEqual(await readUserBucketRow(user, 'ANYTIME'), null, `${label}: no build`);
+      assert.strictEqual(await state(user), undefined, `${label}: no record, no claim`);
+    }
   });
 
   await t.test('a stale row whose ids all drop out falls back to DATE and still says stale: true', async () => {

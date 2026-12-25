@@ -27,7 +27,8 @@ export async function recordDiscoveryRead(args: {
       VALUES (${args.userId}::uuid, ARRAY[${day}::date], ${nowIso}::timestamptz, ${nowIso}::timestamptz, ${nowIso}::timestamptz)
       ON CONFLICT (user_id) DO UPDATE SET
         open_days = ARRAY(
-          SELECT DISTINCT d FROM unnest(user_discovery_state.open_days || ${day}::date) AS d WHERE d > ${day}::date - 7 ORDER BY d
+          SELECT d FROM (SELECT DISTINCT x AS d FROM unnest(user_discovery_state.open_days || ${day}::date) AS x) AS days
+          WHERE d > (SELECT max(m) FROM unnest(user_discovery_state.open_days || ${day}::date) AS m) - 7 ORDER BY d
         ),
         last_opened_at = ${nowIso}::timestamptz,
         updated_at = ${nowIso}::timestamptz
