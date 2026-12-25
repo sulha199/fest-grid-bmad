@@ -1488,4 +1488,4 @@ Not implemented here per this investigation's explicit scope (investigation only
 
 ## Deferred from: code review of story-16-1 (2026-12-25)
 
-- Story 16.1 (`scout_filters.saved_location_id`): `ON DELETE SET NULL` only runs on a hard delete of the `user_locations` row, and that table is soft-deleted (`deleted_at`). A `SAVED_LOCATION` filter can therefore point at a soft-deleted location; the stories that read a filter's place (16.3 onward) must treat such a row as gone, and a test there should cover it.
+- Story 16.1 (`scout_filters.saved_location_id`): `ON DELETE SET NULL` only runs on a hard delete of the `user_locations` row, and that table is soft-deleted (`deleted_at`). A `SAVED_LOCATION` filter can therefore point at a soft-deleted location; the stories that read or write a filter's place (16.4 condition builder, 16.6 API, 16.8 to 16.10 editor, store and page; not 16.3, the catalogue version) must treat such a row as gone, and a test there should cover it.

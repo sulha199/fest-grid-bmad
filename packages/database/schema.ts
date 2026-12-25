@@ -1021,7 +1021,8 @@ export const eventNotInterested = pgTable('event_not_interested', {
 
 // Story 16.1 (Epic 16 Scout, AD-73 rule 6, AD-74 rule 4; scout-shared-contracts.md 3.1 and 3.2): the Scout filter table and the
 // "coming soon" interest table. Server-only (RLS on, no policy, migration 0115). The CHECK constraints, the two partial indexes of
-// `scout_filters` and row level security are hand-written in migration 0115; drizzle-kit 0.21 drops them, so they are not repeated here.
+// `scout_filters` and row level security are hand-written in migration 0115; drizzle-kit 0.21 drops them. The CHECKs and row level
+// security are not repeated here; the two partial indexes are declared below as builder-level approximations (their `WHERE` is in 0115).
 
 /** AD-73 rule 6: one saved Scout filter (five parts, one column group each; no JSON). Soft delete (AD-8), hard delete 30 days later (Story 16.6). */
 export const scoutFilters = pgTable('scout_filters', {

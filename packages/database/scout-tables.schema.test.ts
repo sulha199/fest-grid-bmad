@@ -199,6 +199,7 @@ test('scout_filters_location_check: each kind needs its fields and refuses the o
     await rejected(tx, ins('radius_meters', 5000), CHECK);
     await rejected(tx, ins('place_label', 'Somewhere'), CHECK);
     await rejected(tx, ins('latitude', -6.2), CHECK);
+    await rejected(tx, ins('longitude', 106.8), CHECK);
     await rejected(tx, ins('saved_location_id', saved), CHECK);
 
     // CURRENT_POSITION: a radius and nothing else.
@@ -246,10 +247,9 @@ test('SCOUT_LOCATION_KINDS has the three valid shapes, each stored through Drizz
   });
 });
 
-test('deleting a saved location keeps the filter with its kind and a null id; deleting the user deletes both tables rows only for that user', async () => {
+test('deleting a saved location keeps the filter with its kind and a null id', async () => {
   await inRolledBackTransaction(async (tx) => {
     const userId = await seedUser(tx);
-    const other = await seedUser(tx);
     const saved = await seedSavedLocation(tx, userId);
     await tx.execute(sql`insert into scout_filters (user_id, position, location_kind, radius_meters, saved_location_id) values (${userId}, 1, 'SAVED_LOCATION', 5000, ${saved})`);
 
@@ -257,6 +257,13 @@ test('deleting a saved location keeps the filter with its kind and a null id; de
     const kept = (await tx.execute(sql`select location_kind, saved_location_id, radius_meters, deleted_at from scout_filters where user_id = ${userId}`)) as unknown as Record<string, unknown>[];
     expect(kept).toHaveLength(1);
     expect(kept[0]).toMatchObject({ location_kind: 'SAVED_LOCATION', saved_location_id: null, radius_meters: 5000, deleted_at: null });
+  });
+});
+
+test('deleting a user deletes the rows of both tables for that user only', async () => {
+  await inRolledBackTransaction(async (tx) => {
+    const userId = await seedUser(tx);
+    const other = await seedUser(tx);
 
     // Both tables, for the user and for another user who must stay.
     for (const user of [userId, other]) {
@@ -270,7 +277,7 @@ test('deleting a saved location keeps the filter with its kind and a null id; de
       `)) as unknown as Record<string, number>[];
       return { ...rows[0] };
     };
-    expect(await counts(userId)).toEqual({ filters: 2, interests: 1 });
+    expect(await counts(userId)).toEqual({ filters: 1, interests: 1 });
 
     await tx.execute(sql`delete from users where id = ${userId}`);
     expect(await counts(userId)).toEqual({ filters: 0, interests: 0 });
