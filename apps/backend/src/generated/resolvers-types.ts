@@ -1,6 +1,6 @@
 /* eslint-disable */
 import { GraphQLResolveInfo, GraphQLScalarType, GraphQLScalarTypeConfig } from 'graphql';
-import { SocialMediaAccountProfileParent, SubscriptionParent, EventParent, EventLinkDescriptorParent, RegistrationOptionDescriptorParent, ReportParent, WidgetParent, PublicWidgetParent, AIEventFilterParent, AccountVoteParent, EmbedDomainParent, RankedAccountVoteParent, CoordinatesParent, ScheduleParent, UnprocessedScraperPayloadParent, PayloadContextParent } from '../lib/graphql-mappers.js';
+import { SocialMediaAccountProfileParent, SubscriptionParent, EventParent, EventLinkDescriptorParent, RegistrationOptionDescriptorParent, ReportParent, UserSettingsParent, WidgetParent, PublicWidgetParent, AIEventFilterParent, AccountVoteParent, EmbedDomainParent, RankedAccountVoteParent, CoordinatesParent, ScheduleParent, UnprocessedScraperPayloadParent, PayloadContextParent } from '../lib/graphql-mappers.js';
 import { GraphQLContext } from '../lib/auth/context.js';
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
@@ -299,6 +299,34 @@ export type DestinationKind =
   | 'LINK_HUB'
   | 'SHORTENER';
 
+export type DiscoveryInfo = {
+  __typename?: 'DiscoveryInfo';
+  generatedAt?: Maybe<Scalars['String']['output']>;
+  ids: Array<Scalars['ID']['output']>;
+  source: DiscoverySource;
+  stale: Scalars['Boolean']['output'];
+};
+
+export type DiscoveryInput = {
+  excludeIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  latitude?: InputMaybe<Scalars['Float']['input']>;
+  list: DiscoveryList;
+  longitude?: InputMaybe<Scalars['Float']['input']>;
+  personalized?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+export type DiscoveryList =
+  | 'ANYTIME'
+  | 'NEXT_7_DAYS'
+  | 'TODAY';
+
+export type DiscoverySource =
+  | 'ANONYMOUS'
+  | 'DATE'
+  | 'MERGED'
+  | 'OWN';
+
 export type EmbedDomain = {
   __typename?: 'EmbedDomain';
   createdAt: Scalars['String']['output'];
@@ -382,6 +410,7 @@ export type EventCategory =
 
 export type EventConnection = {
   __typename?: 'EventConnection';
+  discovery?: Maybe<DiscoveryInfo>;
   hasMore: Scalars['Boolean']['output'];
   items: Array<Event>;
   totalCount: Scalars['Int']['output'];
@@ -1488,6 +1517,7 @@ export type Query = {
   __typename?: 'Query';
   activeJobs: Array<Job>;
   addressAutocomplete: Array<AddressSuggestion>;
+  discovery: EventConnection;
   embedDomainsForWidget: Array<EmbedDomain>;
   event?: Maybe<Event>;
   eventBySlug?: Maybe<Event>;
@@ -1565,6 +1595,14 @@ export type QueryActiveJobsArgs = {
 
 export type QueryAddressAutocompleteArgs = {
   input: Scalars['String']['input'];
+};
+
+
+export type QueryDiscoveryArgs = {
+  input: DiscoveryInput;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  offset?: InputMaybe<Scalars['Int']['input']>;
+  timezone?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -2230,6 +2268,7 @@ export type UserSettings = {
   createdAt: Scalars['String']['output'];
   hidePastEventsAfterDays: Scalars['Int']['output'];
   id: Scalars['ID']['output'];
+  personalizationAvailable: Scalars['Boolean']['output'];
   pushNotificationsEnabled: Scalars['Boolean']['output'];
   updatedAt: Scalars['String']['output'];
 };
@@ -2381,6 +2420,10 @@ export type ResolversTypes = ResolversObject<{
   DefaultLocationChangeRequestStatus: DefaultLocationChangeRequestStatus;
   DefaultLocationChangeSource: DefaultLocationChangeSource;
   DestinationKind: DestinationKind;
+  DiscoveryInfo: ResolverTypeWrapper<DiscoveryInfo>;
+  DiscoveryInput: DiscoveryInput;
+  DiscoveryList: DiscoveryList;
+  DiscoverySource: DiscoverySource;
   EmbedDomain: ResolverTypeWrapper<EmbedDomainParent>;
   Event: ResolverTypeWrapper<EventParent>;
   EventCategory: EventCategory;
@@ -2531,7 +2574,7 @@ export type ResolversTypes = ResolversObject<{
   UpdateUserSettingsInput: UpdateUserSettingsInput;
   UpdateWidgetInput: UpdateWidgetInput;
   UserLocation: ResolverTypeWrapper<Omit<UserLocation, 'locationDetails'> & { locationDetails: ResolversTypes['LocationDetails'] }>;
-  UserSettings: ResolverTypeWrapper<UserSettings>;
+  UserSettings: ResolverTypeWrapper<UserSettingsParent>;
   ValidationError: ResolverTypeWrapper<ValidationError>;
   ValidationErrorDetail: ResolverTypeWrapper<ValidationErrorDetail>;
   Widget: ResolverTypeWrapper<WidgetParent>;
@@ -2567,6 +2610,8 @@ export type ResolversParentTypes = ResolversObject<{
   DateRangeFilterInput: DateRangeFilterInput;
   DateTime: Scalars['DateTime']['output'];
   DefaultLocationChangeRequest: Omit<DefaultLocationChangeRequest, 'account' | 'newLocation' | 'previousLocation'> & { account: ResolversParentTypes['SocialMediaAccountProfile'], newLocation: ResolversParentTypes['LocationDetails'], previousLocation?: Maybe<ResolversParentTypes['LocationDetails']> };
+  DiscoveryInfo: DiscoveryInfo;
+  DiscoveryInput: DiscoveryInput;
   EmbedDomain: EmbedDomainParent;
   Event: EventParent;
   EventConnection: Omit<EventConnection, 'items'> & { items: Array<ResolversParentTypes['Event']> };
@@ -2669,7 +2714,7 @@ export type ResolversParentTypes = ResolversObject<{
   UpdateUserSettingsInput: UpdateUserSettingsInput;
   UpdateWidgetInput: UpdateWidgetInput;
   UserLocation: Omit<UserLocation, 'locationDetails'> & { locationDetails: ResolversParentTypes['LocationDetails'] };
-  UserSettings: UserSettings;
+  UserSettings: UserSettingsParent;
   ValidationError: ValidationError;
   ValidationErrorDetail: ValidationErrorDetail;
   Widget: WidgetParent;
@@ -2819,6 +2864,14 @@ export type DefaultLocationChangeRequestResolvers<ContextType = GraphQLContext, 
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type DiscoveryInfoResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['DiscoveryInfo'] = ResolversParentTypes['DiscoveryInfo']> = ResolversObject<{
+  generatedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  ids?: Resolver<Array<ResolversTypes['ID']>, ParentType, ContextType>;
+  source?: Resolver<ResolversTypes['DiscoverySource'], ParentType, ContextType>;
+  stale?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type EmbedDomainResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['EmbedDomain'] = ResolversParentTypes['EmbedDomain']> = ResolversObject<{
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   deletedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -2873,6 +2926,7 @@ export type EventResolvers<ContextType = GraphQLContext, ParentType extends Reso
 }>;
 
 export type EventConnectionResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['EventConnection'] = ResolversParentTypes['EventConnection']> = ResolversObject<{
+  discovery?: Resolver<Maybe<ResolversTypes['DiscoveryInfo']>, ParentType, ContextType>;
   hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   items?: Resolver<Array<ResolversTypes['Event']>, ParentType, ContextType>;
   totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
@@ -3337,6 +3391,7 @@ export type PublicWidgetResolvers<ContextType = GraphQLContext, ParentType exten
 export type QueryResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['Query'] = ResolversParentTypes['Query']> = ResolversObject<{
   activeJobs?: Resolver<Array<ResolversTypes['Job']>, ParentType, ContextType, RequireFields<QueryActiveJobsArgs, 'endedWithinMinutes'>>;
   addressAutocomplete?: Resolver<Array<ResolversTypes['AddressSuggestion']>, ParentType, ContextType, RequireFields<QueryAddressAutocompleteArgs, 'input'>>;
+  discovery?: Resolver<ResolversTypes['EventConnection'], ParentType, ContextType, RequireFields<QueryDiscoveryArgs, 'input'>>;
   embedDomainsForWidget?: Resolver<Array<ResolversTypes['EmbedDomain']>, ParentType, ContextType, RequireFields<QueryEmbedDomainsForWidgetArgs, 'widgetId'>>;
   event?: Resolver<Maybe<ResolversTypes['Event']>, ParentType, ContextType, RequireFields<QueryEventArgs, 'id'>>;
   eventBySlug?: Resolver<Maybe<ResolversTypes['Event']>, ParentType, ContextType, RequireFields<QueryEventBySlugArgs, 'slug'>>;
@@ -3716,6 +3771,7 @@ export type UserSettingsResolvers<ContextType = GraphQLContext, ParentType exten
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   hidePastEventsAfterDays?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  personalizationAvailable?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   pushNotificationsEnabled?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   updatedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
@@ -3765,6 +3821,7 @@ export type Resolvers<ContextType = GraphQLContext> = ResolversObject<{
   DateRangeFilter?: DateRangeFilterResolvers<ContextType>;
   DateTime?: GraphQLScalarType;
   DefaultLocationChangeRequest?: DefaultLocationChangeRequestResolvers<ContextType>;
+  DiscoveryInfo?: DiscoveryInfoResolvers<ContextType>;
   EmbedDomain?: EmbedDomainResolvers<ContextType>;
   Event?: EventResolvers<ContextType>;
   EventConnection?: EventConnectionResolvers<ContextType>;

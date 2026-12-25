@@ -8,6 +8,7 @@ import { events, schedules, posts, users, favorites, calendarAdditions, userLoca
 import { buildOptimizedDrizzleSelect, buildDrizzleWhere, activeOnly, getRequestedFieldNames, buildPastCutoffDateSql, buildEventWithinRetentionCondition } from '@festgrid/graphql-select';
 import { requireAuth, requireModerator, type GraphQLContext } from '../lib/auth/context.js';
 import { buildEventAccountMatchCondition } from '../lib/events/event-account-match.js';
+import { buildEventFieldMap, buildEventListVisibilityConditions, buildDefaultEventDateOrder, eventListRowProjection, mainSchedulesOnly, flaggedOrNoFlaggedRowSql, pastRowRangeSql } from '../lib/events/event-list-conditions.js';
 import { deleteRegistrationPhonesOfEvent, removeLinkOptionsNotListed } from '../lib/events/registration-options.js';
 import { eq, ne, count, sql, asc, and, exists, desc, inArray, notInArray, or, lt, gte, lte, isNull, isNotNull, ilike, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
@@ -50,7 +51,7 @@ import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
 
 // FCM registration tokens are about 160 characters; this cap only stops junk or huge strings becoming primary keys.
 const MAX_FCM_TOKEN_LENGTH = 4096;
-import { buildEventsQueryCondition, resolveTodayISO, buildDefaultEventVisibilityConditions, DEFAULT_HIDE_PAST_EVENTS_AFTER_DAYS, validateCorrectionConsistency, ProposedEventCorrection, getCancelledReportWindowCutoff, shouldSoftDeleteFromCancelledReports, DEFAULT_CANCELLED_REPORT_THRESHOLD, DEFAULT_CANCELLED_REPORT_WINDOW_DAYS, resolveServedImageUrl, resolveInstagramEmbedResult, parsePlatformPrefixedEventSlug, sanitizeEventLinks, classifyStage, DedupDecisionClueError, toRegistrationOptionDescriptor, composeWhatsAppMessage, type RegistrationMessageLocale, readStoredEventLinks, toEventLinkPublicId, toSafeRegistrationLabel, getDestinationHost } from '@festgrid/domain/events';
+import { buildEventsQueryCondition, resolveTodayISO, DEFAULT_HIDE_PAST_EVENTS_AFTER_DAYS, validateCorrectionConsistency, ProposedEventCorrection, getCancelledReportWindowCutoff, shouldSoftDeleteFromCancelledReports, DEFAULT_CANCELLED_REPORT_THRESHOLD, DEFAULT_CANCELLED_REPORT_WINDOW_DAYS, resolveServedImageUrl, resolveInstagramEmbedResult, parsePlatformPrefixedEventSlug, sanitizeEventLinks, classifyStage, DedupDecisionClueError, toRegistrationOptionDescriptor, composeWhatsAppMessage, type RegistrationMessageLocale, readStoredEventLinks, toEventLinkPublicId, toSafeRegistrationLabel, getDestinationHost } from '@festgrid/domain/events';
 import { resolveOutboundLink } from '../lib/outbound-links/resolve-outbound-link.js';
 import { revealRegistrationContact } from '../lib/registration-contact/reveal-registration-contact.js';
 import { addOutboundLinkBlock, listOutboundLinkBlocks, setOutboundLinkBlockDeleted, type OutboundLinkBlockRow } from '../lib/outbound-links/outbound-link-blocks.js';
@@ -73,7 +74,8 @@ import { compileValidator } from '../validation/validate.js';
 import { reportSystemErrorSchema } from '../validation/report-system-error.schema.js';
 import { proposedEventCorrectionSchema } from '../validation/proposed-event-correction.schema.js';
 import { sendTemplatedEmail } from '../lib/email/adapter.js';
-import { loadBackendEnv } from '../env.js';
+import { loadBackendEnv, isDiscoveryPersonalizationOn } from '../env.js';
+import { readDiscoveryPage } from '../lib/discovery/index.js';
 import { sendDangerousReportModeratorAlerts } from '../lib/notifications/send-dangerous-report-moderator-alerts.js';
 import { enqueuePostForProcessing } from '../lib/posts/enqueue-post-for-processing.js';
 import { replayActorRun } from '../lib/scraper/replay-actor-run.js';
@@ -97,6 +99,11 @@ import {
 function toOutboundLinkBlockResponse(row: OutboundLinkBlockRow) {
   return { ...row, createdAt: row.createdAt.toISOString(), deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null };
 }
+
+// Story 15.4 (AD-65 rule 2): the input limits of `Query.discovery`.
+const DISCOVERY_PAGE_LIMIT_MAX = 50;
+const DISCOVERY_IDS_MAX = 50;
+const DISCOVERY_EXCLUDE_IDS_MAX = 1000;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -135,15 +142,6 @@ function assertValidFlatFilter(filter: unknown): void {
 }
 
 /**
- * Story 11.13 (owner decision 2026-12-13, finding D1): the rows that decide "past" for an event. A row counts when it is flagged
- * (`is_display`); an event with NO flagged row (vendor-only registration, every row blocked) falls back to ALL its rows, as before the
- * story, so it is not called ended while its dates are still ahead. The alias `f` keeps the inner lookup apart from the outer `schedules`.
- */
-function flaggedOrNoFlaggedRowSql(eventId: unknown) {
-  return sql`(${schedules.isDisplay} OR NOT EXISTS (SELECT 1 FROM schedules f WHERE f.event_id = ${eventId} AND f.is_display))`;
-}
-
-/**
  * Story 11.33 (AC 7): the post-commit notification of a merge winner that gained its first displayed `day` row. The account is the one
  * of the winner's primary post (`events.post_id`). Best effort: a failure here never fails the moderator's accept.
  */
@@ -173,25 +171,6 @@ function assertNoMonthSchedule(rows: ReadonlyArray<{ datePrecision: DatePrecisio
   if (rows.some((row) => row.datePrecision === 'month')) {
     throw new GraphQLError('A month-only date cannot be added to the calendar.', { extensions: { code: 'BAD_REQUEST' } });
   }
-}
-
-/**
- * Story 11.33 (AD-58 planned amendment 3): the sort date of a schedule row in the next-date ordering of `Query.events` (subqueries
- * s2 to s4). A `month` row sorts by the last day of its month, any other row by its display start date. `alias` is a literal of this
- * file (never user input).
- */
-function nextDateSortSql(alias: string) {
-  return sql.raw(
-    `(CASE WHEN ${alias}.date_precision = 'month' THEN COALESCE(${alias}.display_end_date, ${alias}.display_start_date) ELSE ${alias}.display_start_date END)`
-  );
-}
-
-/**
- * The date range of one row for the past test. A flagged row uses its display columns (unchanged); an unflagged row has none (they are
- * NULL), so it uses its stored dates: only reached for an event with no flagged row (`flaggedOrNoFlaggedRowSql`).
- */
-function pastRowRangeSql() {
-  return sql`daterange(COALESCE(${schedules.displayStartDate}, ${schedules.eventStartDate}), COALESCE(${schedules.displayEndDate}, ${schedules.displayStartDate}, ${schedules.eventEndDate}, ${schedules.eventStartDate}), '[]')`;
 }
 
 /**
@@ -3856,7 +3835,7 @@ export const resolvers: Resolvers = {
       // Story 0.36 AC7: pass the same `now` explicitly so isPastEvent (above) and the
       // default-visibility gate always agree on the same instant within this request,
       // instead of buildDefaultEventVisibilityConditions defaulting to its own new Date().
-      const defaultVisibilityConditions = buildDefaultEventVisibilityConditions({ hidePastEventsAfterDays, userId, now });
+      const defaultVisibilityConditions = buildEventListVisibilityConditions({ hidePastEventsAfterDays, userId, now });
 
       let baseQuery = query;
       if (filter) {
@@ -3926,116 +3905,8 @@ export const resolvers: Resolvers = {
         }
       }
 
-      // Create field map for DSL
-      const fieldMap = {
-        id: events.id,
-        eventName: events.eventName,
-        description: events.description,
-        location: events.location,
-        types: events.types,
-        categories: events.categories,
-        sourceSocialMediaAccountId: events.sourceSocialMediaAccountId,
-        postId: events.postId,
-        // Story 3.6v (AD-31 Rule 4) -- routed through the shared account-match helper instead of
-        // a bare `posts.accountId` column comparison, so a filter by account matches an event
-        // linked to that account via ANY of its posts (`event_posts`), not only its current
-        // primary post -- required so an event promoted from a roundup stays matched against the
-        // account that originally posted about it. See drizzle-where.ts's `matchCondition`
-        // descriptor handling and `event-account-match.ts`.
-        socialMediaAccountProfileId: {
-          matchCondition: (accountIds: unknown[]) => {
-            const validIds = (accountIds as unknown[]).filter(
-              (id): id is string => typeof id === 'string' && UUID_PATTERN.test(id)
-            );
-            // No valid id => matches nothing (and issues no subquery at all).
-            return or(...validIds.map((id) => buildEventAccountMatchCondition(id))) ?? sql`false`;
-          },
-        },
-        hashtags: posts.hashtags, // mapped to joined table, #-prefixed search (added 2026-08-28)
-        performers: schedules.performers, // mapped to joined table
-        scheduleLocation: schedules.location, // to support filtering by schedule location
-        scheduleCoordinates: { latColumn: schedules.latitude, lngColumn: schedules.longitude },
-        scheduleDateRange: {
-          table: schedules,
-          eventIdCol: schedules.eventId,
-          correlateCol: events.id,
-          // Story 11.13 (AD-58 Rule 3): the list reads the DISPLAY dates of the rows that count (`is_display`); a registration window shows its
-          // end as a dummy date. `conditionCol` adds `AND is_display` inside the EXISTS (the generated columns are NULL for an unflagged row).
-          startCol: schedules.displayStartDate,
-          endCol: schedules.displayEndDate,
-          conditionCol: schedules.isDisplay,
-          // Story 11.33 (AD-58 planned amendment 3): a `month` row matches only an open-ended window or one that contains its whole month.
-          precisionCol: schedules.datePrecision,
-          // Story 11.34: the containment test reads the row's stored first and last day (a registration month row's display columns hold only its end).
-          precisionStartCol: schedules.eventStartDate,
-          precisionEndCol: schedules.eventEndDate,
-          applicableDaysOfWeekCol: schedules.applicableDaysOfWeek,
-          // BUG-096: lets the default-visibility `overlaps` cutoff read each schedule's own zone.
-          timezoneCol: schedules.timezone,
-          timezoneStatusCol: schedules.timezoneStatus,
-        },
-        // Story 0.i5d (AD-20 Rule 2/4) -- the TODAY temporal-filter bucket's `!ended` boundary.
-        // Extends the same fieldMap-descriptor-to-EXISTS-subquery pattern `scheduleDateRange`
-        // already uses above; see `drizzle-where.ts`'s `notEnded` case for the SQL shape.
-        scheduleEndedBoundary: {
-          table: schedules,
-          eventIdCol: schedules.eventId,
-          correlateCol: events.id,
-          startCol: schedules.displayStartDate,
-          endCol: schedules.displayEndDate,
-          conditionCol: schedules.isDisplay,
-          endTimeCol: schedules.eventEndTime,
-        },
-        adminArea: sql`(${schedules.locationDetails}->>'adminArea')`,
-        venueType: sql`(${schedules.locationDetails}->>'venueType')`,
-        isFree: sql`(${schedules.ticketPrice} ILIKE 'free' OR ${schedules.ticketPrice} ILIKE 'gratis')`,
-        isFavorited: userId ? exists(
-          db.select({ id: favorites.id })
-            .from(favorites)
-            .where(and(
-              eq(favorites.userId, userId),
-              eq(favorites.eventId, events.id),
-              activeOnly(favorites)
-            ))
-        ) : sql`false`,
-        // Story 1.3j (AC1, AD-17 Rule 1) — correlated subquery count, wired as a
-        // `virtualFields` entry into the items select only when `favoriteCount` is requested,
-        // instead of a per-row field-resolver query. Uses the same `events.id` correlation and
-        // `deleted_at IS NULL` soft-delete guard as `isFavorited` above.
-        favoriteCount: sql`(SELECT count(*) FROM favorites WHERE favorites.event_id = ${events.id} AND favorites.deleted_at IS NULL)`,
-        isAddedToCalendar: userId ? exists(
-          db.select({ id: calendarAdditions.id })
-            .from(calendarAdditions)
-            .where(and(
-              eq(calendarAdditions.userId, userId),
-              eq(calendarAdditions.eventId, events.id),
-              activeOnly(calendarAdditions)
-            ))
-        ) : sql`false`,
-        // Story 3.6v (AD-31 Rule 4) -- routed through the shared account-match helper instead of
-        // a bare innerJoin on `posts.accountId` scoped to `events.postId` (the primary post
-        // only). The helper checks every post linked via `event_posts`, so an event promoted
-        // from a roundup account stays visible to the roundup account's subscribers.
-        isFromSubscribedAccount: userId ? exists(
-          db.select({ id: subscriptions.id })
-            .from(subscriptions)
-            .where(and(
-              eq(subscriptions.userId, userId),
-              activeOnly(subscriptions),
-              buildEventAccountMatchCondition(subscriptions.accountId)
-            ))
-        ) : sql`false`,
-        isReportedByCurrentUser: userId ? exists(
-          db.select({ id: reports.id })
-            .from(reports)
-            .where(and(
-              eq(reports.reporterUserId, userId),
-              eq(reports.eventId, events.id)
-            ))
-        ) : sql`false`,
-        isPastEvent: sql`NOT EXISTS (SELECT 1 FROM ${schedules} WHERE ${schedules.eventId} = ${events.id} AND ${flaggedOrNoFlaggedRowSql(events.id)} AND ${pastRowRangeSql()} && daterange(${buildPastCutoffDateSql(pastCutoff, schedules.timezone, schedules.timezoneStatus)}, NULL, '[]'))`,
-        isHiddenByModeration: sql`(${events.deletedAt} IS NOT NULL)`
-      };
+      // The field map of the DSL, shared with `Query.discovery` (Story 15.4, AD-64 rule 1).
+      const fieldMap = buildEventFieldMap({ userId, pastCutoff });
 
       let mergedCondition: QueryCondition;
       let whereClause;
@@ -4306,23 +4177,9 @@ export const resolvers: Resolvers = {
       // Let's ensure we only join main schedules for sorting/filtering.
       // Wait, AC1: "join schedules (filtered isMainSchedule = true) for the default sort key"
       
-      const mainSchedulesOnly = and(
-        eq(events.id, schedules.eventId),
-        eq(schedules.isMainSchedule, true)
-      );
-
       const itemsQuery = db.select({
         ...requestedFields,
-        id: events.id,
-        postId: events.postId,
-        imageUrl: posts.imageUrl,
-        durableImageUrl: posts.durableImageUrl,
-        durableThumbnailUrl: posts.durableThumbnailUrl,
-        imageUrlExpiresAt: posts.imageUrlExpiresAt,
-        videoUrl: posts.videoUrl,
-        sourcePostUrl: posts.postUrl,
-        originalPostUrl: posts.originalPostUrl,
-        isImageStorageOptedIn: socialMediaAccountProfiles.isImageStorageOptedIn,
+        ...eventListRowProjection,
       }).from(events)
         .leftJoin(schedules, mainSchedulesOnly)
         .leftJoin(posts, eq(events.postId, posts.id))
@@ -4424,25 +4281,7 @@ export const resolvers: Resolvers = {
           // Story 11.33 (AD-58 planned amendment 3): a `month` row sorts by the LAST day of its month (`nextDateSortSql`), so a month-only event
           // never rises above events dated earlier in that month; the pinned-date keys s5 to s7 above need no change (a single-date window
           // excludes a month row).
-          itemsQuery.orderBy(sql`
-            COALESCE(
-              (SELECT ${nextDateSortSql('s2')} FROM schedules s2
-                WHERE s2.event_id = ${events.id}
-                  AND s2.is_display
-                  AND COALESCE(s2.display_end_date, s2.display_start_date) >= ${today}
-                ORDER BY ${nextDateSortSql('s2')} ASC, s2.event_start_time ASC NULLS LAST
-                LIMIT 1),
-              (SELECT ${nextDateSortSql('s3')} FROM schedules s3
-                WHERE s3.event_id = ${events.id} AND s3.is_main_schedule = true AND s3.is_display
-                ORDER BY ${nextDateSortSql('s3')} ASC, s3.event_start_time ASC NULLS LAST
-                LIMIT 1),
-              (SELECT ${nextDateSortSql('s4')} FROM schedules s4
-                WHERE s4.event_id = ${events.id} AND s4.is_display
-                ORDER BY ${nextDateSortSql('s4')} ASC, s4.event_start_time ASC NULLS LAST
-                LIMIT 1)
-            ) ASC,
-            ${events.id} ASC
-          `);
+          itemsQuery.orderBy(buildDefaultEventDateOrder(today));
         }
       }
       itemsQuery.limit(qLimit + 1).offset(qOffset);
@@ -4491,6 +4330,78 @@ export const resolvers: Resolvers = {
         hasMore,
         totalCount
       };
+    },
+    // Story 15.4 (AD-64, AD-65): the Discovery read. Public with an optional session, like `Query.events` (declared in `PUBLIC_ROOT_FIELDS`, AD-65
+    // rule 7; it never calls `requireAuth`, so the ratchet does not take it as optional-auth): the user id comes only from the context, through the same silent probe. Every limit is checked before any database read.
+    discovery: async (_, { input, limit, offset, timezone: timezoneArg }, context, info) => {
+      const badInput = (message: string) => new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT' } });
+      const qLimit = limit ?? DISCOVERY_PAGE_LIMIT_MAX;
+      if (!Number.isInteger(qLimit) || qLimit < 1 || qLimit > DISCOVERY_PAGE_LIMIT_MAX) {
+        throw badInput(`limit must be between 1 and ${DISCOVERY_PAGE_LIMIT_MAX}.`);
+      }
+      const qOffset = offset ?? 0;
+      if (!Number.isInteger(qOffset) || qOffset < 0) throw badInput('offset must be 0 or more.');
+      if (input.ids != null && input.ids.length > DISCOVERY_IDS_MAX) throw badInput(`ids holds at most ${DISCOVERY_IDS_MAX} ids.`);
+      if (input.excludeIds != null && input.excludeIds.length > DISCOVERY_EXCLUDE_IDS_MAX) throw badInput(`excludeIds holds at most ${DISCOVERY_EXCLUDE_IDS_MAX} ids.`);
+      if ([...(input.ids ?? []), ...(input.excludeIds ?? [])].some((id) => !UUID_PATTERN.test(id))) throw badInput('ids and excludeIds must be UUIDs.');
+      if (timezoneArg != null && !isValidIanaTimezone(timezoneArg)) throw badInput('Invalid IANA timezone.');
+      const hasLatitude = input.latitude != null;
+      const hasLongitude = input.longitude != null;
+      if (hasLatitude !== hasLongitude) throw badInput('latitude and longitude are sent together or not at all.');
+      if (hasLatitude && !(Number.isFinite(input.latitude) && Math.abs(input.latitude as number) <= 90)) throw badInput('latitude must be between -90 and 90.');
+      if (hasLongitude && !(Number.isFinite(input.longitude) && Math.abs(input.longitude as number) <= 180)) throw badInput('longitude must be between -180 and 180.');
+
+      let userId: string | null = null;
+      try {
+        userId = eventsAuthProbe(context).userId;
+      } catch (err) {
+        // Same silent probe as `Query.events`: only UNAUTHENTICATED is swallowed.
+        if ((err as { extensions?: { code?: string } })?.extensions?.code !== 'UNAUTHENTICATED') {
+          throw err;
+        }
+      }
+
+      const now = resolveRequestNow(context);
+      let storedTimezone: string | null = null;
+      if (timezoneArg == null && userId) {
+        const storedRows = await db.select({ timezone: users.timezone }).from(users).where(eq(users.id, userId)).limit(1);
+        storedTimezone = storedRows[0]?.timezone ?? null;
+      }
+      const viewerTimezone = resolveViewerTimezone({ requested: timezoneArg, stored: storedTimezone });
+      const requestedItemFields = getRequestedFieldNames(info, 'items');
+
+      const page = await readDiscoveryPage({
+        userId,
+        input: { list: input.list, ids: input.ids, excludeIds: input.excludeIds, personalized: input.personalized },
+        limit: qLimit,
+        offset: qOffset,
+        now,
+        timezone: viewerTimezone,
+        today: resolveTodayISO(now, viewerTimezone),
+        wantsTotalCount: getRequestedFieldNames(info).has('totalCount'),
+        items: {
+          select: (fieldMap) => buildOptimizedDrizzleSelect(events, info, {
+            path: 'items',
+            dependencies: EVENT_FIELD_DEPENDENCIES,
+            virtualFields: {
+              isFavorited: fieldMap.isFavorited,
+              favoriteCount: fieldMap.favoriteCount,
+              isAddedToCalendar: fieldMap.isAddedToCalendar,
+            },
+          }),
+          hydrate: async (items) => {
+            // The same batched hydration as the list: one `IN` read for the schedules and one for the highlight, only when requested.
+            if (requestedItemFields.has('schedules') && items.length > 0) {
+              const schedulesByEvent = await batchScheduleRowsForEvents({ eventIds: items.map((i) => i.id), info, path: ['items', 'schedules'] });
+              for (const item of items) {
+                item.schedules = schedulesByEvent.get(item.id) ?? [];
+              }
+            }
+            await attachHighlightItems(items as HighlightRow[], requestsHighlight(requestedItemFields));
+          },
+        },
+      });
+      return { items: page.items, hasMore: page.hasMore, totalCount: page.totalCount, discovery: page.discovery };
     },
     event: async (_, { id, includeMyArchived }, context, info) => {
       const requestedFields = buildOptimizedDrizzleSelect(events, info, EVENT_SELECT_OPTIONS);
@@ -5199,6 +5110,10 @@ export const resolvers: Resolvers = {
         pageInfo: { hasNextPage, endCursor },
       };
     },
+  },
+  // Story 15.4 (AD-69 rule 1): the server switch as a read-only field; no database access.
+  UserSettings: {
+    personalizationAvailable: () => isDiscoveryPersonalizationOn(),
   },
   RankedAccountVote: {
     profile: async (parent, _, context, info) => {

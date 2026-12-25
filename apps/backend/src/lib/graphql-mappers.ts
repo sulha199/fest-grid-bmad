@@ -13,6 +13,7 @@ import type {
   accountVotes,
   embedDomains,
   schedules,
+  userSettings,
   unprocessedScraperPayloads,
 } from '@festgrid/database';
 import type { OptimizedRow } from '@festgrid/graphql-select';
@@ -77,6 +78,8 @@ export type AccountVoteParent = WithTimestamps<OptimizedRow<typeof accountVotes>
 export type EventLinkDescriptorParent = { eventId: string | undefined; url: string; label?: string };
 /** A registration option descriptor as `Query.registrationOptions` hands it on: the event name (a WHATSAPP option with a number only) for the `whatsAppMessage` field, not a schema field. */
 export type RegistrationOptionDescriptorParent = import('@festgrid/domain/events').RegistrationOptionDescriptor & { whatsAppEventName?: string | null };
+/** A `user_settings` row (dates already ISO strings, or `Date` from the store). `personalizationAvailable` is computed by a field resolver (Story 15.4), not stored. */
+export type UserSettingsParent = Omit<typeof userSettings.$inferSelect, 'createdAt' | 'updatedAt'> & { createdAt: Date | string; updatedAt: Date | string };
 export type EmbedDomainParent = WithTimestamps<OptimizedRow<typeof embedDomains>>;
 
 /** One ranked account: the profile is loaded by the `profile` field resolver when it is not already attached. */

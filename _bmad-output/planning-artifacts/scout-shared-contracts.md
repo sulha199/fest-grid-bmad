@@ -1,0 +1,657 @@
+# Scout: shared contracts (Epic 16)
+
+Written 2026-12-25 against `master` d96ae278, before any Epic 16 code. Every Epic 16 story takes its data shapes and names from here. The rules stay in the spine, AD-70 to AD-75; when this file and the spine disagree, the spine wins. A story may add a field or parameter to a shape; it may not rename, retype or duplicate one. A needed change to a shape is made here first, in the same pull request.
+
+**Read:** 1 and 2 for every story, then the sections the story names in `epics.md`.
+
+## 1. Conventions
+
+| Thing | Rule |
+|---|---|
+| Word | "Scout filter" is `ScoutFilter`, table `scout_filters`. Never "saved filter" (AI filters, `ai_event_filters`) and never `EventFilter` (the existing GraphQL type) |
+| Tables, columns, constraints | `snake_case`; constraints `<table>_<what>_check`; indexes `idx_<table>_<what>`; triggers `trg_<table>_catalogue_<operation>` |
+| Closed lists in the database | `text` with a CHECK, never a Postgres enum (pattern of `stage`, `built_by`). The list is a `const` array in `packages/shared-types` |
+| Enum values | `UPPER_SNAKE` (`NEXT_7_DAYS`), the same string in the database, TypeScript and GraphQL. Coming-soon feature ids and surfaces are `lower_snake`, because they are analytics values |
+| Empty | "Not filled" is `[]` for types and categories and `null` for the other parts, in every layer. Never `undefined`, `''` or an "ANY" value |
+| Coordinates | TypeScript `{ latitude, longitude }` (`Coordinates`, shared-types). GraphQL `{ lat, lng }` (existing `Coordinates`, `CoordinatesInput`). Mapped in one file per side (5, 8.1) |
+| Distance | stored and sent in **metres** (`radiusMeters`); `radiusKm` appears only inside the query condition and on a label |
+| Days and times | day `yyyy-mm-dd`; instant ISO 8601 UTC. The viewer's day is always `resolveTodayISO(now, timezone)` with the zone of `useViewerTimezoneState()`; never `new Date().toISOString().slice(0, 10)` |
+| Clock | `now` is a parameter of every pure function |
+| Files | domain and backend `kebab-case.ts`; components in `packages/ui` `PascalCase.tsx` with `PascalCase.types.ts` |
+| Tests | `packages/domain` 100% coverage; fixtures use fictional names only |
+
+## 2. What exists and is reused (checked in the code)
+
+| Need | Use | Where |
+|---|---|---|
+| condition type, `eq`, `in`, `overlaps`, `notEnded`, `withinRadius` | `QueryCondition` | `packages/domain/src/query/queryDsl.ts` |
+| leaf builders | `buildTypesCondition`, `buildCategoriesCondition`, `buildKeywordCondition`, `buildLocationCondition`, `buildTemporalCondition`, `resolveTodayISO`, `resolveZonedNowISO` | `packages/domain/src/events/buildEventsQueryCondition.ts` |
+| past cutoff inside a window | `PastCutoff` on an `overlaps` value | `queryDsl.ts`, `packages/graphql-select/drizzle-where.ts` |
+| default order, field map | `buildDefaultEventDateOrder`, `nextDateSortSql`, `buildEventFieldMap` | `apps/backend/src/lib/events/event-list-conditions.ts` |
+| row chosen for a card | `selectDisplaySchedule`; `selectCardDisplaySchedule` (what the cards call) | `packages/domain/src/events/` |
+| month label | `getMonthDateParts` | `packages/domain/src/events/month-date-label.ts` |
+| lock and cap pattern | `lockUserRow`, `DbTransaction` | `apps/backend/src/lib/subscriptions/subscription-cap.ts` (import it, do not move it) |
+| active rows | `activeOnly(table)` (a hand-written `isNull(deletedAt)` fails the lint) | `@festgrid/graphql-select` |
+| radius check | `validateRadiusMeters` (1,000 to 50,000) | `@festgrid/domain/user-locations` |
+| distance | `computeDistanceKm` | `@festgrid/domain/geolocation` |
+| delete direction | `SoftDeleteAction` | `apps/backend/src/schema/typeDefs.graphql` |
+| saved locations, address search, point preview | `getMyLocations`, `addressAutocomplete`, `previewLocation` | `apps/web/src/features/locations/queries.graphql` |
+| address field, map | `LocationPickerField`, `LocationPickerMapPanel` | `packages/ui/src/features/locations/` |
+| device position | `useViewerLocation`, `useViewerLocationStore` (`coordinate`, `capturedAt`) | `apps/web/src/lib/hooks/`, `lib/state/` |
+| gates | `useRequireSession()`, `useRequireModerator()` | `apps/web/src/features/auth/` |
+| bottom sheet, undo toast, Next and Previous | `ResponsiveSheet`, `useSoftDeleteWithUndo`, `useContextAwareListNavigation` | `packages/ui/src` |
+| 5-minute sweep, daily sweep | `JobEngineSweepSteps`, `lambdas/notifier.ts` | `apps/backend/src` |
+
+**Do not reuse** `useNearbyFilter`, `useTemporalFilter` and `FilterHub`: they write to the URL and send filter contents to analytics, which AD-73 rule 10 forbids for Scout.
+
+## 3. Database
+
+Two migrations, in this order. No other Epic 16 story writes one; a story that thinks it must, stops and asks.
+
+| Migration | Story | Content |
+|---|---|---|
+| A | 16.1 | `scout_filters`, `feature_interests` |
+| B | 16.3 | `event_catalogue_changes`, its function and triggers |
+
+**Procedure:** merge `origin/master`, then `drizzle-kit generate` (it writes the journal entry; never hand-set `when`), then hand-edit the SQL for what drizzle-kit 0.21 drops: CHECKs, `WHERE` on an index, triggers, row level security. Migration B is generated only **after** A is on `master`; if another epic's migration lands first, delete the unmerged one and generate again. Statements are separated by `--> statement-breakpoint`; a function body is one statement. `schema.ts` declares the tables with a comment for each hand-written part. No Supabase-only object: the same file runs on plain Postgres 16.
+
+Both tables of A are server-only: row level security on, **no policy**. `row-level-security.test.ts` gets a row of each new table.
+
+### 3.1 `scout_filters`
+
+| Column | Type | Null | Default | Field |
+|---|---|---|---|---|
+| `id` | `uuid` primary key | no | `gen_random_uuid()` | `id` |
+| `user_id` | `uuid`, `users(id)` on delete cascade | no | | never returned |
+| `position` | `integer` | no | | `position` |
+| `types` | `text[]` | no | `'{}'` | `types` |
+| `categories` | `text[]` | no | `'{}'` | `categories` |
+| `keyword` | `text` | yes | | `keyword` |
+| `time_window` | `text` | yes (Anytime) | | `time` |
+| `location_kind` | `text` | yes (everywhere) | | `location.kind` |
+| `saved_location_id` | `uuid`, `user_locations(id)` on delete **set null** | yes | | `location.locationPreferenceId` |
+| `place_label` | `text` | yes | | `location.label` |
+| `latitude`, `longitude` | `double precision` | yes | | `location.coordinates` |
+| `radius_meters` | `integer` | yes | | `location.radiusMeters` |
+| `notification_requested` | `boolean` | no | `false` | `notificationRequested` |
+| `deleted_at` | `timestamptz` | yes | | `deletedAt` |
+| `created_at`, `updated_at` | `...timestamps` | no | `now()` | the writer sets `updatedAt` itself |
+
+Constraints (tested on Postgres 16; the `CASE` matters, because a CHECK that evaluates to NULL passes):
+
+```sql
+CONSTRAINT "scout_filters_position_check" CHECK ("position" >= 1),
+CONSTRAINT "scout_filters_keyword_check" CHECK ("keyword" IS NULL OR char_length("keyword") BETWEEN 1 AND 100),
+CONSTRAINT "scout_filters_time_window_check" CHECK ("time_window" IS NULL OR "time_window" IN ('TODAY','NEXT_7_DAYS','THIS_WEEKEND','THIS_MONTH')),
+CONSTRAINT "scout_filters_radius_check" CHECK ("radius_meters" IS NULL OR "radius_meters" BETWEEN 1000 AND 50000),
+CONSTRAINT "scout_filters_place_check" CHECK (
+  ("place_label" IS NULL OR char_length("place_label") BETWEEN 1 AND 200)
+  AND ("latitude" IS NULL OR "latitude" BETWEEN -90 AND 90)
+  AND ("longitude" IS NULL OR "longitude" BETWEEN -180 AND 180)),
+CONSTRAINT "scout_filters_location_check" CHECK (CASE
+  WHEN "location_kind" IS NULL THEN num_nonnulls("saved_location_id","place_label","latitude","longitude","radius_meters") = 0
+  WHEN "location_kind" = 'CURRENT_POSITION' THEN "radius_meters" IS NOT NULL AND num_nonnulls("saved_location_id","place_label","latitude","longitude") = 0
+  WHEN "location_kind" = 'SAVED_LOCATION' THEN "radius_meters" IS NOT NULL AND num_nonnulls("place_label","latitude","longitude") = 0
+  WHEN "location_kind" = 'PICKED_PLACE' THEN num_nonnulls("place_label","latitude","longitude","radius_meters") = 4 AND "saved_location_id" IS NULL
+  ELSE false END),
+CONSTRAINT "scout_filters_not_empty_check" CHECK (cardinality("types") > 0 OR cardinality("categories") > 0 OR num_nonnulls("keyword","time_window","location_kind") > 0)
+```
+
+```sql
+CREATE INDEX "idx_scout_filters_active" ON "scout_filters" ("user_id","position") WHERE "deleted_at" IS NULL;
+CREATE INDEX "idx_scout_filters_deleted" ON "scout_filters" ("deleted_at") WHERE "deleted_at" IS NOT NULL;
+```
+
+- `position` = the user's highest `position` + 1, deleted rows counted, set under the lock. An undo therefore puts a filter back in its place. There is no reordering. The number shown in a row is its **index** in the list + 1, not `position`.
+- **Soft delete** (AD-8, table joins the bound list), hard delete 30 days later (`SCOUT_DELETED_FILTER_RETENTION_DAYS`). `notification_requested` keeps its value while deleted, so an undo restores the bell.
+- `types` and `categories` have no CHECK (as in `events`): the GraphQL enums guard them. An enum value may be added freely; removing one needs a data change of this table first.
+
+### 3.2 `feature_interests`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `user_id` | `uuid`, `users(id)` on delete cascade | no | |
+| `feature_id` | `text`, CHECK `feature_interests_feature_id_check`: length 1 to 64 | no | |
+| `created_at` | `timestamptz` | no | `now()` |
+
+Primary key `(user_id, feature_id)`. Hard delete, no `updated_at`. The closed list of ids is code (4.2), so a new feature needs no migration.
+
+### 3.3 `event_catalogue_changes` (AD-71)
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `xact_id` | `bigint` primary key; `0` is the base row | no | |
+| `n` | `bigint` | no | `1` |
+
+Drizzle: `bigint(..., { mode: 'number' })`. No other column, no index, no `...timestamps`. The migration inserts the base row `(0, 0)`.
+
+```sql
+CREATE OR REPLACE FUNCTION public.record_event_catalogue_change() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $fn$
+BEGIN
+  INSERT INTO public.event_catalogue_changes (xact_id, n)
+  VALUES (pg_catalog.pg_current_xact_id()::text::bigint, 1) ON CONFLICT (xact_id) DO NOTHING;
+  RETURN NULL;
+END;
+$fn$;
+REVOKE ALL ON FUNCTION public.record_event_catalogue_change() FROM PUBLIC;
+```
+
+Five triggers, all `AFTER ... FOR EACH ROW EXECUTE FUNCTION public.record_event_catalogue_change()`:
+
+| Trigger | On |
+|---|---|
+| `trg_events_catalogue_insert_delete`, `trg_schedules_catalogue_insert_delete` | `INSERT OR DELETE` |
+| `trg_events_catalogue_update`, `trg_schedules_catalogue_update`, `trg_posts_catalogue_update` | `UPDATE OF <columns> ... WHEN ((OLD.a, OLD.b, ...) IS DISTINCT FROM (NEW.a, NEW.b, ...))` |
+
+The column list is AD-71 rule 5, written once in code as `CATALOGUE_CHANGE_COLUMNS` (7.2); a test compares it with the triggers in the database. The generated `display_*` columns are not listed: they follow from `stage`, `is_display` and the dates.
+
+```sql
+-- read
+SELECT COALESCE(sum(n), 0)::text FROM event_catalogue_changes;
+-- compaction (one statement; safe when two run at once; does nothing when there is nothing to fold)
+WITH moved AS (DELETE FROM event_catalogue_changes WHERE xact_id <> 0 RETURNING n)
+INSERT INTO event_catalogue_changes AS c (xact_id, n)
+SELECT 0, sum(n) FROM moved HAVING count(*) > 0
+ON CONFLICT (xact_id) DO UPDATE SET n = c.n + EXCLUDED.n;
+```
+
+Checked on a scratch Postgres 16 on 2026-12-25: a 50-row insert raises the sum by 1; an update of another column or to the same value by 0; a rollback by 0; a role without a grant on the table can write events; of two overlapping transactions the one that commits last still raises the sum; six compactions at once keep it.
+
+`TRUNCATE` fires no row trigger; nothing in the app truncates these tables.
+
+## 4. Shared types (`packages/shared-types/src`, created by 16.1, exported from `index.ts`)
+
+### 4.1 `scout.ts`
+
+```ts
+export const SCOUT_TIME_WINDOWS = ['TODAY', 'NEXT_7_DAYS', 'THIS_WEEKEND', 'THIS_MONTH'] as const;
+export type ScoutTimeWindow = (typeof SCOUT_TIME_WINDOWS)[number];
+export const SCOUT_LOCATION_KINDS = ['CURRENT_POSITION', 'SAVED_LOCATION', 'PICKED_PLACE'] as const;
+export type ScoutLocationKind = (typeof SCOUT_LOCATION_KINDS)[number];
+
+export type ScoutFilterLocation =
+  | { kind: 'CURRENT_POSITION'; radiusMeters: number }
+  | { kind: 'SAVED_LOCATION'; locationPreferenceId: string | null; radiusMeters: number } // null: the location row is gone
+  | { kind: 'PICKED_PLACE'; label: string; coordinates: Coordinates; radiusMeters: number };
+
+/** The five parts: what the editor edits, a write sends and the builder reads. */
+export interface ScoutFilterParts {
+  types: EventType[];                    // [] = not filled
+  categories: EventCategory[];           // [] = not filled
+  keyword: string | null;
+  time: ScoutTimeWindow | null;          // null = Anytime
+  location: ScoutFilterLocation | null;  // null = everywhere
+}
+export interface ScoutFilter extends ScoutFilterParts {
+  id: string;
+  position: number;
+  notificationRequested: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+This is PRD 4.25 without `userId` (never leaves the server) and `deletedAt` (GraphQL only), and with `null` or `[]` in place of absent.
+
+### 4.2 `coming-soon.ts` (AD-74)
+
+```ts
+export const COMING_SOON_FEATURES = ['scout_extra_filter', 'scout_filter_notification'] as const;
+export type ComingSoonFeatureId = (typeof COMING_SOON_FEATURES)[number];
+export function isComingSoonFeatureId(value: string): value is ComingSoonFeatureId;
+export const COMING_SOON_SURFACES = ['scout_add_filter', 'scout_filter_row', 'scout_filter_editor'] as const;
+export type ComingSoonSurface = (typeof COMING_SOON_SURFACES)[number];
+export const COMING_SOON_INTEREST_SCORES = { coming_soon_opened: 1, coming_soon_subscribed: 5, coming_soon_unsubscribed: -5 } as const;
+export const FEATURE_INTEREST_CHANGES = ['CREATED', 'REMOVED', 'UNCHANGED'] as const;
+export type FeatureInterestChange = (typeof FEATURE_INTEREST_CHANGES)[number];
+```
+
+A later surface adds one id and one surface here, nothing in the database or in GraphQL.
+
+## 5. Domain (`packages/domain/src/scout`, export `@festgrid/domain/scout`, created by 16.4)
+
+Pure, no React, no database. `package.json` `exports`, `index.ts` and `public-api.test.ts` get the new entry.
+
+```ts
+// config.ts
+export const SCOUT_KEYWORD_MAX_LENGTH = 100;
+export const SCOUT_PLACE_LABEL_MAX_LENGTH = 200;
+export const SCOUT_ID_BLOCK_SIZE = 1000;            // ids per ID search
+export const SCOUT_CARD_PAGE_SIZE = 20;             // ids per card read
+export const SCOUT_CHECK_MIN_INTERVAL_MS = 60_000;
+export const SCOUT_POSITION_MAX_AGE_MS = 600_000;
+export const SCOUT_MOVE_MIN_METERS = 500;
+export const SCOUT_MOVE_RADIUS_SHARE = 0.1;
+export const SCOUT_DELETED_FILTER_RETENTION_DAYS = 30;
+
+// scout-filter-input.ts: one rule for the editor (Save button) and the server
+export type ScoutFilterIssue = 'EMPTY_FILTER' | 'KEYWORD_INVALID' | 'KEYWORD_TOO_LONG' | 'RADIUS_OUT_OF_RANGE' | 'PLACE_INVALID' | 'LOCATION_SHAPE_INVALID'
+  | 'LOCATION_NOT_FOUND';                          // the last one only from the server
+export function normalizeScoutFilterParts(parts: ScoutFilterParts): ScoutFilterParts;   // trims; '' to null; removes repeats in the two arrays
+export function validateScoutFilterParts(parts: ScoutFilterParts): ScoutFilterIssue[];   // [] = can be saved
+
+// scout-filter-cap.ts
+export function evaluateScoutFilterCap(args: { isModerator: boolean; activeCount: number; cap: number }):
+  { allowed: true } | { allowed: false; activeCount: number; cap: number };
+export class ScoutFilterCapReachedError extends Error { activeCount: number; cap: number }
+
+// build-scout-condition.ts
+export interface ScoutPlaces {
+  devicePosition: Coordinates | null;
+  savedLocations: ReadonlyMap<string, Coordinates>;   // the user's ACTIVE saved locations (myLocations)
+}
+export type ScoutFilterProblem = 'DEVICE_POSITION_MISSING' | 'SAVED_LOCATION_MISSING' | 'NOTHING_TO_MATCH';
+export function findScoutFilterProblem(filter: ScoutFilterParts, places: ScoutPlaces): ScoutFilterProblem | null;
+export function buildScoutCondition(args: { filters: readonly ScoutFilterParts[]; places: ScoutPlaces; now: Date; timezone: string }): QueryCondition | null;
+
+// scout-list-key.ts
+export function buildScoutListKey(args: { filters: readonly ScoutFilterParts[]; places: ScoutPlaces; timezone: string }): string;
+export function hasDeviceMoved(args: { from: Coordinates; to: Coordinates; filters: readonly ScoutFilterParts[] }): boolean;
+```
+
+- A keyword needs at least one letter or digit after its leading `#`, else `KEYWORD_INVALID`: `#` compiles to nothing, and `%` or `_` alone would match every event (`contains` is an unescaped `ILIKE`).
+- `buildScoutCondition` leaves out every filter with a problem and returns `null` when none is left. A device position **still being captured** is not a problem: the caller waits before it calls.
+- `buildScoutListKey` is the canonical text of the filters that take part, sorted, with the coordinates of saved and picked places, the radii and the zone. The device position is **not** in it (`hasDeviceMoved` judges that). It holds places, so only its SHA-256 leaves memory (8.2).
+- **16.4 also edits `buildEventsQueryCondition.ts`:** the `notEnded` leaf, written twice inside `buildTemporalCondition`, becomes the exported `buildNotEndedCondition(now: Date, timezone?: string | null): QueryCondition`, used there and here. Output unchanged.
+- The start-time sort and the day of an event live in `packages/domain/src/events` (6.4), not here.
+
+## 6. Query condition
+
+### 6.1 Shape
+
+`and [ or [ one and-group per usable filter ], notEnded ]`. Order inside a filter group: types, categories, keyword, time, location. The `or` stays with one filter (AD-73 rule 2). It is sent as `query`, with `timezone`; `filter` and `expression` stay empty.
+
+A saved location is sent as **coordinates**, like a picked place, not as `locationPreferenceId`. The list, its key and every card read then use the same point, and the server's `NOT_FOUND` for the whole query cannot happen. A location deleted by the user is no longer in `myLocations`, so its filter is left out and marked (AD-73 rule 3).
+
+### 6.2 Time
+
+| `time` | Condition |
+|---|---|
+| `null` | none |
+| `TODAY`, `NEXT_7_DAYS` | `buildTemporalCondition(time, now, timezone)` |
+| `THIS_WEEKEND` | `overlaps { from: later of today and Saturday, to: Sunday }` of the Monday-based week of today, and `notEnded`. On a Sunday `from` equals `to` |
+| `THIS_MONTH` | `overlaps { from: first day, to: last day, pastCutoff: { instant: now as ISO UTC, hidePastEventsAfterDays: 0 } }`, and `notEnded` |
+
+### 6.3 Worked example
+
+Now is Friday 2026-12-25, 14:00 in `Asia/Jakarta`. Filter 1: performance, music, this weekend, 10 km around a saved location. Filter 2: exhibition or workshop, arts and culture, any time, everywhere.
+
+```json
+{ "operator": "and", "conditions": [
+  { "operator": "or", "conditions": [
+    { "operator": "and", "conditions": [
+      { "field": "types", "operator": "in", "value": ["PERFORMANCE"] },
+      { "field": "categories", "operator": "in", "value": ["MUSIC"] },
+      { "operator": "and", "conditions": [
+        { "field": "scheduleDateRange", "operator": "overlaps", "value": { "from": "2026-12-26", "to": "2026-12-27" } },
+        { "field": "scheduleEndedBoundary", "operator": "notEnded", "value": { "now": "2026-12-25T14:00:00", "today": "2026-12-25" } } ] },
+      { "field": "scheduleCoordinates", "operator": "withinRadius", "value": { "latitude": -6.2, "longitude": 106.8, "radiusKm": 10 } } ] },
+    { "operator": "and", "conditions": [
+      { "field": "types", "operator": "in", "value": ["EXHIBITION", "WORKSHOP"] },
+      { "field": "categories", "operator": "in", "value": ["ARTS_AND_CULTURE"] } ] } ] },
+  { "field": "scheduleEndedBoundary", "operator": "notEnded", "value": { "now": "2026-12-25T14:00:00", "today": "2026-12-25" } } ] }
+```
+
+This is a test fixture of 16.4. The two reads wrap it (`C` = the condition built for the moment of that read):
+
+```
+ID search      limit 1000   query: C
+next block     limit 1000   query: and [ { id notIn <all ids held> }, C ]
+card read      limit 20     query: and [ { id in <next 20 ids> }, C ]      offset is never sent
+```
+
+Fields used by Scout, exported by 16.4 as `SCOUT_CONDITION_FIELDS`: `types`, `categories`, `hashtags`, `eventName`, `performers`, `location`, `scheduleDateRange`, `scheduleEndedBoundary`, `scheduleCoordinates`.
+
+### 6.4 Order and the day of an event (16.2, AD-70)
+
+```ts
+// packages/domain/src/events/selectDisplaySchedule.ts: a third, optional parameter; the row choice learns the month rule
+selectDisplaySchedule<T>(schedules, now?: Date, viewerTimezone?: string): T | null;   // absent zone = UTC day, as today
+// packages/domain/src/events/event-sort-day.ts, new
+export interface EventSortDay {
+  kind: 'day' | 'month';
+  date: string;               // the display start date; for a month its first day
+  startTime: string | null;
+  sortKey: string;            // comparable text, the same order as the SQL key without the id
+}
+export function resolveEventSortDay(schedules: SelectableSchedule[] | null | undefined, now: Date, viewerTimezone: string): EventSortDay | null;
+```
+
+- `SelectableSchedule` gains `datePrecision?: string | null`.
+- SQL: a new `nextSortTimestampSql(alias)` beside `nextDateSortSql`, which stays (the Discovery candidate loader uses it): sort date + start time, `23:59:59.999998` without a time, `23:59:59.999999` for a month row.
+- The cards call `selectCardDisplaySchedule`, a wrapper the spine does not name: it passes the viewer's zone on and keeps its own correction for flagged label rows. `EventListView` gets `viewerTimezone?: string` from every page that renders it, and does not take it from `useScopedTimezone()` (no page sets that zone today). A Scout day label and its card use `resolveEventSortDay` and the same row.
+- Known and unchanged: an event with one schedule that ended earlier today and a later one is still sorted under today.
+
+## 7. API
+
+### 7.1 GraphQL
+
+```graphql
+# apps/backend/src/schema/scout.graphql, new. 16.6 (bell mutation: 16.11)
+enum ScoutTimeWindow { TODAY NEXT_7_DAYS THIS_WEEKEND THIS_MONTH }
+enum ScoutLocationKind { CURRENT_POSITION SAVED_LOCATION PICKED_PLACE }
+
+type ScoutFilterLocation {
+  kind: ScoutLocationKind!
+  radiusMeters: Int!
+  locationPreferenceId: ID   # SAVED_LOCATION; null when that location's row is gone
+  label: String              # PICKED_PLACE
+  coordinates: Coordinates   # PICKED_PLACE
+}
+type ScoutFilter {
+  id: ID!
+  position: Int!
+  types: [EventType!]!
+  categories: [EventCategory!]!
+  keyword: String
+  time: ScoutTimeWindow
+  location: ScoutFilterLocation
+  notificationRequested: Boolean!
+  createdAt: String!
+  updatedAt: String!
+  deletedAt: String
+}
+type ScoutFilterList {
+  items: [ScoutFilter!]!     # active, by position
+  limit: Int                 # null: no cap (moderator)
+}
+type ScoutFilterChange {
+  filter: ScoutFilter!
+  interestChange: FeatureInterestChange!   # the entry of scout_filter_notification
+}
+input ScoutFilterLocationInput {
+  kind: ScoutLocationKind!
+  radiusMeters: Int!
+  locationPreferenceId: ID
+  label: String
+  coordinates: CoordinatesInput
+}
+input ScoutFilterInput {
+  types: [EventType!]
+  categories: [EventCategory!]
+  keyword: String
+  time: ScoutTimeWindow
+  location: ScoutFilterLocationInput
+}
+extend type Query { myScoutFilters: ScoutFilterList! }
+extend type Mutation {
+  createScoutFilter(input: ScoutFilterInput!): ScoutFilter!
+  updateScoutFilter(id: ID!, input: ScoutFilterInput!): ScoutFilter!
+  deleteScoutFilter(id: ID!, action: SoftDeleteAction!): ScoutFilterChange!
+  setScoutFilterNotification(id: ID!, requested: Boolean!): ScoutFilterChange!   # 16.11
+}
+
+# apps/backend/src/schema/feature-interests.graphql, new. 16.5
+enum FeatureInterestChange { CREATED REMOVED UNCHANGED }
+type FeatureInterestResult { featureId: String! interested: Boolean! change: FeatureInterestChange! }
+extend type Query { myFeatureInterests: [String!]! }
+extend type Mutation { setFeatureInterest(featureId: String!, interested: Boolean!): FeatureInterestResult! }
+
+# apps/backend/src/schema/events.graphql, 16.3
+type EventConnection { catalogueVersion: String }   # added field; null on Query.discovery and history
+```
+
+- `updateScoutFilter` **replaces all five parts**: a part left out becomes empty. It never touches the bell or the position.
+- `deleteScoutFilter` returns `ScoutFilterChange`, not `ScoutFilter`. This departs from AD-8 rule 4 (return the resource itself) because AD-74 rule 5 needs the result of the entry. Until 16.11 `interestChange` is `UNCHANGED`: no bell can be on.
+- `featureId` is a `String`, checked by the resolver with `isComingSoonFeatureId`, so an old client and a new list do not break each other. `myFeatureInterests` returns only known ids.
+- Merge order: `scout.graphql` uses `FeatureInterestChange`, so 16.5 merges its API before 16.6.
+
+| Case | `extensions.code` | Extra |
+|---|---|---|
+| signed out | `UNAUTHENTICATED` (`requireAuth`, first statement, in `resolvers.ts`) | |
+| parts not valid | `BAD_USER_INPUT` | `issues: ScoutFilterIssue[]` |
+| create or restore at the cap | `SCOUT_FILTER_CAP_REACHED` | `activeCount`, `cap` |
+| filter not found, or of another user, or deleted (update, bell) | `NOT_FOUND` | |
+| saved location not the caller's, or deleted | `NOT_FOUND` | `issues: ['LOCATION_NOT_FOUND']` |
+| delete a deleted filter, restore an active one | `INVALID_STATE_TRANSITION` | |
+| unknown feature id; `scout_filter_notification` in `setFeatureInterest` | `BAD_USER_INPUT` | |
+
+No field takes a user id. No new entry in `PUBLIC_ROOT_FIELDS`. An error message or log line never holds a part of a filter.
+
+**Codegen:** run it in `apps/backend` (enums become string unions, equal to the shared types) and `apps/web` (enums become TypeScript enums, **not** assignable to the unions; 8.1 maps them). Add a `ScoutFilter` mapper only if the resolver returns rows. Generated files are never merged by hand: take either side and run codegen.
+
+### 7.2 Backend files
+
+```ts
+// apps/backend/src/lib/scout/ (16.6)
+listScoutFilters(userId): Promise<ScoutFilterRow[]>                          // one SELECT
+createScoutFilter({ userId, parts }), updateScoutFilter({ userId, id, parts })
+changeScoutFilterDeletion({ userId, id, action }): Promise<{ row; interestChange: FeatureInterestChange }>
+setScoutFilterNotification({ userId, id, requested })                         // 16.11
+deleteExpiredScoutFilters({ now }): Promise<number>
+map-scout-filter.ts                                                           // the only row <-> ScoutFilterParts <-> GraphQL mapping of the API
+// apps/backend/src/lib/feature-interests/feature-interest-store.ts (16.5)
+setFeatureInterestRow(executor, { userId, featureId, interested }): Promise<FeatureInterestChange>;  // INSERT ... ON CONFLICT DO NOTHING RETURNING, or DELETE ... RETURNING
+// apps/backend/src/lib/scout/sync-notification-interest.ts (16.11)
+syncScoutNotificationInterest(tx, userId): Promise<FeatureInterestChange>;    // entry exists exactly when an active filter has its bell on
+// apps/backend/src/lib/events/catalogue-version.ts (16.3)
+export const EVENT_SEARCH_RULES_VERSION = 1;
+export const CATALOGUE_CHANGE_COLUMNS: { events: string[]; schedules: string[]; posts: string[] };
+readCatalogueVersion(): Promise<string | null>;                               // '<rules>:<sum>'; null and one log line on an error
+compactCatalogueChanges(): Promise<number>;                                   // rows folded
+```
+
+- Create, restore, delete and the bell run in one transaction that starts with `lockUserRow`; inside it, statements one after another (never `Promise.all`: one connection).
+- **Cap:** `MAX_SCOUT_FILTERS_FREE_USER`, `loadBackendEnv().maxScoutFiltersFreeUser`, default 3, API Lambda only, and passed by the deploy job in `.github/workflows/ci.yml` as `DISCOVERY_PERSONALIZATION_ENABLED` is. The web never holds the number: it reads `limit`.
+- **5-minute sweep:** `compactCatalogueChanges` is a counted step of `JobEngineSweepSteps`, before `retention`.
+- **Daily sweep:** `deleteExpiredScoutFilters` is the **last** key of `deps` and the last `try` in `notifier.ts`, after the step of Story 15.3.
+- **`EVENT_SEARCH_RULES_VERSION`** rises by 1 in every change that alters which events the list matches or their order, without a data change (for example Stories 13.2 and 13.4). Such a change also extends `CATALOGUE_CHANGE_COLUMNS` and the triggers when it reads a new column.
+- The version is read inside `Query.events` only when `catalogueVersion` is requested, in its own awaited statement before the search.
+
+## 8. Web (`apps/web/src/features/scout`)
+
+### 8.1 Documents and mapping
+
+| Document | File | Story |
+|---|---|---|
+| `getMyScoutFilters`, `createScoutFilter`, `updateScoutFilter`, `deleteScoutFilter` | `features/scout/scout-filters.graphql` | 16.8 |
+| `setScoutFilterNotification` | the same file | 16.11 |
+| `getScoutEventIds` (`items { id }`, `hasMore`, `catalogueVersion`), `getScoutEvents` (the item fields of `getEvents`, `catalogueVersion`; no `totalCount`) | `features/scout/scout-events.graphql` | 16.9 |
+| `getMyFeatureInterests`, `setFeatureInterest` | `features/coming-soon/feature-interests.graphql` | 16.5 |
+
+`map-scout-filter.ts` (16.8) is the only place that turns generated types into `ScoutFilter` and `ScoutFilterParts` into `ScoutFilterInput`. Everything else in the web uses the shared types. A test pins that `getScoutEvents` selects the same item fields as `getEvents`.
+
+| Query key | Holds |
+|---|---|
+| `['scout-filters']` | `getMyScoutFilters` |
+| `['scout', { userId, listVersion }]` | card pages, `pageParam` = index into the ids. Pages have the shape `{ events: { items } }`, so the favorite updates (`patchListCache` in `EventDetailWrapper.tsx`) only add the prefix `['scout']` |
+| `['feature-interests']` | `getMyFeatureInterests` |
+
+The ID search is a plain request, not a cached query. Every query is `enabled` only with a session.
+
+### 8.2 List store: `apps/web/src/lib/state/scout-list-store.ts` (zustand, 16.9)
+
+```ts
+/** localStorage key 'festdaily_scout_list'. One entry; another userId in it means: drop it. */
+interface ScoutListEntry {
+  v: 1;
+  userId: string;
+  filtersHash: string;        // SHA-256 hex of buildScoutListKey (crypto.subtle)
+  day: string;                // the viewer's day of the ID search
+  catalogueVersion: string;
+  ids: string[];              // the first block only, at most 1,000
+  hasMore: boolean;
+}
+interface ScoutListState {
+  userId: string | null;
+  filtersHash: string | null;
+  day: string | null;
+  catalogueVersion: string | null;
+  ids: string[];              // every id held, later blocks included
+  hasMore: boolean;           // the server has ids after these
+  listVersion: number;        // rises on every replacement; part of the query key
+  devicePosition: Coordinates | null;   // the position the list was built with; memory only
+  request: { filters: ScoutFilter[]; places: ScoutPlaces; timezone: string } | null;   // inputs of the next card read
+  lastCheckedAt: number | null;
+  replaceOnReturn: boolean;   // a card read reported another version
+}
+interface ScoutListActions {
+  replace(next: Pick<ScoutListState, 'userId' | 'filtersHash' | 'day' | 'catalogueVersion' | 'ids' | 'hasMore' | 'devicePosition' | 'request'>): void;
+  appendIds(ids: string[], hasMore: boolean): void;
+  markChecked(at: number): void;
+  markReplaceOnReturn(): void;
+  clear(): void;              // memory and localStorage
+}
+```
+
+- The entry is written only when: the list is not empty, `catalogueVersion` is not null, no taking-part filter uses the device position, and `crypto.subtle` and storage work. Otherwise memory only, without an error.
+- `clear()` is called where `auth-session-provider.tsx` calls `discardCache` (both places: sign-out and another account).
+- Two hooks (16.9) are the only readers and writers. The page (16.10) calls `useScoutList` and hands in what it loaded, so 16.9 needs neither the filter API nor its documents; the hook reads zone and device position itself. `navigation-hook.ts` (16.10) calls `useScoutListNavigation`, which works from the store's `request` alone:
+
+```ts
+type ScoutListStatus = 'waiting' | 'loading' | 'ready' | 'error' | 'offline';   // waiting: filters, zone or position not settled
+function useScoutList(input: { filters: ScoutFilter[] | null; savedLocations: ScoutPlaces['savedLocations'] | null }):   // null = still loading
+  ScoutListPages & { status: ScoutListStatus; problems: ReadonlyMap<string, ScoutFilterProblem>; retry(): void };
+function useScoutListNavigation(enabled: boolean): ScoutListPages;
+interface ScoutListPages { events: ScoutEventItem[]; hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage(): Promise<unknown> }
+```
+
+`events` leaves out what a card read no longer returned; `hasNextPage` counts ids sent, not cards. An empty `events` with `ready` means no match. After a full reload of a detail page the store is empty, so Next and Previous are hidden.
+
+### 8.3 URL
+
+`/scout` has **no** query parameter: no filter, place, id or "open editor" state. A card links to `/events/<slug>?fromList=scout`. The column choice stays where the other lists keep it (`?cols=`).
+
+### 8.4 Component props
+
+Presentational, in `packages/ui`; labels come in as props; no data access, no analytics.
+
+```ts
+// packages/ui/src/core/coming-soon-dialog.tsx (16.5)
+interface ComingSoonDialogProps {
+  featureId: ComingSoonFeatureId;            // required
+  open: boolean; onOpenChange(open: boolean): void;
+  title: string; description: string; showProBadge?: boolean;
+  interested: boolean;                       // what the server holds
+  interestStatus: 'loading' | 'ready' | 'saving' | 'error';
+  onInterestedChange(next: boolean): void;
+  labels: { proBadge: string; switchLabel: string; switchOn: string; switchOff: string; hintOn: string; hintOff: string; error: string; close: string };
+}
+// packages/ui/src/features/scout/ScoutLocationDialog.tsx (16.7)
+interface ScoutLocationDialogProps {
+  open: boolean; onOpenChange(open: boolean): void;
+  value: ScoutFilterLocation | null;
+  onConfirm(next: ScoutFilterLocation | null): void;
+  savedLocations: { id: string; name: string; radiusMeters: number }[]; savedLocationsStatus: 'loading' | 'error' | 'ready';
+  devicePositionStatus: 'ready' | 'capturing' | 'denied' | 'unavailable'; onRequestDevicePosition(): void;
+  placePicker: React.ReactNode;              // LocationPickerField (showCurrentLocation={false}) and LocationPickerMapPanel, wired by the web
+  pickedPlace: { label: string; coordinates: Coordinates } | null;
+  labels: ScoutLocationDialogLabels;
+}
+// ScoutFilterEditor.tsx (16.8)
+interface ScoutFilterEditorProps {
+  open: boolean; onOpenChange(open: boolean): void;
+  filterNumber: number;
+  value: ScoutFilterParts; onChange(next: ScoutFilterParts): void;
+  issues: ScoutFilterIssue[]; isNew: boolean; isSaving: boolean; saveError: string | null;
+  locationSummary: string; onOpenLocation(): void;
+  typeOptions: { value: EventType; label: string }[]; categoryOptions: { value: EventCategory; label: string }[];
+  onSave(): void; onDelete?(): void;
+  bell?: ScoutBellProps;                     // absent for a new filter: there is no row to turn on yet
+  labels: ScoutFilterEditorLabels;
+}
+// ScoutFilterRow.tsx (16.10) and ScoutBellButton.tsx (16.11)
+interface ScoutFilterRowProps { number: number; title: string; detail: string; problem: string | null; onEdit(): void; bell?: ScoutBellProps; labels: { edit: string } }
+interface ScoutBellProps { requested: boolean; name: string; waitingText: string; onPress(): void }   // aria-pressed = requested
+```
+
+- Default radius: that of a chosen saved location, else 5 km (the existing default). Slider 1 to 50 km, whole kilometres.
+- **Only a place picked by hand is stored** (owner, 2026-12-25). `LocationPickerField` gains `showCurrentLocation?: boolean` (default `true`, so the saved-location form keeps its button); Scout passes `false`. The map marker is never set from the device position.
+- Row text: `title` = keyword in quotes, types, categories; `detail` = time, place, radius; joined with " · "; a filter with only a time or place has the title "Semua acara" / "All events". One function, `describe-scout-filter.ts` (16.10).
+- Web wrapper (16.5): `<ComingSoon featureId surface open onOpenChange title description showProBadge interest? />`. Without `interest` it reads and writes `setFeatureInterest`; the bell passes `interest = { interested, status, set(next): Promise<FeatureInterestChange> }`, so the switch shows **that filter's** bell. The wrapper alone sends the analytics.
+- Rows, editor, dialog and picker carry `ph-no-capture`.
+
+### 8.5 Day groups (16.10)
+
+```ts
+// packages/domain/src/events/event-day-groups.ts
+export interface EventDayGroup<T> { key: string; kind: 'day' | 'month'; date: string; isRunning: boolean; events: T[] }
+export function groupEventsByDay<T extends { schedules: SelectableSchedule[] }>(events: readonly T[], now: Date, viewerTimezone: string): EventDayGroup<T>[];
+```
+
+A group is a run of neighbours with the same day; it never reorders. `isRunning`: a `day` before the viewer's day. A heading is an `h2`.
+
+## 9. Analytics
+
+Three events, sent only by the wrapper of 8.4, each with exactly these three properties:
+
+| Event | Properties | When |
+|---|---|---|
+| `coming_soon_opened` | `featureId`, `surface`, `interestScore: 1` | once per opening |
+| `coming_soon_subscribed` | the same, `5` | the mutation answered `CREATED` |
+| `coming_soon_unsubscribed` | the same, `-5` | the mutation, or a delete of a filter, answered `REMOVED` |
+
+- A restored filter that answers `CREATED` sends `coming_soon_subscribed`. Delete and restore use the surface `scout_filter_row`.
+- `event_favorited`, `event_unfavorited` stay `{ eventId }`. Scout adds no other event and no property about a filter.
+
+## 10. Translations (`apps/web/locales/en.json` and `id.json`, always both)
+
+| Namespace | Story |
+|---|---|
+| `ComingSoon` (shared labels, and `features.<featureId>.title` and `.description`) | 16.5 |
+| `ScoutLocation` | 16.7 |
+| `ScoutFilterEditor` (time windows as `time.<VALUE>`) | 16.8 |
+| `ScoutPage`; `Metadata.scoutTitle`, `Metadata.scoutDescription` | 16.10 |
+| `ScoutPage.bell*` keys | 16.11 |
+| `Nav.scout`; `UserMenu.feed` (`Nav.feed` is removed) | 16.12 |
+
+Types and categories use the existing `EventType` and `EventCategory`.
+
+## 11. Who owns which file
+
+| File | Owner | Others |
+|---|---|---|
+| `packages/database/schema.ts`, `migrations/` | 16.1, then 16.3 | nobody |
+| `packages/shared-types/src/scout.ts`, `coming-soon.ts` | 16.1 | later stories only add |
+| `packages/domain/src/scout/` | 16.4 | later stories only add |
+| `buildEventsQueryCondition.ts` | 16.4 (the `notEnded` leaf) | nobody |
+| `event-list-conditions.ts`, `selectDisplaySchedule.ts`, `select-card-display-schedule.ts` | 16.2 | nobody |
+| `EventListView.tsx` | 16.2 (the zone prop), then 16.10 (its card mapping becomes a function both lists use) | nobody |
+| `resolvers.ts` | 16.3 (`events`), 16.5, 16.6, 16.11 | each only its own lines |
+| `events.graphql` | 16.3 | nobody |
+| `lib/job-engine/run-job-engine-sweep.ts`; `lambdas/notifier.ts` | 16.3; 16.6 | nobody |
+| `apps/infrastructure`, `ci.yml` | 16.6 (one variable) | nobody |
+| `auth-session-provider.tsx`, `lib/state/scout-list-store.ts` | 16.9 | nobody |
+| `navigation-hook.ts`, `EventDetailWrapper.tsx` | 16.10 | nobody |
+| `nav-entries.ts`, `profile-menu-entries.ts`, `AppShell.tsx`, `AppShellWrapper.tsx`, `wizard-registry.ts`, `feed-content.tsx` | 16.12 | 16.2 passes the zone in `feed-content.tsx` |
+| `docs/infrastructure/2-backend.md`, `3-database.md` | one own section per story | |
+
+No service, queue, Lambda or library is added, so the architecture diagram changes only where a sweep step is listed (16.3, 16.6).
+
+## 12. Order of merging
+
+1. Wave 1: 16.1 and 16.2, in any order.
+2. Wave 2: 16.3, 16.4, 16.5 and 16.7, in any order (16.3 generates its migration after 16.1 is merged).
+3. Wave 3: 16.6 (needs 16.4 and the API of 16.5) and 16.9 (needs 16.3 and 16.4).
+4. Wave 4: 16.8. Wave 5: 16.10. Wave 6: 16.11. Wave 7: 16.12.
+
+A story with an API and a web half makes **two pull requests, API first**, and merges the web one after the API deploy is green: a push to `master` deploys the web some minutes before the API.
+
+### 12.1 With Epic 15 (being built)
+
+| Shared place | Epic 15 | Epic 16 | Rule |
+|---|---|---|---|
+| `Query.events` in `resolvers.ts`, `events.graphql` | 15.3: `history` branch at the top, `lastViewedAt` | 16.3 | 16.3 starts after the API pull request of 15.3 is merged; the history branch returns no version |
+| default order used by `Query.discovery` (source `DATE`) | 15.4 done, 15.6, 15.7 | 16.2 | the order function is edited by 16.2 only; the later one runs the other's tests. Ranked lists do not change |
+| `notifier.ts` | 15.3 (last step), 15.11 (first branch) | 16.6 | 16.6 after 15.3; its step goes last. Both sides are kept |
+| migrations | none planned | 16.1, 16.3 | |
+| `navigation-hook.ts` | 15.3 (`history`), 15.7 (`discovery`) | 16.10 (`scout`) | one branch each |
+| `EventDetailWrapper.tsx`, `auth-session-provider.tsx` | 15.3, 15.7 | 16.9, 16.10 | one line each |
+| `home-content.tsx` | 15.7 rewrites the list | 16.2 passes the zone | 16.2 before 15.7, or 15.7 keeps the zone argument |
+| user menu entries and labels | 15.3 (History) | 16.12 (Feed) | both kept |
+| locale files, generated files | all | all | both sides; codegen |
+
+`discovery-list-store.ts` (15.7) and `scout-list-store.ts` stay two stores: one pins a personal order in memory, the other keeps a catalogue list on the device.
+
+### 12.2 With Epic 13
+
+Stories 13.2 and 13.4 change which events a list shows. The later epic raises `EVENT_SEARCH_RULES_VERSION` and extends 3.3 (see 7.2). Collapsing a series must happen in the ID search **and** in the card read, or a card read drops cards.
+
+## 13. Defaults, accepted by the owner (2026-12-25)
+
+1. **Desktop add button with a free slot:** it always opens the coming-soon popup (it always carries PRO); a new filter starts from an empty slot.
+2. **Moderators:** no cap, no PRO mark; on desktop three slots, then one more empty slot after the last filter.
+3. **Sign-in popup:** the shared popup and its text, not the Scout heading of the prototype (PRD: "the project's shared sign-in popup").
+4. **Bell of a new filter:** not shown until the filter is saved.
+5. **Saving is explicit:** the editor has a Save button (prototype), so changes do not apply while typing.

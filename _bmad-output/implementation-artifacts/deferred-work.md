@@ -1481,3 +1481,40 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `applyMonthPrecision` reads `applicableDaysOfWeek` with `days.length > 0`, so a non-array with a length (a hand-made recording) takes the weekdays branch; `Array.isArray` closes it. Unreachable in production (AJV).
 - The scorer drops a schedule whose `eventStartDate` is not a string and counts a duplicate `runIndex` as two runs; both read a recording the gate tool wrote.
 - An end date in an earlier month than the start is neither counted nor logged; the row becomes the start month (`apply-month-precision.ts`).
+
+## Deferred from: code review of story-15.2 (2026-12-24)
+
+- Story 15.6: the anonymous bucket row has no Drizzle-typed conflict target. `user_id` is nullable and unique, so `ON CONFLICT (user_id)` never fires for NULL; the upsert must target the partial index (`ON CONFLICT ((1)) WHERE user_id IS NULL`, raw SQL) or two concurrent first builds raise 23505. The index is hand-written and `schema.ts` does not model it.
+- Stories 15.5 and 15.9: the array CHECKs (600 per bucket list, `open_days` 7, `discovered_ids` 2,000) reject an over-long write (23514) instead of trimming, and nothing stops duplicate days in `open_days` or duplicate or NULL ids in the `uuid[]` columns. Writers must de-duplicate and trim in the same statement.
+- Stories 15.5, 15.9 and 15.11: `on_demand_count` and `daily_run_failure_count` are only constrained to `>= 0`; nothing pairs a counter with its day column, so a writer that does not reset the count when the day changes carries yesterday's count forward.
+
+## Deferred from: slice review of C14 (stories 15.2 and 15.4) (2026-12-25)
+
+- Story 15.5: `read-pipeline.ts` `resolveStoredBucket` returns `null` for a missing bucket row (DATE); 15.5 builds the row inline, so `null` can no longer mean DATE there. `StoredDiscoveryBucket.source` cannot express `MERGED` (15.12). 15.5, 15.6 and 15.12 all edit `resolveStoredBucket` and the `first` branch.
+- Story 15.5: `load-candidates.ts` has no row cap, `venues` is not de-duplicated, month-precision rows are not candidates of a bounded window and `start_date` is the first day while the list sorts a month row by its last day; the lateral pick adds an `s.id` tie-break the list order lacks, and the default-order pick is written twice (`buildDefaultEventDateOrder` and the lateral join) with no test that compares them.
+- Stories 15.5, 15.9: `ids.join(',')` into `::uuid[]` fails on a NULL element of a stored `uuid[]` (the migration has no NULL CHECK); a writer must never store one. The cap 600 lives in the migration CHECKs, `DISCOVERY_STORED_LIST_MAX` and the `.slice`, with no test that ties them together.
+- Cleanup: `UUID_PATTERN` is defined in both `resolvers.ts` and `event-list-conditions.ts`; the stored-timezone lookup of `Query.discovery` copies the `Query.events` block; two recursive merge-chain CTEs (`winnersOfIdsSql`, `notInterestedCondition`) share one depth cap by convention only.
+- `discovery-read-pipeline.ratchet.test.ts` checks that `eventNotInterested` appears in the file and the step markers in source order; it does not pin that `loadDatePage`, `survivingIds` and the count all use `conditions.where` (AD-69 rule 5).
+
+## Deferred from: slice review 2 of C14 (stories 15.2 and 15.4) (2026-12-25)
+
+- Stories 15.7, 15.12: a call with `ids` answers `source: OWN` for any signed-in caller with the switch on and `personalized` not false (`read-pipeline.ts:226`), without reading `personalizationEnabled`, while AC 3 of 15.4 and AD-65 rule 7 say personalization off gives `DATE`; a signed-out `ids` call always says `DATE` even when its ids came from the anonymous bucket. Disclosed in the story's Query plan and closed by per-story review, but the AC text was not amended and the impression event of 15.7 and 15.12 reads `source`. Decide the label (amend AC 3, or read the settings on `ids`) before they ship.
+- `discovery-switch-single-read.ratchet.test.ts:17`: the `SWITCH_READ` regex misses a destructured read (`const { DISCOVERY_PERSONALIZATION_ENABLED } = process.env`) and `stripComments` drops text after a `//` inside a string on the same line; the negative controls cover neither shape.
+
+## Deferred from: quick-dev review of user-menu-legal-pages (2026-12-25)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
+  summary: PostHog is never reset on sign-out, so later activity in the same browser stays attributed to the account that signed out.
+  evidence: `apps/web/src/components/providers/auth-session-provider.tsx` identifies the user but its `SIGNED_OUT` branch calls no `posthog.reset()`; the Privacy Policy now has to say so.
+- source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
+  summary: Some personal data has no deletion period: raw scraper run output, captions of posts with no linked event or no event date, stored post images and server logs.
+  evidence: nothing clears `scraper_actor_runs.raw_output`; `blank-expired-post-captions.ts` skips posts without a linked, dated event; the media bucket has no lifecycle rule and the log groups no retention in `festgrid-backend-stack.ts`.
+- source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
+  summary: The durable cover image is kept unblurred on the scraping account's image-storage opt-in, while face blurring is decided by the publisher's opt-in.
+  evidence: `process-ai-job.ts` computes `skipImageRehost` from `isOptedIntoImageStorage` (the scraping account) next to the separate `resolvePostPublisherOptIn` read.
+- source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
+  summary: Sign-in shows no link to the Terms of Service or the Privacy Policy, and no acceptance or analytics consent is recorded.
+  evidence: the only links are in the user menu (`profile-menu-entries.ts`); the sign-in popup, `/login` and the API key step have none. Needs an owner decision.
+- source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
+  summary: The profile user menu does not follow the WAI-ARIA menu button pattern required for a hand-rolled menu (no focus on the first item, no arrow, Home or End keys).
+  evidence: `packages/ui/src/core/app-shell/UserMenu.tsx` only handles Escape, outside click and Tab at the ends; `frontend-ui.md` Accessibility rule 4. Now reaches signed-out visitors too.

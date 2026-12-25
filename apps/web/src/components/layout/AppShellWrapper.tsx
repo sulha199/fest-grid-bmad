@@ -3,7 +3,9 @@
 import * as React from 'react';
 import { ReactNode } from 'react';
 import { usePathname, useRouter, Link } from '@/i18n/navigation';
-import { useTranslations } from 'next-intl';
+import { routing } from '@/i18n/routing';
+import { switchLocale } from '@/lib/switch-locale';
+import { useLocale, useTranslations } from 'next-intl';
 import { useAuthSession } from '@/components/providers/auth-session-provider';
 import { AppShell, NavKey, AmbientLocationBanner, isGeolocationCaptureFailure, PwaInstallBanner, PwaInstallIosModal } from '@festgrid/ui';
 import { Share, SquarePlus } from 'lucide-react';
@@ -28,9 +30,18 @@ const WIZARD_ROUTE_PREFIX = '/wizard';
 // it's inside a Suspense boundary bounded by loading.tsx.
 const MODAL_PREFETCH_WARMUP_SLUG = '__prefetch-warmup__';
 
+// Each language under its own name, never translated: a visitor who cannot read the current language still finds theirs.
+// The `Record` over the routing locales makes a new locale without a name a type error.
+const LANGUAGE_NAMES: Record<(typeof routing.locales)[number], string> = {
+  en: 'English',
+  id: 'Bahasa Indonesia',
+};
+const LANGUAGE_OPTIONS = routing.locales.map((code) => ({ code, label: LANGUAGE_NAMES[code] }));
+
 export function AppShellWrapper({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const locale = useLocale();
   const t = useTranslations('Nav');
   const tUserMenu = useTranslations('UserMenu');
   const tAmbientLocationBanner = useTranslations('AmbientLocationBanner');
@@ -210,7 +221,11 @@ export function AppShellWrapper({ children }: { children: ReactNode }) {
     favorites: t('favorites'),
     calendar: t('calendar'),
     login: t('login'),
+    menu: t('menu'),
   };
+
+  // The `/go/` pages are served in place by a route handler outside the locale segment: `/{locale}/go/...` does not exist, so no switch there.
+  const languageOptions = pathname.startsWith('/go/') ? [] : LANGUAGE_OPTIONS;
 
   const userMenuLabels = {
     profile: tUserMenu('profile'),
@@ -228,6 +243,9 @@ export function AppShellWrapper({ children }: { children: ReactNode }) {
     jobsBadgeLabel: jobsFinishedCount > 0 ? tUserMenu('jobsBadgeLabel', { count: jobsFinishedCount }) : '',
     logout: tUserMenu('logout'),
     close: tUserMenu('close'),
+    language: tUserMenu('language'),
+    terms: tUserMenu('terms'),
+    privacy: tUserMenu('privacy'),
   };
 
   return (
@@ -250,6 +268,9 @@ export function AppShellWrapper({ children }: { children: ReactNode }) {
         moderatorPendingLabel={moderatorPendingItemCount > 0 ? tUserMenu('moderatorPendingLabel', { count: moderatorPendingItemCount }) : undefined}
         onSignOut={signOut}
         userMenuLabels={userMenuLabels}
+        languageOptions={languageOptions}
+        currentLanguage={locale}
+        onSelectLanguage={(code) => switchLocale(pathname, code)}
         resolveHref={(entry) => (entry.requiresApiKey && !hasApiKey ? `/wizard/onboarding/api-key?redirect=${encodeURIComponent(entry.href || '/')}` : entry.href || '/')}
       >
         {children}

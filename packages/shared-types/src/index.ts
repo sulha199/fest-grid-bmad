@@ -319,3 +319,6 @@ export interface CalendarEntry {
 
 // Story 0.52 (AD-44 Rule 3) -- the one prose-definitions source for EventCategory.
 export * from './event-category-definitions';
+
+// Story 15.2 (AD-64, AD-67) -- the closed list of discovery_buckets.built_by.
+export * from './discovery';

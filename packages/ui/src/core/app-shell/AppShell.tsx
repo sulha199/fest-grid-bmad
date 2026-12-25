@@ -2,15 +2,16 @@
 
 import * as React from 'react';
 import { ReactNode, ComponentType } from 'react';
-import { ChevronsLeft, ChevronsRight, LogIn, UserCircle } from 'lucide-react';
+import { ChevronsLeft, ChevronsRight, Menu, UserCircle } from 'lucide-react';
 import { Logo } from './Logo';
 import { navEntries } from './nav-entries';
 import { NavRailItem } from './NavRailItem';
 import { SidebarHoverLabel } from './SidebarHoverLabel';
 
-export type NavKey = 'discover' | 'feed' | 'favorites' | 'calendar' | 'login';
+/** `menu` names the signed-out trigger, `login` the "Log in" entry inside the menu it opens. */
+export type NavKey = 'discover' | 'feed' | 'favorites' | 'calendar' | 'login' | 'menu';
 
-import { UserMenu } from './UserMenu';
+import { UserMenu, type LanguageOption } from './UserMenu';
 import { BottomBarSlotContext, useIsomorphicLayoutEffect, type BottomBarSlotContextValue } from './bottom-bar-slot';
 
 export interface AppShellProps {
@@ -46,6 +47,10 @@ export interface AppShellProps {
   onSignOut?: () => void;
   userMenuLabels?: Record<string, string>;
   resolveHref?: (entry: import('./profile-menu-entries').ProfileMenuEntry) => string;
+  /** The languages offered in the user menu, signed in or not. Omitted: no language group. */
+  languageOptions?: LanguageOption[];
+  currentLanguage?: string;
+  onSelectLanguage?: (code: string) => void;
 }
 
 /** The banner sticks only on a screen at least this tall (keep in step with the `[@media(min-height:600px)]:` classes on its wrapper). */
@@ -75,6 +80,9 @@ export function AppShell({
   onSignOut,
   userMenuLabels,
   resolveHref,
+  languageOptions,
+  currentLanguage,
+  onSelectLanguage,
 }: AppShellProps) {
   const [isOpen, setIsOpen] = React.useState(false);
   const [activeTrigger, setActiveTrigger] = React.useState<'mobile' | 'desktop' | null>(null);
@@ -204,7 +212,7 @@ export function AppShell({
   ) : isAuthenticated ? (
     <UserCircle className="h-5 w-5" />
   ) : (
-    <LogIn className="h-5 w-5" />
+    <Menu className="h-5 w-5" />
   );
 
   // Badges the avatar only while the menu is closed (PRD Section 3.9.3) -- once open, the count
@@ -227,44 +235,47 @@ export function AppShell({
   // The trigger's `aria-label` replaces its content, so the count badge inside it would never be spoken. While the
   // menu is closed (the only time the badge shows on the avatar) the sentence is added to the spoken name only; the
   // visible label stays the name, and the spoken name starts with it, so WCAG 2.5.3 (label in name) holds.
-  const profileLabel = isAuthenticated ? (displayName || 'User') : labels.login;
+  const profileLabel = isAuthenticated ? (displayName || 'User') : labels.menu;
   const profileAccessibleLabel =
     isAuthenticated && moderatorPendingItemCount > 0 && !isOpen && moderatorPendingLabel
       ? `${profileLabel}, ${moderatorPendingLabel}`
       : undefined;
 
-  // Render the Profile NavRailItem
-  const renderProfileItem = (triggerType: 'mobile' | 'desktop', className?: string, emphasis?: boolean) => {
-    if (!isAuthenticated) {
-      return (
-        <NavRailItem
-          variant="link"
-          href="/login"
-          icon={profileIcon}
-          label={profileLabel}
-          currentPath={currentPath}
-          renderLink={renderLink}
-          className={className}
-          emphasis={emphasis}
-          collapsed={triggerType === 'desktop' && collapsed}
-        />
-      );
-    }
+  // Render the Profile NavRailItem: the menu's trigger, a hamburger when signed out and the avatar when signed in.
+  const renderProfileItem = (triggerType: 'mobile' | 'desktop', className?: string, emphasis?: boolean) => (
+    <NavRailItem
+      variant="trigger"
+      icon={profileIcon}
+      label={profileLabel}
+      accessibleLabel={profileAccessibleLabel}
+      testId={isAuthenticated ? 'account-menu-trigger' : 'guest-menu-trigger'}
+      onActivate={() => toggleMenu(triggerType)}
+      ariaExpanded={isOpen && activeTrigger === triggerType}
+      buttonRef={triggerType === 'mobile' ? mobileTriggerRef : desktopTriggerRef}
+      className={className}
+      emphasis={emphasis}
+      collapsed={triggerType === 'desktop' && collapsed}
+    />
+  );
 
-    return (
-      <NavRailItem
-        variant="trigger"
-        icon={profileIcon}
-        label={profileLabel}
-        accessibleLabel={profileAccessibleLabel}
-        onActivate={() => toggleMenu(triggerType)}
-        ariaExpanded={isOpen && activeTrigger === triggerType}
-        buttonRef={triggerType === 'mobile' ? mobileTriggerRef : desktopTriggerRef}
-        className={className}
-        emphasis={emphasis}
-        collapsed={triggerType === 'desktop' && collapsed}
-      />
-    );
+  // What the two menu instances (bottom sheet and sidebar popover) share.
+  const userMenuProps = {
+    isAuthenticated,
+    loginHref: '/login',
+    onClose: () => setIsOpen(false),
+    avatarUrl,
+    displayName,
+    role,
+    moderatorPendingItemCount,
+    jobsBadgeCount,
+    jobsBadgeLabel,
+    onSignOut: onSignOut || (() => {}),
+    renderLink,
+    labels: { ...userMenuLabels, login: labels.login, menu: labels.menu },
+    resolveHref,
+    languageOptions,
+    currentLanguage,
+    onSelectLanguage,
   };
 
   return (
@@ -296,21 +307,7 @@ export function AppShell({
         </div>
         )}
 
-        <UserMenu
-          isOpen={isOpen && activeTrigger === 'mobile'}
-          onClose={() => setIsOpen(false)}
-          triggerRef={mobileTriggerRef}
-          avatarUrl={avatarUrl}
-          displayName={displayName}
-          role={role}
-          moderatorPendingItemCount={moderatorPendingItemCount}
-          jobsBadgeCount={jobsBadgeCount}
-          jobsBadgeLabel={jobsBadgeLabel}
-          onSignOut={onSignOut || (() => {})}
-          renderLink={renderLink}
-          labels={userMenuLabels || {}}
-          resolveHref={resolveHref}
-        />
+        <UserMenu {...userMenuProps} isOpen={isOpen && activeTrigger === 'mobile'} triggerRef={mobileTriggerRef} />
 
         {/* Desktop sidebar (lg = 1024 px and up): the owner prototype's neobrutalist sidebar, 256 px (owner 2026-12-22; below lg the floating tab bar (a tablet keeps the phone layout)). */}
         <div data-sidebar-collapsed={collapsed ? 'true' : 'false'}
@@ -359,25 +356,10 @@ export function AppShell({
             </div>
           </div>
 
-          {/* Profile (Bottom pinned): on the sidebar the black "Masuk" button under a 2 px rule */}
+          {/* Profile (Bottom pinned): on the sidebar the black "Menu" or avatar button under a 2 px rule */}
           <div className={`flex flex-col relative border-t-2 border-ink bg-card ${collapsed ? 'items-center px-[14px] py-4' : 'items-stretch p-4'}`}>
             {renderProfileItem('desktop', undefined, true)}
-            <UserMenu
-              collapsed={collapsed}
-              isOpen={isOpen && activeTrigger === 'desktop'}
-              onClose={() => setIsOpen(false)}
-              triggerRef={desktopTriggerRef}
-              avatarUrl={avatarUrl}
-              displayName={displayName}
-              role={role}
-              moderatorPendingItemCount={moderatorPendingItemCount}
-              jobsBadgeCount={jobsBadgeCount}
-              jobsBadgeLabel={jobsBadgeLabel}
-              onSignOut={onSignOut || (() => {})}
-              renderLink={renderLink}
-              labels={userMenuLabels || {}}
-              resolveHref={resolveHref}
-            />
+            <UserMenu {...userMenuProps} collapsed={collapsed} isOpen={isOpen && activeTrigger === 'desktop'} triggerRef={desktopTriggerRef} />
           </div>
         </div>
       </nav>

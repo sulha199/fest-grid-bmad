@@ -1,4 +1,4 @@
-import { LucideIcon, User, MapPin, Radio, FileText, ShieldAlert, Archive, Sparkles, Activity, Puzzle, ListChecks } from 'lucide-react';
+import { LucideIcon, User, MapPin, Radio, FileText, ShieldAlert, Archive, Sparkles, Activity, Puzzle, ListChecks, ScrollText, ShieldCheck } from 'lucide-react';
 
 export interface ProfileMenuEntry {
   id: string;
@@ -79,5 +79,21 @@ export const profileMenuEntries: ProfileMenuEntry[] = [
     href: '/moderator/tools',
     icon: Activity,
     requiresModerator: true,
+  },
+];
+
+/** The legal pages, shown to signed-out and signed-in visitors alike. Both are public routes. */
+export const legalMenuEntries: ProfileMenuEntry[] = [
+  {
+    id: 'terms',
+    labelKey: 'terms',
+    href: '/terms',
+    icon: ScrollText,
+  },
+  {
+    id: 'privacy',
+    labelKey: 'privacy',
+    href: '/privacy',
+    icon: ShieldCheck,
   },
 ];
