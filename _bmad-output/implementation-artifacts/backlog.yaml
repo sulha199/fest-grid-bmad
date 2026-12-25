@@ -4386,3 +4386,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, pkg:database],
      note: "Deferred from: slice review of C14 (stories 15.2 and 15.4) (2026-12-25). 5 findings."}
+
+  FIND-261225-7z7:
+    {type: finding, status: backlog, created: 2026-12-25,
+     impact: internal, effort: s,
+     title: "Slice C14 review 2 deferrals: source label of an ids call against AC 3, switch ratchet regex gaps",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: slice review 2 of C14 (stories 15.2 and 15.4) (2026-12-25). 2 findings."}
