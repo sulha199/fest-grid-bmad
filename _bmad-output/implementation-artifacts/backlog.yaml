@@ -4500,3 +4500,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, pkg:database, pkg:domain, pkg:ui],
      note: "Deferred from: code review of slice C19 (2026-12-25). 8 findings."}
+
+  FIND-261225-b56:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Slice C19 review round 2: archive and post-events zone not settled, feature_interests cap, Scout label vs card row, ratchet checks presence only",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events, pkg:database, pkg:domain, pkg:ui],
+     note: "Deferred from: code review of slice C19, round 2 (2026-12-25). 4 findings."}
