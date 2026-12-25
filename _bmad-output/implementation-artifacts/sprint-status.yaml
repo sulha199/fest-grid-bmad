@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-25T13:18:12Z
+last_updated: 2026-12-25T13:36:00Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2675,7 +2675,7 @@ development_status:
   # Added 2026-12-25: Scout (PRD 3.23, FR157 to FR166; spine AD-70 to AD-75; planning-artifacts/scout-shared-contracts.md).
   epic-16: backlog
   16-1-fix-the-scout-data-structure-tables-and-shared-types: done
-  16-2-sort-events-by-start-time-inside-a-day: in-progress
+  16-2-sort-events-by-start-time-inside-a-day: review
   16-3-tell-clients-when-the-event-catalogue-has-changed: backlog
   16-4-turn-saved-filters-into-one-safe-condition: backlog
   16-5-show-one-coming-soon-popup-and-record-interest: backlog

@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.2
 - Story key: `16-2-sort-events-by-start-time-inside-a-day`
-- Status: in-progress
+- Status: review
 - Process tier: Full (it changes the order of the most used query for every list)
 - Slice: C19 (wave 1, second of two: 16.1, then 16.2). 16.1 is `done`; this story shares no file with it (contracts 11).
 - Depends on: none. Best merged before Story 15.7 (contracts 12.1). Stories 16.9 and 16.10 read the day rule (`resolveEventSortDay`) later.
@@ -69,8 +69,8 @@ Source: `epics.md`, "Story 16.2" (AC 1 to 5, kept in meaning); `scout-shared-con
 
 Code review 2026-12-25 (`bmad-code-review`, range `d538d09c..84eacf53`, three layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor). No decision-needed finding; no high or medium finding remains. 2 patch (low), 4 defer, 20 dismissed as noise or by-design.
 
-- [ ] [Review][Patch] Parity test: add a fixture whose flagged row has display dates different from its real dates (a registration label row: `display_end_date` null, real end date set) and a month row with no end date, so AC 3 covers the one place where `scheduleEndDate` could differ from `COALESCE(display_end_date, display_start_date)` [apps/backend/src/lib/events/event-sort-order.parity.test.ts:20]
-- [ ] [Review][Patch] Misleading comment: the parity test header says `EventListView` uses `resolveEventSortDay` (it calls `selectCardDisplaySchedule`, which calls `selectDisplaySchedule`); say so [apps/backend/src/lib/events/event-sort-order.parity.test.ts:10]
+- [x] [Review][Patch] Parity test: add a fixture whose flagged row has display dates different from its real dates (a registration label row: `display_end_date` null, real end date set) and a month row with no end date, so AC 3 covers the one place where `scheduleEndDate` could differ from `COALESCE(display_end_date, display_start_date)` [apps/backend/src/lib/events/event-sort-order.parity.test.ts:20] — fixed: fixtures `registration-label-ends-06-10` (stage `registration`, real end 06-10, ends on the boundary day) and `month-no-end-date`
+- [x] [Review][Patch] Misleading comment: the parity test header says `EventListView` uses `resolveEventSortDay` (it calls `selectCardDisplaySchedule`, which calls `selectDisplaySchedule`); say so [apps/backend/src/lib/events/event-sort-order.parity.test.ts:10] — fixed: header now says so
 - [x] [Review][Defer] The label-row rescue sort in `selectCardDisplaySchedule` still orders by `localeCompare` on the start date and the raw `eventStartTime` (`'99'` for none), not by the shared sort key (`09:00` and `09:00:00` compare unequal, no month rule) [packages/domain/src/events/select-card-display-schedule.ts:59] — deferred, the Story 11.14 logic that AC 4 says to keep as it is; only reached when a flagged label row is rescued
 - [x] [Review][Defer] A page left open past the viewer's midnight renders cards with `new Date()` while the loaded order used the day of the fetch, so a card can show the next schedule before the list is refetched [packages/ui/src/features/events/EventListView.tsx] — deferred, the same gap existed with the UTC day; fixing it needs a shared "list instant"
 - [x] [Review][Defer] A schedule payload without `datePrecision` (a list document that does not select it) reads a month row as a day row at its first day [packages/domain/src/events/schedule-sort-key.ts:44] — deferred, AC 7 keeps the list documents unchanged; the Archive card shows a date only
@@ -319,7 +319,7 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, slice C19.
 - **Approved choices (gate, delegate: decider, 2026-12-25):** all seven were applied as written: no scoped zone in `EventListView`; Archive document not changed; month rule by `datePrecision === 'month'` alone; third parameter of `selectCardDisplaySchedule` doubles as the viewer's zone; `load-candidates.test.ts` comparator allowed (not needed); `EXPLAIN` on a scratch database; one pull request. Owner rules applied: nearest time first by default; a running event stands under its start date (real-database case `running` sorts before `today`).
 - **AC 1:** real-database order cases (`events-default-order-start-time.test.ts`): running event above today's; timed before untimed; `HH:MM` and `HH:MM:SS` equal (id breaks the tie); next schedule untimed with a timed past main schedule sorts as untimed of the next day; month row after the dated rows of its month. Paging with small limits walks the same sequence.
 - **AC 2:** `nextDateSortSql` and its text unchanged; the pinned-date branch, `sortByFavoritedAt`, `load-candidates.ts` and the ranked Discovery code are untouched. Their existing tests pass with no edit (full backend suite, through the row-count ratchet).
-- **AC 3:** `resolveEventSortDay` (exact contracts 6.4 shape), `SelectableSchedule.datePrecision`, `selectDisplaySchedule` third parameter. Parity test `event-sort-order.parity.test.ts`: 15 fixture events, database order equals domain order at `2033-06-10T16:59:59Z` and `17:00:00Z` (Asia/Jakarta) and `09:59:59Z` and `10:00:00Z` (Pacific/Honolulu), plus a check that the fixture changes order across Jakarta midnight.
+- **AC 3:** `resolveEventSortDay` (exact contracts 6.4 shape), `SelectableSchedule.datePrecision`, `selectDisplaySchedule` third parameter. Parity test `event-sort-order.parity.test.ts`: 15 fixture events, database order equals domain order at `2033-06-10T16:59:59Z` and `17:00:00Z` (Asia/Jakarta) and `09:59:59Z` and `10:00:00Z` (Pacific/Honolulu), plus a check that the fixture changes order across Jakarta midnight (follow-up round: 17 fixture events, two more added).
 - **AC 4:** `EventListView` takes `viewerTimezone`; six pages pass it; `home-content.tsx` distance pick passes the viewer's zone and `cardTimezone` is removed; ratchet `apps/web/src/event-list-view-viewer-timezone.ratchet.test.ts` (names the file of a page that forgets it, with negative controls); `EventListView.viewer-timezone.test.tsx` (just before and after Jakarta midnight, no prop = UTC day, a scoped provider's zone is ignored). The Story 11.14 label correction is kept and now compares with the chooser's own day.
 - **AC 5:** new case in `events-default-order-tiebreak.test.ts` (8, 4 and 3 events of equal date and time, paged with sizes 1, 3, 5, 7); the old case is unchanged.
 - **AC 6, cost:** `EXPLAIN (ANALYZE, BUFFERS)` of the real resolver's list query (built by the real code: `buildEventListVisibilityConditions`, field map, `mainSchedulesOnly`, joins, `buildDefaultEventDateOrder`, ids only) on a scratch database (local PostgreSQL 16, schema copied from the dev database, never the shared test database or production): 30,000 events, 59,925 schedules (75 `month` rows, one extra non-main schedule per day event, about three quarters upcoming), 22,423 events visible. Five interleaved runs each, execution time in ms, sorted:
@@ -333,6 +333,13 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, slice C19.
 - **Architecture diagram:** no change needed (no service, queue, Lambda, scraper, database, hosting provider or major library added). `docs/infrastructure/2-backend.md`: the two sentences that said the list's default order is a date now say date, then start time, then event id.
 - **Owner step after merge (not this story):** open Discovery and one account page and check that two events of one day appear in time order and that a card's date is the date of its place in the list.
 
+### Review follow-up round (2026-12-25, `bmad-dev-story`)
+
+- ✅ Resolved review finding [low]: parity test gained a registration label row whose display dates differ from its real dates and a month row with no end date (17 fixtures now); the database and domain orders agree at all four instants. ✅ Resolved review finding [low]: the parity test header no longer says `EventListView` uses `resolveEventSortDay`.
+- **Class search:** the false "`EventListView` uses `resolveEventSortDay`" claim appears nowhere else (grep over `apps`, `packages`, `docs`). The fixture gap (a row whose display dates differ from its real dates) is the only parity-test input class missing; no other test or production code changed.
+- **Test that fails without the fix:** the new fixtures are the test. Checked by a temporary mutation (domain `scheduleStartDate` ignoring `displayStartDate`): 3 of 4 instant cases failed, then reverted. The comment fix has no behaviour, so no test is possible for it.
+- Final runs: lint 8/8 and build 8/8 pass; the full test run shows only `[infrastructure]` failures (missing prod deploy variables, as recorded above; two when that package runs alone on the untouched tree, 37 inside the full run), none elsewhere. Legal docs: no change. No production code, AC, scope or architecture changed.
+
 ### File List
 
 - `packages/domain/src/events/schedule-sort-key.ts` (new)
@@ -345,7 +352,7 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, slice C19.
 - `packages/domain/src/events/index.ts`
 - `apps/backend/src/lib/events/event-list-conditions.ts`
 - `apps/backend/src/lib/events/event-list-conditions.test.ts`
-- `apps/backend/src/lib/events/event-sort-order.parity.test.ts` (new)
+- `apps/backend/src/lib/events/event-sort-order.parity.test.ts` (new; follow-up round: two fixtures, header comment)
 - `apps/backend/src/schema/events-default-order-start-time.test.ts` (new)
 - `apps/backend/src/schema/events-default-order-tiebreak.test.ts`
 - `apps/backend/src/schema/resolvers.ts` (comment only)
@@ -369,3 +376,4 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, slice C19.
 
 - 2026-12-25: Story created (`bmad-create-story`, slice C19). Status `ready-for-dev`.
 - 2026-12-25: Implemented (`bmad-dev-story`, slice C19): shared sort key and `resolveEventSortDay` in `packages/domain`, one timestamp per subquery in `buildDefaultEventDateOrder`, `viewerTimezone` on `EventListView` and its six pages, parity, paging, order and ratchet tests, `EXPLAIN` before and after (ratio 0.91 and 0.99), docs sentence. Status `review`.
+- 2026-12-25: Addressed code review findings - 2 items resolved (follow-up round, `bmad-dev-story`): parity fixtures for a registration label row and a month row without an end date; parity test header comment corrected. Status `review`.

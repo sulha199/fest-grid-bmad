@@ -8,14 +8,15 @@ import { buildDefaultEventDateOrder } from './event-list-conditions.js';
 
 /**
  * Story 16.2 (AD-70 rule 3, AC 3): the day rule exists twice, once in SQL (`buildDefaultEventDateOrder`) and once in the domain
- * (`resolveEventSortDay`, which `EventListView` and later the Scout day labels use). This test runs both on the same fixture events and
+ * (`resolveEventSortDay`, which the Scout day labels of Stories 16.9 and 16.10 will use; `EventListView` reaches the same rule through
+ * `selectCardDisplaySchedule`, which calls `selectDisplaySchedule`, both built on the one shared sort key). This test runs both on the same fixture events and
  * requires the same id sequence, at the instants just before and just after local midnight in a zone east of UTC (Asia/Jakarta, UTC+7)
  * and one west of it (Pacific/Honolulu, UTC-10; neither has daylight saving, so the fixtures do not depend on the day the suite runs).
  * Every fixture lives on far-future dates under a unique name prefix and is deleted afterwards (row-count ratchet).
  */
 const PREFIX = 'sort-parity ';
 
-type Row = { date: string; end?: string; time?: string | null; main?: boolean; precision?: 'day' | 'month'; display?: boolean };
+type Row = { date: string; end?: string; time?: string | null; main?: boolean; precision?: 'day' | 'month'; display?: boolean; stage?: 'event' | 'registration' };
 
 const FIXTURES: Record<string, Row[]> = {
   // The first schedule ends on a boundary day; the viewer's day decides whether it is still the next one.
@@ -37,6 +38,12 @@ const FIXTURES: Record<string, Row[]> = {
   'dated-06-30': [{ date: '2033-06-30', time: '22:00:00' }],
   'dated-06-30-untimed': [{ date: '2033-06-30' }],
   'dated-07-01': [{ date: '2033-07-01', time: '01:00:00' }],
+  // A registration label row: `display_start_date` is the real END date and `display_end_date` is null (generated columns), so the display
+  // dates differ from the real dates. The domain reads `scheduleEndDate` from them and must agree with `COALESCE(display_end_date, display_start_date)`.
+  // It ends on the boundary day (06-10), so the viewer's day decides whether it is still the next row.
+  'registration-label-ends-06-10': [{ date: '2033-06-05', end: '2033-06-10', time: '09:00:00', stage: 'registration', main: true }, { date: '2033-06-25', time: '10:00:00', main: false }],
+  // A month row with no end date sorts by its start date (the SQL `COALESCE(display_end_date, display_start_date)`) with the month marker.
+  'month-no-end-date': [{ date: '2033-06-18', precision: 'month' }],
   // A hidden row (not flagged) never counts, whatever its date.
   'hidden-early-row': [{ date: '2033-06-02', time: '01:00:00', display: false, main: false }, { date: '2033-06-15', time: '11:00:00', main: true }],
 };
@@ -66,6 +73,7 @@ test('the database order and the domain day rule give the same event order', asy
         eventStartTime: row.time ?? null,
         isMainSchedule: row.main ?? index === 0,
         isDisplay: row.display ?? true,
+        stage: row.stage ?? 'event',
         datePrecision: row.precision ?? 'day',
       });
     }
