@@ -83,6 +83,24 @@ test('scoreMonth: an exact-day item the model marks `month` on the 15th under a 
   assert.match(lines, /Exact-day item-runs with NO matched model event .*: 2 of 4\./);
 });
 
+test('formatMonthReport: an exact-day item with no matched event in a majority of runs is listed under the gated line (hand-calculated)', () => {
+  const l: MonthLabels = { 'p-x': [{ name: 'Omega Fair', kind: 'exact-day', startDate: '2027-08-15' }, { name: 'Sigma Show', kind: 'exact-day', startDate: '2027-09-20' }] };
+  // Item 1 comes back (as month) in runs 0 and 1 only: unmatched in 3 of 5, and month in 2 of 5 (40%, no MAJORITY).
+  // Item 2 comes back (as a day) in runs 0 to 2: unmatched in 2 of 5, not a majority.
+  const c = [0, 1, 2, 3, 4].map((i) =>
+    cell('p-x', 'B', i, answer([
+      ...(i < 2 ? [ev('Omega Fair', [sched('2027-08-15', { datePrecision: 'month' })])] : []),
+      ...(i < 3 ? [ev('Sigma Show', [sched('2027-09-20')])] : []),
+    ]))
+  );
+  const r = scoreMonth(c, l, ['p-x']);
+  assert.deepStrictEqual(r.B.posts[0].exactDay.map((f) => [f.monthRuns, f.unmatchedRuns, f.majority]), [[2, 3, false], [0, 2, false]]);
+  assert.match(
+    formatMonthReport(r).join('\n'),
+    /\nEXACT-DAY ITEM RETURNED AS MONTH IN A MAJORITY OF RUNS: 0 item\(s\)\nEXACT-DAY ITEM NOT MATCHED IN A MAJORITY OF RUNS: 1 item\(s\) \(#1 item 1\)/
+  );
+});
+
 test('scoreMonth: the reported figures (month-only share, skippedItems, the five counts, recurring items, the stepped path)', () => {
   const r = scoreMonth(cells, labels, set);
   // Arm B, post #1: Beta comes back `month` in both runs, but the impossible date of run 1 is kept as a day row by the code (raw 3 of 4, after the code 2 of 4).

@@ -351,10 +351,14 @@ export function formatMonthReport(report: MonthReport): string[] {
     for (const post of a.posts) {
       for (const f of post.exactDay) lines.push(`- #${post.post} item ${f.item}: returned as month in ${f.monthRuns} of ${f.answeredRuns} runs (${pct(f.monthRuns, f.answeredRuns)})${f.majority ? ' MAJORITY' : ''}; reported, after the code: ${f.monthRunsAfterCode}; no event matched in ${f.unmatchedRuns} run(s)`);
     }
+    // An item that matched nothing in most runs has no `month` figure to speak of: without this line a 0 below would read as a pass.
+    const notMatched = a.posts.flatMap((post) => post.exactDay.filter((f) => f.unmatchedRuns * 2 > f.answeredRuns).map((f) => `#${post.post} item ${f.item}`));
+    const armPrefix = arm === 'B' ? '' : 'ARM A, FOR COMPARISON: ';
     lines.push(
       `Pooled: ${a.exactDayItems} exact-day item(s); item-runs returned as month ${a.exactDayAsMonth} of ${a.exactDayPairs} (${pct(a.exactDayAsMonth, a.exactDayPairs)}); reported, still month after the code: ${a.exactDayAsMonthAfterCode}.`,
       `Exact-day item-runs with NO matched model event (not counted above; a 0 on the gated line with many here means the names or the labels file do not pair): ${a.exactDayUnmatched} of ${a.exactDayPairs}.`,
-      `${arm === 'B' ? '' : 'ARM A, FOR COMPARISON: '}EXACT-DAY ITEM RETURNED AS MONTH IN A MAJORITY OF RUNS: ${a.exactDayMajorityItems} item(s)`
+      `${armPrefix}EXACT-DAY ITEM RETURNED AS MONTH IN A MAJORITY OF RUNS: ${a.exactDayMajorityItems} item(s)`,
+      `${armPrefix}EXACT-DAY ITEM NOT MATCHED IN A MAJORITY OF RUNS: ${notMatched.length} item(s)${notMatched.length === 0 ? '' : ` (${notMatched.join(', ')})`}`
     );
   }
   lines.push('', '## Reported, not gated');
