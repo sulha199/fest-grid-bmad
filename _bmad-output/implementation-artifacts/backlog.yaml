@@ -4470,3 +4470,18 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: code review of story-15.3 (2026-12-25). 2 findings."}
+  BUG-261225-kcu:
+    {type: bug, status: backlog, created: 2026-12-25,
+     impact: compliance, effort: m,
+     title: "Privacy gaps the new Privacy Policy had to disclose: PostHog not reset on sign-out, no deletion period for some data, image opt-in mismatch, no Terms link at sign-in",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:auth, pkg:analytics, app:backend, app:infrastructure],
+     note: "Deferred from: quick-dev review of user-menu-legal-pages (2026-12-25). 4 findings."}
+
+  FIND-261225-ikg:
+    {type: finding, status: backlog, created: 2026-12-25,
+     impact: user-visible, effort: s,
+     title: "The profile user menu lacks the WAI-ARIA menu keyboard pattern (focus on first item, arrows, Home, End)",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui],
+     note: "Deferred from: quick-dev review of user-menu-legal-pages (2026-12-25). 1 finding, the fifth of that section."}
