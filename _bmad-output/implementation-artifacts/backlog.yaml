@@ -4249,6 +4249,14 @@ items:
      impact: user-visible, effort: s,
      note: "Story 11.34 gate answer (b), path E: the correction job does not call applyMonthPrecision on purpose (a correction is always a day); a month in the proposal stays the invented first day and applying it writes a day row."}
 
+  FIND-261225-een:
+    {type: finding, status: backlog, created: 2026-12-25, parent: CC-261223-j4n,
+     title: "Story 11.34 review deferrals: duplicate month rows, invented-day pairing, local readers, deploy skew, stepped mixed rows",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     impact: internal, effort: s,
+     note: "Deferred from: code review of story-11.34 (2026-12-25). 5 batched edge cases, none user-visible today; 1 batched row."}
+
   FIND-261224-cnt:
     {type: finding, status: backlog, created: 2026-12-24,
      title: "Story 11.33 round 2 review deferrals: latent month-row edge cases for Story 11.34",

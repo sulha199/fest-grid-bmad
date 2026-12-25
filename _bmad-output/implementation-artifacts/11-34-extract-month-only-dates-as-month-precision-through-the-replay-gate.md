@@ -8,7 +8,7 @@ baseline_commit: 0e2615a541b4dbcb4aee639078bc72f170c3e4df
 
 - Epic: 11
 - Story ID: 11.34
-- Status: ready-for-dev
+- Status: in-progress
 - Process tier: Full (extraction prompt and schema change)
 - Where: local (the replay gate runs real posts with images on the owner's key; the dev agent never makes a live call and never asks for a key)
 - Slice: L12 (this story only). Branch `claude/p-11-34`. The owner merges; no agent merges (a merge to master deploys production). Never touch Story 11.35 (slice C12, rule M) or Story 15.1 (slice C13): other sessions may be running them.
@@ -372,3 +372,16 @@ Do not touch: the Story 11.2 gate tool and its modules (`apps/backend/scripts/ru
 ## Change Log
 
 - 2026-12-25: story created from `epics.md`, the proposal's section 4.1, the Story 11.36 record and the owner's decisions; three owner answers recorded in the story-creation session (span kept as a day range, a new read-only scorer, the writer path plus the registration-stage fix with one AD-58 sentence).
+
+### Review Findings
+
+Code review 2026-12-25 (branch diff `origin/master...HEAD`, three layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor; all three read the four rule files). Owner answer to the one decision, 2026-12-25: gate the scorer on the model's raw answer.
+
+- [ ] [Review][Patch] Scorer gated figure counts the row after `applyMonthPrecision`, so an exact-day item the model marked `month` is not counted when the code removes the precision (weekdays, later-month end, invalid start). Owner decision: the gated line `EXACT-DAY ITEM RETURNED AS MONTH IN A MAJORITY OF RUNS` counts `datePrecision: 'month'` as the model returned it (raw event, before the function); the after-code figure stays as a reported figure; update the tests with hand-calculated numbers and the paragraph in `extraction-accuracy-eval.md` [packages/domain/src/extraction-eval/month-recording-score.ts:242]
+- [ ] [Review][Patch] Dev Agent Record is empty and the story file is stale: Status `ready-for-dev`, tasks unchecked, no Gate run record, File List, size report line of `extraction-variant-checks` (AC 1), `EXPLAIN` re-run (AC 8), `plan` candidate hashes marked "not yet recorded in `extraction-fingerprints.ts`" (Task 2.3), and the "Re-extraction duplicate paths" A to E section that gate answer (b) says is recorded here (the checkbox at line 305 points to a section that does not exist). Fill them from real runs only; if a run was not done, say so [story file, "Dev Agent Record"]
+- [ ] [Review][Patch] `epics.md` Story 11.34 still names the name rule in two places the tidy missed: "Story 11.36 done (the name rule)" in Depends on, and "rule 4d, the month normalisation and the name rule fall away" in the NOT TAKEN paragraph (the label is `4e`) [_bmad-output/planning-artifacts/epics.md:7115, 7117]
+- [x] [Review][Defer] Two `month` rows of one event in the same month (for example two stages) become identical whole-month rows; `mergeSchedules` matches only one — deferred, rare model answer, pre-existing shape of the multi-schedule merge [packages/domain/src/events/apply-month-precision.ts:94]
+- [x] [Review][Defer] A re-extract of an event stored earlier with an invented day (`05-09`) does not pair on date with the new `05-01` month row (date score 0, name only) and may become an orphan plus a new stub — deferred, same class as duplicate paths D and E, outside the 106 hand-written rows [packages/domain/src/events/pair-post-events.ts:89]
+- [x] [Review][Defer] Local-only readers (`layer2/read-post.ts`, `poc-ingestion-preview.ts`, `gate-highlight.ts`) call the transform without `applyMonthPrecision`; a `month` row from them would not be normalised — deferred, none writes schedules to a database (answer files and previews), add the call if one ever does [packages/domain/src/events/transform-gemini-response-to-event-info.ts]
+- [x] [Review][Defer] Deploy skew: an AI processor deployed before the ingestor sends a `month` row an old ingestor stores as a plain first-to-last-day range — deferred, one CDK deploy, window of seconds to minutes; name the deploy order in the pull request [apps/backend/src/lib/ai-processor/process-ai-job.ts]
+- [x] [Review][Defer] Stepped path: the item is one event only when every step returns it as `month`; a `day` row with an invented day in one step gives a second key — deferred, known limit, not fixable in code [apps/backend/src/lib/ai-processor/process-ai-job.cursor.test.ts]

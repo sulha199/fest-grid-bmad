@@ -1466,3 +1466,11 @@ Not implemented here per this investigation's explicit scope (investigation only
 - "Mulai dari" line is drawn by `EventActionPanel.tsx` (standalone branch) and `RegistrationStatusBlock.tsx` with the same class string; a shared line component would remove the `!(!pending && REGISTER && registration)` coupling. The standalone branch (non-REGISTER primary, pending or failed read) has no test.
 - Tests cover the page route only for the wrapper cases (the popup path is covered by e2e written but not run); the sheet header line is tested from the side card only (not the bar); `seed.ts` has no assertion of its five tiers, which three e2e specs rely on; `mapper.test.ts` label parity uses substring checks on `mapper.ts` and a fixed count of 8.
 - Process: browser proof (e2e, a11y, parity) and the owner's screenshots (AC 13) were not run in the sandbox; `done` should wait for a green CI.
+
+## Deferred from: code review of story-11.34 (2026-12-25)
+
+- Two `month` rows of one event in the same month (for example two stages) become identical whole-month rows; `mergeSchedules` matches only one (`apply-month-precision.ts`). Rare model answer.
+- A re-extract of an event stored earlier with an invented day does not pair on date with the new first-of-month row (date score 0) and may become an orphan plus a new stub (`pair-post-events.ts`). Same class as duplicate paths D and E.
+- Local-only readers (`layer2/read-post.ts`, `poc-ingestion-preview.ts`, `gate-highlight.ts`) call the transform without `applyMonthPrecision`; none writes schedules to a database. Add the call if one ever does.
+- Deploy skew: an AI processor deployed before the ingestor sends a `month` row that an old ingestor stores as a plain first-to-last-day range. Name the deploy order in the pull request.
+- Stepped path: a month item is one event only when every step returns it as `month`; a `day` row with an invented day in one step gives a second key. Known limit.
