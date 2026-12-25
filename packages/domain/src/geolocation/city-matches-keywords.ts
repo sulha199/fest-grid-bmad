@@ -92,3 +92,22 @@ export function checkCandidateCity(candidate: CityCheckCandidate, keywords: read
   const address = candidate.formattedAddress ?? '';
   return named.some((name) => addressNames(address, name)) ? 'match' : 'mismatch';
 }
+
+const PLACE_TEXT_SEPARATORS = /[,;/|]/;
+
+/**
+ * Story 11.35 (rule M, "a city alone is not a place anchor"): is a venue text only the name of a city or region?
+ * Every part of the text (split at a comma, semicolon, slash or bar) must be a listed city or regency (under its other spellings and
+ * without "Kota", "Kabupaten", "City"), or the same name as one of `ownAreaNames`, the city, province or admin area that the geocoder
+ * stored for the SAME row. Cannot detect: a city that is not on the list and that the row does not name itself, a country name, a text
+ * in another script, and a text that adds a district or street to the city (that one is a place, not a city).
+ */
+export function isCityOnlyPlaceText(text: string | null | undefined, ownAreaNames: ReadonlyArray<string | null | undefined> = []): boolean {
+  const parts = (text ?? '').split(PLACE_TEXT_SEPARATORS).filter((part) => part.trim() !== '');
+  if (parts.length === 0) return false;
+  const own = ownAreaNames.map((name) => canonicalName(name ?? '')).filter((name) => name !== '');
+  return parts.every((part) => {
+    const name = canonicalName(part);
+    return name !== '' && (KNOWN_CITY_NAMES.has(name) || own.includes(name));
+  });
+}

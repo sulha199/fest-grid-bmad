@@ -53,7 +53,7 @@ function eventEvidence(overrides: Partial<DedupReviewEventEvidence> = {}): Dedup
     detailLevel: 'full',
     categories: [],
     types: [],
-    schedules: [{ isMain: true, startDate: '2026-11-08', endDate: null, startTime: null, endTime: null, timezone: null, title: null, location: null }],
+    schedules: [{ isMain: true, startDate: '2026-11-08', datePrecision: 'day', endDate: null, startTime: null, endTime: null, timezone: null, title: null, location: null }],
     sourcePosts: [],
     ...overrides,
   };
@@ -78,6 +78,8 @@ function pair(overrides: Partial<DedupReviewExportPair> = {}, signals: Partial<D
       sharedLink: false,
       coreNameSimilarity: 0.4,
       coreLift: false,
+      monthRule: null,
+      monthNameOnly: false,
       ...signals,
     },
     sameAccount: true,
@@ -283,6 +285,10 @@ test('checkDedupReviewFloor - each rule refuses on its own, in order', () => {
     ['low tier', fresh({ pair: pair({}, { tier: 'low' }) }), 'low-tier'],
     ['a mid that only the core-name clue made', fresh({ pair: pair({}, { coreLift: true }) }), 'core-name-only'],
     ['a low tier is refused as low-tier even when the clue lifts', fresh({ pair: pair({}, { tier: 'low', coreLift: true }) }), 'low-tier'],
+    ['a mid that only rule M (the month-placeholder match) made', fresh({ pair: pair({}, { monthRule: 'm1', monthNameOnly: true }) }), 'month-rule-only'],
+    ['the core-name reason comes before the rule-M one', fresh({ pair: pair({}, { coreLift: true, monthRule: 'm2' }) }), 'core-name-only'],
+    ['a low tier is refused as low-tier even when rule M lifts', fresh({ pair: pair({}, { tier: 'low', monthRule: 'm3' }) }), 'low-tier'],
+    ['the rule-M reason comes before an earlier undo', fresh({ pair: pair({ undoneMergeCount: 1 }, { monthRule: 'm1' }) }), 'month-rule-only'],
     ['an earlier undo', fresh({ pair: pair({ undoneMergeCount: 1 }) }), 'undone-before'],
     ['no anchor at all', fresh({ pair: pair({}, { organizerMatch: false }) }), 'no-anchor'],
     ['a shared link without a venue match', fresh({ pair: pair({}, { organizerMatch: false, sharedLink: true, venueMatch: false }) }), 'no-anchor'],
@@ -299,8 +305,8 @@ test('checkDedupReviewFloor - each rule refuses on its own, in order', () => {
           newEvent: eventEvidence({
             slug: 'ig_p_def',
             schedules: [
-              { isMain: true, startDate: '2026-11-08', endDate: null, startTime: null, endTime: null, timezone: null, title: null, location: null },
-              { isMain: false, startDate: '2026-12-25', endDate: null, startTime: null, endTime: null, timezone: null, title: null, location: null },
+              { isMain: true, startDate: '2026-11-08', datePrecision: 'day', endDate: null, startTime: null, endTime: null, timezone: null, title: null, location: null },
+              { isMain: false, startDate: '2026-12-25', datePrecision: 'day', endDate: null, startTime: null, endTime: null, timezone: null, title: null, location: null },
             ],
           }),
         }),
@@ -309,7 +315,7 @@ test('checkDedupReviewFloor - each rule refuses on its own, in order', () => {
     ],
     [
       'an unreadable schedule date',
-      fresh({ pair: pair({ newEvent: eventEvidence({ slug: 'ig_p_def', schedules: [{ isMain: true, startDate: 'soon', endDate: null, startTime: null, endTime: null, timezone: null, title: null, location: null }] }) }) }),
+      fresh({ pair: pair({ newEvent: eventEvidence({ slug: 'ig_p_def', schedules: [{ isMain: true, startDate: 'soon', datePrecision: 'day', endDate: null, startTime: null, endTime: null, timezone: null, title: null, location: null }] }) }) }),
       'schedule-uncovered',
     ],
     ['numbers that differ', fresh({ pair: pair({ newEvent: eventEvidence({ slug: 'ig_p_def', name: 'GembiRun Loka 2026 Part 2' }), candidate: eventEvidence({ name: 'GembiRun Loka 2026 Part 1' }) }) }), 'name-mismatch'],
@@ -325,8 +331,8 @@ test('checkDedupReviewFloor - a shared link with a venue match reaches 90 days; 
     fresh({
       pair: pair(
         {
-          candidate: eventEvidence({ name: 'GembiRun Loka 2026', schedules: [{ isMain: true, startDate: '2026-10-21', endDate: null, startTime: null, endTime: null, timezone: null, title: null, location: null }] }),
-          newEvent: eventEvidence({ slug: 'ig_p_def', name: 'Lari Gembira Loka', schedules: [{ isMain: true, startDate: '2026-11-08', endDate: null, startTime: null, endTime: null, timezone: null, title: null, location: null }] }),
+          candidate: eventEvidence({ name: 'GembiRun Loka 2026', schedules: [{ isMain: true, startDate: '2026-10-21', datePrecision: 'day', endDate: null, startTime: null, endTime: null, timezone: null, title: null, location: null }] }),
+          newEvent: eventEvidence({ slug: 'ig_p_def', name: 'Lari Gembira Loka', schedules: [{ isMain: true, startDate: '2026-11-08', datePrecision: 'day', endDate: null, startTime: null, endTime: null, timezone: null, title: null, location: null }] }),
         },
         { organizerMatch: false, sharedLink: true, venueMatch: true, minDayDiff: days, nameSimilarity: 0.1 }
       ),
@@ -340,7 +346,7 @@ test('checkDedupReviewFloor - an organizer pair that shares only a link (no venu
   // makes on purpose: a link alone widens the window when the organizer anchor holds. A recurring series that shares one
   // link is kept apart by the name check (differing numbers or qualifiers) and by the reviewer, not by the floor.
   const linkOnly = (days: number) => fresh({ pair: pair({}, { organizerMatch: true, sharedLink: true, venueMatch: false, minDayDiff: days }) });
-  const candidateOn = (startDate: string) => eventEvidence({ schedules: [{ isMain: true, startDate, endDate: null, startTime: null, endTime: null, timezone: null, title: null, location: null }] });
+  const candidateOn = (startDate: string) => eventEvidence({ schedules: [{ isMain: true, startDate, datePrecision: 'day', endDate: null, startTime: null, endTime: null, timezone: null, title: null, location: null }] });
   const sixty = fresh({ pair: pair({ candidate: candidateOn('2026-09-09') }, { organizerMatch: true, sharedLink: true, venueMatch: false, minDayDiff: 60 }) });
   assert.strictEqual(checkDedupReviewFloor(sixty), null);
   assert.strictEqual(checkDedupReviewFloor(linkOnly(91)), 'outside-window');
@@ -401,7 +407,7 @@ test('judgeDedupReviewDecision - an accept-override: no floor and no tier skip, 
     ['no anchor', lookup({ pair: pair({}, { organizerMatch: false }) })],
     ['a venue conflict', lookup({ venueConflict: true })],
     ['outside the window', lookup({ pair: pair({}, { minDayDiff: null }) })],
-    ['a schedule the window does not cover', lookup({ pair: pair({ newEvent: eventEvidence({ slug: 'ig_p_def', schedules: [{ isMain: true, startDate: '2027-03-01', endDate: null, startTime: null, endTime: null, timezone: null, title: null, location: null }] }) }) })],
+    ['a schedule the window does not cover', lookup({ pair: pair({ newEvent: eventEvidence({ slug: 'ig_p_def', schedules: [{ isMain: true, startDate: '2027-03-01', datePrecision: 'day', endDate: null, startTime: null, endTime: null, timezone: null, title: null, location: null }] }) }) })],
     ['names that contradict', lookup({ pair: pair({ newEvent: eventEvidence({ slug: 'ig_p_def', name: 'GembiRun Loka 2026 Part 2' }), candidate: eventEvidence({ name: 'GembiRun Loka 2026 Part 1' }) }) })],
   ];
   for (const [label, input] of refusedByTheFloor) {

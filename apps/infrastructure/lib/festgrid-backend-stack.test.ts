@@ -1091,6 +1091,39 @@ test('FestgridBackendStack: DEDUP_CORE_NAME_CLUE is on the Ingestor, AI-processo
   }
 });
 
+// Story 11.35 (AD-30 Rule 7, planned rule M): the month-placeholder switch is off until the owner sets the repository variable
+// DEDUP_MONTH_PLACEHOLDER to "place" or "all". It is on the same three Lambdas as DEDUP_CORE_NAME_CLUE and no other.
+test('FestgridBackendStack: DEDUP_MONTH_PLACEHOLDER is on the Ingestor, AI-processor and API Lambdas only, default "off"', () => {
+  const original = process.env.DEDUP_MONTH_PLACEHOLDER;
+  const check = (stackId: string, expected: string) => {
+    const template = Template.fromStack(new FestgridBackendStack(new cdk.App(), stackId, { stageName: 'dev' }));
+    const carrying = Object.entries(template.findResources('AWS::Lambda::Function')).filter(
+      ([, resource]) => 'DEDUP_MONTH_PLACEHOLDER' in ((resource.Properties as { Environment?: { Variables?: Record<string, unknown> } }).Environment?.Variables ?? {}),
+    );
+    assert.strictEqual(carrying.length, 3, 'exactly three Lambdas read the switch');
+    for (const prefix of ['IngestorLambda', 'AIProcessorLambda', 'ApiLambda']) {
+      assert.ok(carrying.some(([id]) => id.startsWith(prefix)), `${prefix} carries the switch`);
+    }
+    for (const [, resource] of carrying) {
+      const vars = (resource.Properties as { Environment: { Variables: Record<string, unknown> } }).Environment.Variables;
+      assert.strictEqual(vars.DEDUP_MONTH_PLACEHOLDER, expected);
+    }
+  };
+  try {
+    delete process.env.DEDUP_MONTH_PLACEHOLDER;
+    check('TestStackMonthRuleDefault', 'off');
+    process.env.DEDUP_MONTH_PLACEHOLDER = '';
+    check('TestStackMonthRuleEmpty', 'off');
+    process.env.DEDUP_MONTH_PLACEHOLDER = 'place';
+    check('TestStackMonthRulePlace', 'place');
+    process.env.DEDUP_MONTH_PLACEHOLDER = 'all';
+    check('TestStackMonthRuleAll', 'all');
+  } finally {
+    if (original === undefined) delete process.env.DEDUP_MONTH_PLACEHOLDER;
+    else process.env.DEDUP_MONTH_PLACEHOLDER = original;
+  }
+});
+
 // Story 4.2b (AC7): the API Lambda async-invokes the AI Lambda for manual "AI-Assisted
 // Correction" extraction. It needs (a) the AI Lambda's function name in its environment, (b) an
 // IAM grant for lambda:InvokeFunction scoped to that function, and (c) no automatic async retry

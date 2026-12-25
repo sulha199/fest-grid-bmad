@@ -1,5 +1,6 @@
 import { DATE_WINDOW_DAYS, RACE_PACK_DATE_WINDOW_DAYS } from '@festgrid/domain/events';
 import type { CoreNameClueData, MatchResult } from '../events/match-event-to-existing.js';
+import { neutralMonthRuleData, type MonthRuleData } from '../events/month-placeholder-admission.js';
 
 /** The `event` value that marks a dedup decision line; the CloudWatch Logs Insights queries in
  * `docs/infrastructure/7-event-dedup.md` filter on it. */
@@ -53,6 +54,18 @@ export interface DedupDecisionLog {
   coreLift: boolean;
   /** The first failing gate (`short-core`, `contradiction`, `activity-mismatch`, `no-anchor`, `outside-window`), `shadow-error`, or `null`. */
   coreGate: CoreNameClueData['coreGate'];
+  /** Story 11.35 (AD-30 Rule 7, planned rule M): the case of the best rule-M candidate (`m1`, `m2`, `m3`), `null` when none was evaluated. */
+  monthRule: MonthRuleData['monthRule'];
+  /** The final tier of that candidate after the cap (`none` when none). With the switch off it is shadow only. */
+  monthShadowTier: MonthRuleData['monthShadowTier'];
+  monthCandidateEventId: MonthRuleData['monthCandidateEventId'];
+  /** The first failing gate, `name-weak`, `shadow-error`, or `null` when rule M lifted the pair. */
+  monthGate: MonthRuleData['monthGate'];
+  /** Lifted by a strong name alone (no place anchor). */
+  monthNameOnly: boolean;
+  monthPlaceAnchor: boolean;
+  /** The switch `DEDUP_MONTH_PLACEHOLDER`: `off`, `place` or `all`. */
+  monthRuleSwitch: MonthRuleData['monthRuleSwitch'];
 }
 
 /**
@@ -65,7 +78,8 @@ export function buildDedupDecisionLog(
   newEventId: string | null,
   postId: string,
   racePack = false,
-  clue?: CoreNameClueData
+  clue?: CoreNameClueData,
+  month?: MonthRuleData
 ): DedupDecisionLog {
   // Numbers, ids and codes only: the clue carries no name (AD-60 Rule 5). Absent means "not evaluated" (a path with no clue data).
   const clueFields = {
@@ -77,6 +91,8 @@ export function buildDedupDecisionLog(
     coreLift: clue?.coreLift ?? false,
     coreGate: clue?.coreGate ?? null,
   } satisfies Pick<DedupDecisionLog, 'coreNameClue' | 'shadowTier' | 'shadowCandidateEventId' | 'coreNameSimilarity' | 'coreAdmitted' | 'coreLift' | 'coreGate'>;
+  // Story 11.35: codes, ids and numbers only. Absent means "not evaluated" (a path with no rule-M data): the neutral line with the switch off.
+  const monthFields: MonthRuleData = month ?? neutralMonthRuleData('off');
   if (!match) {
     return {
       event: DEDUP_DECISION_LOG_EVENT,
@@ -99,6 +115,7 @@ export function buildDedupDecisionLog(
       racePackLink: false,
       windowDays: racePack ? RACE_PACK_DATE_WINDOW_DAYS : DATE_WINDOW_DAYS,
       ...clueFields,
+      ...monthFields,
     };
   }
 
@@ -124,5 +141,6 @@ export function buildDedupDecisionLog(
     racePackLink: tier === 'high' && signals.racePackLink === true,
     windowDays: signals.windowDays,
     ...clueFields,
+    ...monthFields,
   };
 }

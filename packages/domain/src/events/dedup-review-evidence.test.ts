@@ -38,7 +38,7 @@ function eventEvidence(overrides: Partial<DedupReviewEventEvidence> = {}): Dedup
     categories: ['SPORTS_AND_FITNESS'],
     types: ['COMPETITION'],
     schedules: [
-      { isMain: true, startDate: '2026-11-08', endDate: null, startTime: '06:00:00', endTime: null, timezone: 'Asia/Jakarta', title: 'Race day', location: null },
+      { isMain: true, startDate: '2026-11-08', datePrecision: 'day', endDate: null, startTime: '06:00:00', endTime: null, timezone: 'Asia/Jakarta', title: 'Race day', location: null },
     ],
     sourcePosts: [{ isPrimary: true, accountType: 'ORGANIZER_VENUE_EVENT', publishedAt: '2026-10-01T00:00:00.000Z' }],
     ...overrides,
@@ -64,6 +64,8 @@ function pairEvidence(overrides: Partial<DedupReviewPairEvidence> = {}): DedupRe
       sharedLink: false,
       coreNameSimilarity: 0.4,
       coreLift: false,
+      monthRule: null,
+      monthNameOnly: false,
     },
     sameAccount: true,
     undoneMergeCount: 0,
@@ -121,8 +123,8 @@ test('canonicalizeDedupEvidence - key order and array order do not matter', () =
       links: ['https://b.test', 'https://a.test'],
       categories: ['B', 'A', 'A'],
       schedules: [
-        { isMain: false, startDate: '2026-11-09', endDate: null, startTime: null, endTime: null, timezone: null, title: null, location: null },
-        { isMain: true, startDate: '2026-11-08', endDate: null, startTime: null, endTime: null, timezone: null, title: null, location: null },
+        { isMain: false, startDate: '2026-11-09', datePrecision: 'day', endDate: null, startTime: null, endTime: null, timezone: null, title: null, location: null },
+        { isMain: true, startDate: '2026-11-08', datePrecision: 'day', endDate: null, startTime: null, endTime: null, timezone: null, title: null, location: null },
       ],
     }),
   });
@@ -156,6 +158,9 @@ test('canonicalizeDedupEvidence - every field a reviewer sees changes the string
     pairEvidence({ signals: { ...pairEvidence().signals, sharedLink: true } }),
     pairEvidence({ signals: { ...pairEvidence().signals, coreNameSimilarity: 0.41 } }),
     pairEvidence({ signals: { ...pairEvidence().signals, coreLift: true } }),
+    pairEvidence({ signals: { ...pairEvidence().signals, monthRule: 'm1' } }),
+    pairEvidence({ signals: { ...pairEvidence().signals, monthNameOnly: true } }),
+    pairEvidence({ candidate: eventEvidence({ schedules: [{ ...eventEvidence().schedules[0], datePrecision: 'month' }] }) }),
     pairEvidence({ candidate: eventEvidence({ name: 'Another name' }) }),
     pairEvidence({ candidate: eventEvidence({ categories: ['MUSIC'] }) }),
     pairEvidence({ candidate: eventEvidence({ types: ['FESTIVAL'] }) }),

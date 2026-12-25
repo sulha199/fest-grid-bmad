@@ -7,6 +7,8 @@ import {
   DATE_WINDOW_DAYS,
   SHARED_LINK_DATE_WINDOW_DAYS,
   decideMatchTierWithCoreName,
+  decideMonthPlaceholderMatch,
+  pickMonthPlaceholderCandidate,
   RACE_PACK_DATE_WINDOW_DAYS,
   hasSharedEventLink,
   isRacePackEvent,
@@ -18,12 +20,17 @@ import {
   type CoreNameMatchDecision,
   type CoreNameMatchInput,
   type MatchTier,
+  type MonthPlaceholderDecision,
+  type MonthRuleSchedule,
+  type MonthRuleSide,
   type PromotionRule,
 } from '@festgrid/domain/events';
 import type { DbExecutor } from './set-event-primary-post.js';
 import { buildEventAccountMatchCondition } from './event-account-match.js';
 import { buildCoreNameCondition, coreNameSimilarityExpression } from './core-name-condition.js';
-import { isDedupCoreNameClueOn } from '../../env.js';
+import { buildSameSourcePostGuard } from './same-source-post-guard.js';
+import { neutralMonthRuleData, selectMonthAdmissionRows, type MonthRuleData, type MonthRuleSwitch } from './month-placeholder-admission.js';
+import { getDedupMonthPlaceholderMode, isDedupCoreNameClueOn } from '../../env.js';
 
 type EventRow = typeof events.$inferSelect;
 type ScheduleRow = typeof schedules.$inferSelect;
@@ -117,6 +124,8 @@ export interface CoreNameClueData {
 export interface MatchWithClue {
   match: MatchResult | null;
   clue: CoreNameClueData;
+  /** Story 11.35: what rule M (the month-placeholder match) found, for the decision log. With the switch off `match` is today's whatever this says. */
+  month: MonthRuleData;
 }
 
 /**
@@ -151,9 +160,10 @@ export async function findMatchingEventWithClue(
   newSchedules: ScheduleInsertValues[],
   sourcePost: MatchSourcePost,
   organizerHandle: string | undefined,
-  options: { coreNameClueOn?: boolean } = {}
+  options: { coreNameClueOn?: boolean; monthPlaceholderMode?: MonthRuleSwitch } = {}
 ): Promise<MatchWithClue> {
   const clueOn = options.coreNameClueOn ?? isDedupCoreNameClueOn();
+  const monthMode = options.monthPlaceholderMode ?? getDedupMonthPlaceholderMode();
   const usableNewDates = newSchedules
     .map((s) => s.eventStartDate)
     .filter((d): d is string => Boolean(d));
@@ -162,7 +172,7 @@ export async function findMatchingEventWithClue(
     // AC1's candidate query is schedule-date-driven; with no usable date on the new item there
     // is no date window to search within, so there can be no candidate (matches today's
     // behavior of always falling through to a plain insert when nothing anchors a comparison).
-    return { match: null, clue: neutralClue(null, clueOn) };
+    return { match: null, clue: neutralClue(null, clueOn), month: neutralMonthRuleData(monthMode) };
   }
 
   const organizerHandleAccountId = await resolveOrganizerHandleAccountId(tx, organizerHandle);
@@ -172,63 +182,196 @@ export async function findMatchingEventWithClue(
   // Story 11.10 (AC 1, 6): a race-pack pickup is searched against main events first, with its own name input and window. Only a
   // usable (mid or high) result ends the search here; none, or only `low`, falls through to today's search unchanged.
   // The clue does not apply to this search (it already reads the core name): today's decision in both modes.
+  // Story 11.35: the race-pack search returns before rule M runs (its month fields are neutral).
   if (racePackNew) {
     const racePackMatch = await findRacePackMatch(tx, newEvent, newSchedules, usableNewDates, sourcePost, organizerHandleAccountId);
-    if (racePackMatch && racePackMatch.tier !== 'low') return { match: racePackMatch, clue: neutralClue(racePackMatch, clueOn) };
+    if (racePackMatch && racePackMatch.tier !== 'low') {
+      return { match: racePackMatch, clue: neutralClue(racePackMatch, clueOn), month: neutralMonthRuleData(monthMode) };
+    }
   }
 
   // A standard-path `high` against a main event of a pickup still takes the additive, keep-primary write (AC 7).
   const scoring = { windowDays: DATE_WINDOW_DAYS, markRacePackLink: racePackNew };
 
+  let evaluated: EvaluatedCandidate[];
+  let match: MatchResult | null;
+  let clue: CoreNameClueData;
   if (clueOn) {
     const rows = await selectCoreNameRows(tx, newEvent, newSchedules, sourcePost, true);
-    const evaluated = await evaluateCandidates(context, rows);
+    evaluated = await evaluateCandidates(context, rows);
     const used = pickBest(evaluated, 'withClue');
     // "Today's" candidate, read from the rows the raw leg admitted (an approximation: the log is diagnostic, the used decision is exact).
     const todayBest = pickBest(
       evaluated.filter((e) => e.rawSim > NAME_SIMILARITY_FLOOR),
       'today'
     );
-    return {
-      match: used ? toMatchResult(used, 'withClue', scoring) : null,
-      clue: describeClue(evaluated, todayBest ? toMatchResult(todayBest, 'today', scoring) : null, 'on'),
-    };
+    match = used ? toMatchResult(used, 'withClue', scoring) : null;
+    clue = describeClue(evaluated, todayBest ? toMatchResult(todayBest, 'today', scoring) : null, 'on');
+  } else {
+    // Candidate SELECT: events joined to schedules, soft-delete/merge-excluded, within the date
+    // window, and trigram-similar on event_name. One row per (event, matching schedule) pair --
+    // deduplicated into per-event aggregates below.
+    const candidateRows = await tx
+      .select({
+        eventId: events.id,
+        nameSim: sql<number>`similarity(${events.eventName}, ${newEvent.eventName})`,
+      })
+      .from(events)
+      .innerJoin(schedules, eq(schedules.eventId, events.id))
+      .where(
+        and(
+          activeOnly(events),
+          isNull(events.mergedIntoEventId),
+          sql`${events.eventName} % ${newEvent.eventName}`,
+          sql`similarity(${events.eventName}, ${newEvent.eventName}) > ${NAME_SIMILARITY_FLOOR}`,
+          buildDateAndLinkAdmission(newEvent, newSchedules, DATE_WINDOW_DAYS),
+          buildSameSourcePostGuard(sourcePost.postId)
+        )
+      )
+      // Name similarity first (so the LIMIT drops only the weakest), then oldest first: with N
+      // identical stubs the absorbing event is always the oldest, never an arbitrary one (AD-30
+      // Rule 7, 2026-10-25).
+      .orderBy(desc(sql`similarity(${events.eventName}, ${newEvent.eventName})`), asc(events.createdAt), asc(events.id))
+      .limit(CANDIDATE_LIMIT);
+
+    evaluated = await evaluateCandidates(
+      context,
+      candidateRows.map((row) => ({ eventId: row.eventId, rawSim: row.nameSim, coreSim: null }))
+    );
+    const todayBest = pickBest(evaluated, 'today');
+    match = todayBest ? toMatchResult(todayBest, 'today', scoring) : null;
+    clue = await runCoreNameShadow(context, evaluated, match);
   }
 
-  // Candidate SELECT: events joined to schedules, soft-delete/merge-excluded, within the date
-  // window, and trigram-similar on event_name. One row per (event, matching schedule) pair --
-  // deduplicated into per-event aggregates below.
-  const candidateRows = await tx
-    .select({
-      eventId: events.id,
-      nameSim: sql<number>`similarity(${events.eventName}, ${newEvent.eventName})`,
-    })
-    .from(events)
-    .innerJoin(schedules, eq(schedules.eventId, events.id))
-    .where(
-      and(
-        activeOnly(events),
-        isNull(events.mergedIntoEventId),
-        sql`${events.eventName} % ${newEvent.eventName}`,
-        sql`similarity(${events.eventName}, ${newEvent.eventName}) > ${NAME_SIMILARITY_FLOOR}`,
-        buildDateAndLinkAdmission(newEvent, newSchedules, DATE_WINDOW_DAYS),
-        buildSameSourcePostGuard(sourcePost.postId)
-      )
-    )
-    // Name similarity first (so the LIMIT drops only the weakest), then oldest first: with N
-    // identical stubs the absorbing event is always the oldest, never an arbitrary one (AD-30
-    // Rule 7, 2026-10-25).
-    .orderBy(desc(sql`similarity(${events.eventName}, ${newEvent.eventName})`), asc(events.createdAt), asc(events.id))
-    .limit(CANDIDATE_LIMIT);
+  // Story 11.35: rule M runs after today's decision, in its own nested transaction; with the switch off `match` is returned as it is.
+  const month = await runMonthRule(context, evaluated, match, { clueOn, monthMode, scoring });
+  return { match: month.match, clue, month: month.data };
+}
 
-  const todayEvaluated = await evaluateCandidates(
-    context,
-    candidateRows.map((row) => ({ eventId: row.eventId, rawSim: row.nameSim, coreSim: null }))
-  );
-  const todayBest = pickBest(todayEvaluated, 'today');
-  const match = todayBest ? toMatchResult(todayBest, 'today', scoring) : null;
-  const clue = await runCoreNameShadow(context, todayEvaluated, match);
-  return { match, clue };
+/** The rule-M facts of a stored or incoming schedule row (the helper reads plain data; no DB type). */
+function toMonthRuleSchedule(row: ScheduleInsertValues | ScheduleRow): MonthRuleSchedule {
+  return {
+    eventStartDate: row.eventStartDate,
+    eventEndDate: row.eventEndDate,
+    datePrecision: row.datePrecision ?? 'day',
+    location: row.location,
+    latitude: row.latitude,
+    longitude: row.longitude,
+    locationDetails: row.locationDetails,
+    locationResolution: row.locationResolution,
+  };
+}
+
+/** The pg_trgm core-name similarity of the new event and a stored one: the same expression `evaluateStoredPair` reads. */
+async function measureCoreSimilarity(tx: DbExecutor, newEvent: EventInsertValues, candidate: EventRow): Promise<number> {
+  const newInput = selectRacePackNameInput(newEvent);
+  const candidateInput = selectRacePackNameInput(candidate);
+  const [row] = (await tx.execute(sql`SELECT similarity(${newInput}, ${candidateInput}) AS core_similarity`)) as unknown as Array<{
+    core_similarity: number | string;
+  }>;
+  return Number(row?.core_similarity ?? 0);
+}
+
+interface MonthRuleEntry {
+  id: string;
+  createdAt: Date;
+  decision: MonthPlaceholderDecision;
+  evaluated: EvaluatedCandidate;
+  /** Found only by the M1/M2 admission query: used only when rule M lifted it, and at most as `mid`. */
+  admissionOnly: boolean;
+}
+
+function dataOf(best: MonthRuleEntry | null, monthMode: MonthRuleSwitch): MonthRuleData {
+  if (best === null || best.decision.case === null) return neutralMonthRuleData(monthMode);
+  const { decision } = best;
+  return {
+    monthRule: decision.case,
+    monthShadowTier: best.admissionOnly && decision.lift ? 'mid' : decision.final,
+    monthCandidateEventId: best.id,
+    monthGate: decision.gate,
+    monthNameOnly: decision.nameOnly,
+    monthPlaceAnchor: decision.placeAnchor,
+    monthRuleSwitch: monthMode,
+  };
+}
+
+/**
+ * Story 11.35 (AD-30 Rule 7 rule M): after today's decision, evaluate the month-placeholder rule for today's evaluated candidates (M3,
+ * and any pair a shared link admitted) and for the candidates only the M1/M2 admission query finds. Everything runs in a nested
+ * transaction (a savepoint under postgres.js, as the core-name shadow does) and a failure is caught, logged as `monthGate: 'shadow-error'`
+ * and never changes or aborts the ingestion. With the switch off the returned match is `usedMatch` untouched. With it acting
+ * (`place`: only pairs with a place anchor; `all`: the name-only branch too) a lifted candidate replaces the used match only when the
+ * used tier is `low` or there is none, and then it is used at `mid` with today's score: rule M never makes a `high`.
+ */
+async function runMonthRule(
+  context: EvaluationContext,
+  evaluated: EvaluatedCandidate[],
+  usedMatch: MatchResult | null,
+  options: { clueOn: boolean; monthMode: MonthRuleSwitch; scoring: { windowDays: number; markRacePackLink: boolean } }
+): Promise<{ match: MatchResult | null; data: MonthRuleData }> {
+  const { newEvent, newSchedules, sourcePost } = context;
+  const { clueOn, monthMode, scoring } = options;
+  try {
+    return await (context.tx as unknown as { transaction: <T>(fn: (inner: DbExecutor) => Promise<T>) => Promise<T> }).transaction(async (inner) => {
+      const admissionRows = await selectMonthAdmissionRows(inner, newEvent, newSchedules, sourcePost.postId);
+      const known = new Set(evaluated.map((candidate) => candidate.event.id));
+      const added = await evaluateCandidates(
+        { ...context, tx: inner },
+        admissionRows.filter((row) => !known.has(row.eventId))
+      );
+      const newSide: MonthRuleSide = {
+        id: 'new',
+        eventName: newEvent.eventName,
+        coreEventName: newEvent.coreEventName,
+        activityType: newEvent.activityType,
+        schedules: newSchedules.map(toMonthRuleSchedule),
+        createdAt: new Date(),
+      };
+      const entries: MonthRuleEntry[] = [];
+      for (const { candidate, admissionOnly } of [
+        ...evaluated.map((candidate) => ({ candidate, admissionOnly: false })),
+        ...added.map((candidate) => ({ candidate, admissionOnly: true })),
+      ]) {
+        const kind: DecisionKind = clueOn && !admissionOnly ? 'withClue' : 'today';
+        const input = {
+          today: { tier: tierOf(candidate, kind), score: scoreOf(candidate, kind) },
+          newSide,
+          candidate: {
+            id: candidate.event.id,
+            eventName: candidate.event.eventName,
+            coreEventName: candidate.event.coreEventName,
+            activityType: candidate.event.activityType,
+            schedules: candidate.candidateSchedules.map(toMonthRuleSchedule),
+            createdAt: candidate.event.createdAt,
+          },
+          coreNameSimilarity: candidate.coreSim,
+        };
+        let decision = decideMonthPlaceholderMatch(input);
+        // "Similar name with a place anchor" (M3) needs a measured core similarity. The clue-off candidate query and the admission query
+        // measure none, so when every gate held and only the name was short ('name-weak') it is measured here, the way `evaluateStoredPair`
+        // does, and the helper decides again: the same pair then lifts at ingestion, in the backlog and in the export.
+        if (decision.gate === 'name-weak' && candidate.coreSim === null) {
+          const coreNameSimilarity = await measureCoreSimilarity(inner, newEvent, candidate.event);
+          decision = decideMonthPlaceholderMatch({ ...input, coreNameSimilarity });
+        }
+        entries.push({ id: candidate.event.id, createdAt: candidate.event.createdAt, decision, evaluated: candidate, admissionOnly });
+      }
+      const withCase = entries.filter((entry) => entry.decision.case !== null);
+      const data = dataOf(pickMonthPlaceholderCandidate(withCase), monthMode);
+      if (monthMode === 'off') return { match: usedMatch, data };
+
+      const acting = withCase.filter((entry) => entry.decision.lift && (monthMode === 'all' || entry.decision.placeAnchor));
+      const chosen = pickMonthPlaceholderCandidate(acting);
+      if (chosen === null || (usedMatch !== null && usedMatch.tier !== 'low')) return { match: usedMatch, data };
+      const base = toMatchResult(chosen.evaluated, clueOn && !chosen.admissionOnly ? 'withClue' : 'today', scoring);
+      // The suggestion keeps today's score of the pair (rule M is a tier rule); the tier is `mid` and never above.
+      return { match: { ...base, tier: 'mid' as MatchTier, score: chosen.decision.today.score }, data };
+    });
+  } catch (error) {
+    // The error class name only: a message can carry text (AD-60 Rule 5).
+    console.error('month_rule_shadow_error', error instanceof Error ? error.name : 'unknown');
+    return { match: usedMatch, data: { ...neutralMonthRuleData(monthMode), monthGate: 'shadow-error' } };
+  }
 }
 
 /**
@@ -342,20 +485,6 @@ export function buildDateAndLinkAdmission(newEvent: EventInsertValues, newSchedu
   return or(...dateConditions, sharedLinkCandidate);
 }
 
-/**
- * Dev Note (discovered during Story 3.6v's own weight/threshold validation against the CC-024 reference posts) -- a multi-event post
- * (Story 3.6s) extracts several genuinely distinct events sharing the SAME postId at different extractionOrdinals. Without this
- * exclusion, processing a later ordinal could find an earlier ordinal's already-inserted sibling event as a "candidate" and merge two
- * deliberately-split events back together. AC1's idempotency lookup only catches a redelivery of the EXACT same (postId, ordinal) pair,
- * so the sibling case is guarded here: never match against an event already linked (via event_posts) to this same new item's postId.
- */
-function buildSameSourcePostGuard(postId: string): SQL {
-  return sql`NOT EXISTS (
-          SELECT 1 FROM event_posts ep_self
-          WHERE ep_self.event_id = ${events.id} AND ep_self.post_id = ${postId}
-        )`;
-}
-
 interface EvaluationContext {
   tx: DbExecutor;
   newEvent: EventInsertValues;
@@ -378,6 +507,8 @@ interface EvaluatedCandidate {
   coreSim: number | null;
   input: CoreNameMatchInput;
   decision: CoreNameMatchDecision;
+  /** The candidate's stored schedule rows (rule M reads their precision, venue and country). */
+  candidateSchedules: ScheduleRow[];
 }
 
 type DecisionKind = 'today' | 'withClue';
@@ -511,7 +642,7 @@ async function evaluateCandidates(
       candidateActivityType: candidateEvent.activityType,
       coreNameSimilarity: row.coreSim,
     };
-    evaluated.push({ event: candidateEvent, rawSim: row.rawSim, coreSim: row.coreSim, input, decision: decideMatchTierWithCoreName(input) });
+    evaluated.push({ event: candidateEvent, rawSim: row.rawSim, coreSim: row.coreSim, input, decision: decideMatchTierWithCoreName(input), candidateSchedules });
   }
   return evaluated;
 }

@@ -736,6 +736,8 @@ export const eventMerges = pgTable('event_merges', {
   repointedAliasIds: jsonb('repointed_alias_ids').$type<string[]>().default([]).notNull(),
   // Story 12.1 -- ids only, never a URL, label or number (a phone option is personal data). Undo moves them back and tolerates a row that no longer exists.
   repointedRegistrationOptionIds: jsonb('repointed_registration_option_ids').$type<string[]>().default([]).notNull(),
+  // Story 11.35 -- ids only: the schedule rows the merge copied onto the winner (step 3). Undo deletes the ones still `month` and referenced by nothing; a journal row from before this column has [] and leaves its copies, as before.
+  copiedScheduleIds: jsonb('copied_schedule_ids').$type<string[]>().default([]).notNull(),
   ...timestamps,
   undoneAt: timestamp('undone_at', { withTimezone: true }),
 });

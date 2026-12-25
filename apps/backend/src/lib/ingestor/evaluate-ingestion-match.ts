@@ -1,6 +1,7 @@
 import type { EventInsertValues, ExtractedEventMessage, ScheduleInsertValues } from '@festgrid/domain/events';
 import { buildEventInsertValues } from '@festgrid/domain/events';
 import { findMatchingEventWithClue, type CoreNameClueData, type MatchResult } from '../events/match-event-to-existing.js';
+import type { MonthRuleData } from '../events/month-placeholder-admission.js';
 import type { DbExecutor } from '../events/set-event-primary-post.js';
 import { warnDroppedScheduleTimes } from '../events/warn-dropped-schedule-times.js';
 import { isOrganizerAuthoredPost } from '../posts/is-organizer-authored-post.js';
@@ -23,6 +24,8 @@ export interface IngestionMatchEvaluation {
   match: MatchResult | null;
   /** Story 11.30: what the core-name clue found, for the decision log. Absent means "not evaluated" (a hand-built evaluation). */
   coreNameClue?: CoreNameClueData;
+  /** Story 11.35: what rule M (the month-placeholder match) found, for the decision log. Absent means "not evaluated". */
+  monthRule?: MonthRuleData;
 }
 
 /**
@@ -107,5 +110,5 @@ export async function evaluateIngestionMatch(
       )
     : null;
 
-  return { event, scheduleValues, isStub, match: matchWithClue?.match ?? null, coreNameClue: matchWithClue?.clue };
+  return { event, scheduleValues, isStub, match: matchWithClue?.match ?? null, coreNameClue: matchWithClue?.clue, monthRule: matchWithClue?.month };
 }

@@ -2,14 +2,18 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { events, eventMatchCandidates, posts, schedules } from '@festgrid/database';
 import {
   decideMatchTierWithCoreName,
+  decideMonthPlaceholderMatch,
   hasSharedEventLink,
   minScheduleDayDifference,
   selectRacePackNameInput,
   type CoreNameGate,
   type MatchDecision,
   type MatchTier,
+  type MonthRuleCase,
+  type MonthRuleGate,
+  type MonthRuleSchedule,
 } from '@festgrid/domain/events';
-import { isDedupCoreNameClueOn } from '../../env.js';
+import { getDedupMonthPlaceholderMode, isDedupCoreNameClueOn, type DedupMonthPlaceholderMode } from '../../env.js';
 import { DATE_WINDOW_DAYS, resolveOrganizerMatch } from './match-event-to-existing.js';
 import { EventMergeInvalidStateError, mergeEvents } from './merge-events.js';
 import type { DbExecutor } from './set-event-primary-post.js';
@@ -52,6 +56,22 @@ export interface BacklogEvaluation {
   /** The tier today's rules give and the tier with the clue; `decision.tier` is the one the switch selects. */
   todayTier: MatchTier;
   withClueTier: MatchTier;
+  /**
+   * Story 11.35 (rule M): the month case of the pair (`m1`, `m2`, `m3`; `null` when none), the first failing gate or `name-weak`, and the
+   * name and place facts, reported whatever the mode. Codes and booleans only.
+   */
+  monthCase: MonthRuleCase | null;
+  monthGate: MonthRuleGate | null;
+  monthNameOnly: boolean;
+  monthPlaceAnchor: boolean;
+  /** Rule M lifted the pair above the tier today's decision (with the clue, when it is on) gives, whatever the mode. A pair is a rule-M lift only when this is true. */
+  monthLift: boolean;
+  /** The tier today's decision used before rule M: with the core-name clue on it is the with-clue tier, else `todayTier`. Rule M's tier is measured against this one. */
+  monthTodayTier: MatchTier;
+  /** The tier rule M gives after the cap, `max(monthTodayTier, min(rule M, mid))`; `decision.tier` is this only when the mode acts. */
+  monthTier: MatchTier;
+  /** The mode the evaluation read from its own process environment (`off`, `place`, `all`). */
+  monthMode: DedupMonthPlaceholderMode;
 }
 
 export type BacklogRowResult = { kind: 'stale'; suggestionId: string; reason: string } | ({ kind: 'evaluated' } & BacklogEvaluation);
@@ -99,7 +119,7 @@ export async function evaluateStoredPair(
   newEvent: EventRow,
   candidate: EventRow,
   organizerMatch: boolean,
-  options: { coreNameClueOn?: boolean } = {}
+  options: { coreNameClueOn?: boolean; monthPlaceholderMode?: DedupMonthPlaceholderMode } = {}
 ): Promise<Omit<BacklogEvaluation, 'suggestionId' | 'storedScore'>> {
   const clueOn = options.coreNameClueOn ?? isDedupCoreNameClueOn();
   const newSchedules = await executor.select().from(schedules).where(eq(schedules.eventId, newEvent.id)).orderBy(asc(schedules.eventStartDate));
@@ -133,7 +153,19 @@ export async function evaluateStoredPair(
     candidateActivityType: candidate.activityType,
     coreNameSimilarity,
   });
-  const decision: MatchDecision = clueOn ? { ...result.today, tier: result.withClue.tier, score: result.withClue.score } : result.today;
+  const todayUsed: MatchDecision = clueOn ? { ...result.today, tier: result.withClue.tier, score: result.withClue.score } : result.today;
+
+  // Story 11.35: rule M, through the one helper. Reported whatever the mode; its tier is used only when the mode acts (`place`: a place
+  // anchor is needed; `all`: the name-only branch too). Like the clue, the mode is read from this process's own environment.
+  const monthMode = options.monthPlaceholderMode ?? getDedupMonthPlaceholderMode();
+  const month = decideMonthPlaceholderMatch({
+    today: { tier: todayUsed.tier, score: todayUsed.score },
+    newSide: monthRuleSide(newEvent, newSchedules),
+    candidate: monthRuleSide(candidate, candidateSchedules),
+    coreNameSimilarity,
+  });
+  const monthActs = month.lift && (monthMode === 'all' || (monthMode === 'place' && month.placeAnchor));
+  const decision: MatchDecision = monthActs ? { ...todayUsed, tier: month.final } : todayUsed;
 
   return {
     newEvent: { id: newEvent.id, slug: newEvent.slug, eventName: newEvent.eventName },
@@ -148,6 +180,39 @@ export async function evaluateStoredPair(
     coreGate: result.coreGate,
     todayTier: result.today.tier,
     withClueTier: result.withClue.tier,
+    monthCase: month.case,
+    monthGate: month.gate,
+    monthNameOnly: month.nameOnly,
+    monthPlaceAnchor: month.placeAnchor,
+    monthLift: month.lift && TIER_RANK[month.final] > TIER_RANK[todayUsed.tier],
+    monthTodayTier: todayUsed.tier,
+    monthTier: month.final,
+    monthMode,
+  };
+}
+
+const TIER_RANK: Record<MatchTier, number> = { low: 0, mid: 1, high: 2 };
+
+/** The rule-M facts of one stored event and its schedule rows (plain data for the pure helper). */
+function monthRuleSide(event: EventRow, rows: Array<typeof schedules.$inferSelect>) {
+  return {
+    id: event.id,
+    eventName: event.eventName,
+    coreEventName: event.coreEventName,
+    activityType: event.activityType,
+    createdAt: event.createdAt,
+    schedules: rows.map(
+      (row): MonthRuleSchedule => ({
+        eventStartDate: row.eventStartDate,
+        eventEndDate: row.eventEndDate,
+        datePrecision: row.datePrecision,
+        location: row.location,
+        latitude: row.latitude,
+        longitude: row.longitude,
+        locationDetails: row.locationDetails,
+        locationResolution: row.locationResolution,
+      })
+    ),
   };
 }
 

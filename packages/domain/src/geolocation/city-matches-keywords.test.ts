@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkCandidateCity, normalizePlaceName } from './city-matches-keywords.js';
+import { checkCandidateCity, isCityOnlyPlaceText, normalizePlaceName } from './city-matches-keywords.js';
 
 // Made-up venues only.
 
@@ -96,5 +96,24 @@ describe('checkCandidateCity', () => {
     assert.deepEqual(normalizePlaceName('Łódź Tromsø Đakovo'), ['lodz', 'tromso', 'dakovo']);
     assert.deepEqual(normalizePlaceName('Straße Içel Iğdır'), ['strasse', 'icel', 'igdir']);
     assert.deepEqual(normalizePlaceName('Ærø Cœur Þorlákshöfn'), ['aero', 'coeur', 'thorlakshofn']);
+  });
+});
+
+describe('isCityOnlyPlaceText (Story 11.35, rule M: a city alone is not a place anchor)', () => {
+  it('a listed city, in its other spellings, is city-only', () => {
+    for (const text of ['Jakarta', ' jakarta ', 'Kota Bandung', 'Bandung City', 'Jogja', 'South Jakarta', 'Jogja, Yogyakarta', 'Bandung / Cimahi']) {
+      assert.strictEqual(isCityOnlyPlaceText(text), true, text);
+    }
+  });
+  it('the row\'s own city, province or admin area counts, any spelling of the admin word', () => {
+    assert.strictEqual(isCityOnlyPlaceText('Kebayoran Baru', ['Kebayoran Baru']), true);
+    assert.strictEqual(isCityOnlyPlaceText('Kota Kebayoran Baru', ['Kebayoran Baru', null, undefined]), true);
+    assert.strictEqual(isCityOnlyPlaceText('Kebayoran Baru', ['Other Place']), false);
+    assert.strictEqual(isCityOnlyPlaceText('Kebayoran Baru', ['', null]), false);
+  });
+  it('a venue, a venue with its city, an empty text and a text in another script are not city-only (the last cannot be told)', () => {
+    for (const text of ['Harbor Park', 'Harbor Park, Jakarta', 'Jakarta Convention Hall', '', '  ', ',', null, undefined, '東京', 'Jakarta, 東京']) {
+      assert.strictEqual(isCityOnlyPlaceText(text), false, String(text));
+    }
   });
 });

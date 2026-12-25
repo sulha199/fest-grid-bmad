@@ -56,6 +56,7 @@ export * from './derive-core-event-name.js';
 export * from './split-price-string.js';
 export * from './race-pack-match.js';
 export * from './core-name-match.js';
+export * from './month-placeholder-match.js';
 export * from './tier-merge.js';
 export * from './compose-highlight.js';
 export * from './__fixtures__/ended-cases.js';
