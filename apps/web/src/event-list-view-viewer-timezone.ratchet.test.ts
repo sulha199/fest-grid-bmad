@@ -47,7 +47,10 @@ function collect(dir: string, out: Record<string, string>) {
   }
 }
 
-/** The six pages of Story 16.2 Task 6 (a page added later is found by the scan; this list pins that the scan sees these). */
+/**
+ * The six pages of Story 16.2 Task 6. A new page with an `<EventListView>` fails the first case until it is added here, on purpose.
+ * The second case checks that the `viewerTimezone` attribute is present on every use; it does not check its value.
+ */
 const EXPECTED_PAGES = [
   "apps/web/src/app/[locale]/home-content.tsx",
   "apps/web/src/app/[locale]/feed/feed-content.tsx",

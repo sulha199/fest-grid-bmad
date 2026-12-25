@@ -322,6 +322,8 @@ Followed the story's task order. Shared types copied from contracts 4.1 and 4.2;
 - **Architecture diagram and `high-level-overview.md`:** no change needed (no service, queue, Lambda, scraper, database, hosting provider or major library added).
 - **Still to do after the merge (owner step):** the deploy job runs the migration on production; confirm both tables exist with RLS on.
 
+- Legal docs: no change. `scout_filters` and `feature_interests` hold no data yet: nothing writes them until Stories 16.5 and 16.6, and those stories update the Terms and the Privacy Policy when data is first stored (`CLAUDE.md` section 8).
+
 ### File List
 
 - `packages/shared-types/src/scout.ts` (new)
