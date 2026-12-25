@@ -55,7 +55,7 @@ function TestLink({ href, children, className, ...rest }: { href: string; classN
     </a>
   );
 }
-const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login' };
+const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login', menu: 'Menu' };
 
 const detailLabels = {
   ...bodyTestLabels,
@@ -105,6 +105,19 @@ describe('WCAG automated ratchet', () => {
     it('signed out', async () => {
       const { container } = render(<AppShell isAuthenticated={false} currentPath="/" renderLink={TestLink} labels={navLabels}><h1>Page</h1></AppShell>);
       await expectNoViolations(container);
+    });
+    it('signed out with the menu open: log in, language and the legal pages', async () => {
+      render(
+        <AppShell
+          isAuthenticated={false} currentPath="/" renderLink={TestLink} labels={navLabels}
+          userMenuLabels={{ language: 'Language', terms: 'Terms of Service', privacy: 'Privacy Policy', close: 'Close' }}
+          languageOptions={[{ code: 'en', label: 'English' }, { code: 'id', label: 'Bahasa Indonesia' }]} currentLanguage="id"
+        >
+          <h1>Page</h1>
+        </AppShell>,
+      );
+      fireEvent.click(screen.getAllByRole('button', { name: 'Menu' })[0]);
+      await expectNoViolations(document.body);
     });
     it('signed in with the profile menu open and pending moderator items', async () => {
       render(<AppShell isAuthenticated displayName="Shulha" avatarUrl="https://example.com/a.png" currentPath="/" renderLink={TestLink} labels={navLabels} moderatorPendingItemCount={3}><h1>Page</h1></AppShell>);

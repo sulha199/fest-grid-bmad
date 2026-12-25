@@ -14,7 +14,7 @@ function TestLink({ href, children, className }: LinkProps) {
     </a>
   );
 }
-const labels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login' };
+const labels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login', menu: 'Menu' };
 
 function Shell({ children, authed = false }: { children?: React.ReactNode; authed?: boolean }) {
   return (
@@ -162,7 +162,7 @@ describe('BottomBarSlot (Story 12.5b AC 1-4)', () => {
     expect(tabBar(container)).toBeNull();
   });
 
-  it('release on unmount restores the tab bar (signed out: the /login item too)', () => {
+  it('release on unmount restores the tab bar (signed out: the menu button too)', () => {
     function Page({ on }: { on: boolean }) {
       return <Shell>{on && <BottomBarSlot><span>bar</span></BottomBarSlot>}</Shell>;
     }
@@ -170,9 +170,10 @@ describe('BottomBarSlot (Story 12.5b AC 1-4)', () => {
     expect(tabBar(container)).toBeNull();
     rerender(<Page on={false} />);
     const bar = tabBar(container) as HTMLElement;
-    for (const n of ['Discover', 'Feed', 'Favorites', 'Calendar', 'Login']) {
+    for (const n of ['Discover', 'Feed', 'Favorites', 'Calendar']) {
       expect(within(bar).getByRole('link', { name: n })).toBeInTheDocument();
     }
+    expect(within(bar).getByRole('button', { name: 'Menu' })).toBeInTheDocument();
   });
 
   it('the slot container is sticky, bottom-0, z-overlay-sticky and has no padding, border or background of its own', () => {
