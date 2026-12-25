@@ -1,0 +1,103 @@
+---
+title: Privacy Policy
+lastUpdated: 2026-12-25
+---
+
+This policy explains what personal data FestDaily ("we", "us") collects, why, who receives it and what choices you have. It is written with Indonesia's Law No. 27 of 2022 on Personal Data Protection in mind. Our [Terms of Service](/terms) apply to your use of FestDaily.
+
+## 1. Data you give us
+
+- **Account.** When you sign in with Google we receive your name, email address and profile picture link. We never receive your Google password.
+- **Your choices and activity.** Favorites, events added to your calendar, followed accounts, account votes, saved locations (name, coordinates and radius), reports, corrections, links to posts you send us for AI-assisted correction, widgets and their domains, settings, and AI filters you saved earlier, including the text you typed (creating new ones is paused).
+- **Time zone.** Taken from your browser when you are signed in.
+- **Gemini API key.** Stored encrypted. We show you only its last four characters.
+
+## 2. Data collected automatically
+
+- **Usage analytics.** We use PostHog, also when you are not signed in. It records pages visited, clicks, device and browser details, IP address and the approximate location derived from it, and actions such as applying filters, including the words you search for. It may record a replay of your session. Contact numbers you reveal are excluded from analytics and replay. Once you sign in, this data is linked to your account identifier. It can stay linked on that browser after you sign out, until you clear the browser's storage. The same analytics run inside a FestDaily widget that another website embeds.
+- **Abuse protection and logs.** Our servers keep technical logs. To limit abuse we keep a scrambled (keyed hash) form of your IP address for a few days.
+- **Your current location.** Only if you allow your browser to share it. It is used on your device to show distances. It is sent to our server when you filter events near your position, which we do not save, and when you use it to set a saved or default location: then we look up the address with Geoapify, keep the lookup result in a cache and, if you save it, store the location in your account.
+- **Notifications.** If you turn on push notifications, we store your device's notification token.
+
+## 3. Data from public social media posts
+
+We collect public posts from public accounts that users follow, including the account name, bio, post text, images and links. We also fetch a single public post when a signed-in user sends us its link. We extract event information with Google Gemini, and use it to check what kind of account an account is and where it usually posts from. Our team also re-checks and corrects events with Anthropic's Claude. This can include personal data of organizers and of people shown or named in posts. We limit it as follows:
+
+- Faces detected in images are blurred by default before the image is sent to Gemini in automated processing and before we store a thumbnail. Detection can miss faces. When our team re-checks an event, the original images may be used. If our moderators turn on image storage for an account, original images of posts collected through it are stored without blurring.
+- A phone or WhatsApp number that an organizer publishes for registration becomes a contact entry used only for that purpose, and the entry is deleted one day after the event ends. The same number can still be in the stored text of the post, see the next point. We try to remove other personal mobile numbers.
+- The stored text of a post that is linked to events is deleted 30 days after the last of those events ends. Text of posts without a linked event or an event date, raw copies from our collection runs and copies of posts that failed processing currently have no automatic deletion period.
+
+If your post, number, name or image appears and you want it removed, write to <festdailyapps@gmail.com>.
+
+## 4. Why we use data
+
+- To provide the Service you ask for: sign-in, your lists and settings, showing and filtering events.
+- To send push notifications about new events from accounts you follow and about extraction jobs you started, and emails about your API key quota.
+- To keep the Service secure and prevent abuse.
+- To understand how the Service is used and improve it.
+- To meet legal obligations.
+
+We rely on performing our agreement with you, on our legitimate interests, on legal obligations and, where you give it (for example for location or push notifications), on your consent.
+
+## 5. Who receives data
+
+We do not sell your personal data. These providers process data to run the Service:
+
+- **Google** for sign-in, the Gemini AI and push notification delivery (Firebase). Requests to Gemini are made with users' API keys, or with ours when no user key is available.
+- **Anthropic**: our team uses Claude to re-check and correct events, and post text and images are sent to it.
+- **Supabase** for the database and authentication.
+- **GitHub** to run database backups and restore tests.
+- **Amazon Web Services** for servers, file storage, email and key encryption.
+- **Vercel** for website hosting.
+- **PostHog** for analytics and session replay.
+- **Geoapify** for maps and address search. Addresses and map positions you look up are sent to it, and results are cached.
+- **Apify** and **Bright Data** to collect public posts. They do not receive your account data.
+
+Some content is loaded from or opened on other services, which follow their own policies: an embedded Instagram post, Google Maps, Google or Outlook Calendar and WhatsApp. Adding an event to a calendar does not give us access to your calendar.
+
+Moderators can see reports, corrections and related information in order to review them. We may disclose data when the law requires it.
+
+## 6. Cookies and storage on your device
+
+- Cookies that keep you signed in, and short-lived cookies used during sign-in.
+- A cookie that remembers your language.
+- PostHog analytics cookies and local storage.
+- Local storage for preferences such as the sidebar state and your answers to the install and location prompts.
+- Service workers for push notifications and for caching the Instagram embed script.
+
+You can block or delete these in your browser. Sign-in may then stop working.
+
+## 7. How long we keep data
+
+- Account data is kept while you have an account.
+- Items you remove, such as a favorite, a followed account, a saved location or an API key, are deactivated and may remain in our database until you ask us to delete them.
+- Registration contact entries are deleted one day after the event ends.
+- Stored text of posts linked to events is deleted 30 days after the last of those events ends. Section 3 names the text that has no automatic deletion period.
+- Database backups are deleted after 30 days.
+- Stored event images and server logs currently have no automatic deletion period.
+
+## 8. Security
+
+Data is sent over encrypted connections, API keys are encrypted at rest, and access is restricted. No system is completely secure. If a breach affects your data, we will notify you as the law requires.
+
+## 9. Processing outside Indonesia
+
+Our providers process data outside Indonesia, including in the United States.
+
+## 10. Your rights
+
+You may ask to access, correct, delete or receive a copy of your personal data, to restrict or object to its processing, and to withdraw consent. There is no self-service account deletion or data export yet, so send your request to <festdailyapps@gmail.com> from your account's email address. We will answer within the time the law requires.
+
+You may also complain to the competent data protection authority. Other laws that apply to you, such as the GDPR, may give you further rights.
+
+## 11. Children
+
+If you are under 18, use FestDaily only with the permission of a parent or guardian. A parent or guardian may ask us to delete a child's data.
+
+## 12. Changes to this policy
+
+When we change this policy we update the date at the top of this page. This policy is provided in English and Indonesian. If the two versions differ, the Indonesian version prevails.
+
+## 13. Contact
+
+Privacy questions and requests: <festdailyapps@gmail.com>.

@@ -53,7 +53,7 @@ describe("EventDetailLoading", () => {
 
   describe("claimBottomBar (Story 12.5)", () => {
     afterEach(cleanup)
-    const labels = { discover: "Discover", feed: "Feed", favorites: "Favorites", calendar: "Calendar", login: "Login" }
+    const labels = { discover: "Discover", feed: "Feed", favorites: "Favorites", calendar: "Calendar", login: "Login", menu: "Menu" }
     const Link = ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => (
       <a href={href} className={className}>{children}</a>
     )
@@ -124,8 +124,8 @@ describe("EventDetailLoading", () => {
       expect(screen.queryByTestId("event-page-header-loading")).toBeNull()
       expect(screen.queryByTestId("event-page-header")).toBeNull()
       expect(container.querySelector("[data-event-page-header]")).toBeNull()
-      // The shell's own sidebar fold button is not part of the page: no other button is rendered.
-      expect(screen.queryAllByRole("button").filter((button) => button.getAttribute("data-testid") !== "sidebar-toggle")).toEqual([])
+      // The shell's own navigation buttons (the sidebar fold and the signed-out Menu) are not part of the page: no other button is rendered.
+      expect(screen.queryAllByRole("button").filter((button) => !button.closest('nav[aria-label="Main"]'))).toEqual([])
     })
 
     it("uses the one-column page skeleton at lg, as the loaded page route does", () => {

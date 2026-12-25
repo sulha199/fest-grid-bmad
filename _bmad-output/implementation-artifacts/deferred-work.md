@@ -1486,6 +1486,24 @@ Not implemented here per this investigation's explicit scope (investigation only
 - Stories 15.7, 15.12: a call with `ids` answers `source: OWN` for any signed-in caller with the switch on and `personalized` not false (`read-pipeline.ts:226`), without reading `personalizationEnabled`, while AC 3 of 15.4 and AD-65 rule 7 say personalization off gives `DATE`; a signed-out `ids` call always says `DATE` even when its ids came from the anonymous bucket. Disclosed in the story's Query plan and closed by per-story review, but the AC text was not amended and the impression event of 15.7 and 15.12 reads `source`. Decide the label (amend AC 3, or read the settings on `ids`) before they ship.
 - `discovery-switch-single-read.ratchet.test.ts:17`: the `SWITCH_READ` regex misses a destructured read (`const { DISCOVERY_PERSONALIZATION_ENABLED } = process.env`) and `stripComments` drops text after a `//` inside a string on the same line; the negative controls cover neither shape.
 
+## Deferred from: quick-dev review of user-menu-legal-pages (2026-12-25)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
+  summary: PostHog is never reset on sign-out, so later activity in the same browser stays attributed to the account that signed out.
+  evidence: `apps/web/src/components/providers/auth-session-provider.tsx` identifies the user but its `SIGNED_OUT` branch calls no `posthog.reset()`; the Privacy Policy now has to say so.
+- source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
+  summary: Some personal data has no deletion period: raw scraper run output, captions of posts with no linked event or no event date, stored post images and server logs.
+  evidence: nothing clears `scraper_actor_runs.raw_output`; `blank-expired-post-captions.ts` skips posts without a linked, dated event; the media bucket has no lifecycle rule and the log groups no retention in `festgrid-backend-stack.ts`.
+- source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
+  summary: The durable cover image is kept unblurred on the scraping account's image-storage opt-in, while face blurring is decided by the publisher's opt-in.
+  evidence: `process-ai-job.ts` computes `skipImageRehost` from `isOptedIntoImageStorage` (the scraping account) next to the separate `resolvePostPublisherOptIn` read.
+- source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
+  summary: Sign-in shows no link to the Terms of Service or the Privacy Policy, and no acceptance or analytics consent is recorded.
+  evidence: the only links are in the user menu (`profile-menu-entries.ts`); the sign-in popup, `/login` and the API key step have none. Needs an owner decision.
+- source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
+  summary: The profile user menu does not follow the WAI-ARIA menu button pattern required for a hand-rolled menu (no focus on the first item, no arrow, Home or End keys).
+  evidence: `packages/ui/src/core/app-shell/UserMenu.tsx` only handles Escape, outside click and Tab at the ends; `frontend-ui.md` Accessibility rule 4. Now reaches signed-out visitors too.
+
 ## Deferred from: code review of story-15.6 (2026-12-25)
 
 - The inline anonymous build has no time budget and a permanently failing build retries every 60 s with only a `console.error` of the error name (no counter, alert or backoff); the first visitor of a day may hit the 28 s Lambda limit. The 2 s budget of AD-69 rule 4 is for Story 15.11 (`read-anonymous-bucket.ts`).
