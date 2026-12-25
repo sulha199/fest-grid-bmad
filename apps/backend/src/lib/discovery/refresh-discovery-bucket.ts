@@ -36,7 +36,11 @@ export async function refreshDiscoveryBucket(args: { userId: string; now: Date; 
   const stale = row === null || (await isRowStale(row, { now, timezone }));
   // A row stale only because its day differs is exempt from the 30 minutes, as on the read path (AC 3); the cap still holds.
   const dayChanged = row !== null && row.meta.forDay !== resolveTodayISO(now, timezone);
-  if (stale) await rebuildUserBucket({ userId, now, timezone, location, builtBy: 'ON_DEMAND', dayChanged });
+  if (stale) {
+    const built = await rebuildUserBucket({ userId, now, timezone, location, builtBy: 'ON_DEMAND', dayChanged });
+    // A revoked build (contracts 2.4, AC 6): `DiscoveryRefresh.bucket` answers `DATE`, not the old stored row.
+    if (built.status === 'REVOKED') handle.available = false;
+  }
   return handle;
 }
 

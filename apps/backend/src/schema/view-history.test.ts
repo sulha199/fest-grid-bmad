@@ -4,13 +4,16 @@ import { createSchema, createYoga } from 'graphql-yoga';
 import * as fs from 'fs';
 import * as path from 'path';
 import { and, eq, inArray, like, sql } from 'drizzle-orm';
-import { users, events, schedules, eventViews, eventNotInterested, userSettings, userDiscoveryState, favorites, reports } from '@festgrid/database';
+import { users, events, schedules, eventViews, discoveryBuckets, eventNotInterested, userSettings, userDiscoveryState, favorites, reports } from '@festgrid/database';
 import { resolvers } from './resolvers.js';
 import { db, enableQueryDebug, resetExecutedQueryCount, getExecutedQueryCount } from '../db/client.js';
 import { snapshotUserSettingsUserIds, deleteUserSettingsCreatedSince } from '../lib/test-support/user-settings-cleanup.js';
 import { markDiscoveryInputsChanged } from '../lib/discovery/user-discovery-state.js';
 import { parseViewHistoryCursor, readViewHistoryPage } from '../lib/discovery/read-view-history.js';
 import { clearViewHistory } from '../lib/discovery/event-view-writers.js';
+import { loadUserBuildInputs } from '../lib/discovery/build-user-bucket.js';
+import { isRowStale } from '../lib/discovery/read-own-bucket.js';
+import { readUserBucketRow, writeUserBucket } from '../lib/discovery/user-bucket-store.js';
 
 // Story 15.3 (API batch): `recordEventView`, `Query.events(history: true)`, `keepViewHistory`, `clearViewHistory` on the real test database,
 // through the real Yoga harness. Fixtures live on far-future dates with a unique name prefix; `context.now` is pinned (testing.md "Time in Tests").
@@ -531,6 +534,44 @@ test('View history API (Story 15.3)', async (t) => {
     await assert.rejects(clearViewHistory({ userId: me, now: new Date(Number.NaN) }), RangeError);
     assert.strictEqual((await viewsOf(me)).length, 2, 'the delete is rolled back with the failed mark');
     assert.strictEqual((await db.select().from(userDiscoveryState).where(eq(userDiscoveryState.userId, me))).length, 0);
+    await clean();
+  });
+
+  await t.test('cross-story (15.3 + 15.5): what recordEventView writes is what the build reads; clear history empties both and turns the bucket stale; one 90-day cutoff', async () => {
+    process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
+    // Levels 0, 1 and 2 through the mutation: `a` stays at 0, `b` reaches 1, `c` reaches 2.
+    assert.strictEqual((await record(a, 0)).data.recordEventView, true);
+    assert.strictEqual((await record(b, 0)).data.recordEventView, true);
+    assert.strictEqual((await record(b, 1)).data.recordEventView, true);
+    assert.strictEqual((await record(c, 0)).data.recordEventView, true);
+    assert.strictEqual((await record(c, 2)).data.recordEventView, true);
+    // One row at 89 days (inside) and one at 91 days (outside): the History read and the build inputs must agree on the cutoff.
+    await seedView(me, tieA, new Date(NOW.getTime() - 89 * DAY));
+    await seedView(me, tieB, new Date(NOW.getTime() - 91 * DAY));
+    const inputs = await loadUserBuildInputs({ userId: me, now: NOW });
+    const fromBuild = [...inputs.openedIds].filter((id) => mine.includes(id)).sort();
+    assert.deepStrictEqual(fromBuild, [a, b, c, tieA].sort(), 'opened ids: every level within 90 days');
+    const kindOf = (kind: string) => inputs.signals.filter((s) => s.kind === kind).map((s) => s.eventId).filter((id) => mine.includes(id));
+    assert.deepStrictEqual(kindOf('READ_5S'), [b]);
+    assert.deepStrictEqual(kindOf('READ_10S'), [c]);
+    assert.deepStrictEqual(ids(await history()).sort(), fromBuild, 'the History page and the build inputs read the same rows (one shared cutoff)');
+    assert.ok(!ids(await history()).includes(tieB), 'a row at 91 days is in neither');
+
+    // A stored bucket, then clear history: both reads see nothing and the bucket is stale (inputs_changed_at is later than generated_at).
+    await writeUserBucket({ userId: me, lists: { anytime: [a], today: [], next7: [] }, forDay: '2036-03-10', generatedAt: at(HOUR), builtBy: 'ON_DEMAND' });
+    const row = await readUserBucketRow(me, 'ANYTIME');
+    assert.ok(row, 'the bucket was stored');
+    assert.strictEqual(await isRowStale(row, { now: NOW, timezone: 'Asia/Jakarta' }), false, 'control: fresh before the clear');
+    assert.deepStrictEqual((await gql(CLEAR)).data, { clearViewHistory: true });
+    const after = await loadUserBuildInputs({ userId: me, now: NOW });
+    assert.deepStrictEqual([...after.openedIds].filter((id) => mine.includes(id)), []);
+    assert.deepStrictEqual(after.signals.filter((s) => mine.includes(s.eventId) && (s.kind === 'READ_5S' || s.kind === 'READ_10S')), []);
+    assert.deepStrictEqual(ids(await history()), []);
+    const stored = await readUserBucketRow(me, 'ANYTIME');
+    assert.ok(stored);
+    assert.strictEqual(await isRowStale(stored, { now: NOW, timezone: 'Asia/Jakarta' }), true, 'clear history marks the stored bucket stale');
+    await db.delete(discoveryBuckets).where(eq(discoveryBuckets.userId, me));
+    await db.delete(userDiscoveryState).where(eq(userDiscoveryState.userId, me));
     await clean();
   });
 

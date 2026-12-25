@@ -144,6 +144,12 @@ test('readOwnBucket and rebuildUserBucket (Story 15.5)', async (t) => {
     assert.strictEqual(await readUserBucketRow(revoked, 'ANYTIME'), null);
     assert.deepStrictEqual(await rebuildUserBucket({ userId: revoked, now: new Date(FIXTURE_NOW.getTime() + 31 * 60_000 * 2), timezone: 'Asia/Jakarta', location: null, builtBy: 'ON_DEMAND' }).then((r) => r.status), 'BUILT');
 
+    // A day change whose rebuild is REVOKED (reset_at later than the build) serves DATE, not the old row, like the no-row path.
+    const dayRevoked = await fixtures.user('read-day-revoked');
+    await fresh(dayRevoked, { forDay: '2036-03-09', generatedAt: at(1) });
+    await db.update(userDiscoveryState).set({ resetAt: new Date(FIXTURE_NOW.getTime() + 1000) }).where(eq(userDiscoveryState.userId, dayRevoked));
+    assert.strictEqual(await readOwnBucket(dayRevoked, 'TODAY', context()), null);
+
     // SUPERSEDED: a newer row is already stored (another writer won), so this build's write changes nothing; the response still equals the lists it built.
     const superseded = await fixtures.user('read-superseded');
     await fresh(superseded, { lists: { anytime: [e3], today: [], next7: [] }, generatedAt: at(1) });

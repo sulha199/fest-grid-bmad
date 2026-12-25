@@ -130,6 +130,16 @@ test('Mutation.refreshDiscoveryBucket (Story 15.5)', async (t) => {
     assert.strictEqual(await state(userId), undefined, 'no claim either');
   });
 
+  await t.test('a rebuild that is REVOKED (reset_at later than the build) answers DATE, not the old stored row (AC 6)', async () => {
+    const userId = await fixtures.user('mut-revoked');
+    mockUser = { userId, role: 'user' };
+    await staleRow(userId);
+    await db.update(userDiscoveryState).set({ resetAt: new Date(FIXTURE_NOW.getTime() + 1000) }).where(eq(userDiscoveryState.userId, userId));
+    const result = await gql(REFRESH, { tz: 'Asia/Jakarta' });
+    assert.ok(!result.errors, JSON.stringify(result.errors));
+    assert.deepStrictEqual(result.data.refreshDiscoveryBucket.bucket, { ids: [], generatedAt: null, stale: false, source: 'DATE' });
+  });
+
   await t.test('three aliased `bucket` fields never run two statements at once (the serial queue)', async () => {
     const userId = await fixtures.user('mut-e');
     mockUser = { userId, role: 'user' };

@@ -55,7 +55,9 @@ async function queryOwnBucket(userId: string, list: DiscoveryListName, ctx: OwnB
   if (dayChanged && list !== 'ANYTIME' && ctx.allowBuild) {
     const built = await rebuildUserBucket({ userId, now: ctx.now, timezone: ctx.timezone, location: ctx.location, builtBy: 'INLINE', dayChanged: true });
     if (built.status === 'BUILT') return { ids: built.lists[LIST_KEY[list]], generatedAt: built.generatedAt, source: 'OWN', stale: false };
-    // Any other outcome serves the old row, stale because the day differs.
+    // A revoked build (personalization went off, or `reset_at` is later than the build) serves `DATE`, as the no-row path does (contracts 2.4, AC 6).
+    if (built.status === 'REVOKED') return null;
+    // Any other outcome (refused, failed) serves the old row, stale because the day differs.
   }
 
   // Step 4: serve the row; a stale row is not rebuilt by the read (the client asks for it).
