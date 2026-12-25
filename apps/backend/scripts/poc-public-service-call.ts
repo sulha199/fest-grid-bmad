@@ -99,8 +99,8 @@ export const PUBLIC_SERVICE_G4_CUES: readonly CueGroup[] = [
 
 const CANDIDATE_EXTRA_TERMS: Readonly<Record<string, readonly string[]>> = {
   sim: ['simkeliling', 'simkel'],
-  road: ['rekayasa lalu lintas'],
-  tax: ['samsat', 'samsatkeliling'],
+  road: ['rekayasa lalu lintas', 'pembukaan jalan', 'jalan dibuka'],
+  tax: ['samsat', 'samsatkeliling', 'diskon pajak'],
   operator: ['Telkomsel', 'Indosat', 'IM3', 'XL Axiata', 'Smartfren', 'by.U'],
   utility: ['PLN', 'PDAM', 'PGN'],
 };
