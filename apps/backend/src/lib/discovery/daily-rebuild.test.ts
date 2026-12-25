@@ -43,7 +43,7 @@ test('runDiscoveryRebuildTick (Story 15.11)', async (t) => {
     console.error = (...a: unknown[]) => { lines.push(a.map(String).join(' ')); };
     const lambdaName = process.env.AWS_LAMBDA_FUNCTION_NAME;
     process.env.AWS_LAMBDA_FUNCTION_NAME = 'test-notifier';
-    try { return await runDiscoveryRebuildTick({ now, getRemainingTimeInMillis: remaining }); } finally {
+    try { return await runDiscoveryRebuildTick({ now, getRemainingTimeInMillis: remaining, readClock: () => now }); } finally {
       console.log = realLog; console.error = realError;
       if (lambdaName === undefined) delete process.env.AWS_LAMBDA_FUNCTION_NAME; else process.env.AWS_LAMBDA_FUNCTION_NAME = lambdaName;
     }

@@ -123,7 +123,7 @@ test('notifier lambda handler tests', async (t) => {
       DISCOVERY_PERSONALIZATION_ENABLED: 'false', DATA_INGESTION_QUEUE_URL: 'https://sqs.test/q', SES_FROM_EMAIL_ADDRESS: 'a@example.test',
       WEB_APP_BASE_URL: 'http://localhost:3000', AWS_REGION: 'us-east-1',
     };
-    const result = spawnSync(process.execPath, ['--import', 'tsx', '-e', "import('./src/lambdas/notifier.ts').then(() => process.exit(0), (e) => { console.error(e?.name); process.exit(1); })"], { env, cwd: process.cwd(), encoding: 'utf8' });
+    const result = spawnSync(process.execPath, ['--import', 'tsx', '-e', "import('./src/lambdas/notifier.ts').then(() => process.exit(0), (e) => { console.error(e?.name); process.exit(1); })"], { env, cwd: process.cwd(), encoding: 'utf8', timeout: 60_000 });
     assert.strictEqual(result.status, 0, `notifier import failed: ${result.stderr}`);
   });
 });

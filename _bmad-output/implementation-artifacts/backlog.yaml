@@ -4470,3 +4470,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: code review of story-15.6 (2026-12-25). 4 findings."}
+
+  FIND-261225-xt8:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Story 15.11 review deferrals: alarm blind to a killed tick, last-tick bound, gate held by unrelated rows, posts scan, no build lease",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, app:infrastructure],
+     note: "Deferred from: code review of story-15.11 (2026-12-25). 5 findings."}

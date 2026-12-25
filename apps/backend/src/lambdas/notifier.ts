@@ -20,6 +20,10 @@ export const handler = async (
   // Story 15.11 (AD-67 rule 5): the daily discovery rebuild tick returns before the sweeps. It never throws, so no Lambda-level retry runs it twice.
   if (event?.jobType === 'discovery-rebuild') {
     try {
+      if (typeof context?.getRemainingTimeInMillis !== 'function') {
+        // Without a Lambda context the build's 30 s guard sees 0 ms left and builds nothing: say why (name only).
+        console.error(JSON.stringify({ event: 'discovery_rebuild_no_lambda_context' }));
+      }
       await rebuildTick({ now: new Date(), getRemainingTimeInMillis: () => context?.getRemainingTimeInMillis?.() ?? 0 });
     } catch (err) {
       console.error(JSON.stringify({ event: 'discovery_rebuild_tick_failed', message: err instanceof Error ? err.name : 'error' }));

@@ -38,7 +38,7 @@ export function setDailyCandidatesLoaderForTest(fn: typeof loadDiscoveryCandidat
  * Builds the anonymous row when due. Returns whether this tick built it and whether the row was due at all.
  * The server switch is not read here (AD-69 rule 1, FR154). Only this function passes `dailyRunAt` (AD-67 rule 3).
  */
-async function runAnonymousStep(now: Date, getRemainingTimeInMillis: () => number): Promise<{ due: boolean; built: boolean }> {
+async function runAnonymousStep(now: Date, getRemainingTimeInMillis: () => number, readClock: () => Date): Promise<{ due: boolean; built: boolean }> {
   const dueBefore = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, DAILY_RUN_DUE_MINUTE_UTC));
   const dailyRunAt = await readAnonymousDailyRunAt();
   const due = dailyRunAt === null || dailyRunAt.getTime() < dueBefore.getTime();
@@ -46,8 +46,8 @@ async function runAnonymousStep(now: Date, getRemainingTimeInMillis: () => numbe
   if (getRemainingTimeInMillis() < DAILY_RUN_MIN_REMAINING_MS) return { due: true, built: false };
 
   const startedAt = Date.now();
-  // The clock "just before the candidates are loaded" is the handler's own `now` (read when the tick began, moments earlier); passing it in keeps the tick testable (testing.md, time in tests).
-  const buildStart = now;
+  // AC 5: the clock read just before the candidates are loaded. Injected so a test can pin it (testing.md, time in tests).
+  const buildStart = readClock();
   const candidates = await candidatesLoader({ userId: null, now, timezone: DEFAULT_VIEWER_TIMEZONE });
   const lists = await buildAnonymousLists({ now, candidates });
   const written = await writeAnonymousBucket({
@@ -73,9 +73,11 @@ async function runAnonymousStep(now: Date, getRemainingTimeInMillis: () => numbe
  * `{ jobType: 'discovery-rebuild' }`. Before 05:30 UTC it waits while the day's scrape is unsettled; then it builds the anonymous row when due.
  * Never throws: an error is logged by name only and the next 5-minute tick retries (the row stays due). Logs counts and durations only.
  */
-export async function runDiscoveryRebuildTick({ now, getRemainingTimeInMillis }: {
+export async function runDiscoveryRebuildTick({ now, getRemainingTimeInMillis, readClock = () => new Date() }: {
   now: Date;
   getRemainingTimeInMillis: () => number;
+  /** Clock read just before the candidates load (becomes `generatedAt` and `dailyRunAt`); defaults to the real clock. */
+  readClock?: () => Date;
 }): Promise<DiscoveryRebuildTickResult> {
   const startedAt = Date.now();
   const minute = minuteOfDayUtc(now);
@@ -91,7 +93,7 @@ export async function runDiscoveryRebuildTick({ now, getRemainingTimeInMillis }:
     if (waitingFor.length > 0) {
       result.state = 'WAITING';
     } else {
-      const step = await runAnonymousStep(now, getRemainingTimeInMillis);
+      const step = await runAnonymousStep(now, getRemainingTimeInMillis, readClock);
       result.anonymousBuilt = step.built;
       stillDue = step.due && !step.built;
       // Story 15.12 adds its one call here, after the anonymous step.

@@ -1492,3 +1492,11 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `claimAnonymousBuild` and the reader treat any `algo_version` other than the code's as stale (`<>`, as AC 4 says): during a rolling deploy an old-version Lambda can rebuild over a newer row (flip-flop for one lease period). Changing to `<` contradicts the AC text; owner's call.
 - `anonymous-bucket.ratchet.test.ts` scans three hand-listed files; a new file under `lib/discovery` is not covered, the `SET ... daily_run_at` regex is easy to evade and the comment stripper eats text after `//` inside a string.
 - 32 backend tests fail with `Invalid time value` in the scraper date handling (`lambdas/scraper.test.ts`, `get-scrape-targets.test.ts`, `scrape-backoff.test.ts`) at this HEAD, in files Story 15.6 does not touch; likely a real-clock or calendar-date dependence (testing.md "Time in Tests"). The backend CI check is red until it is fixed.
+
+## Deferred from: code review of story-15.11 (2026-12-25)
+
+- The `DiscoveryDailyRunIncomplete` alarm cannot see a tick that never ran, timed out or ran out of memory (metric emitted only inside the last tick, `NOT_BREACHING`), and the anonymous build has no deadline after the 30 s start guard; the Lambda's own async retry (default 2) would rerun a killed tick (idempotent). An alarm for "the Lambda never ran" was Out of Scope of Story 15.11.
+- "Last tick" (`daily-rebuild.ts:82`) is any invocation at or after 05:55 UTC with no upper bound, and a manual `discovery-rebuild` invoke before 04:30 can build early; a manual invoke later in the day raises a false alarm when it fails.
+- The wait gate (`daily-rebuild-gate.ts`) can be held to 05:30 by rows that are not the daily scrape: a post stuck at `is_extracted = false`, a later on-demand `PENDING` actor run, a manual batch row, or a batch row that was never written. Tests cover none of these; measure on production before changing the definitions.
+- Condition (c) scans `posts` with no index on `queued_for_extraction_at` (up to 12 waiting ticks a day); a partial index `WHERE is_extracted = false` is the cheap fix if the measured scan is slow.
+- The daily build takes no lease (`claimAnonymousBuild`): a build slower than the 5-minute tick, or overlapping a read's inline build, runs twice; the `generated_at` guard keeps it correct.

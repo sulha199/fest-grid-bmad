@@ -5,7 +5,7 @@
 - Epic: 15 (Personalized Discovery)
 - Story ID: 15.11
 - Story key: `15-11-run-the-daily-rebuild`
-- Status: review
+- Status: done
 - Process tier: Full
 - Slice: C16 (wave 2, lane B, second story; Story 15.6 came first in the same slice); backend and infrastructure only, no migration, no GraphQL change
 - Depends on: 15.6 (done: `buildAnonymousLists`, `writeAnonymousBucket`, `readAnonymousRow`, `loadDiscoveryCandidatesByList`, the anonymous row and its `daily_run_at` column). Slice C15 (Stories 15.3, 15.5) may merge to `master` before or after this slice (owner 2026-12-25: whichever is ready first); this branch then merges `origin/master` at the root's safe points (decisions file, "For every story in this batch")
@@ -336,6 +336,17 @@ Order followed: store read, gate, tick, Notifier branch, stack, tests, docs. The
 - _bmad-output/implementation-artifacts/sprint-status.yaml
 
 ### Review Findings
+
+Code review 2026-12-25 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; diff `42dc39c..6cfa350`). Rules read: this session and all three reviewers read `backend-database.md`, `security.md` and `testing.md`.
+
+- [x] [Review][Decision] (owner: add a clock read; fixed with an injectable `readClock`, default `new Date()`) `generatedAt` and `dailyRunAt` are the tick's `now`, not a clock read just before the candidates load — AC 5 and Dev Notes "The tick" step 4 say `buildStart = new Date()`; the code uses the injected `now` (a documented choice for testability, not in the approved gate list). Effect: a read-built row written between the handler's start and the write can win and the daily write returns false; the next tick retries. Options: (a) keep and amend AC 5 to say "the tick's `now`"; (b) add an injectable clock read before the load. [apps/backend/src/lib/discovery/daily-rebuild.ts:50]
+- [x] [Review][Patch] A missing `context.getRemainingTimeInMillis` yields 0 and silently disables the build with no log naming the cause [apps/backend/src/lambdas/notifier.ts:23]
+- [x] [Review][Patch] The module-graph test spawns `tsx` with no `timeout`, so a hung import hangs the suite [apps/backend/src/lambdas/notifier.test.ts:54]
+- [x] [Review][Defer] The alarm cannot see a tick that never ran, timed out mid-build or ran out of memory (the metric is emitted only from inside the last tick, `NOT_BREACHING`); the build has no deadline after the 30 s start guard — deferred, an alarm for "the Lambda never ran" is Out of Scope of this story [apps/backend/src/lib/discovery/daily-rebuild.ts:112]
+- [x] [Review][Defer] "Last tick" is any invocation at or after 05:55 UTC with no upper bound, and a manual invoke before 04:30 can build early; a manual invoke later in the day raises a false alarm on failure — deferred, manual invokes are outside the contract [apps/backend/src/lib/discovery/daily-rebuild.ts:82]
+- [x] [Review][Defer] The wait gate can be held until 05:30 by rows that are not the daily scrape (a stuck or failed-extraction post, an on-demand `PENDING` run, a manual batch row, a batch row never written) — deferred, the four conditions are as AD-67 rule 2 words them and the wait is bounded; measure on prod [apps/backend/src/lib/discovery/daily-rebuild-gate.ts:29]
+- [x] [Review][Defer] Condition (c) scans `posts` with no index on `queued_for_extraction_at`, up to 12 times a day — deferred, the story names it and asks for a measurement; add a partial index if the scan is slow [apps/backend/src/lib/discovery/daily-rebuild-gate.ts:31]
+- [x] [Review][Defer] The daily build takes no lease (`claimAnonymousBuild`), so a slow build can overlap the next tick or a read's inline build; harmless through the `generated_at` guard, wasteful — deferred [apps/backend/src/lib/discovery/daily-rebuild.ts:41]
 
 ## Change Log
 
