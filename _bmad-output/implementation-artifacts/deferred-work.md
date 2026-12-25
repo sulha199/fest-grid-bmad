@@ -1474,3 +1474,10 @@ Not implemented here per this investigation's explicit scope (investigation only
 - Local-only readers (`layer2/read-post.ts`, `poc-ingestion-preview.ts`, `gate-highlight.ts`) call the transform without `applyMonthPrecision`; none writes schedules to a database. Add the call if one ever does.
 - Deploy skew: an AI processor deployed before the ingestor sends a `month` row that an old ingestor stores as a plain first-to-last-day range. Name the deploy order in the pull request.
 - Stepped path: a month item is one event only when every step returns it as `month`; a `day` row with an invented day in one step gives a second key. Known limit.
+
+## Deferred from: code review of story-11.34, round 3 (2026-12-25)
+
+- The month scorer pairs through the shared `matchEvents`, whose pass 3 pairs by earliest start date alone, so an unrelated month-only event on the same day can lend its precision to an exact-day item; an item split into two model events matches only one (`month-recording-score.ts`, `match-events.ts`). AC 9 forbids a second matcher and an edit of the gate modules.
+- `applyMonthPrecision` reads `applicableDaysOfWeek` with `days.length > 0`, so a non-array with a length (a hand-made recording) takes the weekdays branch; `Array.isArray` closes it. Unreachable in production (AJV).
+- The scorer drops a schedule whose `eventStartDate` is not a string and counts a duplicate `runIndex` as two runs; both read a recording the gate tool wrote.
+- An end date in an earlier month than the start is neither counted nor logged; the row becomes the start month (`apply-month-precision.ts`).

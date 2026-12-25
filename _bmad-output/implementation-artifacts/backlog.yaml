@@ -4257,6 +4257,14 @@ items:
      impact: internal, effort: s,
      note: "Deferred from: code review of story-11.34 (2026-12-25). 5 batched edge cases, none user-visible today; 1 batched row."}
 
+  FIND-261225-q58:
+    {type: finding, status: backlog, created: 2026-12-25, parent: CC-261223-j4n,
+     title: "Story 11.34 round 3 review deferrals: scorer matcher pass 3, recording edge cases, earlier-month end date",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     impact: internal, effort: s,
+     note: "Deferred from: code review of story-11.34, round 3 (2026-12-25). 4 batched edge cases, none user-visible; 1 batched row."}
+
   FIND-261224-cnt:
     {type: finding, status: backlog, created: 2026-12-24,
      title: "Story 11.33 round 2 review deferrals: latent month-row edge cases for Story 11.34",
