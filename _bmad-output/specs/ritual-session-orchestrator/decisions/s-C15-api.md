@@ -97,3 +97,7 @@ Start condition checked by the root on 2026-12-25: slices C13 and C14 are merged
 ## Story 15.3: after the third review, 2026-12-25 (owner)
 
 - Fix both open items of "Review Findings (round 3)" now, in one small session, with no fourth review. The end-of-slice review and CI check the result. (owner, 2026-12-25, question of the root session)
+
+## HOLD 2026-12-25: rows of Stories 15.11 and 16.1 to 16.12
+
+- The pipeline held the dev step of Story 15.5 because these rows changed. Checked: the dev child merged `origin/master` (commit 3c6dd59) into the branch; all the held rows are identical to that commit, and this batch did not edit them. 15.11 and 16.1 are claims of other sessions; 16.2 to 16.12 are new planning rows from master. Accepted with `--accept-held` under the owner's rule of 2026-12-24 (`decisions/s-C6-partb-api.md`), applied the same way as in `decisions/s-C6-partb-web.md` (applied by the root).
