@@ -73,7 +73,7 @@
 
 Owner requirement: ids are cached with a last-update value; a changed value clears the cache, and a schedule change on an event counts as a change. To investigate there:
 
-- **No last-update exists today:** neither `events` nor `schedules` has an `updated_at` column.
+- **`events` and `schedules` have `updated_at`** (the shared `timestamps` columns), but some writers do not set it, so it cannot drive the cache. An earlier version of this line said the columns did not exist; that was wrong. Decided in the spine, AD-70 to AD-75.
 - **New matches:** an event added after the cache was filled is not among the cached ids, so per-id timestamps cannot see it. A catalogue-wide "last changed" value (one cheap read) covers it.
 - **Time passing** changes results with no row change (events end, "today" and "weekend" move). The cache key needs the viewer's date.
 - **All writers** (extraction, moderation, merges, data scripts, manual SQL) must move the value; a database trigger is more reliable than application code.
