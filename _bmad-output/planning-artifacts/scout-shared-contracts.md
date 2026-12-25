@@ -535,7 +535,7 @@ interface ScoutLocationDialogProps {
   onConfirm(next: ScoutFilterLocation | null): void;
   savedLocations: { id: string; name: string; radiusMeters: number }[]; savedLocationsStatus: 'loading' | 'error' | 'ready';
   devicePositionStatus: 'ready' | 'capturing' | 'denied' | 'unavailable'; onRequestDevicePosition(): void;
-  placePicker: React.ReactNode;              // LocationPickerField and LocationPickerMapPanel, wired by the web
+  placePicker: React.ReactNode;              // LocationPickerField (showCurrentLocation={false}) and LocationPickerMapPanel, wired by the web
   pickedPlace: { label: string; coordinates: Coordinates } | null;
   labels: ScoutLocationDialogLabels;
 }
@@ -557,6 +557,7 @@ interface ScoutBellProps { requested: boolean; name: string; waitingText: string
 ```
 
 - Default radius: that of a chosen saved location, else 5 km (the existing default). Slider 1 to 50 km, whole kilometres.
+- **Only a place picked by hand is stored** (owner, 2026-12-25). `LocationPickerField` gains `showCurrentLocation?: boolean` (default `true`, so the saved-location form keeps its button); Scout passes `false`. The map marker is never set from the device position.
 - Row text: `title` = keyword in quotes, types, categories; `detail` = time, place, radius; joined with " · "; a filter with only a time or place has the title "Semua acara" / "All events". One function, `describe-scout-filter.ts` (16.10).
 - Web wrapper (16.5): `<ComingSoon featureId surface open onOpenChange title description showProBadge interest? />`. Without `interest` it reads and writes `setFeatureInterest`; the bell passes `interest = { interested, status, set(next): Promise<FeatureInterestChange> }`, so the switch shows **that filter's** bell. The wrapper alone sends the analytics.
 - Rows, editor, dialog and picker carry `ph-no-capture`.
@@ -647,7 +648,7 @@ A story with an API and a web half makes **two pull requests, API first**, and m
 
 Stories 13.2 and 13.4 change which events a list shows. The later epic raises `EVENT_SEARCH_RULES_VERSION` and extends 3.3 (see 7.2). Collapsing a series must happen in the ID search **and** in the card read, or a card read drops cards.
 
-## 13. Defaults taken here, open for the owner
+## 13. Defaults, accepted by the owner (2026-12-25)
 
 1. **Desktop add button with a free slot:** it always opens the coming-soon popup (it always carries PRO); a new filter starts from an empty slot.
 2. **Moderators:** no cap, no PRO mark; on desktop three slots, then one more empty slot after the last filter.

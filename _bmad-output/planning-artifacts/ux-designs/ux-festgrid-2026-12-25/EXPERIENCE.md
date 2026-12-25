@@ -33,6 +33,11 @@
 
 - **Cancelling "Kabari saya" is tracked**, and the button becomes a **toggle**.
 
+## Owner decisions after the readiness sweep (2026-12-25)
+
+- Accepted defaults, which differ from the prototype in two places: the shared sign-in popup text (not the Scout heading), and no bell until a new filter is saved. Also: no cap for moderators; the desktop PRO add button opens the popup even with a free slot.
+- Only a place picked by hand is stored, never the current position.
+
 ## Bell states
 
 - **Off:** an outline bell on a white tile.

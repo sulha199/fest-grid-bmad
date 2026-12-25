@@ -8029,6 +8029,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** `ScoutLocationDialog`, **then** it offers the choices of the prototype, and a radius of 1 to 50 km for all but "everywhere"; Cancel changes nothing; the result is a `ScoutFilterLocation` or `null`.
 *   **And** "another place" works by address search without the map, and by a point on the map; its label comes from `previewLocation`, and when that fails the coordinates are the label. Nothing is saved to "My locations".
+*   **And** only a place picked by hand can be stored: the "another place" picker shows no "use my current location" button (`LocationPickerField` gets `showCurrentLocation`, default on; the saved-location form is unchanged), and the map marker is never set from the device position.
 *   **And** choosing the device position asks for it only on that tap; refused or unavailable is said in the dialog, and the position itself is not part of the result.
 *   **And** the address search, the preview and the map state are **one hook** in `apps/web/src/features/locations`, taken from `location-form-dialog.tsx` together with `map-picker-sheet.tsx`; the saved-location form and `set-default-location-dialog.tsx`, which each hold a copy today, use it and behave as before (their tests stay green).
 *   **And** the dialog is usable by keyboard and screen reader without the map and carries `ph-no-capture`; no analytics event is sent.

@@ -62,6 +62,8 @@ None needed after the fact: the findings were written into the stories directly.
 
 ## For the owner or the architect
 
+**Answered 2026-12-25:** the owner accepted all defaults of contracts 13 (point 4). On point 5 the owner set the rule that only a place picked by hand is stored, never the current position (PRD FR159, AD-73 rule 9, Story 16.7). Points 1 to 3 are applied in the spine. No privacy-text story was added.
+
 1. AD-8: name `scout_filters` delete and restore as an exception to "return the resource itself" (G1-3).
 2. AD-70 rule 3: name `selectCardDisplaySchedule` (G3-6). AD-71 rule 5: narrow the test (G1-5).
 3. AD-73 rule 3 assumes a saved location is sent by id. The contracts send its coordinates: list and card read then always use the same point, and one deleted location cannot fail the query. If the owner prefers the id, only section 6.1 changes.
