@@ -90,5 +90,6 @@ export async function readViewHistoryPage(args: {
     items.push(item);
   }
   await args.items.hydrate(items);
-  return { items, hasMore, totalCount: 0 };
+  // Every entry of the page dropped between the two statements: the client has no last item to build a cursor from, so it cannot continue.
+  return { items, hasMore: items.length > 0 && hasMore, totalCount: 0 };
 }

@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { EVENT_VIEW_RETENTION_DAYS } from './event-view-retention.js';
 
-/** Rows deleted per statement, so one run is bounded (the `idx_event_views_last_viewed_at` index finds them without a scan). */
+/** Rows deleted per statement, so each statement is bounded (the `idx_event_views_last_viewed_at` index finds them without a scan). */
 export const EVENT_VIEW_DELETE_BATCH_SIZE = 5000;
 
 /**

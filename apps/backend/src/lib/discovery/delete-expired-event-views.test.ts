@@ -82,4 +82,15 @@ test('deleteExpiredEventViews (Story 15.3)', async (t) => {
       assert.strictEqual((await db.select().from(eventViews).where(eq(eventViews.userId, user.id))).length, 0, `batchSize ${batchSize}`);
     }
   });
+
+  await t.test('a row at exactly now minus 90 days stays (the delete is strict <), one millisecond older goes', async () => {
+    await db.delete(eventViews).where(eq(eventViews.userId, user.id));
+    await db.insert(eventViews).values([
+      { userId: user.id, eventId: eventIds[1], lastViewedAt: new Date(NOW.getTime() - 90 * DAY) },
+      { userId: user.id, eventId: eventIds[2], lastViewedAt: new Date(NOW.getTime() - 90 * DAY - 1) },
+    ]);
+    await deleteExpiredEventViews({ now: NOW });
+    const kept = (await db.select().from(eventViews).where(eq(eventViews.userId, user.id))).map((row) => row.eventId);
+    assert.deepStrictEqual(kept, [eventIds[1]]);
+  });
 });

@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 import { createSchema, createYoga } from 'graphql-yoga';
 import * as fs from 'fs';
 import * as path from 'path';
-import { and, eq, inArray, like } from 'drizzle-orm';
+import { and, eq, inArray, like, sql } from 'drizzle-orm';
 import { users, events, schedules, eventViews, eventNotInterested, userSettings, userDiscoveryState, favorites, reports } from '@festgrid/database';
 import { resolvers } from './resolvers.js';
 import { db, enableQueryDebug, resetExecutedQueryCount, getExecutedQueryCount } from '../db/client.js';
@@ -345,6 +345,111 @@ test('View history API (Story 15.3)', async (t) => {
     await db.update(events).set({ deletedAt: null }).where(eq(events.id, a));
     assert.deepStrictEqual(page.items.map((item) => item.id).filter((id) => mine.includes(id)), [b], 'the deleted event is not returned');
     assert.strictEqual(page.hasMore, true, 'the page had more entries than the limit');
+    await clean();
+  });
+
+  await t.test('round 2: a level 0 repeat on a row older than 90 days restarts at level 0; an earlier now never moves last_viewed_at back', async () => {
+    await seedView(me, b, new Date(NOW.getTime() - 95 * DAY), 2);
+    assert.strictEqual((await record(b, 0)).data.recordEventView, true);
+    const revived = await rowOf(me, b);
+    assert.strictEqual(revived.readLevel, 0, 'an expired row restarts as a first opening');
+    assert.strictEqual(revived.lastViewedAt.getTime(), NOW.getTime());
+    await record(b, 2);
+    mockNow = at(3 * HOUR);
+    assert.strictEqual((await record(b, 0)).data.recordEventView, true);
+    const kept = await rowOf(me, b);
+    assert.strictEqual(kept.lastViewedAt.getTime(), NOW.getTime(), 'GREATEST: an earlier now does not move it back');
+    assert.strictEqual(kept.readLevel, 2, 'a row inside the 90 days keeps its level');
+    mockNow = NOW;
+    await clean();
+  });
+
+  await t.test('round 2: levels 1 and 2 on a soft-deleted event with an existing row return false and raise nothing', async () => {
+    await seedView(me, deleted, at(DAY), 0);
+    assert.strictEqual((await record(deleted, 1)).data.recordEventView, false);
+    assert.strictEqual((await record(deleted, 2)).data.recordEventView, false);
+    assert.strictEqual((await rowOf(me, deleted)).readLevel, 0);
+    await clean();
+  });
+
+  await t.test('round 2: a page whose entries are all dropped between the statements returns no items and hasMore false', async () => {
+    await seedView(me, a, at(HOUR));
+    await seedView(me, b, at(2 * HOUR));
+    let pending: Promise<unknown> | null = null;
+    const page = await readViewHistoryPage({
+      userId: me,
+      now: NOW,
+      limit: 1,
+      cursor: null,
+      items: {
+        select: () => {
+          pending = db.update(events).set({ deletedAt: new Date() }).where(eq(events.id, a)).then(() => undefined);
+          return {};
+        },
+        hydrate: async () => undefined,
+      },
+    });
+    await pending;
+    await db.update(events).set({ deletedAt: null }).where(eq(events.id, a));
+    assert.deepStrictEqual(page.items, []);
+    assert.strictEqual(page.hasMore, false, 'no last item to build a cursor from, so no hasMore');
+    await clean();
+  });
+
+  await t.test('round 2: paging with limit 1 over tied rows leaves the tied row for the next page', async () => {
+    const t1 = at(HOUR);
+    await seedView(me, tieA, t1);
+    await seedView(me, tieB, t1);
+    await seedView(me, a, at(2 * HOUR));
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    for (let guard = 0; guard < 6; guard++) {
+      const page = (await history({ limit: 1, cursor })).data.events;
+      seen.push(...page.items.map((i: { id: string }) => i.id));
+      if (!page.hasMore) break;
+      cursor = `${page.items[0].lastViewedAt}|${page.items[0].id}`;
+    }
+    assert.deepStrictEqual(seen, [...[tieA, tieB].sort(), a]);
+    await clean();
+  });
+
+  await t.test('round 2: rows with microseconds order and page by the millisecond value the cursor carries', async () => {
+    const [low, high] = [tieA, tieB].sort();
+    await seedView(me, low, at(HOUR));
+    await seedView(me, high, at(HOUR));
+    // Same millisecond, the lower id has the earlier microseconds: without date_trunc('milliseconds') the order would flip.
+    await db.execute(sql`UPDATE event_views SET last_viewed_at = '2036-03-10 04:00:00.123100+00' WHERE user_id = ${me}::uuid AND event_id = ${low}::uuid`);
+    await db.execute(sql`UPDATE event_views SET last_viewed_at = '2036-03-10 04:00:00.123900+00' WHERE user_id = ${me}::uuid AND event_id = ${high}::uuid`);
+    const first = (await history({ limit: 1 })).data.events;
+    assert.deepStrictEqual(first.items.map((i: { id: string }) => i.id), [low]);
+    assert.strictEqual(first.items[0].lastViewedAt, '2036-03-10T04:00:00.123Z');
+    const second = (await history({ limit: 1, cursor: `${first.items[0].lastViewedAt}|${first.items[0].id}` })).data.events;
+    assert.deepStrictEqual(second.items.map((i: { id: string }) => i.id), [high]);
+    await clean();
+  });
+
+  await t.test('round 2: a view at exactly now minus 90 days is read and raised (>=)', async () => {
+    await seedView(me, a, new Date(NOW.getTime() - 90 * DAY), 0);
+    assert.deepStrictEqual(ids(await history()), [a]);
+    assert.strictEqual((await record(a, 1)).data.recordEventView, true);
+    assert.strictEqual((await rowOf(me, a)).readLevel, 1);
+    await clean();
+  });
+
+  await t.test('round 2: signed out, history with invalid arguments is BAD_USER_INPUT (arguments are checked before the session)', async () => {
+    mockUser = null;
+    const result = await gql(`query { events(history: true, limit: 51) { items { id } } }`);
+    assert.strictEqual(result.errors[0].extensions.code, 'BAD_USER_INPUT');
+    mockUser = { userId: me, role: 'user' };
+  });
+
+  await t.test('round 2: an event recorded while live and merged later stays under the opened id and shows as its winner', async () => {
+    await db.update(events).set({ deletedAt: null, mergedIntoEventId: null }).where(eq(events.id, loserOne));
+    assert.strictEqual((await record(loserOne, 0)).data.recordEventView, true);
+    await db.update(events).set({ deletedAt: new Date(), mergedIntoEventId: winner }).where(eq(events.id, loserOne));
+    assert.ok(await rowOf(me, loserOne), 'the row stays under the id that was opened');
+    assert.strictEqual((await rowOf(me, winner)), undefined, 'merge moves no rows');
+    assert.deepStrictEqual(ids(await history()), [winner]);
     await clean();
   });
 
