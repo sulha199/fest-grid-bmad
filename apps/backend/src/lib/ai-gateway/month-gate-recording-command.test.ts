@@ -44,11 +44,11 @@ test('runMonthReport prints counts and #n only, scores the gated figure for arm 
   try {
     const before = readdirSync(dir).sort();
     const text = runMonthReport({ recording: join(dir, 'gate-recording.json'), labels: join(dir, 'month-labels.json') }).join('\n');
-    assert.match(text, /- #2 item 1: returned as month in 1 of 1 runs \(100%\) MAJORITY/);
+    assert.match(text, /- #2 item 1: returned as month in 1 of 1 runs \(100%\) MAJORITY; reported, after the code: 1/);
     assert.match(text, /\nEXACT-DAY ITEM RETURNED AS MONTH IN A MAJORITY OF RUNS: 1 item\(s\)/);
     assert.match(text, /ARM A, FOR COMPARISON: EXACT-DAY ITEM RETURNED AS MONTH IN A MAJORITY OF RUNS: 0 item\(s\)/);
-    assert.match(text, /Month-only items returned as month: 1 of 1 item-runs \(100%\)/);
-    assert.match(text, /Month-only items returned as month: 0 of 1 item-runs \(0%\)/);
+    assert.match(text, /Month-only items returned as month by the model: 1 of 1 item-runs \(100%\); still month after the code: 1\./);
+    assert.match(text, /Month-only items returned as month by the model: 0 of 1 item-runs \(0%\); still month after the code: 0\./);
     assert.ok(!text.includes('p-one') && !text.includes('p-two') && !text.includes('Fictional'), 'no post id and no name in the output');
     assert.ok(!text.includes('REHEARSAL'));
     assert.deepStrictEqual(readdirSync(dir).sort(), before);

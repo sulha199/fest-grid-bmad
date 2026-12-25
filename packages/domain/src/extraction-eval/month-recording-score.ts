@@ -2,11 +2,12 @@
  * Story 11.34 (AC 9, 10): the month-only figures of an owner-run replay gate, computed afterwards from the gate's recording.
  * The Story 11.2 gate does not score precision (its labels carry none) and is not edited; the recording keeps every arm's raw answer text,
  * so the gated figure ("no item labelled with an exact day comes back as `month` in a majority of runs") and the reported figures are
- * counted here. Pure: no file, no network; the script in apps/backend/scripts reads the files. Counts only: a post is its number `#n`
+ * counted here. The gated figure and the "month-only returned as month" figure count `datePrecision` as the MODEL returned it (raw answer,
+ * owner decision 2026-12-25: the code's rescue of a row must not hide a model that mislabels days); the figure after the code is reported beside it. Pure: no file, no network; the script in apps/backend/scripts reads the files. Counts only: a post is its number `#n`
  * (the gate's own numbering over the frozen set's sorted post ids), an item is its position in the post's label list; never an id,
  * caption, URL or event name.
  *
- * It runs `applyMonthPrecision` (the production domain function) over each answered run's parsed events, so "returned as month" and the
+ * It runs `applyMonthPrecision` (the production domain function) over each answered run's parsed events, so the after-code figure and the
  * drop and keep counts are what the code would have stored. Items are matched to model events with the eval's own matcher (`matchEvents`).
  */
 import { applyMonthPrecision, type MonthPrecisionCounts } from '../events/apply-month-precision.js';
@@ -104,12 +105,14 @@ export interface ExactDayItemFigure {
   item: number;
   /** Answered runs of the post. */
   answeredRuns: number;
-  /** Runs where the matched event carries a `month` row after `applyMonthPrecision`. */
+  /** Runs where the matched event marks its row as `month` (the datePrecision field) as the MODEL returned it (raw answer, before `applyMonthPrecision`): THE GATED FIGURE (owner decision 2026-12-25). */
   monthRuns: number;
   /** monthRuns / answeredRuns (0 when no run). */
   share: number;
-  /** More than half of the answered runs. */
+  /** More than half of the answered runs (raw answer). */
   majority: boolean;
+  /** Reported, not gated: runs where the matched event still carries a `month` row after `applyMonthPrecision` (the code removes the precision on weekdays, a later-month end or an invalid start). */
+  monthRunsAfterCode: number;
 }
 
 export interface MonthArmPostFigures {
@@ -119,7 +122,10 @@ export interface MonthArmPostFigures {
   exactDay: ExactDayItemFigure[];
   /** Month-only items x answered runs, and how many of those pairs came back as `month`. */
   monthOnlyPairs: number;
+  /** Pairs returned as `month` by the model (raw answer). */
   monthOnlyAsMonth: number;
+  /** Pairs that still carry a `month` row after `applyMonthPrecision`. */
+  monthOnlyAsMonthAfterCode: number;
   /** Items labelled recurring-daily-weekly x answered runs, and how many pairs still came back as an event. */
   recurringPairs: number;
   recurringStillEvents: number;
@@ -135,12 +141,16 @@ export interface MonthArmReport {
   /** Labelled posts with no scored run in this arm. */
   postsWithoutRuns: number[];
   exactDayItems: number;
-  /** Items returned as `month` in a majority of runs: THE GATED FIGURE (arm B). */
+  /** Items the model returned as `month` in a majority of runs (raw answer): THE GATED FIGURE (arm B). */
   exactDayMajorityItems: number;
   exactDayPairs: number;
+  /** Item-runs the model returned as `month` (raw answer). */
   exactDayAsMonth: number;
+  /** Reported, not gated: the same item-runs counted after `applyMonthPrecision`. */
+  exactDayAsMonthAfterCode: number;
   monthOnlyPairs: number;
   monthOnlyAsMonth: number;
+  monthOnlyAsMonthAfterCode: number;
   recurringPairs: number;
   recurringStillEvents: number;
   skippedItems: number;
@@ -167,8 +177,8 @@ const addCounts = (into: MonthPrecisionCounts, from: MonthPrecisionCounts): void
   for (const key of Object.keys(into) as (keyof MonthPrecisionCounts)[]) into[key] += from[key];
 };
 const emptyArm = (): MonthArmReport => ({
-  posts: [], unreadableRuns: 0, unreadablePosts: [], postsWithoutRuns: [], exactDayItems: 0, exactDayMajorityItems: 0, exactDayPairs: 0, exactDayAsMonth: 0,
-  monthOnlyPairs: 0, monthOnlyAsMonth: 0, recurringPairs: 0, recurringStillEvents: 0, skippedItems: 0, counts: zeroCounts(),
+  posts: [], unreadableRuns: 0, unreadablePosts: [], postsWithoutRuns: [], exactDayItems: 0, exactDayMajorityItems: 0, exactDayPairs: 0, exactDayAsMonth: 0, exactDayAsMonthAfterCode: 0,
+  monthOnlyPairs: 0, monthOnlyAsMonth: 0, monthOnlyAsMonthAfterCode: 0, recurringPairs: 0, recurringStillEvents: 0, skippedItems: 0, counts: zeroCounts(),
 });
 
 /**
@@ -228,9 +238,10 @@ export function scoreMonth(cells: readonly MonthCell[], labels: MonthLabels, set
         continue;
       }
       const figures: MonthArmPostFigures = {
-        post: number, answeredRuns: answers.length, exactDay: [], monthOnlyPairs: 0, monthOnlyAsMonth: 0, recurringPairs: 0, recurringStillEvents: 0, skippedItems: 0, counts: zeroCounts(),
+        post: number, answeredRuns: answers.length, exactDay: [], monthOnlyPairs: 0, monthOnlyAsMonth: 0, monthOnlyAsMonthAfterCode: 0, recurringPairs: 0, recurringStillEvents: 0, skippedItems: 0, counts: zeroCounts(),
       };
       const monthRunsByItem = items.map(() => 0);
+      const monthRunsAfterCodeByItem = items.map(() => 0);
       for (const answer of answers) {
         const applied = applyMonthPrecision(answer.events);
         addCounts(figures.counts, applied.counts);
@@ -239,11 +250,17 @@ export function scoreMonth(cells: readonly MonthCell[], labels: MonthLabels, set
         const matchedModel = new Map(matching.matches.map((m) => [m.labelled, m.model]));
         items.forEach((item, index) => {
           const model = matchedModel.get(index);
-          const asMonth = model !== undefined && applied.events[model].schedules.some((s) => s.datePrecision === 'month');
-          if (item.kind === 'exact-day' && asMonth) monthRunsByItem[index] += 1;
+          // `applyMonthPrecision` keeps the order and the number of events, so the matched index also names the model's raw event.
+          const asMonthRaw = model !== undefined && answer.events[model].schedules.some((s) => s.datePrecision === 'month');
+          const asMonthAfterCode = model !== undefined && applied.events[model].schedules.some((s) => s.datePrecision === 'month');
+          if (item.kind === 'exact-day') {
+            if (asMonthRaw) monthRunsByItem[index] += 1;
+            if (asMonthAfterCode) monthRunsAfterCodeByItem[index] += 1;
+          }
           if (item.kind === 'month-only') {
             figures.monthOnlyPairs += 1;
-            if (asMonth) figures.monthOnlyAsMonth += 1;
+            if (asMonthRaw) figures.monthOnlyAsMonth += 1;
+            if (asMonthAfterCode) figures.monthOnlyAsMonthAfterCode += 1;
           }
           if (item.kind === 'recurring-daily-weekly') {
             figures.recurringPairs += 1;
@@ -254,15 +271,24 @@ export function scoreMonth(cells: readonly MonthCell[], labels: MonthLabels, set
       items.forEach((item, index) => {
         if (item.kind !== 'exact-day') return;
         const monthRuns = monthRunsByItem[index];
-        figures.exactDay.push({ item: index + 1, answeredRuns: answers.length, monthRuns, share: monthRuns / answers.length, majority: monthRuns * 2 > answers.length });
+        figures.exactDay.push({
+          item: index + 1,
+          answeredRuns: answers.length,
+          monthRuns,
+          share: monthRuns / answers.length,
+          majority: monthRuns * 2 > answers.length,
+          monthRunsAfterCode: monthRunsAfterCodeByItem[index],
+        });
       });
       armReport.posts.push(figures);
       armReport.exactDayItems += figures.exactDay.length;
       armReport.exactDayMajorityItems += figures.exactDay.filter((f) => f.majority).length;
       armReport.exactDayPairs += figures.exactDay.length * answers.length;
       armReport.exactDayAsMonth += figures.exactDay.reduce((sum, f) => sum + f.monthRuns, 0);
+      armReport.exactDayAsMonthAfterCode += figures.exactDay.reduce((sum, f) => sum + f.monthRunsAfterCode, 0);
       armReport.monthOnlyPairs += figures.monthOnlyPairs;
       armReport.monthOnlyAsMonth += figures.monthOnlyAsMonth;
+      armReport.monthOnlyAsMonthAfterCode += figures.monthOnlyAsMonthAfterCode;
       armReport.recurringPairs += figures.recurringPairs;
       armReport.recurringStillEvents += figures.recurringStillEvents;
       armReport.skippedItems += figures.skippedItems;
@@ -299,15 +325,15 @@ export function formatMonthReport(report: MonthReport): string[] {
       `Arm ${arm}: unreadable answered runs (counted nowhere below): ${a.unreadableRuns} (posts ${list(a.unreadablePosts)}); labelled posts with no scored run: ${list(a.postsWithoutRuns)}.`
     );
   }
-  lines.push('', '## Gated: an item labelled with an exact day returned as `month` (arm B is the candidate)');
+  lines.push('', '## Gated: an item labelled with an exact day returned as `month` by the model, as it answered (arm B is the candidate)');
   for (const arm of MONTH_ARMS) {
     const a = report[arm];
     lines.push('', `### Arm ${arm}`);
     for (const post of a.posts) {
-      for (const f of post.exactDay) lines.push(`- #${post.post} item ${f.item}: returned as month in ${f.monthRuns} of ${f.answeredRuns} runs (${pct(f.monthRuns, f.answeredRuns)})${f.majority ? ' MAJORITY' : ''}`);
+      for (const f of post.exactDay) lines.push(`- #${post.post} item ${f.item}: returned as month in ${f.monthRuns} of ${f.answeredRuns} runs (${pct(f.monthRuns, f.answeredRuns)})${f.majority ? ' MAJORITY' : ''}; reported, after the code: ${f.monthRunsAfterCode}`);
     }
     lines.push(
-      `Pooled: ${a.exactDayItems} exact-day item(s); item-runs returned as month ${a.exactDayAsMonth} of ${a.exactDayPairs} (${pct(a.exactDayAsMonth, a.exactDayPairs)}).`,
+      `Pooled: ${a.exactDayItems} exact-day item(s); item-runs returned as month ${a.exactDayAsMonth} of ${a.exactDayPairs} (${pct(a.exactDayAsMonth, a.exactDayPairs)}); reported, still month after the code: ${a.exactDayAsMonthAfterCode}.`,
       `${arm === 'B' ? '' : 'ARM A, FOR COMPARISON: '}EXACT-DAY ITEM RETURNED AS MONTH IN A MAJORITY OF RUNS: ${a.exactDayMajorityItems} item(s)`
     );
   }
@@ -317,14 +343,14 @@ export function formatMonthReport(report: MonthReport): string[] {
     lines.push(
       '',
       `### Arm ${arm}`,
-      `- Month-only items returned as month: ${a.monthOnlyAsMonth} of ${a.monthOnlyPairs} item-runs (${pct(a.monthOnlyAsMonth, a.monthOnlyPairs)}).`,
+      `- Month-only items returned as month by the model: ${a.monthOnlyAsMonth} of ${a.monthOnlyPairs} item-runs (${pct(a.monthOnlyAsMonth, a.monthOnlyPairs)}); still month after the code: ${a.monthOnlyAsMonthAfterCode}.`,
       `- Items moved to skippedItems: ${a.skippedItems} entries over all answered runs.`,
       `- Month rows normalised ${a.counts.monthRows}; times dropped ${a.counts.monthTimeDropped}; spans kept as a day range ${a.counts.monthSpanKeptAsDay}; weekday patterns kept as day rows ${a.counts.monthWeekdaysKeptAsDay}; invalid dates kept as day rows ${a.counts.monthDateInvalid}.`,
       `- Daily or weekly items that still come back as events (target 0): ${a.recurringStillEvents} of ${a.recurringPairs} item-runs.`
     );
     for (const post of a.posts) {
       lines.push(
-        `  - #${post.post}: runs ${post.answeredRuns}; month-only as month ${post.monthOnlyAsMonth} of ${post.monthOnlyPairs}; skippedItems ${post.skippedItems}; recurring as events ${post.recurringStillEvents} of ${post.recurringPairs}`
+        `  - #${post.post}: runs ${post.answeredRuns}; month-only as month ${post.monthOnlyAsMonth} of ${post.monthOnlyPairs} (after the code ${post.monthOnlyAsMonthAfterCode}); skippedItems ${post.skippedItems}; recurring as events ${post.recurringStillEvents} of ${post.recurringPairs}`
       );
     }
   }

@@ -23,10 +23,11 @@ so that they are neither lost nor shown on a day that nobody announced.
 
 ## Acceptance Criteria
 
-**Differences from `epics.md`, the proposal and the PRD (owner decisions, 2026-12-25; the story file is the source of truth, `epics.md` still describes the old text until the Pre-Coding Gate item (a) is answered):**
+**Differences from `epics.md`, the proposal and the PRD (owner decisions, 2026-12-25; the story file is the source of truth, `epics.md` Story 11.34 was tidied in this pull request, Pre-Coding Gate item (a)):**
 
 - **No name rule.** A month-only item of a roundup or curator post is kept whatever its name. `epics.md` (Story 11.34, third criterion) and the proposal's sections 4.1 and 7 still describe the default rule R2 and the count `monthNameDropped`: **do not implement either.** Source: Story 11.36, "Production run record", O4 and O5 (29 of 29 labelled sample items were events; no rule met the limit; owner decision 2026-12-25).
 - **A `month` row whose end date lies in a later month is kept as a day row over that range, not dropped.** `epics.md` and the proposal say "the item is dropped, counted `monthSpanDropped`"; PRD FR147 says a span of months is not a readable date. The owner (2026-12-25) chose: keep the day range; **the PRD is not edited for this**; the difference is recorded here. The count is `monthSpanKeptAsDay`. Start and end dates and times of such a row stay **exactly as the model returned them** (it is a day row now, so the month invariant "times null" does not apply to it). The prompt text is unchanged by this (rule 4e still tells the model that a span of months is not a readable date).
+- **The gated month figure counts the model's raw answer.** AC 10's "returned with `datePrecision: 'month'`" means the value as the model returned it, before `applyMonthPrecision` (owner decision, 2026-12-25, delegated answer confirmed by the owner): an exact-day item the model marks `month` is counted even when the code then keeps the row as a day row (weekdays, an end date in a later month, an invalid start). The figure after the code is printed beside it as a reported figure, not gated. The same applies to the reported share of month-only items returned as `month` (the model's raw answer first, the figure after the code beside it).
 - **The new sub-rule is `4e`, not `4d`.** `epics.md` and the proposal call it "4d", but rule 4d of the frozen prompt already exists (a schedule's location is the place of THAT date) and `build-gemini-request.test.ts` (line 391) pins its text. The new rule is inserted as `4e`; its text is the proposal's, byte for byte (Dev Notes, "Exact prompt text"). Pre-Coding Gate item (d).
 
 **(Schema and validator)**
@@ -74,35 +75,35 @@ so that they are neither lost nor shown on a day that nobody announced.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: The schema, the validator and the type (AC: 1)
-  - [ ] 1.1 `GeminiSchedulePayload.datePrecision`, `geminiScheduleSchema.datePrecision` (`extracted-event.schema.ts`), the model-facing property in `production-extraction-variant.ts` (after `stage`, not required); tests of the five values; `extraction-variant-checks` passes; the size report line recorded; the `frozen-schema-enums.test.ts` tie.
-- [ ] Task 2: The prompt through the variant (AC: 2, 12)
-  - [ ] 2.1 Rule `4e` after rule `4d` and the two clauses in ROUNDUP HANDLING, exact text of Dev Notes; header comment (the field, owner decision, OPEN Q-h) **without** a fingerprint; `build-gemini-request.test.ts` keeps its `4c` and `4d` assertions and gains `4e` and the two clauses.
-  - [ ] 2.2 Regenerate the request-lock fixtures (LF endings, no update switch) so the diff shows only rule 4e, the two clauses and the one schema property; confirm `request-L*.json` do not move (or say which and why).
-  - [ ] 2.3 `pnpm --filter backend exec tsx scripts/run-extraction-replay-gate.ts plan --set <empty or synthetic set outside the checkout>`: proves arm A is the last gate's prompt at `origin/master` and prints arm B's hash and the schema size line (offline, no key, no call). Record the candidate hashes in the Dev Agent Record **as not yet recorded in `extraction-fingerprints.ts`**.
-- [ ] Task 3: The domain function (AC: 3, 5)
-  - [ ] 3.1 `applyMonthPrecision` and its counts, tests to 100% coverage (every branch, the property check over months and years, no mutation, idempotence).
-  - [ ] 3.2 `ExtractedScheduleMessage.datePrecision`, the copy in `transformGeminiResponseToEventInfo` and in `buildEventInsertValues` (absent-not-empty), tests; `ALLOWED_WRITERS` entry with its reason.
-- [ ] Task 4: The three callers, the log line and the stepped test (AC: 4, 6)
-  - [ ] 4.1 `processAiJob`, `processExtractionStep` (inside `runWindow`), `generateReextractionPreview`; **not** `process-manual-extraction-job.ts` (a test shows a correction proposal is unchanged); the log line and a test per caller.
-  - [ ] 4.2 The stepped test (two invented days in two steps, one event) in the style of `process-ai-job.cursor.test.ts`, and the `newEventsByKey` unit test.
-- [ ] Task 5: Preview, Apply, tier merge (AC: 7)
-  - [ ] 5.1 `mainRowOf` passes the precision; the preview and Apply paths carry it (read each file first; Dev Notes table); the two local-Postgres Apply tests (same item as `month`; a real day).
-- [ ] Task 6: The registration-stage reader (AC: 8)
-  - [ ] 6.1 The descriptor pair, `drizzle-where.ts`, `drizzle-where.test.ts` additions (existing cases unmodified), the local-Postgres tests, `EXPLAIN` recorded; the AD-58 sentence.
-- [ ] Task 7: The scorer (AC: 9, 10)
-  - [ ] 7.1 Pure scorer in `packages/domain/src/extraction-eval/` + barrel line + tests (fictional recording, hand-calculated numbers, 100% coverage).
-  - [ ] 7.2 The script, argument errors, path refusals, counts-only output; tests on a fictional recording written to a temp folder outside the checkout.
-- [ ] Task 8: Documents (AC: 15)
-  - [ ] 8.1 Items (a) to (e), (g) and, if the owner says so, (h). Items (a) and (f) that name a fingerprint wait for Task 9.
+- [x] Task 1: The schema, the validator and the type (AC: 1)
+  - [x] 1.1 `GeminiSchedulePayload.datePrecision`, `geminiScheduleSchema.datePrecision` (`extracted-event.schema.ts`), the model-facing property in `production-extraction-variant.ts` (after `stage`, not required); tests of the five values; `extraction-variant-checks` passes; the size report line recorded; the `frozen-schema-enums.test.ts` tie.
+- [x] Task 2: The prompt through the variant (AC: 2, 12)
+  - [x] 2.1 Rule `4e` after rule `4d` and the two clauses in ROUNDUP HANDLING, exact text of Dev Notes; header comment (the field, owner decision, OPEN Q-h) **without** a fingerprint; `build-gemini-request.test.ts` keeps its `4c` and `4d` assertions and gains `4e` and the two clauses.
+  - [x] 2.2 Regenerate the request-lock fixtures (LF endings, no update switch) so the diff shows only rule 4e, the two clauses and the one schema property; confirm `request-L*.json` do not move (or say which and why).
+  - [x] 2.3 `pnpm --filter backend exec tsx scripts/run-extraction-replay-gate.ts plan --set <empty or synthetic set outside the checkout>`: proves arm A is the last gate's prompt at `origin/master` and prints arm B's hash and the schema size line (offline, no key, no call). Record the candidate hashes in the Dev Agent Record **as not yet recorded in `extraction-fingerprints.ts`**.
+- [x] Task 3: The domain function (AC: 3, 5)
+  - [x] 3.1 `applyMonthPrecision` and its counts, tests to 100% coverage (every branch, the property check over months and years, no mutation, idempotence).
+  - [x] 3.2 `ExtractedScheduleMessage.datePrecision`, the copy in `transformGeminiResponseToEventInfo` and in `buildEventInsertValues` (absent-not-empty), tests; `ALLOWED_WRITERS` entry with its reason.
+- [x] Task 4: The three callers, the log line and the stepped test (AC: 4, 6)
+  - [x] 4.1 `processAiJob`, `processExtractionStep` (inside `runWindow`), `generateReextractionPreview`; **not** `process-manual-extraction-job.ts` (a test shows a correction proposal is unchanged); the log line and a test per caller.
+  - [x] 4.2 The stepped test (two invented days in two steps, one event) in the style of `process-ai-job.cursor.test.ts`, and the `newEventsByKey` unit test.
+- [x] Task 5: Preview, Apply, tier merge (AC: 7)
+  - [x] 5.1 `mainRowOf` passes the precision; the preview and Apply paths carry it (read each file first; Dev Notes table); the two local-Postgres Apply tests (same item as `month`; a real day).
+- [x] Task 6: The registration-stage reader (AC: 8)
+  - [x] 6.1 The descriptor pair, `drizzle-where.ts`, `drizzle-where.test.ts` additions (existing cases unmodified), the local-Postgres tests, `EXPLAIN` recorded; the AD-58 sentence.
+- [x] Task 7: The scorer (AC: 9, 10)
+  - [x] 7.1 Pure scorer in `packages/domain/src/extraction-eval/` + barrel line + tests (fictional recording, hand-calculated numbers, 100% coverage).
+  - [x] 7.2 The script, argument errors, path refusals, counts-only output; tests on a fictional recording written to a temp folder outside the checkout.
+- [x] Task 8: Documents (AC: 15)
+  - [x] 8.1 Items (a) to (e), (g) and (h) (the owner said yes at gate item (a)) are done. Item (f) and the fingerprint wording of item (a) wait for Task 9 (the gate `PASS`). Task 8 is ticked for what can be done before the gate.
 - [ ] Task 9: Gate run and record (AC: 11, 12, 13, 14, 16), **owner-run, dev agent waits**
   - [ ] 9.1 The dev agent finishes Tasks 1 to 8, opens the pull request as a **draft** (the fingerprint ratchet and the gate-commands test are expected red until 9.3) and hands the owner the steps of "The gate run".
   - [ ] 9.2 The owner runs the gate and the scorer. A `FAIL` stops the story and goes back to the owner (AC 14).
   - [ ] 9.3 After a `PASS`: paste the `release` output into `extraction-fingerprints.ts`, the ratchet literal and the variant header; attach `gate-report.md`; the AD-61 sentence; the PRD marks; the `project-context.md` wording.
   - [ ] 9.4 Full checks through the repo tooling; mark the pull request ready; status `review` only after the merge conditions of AC 14 (never `done`).
-- [ ] Task 10: Verification (AC: all)
-  - [ ] 10.1 `run-check.ts` / `run-act-with-checks.ts` for lint, build and tests of `packages/shared-types`, `packages/domain`, `packages/graphql-select`, `apps/backend` (rebuild `packages/domain` and `packages/database` dist before backend tests; compare the two known local-only backend failures with `mailbox-runner/test-baseline.json` when it exists; `lint:invariants`).
-  - [ ] 10.2 `git diff --stat` against `baseline_commit` reviewed against the File Change Plan and Out of Scope.
+- [x] Task 10: Verification (AC: all)
+  - [x] 10.1 `run-check.ts` / `run-act-with-checks.ts` for lint, build and tests of `packages/shared-types`, `packages/domain`, `packages/graphql-select`, `apps/backend` (rebuild `packages/domain` and `packages/database` dist before backend tests; compare the two known local-only backend failures with `mailbox-runner/test-baseline.json` when it exists; `lint:invariants`).
+  - [x] 10.2 `git diff --stat` against `baseline_commit` reviewed against the File Change Plan and Out of Scope.
 
 ## Dev Notes
 
@@ -312,24 +313,24 @@ Do not touch: the Story 11.2 gate tool and its modules (`apps/backend/scripts/ru
 
 ## Testing Requirements
 
-- [ ] Unit tests (domain, 100%): `applyMonthPrecision` (every branch, the property check, idempotence, no mutation), the transform and insert-values copy, `mainRowOf` with precision, the scorer.
-- [ ] Backend tests: AJV values, the tie test, the prompt assertions (`4c`, `4d`, `4e`, the clauses), the request lock, the three callers' log lines and normalisation, the correction job unchanged, the stepped test, the `ALLOWED_WRITERS` ratchet, the script on a fictional recording, `drizzle-where.test.ts`; stay green untouched: schema and codegen consistency, `gate-library-no-gateway.test.ts`, single-place ratchets, the S, X and tier fingerprint assertions.
-- [ ] Local Postgres: the two Apply tests (same item as `month`; a real day), the registration-stage reader tests, `EXPLAIN` recorded; the Story 11.33 reader suites pass unmodified.
+- [x] Unit tests (domain, 100%): `applyMonthPrecision` (every branch, the property check, idempotence, no mutation), the transform and insert-values copy, `mainRowOf` with precision, the scorer.
+- [x] Backend tests: AJV values, the tie test, the prompt assertions (`4c`, `4d`, `4e`, the clauses), the request lock, the three callers' log lines and normalisation, the correction job unchanged, the stepped test, the `ALLOWED_WRITERS` ratchet, the script on a fictional recording, `drizzle-where.test.ts`; stay green untouched: schema and codegen consistency, `gate-library-no-gateway.test.ts`, single-place ratchets, the S, X and tier fingerprint assertions.
+- [x] Local Postgres: the two Apply tests (same item as `month`; a real day), the registration-stage reader tests, `EXPLAIN` recorded; the Story 11.33 reader suites pass unmodified.
 - [ ] Integration or E2E: none added (no web change).
-- [ ] Owner-run, recorded in the Gate run record: the replay gate verdict, the scorer figures.
+- [ ] Owner-run, recorded in the Gate run record: the replay gate verdict, the scorer figures. (Waits for the owner's gate run.)
 
 ## Deliverables Checklist
 
-- [ ] Schema property, AJV property, type fields, the tie test, the size report line
-- [ ] Rule `4e` and the two ROUNDUP HANDLING clauses; request-lock fixtures regenerated; `plan` rehearsal hashes recorded
-- [ ] `applyMonthPrecision` with its counts and tests; `ALLOWED_WRITERS` entry
-- [ ] The three callers, the log line, the stepped test; the correction job pinned unchanged
-- [ ] Carry through message and insert; preview, Apply and tier merge; the two Apply tests
-- [ ] Registration-stage reader fix, tests and `EXPLAIN`; the AD-58 sentence
-- [ ] Month scorer and script
-- [ ] Documents of AC 15 (marks, `backend-database.md`, `3-database.md`, `extraction-accuracy-eval.md`, AD-58 and AD-61 sentences, `project-context.md`, `epics.md` if the owner says so)
-- [ ] Draft pull request with the owner-run steps; after the gate: fingerprints and gate reference recorded, `gate-report.md` attached
-- [ ] Dev Agent Record and Gate run record filled in
+- [x] Schema property, AJV property, type fields, the tie test, the size report line
+- [x] Rule `4e` and the two ROUNDUP HANDLING clauses; request-lock fixtures regenerated; `plan` rehearsal hashes recorded
+- [x] `applyMonthPrecision` with its counts and tests; `ALLOWED_WRITERS` entry
+- [x] The three callers, the log line, the stepped test; the correction job pinned unchanged
+- [x] Carry through message and insert; preview, Apply and tier merge; the two Apply tests
+- [x] Registration-stage reader fix, tests and `EXPLAIN`; the AD-58 sentence
+- [x] Month scorer and script
+- [ ] Documents of AC 15 (done except the AD-61 sentence and the fingerprint wording, which wait for the gate `PASS`; marks, `backend-database.md`, `3-database.md`, `extraction-accuracy-eval.md`, AD-58 and AD-61 sentences, `project-context.md`, `epics.md` if the owner says so)
+- [ ] (Owner-run, open) Draft pull request with the owner-run steps; after the gate: fingerprints and gate reference recorded, `gate-report.md` attached
+- [x] Dev Agent Record filled in; the Gate run record stays empty until the owner's gate run
 
 ## Out of Scope
 
@@ -341,45 +342,74 @@ Do not touch: the Story 11.2 gate tool and its modules (`apps/backend/scripts/ru
 ## Definition of Done
 
 - [ ] All acceptance criteria satisfied (AC 11 and 12 after the owner's gate `PASS`)
-- [ ] Required tests passing, run through the repo's check tooling; `packages/domain` at 100%
-- [ ] Lint (including `lint:invariants`) and type checks passing for the touched packages
+- [x] Required tests passing, run through the repo's check tooling; `packages/domain` at 100% (the backend suite as a whole timed out locally, see Completion Notes)
+- [x] Lint (including `lint:invariants`) and type checks passing for the touched packages
 - [ ] The fingerprint ratchet, the request lock and the second-call and tier-call fingerprints all green after Task 9.3 (until then the two expected reds of AC 13 only)
-- [ ] `git diff --stat` against the baseline commit matches the File Change Plan (no migration, no `.graphql` file, no gate-tool file)
+- [x] `git diff --stat` against the baseline commit matches the File Change Plan (no migration, no `.graphql` file, no gate-tool file)
 - [ ] Committed on `claude/p-11-34` with `origin/master` merged in before every push; never merged by an agent; the story status moves only by the workflow tools and never to `done` by a child
 
 ## Completion Status
 
-- [x] Story file created, status `ready-for-dev` (2026-12-25); Pre-Coding Approval Gate pending (the owner answers it themselves)
-- [ ] Implemented and tested offline (Tasks 1 to 8)
+- [x] Story file created (2026-12-25); Pre-Coding Approval Gate approved by the owner (2026-12-25); status stays `in-progress` until the gate `PASS` (decisions file; AC 14)
+- [x] Implemented and tested offline (Tasks 1 to 8); one review follow-up round done 2026-12-25
 - [ ] Owner's gate run and release (Task 9)
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-(story-creation session: claude-sonnet-5-5)
+claude-sonnet-5-5 (story creation, dev and the follow-up round)
 
 ### Debug Log References
+
+- `plan` of the replay gate on a copy of the synthetic fixture set in a folder outside the checkout (offline, no key, no call), 2026-12-25: `arm A baseline@origin/master proven to be the last gate's prompt; prompt hashes A f1931011ae1f, B f4fa726526b1`; `the production second and tier calls match the record`; ceiling 48 requests for 3 posts and 6 runs. **These are candidate hashes, NOT recorded in `extraction-fingerprints.ts`** (that waits for the owner's gate `PASS`).
+- Size report (AC 1) from the same `plan`: `variant production: schema 75 enum values, 66 nodes, 3397 chars (+57 vs arm A); size not proven by a live call`. (The variant is named `production` because arm B is the working tree.)
+- `EXPLAIN` (AC 8): `src/explain-events-queries.ts` was run on the local scratch database (port 55432), which is seeded but **not** volume-seeded (the script says so and skips three scenarios). Its main selects ran 0.4 to 1.7 ms with sequential scans on every table, which is what a tiny table gives; this is **no evidence** about the plan shape at volume. Not done: the volume seed (`seed:volume` writes rows that break DB-backed tests). The code argument stays: the new stored-date read sits inside the `month` branch behind `precisionCol` and is read for a `month` row only.
+- Full test run, 2026-12-25 follow-up round: `packages/domain` all green (100% coverage gate included), `packages/graphql-select` green, `lint` and `build` of the whole repo green (8 of 8 tasks each). The whole-repo `test` run stopped at `infrastructure` (11 `CI wiring` tests) and `ui` (radix timing lines), neither touched by this story (Windows-only or local failures; CI decides). The whole `backend` suite **timed out after 1200 s** locally on this machine; instead the backend test files this story adds or changes were run directly with `tsx --test`: scorer command, validator, frozen enums, request builder, cursor test, the month-write ratchet, Apply, registration reader, preview, correction job, variant checks (all green after the fix below). The backend suite as a whole was therefore **not** completed locally: CI decides.
+
+### Re-extraction duplicate paths (gate answer (b), owner 2026-12-25)
+
+Re-extraction of the hand-written calendar post does not duplicate when names still pair and the precision is carried (the AC 7 tests). The paths that can still create a duplicate:
+
+- **A** the organizer later posts the real day: a second event (Stories 11.35 and 11.37).
+- **B** a second roundup lists the same month item: a second stub, no suggestion (Stories 11.35 and 11.37).
+- **C** the dated event exists first and a roundup then gives only the month: an extra stub (Stories 11.35 and 11.37). A, B and C are not all closed by those stories (one-word names; pairs without a place act only under the `all` switch).
+- **D** a re-extract and Apply where an item's name changed below the pairing floor: a new stub, at most 10 per Apply. Backlog row `FIND-261225-src`.
+- **E** accepting a URL correction proposal turns a month row into a day on the 1st. Backlog row `FIND-261225-5m3`.
 
 ### Gate run record (owner-run; counts only, no post, URL, caption or name)
 
 ### Implementation Plan
 
+As in the Dev Notes: the pure function `applyMonthPrecision` runs on the parsed events in the three callers, the precision is carried through message, insert, Apply and tier merge, the registration-stage reader reads the stored dates, and a read-only scorer measures the gate's month figures. The review follow-up round (below) changed only the scorer, two passages of `epics.md`, one paragraph of `extraction-accuracy-eval.md` and this file.
+
 ### Completion Notes List
 
+- Follow-up round after the code review (2026-12-25), three patches, all done:
+  - ✅ Resolved review finding [Patch]: scorer gated figure. `month-recording-score.ts` now counts `datePrecision` as the model returned it (the raw event of the answer, matched through the same index as the normalised event, because `applyMonthPrecision` keeps order and number of events) for the gated line `EXACT-DAY ITEM RETURNED AS MONTH IN A MAJORITY OF RUNS` and for the pooled and per-item figures; the after-code figure is a new field (`monthRunsAfterCode`, `exactDayAsMonthAfterCode`) printed as "reported, after the code". **Other instance of the same cause, fixed:** the reported share of month-only items returned as `month` counted after the code too; it now counts the model's answer and prints the after-code share beside it (`monthOnlyAsMonthAfterCode`). Test that fails without the fix: `scoreMonth: the gated figure counts the model's raw month ...` (arm B, post #2: weekday and later-month-end rows are `month` in 2 of 2 raw runs, a majority, and 0 after the code; the old code said 0 items), plus the changed `formatMonthReport` and script assertions; all numbers hand-calculated in the test comments. The ratchet `date-precision-month-write.ratchet.test.ts` caught a doc comment of mine that contained the literal precision text; reworded (the ratchet is the test that guards this).
+  - ✅ Resolved review finding [Patch]: this Dev Agent Record, the status, tasks, checklists and the duplicate-path section (above). Not done and said so: the owner's gate run (Task 9), the volume `EXPLAIN`, the whole backend suite locally (timed out), the AD-61 sentence and the fingerprints (wait for the gate `PASS`).
+  - ✅ Resolved review finding [Patch]: `epics.md` Story 11.34 "Depends on" now says Story 11.36 measured the name rule and the owner decided there is none; the NOT TAKEN paragraph says "rule 4e and the month normalisation" and no name rule.
+- Docs touched by the fix: `docs/infrastructure/extraction-accuracy-eval.md` ("Month-only gate items": the gated line counts the model's raw answer; the figure after the code is reported); the story's Acceptance Criteria header gets one bullet recording the owner decision, no AC meaning changed.
+- **Status.** The story stays `in-progress`, not `review`: the decisions file ("Status after dev: in-progress; Status after review: in-progress") and AC 14 say the story is not `review` or `done` on code alone, before the owner's gate `PASS`. This differs from the generic skill step that sets `review`; the recorded owner decision wins. `sprint-status.yaml` was not moved. `extraction-fingerprint.ratchet.test.ts` and `extraction-replay-gate-commands.test.ts` stay red as expected (AC 13).
+
 ### File List
+
+Follow-up round: `packages/domain/src/extraction-eval/month-recording-score.ts`, `packages/domain/src/extraction-eval/month-recording-score.test.ts`, `apps/backend/src/lib/ai-gateway/month-gate-recording-command.test.ts`, `docs/infrastructure/extraction-accuracy-eval.md`, `_bmad-output/planning-artifacts/epics.md`, this story file.
+
+Whole story (`git diff --stat origin/master...HEAD`, 50 files): the story file, `backlog.yaml` (`CC-261223-j4n` stories list, `FIND-261225-src`, `-5m3`, `-een`), `deferred-work.md`, `sprint-status.yaml`, `epics.md`, `festgrid-architecture-spine.md` (AD-58 sentence), `prd.md` (marks and the Roundup sentence), `project-context.md`, `project-rules/backend-database.md`, the decisions file; backend: `score-month-from-gate-recording.ts`, `month-gate-recording-command.ts` and test, the three request-lock fixtures, `build-gemini-request.test.ts`, `extraction-variant-checks.test.ts`, `frozen-schema-enums.test.ts`, `generate-reextraction-preview.ts`, `process-ai-job.ts`, `process-ai-job.cursor.test.ts`, `process-extraction-step.ts`, `process-manual-extraction-job.test.ts`, `process-reextraction-preview.test.ts`, `production-extraction-variant.ts`, `apply-post-reextraction.test.ts`, `date-precision-month-write.ratchet.test.ts`, `events-registration-month-precision.test.ts`, `resolvers.ts`, `extracted-event.schema.ts`, `validate.test.ts`; docs: `3-database.md`, `extraction-accuracy-eval.md`; domain: `apply-month-precision.ts` and test, `build-event-insert-values.ts` and test, `events/index.ts`, `scrub-event-payload.ts`, `tier-merge.ts` and test, `transform-gemini-response-to-event-info.ts` and test, `types.ts`, `extraction-eval/index.ts`, `month-recording-score.ts` and test; `packages/graphql-select/drizzle-where.ts` and test.
 
 ## Change Log
 
 - 2026-12-25: story created from `epics.md`, the proposal's section 4.1, the Story 11.36 record and the owner's decisions; three owner answers recorded in the story-creation session (span kept as a day range, a new read-only scorer, the writer path plus the registration-stage fix with one AD-58 sentence).
+- 2026-12-25: addressed code review findings, 3 items resolved: the scorer's gated figure counts the model's raw `datePrecision` (after-code figure reported beside it, also for the month-only share), the Dev Agent Record and story text reconciled with real runs, two stale name-rule passages of `epics.md` fixed.
 
 ### Review Findings
 
 Code review 2026-12-25 (branch diff `origin/master...HEAD`, three layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor; all three read the four rule files). Owner answer to the one decision, 2026-12-25: gate the scorer on the model's raw answer.
 
-- [ ] [Review][Patch] Scorer gated figure counts the row after `applyMonthPrecision`, so an exact-day item the model marked `month` is not counted when the code removes the precision (weekdays, later-month end, invalid start). Owner decision: the gated line `EXACT-DAY ITEM RETURNED AS MONTH IN A MAJORITY OF RUNS` counts `datePrecision: 'month'` as the model returned it (raw event, before the function); the after-code figure stays as a reported figure; update the tests with hand-calculated numbers and the paragraph in `extraction-accuracy-eval.md` [packages/domain/src/extraction-eval/month-recording-score.ts:242]
-- [ ] [Review][Patch] Dev Agent Record is empty and the story file is stale: Status `ready-for-dev`, tasks unchecked, no Gate run record, File List, size report line of `extraction-variant-checks` (AC 1), `EXPLAIN` re-run (AC 8), `plan` candidate hashes marked "not yet recorded in `extraction-fingerprints.ts`" (Task 2.3), and the "Re-extraction duplicate paths" A to E section that gate answer (b) says is recorded here (the checkbox at line 305 points to a section that does not exist). Fill them from real runs only; if a run was not done, say so [story file, "Dev Agent Record"]
-- [ ] [Review][Patch] `epics.md` Story 11.34 still names the name rule in two places the tidy missed: "Story 11.36 done (the name rule)" in Depends on, and "rule 4d, the month normalisation and the name rule fall away" in the NOT TAKEN paragraph (the label is `4e`) [_bmad-output/planning-artifacts/epics.md:7115, 7117]
+- [x] [Review][Patch] Scorer gated figure counts the row after `applyMonthPrecision`, so an exact-day item the model marked `month` is not counted when the code removes the precision (weekdays, later-month end, invalid start). Owner decision: the gated line `EXACT-DAY ITEM RETURNED AS MONTH IN A MAJORITY OF RUNS` counts `datePrecision: 'month'` as the model returned it (raw event, before the function); the after-code figure stays as a reported figure; update the tests with hand-calculated numbers and the paragraph in `extraction-accuracy-eval.md` [packages/domain/src/extraction-eval/month-recording-score.ts:242] — FIXED in the follow-up round: the gated line and the month-only share count the raw answer, the after-code figure is printed beside them; tests with hand-calculated numbers; doc paragraph updated
+- [x] [Review][Patch] Dev Agent Record is empty and the story file is stale: Status `ready-for-dev`, tasks unchecked, no Gate run record, File List, size report line of `extraction-variant-checks` (AC 1), `EXPLAIN` re-run (AC 8), `plan` candidate hashes marked "not yet recorded in `extraction-fingerprints.ts`" (Task 2.3), and the "Re-extraction duplicate paths" A to E section that gate answer (b) says is recorded here (the checkbox at line 305 points to a section that does not exist). Fill them from real runs only; if a run was not done, say so [story file, "Dev Agent Record"] — FIXED in the follow-up round (real runs only; what was not done is said so)
+- [x] [Review][Patch] `epics.md` Story 11.34 still names the name rule in two places the tidy missed: "Story 11.36 done (the name rule)" in Depends on, and "rule 4d, the month normalisation and the name rule fall away" in the NOT TAKEN paragraph (the label is `4e`) [_bmad-output/planning-artifacts/epics.md:7115, 7117] — FIXED in the follow-up round (both passages; the label is `4e`, no name rule in either reading)
 - [x] [Review][Defer] Two `month` rows of one event in the same month (for example two stages) become identical whole-month rows; `mergeSchedules` matches only one — deferred, rare model answer, pre-existing shape of the multi-schedule merge [packages/domain/src/events/apply-month-precision.ts:94]
 - [x] [Review][Defer] A re-extract of an event stored earlier with an invented day (`05-09`) does not pair on date with the new `05-01` month row (date score 0, name only) and may become an orphan plus a new stub — deferred, same class as duplicate paths D and E, outside the 106 hand-written rows [packages/domain/src/events/pair-post-events.ts:89]
 - [x] [Review][Defer] Local-only readers (`layer2/read-post.ts`, `poc-ingestion-preview.ts`, `gate-highlight.ts`) call the transform without `applyMonthPrecision`; a `month` row from them would not be normalised — deferred, none writes schedules to a database (answer files and previews), add the call if one ever does [packages/domain/src/events/transform-gemini-response-to-event-info.ts]
