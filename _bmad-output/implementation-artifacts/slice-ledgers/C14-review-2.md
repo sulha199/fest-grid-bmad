@@ -32,4 +32,8 @@ Written to `deferred-work.md` under "Deferred from: slice review 2 of C14 (stori
 - `Query.discovery` in `PUBLIC_ROOT_FIELDS`: carries a reason and a source (AD-65 rule 7), the resolver uses the silent probe, takes no `userId`, rejects every bad limit before a read; closed in the 15.4 review.
 - Signed-in parity covers TODAY and NEXT_7_DAYS without Not interested marks or a month-only case: the Not interested step has its own tests; the window rule is the shared `buildEventsQueryCondition`.
 
-Result: patches
+## Closed by the root (2026-12-25)
+
+Patch 1 is fixed in the merge of `origin/master` (commit `62f9f66`), on the owner's answer (`decisions/s-C14.md`, "Root session, after the run"). No third review; build, lint and all tests passed locally and in CI on that commit.
+
+Result: clean
