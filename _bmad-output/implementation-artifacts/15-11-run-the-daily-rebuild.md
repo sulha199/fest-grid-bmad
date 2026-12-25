@@ -312,6 +312,7 @@ Order followed: store read, gate, tick, Notifier branch, stack, tests, docs. The
 - E2E: none; the daily run has no screen (`testing.md`).
 - `SETUP_WALKTHROUGH.md` needed no change (no new service, secret or variable).
 - Owner steps after release: record the prod Notifier duration and Max Memory Used and the anonymous build time (AD-69 rule 4, 2 s) after the first days; tune the 1024 MB; set the repository variable for personalization only after the legal review.
+- Legal docs: no change (checked 2026-12-25 against CLAUDE.md section 8). The daily run builds only the anonymous list, with no personal data; the two existing Notifier emails are no new type, and the policy already names the API key quota email.
 
 ### File List
 
