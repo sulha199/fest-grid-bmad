@@ -5,3 +5,9 @@ export type { DiscoveryListName, StoredDiscoveryBucket } from './bucket-types.js
 export { readAnonymousBucket, setAnonymousBucketQueryForTest } from './read-anonymous-bucket.js';
 export { loadDiscoveryCandidates, DISCOVERY_CANDIDATE_WINDOW_DAYS } from './load-candidates.js';
 export type { DiscoveryCandidateRow } from './load-candidates.js';
+export { recordEventView, clearViewHistory } from './event-view-writers.js';
+export { markDiscoveryInputsChanged } from './user-discovery-state.js';
+export { readViewHistoryPage, parseViewHistoryCursor } from './read-view-history.js';
+export type { ViewHistoryCursor, ViewHistoryPage } from './read-view-history.js';
+export { deleteExpiredEventViews } from './delete-expired-event-views.js';
+export { EVENT_VIEW_RETENTION_DAYS } from './event-view-retention.js';

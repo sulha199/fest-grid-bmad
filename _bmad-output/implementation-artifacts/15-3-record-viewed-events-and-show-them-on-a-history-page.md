@@ -5,7 +5,7 @@
 - Epic: 15 (Personalized Discovery)
 - Story ID: 15.3
 - Story key: `15-3-record-viewed-events-and-show-them-on-a-history-page`
-- Status: ready-for-dev
+- Status: in-progress (API batch `s-C15-api` built 2026-12-25; the web tasks W1 to W5 stay open for `s-C15-web`)
 - Process tier: Full
 - Slice: C15 (wave 2, lane A), **two pull requests**: batch `s-C15-api` (this one: the API part, built first) and batch `s-C15-web` (the web part, started only after the API pull request is merged and its `deploy-infrastructure` job is green; spine AD-69 rule 5). The story stays `in-progress` after the API batch (dev and review), because the web tasks stay unchecked until `s-C15-web`.
 - Depends on: 15.2 (done: tables, `readDiscoverySettings`, the two `user_settings` columns, `idx_event_views_*` indexes), 15.4 (done: the shared list module `lib/events/event-list-conditions.ts` and `MERGE_CHAIN_DEPTH_CAP` and the pipeline in `lib/discovery/read-pipeline.ts`); UX (`ux-designs/ux-festgrid-2026-12-24/`, approved 2026-12-24). The web batch also waits for the web pull request of Story 12.6 (it edits the event page; the board does not check this).
@@ -54,23 +54,23 @@ Source: `epics.md`, "Story 15.3" (its four criteria are AC 1 to 4 and 9 to 12 be
 
 ### API batch `s-C15-api`
 
-- [ ] Task 1: Schema and generated types (AC: #1, #2, #4, #5, #6, #7)
-  - [ ] 1.1 SDL exactly as contracts section 3: `apps/backend/src/schema/events.graphql`: `Query.events(..., history: Boolean, historyCursor: String)` and `Event.lastViewedAt: String`; a **new** `apps/backend/src/schema/view-history.graphql` with `extend type Mutation { recordEventView(eventId: ID!, level: Int!): Boolean!  clearViewHistory: Boolean! }`; `user-settings.graphql`: `UserSettings.keepViewHistory: Boolean!`, `UpdateUserSettingsInput.keepViewHistory: Boolean` (no `personalizationEnabled`: Story 15.10)
-  - [ ] 1.2 `pnpm --filter backend codegen` and `pnpm --filter web codegen`; commit `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts` (the only web file of this batch)
-- [ ] Task 2: The writers and the 90-day delete (AC: #1, #2, #3, #7, #8)
-  - [ ] 2.1 New files in `apps/backend/src/lib/discovery/` (the resolvers hand over to a function in `lib/discovery` or `lib/user-settings`, contracts section 3; new files do not collide with the parallel slices, and `index.ts` gets this story's export lines appended at the end, section 5): `event-view-writers.ts` with `recordEventView({ userId, eventId, level, now })` (one statement: `INSERT ... SELECT ... FROM events WHERE id = $1 AND deleted_at IS NULL ON CONFLICT (user_id, event_id) DO UPDATE SET last_viewed_at = excluded.last_viewed_at, updated_at = ...` for level 0; `UPDATE ... SET read_level = GREATEST(read_level, $level) WHERE user_id AND event_id` for levels 1 and 2) and `clearViewHistory({ userId, now })` (one transaction: delete the rows, then `markDiscoveryInputsChanged(tx, userId, now)`)
-  - [ ] 2.2 `apps/backend/src/lib/discovery/user-discovery-state.ts` (created here): `markDiscoveryInputsChanged(executor: Db | Tx, userId: string, at: Date): Promise<void>`, one upsert (`INSERT ... ON CONFLICT (user_id) DO UPDATE SET inputs_changed_at = ...`, keeping a later stored value); the file is the only writer of `user_discovery_state` (contracts section 2.5: two named exceptions, none of them in this story); no other function in it yet
-  - [ ] 2.3 `delete-expired-event-views.ts`: `deleteExpiredEventViews({ now })`, batches of a few thousand rows by the `last_viewed_at` index until a batch is short, one named constant `EVENT_VIEW_RETENTION_DAYS = 90` in this folder, read by both the sweep and the history reader (not in `packages/shared-types`: only the backend uses it)
-  - [ ] 2.4 `notifier.ts`: the step as the **last key of `deps`** and a **last `try` block**, after the existing ones, like them (contracts section 2.7; Story 15.11 puts its branch before the sweeps and its key first); `notifier.test.ts` extended
-- [ ] Task 3: The history read (AC: #4, #5)
-  - [ ] 3.1 `apps/backend/src/lib/discovery/read-view-history.ts`: `readViewHistoryPage({ userId, now, limit, cursor, items })` runs **two statements in series** (never concurrent, `backend-database.md`): (a) the page: the caller's `event_views` of the last 90 days, each id resolved to its winner by a recursive walk written in this file with the exported `MERGE_CHAIN_DEPTH_CAP` (the 15.4 `winnersOfIdsSql` is private and `read-pipeline.ts` is **not** edited here: contracts section 2.3 allows only 15.5, 15.6 and 15.9 to edit it; a grouped-by-winner walk with `max(last_viewed_at)` is a different statement from the ordinal-keeping one anyway), grouped by winner with `max(last_viewed_at)`, winner not deleted and not reported by the caller, ordered `max DESC, winner id`, keyset after the cursor, `LIMIT limit + 1`; (b) the items: the shared row projection of `lib/events/event-list-conditions.ts` with `WHERE events.id IN (page ids)`, put back in page order, then the schedules batch and highlight attach as the list does; attach `lastViewedAt` in the hydrate step
-  - [ ] 3.2 `resolvers.ts`: `Query.events` validates the history arguments first (AC 5), calls `requireAuth`, and returns `readViewHistoryPage` before any list code runs; the list path is not edited otherwise
-  - [ ] 3.3 `recordEventView`, `clearViewHistory` resolvers, and `keepViewHistory` in `updateUserSettings` (one `if (input.keepViewHistory !== undefined)` line, no new `any`)
-- [ ] Task 4: Tests (AC: #1 to #8), see "Testing Requirements"
-- [ ] Task 5: Docs (AC: #8)
-  - [ ] 5.1 `docs/infrastructure/2-backend.md`: a short section "View history (Story 15.3)": the two mutations, the read branch, the Notifier's 90-day step (independent of the server switch)
-  - [ ] 5.2 `docs/infrastructure/architecture-diagram.md` and `high-level-overview.md`: add the Notifier's new step (the 90-day delete of view history) to the Notifier node and text, in this change (contracts section 5: "C15 (the sweep step)"). No service, queue, Lambda, schedule, scraper, database or library is added, so nothing else changes there. Story 15.5 does not edit these two files
-- [ ] Task 6: Verify: `pnpm --filter backend test` through the row-count ratchet, `tsc` and lint (with `lint:invariants`) of `apps/backend`, `pnpm --filter web build` (the generated web file changed)
+- [x] Task 1: Schema and generated types (AC: #1, #2, #4, #5, #6, #7)
+  - [x] 1.1 SDL exactly as contracts section 3: `apps/backend/src/schema/events.graphql`: `Query.events(..., history: Boolean, historyCursor: String)` and `Event.lastViewedAt: String`; a **new** `apps/backend/src/schema/view-history.graphql` with `extend type Mutation { recordEventView(eventId: ID!, level: Int!): Boolean!  clearViewHistory: Boolean! }`; `user-settings.graphql`: `UserSettings.keepViewHistory: Boolean!`, `UpdateUserSettingsInput.keepViewHistory: Boolean` (no `personalizationEnabled`: Story 15.10)
+  - [x] 1.2 `pnpm --filter backend codegen` and `pnpm --filter web codegen`; commit `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts` (the only web file of this batch)
+- [x] Task 2: The writers and the 90-day delete (AC: #1, #2, #3, #7, #8)
+  - [x] 2.1 New files in `apps/backend/src/lib/discovery/` (the resolvers hand over to a function in `lib/discovery` or `lib/user-settings`, contracts section 3; new files do not collide with the parallel slices, and `index.ts` gets this story's export lines appended at the end, section 5): `event-view-writers.ts` with `recordEventView({ userId, eventId, level, now })` (one statement: `INSERT ... SELECT ... FROM events WHERE id = $1 AND deleted_at IS NULL ON CONFLICT (user_id, event_id) DO UPDATE SET last_viewed_at = excluded.last_viewed_at, updated_at = ...` for level 0; `UPDATE ... SET read_level = GREATEST(read_level, $level) WHERE user_id AND event_id` for levels 1 and 2) and `clearViewHistory({ userId, now })` (one transaction: delete the rows, then `markDiscoveryInputsChanged(tx, userId, now)`)
+  - [x] 2.2 `apps/backend/src/lib/discovery/user-discovery-state.ts` (created here): `markDiscoveryInputsChanged(executor: Db | Tx, userId: string, at: Date): Promise<void>`, one upsert (`INSERT ... ON CONFLICT (user_id) DO UPDATE SET inputs_changed_at = ...`, keeping a later stored value); the file is the only writer of `user_discovery_state` (contracts section 2.5: two named exceptions, none of them in this story); no other function in it yet
+  - [x] 2.3 `delete-expired-event-views.ts`: `deleteExpiredEventViews({ now })`, batches of a few thousand rows by the `last_viewed_at` index until a batch is short, one named constant `EVENT_VIEW_RETENTION_DAYS = 90` in this folder, read by both the sweep and the history reader (not in `packages/shared-types`: only the backend uses it)
+  - [x] 2.4 `notifier.ts`: the step as the **last key of `deps`** and a **last `try` block**, after the existing ones, like them (contracts section 2.7; Story 15.11 puts its branch before the sweeps and its key first); `notifier.test.ts` extended
+- [x] Task 3: The history read (AC: #4, #5)
+  - [x] 3.1 `apps/backend/src/lib/discovery/read-view-history.ts`: `readViewHistoryPage({ userId, now, limit, cursor, items })` runs **two statements in series** (never concurrent, `backend-database.md`): (a) the page: the caller's `event_views` of the last 90 days, each id resolved to its winner by a recursive walk written in this file with the exported `MERGE_CHAIN_DEPTH_CAP` (the 15.4 `winnersOfIdsSql` is private and `read-pipeline.ts` is **not** edited here: contracts section 2.3 allows only 15.5, 15.6 and 15.9 to edit it; a grouped-by-winner walk with `max(last_viewed_at)` is a different statement from the ordinal-keeping one anyway), grouped by winner with `max(last_viewed_at)`, winner not deleted and not reported by the caller, ordered `max DESC, winner id`, keyset after the cursor, `LIMIT limit + 1`; (b) the items: the shared row projection of `lib/events/event-list-conditions.ts` with `WHERE events.id IN (page ids)`, put back in page order, then the schedules batch and highlight attach as the list does; attach `lastViewedAt` in the hydrate step
+  - [x] 3.2 `resolvers.ts`: `Query.events` validates the history arguments first (AC 5), calls `requireAuth`, and returns `readViewHistoryPage` before any list code runs; the list path is not edited otherwise
+  - [x] 3.3 `recordEventView`, `clearViewHistory` resolvers, and `keepViewHistory` in `updateUserSettings` (one `if (input.keepViewHistory !== undefined)` line, no new `any`)
+- [x] Task 4: Tests (AC: #1 to #8), see "Testing Requirements"
+- [x] Task 5: Docs (AC: #8)
+  - [x] 5.1 `docs/infrastructure/2-backend.md`: a short section "View history (Story 15.3)": the two mutations, the read branch, the Notifier's 90-day step (independent of the server switch)
+  - [x] 5.2 `docs/infrastructure/architecture-diagram.md` and `high-level-overview.md`: add the Notifier's new step (the 90-day delete of view history) to the Notifier node and text, in this change (done in `architecture-diagram.md`; `high-level-overview.md` has no Notifier node or text, so nothing was added there, see Completion Notes) (contracts section 5: "C15 (the sweep step)"). No service, queue, Lambda, schedule, scraper, database or library is added, so nothing else changes there. Story 15.5 does not edit these two files
+- [x] Task 6: Verify: `pnpm --filter backend test` through the row-count ratchet, `tsc` and lint (with `lint:invariants`) of `apps/backend`, `pnpm --filter web build` (the generated web file changed)
 
 ### Web batch `s-C15-web` (stays unchecked until that batch; **not built in `s-C15-api`**)
 
@@ -196,10 +196,10 @@ No new library or version. Drizzle ORM and the `postgres` client are the pinned 
 
 ## Global Rules References
 
-- [ ] `_bmad-output/project-context.md` and the area files `backend-database.md`, `security.md`, `testing.md` (and `frontend-ui.md` for the web batch): one connection per Lambda, unique order tail, AD-7 authorization, row-count ratchet
-- [ ] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
-- [ ] Architecture spine `festgrid-architecture-spine.md`: AD-64, AD-66, AD-67, AD-68, AD-69 (AD-1/AD-2: the history read is an argument of `Query.events`, as AD-68 rule 4 says; AD-8: history tables are deleted, not soft-deleted)
-- [ ] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`, `3-database.md`
+- [x] `_bmad-output/project-context.md` and the area files `backend-database.md`, `security.md`, `testing.md` (and `frontend-ui.md` for the web batch): one connection per Lambda, unique order tail, AD-7 authorization, row-count ratchet
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
+- [x] Architecture spine `festgrid-architecture-spine.md`: AD-64, AD-66, AD-67, AD-68, AD-69 (AD-1/AD-2: the history read is an argument of `Query.events`, as AD-68 rule 4 says; AD-8: history tables are deleted, not soft-deleted)
+- [x] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`, `3-database.md`
 
 ## Implementation Plan (Rule-Compliant)
 
@@ -246,7 +246,7 @@ Web batch: see "Project Structure Notes".
 
 ## Pre-Coding Approval Gate
 
-State: **pending approval**. Per the batch decision (`decisions/s-C15-api.md`, "For every story in this batch"), the decider approves an item only when a cited file and heading settle it; an item without such a source, and any change to an acceptance criterion, scope or architecture, goes to the owner.
+State: **approved by the delegate decider on 2026-12-25** (source: `decisions/s-C15-api.md#Story 15.3`; recorded in the batch decisions extract, "Gate approval 2026-12-25"). Original text: pending approval. Per the batch decision (`decisions/s-C15-api.md`, "For every story in this batch"), the decider approves an item only when a cited file and heading settle it; an item without such a source, and any change to an acceptance criterion, scope or architecture, goes to the owner.
 
 - [ ] Scope confirmation: the API batch builds AC 1 to 8 only (`recordEventView`, `Query.events(history: true)` with its cursor, the API field of the keep switch, clear all with `inputs_changed_at`, the 90-day delete in the daily Notifier sweep); the History page, the user-menu entry, the Settings switch, the off notice, the privacy text and any client call stay unchecked tasks for `s-C15-web`; no migration; no web change except the regenerated types file; no new `.graphql` document in `apps/web`; status after dev and after review stays `in-progress`. Source: `decisions/s-C15-api.md`, "For every story in this batch" and "Story 15.3".
 - [ ] Architecture and boundary confirmation: history is an argument of `Query.events` (AD-68 rule 4); writers and reader live in new files of `apps/backend/src/lib/discovery/` (mutations hand over to a function there, contracts section 3), none in `packages/domain`; `read-pipeline.ts` is not edited and the history statement imports only `MERGE_CHAIN_DEPTH_CAP` from it; the Notifier step is independent of the server switch (AD-67 rule 6, AD-68 rule 9).
@@ -260,24 +260,24 @@ State: **pending approval**. Per the batch decision (`decisions/s-C15-api.md`, "
   6. **New files in `apps/backend/src/lib/discovery/`, `user-discovery-state.ts` created here with `markDiscoveryInputsChanged(executor, userId, at)`, `read-pipeline.ts` left alone, a history-only chain walk.** Source: `discovery-shared-contracts.md` sections 2.3, 2.5, 3 (last bullet) and 5; AD-68 ("one writer module").
   7. **`recordEventView` and the history read ignore the server switch; `recordEventView` returns `false`, not an error, for an unknown or deleted event, a missing row at level 1 or 2, or the switch off.** Source: AD-68 rules 3 and 9, AD-69 rule 1.
   8. **The retention delete runs in batches** and logs only a count. Source: AD-67 rule 6, `backend-database.md` (one connection, bounded work).
-- [ ] Explicit approval state: **pending approval** (default for a new story; the decider records the approval here with its source before any code)
+- [x] Explicit approval state: **approved by delegate: decider on 2026-12-25**, source `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C15-api.md#Story 15.3`
 - [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep found no prerequisite story for 15.3; Gate 2 found the day-grouping function and the root session kept it in this story (2026-12-25, `story-split-gate.md`); confirm only that no other gap was found.
 
 ## Testing Requirements
 
-- [ ] Integration tests (API batch): `recordEventView`, the history read, `keepViewHistory`, `clearViewHistory`, query counts, no writes on a read, authorization, logs (`apps/backend/src/schema/view-history.test.ts`); the writers and the reader (`lib/discovery/*.test.ts` beside each new file); the 90-day delete and the Notifier step. Unhappy paths: each rejected input, a missing row at level 1, a transaction failure in clear, a failing sweep step.
-- [ ] Ratchet tests: `auth-surface.ratchet.test.ts` stays green with the two new mutations; `discovery-switch-single-read.ratchet.test.ts` stays green; `explicit-any.ratchet.test.ts` does not rise.
-- [ ] Regression: the existing `events-*.test.ts` family, `resolvers.test.ts`, `events-default-order-tiebreak.test.ts`, `discovery.test.ts`, `codegen-consistency.test.ts` and `schema-consistency.test.ts` unchanged and green.
-- [ ] Row-count ratchet: `pnpm --filter backend test` leaves no row; the tests delete the `event_views`, `user_discovery_state`, `user_settings`, event and schedule fixtures they insert.
+- [x] Integration tests (API batch): `recordEventView`, the history read, `keepViewHistory`, `clearViewHistory`, query counts, no writes on a read, authorization, logs (`apps/backend/src/schema/view-history.test.ts`); the writers and the reader (`lib/discovery/*.test.ts` beside each new file); the 90-day delete and the Notifier step. Unhappy paths: each rejected input, a missing row at level 1, a transaction failure in clear, a failing sweep step.
+- [x] Ratchet tests: `auth-surface.ratchet.test.ts` stays green with the two new mutations; `discovery-switch-single-read.ratchet.test.ts` stays green; `explicit-any.ratchet.test.ts` does not rise.
+- [x] Regression: the existing `events-*.test.ts` family, `resolvers.test.ts`, `events-default-order-tiebreak.test.ts`, `discovery.test.ts`, `codegen-consistency.test.ts` and `schema-consistency.test.ts` unchanged and green.
+- [x] Row-count ratchet: `pnpm --filter backend test` leaves no row; the tests delete the `event_views`, `user_discovery_state`, `user_settings`, event and schedule fixtures they insert.
 - [ ] Web batch (unchecked here): integration tests for the History page, the settings dialog and the recording hook; unit tests for the day grouping in `packages/domain` at 100%; the three accessibility suites; one E2E for the critical flow (open an event, see it in History, clear all).
-- [ ] E2E in the API batch: none; no user flow exists until the web batch (`testing.md`: "E2E for critical user flows only"). State this in the Completion Notes.
+- [x] E2E in the API batch: none; no user flow exists until the web batch (`testing.md`: "E2E for critical user flows only"). State this in the Completion Notes.
 
 ## Deliverables Checklist
 
-- [ ] The two mutations, the `history` branch of `Query.events`, `Event.lastViewedAt`, `keepViewHistory`, regenerated types
-- [ ] The new files of `lib/discovery/` with their tests, `markDiscoveryInputsChanged`, and the Notifier's last step
-- [ ] `docs/infrastructure/2-backend.md` updated
-- [ ] Completion Notes record: the pre-coding choices as approved, the touched existing tests (if any), the query counts, and the Notifier line added to `architecture-diagram.md` and `high-level-overview.md`
+- [x] The two mutations, the `history` branch of `Query.events`, `Event.lastViewedAt`, `keepViewHistory`, regenerated types
+- [x] The new files of `lib/discovery/` with their tests, `markDiscoveryInputsChanged`, and the Notifier's last step
+- [x] `docs/infrastructure/2-backend.md` updated
+- [x] Completion Notes record: the pre-coding choices as approved, the touched existing tests (if any), the query counts, and the Notifier line added to `architecture-diagram.md` and `high-level-overview.md`
 - [ ] Web batch deliverables (History page, Settings, privacy text, recording hook, locale keys): **not in `s-C15-api`**
 
 ## Out of Scope
@@ -293,16 +293,16 @@ State: **pending approval**. Per the batch decision (`decisions/s-C15-api.md`, "
 
 ## Definition of Done
 
-- [ ] AC satisfaction (AC 1 to 8 in the API batch; AC 9 to 14 in the web batch)
-- [ ] Required tests passing (backend with the row-count ratchet, the ratchets, the unchanged list tests)
-- [ ] Lint and type checks passing for `apps/backend` (including `lint:invariants`), and `pnpm --filter web build` passing
-- [ ] Accessibility: not applicable in the API batch (no UI change); required in the web batch (WCAG 2.2 AA, three suites)
-- [ ] `Query.events` list results unchanged (the regression family is green without edits to its expectations)
-- [ ] Status after the API batch: `in-progress` (web tasks open)
+- [x] AC satisfaction (AC 1 to 8 in the API batch; AC 9 to 14 in the web batch)
+- [x] Required tests passing (backend with the row-count ratchet, the ratchets, the unchanged list tests)
+- [x] Lint and type checks passing for `apps/backend` (including `lint:invariants`), and `pnpm --filter web build` passing
+- [x] Accessibility: not applicable in the API batch (no UI change); required in the web batch (WCAG 2.2 AA, three suites)
+- [x] `Query.events` list results unchanged (the regression family is green without edits to its expectations)
+- [x] Status after the API batch: `in-progress` (web tasks open)
 
 ## Completion Status
 
-- [ ] Story file created 2026-12-25; status `ready-for-dev`. The Pre-Coding Approval Gate is pending.
+- [x] Story file created 2026-12-25. Pre-Coding Approval Gate approved 2026-12-25 (delegate decider). API batch `s-C15-api` implemented 2026-12-25; status stays `in-progress` because the web tasks W1 to W5 (AC 9 to 14) are open for batch `s-C15-web` (owner decision: status after dev and after review is `in-progress`).
 
 Ultimate context engine analysis completed - comprehensive developer guide created.
 
@@ -314,15 +314,55 @@ Story created by claude-sonnet-5-5 (bmad-create-story, 2026-12-25).
 
 ### Implementation Plan
 
-(filled by the dev session)
+- SDL as contracts section 3: `history`/`historyCursor` on `Query.events`, `Event.lastViewedAt`, `UserSettings.keepViewHistory` and the input field, the two mutations in the new `view-history.graphql`; both generated files regenerated.
+- Writers in `lib/discovery/event-view-writers.ts`: level 0 is one `INSERT ... SELECT ... FROM events WHERE deleted_at IS NULL ON CONFLICT DO UPDATE` (last_viewed_at only moves up, `read_level` kept); levels 1 and 2 one `UPDATE ... GREATEST`. `clearViewHistory` is one transaction: delete, then `markDiscoveryInputsChanged(tx, ...)` from the new `user-discovery-state.ts`.
+- Reader `read-view-history.ts`: statement (a) a recursive walk (own copy, `MERGE_CHAIN_DEPTH_CAP` imported) grouped by winner with the later view, deleted and reported winners out, keyset on millisecond-truncated `viewed_at DESC, id`; statement (b) the list's projection in page order, `lastViewedAt` attached as a plain value, then the resolver's schedules and highlight hydration. `read-pipeline.ts` is not edited.
+- Resolver: an early `history` branch in `Query.events` (arguments checked, then `requireAuth`, then return); `recordEventView` (validation, `readDiscoverySettings`, writer); `clearViewHistory`; one `keepViewHistory` line in `updateUserSettings`.
+- Notifier: `deleteExpiredEventViews({ now })` as the last `deps` key and a last `try` block; batches of 5,000 by `last_viewed_at`, count-only log line, no read of the server switch.
 
 ### Debug Log References
 
+- First test run: two assertions were mine (the merged winner at 2 h sorts before the chain winner at 3 h; a leftover `user_discovery_state` row from the clear test); fixed in the test, no code change. `highlight` is a scalar in the schema (query fixed).
+- `apps/infrastructure` tests fail in this sandbox before and independent of this change (see Completion Notes).
+
 ### Completion Notes List
 
+- **Pre-coding choices as approved (gate of 2026-12-25):** cursor string `<lastViewedAt>|<eventId>` at millisecond precision; level 0 on a repeat keeps `read_level`; reported events out of History; argument conflicts and limit above 50 are `BAD_USER_INPUT`; `keepViewHistory` alone sets no `inputs_changed_at`; new files in `lib/discovery/`, `read-pipeline.ts` untouched; recording and history ignore the server switch; the delete runs in batches and logs a count only.
+- **AC 1 to 8 are implemented and tested** (`schema/view-history.test.ts`, `lib/discovery/delete-expired-event-views.test.ts`, `lambdas/notifier.test.ts`). AC 9 to 14 are the web batch and stay open (Tasks W1 to W5 unchecked).
+- **Query counts (pinned by tests):** `recordEventView` 2 statements at every level (settings read + one write); `clearViewHistory` one transaction of 2; the History page at most 4 in series (measured with schedules and highlight requested), no count and no settings or timezone read; the 90-day delete one `DELETE` per batch.
+- **Existing tests touched:** `lambdas/notifier.test.ts` (the handler now needs a third dep, so each existing call passes `deleteExpiredEventViews`, plus two new cases for order and failure). No expectation of any `events-*.test.ts`, `discovery.test.ts` or ratchet test was edited; all are green.
+- **Docs:** `docs/infrastructure/2-backend.md` has the new section "View history (Story 15.3)"; `architecture-diagram.md` names the Notifier's 90-day delete in the node and the text. `high-level-overview.md` has no Notifier node or sentence (the diagram file itself says the overview omits the Notifier), so Task 5.2's overview half had nothing to change; no service, queue, Lambda or library was added.
+- **E2E:** none in the API batch; no user flow exists until the web batch (`testing.md`).
+- **Verification Plan run (unfiltered, via `run-check.ts`):** `lint` passed (8 of 8, includes `lint:invariants`); `build` passed (8 of 8, includes `pnpm --filter web build` with the regenerated web types); `test`: backend (with the row-count ratchet), web and every other package passed; **the only failures are 37 tests in `apps/infrastructure`** (`festgrid-backend-stack.test.ts`, `invariant-sweep.test.ts`), a package this story does not touch. Run alone they fail on stale expectations and missing prod env variables (for example `Expected 12 but received "12"`, a Lambda timeout `Expected 300 but received 28`, `Missing required environment variables for prod deploy`), none of which this change can influence. Flagged to the owner as pre-existing/out of scope.
+- **Not committed to the sprint file:** status stays `in-progress` after dev, as the batch decision says; no `review` move.
+
 ### File List
+
+New:
+- `apps/backend/src/schema/view-history.graphql`
+- `apps/backend/src/schema/view-history.test.ts`
+- `apps/backend/src/lib/discovery/event-view-writers.ts`
+- `apps/backend/src/lib/discovery/user-discovery-state.ts`
+- `apps/backend/src/lib/discovery/read-view-history.ts`
+- `apps/backend/src/lib/discovery/delete-expired-event-views.ts`
+- `apps/backend/src/lib/discovery/delete-expired-event-views.test.ts`
+- `apps/backend/src/lib/discovery/event-view-retention.ts`
+
+Modified:
+- `apps/backend/src/schema/resolvers.ts`
+- `apps/backend/src/schema/events.graphql`
+- `apps/backend/src/schema/user-settings.graphql`
+- `apps/backend/src/lib/discovery/index.ts`
+- `apps/backend/src/lambdas/notifier.ts`
+- `apps/backend/src/lambdas/notifier.test.ts`
+- `apps/backend/src/generated/resolvers-types.ts`
+- `apps/web/src/generated/graphql.ts`
+- `docs/infrastructure/2-backend.md`
+- `docs/infrastructure/architecture-diagram.md`
+- `_bmad-output/implementation-artifacts/15-3-record-viewed-events-and-show-them-on-a-history-page.md`
 
 ## Change Log
 
 - 2026-12-25: Story 15.3 created (ready-for-dev), for the API batch `s-C15-api` (AC 1 to 8) and the web batch `s-C15-web` (AC 9 to 14). Gate 2 gap (day-grouping function) kept in the story by the root session.
 - 2026-12-25: Aligned with `discovery-shared-contracts.md` (pull request 468) on the root session's change request (not an owner approval): `historyCursor` is a String (`<lastViewedAt>|<eventId>`); the two mutations go in a new `view-history.graphql`; new files live in `lib/discovery/` with `user-discovery-state.ts` and `markDiscoveryInputsChanged(executor, userId, at)` created here; `read-pipeline.ts` is not edited (history has its own chain walk); the 90-day delete is the last `deps` key and last `try` block of the Notifier; the diagram and overview get the sweep step; web names follow section 4.3 and the tab is "Privasi" / "Privacy" until `personalizationAvailable` is true; gate items 3 and 5 settled with their sources.
+- 2026-12-25: API batch `s-C15-api` implemented (AC 1 to 8, Tasks 1 to 6): `recordEventView`, `Query.events(history: true)` with `lastViewedAt` and the string cursor, `keepViewHistory`, `clearViewHistory` with `markDiscoveryInputsChanged`, the 90-day delete as the last Notifier step, docs, regenerated types. Status stays `in-progress` (web tasks W1 to W5 open for `s-C15-web`). Gate recorded as approved by the delegate decider.

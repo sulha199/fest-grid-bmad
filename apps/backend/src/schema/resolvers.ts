@@ -75,7 +75,8 @@ import { reportSystemErrorSchema } from '../validation/report-system-error.schem
 import { proposedEventCorrectionSchema } from '../validation/proposed-event-correction.schema.js';
 import { sendTemplatedEmail } from '../lib/email/adapter.js';
 import { loadBackendEnv, isDiscoveryPersonalizationOn } from '../env.js';
-import { readDiscoveryPage } from '../lib/discovery/index.js';
+import { readDiscoveryPage, readViewHistoryPage, parseViewHistoryCursor, recordEventView, clearViewHistory } from '../lib/discovery/index.js';
+import { readDiscoverySettings } from '../lib/user-settings/read-discovery-settings.js';
 import { sendDangerousReportModeratorAlerts } from '../lib/notifications/send-dangerous-report-moderator-alerts.js';
 import { enqueuePostForProcessing } from '../lib/posts/enqueue-post-for-processing.js';
 import { replayActorRun } from '../lib/scraper/replay-actor-run.js';
@@ -1470,6 +1471,10 @@ export const resolvers: Resolvers = {
         if (input.pushNotificationsEnabled !== undefined) {
           updateData.pushNotificationsEnabled = input.pushNotificationsEnabled;
         }
+        // Story 15.3 (AD-68): the keep switch only. It deletes nothing and does not set `inputs_changed_at` (contracts section 2.5).
+        if (input.keepViewHistory !== undefined && input.keepViewHistory !== null) {
+          updateData.keepViewHistory = input.keepViewHistory;
+        }
 
         const [updated] = await db.update(userSettings)
           .set(updateData)
@@ -1487,6 +1492,24 @@ export const resolvers: Resolvers = {
         }
         throw err;
       }
+    },
+    // Story 15.3 (AD-68 rules 1 and 3): record one opening of an event. The user id comes only from the context; every input is checked
+    // before any database read; the keep switch is read through `readDiscoverySettings` (never creates a row) and ignores the server switch.
+    recordEventView: async (_, { eventId, level }, context) => {
+      const authUser = requireAuth(context);
+      if (!Number.isInteger(level) || level < 0 || level > 2) {
+        throw new GraphQLError('level must be 0, 1 or 2.', { extensions: { code: 'BAD_USER_INPUT' } });
+      }
+      if (!UUID_PATTERN.test(eventId)) {
+        throw new GraphQLError('eventId must be a UUID.', { extensions: { code: 'BAD_USER_INPUT' } });
+      }
+      const settings = await readDiscoverySettings(authUser.userId);
+      if (!settings.keepViewHistory) return false;
+      return recordEventView({ userId: authUser.userId, eventId: eventId.toLowerCase(), level, now: resolveRequestNow(context) });
+    },
+    clearViewHistory: async (_, __, context) => {
+      const authUser = requireAuth(context);
+      return clearViewHistory({ userId: authUser.userId, now: resolveRequestNow(context) });
     },
     toggleCalendarAddition: async (_, { eventId, scheduleId }, context) => {
       const authUser = requireAuth(context);
@@ -3721,7 +3744,51 @@ export const resolvers: Resolvers = {
       }
       return false;
     },
-    events: async (_, { query, filter, expression, limit, offset, perDayLimit, includeSoftDeleted, includeMyArchived, timezone: timezoneArg }, context, info) => {
+    events: async (_, { query, filter, expression, limit, offset, perDayLimit, includeSoftDeleted, includeMyArchived, timezone: timezoneArg, history, historyCursor }, context, info) => {
+      // Story 15.3 (AD-68 rule 4): the History read is an early branch; the list path below is untouched. Arguments are checked before any
+      // database read, then `requireAuth` (a top-level call, so the auth ratchet keeps `Query.events` optional-auth), then it returns.
+      if (history === true || historyCursor != null) {
+        const badHistoryInput = (message: string) => new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT' } });
+        if (history !== true) throw badHistoryInput('historyCursor needs history: true.');
+        if (query != null || filter != null || expression != null || perDayLimit != null || includeSoftDeleted != null || includeMyArchived != null
+          || (offset != null && offset !== 0)) {
+          throw badHistoryInput('history: true takes only limit and historyCursor.');
+        }
+        const historyLimit = limit ?? DISCOVERY_PAGE_LIMIT_MAX;
+        if (!Number.isInteger(historyLimit) || historyLimit < 1 || historyLimit > DISCOVERY_PAGE_LIMIT_MAX) {
+          throw badHistoryInput(`limit must be between 1 and ${DISCOVERY_PAGE_LIMIT_MAX}.`);
+        }
+        const cursor = historyCursor != null ? parseViewHistoryCursor(historyCursor) : null;
+        if (historyCursor != null && !cursor) throw badHistoryInput('historyCursor must be <ISO 8601 UTC time>|<event id>.');
+        const authUser = requireAuth(context);
+        const requestedItemFields = getRequestedFieldNames(info, 'items');
+        return readViewHistoryPage({
+          userId: authUser.userId,
+          now: resolveRequestNow(context),
+          limit: historyLimit,
+          cursor,
+          items: {
+            select: (fieldMap) => buildOptimizedDrizzleSelect(events, info, {
+              path: 'items',
+              dependencies: EVENT_FIELD_DEPENDENCIES,
+              virtualFields: {
+                isFavorited: fieldMap.isFavorited,
+                favoriteCount: fieldMap.favoriteCount,
+                isAddedToCalendar: fieldMap.isAddedToCalendar,
+              },
+            }),
+            hydrate: async (items) => {
+              if (requestedItemFields.has('schedules') && items.length > 0) {
+                const schedulesByEvent = await batchScheduleRowsForEvents({ eventIds: items.map((i) => i.id), info, path: ['items', 'schedules'] });
+                for (const item of items) {
+                  item.schedules = schedulesByEvent.get(item.id) ?? [];
+                }
+              }
+              await attachHighlightItems(items as HighlightRow[], requestsHighlight(requestedItemFields));
+            },
+          },
+        });
+      }
       if (filter && expression) {
         throw new GraphQLError('Provide either the flat filter or the expression, not both.', {
           extensions: { code: 'BAD_USER_INPUT' }

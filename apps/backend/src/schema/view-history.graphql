@@ -1,0 +1,8 @@
+# Story 15.3 (AD-68): the viewed-events history. Both mutations require a session; the user id comes only from the context.
+extend type Mutation {
+  # Level 0 (opened) inserts or moves last_viewed_at; levels 1 (5 s) and 2 (10 s) only raise read_level of an existing row.
+  # true when a row was written; false for an unknown or deleted event, a missing row, or the keep switch off.
+  recordEventView(eventId: ID!, level: Int!): Boolean!
+  # Deletes every history row of the caller and sets inputs_changed_at in the same transaction. Works with the keep switch off.
+  clearViewHistory: Boolean!
+}
