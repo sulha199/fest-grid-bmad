@@ -33,6 +33,12 @@ Start condition checked by the root on 2026-12-25: slices C13 and C14 are merged
 - Status after dev: in-progress
 - Status after review: in-progress
 
+### Relayed answer 2026-12-25 (owner)
+
+- Question: Gate 2 on Story 15.3 (History page, web half only) found one possible gap: the pure function that groups history items by day ("Hari ini", "Minggu ini", then by date, using the viewer's time zone). Should it be its own prerequisite story or stay inside 15.3? Nothing else in the story's UI was flagged. A new story would add a backlog row to sprint-status.yaml and a full section to epics.md. That is a scope change, so I'm not deciding it myself. It would not affect the API half this batch builds.
+- Answer: Keep it in 15.3 (Recommended). Decided by the root session, NOT an owner answer. Source: _bmad-output/planning-artifacts/story-split-gate.md, 'Gate 2 — UI Complexity & Reusability': a split is triggered by a util that multiple components will depend on; this one has one user. No scope, epics.md or sprint-status.yaml change.
+- Request: dd7a0d7f-9559-4067-b30b-12d4b070fd2d
+
 ## Story 15.5
 
 - `buildBucket` has an `openedIds` input (owner, 2026-12-24, Story 15.1 review, decision 2: any open exempts from demotion, PRD FR152; `decisions/s-C13.md`): the story file was to get it from a later story. This story builds the signed-in bucket, so it supplies it from the caller. (root, applying that decision)
