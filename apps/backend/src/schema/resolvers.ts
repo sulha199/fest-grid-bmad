@@ -4208,8 +4208,9 @@ export const resolvers: Resolvers = {
         // back to its main schedule date, then to its earliest-start schedule
         // date. Keep this chain (upcoming → main → earliest-start) in sync with
         // `packages/domain/src/events/selectDisplaySchedule.ts` (the shared
-        // display/sort contract), including the same-date tie-break on
-        // event_start_time ASC NULLS LAST. The join above is still required for
+        // display/sort contract). Story 16.2: the key is one timestamp per
+        // schedule (date, then start time; see `buildDefaultEventDateOrder`
+        // in event-list-conditions.ts), and the order ends in events.id. The join above is still required for
         // WHERE fields (performers, scheduleLocation, scheduleCoordinates);
         // sorting uses a correlated subquery so it considers every schedule for
         // the event.

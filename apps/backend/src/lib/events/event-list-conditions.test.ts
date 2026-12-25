@@ -2,30 +2,43 @@ import test from 'node:test';
 import * as assert from 'node:assert';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { buildDefaultEventVisibilityConditions } from '@festgrid/domain/events';
-import { buildDefaultEventDateOrder, buildEventFieldMap, buildEventListVisibilityConditions, eventListRowProjection, nextDateSortSql } from './event-list-conditions.js';
+import { buildDefaultEventDateOrder, buildEventFieldMap, buildEventListVisibilityConditions, eventListRowProjection, nextDateSortSql, nextSortTimestampSql } from './event-list-conditions.js';
 
 // Story 15.4 AC 8: the module moved out of the `events` resolver; the text of the default order, the visibility list and the field map is
 // the text the list always had ("list results do not change"). The behavioural proof is the unchanged `events-*.test.ts` family.
 const dialect = new PgDialect();
 const text = (query: Parameters<PgDialect['sqlToQuery']>[0]) => dialect.sqlToQuery(query).sql.replace(/\s+/g, ' ').trim();
 
-test('the default order is the list\'s three-step next-date key ending in the unique events.id', () => {
+test('the default order is the list\'s three-step next-timestamp key ending in the unique events.id', () => {
   const rendered = dialect.sqlToQuery(buildDefaultEventDateOrder('2036-03-10'));
   assert.deepStrictEqual(rendered.params, ['2036-03-10']);
+  // Story 16.2 (AD-70 rule 1): each subquery returns ONE timestamp (date + start time), so the time belongs to the schedule that gives the date.
+  const stamp = (a: string) =>
+    `((CASE WHEN ${a}.date_precision = 'month' THEN COALESCE(${a}.display_end_date, ${a}.display_start_date) ELSE ${a}.display_start_date END) + ` +
+    `CASE WHEN ${a}.date_precision = 'month' THEN time '23:59:59.999999' ELSE COALESCE(${a}.event_start_time, time '23:59:59.999998') END)`;
   const expected =
     'COALESCE( ' +
-    '(SELECT (CASE WHEN s2.date_precision = \'month\' THEN COALESCE(s2.display_end_date, s2.display_start_date) ELSE s2.display_start_date END) FROM schedules s2 ' +
+    `(SELECT ${stamp('s2')} FROM schedules s2 ` +
     'WHERE s2.event_id = "events"."id" AND s2.is_display AND COALESCE(s2.display_end_date, s2.display_start_date) >= $1 ' +
-    'ORDER BY (CASE WHEN s2.date_precision = \'month\' THEN COALESCE(s2.display_end_date, s2.display_start_date) ELSE s2.display_start_date END) ASC, s2.event_start_time ASC NULLS LAST LIMIT 1), ' +
-    '(SELECT (CASE WHEN s3.date_precision = \'month\' THEN COALESCE(s3.display_end_date, s3.display_start_date) ELSE s3.display_start_date END) FROM schedules s3 ' +
+    `ORDER BY ${stamp('s2')} ASC LIMIT 1), ` +
+    `(SELECT ${stamp('s3')} FROM schedules s3 ` +
     'WHERE s3.event_id = "events"."id" AND s3.is_main_schedule = true AND s3.is_display ' +
-    'ORDER BY (CASE WHEN s3.date_precision = \'month\' THEN COALESCE(s3.display_end_date, s3.display_start_date) ELSE s3.display_start_date END) ASC, s3.event_start_time ASC NULLS LAST LIMIT 1), ' +
-    '(SELECT (CASE WHEN s4.date_precision = \'month\' THEN COALESCE(s4.display_end_date, s4.display_start_date) ELSE s4.display_start_date END) FROM schedules s4 ' +
+    `ORDER BY ${stamp('s3')} ASC LIMIT 1), ` +
+    `(SELECT ${stamp('s4')} FROM schedules s4 ` +
     'WHERE s4.event_id = "events"."id" AND s4.is_display ' +
-    'ORDER BY (CASE WHEN s4.date_precision = \'month\' THEN COALESCE(s4.display_end_date, s4.display_start_date) ELSE s4.display_start_date END) ASC, s4.event_start_time ASC NULLS LAST LIMIT 1) ' +
+    `ORDER BY ${stamp('s4')} ASC LIMIT 1) ` +
     ') ASC, "events"."id" ASC';
   assert.strictEqual(text(buildDefaultEventDateOrder('2036-03-10')), expected);
   assert.ok(text(buildDefaultEventDateOrder('2036-03-10')).endsWith('"events"."id" ASC'), 'the order ends in the unique key');
+  assert.ok(!text(buildDefaultEventDateOrder('2036-03-10')).includes('event_start_time ASC'), 'no separate time key: the time is inside the one timestamp');
+});
+
+test('the sort timestamp is the sort date plus the start time, an untimed marker and a month marker', () => {
+  assert.strictEqual(
+    text(nextSortTimestampSql('x')),
+    "((CASE WHEN x.date_precision = 'month' THEN COALESCE(x.display_end_date, x.display_start_date) ELSE x.display_start_date END) + " +
+      "CASE WHEN x.date_precision = 'month' THEN time '23:59:59.999999' ELSE COALESCE(x.event_start_time, time '23:59:59.999998') END)",
+  );
 });
 
 test('a month row sorts by the last day of its month, any other row by its display start date', () => {

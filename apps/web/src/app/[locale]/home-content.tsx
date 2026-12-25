@@ -3,7 +3,7 @@
 import { useMemo, useState, useEffect } from "react"
 import { useTranslations, useLocale } from "next-intl"
 import { useInfiniteQuery, InfiniteData, useQueryClient } from "@tanstack/react-query"
-import { DiscoveryTitleRow, DiscoveryEmptyState, EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AIFilterOverlay, BlockingLoader, useListPaginationController, usePrefersReducedMotion, formatLocalizedNearbyBadgeDistance, useScopedTimezone } from "@festgrid/ui"
+import { DiscoveryTitleRow, DiscoveryEmptyState, EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AIFilterOverlay, BlockingLoader, useListPaginationController, usePrefersReducedMotion, formatLocalizedNearbyBadgeDistance } from "@festgrid/ui"
 import { EventCategory, EventType, withoutHeldInputValues } from "@festgrid/shared-types"
 import { GetEventsDocument, GetEventsQuery, EventQueryConditionInput, useToggleFavoriteMutation } from "@/generated/graphql"
 import { graphqlClient } from "@/lib/graphql-client"
@@ -82,8 +82,6 @@ export function HomeContent() {
   // with feed, favorites and account (no private copy of `?temporal=` here).
   const { temporalFilter, panelProps: temporalFilterPanelProps } = useTemporalFilter()
   const { timezone, settled: timezoneSettled } = useViewerTimezoneState()
-  // The zone `EventListView` falls back to when it picks a card's row (not the viewer's zone above).
-  const cardTimezone = useScopedTimezone()
   const queryClient = useQueryClient()
   const { requestLogin } = useLoginPrompt()
 
@@ -367,6 +365,7 @@ export function HomeContent() {
             content: (
               <EventListView
                 status={status === 'pending' ? 'loading' : status}
+                viewerTimezone={timezone}
                 events={events}
                 errorMessage={t('errorState')}
                 errorDetail={error?.message || JSON.stringify(error)}
@@ -402,7 +401,8 @@ export function HomeContent() {
                 // the Location filter button (pre-existing BUG-025, tracked separately).
                 getCardProps={(event) => {
                   // Story 11.14: the distance comes from the row the card shows, so it is picked as `EventListView` picks it.
-                  const displaySchedule = selectCardDisplaySchedule(event.schedules ?? [], new Date(), cardTimezone);
+                  // Story 16.2: with the viewer's zone, the same one the list passes to `EventListView` (`viewerTimezone`).
+                  const displaySchedule = selectCardDisplaySchedule(event.schedules ?? [], new Date(), timezone);
                   const coords = displaySchedule?.locationDetails?.coordinates;
                   let distanceKm: number | null = null;
                   if (coords && nearbyFilter.activeFilterCoord) {
