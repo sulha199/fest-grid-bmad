@@ -52,6 +52,10 @@ Start condition checked by the root on 2026-12-25: slices C13 and C14 are merged
 - Answer: Change request from the root session, not an owner approval. master now holds _bmad-output/planning-artifacts/discovery-shared-contracts.md (pull request 468), merged into this branch after the story was written. Read it and align the Story 15.3 file with it (sections 2.5, 2.7, 3, 4.3, 5): historyCursor is a String, not an input object; recordEventView and clearViewHistory go in a new schema/view-history.graphql; the writer of user_discovery_state is apps/backend/src/lib/discovery/user-discovery-state.ts, created by 15.3 with markDiscoveryInputsChanged(executor, userId, at), not lib/personal-data/markInputsChanged; the 90-day delete is the last key of the notifier deps and a last try block; the web names (privacy tab, translation namespaces) are those of section 4.3. Gate item 5 is settled: keepViewHistory does not set inputs_changed_at (section 2.5). Gate item 3 is settled: events the caller reported are left out of History (epics.md Story 4.3c excludes self-reported events from the events list query, and the PRD report section says the reporter no longer sees the event). Cite these in the gate items.
 - Request: gate-15.3-2
 
+### Gate approval 2026-12-25
+
+- Pre-Coding Approval Gate: approved by delegate: decider on 2026-12-25. Source: _bmad-output/specs/ritual-session-orchestrator/decisions/s-C15-api.md#Story 15.3
+
 ## Story 15.5
 
 - Section 6.2 of `discovery-shared-contracts.md`: before backend work, `git fetch origin claude/s-C16`. If C16 is not merged and its branch holds the code, take `load-candidates.ts` and its test unchanged and copy the two shared lines of section 2.3 character for character; if the branch does not hold the code yet, write the signatures of sections 2.1 and 2.3. (that document, section 6.2)
@@ -63,4 +67,3 @@ Start condition checked by the root on 2026-12-25: slices C13 and C14 are merged
 ## HOLD 2026-12-25: row of Story 15.6
 
 - The pipeline held the create step because the row of Story 15.6 went `backlog` to `in-progress`. Checked: it is the claim of slice C16 on `origin/master` (commit cfe5542), brought in by the merge of master the owner asked for; the row equals `origin/master` and this batch did not edit it. Accepted with `--accept-held 15.6` under the owner's rule "when a held row changed because of another session's claim on master (checked first), accept it without asking" (owner, 2026-12-24, `decisions/s-C6-partb-api.md`; applied by the root).
-
