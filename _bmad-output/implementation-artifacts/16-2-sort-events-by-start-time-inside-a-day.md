@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.2
 - Story key: `16-2-sort-events-by-start-time-inside-a-day`
-- Status: review
+- Status: in-progress
 - Process tier: Full (it changes the order of the most used query for every list)
 - Slice: C19 (wave 1, second of two: 16.1, then 16.2). 16.1 is `done`; this story shares no file with it (contracts 11).
 - Depends on: none. Best merged before Story 15.7 (contracts 12.1). Stories 16.9 and 16.10 read the day rule (`resolveEventSortDay`) later.
@@ -64,6 +64,17 @@ Source: `epics.md`, "Story 16.2" (AC 1 to 5, kept in meaning); `scout-shared-con
   - [x] `docs/infrastructure/2-backend.md`: change the sentence(s) that say the list's default order is a date (the Discovery read paragraph, "the default date order") so they say date, then start time, then id. No new section, no diagram change (no service, queue, Lambda or library is added).
   - [x] Drop the scratch database or schema and the seed script.
 - [x] **Task 8: Verify** (AC 1 to 7): see the Verification Plan.
+
+### Review Findings
+
+Code review 2026-12-25 (`bmad-code-review`, range `d538d09c..84eacf53`, three layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor). No decision-needed finding; no high or medium finding remains. 2 patch (low), 4 defer, 20 dismissed as noise or by-design.
+
+- [ ] [Review][Patch] Parity test: add a fixture whose flagged row has display dates different from its real dates (a registration label row: `display_end_date` null, real end date set) and a month row with no end date, so AC 3 covers the one place where `scheduleEndDate` could differ from `COALESCE(display_end_date, display_start_date)` [apps/backend/src/lib/events/event-sort-order.parity.test.ts:20]
+- [ ] [Review][Patch] Misleading comment: the parity test header says `EventListView` uses `resolveEventSortDay` (it calls `selectCardDisplaySchedule`, which calls `selectDisplaySchedule`); say so [apps/backend/src/lib/events/event-sort-order.parity.test.ts:10]
+- [x] [Review][Defer] The label-row rescue sort in `selectCardDisplaySchedule` still orders by `localeCompare` on the start date and the raw `eventStartTime` (`'99'` for none), not by the shared sort key (`09:00` and `09:00:00` compare unequal, no month rule) [packages/domain/src/events/select-card-display-schedule.ts:59] — deferred, the Story 11.14 logic that AC 4 says to keep as it is; only reached when a flagged label row is rescued
+- [x] [Review][Defer] A page left open past the viewer's midnight renders cards with `new Date()` while the loaded order used the day of the fetch, so a card can show the next schedule before the list is refetched [packages/ui/src/features/events/EventListView.tsx] — deferred, the same gap existed with the UTC day; fixing it needs a shared "list instant"
+- [x] [Review][Defer] A schedule payload without `datePrecision` (a list document that does not select it) reads a month row as a day row at its first day [packages/domain/src/events/schedule-sort-key.ts:44] — deferred, AC 7 keeps the list documents unchanged; the Archive card shows a date only
+- [x] [Review][Defer] A stored time of `24:00:00` is valid in Postgres (SQL: next midnight) and counts as "no time" in the domain; no writer produces it [packages/domain/src/events/schedule-sort-key.ts:25] — deferred, not reachable from extraction today
 
 ## Dev Notes
 

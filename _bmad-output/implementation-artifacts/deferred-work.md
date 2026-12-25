@@ -1507,3 +1507,10 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
   summary: The profile user menu does not follow the WAI-ARIA menu button pattern required for a hand-rolled menu (no focus on the first item, no arrow, Home or End keys).
   evidence: `packages/ui/src/core/app-shell/UserMenu.tsx` only handles Escape, outside click and Tab at the ends; `frontend-ui.md` Accessibility rule 4. Now reaches signed-out visitors too.
+
+## Deferred from: code review of story-16-2 (2026-12-25)
+
+- Story 16.2 (`select-card-display-schedule.ts`): the Story 11.14 label-row rescue sort orders by `localeCompare` on the start date and the raw `eventStartTime` (`'99'` for none), not by the shared sort key of `schedule-sort-key.ts`: `09:00` and `09:00:00` compare unequal and a month row has no rule there. Only reached when a flagged label row is rescued; AC 4 says to keep that logic as it is.
+- Story 16.2 (`EventListView.tsx`): a page left open past the viewer's midnight renders cards with `new Date()` while the loaded order used the day of the fetch, so a card can show the next schedule before the list is refetched. The same gap existed with the UTC day.
+- Story 16.2 (`schedule-sort-key.ts`): a schedule payload without `datePrecision` (a list document that does not select it) reads a month row as a day row at its first day. AC 7 keeps the list documents unchanged; the Archive card shows a date only.
+- Story 16.2 (`schedule-sort-key.ts`): a stored time `24:00:00` is valid in Postgres (the SQL key is the next midnight) and counts as "no time" in the domain. No writer produces it today.
