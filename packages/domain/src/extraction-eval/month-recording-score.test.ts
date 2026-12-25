@@ -58,13 +58,29 @@ test('scoreMonth: the set, the labels and the unreadable runs (hand-calculated)'
 
 test('scoreMonth: the gated figure counts the model\'s raw `month`, the figure after the code is reported beside it (hand-calculated)', () => {
   const r = scoreMonth(cells, labels, set);
-  assert.deepStrictEqual(r.A.posts[0].exactDay, [{ item: 1, answeredRuns: 2, monthRuns: 2, share: 1, majority: true, monthRunsAfterCode: 2 }]);
-  assert.deepStrictEqual(r.B.posts[0].exactDay, [{ item: 1, answeredRuns: 2, monthRuns: 1, share: 0.5, majority: false, monthRunsAfterCode: 1 }]);
+  assert.deepStrictEqual(r.A.posts[0].exactDay, [{ item: 1, answeredRuns: 2, monthRuns: 2, share: 1, majority: true, monthRunsAfterCode: 2 , unmatchedRuns: 0 }]);
+  assert.deepStrictEqual(r.B.posts[0].exactDay, [{ item: 1, answeredRuns: 2, monthRuns: 1, share: 0.5, majority: false, monthRunsAfterCode: 1 , unmatchedRuns: 0 }]);
   // Arm B, post #2: the model marked the exact-day item `month` in BOTH runs (run 0 with weekdays, run 1 with an end in a later month);
   // the code keeps both rows as day rows, so after the code the item is month in 0 runs. The gate must see the model's 2 of 2: a majority.
-  assert.deepStrictEqual(r.B.posts[1].exactDay, [{ item: 2, answeredRuns: 2, monthRuns: 2, share: 1, majority: true, monthRunsAfterCode: 0 }]);
+  assert.deepStrictEqual(r.B.posts[1].exactDay, [{ item: 2, answeredRuns: 2, monthRuns: 2, share: 1, majority: true, monthRunsAfterCode: 0 , unmatchedRuns: 0 }]);
   assert.deepStrictEqual([r.A.exactDayItems, r.A.exactDayMajorityItems, r.A.exactDayPairs, r.A.exactDayAsMonth, r.A.exactDayAsMonthAfterCode], [2, 1, 3, 2, 2]);
   assert.deepStrictEqual([r.B.exactDayItems, r.B.exactDayMajorityItems, r.B.exactDayPairs, r.B.exactDayAsMonth, r.B.exactDayAsMonthAfterCode], [2, 1, 4, 3, 1]);
+});
+
+test('scoreMonth: an exact-day item the model marks `month` on the 15th under a slightly different name is matched on the raw events, and an unmatched item is counted apart', () => {
+  const l: MonthLabels = { 'p-x': [{ name: 'Omega Fair', kind: 'exact-day', startDate: '2027-08-15' }, { name: 'Sigma Show', kind: 'exact-day', startDate: '2027-08-20' }] };
+  // The model names the first item `Omega Fair 2027` and marks it `month` on the 15th (the code moves the row to the 1st, which would no longer pair on the date);
+  // the second item is not returned at all (a wrong labels file or a naming mismatch).
+  const c = [0, 1].map((i) => cell('p-x', 'B', i, answer([ev('Omega Fair 2027', [sched('2027-08-15', { datePrecision: 'month' })])])));
+  const r = scoreMonth(c, l, ['p-x']);
+  assert.deepStrictEqual(r.B.posts[0].exactDay, [
+    { item: 1, answeredRuns: 2, monthRuns: 2, share: 1, majority: true, monthRunsAfterCode: 2, unmatchedRuns: 0 },
+    { item: 2, answeredRuns: 2, monthRuns: 0, share: 0, majority: false, monthRunsAfterCode: 0, unmatchedRuns: 2 },
+  ]);
+  assert.deepStrictEqual([r.B.exactDayMajorityItems, r.B.exactDayUnmatched, r.B.exactDayPairs], [1, 2, 4]);
+  const lines = formatMonthReport(r).join('\n');
+  assert.match(lines, /- #1 item 2: returned as month in 0 of 2 runs \(0%\); reported, after the code: 0; no event matched in 2 run\(s\)/);
+  assert.match(lines, /Exact-day item-runs with NO matched model event .*: 2 of 4\./);
 });
 
 test('scoreMonth: the reported figures (month-only share, skippedItems, the five counts, recurring items, the stepped path)', () => {
@@ -96,12 +112,12 @@ test('formatMonthReport: counts and #n only, with the gated line per arm; no nam
   assert.match(lines, /^# Month-only figures of the gate run/);
   assert.match(lines, /EXACT-DAY ITEM RETURNED AS MONTH IN A MAJORITY OF RUNS: 1 item\(s\)/);
   assert.match(lines, /ARM A, FOR COMPARISON: EXACT-DAY ITEM RETURNED AS MONTH IN A MAJORITY OF RUNS: 1 item\(s\)/);
-  assert.match(lines, /- #1 item 1: returned as month in 2 of 2 runs \(100%\) MAJORITY; reported, after the code: 2/);
-  assert.match(lines, /- #1 item 1: returned as month in 1 of 2 runs \(50%\); reported, after the code: 1\n/);
-  assert.match(lines, /- #2 item 2: returned as month in 2 of 2 runs \(100%\) MAJORITY; reported, after the code: 0\n/);
+  assert.match(lines, /- #1 item 1: returned as month in 2 of 2 runs \(100%\) MAJORITY; reported, after the code: 2; no event matched in 0 run\(s\)/);
+  assert.match(lines, /- #1 item 1: returned as month in 1 of 2 runs \(50%\); reported, after the code: 1; no event matched in 0 run\(s\)\n/);
+  assert.match(lines, /- #2 item 2: returned as month in 2 of 2 runs \(100%\) MAJORITY; reported, after the code: 0; no event matched in 0 run\(s\)\n/);
   assert.match(lines, /item-runs returned as month 3 of 4 \(75%\); reported, still month after the code: 1\./);
-  assert.match(lines, /Month-only items returned as month by the model: 3 of 4 item-runs \(75%\); still month after the code: 3\./);
-  assert.match(lines, /Month-only items returned as month by the model: 3 of 4 item-runs \(75%\); still month after the code: 2\./);
+  assert.match(lines, /Month-only items returned as month by the model: 3 of 4 item-runs \(75%\); still month after the code: 3; with no matched model event: 1./);
+  assert.match(lines, /Month-only items returned as month by the model: 3 of 4 item-runs \(75%\); still month after the code: 2; with no matched model event: 1./);
   assert.match(lines, /Items moved to skippedItems: 2 entries/);
   assert.match(lines, /Daily or weekly items that still come back as events \(target 0\): 1 of 2 item-runs/);
   assert.match(lines, /Month-only items on the stepped path \(posts where the model says more items are likely in a majority of runs: #3\): 1 of 2 \(50%\)/);

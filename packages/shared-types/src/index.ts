@@ -132,7 +132,7 @@ export const SCHEDULE_STAGES = ['event', 'registration', 'submission', 'announce
 
 /**
  * Story 11.33 (AD-58 planned amendment 1): how exact a schedule's date is. `month` rows run from the first to the last day of one month
- * (`schedules.date_precision` CHECK). Only the extraction story (11.34) writes `month`; every row is `day` until then.
+ * (`schedules.date_precision` CHECK). The writer of `month` is `applyMonthPrecision` on extraction output (built by Story 11.34, live after its replay gate passes); every other row is `day`.
  */
 export const DATE_PRECISIONS = ['day', 'month'] as const;
 export type DatePrecision = (typeof DATE_PRECISIONS)[number];

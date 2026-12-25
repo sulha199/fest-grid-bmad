@@ -8,7 +8,10 @@
  * caption, URL or event name.
  *
  * It runs `applyMonthPrecision` (the production domain function) over each answered run's parsed events, so the after-code figure and the
- * drop and keep counts are what the code would have stored. Items are matched to model events with the eval's own matcher (`matchEvents`).
+ * drop and keep counts are what the code would have stored. Items are matched to model events with the eval's own matcher (`matchEvents`) over the
+ * model's RAW events (before the code moved a `month` row to the first of its month, which would break a name-plus-date pairing); the after-code row is
+ * read at the same index. A figure is per EVENT: an event with a day row and a `month` row (a registration window) counts as `month` for its item.
+ * A labelled item that matched no model event in a run is counted apart (`unmatchedRuns`), so a 0 on the gated line can be told from "nothing matched".
  */
 import { applyMonthPrecision, type MonthPrecisionCounts } from '../events/apply-month-precision.js';
 import type { GeminiEventPayload, GeminiSchedulePayload } from '../events/types.js';
@@ -113,6 +116,8 @@ export interface ExactDayItemFigure {
   majority: boolean;
   /** Reported, not gated: runs where the matched event still carries a `month` row after `applyMonthPrecision` (the code removes the precision on weekdays, a later-month end or an invalid start). */
   monthRunsAfterCode: number;
+  /** Answered runs where no model event matched this item (a 0 `monthRuns` with all runs unmatched says nothing about the model). */
+  unmatchedRuns: number;
 }
 
 export interface MonthArmPostFigures {
@@ -148,9 +153,13 @@ export interface MonthArmReport {
   exactDayAsMonth: number;
   /** Reported, not gated: the same item-runs counted after `applyMonthPrecision`. */
   exactDayAsMonthAfterCode: number;
+  /** Exact-day item-runs with no matched model event (of `exactDayPairs`). */
+  exactDayUnmatched: number;
   monthOnlyPairs: number;
   monthOnlyAsMonth: number;
   monthOnlyAsMonthAfterCode: number;
+  /** Month-only item-runs with no matched model event (of `monthOnlyPairs`). */
+  monthOnlyUnmatched: number;
   recurringPairs: number;
   recurringStillEvents: number;
   skippedItems: number;
@@ -177,8 +186,8 @@ const addCounts = (into: MonthPrecisionCounts, from: MonthPrecisionCounts): void
   for (const key of Object.keys(into) as (keyof MonthPrecisionCounts)[]) into[key] += from[key];
 };
 const emptyArm = (): MonthArmReport => ({
-  posts: [], unreadableRuns: 0, unreadablePosts: [], postsWithoutRuns: [], exactDayItems: 0, exactDayMajorityItems: 0, exactDayPairs: 0, exactDayAsMonth: 0, exactDayAsMonthAfterCode: 0,
-  monthOnlyPairs: 0, monthOnlyAsMonth: 0, monthOnlyAsMonthAfterCode: 0, recurringPairs: 0, recurringStillEvents: 0, skippedItems: 0, counts: zeroCounts(),
+  posts: [], unreadableRuns: 0, unreadablePosts: [], postsWithoutRuns: [], exactDayItems: 0, exactDayMajorityItems: 0, exactDayPairs: 0, exactDayAsMonth: 0, exactDayAsMonthAfterCode: 0, exactDayUnmatched: 0,
+  monthOnlyPairs: 0, monthOnlyAsMonth: 0, monthOnlyAsMonthAfterCode: 0, monthOnlyUnmatched: 0, recurringPairs: 0, recurringStillEvents: 0, skippedItems: 0, counts: zeroCounts(),
 });
 
 /**
@@ -242,15 +251,22 @@ export function scoreMonth(cells: readonly MonthCell[], labels: MonthLabels, set
       };
       const monthRunsByItem = items.map(() => 0);
       const monthRunsAfterCodeByItem = items.map(() => 0);
+      const unmatchedByItem = items.map(() => 0);
+      let monthOnlyUnmatched = 0;
       for (const answer of answers) {
         const applied = applyMonthPrecision(answer.events);
         addCounts(figures.counts, applied.counts);
         figures.skippedItems += answer.skippedItems;
-        const matching = matchEvents(labelled, applied.events);
+        // Matched on the RAW events: the code moves a `month` row to the 1st of its month, which would break a name-plus-date pairing.
+        const matching = matchEvents(labelled, answer.events);
         const matchedModel = new Map(matching.matches.map((m) => [m.labelled, m.model]));
         items.forEach((item, index) => {
           const model = matchedModel.get(index);
-          // `applyMonthPrecision` keeps the order and the number of events, so the matched index also names the model's raw event.
+          // `applyMonthPrecision` keeps the order and the number of events, so the matched index also names the after-code event.
+          if (model === undefined) {
+            unmatchedByItem[index] += 1;
+            if (item.kind === 'month-only') monthOnlyUnmatched += 1;
+          }
           const asMonthRaw = model !== undefined && answer.events[model].schedules.some((s) => s.datePrecision === 'month');
           const asMonthAfterCode = model !== undefined && applied.events[model].schedules.some((s) => s.datePrecision === 'month');
           if (item.kind === 'exact-day') {
@@ -278,6 +294,7 @@ export function scoreMonth(cells: readonly MonthCell[], labels: MonthLabels, set
           share: monthRuns / answers.length,
           majority: monthRuns * 2 > answers.length,
           monthRunsAfterCode: monthRunsAfterCodeByItem[index],
+          unmatchedRuns: unmatchedByItem[index],
         });
       });
       armReport.posts.push(figures);
@@ -286,6 +303,8 @@ export function scoreMonth(cells: readonly MonthCell[], labels: MonthLabels, set
       armReport.exactDayPairs += figures.exactDay.length * answers.length;
       armReport.exactDayAsMonth += figures.exactDay.reduce((sum, f) => sum + f.monthRuns, 0);
       armReport.exactDayAsMonthAfterCode += figures.exactDay.reduce((sum, f) => sum + f.monthRunsAfterCode, 0);
+      armReport.exactDayUnmatched += figures.exactDay.reduce((sum, f) => sum + f.unmatchedRuns, 0);
+      armReport.monthOnlyUnmatched += monthOnlyUnmatched;
       armReport.monthOnlyPairs += figures.monthOnlyPairs;
       armReport.monthOnlyAsMonth += figures.monthOnlyAsMonth;
       armReport.monthOnlyAsMonthAfterCode += figures.monthOnlyAsMonthAfterCode;
@@ -330,10 +349,11 @@ export function formatMonthReport(report: MonthReport): string[] {
     const a = report[arm];
     lines.push('', `### Arm ${arm}`);
     for (const post of a.posts) {
-      for (const f of post.exactDay) lines.push(`- #${post.post} item ${f.item}: returned as month in ${f.monthRuns} of ${f.answeredRuns} runs (${pct(f.monthRuns, f.answeredRuns)})${f.majority ? ' MAJORITY' : ''}; reported, after the code: ${f.monthRunsAfterCode}`);
+      for (const f of post.exactDay) lines.push(`- #${post.post} item ${f.item}: returned as month in ${f.monthRuns} of ${f.answeredRuns} runs (${pct(f.monthRuns, f.answeredRuns)})${f.majority ? ' MAJORITY' : ''}; reported, after the code: ${f.monthRunsAfterCode}; no event matched in ${f.unmatchedRuns} run(s)`);
     }
     lines.push(
       `Pooled: ${a.exactDayItems} exact-day item(s); item-runs returned as month ${a.exactDayAsMonth} of ${a.exactDayPairs} (${pct(a.exactDayAsMonth, a.exactDayPairs)}); reported, still month after the code: ${a.exactDayAsMonthAfterCode}.`,
+      `Exact-day item-runs with NO matched model event (not counted above; a 0 on the gated line with many here means the names or the labels file do not pair): ${a.exactDayUnmatched} of ${a.exactDayPairs}.`,
       `${arm === 'B' ? '' : 'ARM A, FOR COMPARISON: '}EXACT-DAY ITEM RETURNED AS MONTH IN A MAJORITY OF RUNS: ${a.exactDayMajorityItems} item(s)`
     );
   }
@@ -343,7 +363,7 @@ export function formatMonthReport(report: MonthReport): string[] {
     lines.push(
       '',
       `### Arm ${arm}`,
-      `- Month-only items returned as month by the model: ${a.monthOnlyAsMonth} of ${a.monthOnlyPairs} item-runs (${pct(a.monthOnlyAsMonth, a.monthOnlyPairs)}); still month after the code: ${a.monthOnlyAsMonthAfterCode}.`,
+      `- Month-only items returned as month by the model: ${a.monthOnlyAsMonth} of ${a.monthOnlyPairs} item-runs (${pct(a.monthOnlyAsMonth, a.monthOnlyPairs)}); still month after the code: ${a.monthOnlyAsMonthAfterCode}; with no matched model event: ${a.monthOnlyUnmatched}.`,
       `- Items moved to skippedItems: ${a.skippedItems} entries over all answered runs.`,
       `- Month rows normalised ${a.counts.monthRows}; times dropped ${a.counts.monthTimeDropped}; spans kept as a day range ${a.counts.monthSpanKeptAsDay}; weekday patterns kept as day rows ${a.counts.monthWeekdaysKeptAsDay}; invalid dates kept as day rows ${a.counts.monthDateInvalid}.`,
       `- Daily or weekly items that still come back as events (target 0): ${a.recurringStillEvents} of ${a.recurringPairs} item-runs.`
