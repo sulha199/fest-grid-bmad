@@ -141,3 +141,8 @@ Batch `s-C20-parta` runs slice C20 (`epic-11-12-execution-slices.md`, Epic 16 wa
 
 - One more follow-up round for the 16 open items of "Review Findings (round 2)", then a third review (`--extra-followup 16.7`). If items remain, the owner is asked again. (owner, 2026-12-26, question of the root session)
 
+### Relayed answer 2026-12-26 (owner)
+
+- Question: The second review left patch items. Run one extra follow-up round?
+- Answer: Yes, one extra follow-up round and a third review, then stop (owner, --extra-followup).
+- Request: extra-followup-16.7
