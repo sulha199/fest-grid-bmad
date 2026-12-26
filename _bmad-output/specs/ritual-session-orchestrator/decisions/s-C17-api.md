@@ -67,6 +67,10 @@ Start condition checked by the root on 2026-12-26: slices C15 and C16 are merged
 
 - Pre-Coding Approval Gate: approved by delegate: decider on 2026-12-26. Source: _bmad-output/specs/ritual-session-orchestrator/decisions/s-C17-api.md#Story 15.9
 
+### Gate points confirmed by the owner 2026-12-26
+
+- The decider approved the gate of Story 15.9 citing this section, which did not cover these points; the owner then accepted them as written: a repeated id moves to the newest end of `discovered_ids`; the next batch excludes the pinned ids before ranking, winners of merged events included; `recordDiscoveryRead` uses two statements; a batch that comes back empty still uses a batch slot. (owner, 2026-12-26, question of the root session)
+
 ## Story 15.10
 
 - This batch builds the API part only: the `personalizationEnabled` field on the settings query and input, the delete of the bucket in the same change, `inputs_changed_at`, and `resetPersonalization`. The panel, the translations, the analytics event and the legal and privacy text are batch `s-C17-web`. (root, applying the split above)
