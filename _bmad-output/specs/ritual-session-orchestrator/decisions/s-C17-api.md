@@ -1,0 +1,41 @@
+# Decisions for batch s-C17-api (slice C17, pull request 1 of 2: API)
+
+Handed to every child of the batch with `--decisions <this file>`. A child applies what is written
+here without asking, and asks about everything else.
+
+Batch `s-C17-api` runs slice C17 (`epic-11-12-execution-slices.md`, Epic 15 wave 3, lane A), branch `claude/s-C17-api` from `master` 99a5a4e. Root session title `root C17 2026-12-26`.
+Start condition checked by the root on 2026-12-26: slices C15 and C16 are merged, rows 15.7 to 15.10 on `origin/master` are `backlog`, and Story 12.6 is `done`.
+
+## For every story in this batch
+
+- Scope is the API pull request of slice C17: **the API parts of Stories 15.8, 15.9 and 15.10 only**. Story 15.7 has no API part (`personalizationAvailable` and `refreshDiscoveryBucket` are already in the schema) and is not in this batch. All web work of Stories 15.7 to 15.10 is batch `s-C17-web`, a second pull request, started only after this one is merged and its `deploy-infrastructure` job is green. (slice manifest "API pull request before the web one"; spine AD-69 rule 5; applied by the root)
+- The story file holds the whole story. The web tasks stay unchecked for batch `s-C17-web`. (root, applying the split above)
+- No web change in this batch except the regenerated, committed GraphQL types file. No new `.graphql` document in `apps/web`. (root, applying the split above)
+- `discovery-shared-contracts.md` holds the shared types, signatures, names, file owners and merge notes. Read it before a story file is written and before code. A story may add to a shape there; it may not rename, retype or duplicate one. When it and the spine disagree, the spine wins. (that document, introduction)
+- A conflict listed in table 6.3 of `discovery-shared-contracts.md` is resolved without asking; a conflict that is not in the table goes to the owner. (owner, 2026-12-25, section 7)
+- The repository is public: no real post URLs, captions, account or event names, keys, tokens or database URLs in any committed file or pull request text. (`CLAUDE.md` section 5)
+- Status after dev: in-progress
+- Status after review: in-progress
+
+## Shared references
+
+- `_bmad-output/planning-artifacts/discovery-shared-contracts.md`, sections 2.3 to 2.6, 3, 4.5, 5 and 6
+- `_bmad-output/planning-artifacts/epics.md`, heading "Epic 15: Personalized Discovery" and the story's own heading
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, headings "AD-64" to "AD-69"
+- `_bmad-output/planning-artifacts/epic-readiness/epic-15-readiness.md`
+- `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`: grep FR148 to FR156 and read only those sections (the file is about 200 KB)
+- `_bmad-output/project-context.md` and the area rule files `_bmad-output/project-rules/backend-database.md`, `security.md` and `testing.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`: the entries that name Story 15.9 (or 15.8, 15.10)
+
+## Story 15.8
+
+- This batch builds the API part only: `setNotInterested(eventId, value)` and what every Discovery read needs so that a marked event stays out, the control arm included. The menu, Undo, the prototype and `frontend-ui.md` are batch `s-C17-web`. (root, applying the split above)
+
+## Story 15.9
+
+- This batch builds the API part only: `nextDiscoveryBatch`, the record of `discovered_ids` inside `recordDiscoveryRead`, and the ranking use of it on the next build. The client batch calls are batch `s-C17-web`. (root, applying the split above)
+- The label of a signed-in `ids` call is `DATE` when personalization is off, with the access check on every call. This settles the open entry of `deferred-work.md` about `source: OWN` for `ids` calls. (`discovery-shared-contracts.md`, section 2.3)
+
+## Story 15.10
+
+- This batch builds the API part only: the `personalizationEnabled` field on the settings query and input, the delete of the bucket in the same change, `inputs_changed_at`, and `resetPersonalization`. The panel, the translations, the analytics event and the legal and privacy text are batch `s-C17-web`. (root, applying the split above)
