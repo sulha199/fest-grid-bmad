@@ -466,6 +466,11 @@ test('process-apify-async-result tests', async (t) => {
     await processApifyAsyncResult(await makeJob('run-seed-empty-' + Date.now()), []);
     assert.strictEqual(await seededAt(), null);
 
+    await processApifyAsyncResult(await makeJob('run-seed-error-' + Date.now()), [
+      { url: 'https://www.instagram.com/example_profile', error: 'no_items' },
+    ]);
+    assert.strictEqual(await seededAt(), null);
+
     await processApifyAsyncResult(await makeJob('run-seed-full-' + Date.now()), [
       { url: 'https://www.instagram.com/p/seed1/', caption: 'Seed post', timestamp: '2026-10-20T00:00:00Z', displayUrl: 'https://example.com/s.jpg' },
     ]);

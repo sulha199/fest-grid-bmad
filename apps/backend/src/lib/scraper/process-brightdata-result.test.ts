@@ -652,6 +652,11 @@ test('process-brightdata-result tests', async (t) => {
     await processBrightDataResult(await makeJob('snapshot-seed-empty-' + Date.now()), []);
     assert.strictEqual(await seededAt(), null);
 
+    await processBrightDataResult(await makeJob('snapshot-seed-error-' + Date.now()), [
+      { url: 'https://www.instagram.com/example_profile', error: 'Page not found', error_code: 'dead_page' },
+    ]);
+    assert.strictEqual(await seededAt(), null);
+
     await processBrightDataResult(await makeJob('snapshot-seed-full-' + Date.now()), [
       { url: 'https://www.instagram.com/p/seed1/', description: 'Seed post', date_posted: '2026-10-20T00:00:00Z', photos: ['https://example.com/s.jpg'] },
     ]);
