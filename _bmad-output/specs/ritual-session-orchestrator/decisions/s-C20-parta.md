@@ -70,3 +70,8 @@ Batch `s-C20-parta` runs slice C20 (`epic-11-12-execution-slices.md`, Epic 16 wa
 - Question: Story 16.7 as written in epics.md includes extracting one shared hook (address search, preview, map state) from the two existing dialogs `location-form-dialog.tsx` and `set-default-location-dialog.tsx`, plus `map-picker-sheet.tsx`, with both dialogs behaving as before. Gate 2 says that refactor of two shipped dialogs should be its own prerequisite story (for example 16.7a: hook, the two refactored dialogs, and the `showCurrentLocation` prop on `LocationPickerField`), with 16.7 keeping only the new Scout dialog. The epic readiness report already made 16.7 a split off the editor for this same reason (finding G3-3), and slice C20 lists only 16.4, 16.5 and 16.7. What should I do?
 - Answer: Keep it in 16.7 (Recommended)
 - Request: 753bb8b6-e047-495b-8950-3349a193b590
+
+### Preview quirk of the set-default dialog 2026-12-26 (owner)
+
+- Fix it in a separate step: first extract the hook with the quirk kept (commit 1, pure refactor), then fix the preview of `set-default-location-dialog.tsx` after "Use my current location" in a second commit of Story 16.7, with a test. (owner, 2026-12-26, question of the root session)
+
