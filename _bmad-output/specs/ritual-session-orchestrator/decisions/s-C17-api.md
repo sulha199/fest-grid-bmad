@@ -79,6 +79,8 @@ Start condition checked by the root on 2026-12-26: slices C15 and C16 are merged
 
 ## Story 15.10
 
+- Pre-Coding Approval Gate: approved by the owner on 2026-12-26, with the four points no source settled: `inputs_changed_at` is set only when the value changes; the settings write and the reset work with the server switch off; a reset leaves the personalization setting and the budget columns alone; logs hold no counts. (owner, 2026-12-26, question of the root session)
+
 - A read that finishes just after a reset must not refill the record: the `discovered_ids` write in `record-discovery-read.ts` is skipped, in the same statement, when `reset_at` is later than the read's `now`; one test. (owner, 2026-12-26, question of the root session)
 
 - This batch builds the API part only: the `personalizationEnabled` field on the settings query and input, the delete of the bucket in the same change, `inputs_changed_at`, and `resetPersonalization`. The panel, the translations, the analytics event and the legal and privacy text are batch `s-C17-web`. (root, applying the split above)
