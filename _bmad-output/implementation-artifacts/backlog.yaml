@@ -4575,3 +4575,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: slice review 2 of C16 (stories 15.6 and 15.11) (2026-12-25). 8 findings."}
+
+  FIND-261226-yux:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Story 16.4 review deferrals: device-move counts unusable filters, list key ignores day change, keyword wildcards",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:domain],
+     note: "Deferred from: code review of story-16.4 (2026-12-26). 3 findings."}

@@ -1614,3 +1614,9 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `read-buckets.test.ts`: the anonymous assertion was replaced by a stub that is never called; `anonymous-bucket-store.test.ts` `assert.ok(ANONYMOUS_BUILD_LEASE_SECONDS < 3600)` asserts nothing of the lease; `daily-rebuild-gate.test.ts` teardown sets the queue-depth seam to `NaN` instead of restoring it.
 - `anonymous-bucket.ratchet.test.ts` and `daily-rebuild.ratchet.test.ts`: an `indexOf` of -1 in a `slice`, a `dailyRunAt)` shape the regex misses, `read-pipeline.ts` not in the scanned list, and `notifierBranchProblems` accepting a `return;` inside the catch. Joins the 15.6 "ratchet regex weakness" item.
 - `loadDiscoveryCandidates({ ids })` and `writeAnonymousBucket` do not validate that ids are UUIDs (comma-joined text); exported from `index.ts`. Joins the existing comma-join item.
+
+## Deferred from: code review of story-16.4 (2026-12-26)
+
+- `scout-list-key.ts` `hasDeviceMoved`: takes the radius of every `CURRENT_POSITION` filter, including filters `buildScoutCondition` leaves out, so a broken filter with a small radius can cause a needless re-query; a NaN radius makes the threshold NaN (never moved). The spec text says "among the `CURRENT_POSITION` filters", so the code follows it. Story 16.9 decides whether only usable filters count.
+- `scout-list-key.ts` `buildScoutListKey`: holds the symbolic `time` value, so the key of `TODAY`, `THIS_WEEKEND` and `THIS_MONTH` does not change across local midnight. Story 16.9 must not use the key alone to skip a refresh.
+- `build-scout-condition.ts` keyword compile: `a%` or `_a` passes the letter-or-digit rule and the existing `contains` leaf treats `%` and `_` as ILIKE wildcards. Narrower than the lone `%` closed by this story; fix belongs to the leaf builder.

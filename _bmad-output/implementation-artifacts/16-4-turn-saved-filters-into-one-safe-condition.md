@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.4
 - Story key: `16-4-turn-saved-filters-into-one-safe-condition`
-- Status: review
+- Status: in-progress
 - Process tier: Light (pure domain code)
 - Slice: C20 part A (batch `s-C20-parta`, first of three stories: 16.4, then the API half of 16.5, then 16.7)
 - Depends on: 16.1 (done: the shared types `ScoutFilterParts` and friends exist). Waits for nothing else.
@@ -331,3 +331,17 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, 2026-12-26.
 
 - 2026-12-26: Story created (`bmad-create-story`, slice C20 part A), status `ready-for-dev`.
 - 2026-12-26: Implemented (`bmad-dev-story`): `buildNotEndedCondition` extracted; `packages/domain/src/scout/` added with tests at 100% coverage; `./scout` export and `public-api.test.ts` case; ratchet allowlist extended for the two Scout builder files. Gate approved by the owner (2026-12-26). Status `review`.
+
+### Review Findings
+
+Code review 2026-12-26 (layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor; all three ran; 0 decision-needed, 2 patch, 3 defer, 9 dismissed).
+
+- [ ] [Review][Patch] The explicit `./scout` case in `public-api.test.ts` checks only 2 of the 9 constants; assert that the barrel re-exports every constant of `config.ts` [packages/domain/src/public-api.test.ts:152-171]
+- [ ] [Review][Patch] `hasDeviceMoved` tests do not cover equality at the `SCOUT_MOVE_MIN_METERS` floor (only about 489 m and 511 m); add an equal-is-not-moved case on the small-radius side [packages/domain/src/scout/scout-list-key.test.ts:1084-1102]
+- [x] [Review][Defer] `hasDeviceMoved` takes the radius of every `CURRENT_POSITION` filter, including filters the condition leaves out (and a malformed radius makes the threshold NaN); the spec text says "among the `CURRENT_POSITION` filters", so the code follows it, but Story 16.9 should decide whether unusable filters count [packages/domain/src/scout/scout-list-key.ts:70-80] — deferred, spec-literal behaviour, low
+- [x] [Review][Defer] `buildScoutListKey` holds the symbolic `time` value, so `TODAY`, `THIS_WEEKEND` and `THIS_MONTH` give the same key across local midnight; Story 16.9 must not use the key alone to skip a refresh [packages/domain/src/scout/scout-list-key.ts:30-40] — deferred, belongs to the consumer (16.9)
+- [x] [Review][Defer] A keyword such as `a%` or `_a` passes the letter-or-digit rule and `contains` still treats `%` and `_` as ILIKE wildcards (narrower than the lone `%` this story closes); the leaf builder is existing code [packages/domain/src/scout/build-scout-condition.ts:500] — deferred, pre-existing leaf behaviour
+
+Dismissed (9): non-string or `undefined` parts throwing in `normalize` (parts are typed and come from checked rows); `validate` returning `[]` for an unknown `time` value (the issue list has no time issue by contract, the compile side leaves such a filter out); key not case-folding keywords or merging duplicate filters (extra refresh only); the ratchet allowlist edit (recorded in Dev Notes "As built" (1), needed by AC 6); test-local copies of `collectExactDates` and `precisionSql` (AC 1 and 4 ask for them); `config.test.ts` pinning every constant (intended); `evaluateScoutFilterCap` with infinite or negative input (fails closed or is by contract); `Date(NaN)` as `now` (callers own the clock); unvalidated saved-location coordinates (rows come from checked data).
+
+Rules read: this session: `_bmad-output/project-context.md`, `_bmad-output/project-rules/testing.md`. Blind Hunter, Edge Case Hunter, Acceptance Auditor: each reported both of those files.
