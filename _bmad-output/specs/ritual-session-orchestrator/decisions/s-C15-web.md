@@ -55,3 +55,7 @@ The API half (batch `s-C15-api`, pull request 485) is merged. Its decisions are 
 - Fix the five patches of `slice-ledgers/C15-review-2.md` in one small session, with no further review, then open the pull request; the root merges it when CI is green. (owner, 2026-12-26, question of the root session)
 - History Next and Previous must later load the next page instead of stopping (FIND-261226-31a); not built in this pull request. (owner, 2026-12-26)
 - The privacy controls move from the Account Settings tab to the page `/settings/privacy` with its user-menu entry, in this pull request, as AC 11 of Story 15.3 and contracts section 4 on `master` say (pull request 487). The merge conflicts of that master are resolved by combining both sides: the moderator-only rules of master and the viewed-history text of this branch. (owner, 2026-12-26, question of the root session)
+
+## End of batch s-C15-web, 2026-12-26
+
+- Story 15.3 is `done`; the privacy controls are at `/settings/privacy`; the five patches of slice review 2 are fixed (not reviewed again, by the owner's answer). The pull request follows.
