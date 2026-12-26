@@ -7756,7 +7756,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** the keep switch on, **when** a detail page opens, **then** `recordEventView` stores one row per event at level 0, plus at most one further call (at 10 foreground seconds, or on leaving after 5).
 *   **And** the History page in the user menu lists the last 90 days, latest first, through `Query.events(history: true)` with a cursor: ended events included, deleted and hidden out, a merged pair once; Next and Previous use the order frozen for the visit; no id in any URL; the page carries `ph-no-capture`.
-*   **And** the keep switch (Settings, with its API field), clear all, and the question "Also delete the saved history?" (with entries kept, the page shows the off notice above the list and keeps "Clear all"; clearing sets `inputs_changed_at`) work; signed-out visitors record nothing.
+*   **And** the keep switch (Settings, with its API field), clear all, and the question "Also delete the saved history?" (with entries kept, the page shows the off notice above the list and keeps "Clear all"; clearing sets `inputs_changed_at`) work; signed-out visitors record nothing. **(Sync note 2026-12-26)** "Settings" here is a page of its own, `/settings/privacy`, open to every signed-in user, not a tab of Account Settings (moderators only).
 *   **And** in the same release: the privacy text for history, and the 90-day delete in the existing daily notifier sweep, both independent of the server switch; the text is the owner-approved one in the UX.
 
 **Shared contracts:** `planning-artifacts/discovery-shared-contracts.md`, sections 2.5, 2.7, 3, 4.3 and 5 (read before creating the story).
@@ -7851,7 +7851,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** Settings with the server switch on (`personalizationAvailable`), **then** the personalization switch (on by default, with its API field) turns it off, deletes the bucket in the same change and records the opt-out event; the settings writer sets `inputs_changed_at`.
+*   **Given** Settings with the server switch on (`personalizationAvailable`), **then** the personalization switch (on by default, with its API field) turns it off, deletes the bucket in the same change and records the opt-out event; the settings writer sets `inputs_changed_at`. **(Sync note 2026-12-26)** "Settings" is the Privacy settings page `/settings/privacy` of Story 15.3, not Account Settings (moderators only).
 *   **And** "Reset personalization" deletes the bucket, the "Not interested" rows and the discovered record; favorites, calendar and history stay; the page and privacy text say what is used.
 
 **Shared contracts:** `planning-artifacts/discovery-shared-contracts.md`, sections 2.5, 3, 4.2 to 4.5 (read before creating the story).
