@@ -4596,3 +4596,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:events],
      note: "Deferred from: code review round 2 of story-15.3 web batch (2026-12-26). 6 findings."}
+
+  FIND-261226-pbe:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Slice C15 review 1 deferrals: History card labels built a seventh time, Clear all shown while stalled, switch default while unknown, e2e history spec waits",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: slice review 1 of slice C15 (2026-12-26). 4 findings."}

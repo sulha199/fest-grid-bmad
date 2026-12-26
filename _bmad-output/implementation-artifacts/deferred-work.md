@@ -1630,3 +1630,10 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `history-content.tsx`: `new Date()` in a memo keyed on `items`; after local midnight a page append moves "Hari ini" entries to "Minggu ini".
 - `use-record-event-view.ts`: recording starts only after `getMySettings` resolves (a cold direct open credits the 10 s clock late); three `staleTime` values (5 min, 60 s, default) share one settings key.
 - No Playwright cases for `/en/history`, `/en/settings/account?tab=privacy` and the two dialogs in `responsive-overflow.spec.ts`, `responsive-popups.spec.ts` and `a11y.spec.ts`.
+
+## Deferred from: slice review 1 of slice C15 (2026-12-26)
+
+- `history-content.tsx:~60-90` card labels: the History page hand-copies the `cardLabels` block and `buildEnumLabels` and adds its own `HistoryPage.priceFrom` key, a seventh copy of the card label set; a later card-label change (Epic 11 or 12) must be repeated here and no test pins label parity.
+- `history-content.tsx` "Clear all" stays visible while the list is stalled (a "could not load more" alert with an unknown remainder); the confirm text says "every event", the user may not have seen all of them.
+- `privacy-content.tsx:45`: `keepViewHistory ?? true` shows the switch on while the value is unknown (the field is `Boolean!`, so only during load or error), while the History page reads unknown as "not on".
+- `history.spec.ts`: fixed waits (`networkidle`) and a delete of the real account's history with no restore; skipped when `E2E_AUTH_STORAGE_STATE` is unset.
