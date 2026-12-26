@@ -37,6 +37,10 @@ Batch `s-C20-parta` runs slice C20 (`epic-11-12-execution-slices.md`, Epic 16 wa
 - Source: _bmad-output/specs/ritual-session-orchestrator/root-consultant-spec.md#11.1 Follow-up round (the reviewer never applies patches)
 - Request: 99a27009-3386-4864-8464-03838ddd29dd
 
+### After the second review 2026-12-26 (owner)
+
+- The root fixes the one text item of "Review Findings (round 2)", marks Story 16.4 `done`, and resumes with Story 16.5. No third review. (owner, 2026-12-26, question of the root session)
+
 ## Story 16.5
 
 - Also read: `scout-shared-contracts.md`, headings "3. Database", "4. Shared types", "7. API", "8. Web", "9. Analytics" and "10. Translations"
