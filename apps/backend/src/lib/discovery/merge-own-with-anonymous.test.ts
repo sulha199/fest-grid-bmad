@@ -160,18 +160,38 @@ test('mergeOwnWithAnonymous (Story 15.12)', async (t) => {
     enableQueryDebug(false);
   });
 
-  await t.test('AC 9: readOwnBucket serves the merged answer (allowBuild false too) and builds nothing, also after a day change', async () => {
+  await t.test('AC 9: readOwnBucket serves the merged answer (allowBuild false too) and builds nothing', async () => {
     const { userId } = await userRow('read-merged', own);
     await seedAnonymous(anon);
     const served = await readOwnBucket(userId, 'ANYTIME', { now: NOW, timezone: ZONE, location: null, allowBuild: false });
     assert.strictEqual(served?.source, 'MERGED');
     assert.strictEqual(served?.stale, true);
-    const dayAfter = new Date('2036-03-11T05:00:00Z');
-    const today = await readOwnBucket(userId, 'TODAY', { now: dayAfter, timezone: ZONE, location: null, allowBuild: true });
-    assert.strictEqual(today?.source, 'MERGED', 'the day changed and the row is older than the daily run: merged, no build');
     const state = (await db.select().from(userDiscoveryState).where(eq(userDiscoveryState.userId, userId)))[0];
     assert.strictEqual(state?.onDemandCount ?? 0, 0, 'no build, no claim');
     assert.strictEqual((await readUserBucketRow(userId, 'ANYTIME'))?.meta.builtBy, 'ON_DEMAND');
+  });
+
+  await t.test('review 1 of C18: after a day change the anonymous row of the day before is not merged for Today and Next 7 days: the day-change build runs', async () => {
+    const { userId, row } = await userRow('day-change', own);
+    await seedAnonymous(anon); // forDay 2036-03-10, built by the daily run after the user row
+    const dayAfter = new Date('2036-03-11T05:00:00Z');
+    for (const list of ['TODAY', 'NEXT_7_DAYS'] as const) {
+      assert.strictEqual(await mergeOwnWithAnonymous({ userId, list, row, now: dayAfter, timezone: ZONE }), null, `${list}: yesterday's anonymous row is not merged`);
+    }
+    assert.ok(await mergeOwnWithAnonymous({ userId, list: 'ANYTIME', row, now: dayAfter, timezone: ZONE }), 'Anytime is not bound to the day: still merged');
+    const today = await readOwnBucket(userId, 'TODAY', { now: dayAfter, timezone: ZONE, location: null, allowBuild: true });
+    assert.strictEqual(today?.source, 'OWN', 'the day-change build served the read, not a merge');
+    assert.strictEqual(today?.stale, false);
+    assert.strictEqual((await readUserBucketRow(userId, 'TODAY'))?.meta.forDay, '2036-03-11');
+  });
+
+  await t.test('review 1 of C18: nothing surviving on either side is not a merged result (null: the own row or a build serves the user)', async () => {
+    const ended = await fixtures.event('ended-both', '2036-02-01', { end: '2036-02-02' });
+    const { userId, row } = await userRow('merge-all-gone', [ended]);
+    await seedAnonymous([ended]);
+    assert.strictEqual(await merge(userId, row), null);
+    const served = await readOwnBucket(userId, 'ANYTIME', { now: NOW, timezone: ZONE, location: null, allowBuild: false });
+    assert.strictEqual(served?.source, 'OWN');
   });
 
   await t.test('AC 9: a failing merge serves the user\'s own row (stale from isStale), never an error, and logs the error name only', async () => {

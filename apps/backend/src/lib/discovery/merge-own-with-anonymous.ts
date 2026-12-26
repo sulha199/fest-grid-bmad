@@ -9,7 +9,7 @@ import type { UserBucketRow } from './user-bucket-store.js';
 
 /**
  * Story 15.12 (AD-66 rule 3, AD-64 rules 1, 3 and 6, FR151, contracts 2.8): a returning user's row older than the anonymous daily run is
- * served merged with the anonymous list, 4 old and 6 anonymous in every 10, without a build. `null` when the user's `generatedAt` is not a valid date, when the anonymous row was never built by
+ * served merged with the anonymous list, 4 old and 6 anonymous in every 10, without a build. `null` when the anonymous Today or Next 7 days row is of an earlier day, when nothing survives on either side, when the user's `generatedAt` is not a valid date, when the anonymous row was never built by
  * the daily run, when the user's row is not older than that run (equal is not older), or when there is no anonymous row. The anonymous list is
  * read with `readAnonymousRow`, never `readAnonymousBucket` (that one can build). Both sides go through the one read pipeline (merge winner,
  * duplicates, the user's Not interested, past and hidden events out at once, the list's window), then `mergeBuckets` puts the events the user
@@ -30,6 +30,9 @@ export async function mergeOwnWithAnonymous({ userId, list, row, now, timezone }
   if (anonymousRunAt === null || generatedAt.getTime() >= anonymousRunAt.getTime()) return null;
   const anonymousRow = await readAnonymousRow(list);
   if (!anonymousRow) return null;
+  // Review 1 of C18: an anonymous Today or Next 7 days row of an earlier day holds yesterday's windows (the daily run is at about 11:30 to 12:55 in
+  // Jakarta), so it is not merged: steps 3 and 4 of `readOwnBucket` run (the day-change build, FR151). `readAnonymousBucket` refuses such a row too.
+  if (list !== 'ANYTIME' && anonymousRow.forDay < resolveTodayISO(now, timezone)) return null;
 
   const max = DEFAULT_DISCOVERY_CONFIG.maxListSize;
   const conditions = buildPipelineConditions({ userId, now, timezone, list });
@@ -57,8 +60,11 @@ export async function mergeOwnWithAnonymous({ userId, list, row, now, timezone }
     });
   }
 
+  const ids = mergeBuckets({ own, anonymous, demotedIds });
+  // Review 1 of C18: nothing survives on either side (all ended or hidden): not a result, so the own row or a build serves the user.
+  if (ids.length === 0) return null;
   return {
-    ids: mergeBuckets({ own, anonymous, demotedIds }),
+    ids,
     generatedAt,
     source: 'MERGED',
     stale: true,
