@@ -4575,3 +4575,17 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: slice review 2 of C16 (stories 15.6 and 15.11) (2026-12-25). 8 findings."}
+
+  FIND-261226-2p8:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Story 15.3 web review deferrals: no keepalive on level 1/2, History Next stops at loaded pages, settings cache staleness",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: code review of story-15.3 web batch (2026-12-26). 3 findings."}
+
+  FIND-261226-qdw:
+    {type: finding, status: backlog, created: 2026-12-26, impact: user-visible, effort: xs,
+     title: "Indonesian History page shows the English end-of-list line from EventListView",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: code review of story-15.3 web batch (2026-12-26). The EventListView string predates 15.3."}

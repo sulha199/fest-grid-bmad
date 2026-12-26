@@ -5,7 +5,7 @@
 - Epic: 15 (Personalized Discovery)
 - Story ID: 15.3
 - Story key: `15-3-record-viewed-events-and-show-them-on-a-history-page`
-- Status: review (API batch `s-C15-api` built 2026-12-25; web batch `s-C15-web` built 2026-12-26: Tasks W1 to W5 done)
+- Status: in-progress (review round 4 left 11 patches; API batch `s-C15-api` built 2026-12-25; web batch `s-C15-web` built 2026-12-26: Tasks W1 to W5 done)
 - Process tier: Full
 - Slice: C15 (wave 2, lane A), **two pull requests**: batch `s-C15-api` (this one: the API part, built first) and batch `s-C15-web` (the web part, started only after the API pull request is merged and its `deploy-infrastructure` job is green; spine AD-69 rule 5). The story stayed `in-progress` after the API batch (dev and review), because the web tasks were unchecked until `s-C15-web`; after the web batch it is `review` (decisions file `s-C15-web`: "Status after dev: review").
 - Depends on: 15.2 (done: tables, `readDiscoverySettings`, the two `user_settings` columns, `idx_event_views_*` indexes), 15.4 (done: the shared list module `lib/events/event-list-conditions.ts` and `MERGE_CHAIN_DEPTH_CAP` and the pipeline in `lib/discovery/read-pipeline.ts`); UX (`ux-designs/ux-festgrid-2026-12-24/`, approved 2026-12-24). The web batch also waits for the web pull request of Story 12.6 (it edits the event page; the board does not check this).
@@ -130,6 +130,28 @@ Code review of the whole story diff (`de0d86c..HEAD`, three layers: Blind Hunter
 - [x] [Review][Patch] A `historyCursor` with year 0, `0000-01-01T00:00:00.000Z|<uuid>`, passes `parseViewHistoryCursor` (JavaScript accepts year 0 and round-trips it) and PostgreSQL rejects it ("date/time field value out of range"), so the caller gets an internal error instead of `BAD_USER_INPUT`. Fix: reject a year below 1 (or below 1970) in the parser; add a test next to the malformed-cursor cases [apps/backend/src/lib/discovery/read-view-history.ts, `parseViewHistoryCursor`] (Edge Case Hunter)
 
 Dismissed (6): no test pins the repeated cutoff in the outer `DELETE` (a re-view cannot be interleaved inside one statement; accepted in round 1 and stated in the Dev Agent Record); the delete loop has no wall-clock budget (already deferred in round 1, the Notifier has a 300 s timeout and the table starts empty; not re-raised); argument validation before `requireAuth` on the history branch (documented, `Query.events` is optional-auth, dismissed in round 2); `hasMore` forced false when a whole page is dropped between the two statements (the round 2 fix, a documented trade-off needing a race that removes a full page); `3-database.md` "No policy, no GraphQL field and no seeded row ship with this story" (true for Story 15.2, which that section describes); Blind Hunter found no defect.
+
+### Review Findings (round 4, web batch `s-C15-web`)
+
+Code review of the web diff (`origin/master...HEAD`, 51 files; Blind Hunter, Edge Case Hunter, Acceptance Auditor). No `decision-needed`: the Next and Previous limit follows contracts section 4.2 and the story.
+
+- [ ] [Review][Patch] `shadow-hard` is not a Tailwind token (`tailwind.config.ts` has `sm`, `DEFAULT`, `md`, `lg`, `pressed`), so the notice, header card and back button have no hard shadow; use `shadow` / `shadow-sm` and `BUTTON_PRESS_CLASS` for the hand-built buttons [apps/web/src/app/[locale]/history/history-content.tsx:201,292,297]
+- [ ] [Review][Patch] A failed next-page fetch shows nothing (only `status === "error"` has a UI); show an inline retry on `isFetchNextPageError` and stop the sentinel from re-firing in a loop [apps/web/src/app/[locale]/history/history-content.tsx:82-166]
+- [ ] [Review][Patch] "Turn off and delete": when the switch saved and `clearViewHistory` fails, the toast is `saveError` ("could not save"), though the switch is off and the history is still stored; add a distinct `clearFailed` key (en and id) [apps/web/src/app/[locale]/settings/account/privacy-content.tsx:61-65]
+- [ ] [Review][Patch] No axe, keyboard or screen-reader case covers the real History page or the real `PrivacyContent` (the suites cover only `KeepHistoryHarness`), against accessibility rule 7; the Definition of Done line "axe also runs on the History page test" is untrue. Add the cases or correct the line [apps/web/src/a11y/*, story Definition of Done]
+- [ ] [Review][Patch] Leaving after the session ended (`enabled` goes false on sign-out) sends level 1 unauthenticated, which fires the "Session expired" toast and a second `signOut`; do not send in the cleanup when the reason is `enabled` false [apps/web/src/features/history/use-record-event-view.ts:78-82]
+- [ ] [Review][Patch] Focus after "Turn off" choices: the opener is the Switch, disabled while `isSaving`, so focus falls to `<body>`; restore focus once saving ends [apps/web/src/app/[locale]/settings/account/keep-history-off-dialog.tsx, privacy-content.tsx]
+- [ ] [Review][Patch] `headingId` uses `group.key`, which can repeat for an out-of-order list (duplicate DOM id, axe `duplicate-id`); add the index [apps/web/src/app/[locale]/history/history-content.tsx:254]
+- [ ] [Review][Patch] `getNextPageParam` returns `undefined` when `hasMore` is true but the last item has no valid `lastViewedAt`, so the page shows the "retention" end line as if complete; and `groupHistoryByDay` dropping every item leaves no empty state [apps/web/src/app/[locale]/history/history-content.tsx:98, packages/domain/src/events/group-history-by-day.ts]
+- [ ] [Review][Patch] Header Back button does `router.back()` with no fallback on a direct open of `/history`; fall back to `/` [apps/web/src/app/[locale]/history/history-content.tsx:295]
+- [ ] [Review][Patch] Hygiene: two imports from `@festgrid/domain/events` in one file, and an unneeded `eslint-disable react-hooks/exhaustive-deps` on a `useMemo` [apps/web/src/app/[locale]/history/history-content.tsx:987-988 of the diff]
+- [ ] [Review][Patch] The frozen Next and Previous order is written only when `items.length > 0`, so an emptied list leaves the old order in the store [apps/web/src/app/[locale]/history/history-content.tsx:125-127]
+- [x] [Review][Defer] Hard-coded English "You've reached the end of the list." in `EventListView` shows on the Indonesian History page [packages/ui/src/features/events/EventListView.tsx:176] — deferred, pre-existing string
+- [x] [Review][Defer] Levels 1 and 2 are sent with a plain `fetch` (no `keepalive`), so a tab close can drop them, and `left` is not re-armed after a bfcache restore; best-effort by design (AC 12) [apps/web/src/features/history/use-record-event-view.ts:68-82] — deferred, needs a product decision on send-on-hidden
+- [x] [Review][Defer] Next and Previous from History stop at the loaded pages (`hasNextPage` false) — deferred, per contracts 4.2 as recorded in the story; revisit with the owner
+- [x] [Review][Defer] `['getMySettings', {}]` staleness (5 min) across accounts or tabs, a divergent `['getMySettings']` key in onboarding, `e2e/history.spec.ts` unrun, level 0 failure still sends the further call — deferred, low
+
+Dismissed (4): `tsbuildinfo` and the decisions file in the diff (process artifacts); legal wording re `last_viewed_at` (no change while personalization is off); StrictMode double level 0 (server upsert); stale `isFavorited` in the store snapshot.
 
 ## Dev Notes
 

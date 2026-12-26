@@ -1614,3 +1614,10 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `read-buckets.test.ts`: the anonymous assertion was replaced by a stub that is never called; `anonymous-bucket-store.test.ts` `assert.ok(ANONYMOUS_BUILD_LEASE_SECONDS < 3600)` asserts nothing of the lease; `daily-rebuild-gate.test.ts` teardown sets the queue-depth seam to `NaN` instead of restoring it.
 - `anonymous-bucket.ratchet.test.ts` and `daily-rebuild.ratchet.test.ts`: an `indexOf` of -1 in a `slice`, a `dailyRunAt)` shape the regex misses, `read-pipeline.ts` not in the scanned list, and `notifierBranchProblems` accepting a `return;` inside the catch. Joins the 15.6 "ratchet regex weakness" item.
 - `loadDiscoveryCandidates({ ids })` and `writeAnonymousBucket` do not validate that ids are UUIDs (comma-joined text); exported from `index.ts`. Joins the existing comma-join item.
+
+## Deferred from: code review of story-15.3 web batch (2026-12-26)
+
+- `EventListView.tsx:176`: the hard-coded English "You've reached the end of the list." shows under the last group of the Indonesian History page (string predates the story).
+- `use-record-event-view.ts`: levels 1 and 2 go through a plain fetch without `keepalive`, so a tab close can drop them; `left` is not re-armed after a bfcache restore. Best-effort by design; sending on `visibilitychange` to hidden needs a product decision.
+- History Next and Previous stop at the loaded pages (`hasNextPage` false in the `fromList=history` branch), per contracts section 4.2; revisit with the owner.
+- Low: `['getMySettings', {}]` 5-minute staleness across accounts or tabs, a divergent `['getMySettings']` key in `onboarding-notification-step.tsx`, `e2e/history.spec.ts` never run, a failed level 0 still followed by the further call.

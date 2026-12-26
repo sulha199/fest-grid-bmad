@@ -35,6 +35,13 @@ The API half (batch `s-C15-api`, pull request 485) is merged. Its decisions are 
 - Before the page is written, read the entries of `_bmad-output/implementation-artifacts/deferred-work.md` from the code reviews of Story 15.3 and slice C15 that concern `events(history: true)` (for example `totalCount` is 0). (root)
 - Status after dev: review
 
+### Relayed answer 2026-12-26 (delegate: decider)
+
+- Question: Code review of Story 15.3 (web) is done: 0 decision-needed, 11 patch, 4 defer, 4 dismissed. The findings are written to the story file under 'Review Findings (round 4, web batch s-C15-web)'. Main patches: the undefined shadow-hard class, no error UI for a failed next page, a wrong toast when 'turn off and delete' fails, no a11y suite cases for the real History and Privacy pages, and a send-after-sign-out toast. How should the 11 patches be handled?
+- Answer: Leave as action items
+- Source: _bmad-output/specs/ritual-session-orchestrator/root-consultant-spec.md#11.1 Follow-up round (replaces "stop" for patch items only, one round)
+- Request: 130d2831-7d06-430b-82ca-a1eb6bafb870
+
 ## HOLD 2026-12-26: row of Story 16.4
 
 - The dev step of Story 15.3 was held because the row of Story 16.4 went `backlog` to `in-progress`. Checked: it is the claim of another session on `origin/master` (pull request 488), brought in by the merge of master; the row equals `origin/master` and this batch did not edit it. Accepted with `--accept-held 16.4` under the owner's rule of 2026-12-24 (`decisions/s-C6-partb-api.md`; applied by the root).
