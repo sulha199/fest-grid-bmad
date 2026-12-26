@@ -12,6 +12,7 @@ export * from './core/upgrade-cta.types';
 export * from './core/overlay-z';
 export * from './core/page-container';
 export * from './core/page-header';
+export * from './core/app-header';
 export * from './core/account-avatar';
 export * from './core/platform-icon';
 

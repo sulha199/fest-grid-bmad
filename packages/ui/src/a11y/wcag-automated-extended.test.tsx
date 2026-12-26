@@ -27,6 +27,7 @@ import { describeViolations, wcagViolations } from './axe-helper';
 import { ContactSectionHarness, FIXTURE_NUMBER, phoneOption, whatsAppOption } from './registration-contact-support';
 import { RevealedNumberBlock } from '../features/events/RevealedNumberBlock';
 import { RetryCountdown } from '../core/retry-countdown';
+import { AppHeader } from '../core/app-header';
 
 vi.mock('nuqs', async () => {
   const ReactMock = await vi.importActual<typeof import('react')>('react');
@@ -146,6 +147,18 @@ describe('WCAG automated ratchet, shared components', () => {
         <div>
           <EventCardCalendarGridItem eventName="Summer Music Festival" location="Central Park" isMultiDay imageUrl="https://img.example/poster.jpg" />
           <EventCardCalendarGridItem eventName="Gallery Tour" location="Museum" isMultiDay={false} />
+        </div>,
+      );
+      await expectNoViolations(container);
+    });
+  });
+
+  describe('app header (every page)', () => {
+    it('brand only, and with a bottom part', async () => {
+      const { container } = render(
+        <div>
+          <AppHeader />
+          <AppHeader testId="with-bottom"><div><button type="button">Back</button></div></AppHeader>
         </div>,
       );
       await expectNoViolations(container);
