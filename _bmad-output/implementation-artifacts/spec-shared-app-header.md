@@ -53,8 +53,8 @@ context:
 **Execution:**
 - [x] `packages/ui/src/core/app-header.tsx` (+ test, export in `index.ts`) -- new `AppHeader`: brand card, `children`, nudge with a `disabled` flag, hidden from `lg` without children.
 - [x] `packages/ui/src/features/events/EventDiscoveryPanel.tsx` -- render its card through `AppHeader`, same markup.
-- [ ] `feed/feed-content.tsx`, `[platformSlug]/[username]/account-content.tsx` -- header first; title, picker and profile card move below it (`pageHeading`).
-- [ ] Add `<AppHeader />` as first child in: `my-calendar`, `archive`, `history` (its back/title row stays below), `reports`, `jobs`, `jobs/[jobId]`, `moderator/items`, `moderator/tools`, `posts/select`, `posts/.../events`, `settings/{account,ai-filters,locations,privacy,widgets}`, `votes`, the `link-*` pages and their `features/go` contents, `features/legal/legal-document-view.tsx` (terms, privacy).
+- [x] `feed/feed-content.tsx`, `[platformSlug]/[username]/account-content.tsx` -- header first; title, picker and profile card move below it (`pageHeading`).
+- [x] Add `<AppHeader />` as first child in: `my-calendar`, `archive`, `history` (its back/title row stays below), `reports`, `jobs`, `jobs/[jobId]`, `moderator/items`, `moderator/tools`, `posts/select`, `posts/.../events`, `settings/{account,ai-filters,locations,privacy,widgets}`, `votes`, the `link-*` pages and their `features/go` contents, `features/legal/legal-document-view.tsx` (terms, privacy).
 - [x] `apps/web/src/components/layout/app-header.ratchet.test.ts` -- every `app/[locale]/**/page.tsx` renders the header or is in a reasoned exclusion list.
 - [x] `_bmad-output/project-rules/frontend-ui.md` -- new "App header" bullet (the page rule, exclusions, children slot).
 - [x] `packages/ui/src/a11y/` suites -- cases for the header.
@@ -68,6 +68,8 @@ context:
 - 2026-12-26, owner at approval: deliver in two pull requests. PR 1 = `AppHeader`, the discovery panel built on it, the page rule, the ratchet (with a shrinking pending list) and a11y cases, merged to `master` first so other work can adopt the header. PR 2 = the header on the pages that do not conflict with running work.
 
 - 2026-12-26, PR 1 review (two reviewers): rule wording made exact (session-gated pages and route loaders have no header; the widget keeps the card), ratchet ignores line-start comments and pins the pending count, `app-header.tsx` added to the parity CSS sources. Open for PR 2: Feed and account put the header first; `/my-calendar` sticky day headers must clear the header; check the header-only gap in a real browser.
+
+- 2026-12-26, PR 2: all 22 pending pages adopted. `AppHeader` publishes `--app-header-h` and the calendar's day headers stick below it; `className` (margin only) for Account Settings; the post selection draws the header only as its own page. Browser check (phone and desktop, local stack): one header per page, no overflow, the nudge works, the day tabs sit under the header. CI for PR 1 showed an old test leak (trees never unmounted in the event detail wrapper tests), fixed with `cleanup()`.
 
 ## Design Notes
 
