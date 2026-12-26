@@ -84,3 +84,7 @@ Batch `s-C20-parta` runs slice C20 (`epic-11-12-execution-slices.md`, Epic 16 wa
 ### Gate approval 2026-12-26
 
 - Pre-Coding Approval Gate: approved by delegate: decider on 2026-12-26. Source: _bmad-output/specs/ritual-session-orchestrator/decisions/s-C20-parta.md#Story 16.7
+
+### Merge of `origin/master` during Story 16.7, 2026-12-26 (owner)
+
+- Resolve as described: `sprint-status.yaml` by the rule "later time, higher status per row"; the Story 16.5 story file keeps our branch's version (master holds only an older checkpoint of it); `backlog.yaml` and `deferred-work.md` keep both sides' additions. Then continue Story 16.7. (owner, 2026-12-26, question of the root session)
