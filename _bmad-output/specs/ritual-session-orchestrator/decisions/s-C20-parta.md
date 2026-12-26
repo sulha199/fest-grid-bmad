@@ -100,3 +100,12 @@ Batch `s-C20-parta` runs slice C20 (`epic-11-12-execution-slices.md`, Epic 16 wa
 - Accepted: resume with `--accept-held 15.3,15.8`. Both rows are identical to `origin/master` and arrived with the approved merge; this slice did not edit them. (owner, 2026-12-26, question of the root session)
 - For the rest of slice C20 the root also accepts a held row without asking, only when that row is identical to `origin/master`. (owner, 2026-12-26, question of the root session)
 
+### Story 16.7 review decisions 2026-12-26 (owner)
+
+- Radius: keep the stored radius when the user did not touch the slider and kept the same place; the slider still shows the rounded km. (owner, 2026-12-26, question of the root session)
+- Arrow keys: arrowing onto "My location now" may select the row but must not ask for the device position; the position is requested only on click, Space or Enter on that row. Update the test that pins the old behaviour. (owner, 2026-12-26, question of the root session)
+
+### Story 16.7 review patches 2026-12-26 (root, from the recorded owner rule of 2026-12-04)
+
+- Leave the patches as action items; the follow-up step fixes them. (`root-consultant-spec.md` section 11.1)
+

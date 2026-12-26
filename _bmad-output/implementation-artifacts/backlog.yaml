@@ -4657,3 +4657,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:events],
      note: "Owner, 2026-12-26: the project UI rule (fetch the next page) wins over discovery-shared-contracts section 4.2. Found by the slice review of C15."}
+
+  FIND-261226-sfn:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Story 16.7 review deferrals: autocomplete failure looks like no results, Scout a11y cases in apps/web, pre-existing set-default fallback and duplicate field ids",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:locations],
+     note: "Deferred from: code review of story-16.7 (2026-12-26). 3 findings."}

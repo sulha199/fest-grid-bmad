@@ -1681,3 +1681,9 @@ Not implemented here per this investigation's explicit scope (investigation only
 ## Owner decision: History Next and Previous (2026-12-26)
 
 - The event page opened from History must load the next history page at the end of the loaded list; it must not stop there. To be built later, not in the slice C15 pull request (FIND-261226-31a). This settles the conflict between discovery-shared-contracts section 4.2 and frontend-ui.md, Context-Aware Detail Views. (owner, 2026-12-26)
+
+## Deferred from: code review of story-16.7 (2026-12-26)
+
+- A failed `addressAutocomplete` shows "No addresses found" (`isError` is never read in the place-picker hook) and a failed suggestion resolve has no retry; the same behaviour existed in both dialogs before the hook.
+- The `apps/web` Scout keyboard and screen-reader suites have no case for "saved place gone" or the disabled-reason line (the `packages/ui` suites do).
+- Pre-existing: `set-default-location-dialog.tsx` carries a dead `|| "Resolving address..."` fallback (next-intl never returns a falsy value); `LocationPickerField` hard-codes the ids `location-address` and `pick-on-map`, so two mounted instances duplicate them.
