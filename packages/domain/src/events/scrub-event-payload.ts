@@ -60,7 +60,8 @@ export const SCHEDULE_FIELD_POLICY: Readonly<Record<keyof GeminiSchedulePayload,
   locationKeywords: 'scrub',
   locationCountryCode: 'exempt', // ISO-2 code
   ticketPrice: 'scrub',
-  applicableDaysOfWeek: 'exempt' // enum values
+  applicableDaysOfWeek: 'exempt', // enum values
+  datePrecision: 'exempt' // enum value (Story 11.34)
 };
 
 /** Scrubs every string inside a value (string, array, plain object); numbers, booleans and null pass through. */

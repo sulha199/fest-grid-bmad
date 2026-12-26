@@ -145,6 +145,8 @@ export function transformGeminiResponseToEventInfo(
       ...(scheduleKeywords ? { locationKeywords: scheduleKeywords } : {}),
       ticketPrice: sch.ticketPrice,
       applicableDaysOfWeek: sch.applicableDaysOfWeek,
+      // Story 11.34: a copy of the value, only for a `month` row (`applyMonthPrecision` is the one writer); an absent key keeps an old-shape message identical.
+      ...(sch.datePrecision === 'month' ? { datePrecision: sch.datePrecision } : {}),
       locationDetails,
       // Present only when a lookup was attempted: an absent key keeps an old-shape message identical to before.
       ...(locationResolution ? { locationResolution } : {}),

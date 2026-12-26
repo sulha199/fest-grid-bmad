@@ -10,7 +10,7 @@ import {
   type PrizeFact,
   type PromoFact,
 } from '@festgrid/domain';
-import { PARTICIPATION_MODES, REGISTRATION_AUDIENCES } from '@festgrid/shared-types';
+import { PARTICIPATION_MODES, REGISTRATION_AUDIENCES, DATE_PRECISIONS } from '@festgrid/shared-types';
 
 // Story 11.4: the typed facts of the frozen main prompt (RC). The enums are NOT enforced here (the model-facing schema already holds them
 // and a stray value must not reject a whole payload): `readPrizeFacts` / `readPromoFacts` turn an unknown kind into `OTHER`.
@@ -70,7 +70,9 @@ export const geminiScheduleSchema: JSONSchemaType<GeminiSchedulePayload> = {
       type: 'array',
       items: { type: 'string', enum: Object.values(DayOfWeek) },
       nullable: true
-    }
+    },
+    // Story 11.34 (AD-61, AD-44 Rule 2): the model marks a month-only date `month`; absent or null means `day`. `applyMonthPrecision` (domain) normalises it.
+    datePrecision: { type: 'string', enum: [...DATE_PRECISIONS, null], nullable: true }
   },
   required: ['isMainSchedule', 'eventStartDate'],
   additionalProperties: false

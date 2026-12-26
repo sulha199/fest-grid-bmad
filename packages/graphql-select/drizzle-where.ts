@@ -119,7 +119,7 @@ export function buildDrizzleWhere(
       return or(isNull(column), notInArray(column, value));
     case "overlaps": {
       const { from, to, pastCutoff } = value as { from: string; to: string | null; pastCutoff?: unknown };
-      const { table, eventIdCol, correlateCol, startCol, endCol, conditionCol, precisionCol, applicableDaysOfWeekCol, timezoneCol, timezoneStatusCol } = column as {
+      const { table, eventIdCol, correlateCol, startCol, endCol, conditionCol, precisionCol, precisionStartCol, precisionEndCol, applicableDaysOfWeekCol, timezoneCol, timezoneStatusCol } = column as {
         table: PgTable;
         eventIdCol: PgColumn;
         correlateCol: PgColumn;
@@ -127,6 +127,8 @@ export function buildDrizzleWhere(
         endCol: PgColumn;
         conditionCol?: PgColumn;
         precisionCol?: PgColumn;
+        precisionStartCol?: PgColumn;
+        precisionEndCol?: PgColumn;
         applicableDaysOfWeekCol?: PgColumn;
         timezoneCol?: PgColumn;
         timezoneStatusCol?: PgColumn;
@@ -178,8 +180,14 @@ export function buildDrizzleWhere(
       // hide-past cutoff date (today minus N days), which lies after the first day of a month that began more than N days ago, so reading it
       // here would hide a month event from the THIS_MONTH window of a signed-in user with hide-past on (review round, Story 11.33). The cutoff
       // still decides "has it ended" through the overlap test above. A descriptor without `precisionCol` behaves exactly as before.
+      // Story 11.34 (AD-58 planned amendment 3, owner 2026-12-25): the containment test of a `month` row reads the row's STORED first and last
+      // day (`precisionStartCol` and `precisionEndCol`), not the display columns: a flagged `registration` row's display columns hold only its
+      // end (a dummy date), so its window was [last day, last day] and a window of the month's last days listed it. Read only for a `month` row
+      // (the OR short-circuits for a `day` row), and only when the descriptor carries the pair; without it the display columns are read as before.
+      const containStartCol = precisionStartCol ?? startCol;
+      const containEndCol = precisionEndCol ?? endCol;
       const precisionSql = precisionCol
-        ? sql`AND (${precisionCol} IS DISTINCT FROM 'month' OR ${toSql} IS NULL OR (${from}::date <= ${startCol} AND ${toSql} >= COALESCE(${endCol}, ${startCol})))`
+        ? sql`AND (${precisionCol} IS DISTINCT FROM 'month' OR ${toSql} IS NULL OR (${from}::date <= ${containStartCol} AND ${toSql} >= COALESCE(${containEndCol}, ${containStartCol})))`
         : sql``;
       // Story 11.13 (AC 15): a COARSE constant bound next to the exact per-row check, so the default visibility filter can use the partial
       // GiST index. Every row's own-zone cutoff date lies at least one day before the UTC date of the instant minus N days (zones span
