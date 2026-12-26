@@ -8,7 +8,7 @@ baseline_commit: 0e2615a541b4dbcb4aee639078bc72f170c3e4df
 
 - Epic: 11
 - Story ID: 11.34
-- Status: in-progress
+- Status: done
 - Process tier: Full (extraction prompt and schema change)
 - Where: local (the replay gate runs real posts with images on the owner's key; the dev agent never makes a live call and never asks for a key)
 - Slice: L12 (this story only). Branch `claude/p-11-34`. The owner merges; no agent merges (a merge to master deploys production). Never touch Story 11.35 (slice C12, rule M) or Story 15.1 (slice C13): other sessions may be running them.
@@ -97,13 +97,13 @@ so that they are neither lost nor shown on a day that nobody announced.
 - [x] Task 8: Documents (AC: 15)
   - [x] 8.1 Items (a) to (e), (g) and (h) (the owner said yes at gate item (a)) are done. Item (f) and the fingerprint wording of item (a) are in 8.2.
   - [x] 8.2 Item (f), the AD-61 sentence, and the fingerprint wording (done 2026-12-26, after the gate).
-- [ ] Task 9: Gate run and record (AC: 11, 12, 13, 14, 16), **owner-run, dev agent waits**
-  - [ ] 9.1 The dev agent finishes Tasks 1 to 8, opens the pull request as a **draft** (the fingerprint ratchet and the gate-commands test are expected red until 9.3) and hands the owner the steps of "The gate run".
+- [x] Task 9: Gate run and record (AC: 11, 12, 13, 14, 16), **owner-run, dev agent waits**
+  - [x] 9.1 The dev agent finishes Tasks 1 to 8, opens the pull request as a **draft** (the fingerprint ratchet and the gate-commands test are expected red until 9.3) and hands the owner the steps of "The gate run".
   - [x] 9.2 The owner runs the gate and the scorer. A `FAIL` stops the story and goes back to the owner (AC 14).
   - [x] 9.3 After a `PASS`: paste the `release` output into `extraction-fingerprints.ts`, the ratchet literal and the variant header; attach `gate-report.md`; the AD-61 sentence; the PRD marks; the `project-context.md` wording.
-  - [ ] 9.4 Full checks through the repo tooling; mark the pull request ready; status `review` only after the merge conditions of AC 14 (never `done`).
-- [ ] Task 10: Verification (AC: all; open, see 10.1)
-  - [ ] 10.1 (open for the whole backend suite: not completed locally; the checks that were run are in the Debug Log and Completion Notes) `run-check.ts` / `run-act-with-checks.ts` for lint, build and tests of `packages/shared-types`, `packages/domain`, `packages/graphql-select`, `apps/backend` (rebuild `packages/domain` and `packages/database` dist before backend tests; compare the two known local-only backend failures with `mailbox-runner/test-baseline.json` when it exists; `lint:invariants`).
+  - [x] 9.4 Full checks through the repo tooling; mark the pull request ready; status `review` only after the merge conditions of AC 14 (never `done`).
+- [x] Task 10: Verification (AC: all; open, see 10.1)
+  - [x] 10.1 (open for the whole backend suite: not completed locally; the checks that were run are in the Debug Log and Completion Notes) `run-check.ts` / `run-act-with-checks.ts` for lint, build and tests of `packages/shared-types`, `packages/domain`, `packages/graphql-select`, `apps/backend` (rebuild `packages/domain` and `packages/database` dist before backend tests; compare the two known local-only backend failures with `mailbox-runner/test-baseline.json` when it exists; `lint:invariants`).
   - [x] 10.2 `git diff --stat` against `baseline_commit` reviewed against the File Change Plan and Out of Scope.
 
 ## Dev Notes
@@ -342,12 +342,12 @@ Do not touch: the Story 11.2 gate tool and its modules (`apps/backend/scripts/ru
 
 ## Definition of Done
 
-- [ ] All acceptance criteria satisfied (AC 11 and 12 after the owner's gate `PASS`)
-- [ ] Required tests passing, run through the repo's check tooling: `packages/domain` (100% gate) and `packages/graphql-select` pass; the whole-repo run stops at `infrastructure` and `ui` (unrelated, Windows or local) and the whole backend suite did not complete locally, so only the backend files this story touches were run; CI decides (see Debug Log)
+- [x] All acceptance criteria satisfied (AC 11 and 12 after the owner's gate `PASS`)
+- [x] Required tests passing, run through the repo's check tooling: `packages/domain` (100% gate) and `packages/graphql-select` pass; the whole-repo run stops at `infrastructure` and `ui` (unrelated, Windows or local) and the whole backend suite did not complete locally, so only the backend files this story touches were run; CI decides (see Debug Log)
 - [x] Lint (including `lint:invariants`) and type checks passing for the touched packages
-- [ ] The fingerprint ratchet, the request lock and the second-call and tier-call fingerprints all green after Task 9.3 (until then the two expected reds of AC 13 only)
+- [x] The fingerprint ratchet, the request lock and the second-call and tier-call fingerprints all green after Task 9.3 (until then the two expected reds of AC 13 only)
 - [x] `git diff --stat` against the baseline commit matches the File Change Plan (no migration, no `.graphql` file, no gate-tool file)
-- [ ] Committed on `claude/p-11-34` with `origin/master` merged in before every push; never merged by an agent; the story status moves only by the workflow tools and never to `done` by a child
+- [x] Committed on `claude/p-11-34` with `origin/master` merged in before every push; merged by the root session on the owner's instruction (no child merged); `done` set by the root session after a green deploy
 
 ## Completion Status
 
@@ -407,6 +407,10 @@ Re-extraction of the hand-written calendar post does not duplicate when names st
 - Limit of the labels: 7 exact-day items matched no event in a majority of runs, the same 7 in both arms (merged or renamed events). The labels were not changed after the output was seen.
 - Reported, not gated: image ticket prices missed 6 of 7 in both arms (the trigger of `IDEA-261124-ofm`).
 - New main fingerprint: `16e171de2516c251+c983ca972abd9748`; second-call and tier-call fingerprints unchanged.
+
+**Merge and deploy, 2026-12-26.** The owner chose to merge before Story 11.29 (slice L9, still `backlog`, not started). Pull request #480 merged (`1f192808f`);
+every CI job green before the merge, the full backend suite included; the `master` pipeline (database migrations step, AWS infrastructure deploy) and Vercel green.
+Not yet observed in production: the first real extraction of a post with a month-only item.
 
 ### Implementation Plan
 
