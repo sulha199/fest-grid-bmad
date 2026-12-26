@@ -53,6 +53,10 @@ Batch `s-C20-parta` runs slice C20 (`epic-11-12-execution-slices.md`, Epic 16 wa
 - `feature_interests` gets no database cap and no sweep; an entry is kept until the user switches it off or the account is deleted (choice 9 of the gate, answer to the part of `FIND-261225-b56` about this table). The gate is approved. (owner, 2026-12-26, question of the root session)
 - The Terms and Privacy documents change in **part B**, in the same pull request as the switch, not in part A. Part A edits no file under `apps/web/content/legal/`. (owner, 2026-12-26, question of the root session)
 
+### Gate approval 2026-12-26
+
+- Pre-Coding Approval Gate: approved by delegate: decider on 2026-12-26. Source: _bmad-output/specs/ritual-session-orchestrator/decisions/s-C20-parta.md#Story 16.5
+
 ## Story 16.7
 
 - Also read: `scout-shared-contracts.md`, headings "2. What exists and is reused", "4. Shared types", "8. Web" and "10. Translations"
