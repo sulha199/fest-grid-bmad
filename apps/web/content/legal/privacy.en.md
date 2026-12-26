@@ -8,20 +8,20 @@ This policy explains what personal data FestDaily ("we", "us") collects, why, wh
 ## 1. Data you give us
 
 - **Account.** When you sign in with Google we receive your name, email address and profile picture link. We never receive your Google password.
-- **Your choices and activity.** Favorites, events added to your calendar, followed accounts, account votes, saved locations (name, coordinates and radius), reports, corrections, links to posts you send us for AI-assisted correction, widgets and their domains, settings, and AI filters you saved earlier, including the text you typed (creating new ones is paused).
+- **Your choices and activity.** Favorites, events added to your calendar, followed accounts (moderators only), account votes, saved locations (name, coordinates and radius), reports, corrections, links to posts you send us for AI-assisted correction, widgets and their domains, settings, and AI filters you saved earlier, including the text you typed (creating new ones is paused).
 - **Time zone.** Taken from your browser when you are signed in.
-- **Gemini API key.** Stored encrypted. We show you only its last four characters.
+- **Gemini API key (moderators only).** Stored encrypted. We show you only its last four characters.
 
 ## 2. Data collected automatically
 
 - **Usage analytics.** We use PostHog, also when you are not signed in. It records pages visited, clicks, device and browser details, IP address and the approximate location derived from it, and actions such as applying filters, including the words you search for. It may record a replay of your session. Contact numbers you reveal are excluded from analytics and replay. Once you sign in, this data is linked to your account identifier. It can stay linked on that browser after you sign out, until you clear the browser's storage. The same analytics run inside a FestDaily widget that another website embeds.
 - **Abuse protection and logs.** Our servers keep technical logs. To limit abuse we keep a scrambled (keyed hash) form of your IP address for a few days.
 - **Your current location.** Only if you allow your browser to share it. It is used on your device to show distances. It is sent to our server when you filter events near your position, which we do not save, and when you use it to set a saved or default location: then we look up the address with Geoapify, keep the lookup result in a cache and, if you save it, store the location in your account.
-- **Notifications.** If you turn on push notifications, we store your device's notification token.
+- **Notifications (moderators only).** If you turn on push notifications, we store your device's notification token.
 
 ## 3. Data from public social media posts
 
-We collect public posts from public accounts that users follow, including the account name, bio, post text, images and links. We also fetch a single public post when a signed-in user sends us its link. We extract event information with Google Gemini, and use it to check what kind of account an account is and where it usually posts from. Our team also re-checks and corrects events with Anthropic's Claude. This can include personal data of organizers and of people shown or named in posts. We limit it as follows:
+We collect public posts from public accounts that our moderators follow, including the account name, bio, post text, images and links. We also fetch a single public post when a moderator sends us its link. We extract event information with Google Gemini, and use it to check what kind of account an account is and where it usually posts from. Our team also re-checks and corrects events with Anthropic's Claude. This can include personal data of organizers and of people shown or named in posts. We limit it as follows:
 
 - Faces detected in images are blurred by default before the image is sent to Gemini in automated processing and before we store a thumbnail. Detection can miss faces. When our team re-checks an event, the original images may be used. If our moderators turn on image storage for an account, original images of posts collected through it are stored without blurring.
 - A phone or WhatsApp number that an organizer publishes for registration becomes a contact entry used only for that purpose, and the entry is deleted one day after the event ends. The same number can still be in the stored text of the post, see the next point. We try to remove other personal mobile numbers.
@@ -32,7 +32,7 @@ If your post, number, name or image appears and you want it removed, write to <f
 ## 4. Why we use data
 
 - To provide the Service you ask for: sign-in, your lists and settings, showing and filtering events.
-- To send push notifications about new events from accounts you follow and about extraction jobs you started, and emails about your API key quota.
+- To send moderators push notifications about new events from accounts they follow and about extraction jobs they started, and emails about their API key quota.
 - To keep the Service secure and prevent abuse.
 - To understand how the Service is used and improve it.
 - To meet legal obligations.
@@ -43,7 +43,7 @@ We rely on performing our agreement with you, on our legitimate interests, on le
 
 We do not sell your personal data. These providers process data to run the Service:
 
-- **Google** for sign-in, the Gemini AI and push notification delivery (Firebase). Requests to Gemini are made with users' API keys, or with ours when no user key is available.
+- **Google** for sign-in, the Gemini AI and push notification delivery (Firebase). Requests to Gemini are made with moderators' API keys, or with ours when no such key is available.
 - **Anthropic**: our team uses Claude to re-check and correct events, and post text and images are sent to it.
 - **Supabase** for the database and authentication.
 - **GitHub** to run database backups and restore tests.

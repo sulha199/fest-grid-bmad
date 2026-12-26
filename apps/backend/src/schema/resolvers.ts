@@ -719,7 +719,8 @@ export const resolvers: Resolvers = {
       throw new GraphQLError('Invalid action', { extensions: { code: 'BAD_REQUEST' } });
     },
     createApiKey: async (_, { input }, context) => {
-      const authUser = requireAuth(context);
+      // Keys are managed in Account Settings, which is moderator-only (owner, 2026-12-25).
+      const authUser = requireModerator(context);
       const normalizedKey = input.key.trim();
       if (input.provider.toLowerCase() !== 'gemini') {
         throw new GraphQLError('Unsupported provider', { extensions: { code: 'BAD_REQUEST' } });
@@ -816,6 +817,8 @@ export const resolvers: Resolvers = {
           .returning();
         return formatApiKey(updated);
       } else if (action === 'RESTORE') {
+        // Restoring adds the key back: moderators only, like createApiKey. Removing your own key stays open to you.
+        requireModerator(context);
         if (existing.deletedAt === null) {
           throw new GraphQLError('ApiKey is already active', { extensions: { code: 'INVALID_STATE_TRANSITION' } });
         }
@@ -828,7 +831,8 @@ export const resolvers: Resolvers = {
       throw new GraphQLError('Invalid action', { extensions: { code: 'BAD_REQUEST' } });
     },
     subscribeToAccount: async (_, { input }, context) => {
-      const authUser = requireAuth(context);
+      // Only moderators follow accounts (owner, 2026-12-25). Unfollowing stays open to the owner of the row.
+      const authUser = requireModerator(context);
       const platform = input.platform.toLowerCase();
       if (!isSupportedPlatform(platform)) {
         throw new GraphQLError('Unsupported platform', { extensions: { code: 'BAD_REQUEST' } });
@@ -876,6 +880,8 @@ export const resolvers: Resolvers = {
           .returning();
         return formatSubscription(updated);
       } else if (action === 'RESTORE') {
+        // Restoring is following again: moderators only, like subscribeToAccount.
+        requireModerator(context);
         if (existing.deletedAt === null) {
           throw new GraphQLError('Subscription is already active', { extensions: { code: 'INVALID_STATE_TRANSITION' } });
         }
@@ -894,7 +900,8 @@ export const resolvers: Resolvers = {
       throw new GraphQLError('Invalid action', { extensions: { code: 'BAD_REQUEST' } });
     },
     triggerAccountScrape: async (_, { accountId }, context) => {
-      const authUser = requireAuth(context);
+      // Manual post selection is for moderators only (owner, 2026-12-25).
+      const authUser = requireModerator(context);
 
       // 1. Check that the user has an active subscription to this account
       const activeSubRows = await db.select()
@@ -1684,7 +1691,8 @@ export const resolvers: Resolvers = {
       };
     },
     registerFcmToken: async (_, { token }, context) => {
-      const authUser = requireAuth(context);
+      // Turning push on is for moderators only (owner, 2026-12-25). `unregisterFcmToken` stays open: anyone may turn it off.
+      const authUser = requireModerator(context);
       if (token.trim().length === 0 || token.length > MAX_FCM_TOKEN_LENGTH) {
         throw new GraphQLError('Invalid FCM token', { extensions: { code: 'BAD_REQUEST' } });
       }
@@ -2610,7 +2618,8 @@ export const resolvers: Resolvers = {
       return formatSubscription(updated);
     },
     selectPostsForExtraction: async (_, { postIds }, context) => {
-      const authUser = requireAuth(context);
+      // Manual post selection is for moderators only (owner, 2026-12-25).
+      const authUser = requireModerator(context);
 
       if (postIds.length === 0) {
         return [];

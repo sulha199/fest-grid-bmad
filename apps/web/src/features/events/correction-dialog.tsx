@@ -11,13 +11,15 @@ import { useQueryClient } from "@tanstack/react-query";
 import { usePostHog } from "@festgrid/analytics";
 import { withoutHeldInputValues } from "@festgrid/shared-types";
 import { validateProposedEventCorrection } from "@/lib/validation/proposed-event-correction.schema";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { AiAssistedCorrectionTrigger } from "./ai-assisted-correction-trigger";
 import { useEventLinksForCorrection } from "./use-event-links-for-correction";
 
 interface CorrectionDialogProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Only a moderator can hold an API key, so only a moderator is pointed to the key settings. */
+  isModerator?: boolean;
   event: {
     id: string;
     eventName: string;
@@ -48,7 +50,7 @@ interface CorrectionDialogProps {
   };
 }
 
-export function CorrectionDialog({ isOpen, onClose, event }: CorrectionDialogProps) {
+export function CorrectionDialog({ isOpen, onClose, isModerator = false, event }: CorrectionDialogProps) {
   const t = useTranslations("EventCorrectionForm");
   const tAi = useTranslations("AiAssistedCorrection");
   const tType = useTranslations("EventType");
@@ -173,12 +175,16 @@ export function CorrectionDialog({ isOpen, onClose, event }: CorrectionDialogPro
     stillProcessing: tAi("stillProcessing") || "Still working on it...",
     errorNotFound: tAi("errorNotFound") || "Not found",
     errorUnsupportedPlatform: tAi("errorUnsupportedPlatform") || "Unsupported platform",
-    errorNoApiKey: tAi.rich("errorNoApiKey", {
-      link: (chunks) => <Link href="/settings/api-keys" className="underline font-semibold">{chunks}</Link>
-    }) || "No API key",
+    // Reading a new post link runs on the viewer's own key; everyone else is told it is not available to them.
+    errorNoApiKey: isModerator
+      ? tAi.rich("errorNoApiKey", {
+          link: (chunks) => <Link href="/settings/account?tab=api-keys" className="underline font-semibold">{chunks}</Link>
+        })
+      : tAi("errorNewPostUnavailable"),
     errorScrapeFailed: tAi("errorScrapeFailed") || "Scrape failed",
     errorExtractionFailed: tAi("errorExtractionFailed") || "Extraction failed",
-    errorQuotaExhausted: tAi("errorQuotaExhausted") || "Quota exhausted",
+    // A viewer who is not a moderator has no key of their own, so "your quota" would be wrong for them.
+    errorQuotaExhausted: tAi(isModerator ? "errorQuotaExhausted" : "errorAiUnavailable"),
     errorAccountNotScrapable: tAi("errorAccountNotScrapable") || "This post cannot be fetched",
     errorScrapeInProgress: tAi("errorScrapeInProgress") || "This post is being fetched right now. Try again in a moment.",
   };

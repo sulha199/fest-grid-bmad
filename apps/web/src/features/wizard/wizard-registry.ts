@@ -7,6 +7,8 @@ export const wizardRegistry: Record<string, WizardDefinition> = {
   onboarding: {
     key: 'onboarding',
     defaultExitPath: '/feed',
+    // Its steps add an API key and follow accounts, both moderator-only.
+    requiresModerator: true,
     steps: [
       { slug: 'api-key', canSkipStep: false, Component: OnboardingApiKeyStep },
       { slug: 'subscribe', canSkipStep: false, Component: OnboardingSubscribeStep },

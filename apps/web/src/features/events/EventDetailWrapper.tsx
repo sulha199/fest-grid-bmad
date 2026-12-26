@@ -1327,13 +1327,11 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
           : undefined,
         isSubscribedToAccount: !!isSubscribedToAccount,
         isSubscribingToAccount: isSubscribingToAccount,
-        onSubscribeToAccount: () => {
-          if (!session) {
-            void requestLogin()
-            return
-          }
-          handleSubscribeToAccount()
-        },
+        onSubscribeToAccount: isModerator
+          ? () => {
+              handleSubscribeToAccount()
+            }
+          : undefined,
         isSubscriptionStatusLoading,
         isUnsubscribingFromAccount,
         onUnsubscribeFromAccount: () => {
@@ -1343,13 +1341,12 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
           }
           handleUnsubscribeFromAccount()
         },
-        onSubscribeToCoauthor: (accountId: string) => {
-          if (!session) {
-            void requestLogin()
-            return
-          }
-          handleSubscribeToCoauthor(accountId)
-        },
+        // Only moderators follow accounts (owner, 2026-12-25): without the handler nobody else gets a follow button. Unfollowing stays open.
+        onSubscribeToCoauthor: isModerator
+          ? (accountId: string) => {
+              handleSubscribeToCoauthor(accountId)
+            }
+          : undefined,
         onUnsubscribeFromCoauthor: (accountId: string) => {
           if (!session) {
             void requestLogin()
@@ -1543,6 +1540,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
           {isCorrectionDialogOpen && data?.eventBySlug && (
             <CorrectionDialog
               isOpen={isCorrectionDialogOpen}
+              isModerator={isModerator}
               onClose={() => setIsCorrectionDialogOpen(false)}
               event={data.eventBySlug as any}
             />
@@ -1603,6 +1601,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
         {isCorrectionDialogOpen && data?.eventBySlug && (
           <CorrectionDialog
             isOpen={isCorrectionDialogOpen}
+            isModerator={isModerator}
             onClose={() => setIsCorrectionDialogOpen(false)}
             event={data.eventBySlug as any}
           />

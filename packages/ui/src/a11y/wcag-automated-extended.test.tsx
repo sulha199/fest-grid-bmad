@@ -195,10 +195,13 @@ describe('WCAG automated ratchet, shared components', () => {
   describe('user menu variants (navbar)', () => {
     it('regular user', async () => {
       render(<UserMenu {...(menuProps as unknown as React.ComponentProps<typeof UserMenu>)} />);
+      // Account Settings is for moderators only.
+      expect(screen.queryByText('Account Settings')).toBeNull();
       await expectNoViolations(document.body);
     });
     it('moderator with pending items and a jobs badge', async () => {
       render(<UserMenu {...({ ...menuProps, role: 'moderator', moderatorPendingItemCount: 5, jobsBadgeCount: 2, jobsBadgeLabel: '2 jobs finished' } as unknown as React.ComponentProps<typeof UserMenu>)} />);
+      expect(screen.getByText('Account Settings')).toBeInTheDocument();
       await expectNoViolations(document.body);
     });
   });

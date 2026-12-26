@@ -121,7 +121,7 @@ const scenarios: PopupScenario[] = [
   {
     name: 'account settings: Add API Key dialog',
     route: '/en/settings/account',
-    session: 'user',
+    session: 'moderator',
     open: async (page) => {
       await page.getByRole('button', { name: 'Add API Key' }).click();
       return page.locator(DIALOG).last();
@@ -176,7 +176,7 @@ const scenarios: PopupScenario[] = [
     // Story 10.3a: the Subscribe dialog with the cap notice inline, in Indonesian (the longest sentence), at every popup viewport.
     name: 'account settings: Subscribe dialog with the cap notice (Indonesian)',
     route: '/id/settings/account?tab=subscriptions',
-    session: 'user',
+    session: 'moderator',
     open: async (page) => {
       await routeCapRefusal(page);
       await page.getByRole('button', { name: 'Berlangganan Akun' }).first().click();
@@ -359,7 +359,7 @@ for (const scenario of scenarios) {
 
 // BUG-261224-bo3: a select inside a dialog lost its clicks to the dialog, like the event popup's menu did.
 test.describe('a select inside the Subscribe dialog', () => {
-  const state = process.env.E2E_AUTH_USER_STORAGE_STATE;
+  const state = process.env.E2E_AUTH_MODERATOR_STORAGE_STATE;
   test.skip(!state, 'Set E2E_FAKE_AUTH=1 (or a storage state) to run signed-in popups.');
   if (state) test.use({ storageState: state });
 

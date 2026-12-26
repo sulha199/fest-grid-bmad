@@ -1620,3 +1620,18 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `scout-list-key.ts` `hasDeviceMoved`: takes the radius of every `CURRENT_POSITION` filter, including filters `buildScoutCondition` leaves out, so a broken filter with a small radius can cause a needless re-query; a NaN radius makes the threshold NaN (never moved). The spec text says "among the `CURRENT_POSITION` filters", so the code follows it. Story 16.9 decides whether only usable filters count.
 - `scout-list-key.ts` `buildScoutListKey`: holds the symbolic `time` value, so the key of `TODAY`, `THIS_WEEKEND` and `THIS_MONTH` does not change across local midnight. Story 16.9 must not use the key alone to skip a refresh.
 - `build-scout-condition.ts` keyword compile: `a%` or `_a` passes the letter-or-digit rule and the existing `contains` leaf treats `%` and `_` as ILIKE wildcards. Narrower than the lone `%` closed by this story; fix belongs to the leaf builder.
+
+## Deferred from: review of spec-moderator-only-account-settings-and-follow (2026-12-25)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
+  summary: The quota warning email links to `/settings/api-keys`, a page that does not exist; it should point to `/settings/account?tab=api-keys`.
+  evidence: `apps/backend/src/lib/notifications/send-quota-warning-emails.ts:31`; no route under `apps/web/src/app/[locale]/settings/api-keys`. Older than this change.
+- source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
+  summary: AI-assisted correction matches a stored post by its exact URL, so a share link with a query string is treated as a new post and a user without a key is told to use a stored post.
+  evidence: `apps/backend/src/schema/resolvers.ts` (`extractEventFromUrl`, `eq(posts.postUrl, url)` / `eq(posts.originalPostUrl, url)`); no URL normalisation. The matching is older; regular users now have no key, so a miss is a dead end.
+- source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
+  summary: AI-assisted correction on a stored post borrows keys only from the followers of the publishing account, not of co-author or scrape-source accounts.
+  evidence: `apps/backend/src/lib/ai-processor/extract-events-with-gemini.ts` uses `getActiveSubscriberUserIds(post.accountId)` while the batch and re-extract paths use `getActiveSubscriberUserIdsForPost`. Older than this change.
+- source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
+  summary: Changing a moderator back to a regular user leaves their Gemini key, followed accounts and push token in place with no screen to remove them, and the key still reads new post links.
+  evidence: Account Settings is now moderator-only and there is no demotion flow that clears these rows; the owner confirmed no regular user has a key or a follow today. Remove those rows by hand when demoting, or add a cleanup step.
