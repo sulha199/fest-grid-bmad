@@ -22,7 +22,7 @@ Kebijakan ini menjelaskan data pribadi apa yang dikumpulkan FestDaily ("kami"), 
 
 ## 3. Data dari unggahan publik di media sosial
 
-Kami mengumpulkan unggahan publik dari akun publik yang diikuti moderator kami, termasuk nama akun, bio, teks unggahan, gambar, dan tautan. Kami juga mengambil satu unggahan publik saat moderator mengirim tautannya kepada kami. Kami mengambil informasi acara dengan Google Gemini, dan memakainya untuk memeriksa jenis suatu akun serta dari mana akun itu biasanya mengunggah. Tim kami juga memeriksa ulang dan mengoreksi acara dengan Claude dari Anthropic. Data ini dapat memuat data pribadi penyelenggara serta orang yang tampak atau disebut dalam unggahan. Kami membatasinya sebagai berikut:
+Kami mengumpulkan unggahan publik dari akun publik yang diikuti moderator kami, termasuk nama akun, bio, teks unggahan, gambar, dan tautan. Kami juga mengambil satu unggahan publik saat moderator mengirim tautannya kepada kami. Kami mengambil informasi acara dengan Google Gemini, dan memakainya untuk memeriksa jenis suatu akun serta dari mana akun itu biasanya mengunggah. Tim kami juga memeriksa ulang dan mengoreksi acara dengan Claude dari Anthropic, serta memakainya untuk membantu memutuskan hal moderasi seperti laporan, jenis akun, dan lokasi bawaan. Data ini dapat memuat data pribadi penyelenggara serta orang yang tampak atau disebut dalam unggahan. Kami membatasinya sebagai berikut:
 
 - Secara bawaan, wajah yang terdeteksi dalam gambar diburamkan sebelum gambar dikirim ke Gemini pada pemrosesan otomatis dan sebelum kami menyimpan gambar mini (thumbnail). Deteksi bisa melewatkan sebagian wajah. Saat tim kami memeriksa ulang suatu acara, gambar asli dapat dipakai. Jika moderator kami mengaktifkan penyimpanan gambar untuk suatu akun, gambar asli dari unggahan yang dikumpulkan lewat akun itu disimpan tanpa diburamkan.
 - Nomor telepon atau WhatsApp yang dipublikasikan penyelenggara untuk pendaftaran dijadikan entri kontak yang hanya dipakai untuk tujuan itu, dan entri tersebut dihapus satu hari setelah acara berakhir. Nomor yang sama masih dapat ada di teks unggahan yang tersimpan, lihat butir berikutnya. Kami berupaya menghapus nomor seluler pribadi lainnya.
@@ -45,9 +45,9 @@ Kami mendasarkan pemrosesan pada pelaksanaan perjanjian dengan Anda, kepentingan
 Kami tidak menjual data pribadi Anda. Penyedia berikut memproses data untuk menjalankan Layanan:
 
 - **Google** untuk masuk akun, AI Gemini, dan pengiriman notifikasi push (Firebase). Permintaan ke Gemini dibuat dengan kunci API moderator, atau dengan kunci kami jika tidak ada kunci tersebut yang tersedia.
-- **Anthropic**: tim kami memakai Claude untuk memeriksa ulang dan mengoreksi acara, dan teks serta gambar unggahan dikirim kepadanya.
+- **Anthropic**: tim kami memakai Claude untuk memeriksa ulang dan mengoreksi acara serta untuk membantu memutuskan, atau memutuskan, hal moderasi. Teks dan gambar unggahan, informasi akun publik, serta alasan dan teks laporan (bukan siapa pengirimnya) dikirim kepadanya.
 - **Supabase** untuk basis data dan autentikasi.
-- **GitHub** untuk menjalankan pencadangan basis data dan uji pemulihannya.
+- **GitHub** untuk menjalankan pencadangan basis data dan uji pemulihannya, serta tugas moderasi. Data moderasi dienkripsi di log tugas tersebut.
 - **Amazon Web Services** untuk server, penyimpanan berkas, email, dan enkripsi kunci.
 - **Vercel** untuk hosting situs web.
 - **PostHog** untuk analitik dan tayangan ulang sesi.
@@ -56,7 +56,7 @@ Kami tidak menjual data pribadi Anda. Penyedia berikut memproses data untuk menj
 
 Sebagian konten dimuat dari atau dibuka di layanan lain yang memiliki kebijakannya sendiri: unggahan Instagram yang disematkan, Google Maps, Google atau Outlook Calendar, dan WhatsApp. Menambahkan acara ke kalender tidak memberi kami akses ke kalender Anda.
 
-Moderator dapat melihat laporan, koreksi, dan informasi terkait untuk meninjaunya. Kami dapat mengungkapkan data jika diwajibkan hukum.
+Moderator, dan alat AI yang mereka jalankan, dapat melihat laporan, koreksi, dan informasi terkait untuk meninjaunya. Kami dapat mengungkapkan data jika diwajibkan hukum.
 
 ## 6. Cookie dan penyimpanan di perangkat Anda
 

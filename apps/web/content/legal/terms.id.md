@@ -50,6 +50,7 @@ Anda dapat mengirim koreksi, laporan, suara (vote), tautan unggahan, dan pengatu
 - Kirim hanya informasi yang Anda yakini benar dan boleh Anda bagikan.
 - Anda memberi kami lisensi non-eksklusif dan bebas royalti untuk menggunakan, menampilkan, dan menyunting kiriman Anda guna menjalankan Layanan.
 - Koreksi dapat mengubah halaman acara publik. Moderator dapat menyunting, membatalkan, atau menghapusnya.
+- Moderator dapat memakai alat AI untuk meninjau laporan dan kiriman lain serta menindaklanjutinya.
 
 ## 7. Penggunaan yang diperbolehkan
 
