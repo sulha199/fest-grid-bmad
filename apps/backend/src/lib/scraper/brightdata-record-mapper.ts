@@ -2,12 +2,14 @@ import { persistUnprocessedPayload } from '../posts/persist-unprocessed-payload.
 import { compileValidator } from '../../validation/validate.js';
 import { scrapedPostSchema } from '../../validation/scraped-post.schema.js';
 import { buildPostImageUrls, dedupeImageUrlsByFileName, type ScrapedPost } from '@festgrid/domain';
+import { isNonPostRecord } from '@festgrid/domain/scraper';
 
 const validateScrapedPost = compileValidator<ScrapedPost>(scrapedPostSchema);
 
 /**
  * Maps a raw Bright Data record to a validated ScrapedPost candidate, or null if the
- * record should be skipped. On skip, persists an unprocessed-payload audit row (except
+ * record should be skipped. A record that holds no post (an error or warning record) is
+ * skipped with no audit row. On any other skip, persists an unprocessed-payload audit row (except
  * for a missing postUrl, which has never had a URL to key the audit row on) so a
  * moderator can inspect why a record was dropped -- this applies uniformly whether the
  * record came from live processing or a replay.
@@ -49,6 +51,13 @@ export async function mapBrightDataRecordToScrapedPost(
   const locationDetails = brightDataRecord.location_details as Record<string, unknown> | null | undefined;
   const locationName = locationDetails && typeof locationDetails.name === 'string' ? locationDetails.name : undefined;
   const ownerUsername = typeof brightDataRecord.user_posted === 'string' ? brightDataRecord.user_posted : undefined;
+
+  const vendorError =
+    brightDataRecord.error ?? brightDataRecord.error_code ?? brightDataRecord.warning ?? brightDataRecord.warning_code;
+  if (postUrl && isNonPostRecord({ postUrl, vendorError, hasPostData: Boolean(caption || imageUrl || videoUrl) })) {
+    console.warn('Bright Data record holds no post, skipping');
+    return null;
+  }
 
   if (datePosted !== undefined && datePosted !== null && typeof datePosted !== 'string') {
     console.warn('Bright Data record date_posted is not a string, skipping');
