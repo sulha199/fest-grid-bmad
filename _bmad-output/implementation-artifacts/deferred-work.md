@@ -1677,3 +1677,7 @@ Not implemented here per this investigation's explicit scope (investigation only
 ## Owner decision: History Next and Previous (2026-12-26)
 
 - The event page opened from History must load the next history page at the end of the loaded list; it must not stop there. To be built later, not in the slice C15 pull request (FIND-261226-31a). This settles the conflict between discovery-shared-contracts section 4.2 and frontend-ui.md, Context-Aware Detail Views. (owner, 2026-12-26)
+
+## Deferred from: root check of slice C18 (2026-12-26)
+
+- `apps/backend/src/schema/social-media-accounts.test.ts` leaves one `social_media_account_profiles` row (`account_id` `test_profile_ac15_1`) after a whole `pnpm --filter backend test` run, so the row-count ratchet fails the run. Seen on 2026-12-26 both at base `9fff4b7` and on the Story 15.12 branch; not from Story 15.12. Not checked: whether the file leaks the row when run alone, and whether CI (sharded runs, fresh database) sees it.

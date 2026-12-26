@@ -4645,3 +4645,17 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:events],
      note: "Owner, 2026-12-26: the project UI rule (fetch the next page) wins over discovery-shared-contracts section 4.2. Found by the slice review of C15."}
+
+  FIND-261226-jlq:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Story 15.12 deferrals: refresh gap, merged-read cost, no index for the due-user selection, selection failure report, contracts 2.7 wording",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: Story 15.12 (rebuild frequent users daily, merged list) (2026-12-26). 6 bullets, 1 done."}
+
+  FIND-261226-hsc:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "social-media-accounts.test.ts leaves a profile row, so the whole backend run fails the row-count ratchet",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: root check of slice C18 (2026-12-26). 1 finding, seen at base 9fff4b7 too."}
