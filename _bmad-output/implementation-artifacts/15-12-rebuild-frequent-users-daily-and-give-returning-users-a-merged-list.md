@@ -5,7 +5,7 @@
 - Epic: 15 (Personalized Discovery)
 - Story ID: 15.12
 - Story key: `15-12-rebuild-frequent-users-daily-and-give-returning-users-a-merged-list`
-- Status: review
+- Status: in-progress
 - Process tier: Full
 - Slice: C18 (wave 3, backend only, no migration, no GraphQL change, no web)
 - Depends on: 15.5 (done: `buildUserLists`, `loadUserBuildInputs`, `writeUserBucket`, `readOwnBucket`, the state writers) and 15.11 (done: `runDiscoveryRebuildTick`, `readAnonymousDailyRunAt`, the Notifier branch, the alarm). Slice C15 and slice C16 are merged to `master` (their code is on this branch).
@@ -359,6 +359,16 @@ Order followed: hand-over of the candidates in `daily-rebuild.ts`, the selection
 - `_bmad-output/implementation-artifacts/15-12-rebuild-frequent-users-daily-and-give-returning-users-a-merged-list.md` (this file)
 
 ### Review Findings
+
+Code review 2026-12-26 (range `9fff4b7..HEAD`; Blind Hunter, Edge Case Hunter, Acceptance Auditor all ran). 0 decision-needed, 5 patch, 0 defer, 17 dismissed.
+
+- [ ] [Review][Patch] Candidate sets are cached by viewer date only, not by time zone and date; the candidate load depends on the zone (window and ended cutoff), so a user in another zone with the same date gets the Jakarta (or first loaded) set. Key the map by `${timezone}|${day}` and keep the anonymous set under `Asia/Jakarta|<forDay>` [apps/backend/src/lib/discovery/daily-user-rebuild.ts:137-158]
+- [ ] [Review][Patch] A failed candidate load is not cached, so every later user on that viewer day repeats the slow failing load and records a failure; remember the failed key for the tick and fail those users fast (AC 4), and count the attempt in `candidateLoads` [apps/backend/src/lib/discovery/daily-user-rebuild.ts:139-148]
+- [ ] [Review][Patch] The selection adds `s.last_opened_at IS NOT NULL` and orders by `last_opened_at DESC` without `NULLS LAST`; AC 1 states the ordering with `NULLS LAST` and no such filter. Remove the filter and add `NULLS LAST` [apps/backend/src/lib/discovery/daily-user-rebuild.ts:61,65]
+- [ ] [Review][Patch] `docs/infrastructure/2-backend.md` "Queries" line still says at most 9 and up to 12 statements; the tests now allow 10 and 13 because of `readAnonymousDailyRunAt`. Update the line [docs/infrastructure/2-backend.md:56]
+- [ ] [Review][Patch] An unparsable `row.meta.generatedAt` gives an Invalid Date, `NaN >= x` is false, so a corrupt row is merged and served with an Invalid Date; return `null` when `generatedAt` is not a valid date [apps/backend/src/lib/discovery/merge-own-with-anonymous.ts:27-28]
+
+Dismissed (17), among them: `SUPERSEDED` leaves the user due (AC 3 says so) and is not in `usersLeft` (AC 6 literal); the doc's claim that the last-tick alarm covers `usersLeft` holds (`daily-rebuild.ts` fires `DiscoveryDailyRunIncomplete` on `usersLeft > 0`); the 30 s guard is the AD-67 rule 4 design; SQL versus JS zone fallback is as the spec decided; the `isRowStale` gap is owner-accepted; the test seam, `now()` in the failure upsert and the unmeasured test files are not defects. Legal docs: the story records `Legal docs: no change`, which matches the diff.
 
 ## Change Log
 
