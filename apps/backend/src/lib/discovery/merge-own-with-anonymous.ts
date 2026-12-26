@@ -9,7 +9,7 @@ import type { UserBucketRow } from './user-bucket-store.js';
 
 /**
  * Story 15.12 (AD-66 rule 3, AD-64 rules 1, 3 and 6, FR151, contracts 2.8): a returning user's row older than the anonymous daily run is
- * served merged with the anonymous list, 4 old and 6 anonymous in every 10, without a build. `null` when the anonymous row was never built by
+ * served merged with the anonymous list, 4 old and 6 anonymous in every 10, without a build. `null` when the user's `generatedAt` is not a valid date, when the anonymous row was never built by
  * the daily run, when the user's row is not older than that run (equal is not older), or when there is no anonymous row. The anonymous list is
  * read with `readAnonymousRow`, never `readAnonymousBucket` (that one can build). Both sides go through the one read pipeline (merge winner,
  * duplicates, the user's Not interested, past and hidden events out at once, the list's window), then `mergeBuckets` puts the events the user
@@ -25,6 +25,8 @@ export async function mergeOwnWithAnonymous({ userId, list, row, now, timezone }
 }): Promise<StoredDiscoveryBucket | null> {
   const anonymousRunAt = await readAnonymousDailyRunAt();
   const generatedAt = new Date(row.meta.generatedAt);
+  // A row whose `generatedAt` does not parse is not trusted: `NaN >= x` is false and would merge it and serve an Invalid Date.
+  if (Number.isNaN(generatedAt.getTime())) return null;
   if (anonymousRunAt === null || generatedAt.getTime() >= anonymousRunAt.getTime()) return null;
   const anonymousRow = await readAnonymousRow(list);
   if (!anonymousRow) return null;

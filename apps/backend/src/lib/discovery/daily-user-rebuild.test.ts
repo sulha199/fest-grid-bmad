@@ -141,7 +141,7 @@ test('the daily user rebuild (Story 15.12)', async (t) => {
     const neverOpened = await frequent('sel-never-opened');
     await db.execute(sql`UPDATE user_discovery_state SET last_opened_at = NULL WHERE user_id = ${neverOpened}::uuid`);
     const all = [three, two, old, edge, pagoFuture, pagoThree, badZone, deleted, off, on, neverOpened];
-    assert.deepStrictEqual(await selectedAmong(all), [three, edge, pagoThree, badZone, on], 'newest last_opened_at first');
+    assert.deepStrictEqual(await selectedAmong(all), [three, edge, pagoThree, badZone, on, neverOpened], 'newest last_opened_at first, a null one last (NULLS LAST, no filter on it)');
   });
 
   await t.test('AC 1: due by no bucket, daily_run_at null, yesterday; not due at 04:30 or later today (a read never satisfies the run)', async () => {
@@ -244,6 +244,22 @@ test('the daily user rebuild (Story 15.12)', async (t) => {
     assert.strictEqual(run3.selected, 0);
   });
 
+  await t.test('AC 4: a failed candidate load is remembered for the tick: the next user of that zone and day fails fast, the load is not repeated, the attempt is counted', async () => {
+    await frequent('lf-pago-1', { timezone: PAGO, openDays: ['2036-03-03', '2036-03-04', '2036-03-09'], lastOpenedAt: '2036-03-10T04:30:00Z' });
+    await frequent('lf-pago-2', { timezone: PAGO, openDays: ['2036-03-03', '2036-03-04', '2036-03-09'], lastOpenedAt: '2036-03-10T04:20:00Z' });
+    const fine = await frequent('lf-fine', { lastOpenedAt: '2036-03-10T04:00:00Z' });
+    setDailyUserCandidatesLoaderForTest(async (args) => {
+      loaderCalls.push(args.timezone);
+      if (args.timezone === PAGO) throw new RangeError('slow failing load');
+      return loadDiscoveryCandidatesByList(args);
+    });
+    const result = await run();
+    assert.deepStrictEqual(result, { usersBuilt: 1, usersFailed: 2, usersLeft: 2 });
+    assert.deepStrictEqual(loaderCalls, [PAGO, 'Asia/Jakarta'], 'the failing load ran once');
+    assert.strictEqual(logs().find((l) => l.event === 'discovery_user_rebuild_run')!.candidateLoads, 2, 'the failed attempt counts');
+    assert.ok(await bucket(fine));
+  });
+
   await t.test('AC 3: a failing failure-write is logged by name and never stops the tick', async () => {
     const victim = await frequent('fw-victim', { timezone: PAGO, openDays: ['2036-03-03', '2036-03-04', '2036-03-09'], lastOpenedAt: '2036-03-10T04:30:00Z' });
     const fine = await frequent('fw-fine', { lastOpenedAt: '2036-03-10T04:00:00Z' });
@@ -296,7 +312,7 @@ test('the daily user rebuild (Story 15.12)', async (t) => {
     assert.ok(!logs().some((l) => l.event === 'discovery_user_rebuild_run'), 'no run line when the step did not run');
   });
 
-  await t.test('AC 4: candidate sets: the anonymous Jakarta set is reused, one load per other date, shared by zones on the same date, none with nobody selected', async () => {
+  await t.test('AC 4: candidate sets: the anonymous Jakarta set is reused, one load per other zone and date, none with nobody selected', async () => {
     assert.deepStrictEqual(await run(), { usersBuilt: 0, usersFailed: 0, usersLeft: 0 });
     assert.deepStrictEqual(loaderCalls, [], 'nobody selected: nothing loads');
     await frequent('sets-jakarta', { lastOpenedAt: '2036-03-10T04:00:00Z' });
@@ -306,8 +322,8 @@ test('the daily user rebuild (Story 15.12)', async (t) => {
     const empty = { anytime: [], today: [], next7: [] };
     const anonymous: LoadedCandidates = { candidates: empty, at: new Date('2036-03-10T04:59:00Z'), forDay: '2036-03-10' };
     assert.strictEqual((await run({ anonymous })).usersBuilt, 4);
-    assert.deepStrictEqual(loaderCalls, [PAGO], 'Jakarta and Makassar reuse the anonymous set; Pago and Midway share one load');
-    assert.strictEqual(logs().find((l) => l.event === 'discovery_user_rebuild_run')!.candidateLoads, 1);
+    assert.deepStrictEqual(loaderCalls, ['Asia/Makassar', PAGO, 'Pacific/Midway'], 'only Asia/Jakarta reuses the anonymous set; the load depends on the zone, so Makassar on the same date, Pago and Midway each load once');
+    assert.strictEqual(logs().find((l) => l.event === 'discovery_user_rebuild_run')!.candidateLoads, 3);
     const jakarta = await db.execute(sql`SELECT generated_at, daily_run_at FROM discovery_buckets b JOIN users u ON u.id = b.user_id WHERE u.name = 'sets-jakarta'`) as unknown as Array<{ generated_at: string; daily_run_at: string }>;
     assert.strictEqual(new Date(jakarta[0].generated_at).toISOString(), '2036-03-10T04:59:00.000Z', 'the Jakarta stamps are the anonymous clock read');
     assert.strictEqual(new Date(jakarta[0].daily_run_at).toISOString(), '2036-03-10T04:59:00.000Z');
@@ -317,7 +333,7 @@ test('the daily user rebuild (Story 15.12)', async (t) => {
     await db.execute(sql`UPDATE discovery_buckets SET daily_run_at = '2036-03-09T00:00:00Z' WHERE user_id IS NOT NULL AND daily_run_at IS NOT NULL AND generated_at <= '2036-03-10T05:00:03Z'`);
     loaderCalls.length = 0;
     await run();
-    assert.deepStrictEqual([...loaderCalls].sort(), ['Asia/Jakarta', PAGO].sort());
+    assert.deepStrictEqual([...loaderCalls].sort(), ['Asia/Jakarta', 'Asia/Makassar', PAGO, 'Pacific/Midway'].sort(), 'one load per zone and date');
   });
 
   await t.test('AC 11 and 10: log lines hold counts and durations only; gbSeconds from the memory size, null without it', async () => {

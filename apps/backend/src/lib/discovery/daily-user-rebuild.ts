@@ -19,6 +19,9 @@ export const DAILY_USER_REBUILD_CAP = 500;
 /** A user who failed this many times in one UTC day is not selected again that day (AD-67 rule 4: retried at most once). */
 const MAX_FAILURES_PER_DAY = 2;
 
+/** The zone of the anonymous step's candidate set. */
+const ANONYMOUS_ZONE = 'Asia/Jakarta';
+
 /** The candidates of one viewer day, with the clock read taken just before they were loaded (`generated_at` and `daily_run_at` of the rows built from them). */
 export type LoadedCandidates = {
   candidates: DiscoveryLists<DiscoveryCandidate[]>;
@@ -58,11 +61,10 @@ export async function selectDueFrequentUsers({ now, cap }: { now: Date; cap: num
         CASE WHEN u.timezone IN (SELECT name FROM pg_timezone_names) THEN u.timezone ELSE 'Asia/Jakarta' END)::date AS today
     ) v
     WHERE COALESCE(us.personalization_enabled, true)
-      AND s.last_opened_at IS NOT NULL
       AND (SELECT count(*) FROM unnest(s.open_days) d WHERE d >= v.today - 6 AND d <= v.today) >= 3
       AND (b.daily_run_at IS NULL OR b.daily_run_at < ${dueBefore}::timestamptz)
       AND NOT (s.daily_run_failure_day = ${utcDayOf(now)}::date AND s.daily_run_failure_count >= ${MAX_FAILURES_PER_DAY}::int)
-    ORDER BY s.last_opened_at DESC, s.user_id
+    ORDER BY s.last_opened_at DESC NULLS LAST, s.user_id
     LIMIT GREATEST(0, ${cap}::int - (
       SELECT count(*) FROM discovery_buckets WHERE user_id IS NOT NULL AND daily_run_at >= ${dueBefore}::timestamptz
     ))
@@ -132,19 +134,29 @@ export async function runUserRebuildStep({ now, getRemainingTimeInMillis, readCl
   let candidateLoads = 0;
   let attempted = 0;
 
-  // The candidate sets of this tick, by viewer day. The Jakarta set of the anonymous step is reused for every user on Jakarta's day;
-  // another date costs one load (AD-67 rule 4, contracts 2.7). Loads run in series, never `Promise.all` (one connection per Lambda).
+  // The candidate sets of this tick, by zone and viewer day: the load depends on the zone (the list windows and the ended cutoff), so a date
+  // alone is not a key. The Jakarta set of the anonymous step is reused for every user in Asia/Jakarta on its day; another zone or date costs
+  // one load (AD-67 rule 4, contracts 2.7). A failed load is remembered for the tick, so the next user of that key fails fast and the slow
+  // load is not repeated (AC 4). Loads run in series, never `Promise.all` (one connection per Lambda).
   const sets = new Map<string, LoadedCandidates>();
-  if (anonymous) sets.set(anonymous.forDay, anonymous);
+  const failedLoads = new Map<string, unknown>();
+  if (anonymous) sets.set(`${ANONYMOUS_ZONE}|${anonymous.forDay}`, anonymous);
   async function candidatesFor(day: string, timezone: string): Promise<LoadedCandidates> {
-    const held = sets.get(day);
+    const key = `${timezone}|${day}`;
+    const held = sets.get(key);
     if (held) return held;
+    if (failedLoads.has(key)) throw failedLoads.get(key);
     const at = readClock();
-    const candidates = await candidatesLoader({ userId: null, now, timezone });
     candidateLoads += 1;
-    const loaded = { candidates, at, forDay: day };
-    sets.set(day, loaded);
-    return loaded;
+    try {
+      const candidates = await candidatesLoader({ userId: null, now, timezone });
+      const loaded = { candidates, at, forDay: day };
+      sets.set(key, loaded);
+      return loaded;
+    } catch (error) {
+      failedLoads.set(key, error);
+      throw error;
+    }
   }
 
   for (const user of selected) {

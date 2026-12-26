@@ -65,6 +65,13 @@ test('mergeOwnWithAnonymous (Story 15.12)', async (t) => {
     assert.ok(await merge(userId, row), 'one millisecond older is merged');
   });
 
+  await t.test('null: a row whose generatedAt does not parse is not merged (no Invalid Date is served)', async () => {
+    const { userId, row } = await userRow('corrupt-time', own);
+    await seedAnonymous(anon);
+    const corrupt = { ...row, meta: { ...row.meta, generatedAt: 'not-a-date' } };
+    assert.strictEqual(await merge(userId, corrupt), null);
+  });
+
   await t.test('AC 7: an older row is served merged: 4 old and 6 anonymous in every 10, MERGED, stale, the user row\'s time, nothing written', async () => {
     const { userId, row } = await userRow('merge-order', [...own, shared]);
     await seedAnonymous([...anon, shared]);
