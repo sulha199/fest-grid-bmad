@@ -1984,8 +1984,10 @@ describe("EventDetailWrapper", () => {
       it("one request per event and locale is shared with the contact section", async () => {
         upcoming()
         let calls = 0
-        server.use(api.query("GetRegistrationContactOptions", () => {
+        server.use(api.query("GetRegistrationContactOptions", async () => {
           calls += 1
+          // Hold the answer so both readers mount while ONE request is in flight (staleTime is 0: a reader that mounts after the answer refetches).
+          await delay(300)
           return HttpResponse.json({ data: { registrationOptions: [option(), { id: "ro_00000000-0000-4000-8000-0000000000c3", type: "PHONE", label: "Contact", destinationHost: null, lowConfidence: false, maskedPhone: "+62 8** **** 01", whatsAppMessage: null }] } })
         }))
         renderIn()
