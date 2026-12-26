@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.7
 - Story key: `16-7-choose-where-a-filter-looks`
-- Status: ready-for-dev
+- Status: review
 - Process tier: Light (web only, no new API field, no database change)
 - Slice: C20 part A (batch `s-C20-parta`, third of three stories: 16.4, then the API half of 16.5, then this one). Web only: this story is **one** pull request with the rest of part A; it needs no deployed API of its own (it calls only `getMyLocations`, `addressAutocomplete` and `previewLocation`, which exist). (Source: `decisions/s-C20-parta.md`, "For every story in this batch" and "Story 16.7".)
 - Depends on: 16.1 (done: `ScoutFilterLocation` and the other shared types exist in `packages/shared-types/src/scout.ts`). Waits for nothing else.
@@ -51,28 +51,29 @@ Source: `epics.md`, "Story 16.7" (the six epic criteria, kept in meaning: they a
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Start from a current master** (AC 1 to 16)
-  - [ ] `git fetch origin master` and merge `origin/master` into the working branch (merge, never rebase). Read `_bmad-output/project-context.md` and the area files `project-rules/frontend-ui.md` and `testing.md` (and `security.md`: the code handles user data) before editing.
-  - [ ] Run `pnpm --filter web test -- location-form-dialog set-default-location-dialog` and `pnpm --filter @festgrid/ui test -- LocationPickerField` once before any edit and note the baseline (all green expected). These files are the guard of Tasks 2 and 3.
-- [ ] **Task 2: Extract the hook, a pure refactor, its own commit** (AC 1, 2)
-  - [ ] Create `apps/web/src/features/locations/use-place-picker.ts` and `place-picker-map-sheet.tsx` (moved from `settings/locations/map-picker-sheet.tsx`, deleted) and `use-place-picker.test.tsx` (the hook on its own with `msw`: debounce and the 3-character rule, a suggestion, a point preview loading / resolved / error, a typing reset, `reset(initial)`, the map view state, the edit rule "no preview for the point the dialog opened with"). Use the generated `useAddressAutocompleteQuery`, `usePreviewLocationQuery` and `PreviewLocationDocument` (keep the operation name `previewLocation`, the existing tests answer by name).
-  - [ ] Change `location-form-dialog.tsx` and `set-default-location-dialog.tsx` to use it; keep every behaviour listed in AC 1. The set-default dialog passes the temporary `previewGate: 'after-map-confirm'` so commit 1 changes nothing.
-  - [ ] Run the two existing dialog test files: green **without an assertion edit**. Commit: `refactor(16.7): one place-picker hook for the two location dialogs`.
-- [ ] **Task 3: The preview fix, its own commit** (AC 2)
-  - [ ] Delete `previewGate` and its branch; add `set-default-location-dialog.current-location.test.tsx` (resolved address after "Use my current location"; coordinates fallback when the preview fails; an edit still keeps its stored text until the point changes). Run both existing dialog tests again, unedited. Commit: `fix(16.7): show the resolved address after "Use my current location" in the default-location dialog`.
-- [ ] **Task 4: `showCurrentLocation`** (AC 3)
-  - [ ] Add the prop and its type (AC 3), two cases in `LocationPickerField.test.tsx` (new cases only), nothing else in the saved-location form.
-- [ ] **Task 5: The pure label helper** (AC 12)
-  - [ ] `packages/domain/src/scout/picked-place-label.ts` + test (address, place name, blank both, 200 and 201 code points, an emoji across the cut, negative and zero coordinates, rounding), export in `scout/index.ts`, `public-api.test.ts` case, `pnpm --filter @festgrid/domain test` (100%), regenerate the coverage badge if it moves, `pnpm --filter @festgrid/domain build`.
-- [ ] **Task 6: `ScoutLocationDialog`** (AC 4 to 10, 13 to 15)
-  - [ ] `packages/ui/src/features/scout/ScoutLocationDialog.tsx`, `.types.ts`, `.test.tsx`; export from the index; reuse `RadioGroup` (`core/ui/radio-group`), `OVERLAY_MODAL_Z`, `BUTTON_PRESS_CLASS` and the look of `LocationFilterDialog`. The draft state is local; it resets from `value` on every opening. Add the cases of AC 14 to the three accessibility suites.
-- [ ] **Task 7: The connected wrapper** (AC 7, 8, 10, 11, 13, 14)
-  - [ ] `apps/web/src/features/scout/ScoutLocationDialogConnected.tsx` (props `open`, `onOpenChange`, `value`, `onConfirm`): saved locations through the generated `useGetMyLocationsQuery` (`['getMyLocations']`, `enabled` only when the dialog is open **and** there is a session; map `id`, `name`, `radius` to `{ id, name, radiusMeters }`, status from `isLoading` / `isError`, retry = `refetch`); device position through `useViewerLocation()` (`captureExplicit` only inside `onRequestDevicePosition`; status `'ready'` at every opening, `'capturing'` while it runs, `'denied'` on `permission-denied`, `'unavailable'` on any other error or when `isAvailable` is `false`); the picker, map sheet and `pickedPlace` from the hook and `buildPickedPlaceLabel`; seeds the hook from `value` when it is `PICKED_PLACE` (text = label, coordinates = its point, marker on it). Add `ScoutLocationDialogConnected.test.tsx` (`msw`: every path of AC 7, 10, 11; the "no mutation" assertion; the "no analytics import / no storage write" source scan) and the accessibility cases.
-- [ ] **Task 8: Translations** (AC 16)
-  - [ ] `ScoutLocation` in `en.json` and `id.json` (see "Translations"), a key-parity test.
-- [ ] **Task 9: Verify and record** (AC 1 to 16)
-  - [ ] `pnpm --filter @festgrid/domain test`, `pnpm --filter @festgrid/ui test` and `lint`, `pnpm --filter web test`, `lint` and `build`; `overlay-single-copy.ratchet.test.ts` stays green; the existing tests of `LocationFilterDialog` and the two location dialogs are unedited. No `-preview` push is needed (CLAUDE.md section 7): no page mounts the dialog until Story 16.8, so there is nothing to look at on a Vercel preview; say so in the Completion Notes. Check by eye, once, the dialog against the left frame of `mockups/02-location-pro-notify-signin.png` in a local run of a test page or the unit render (no prototype file is in the repository, so there is no parity manifest) and record any difference.
-  - [ ] Completion Notes: `Legal docs: no change` with the reason (Dev Notes, "Legal documents"); `Architecture diagram: no change`; the preview fix as the one visible change; the commands run with results (failures that are not this story's named).
+- [x] **Task 1: Start from a current master** (AC 1 to 16)
+  - [x] `git fetch origin master` and merge `origin/master` into the working branch (merge, never rebase). Read `_bmad-output/project-context.md` and the area files `project-rules/frontend-ui.md` and `testing.md` (and `security.md`: the code handles user data) before editing.
+  - [x] Run `pnpm --filter web test -- location-form-dialog set-default-location-dialog` and `pnpm --filter @festgrid/ui test -- LocationPickerField` once before any edit and note the baseline (all green expected). These files are the guard of Tasks 2 and 3.
+- [x] **Task 2: Extract the hook, a pure refactor, its own commit** (AC 1, 2)
+  - [x] Create `apps/web/src/features/locations/use-place-picker.ts` and `place-picker-map-sheet.tsx` (moved from `settings/locations/map-picker-sheet.tsx`, deleted) and `use-place-picker.test.tsx` (the hook on its own with `msw`: debounce and the 3-character rule, a suggestion, a point preview loading / resolved / error, a typing reset, `reset(initial)`, the map view state, the edit rule "no preview for the point the dialog opened with"). Use the generated `useAddressAutocompleteQuery`, `usePreviewLocationQuery` and `PreviewLocationDocument` (keep the operation name `previewLocation`, the existing tests answer by name).
+  - [x] Change `location-form-dialog.tsx` and `set-default-location-dialog.tsx` to use it; keep every behaviour listed in AC 1. The set-default dialog passes the temporary `previewGate: 'after-map-confirm'` so commit 1 changes nothing.
+  - [x] Run the two existing dialog test files: green **without an assertion edit**. Commit: `refactor(16.7): one place-picker hook for the two location dialogs`.
+- [x] **Task 3: The preview fix, its own commit** (AC 2)
+  - [x] Delete `previewGate` and its branch; add `set-default-location-dialog.current-location.test.tsx` (resolved address after "Use my current location"; coordinates fallback when the preview fails; an edit still keeps its stored text until the point changes). Run both existing dialog tests again, unedited. Commit: `fix(16.7): show the resolved address after "Use my current location" in the default-location dialog`.
+- [x] **Task 4: `showCurrentLocation`** (AC 3)
+  - [x] Add the prop and its type (AC 3), two cases in `LocationPickerField.test.tsx` (new cases only), nothing else in the saved-location form.
+- [x] **Task 5: The pure label helper** (AC 12)
+  - [x] `packages/domain/src/scout/picked-place-label.ts` + test (address, place name, blank both, 200 and 201 code points, an emoji across the cut, negative and zero coordinates, rounding), export in `scout/index.ts`, `public-api.test.ts` case, `pnpm --filter @festgrid/domain test` (100%), regenerate the coverage badge if it moves, `pnpm --filter @festgrid/domain build`.
+- [x] **Task 6: `ScoutLocationDialog`** (AC 4 to 10, 13 to 15)
+  - [x] `packages/ui/src/features/scout/ScoutLocationDialog.tsx`, `.types.ts`, `.test.tsx`; export from the index; reuse `RadioGroup` (`core/ui/radio-group`), `OVERLAY_MODAL_Z`, `BUTTON_PRESS_CLASS` and the look of `LocationFilterDialog`. The draft state is local; it resets from `value` on every opening. Add the cases of AC 14 to the three accessibility suites.
+- [x] **Task 7: The connected wrapper** (AC 7, 8, 10, 11, 13, 14)
+  - [x] `apps/web/src/features/scout/ScoutLocationDialogConnected.tsx` (props `open`, `onOpenChange`, `value`, `onConfirm`): saved locations through the generated `useGetMyLocationsQuery` (`['getMyLocations']`, `enabled` only when the dialog is open **and** there is a session; map `id`, `name`, `radius` to `{ id, name, radiusMeters }`, status from `isLoading` / `isError`, retry = `refetch`); device position through `useViewerLocation()` (`captureExplicit` only inside `onRequestDevicePosition`; status `'ready'` at every opening, `'capturing'` while it runs, `'denied'` on `permission-denied`, `'unavailable'` on any other error or when `isAvailable` is `false`); the picker, map sheet and `pickedPlace` from the hook and `buildPickedPlaceLabel`; seeds the hook from `value` when it is `PICKED_PLACE` (text = label, coordinates = its point, marker on it). Add `ScoutLocationDialogConnected.test.tsx` (`msw`: every path of AC 7, 10, 11; the "no mutation" assertion; the "no analytics import / no storage write" source scan) and the accessibility cases.
+- [x] **Task 8: Translations** (AC 16)
+  - [x] `ScoutLocation` in `en.json` and `id.json` (see "Translations"), a key-parity test.
+- [x] **Task 9: Verify and record** (AC 1 to 16)
+  - [x] `pnpm --filter @festgrid/domain test`, `pnpm --filter @festgrid/ui test` and `lint`, `pnpm --filter web test`, `lint` and `build`; `overlay-single-copy.ratchet.test.ts` stays green; the existing tests of `LocationFilterDialog` and the two location dialogs are unedited. No `-preview` push is needed (CLAUDE.md section 7): no page mounts the dialog until Story 16.8, so there is nothing to look at on a Vercel preview; say so in the Completion Notes.
+  - [ ] Check by eye, once, the dialog against the left frame of `mockups/02-location-pro-notify-signin.png` in a local run of a test page or the unit render (no prototype file is in the repository, so there is no parity manifest) and record any difference.
+  - [x] Completion Notes: `Legal docs: no change` with the reason (Dev Notes, "Legal documents"); `Architecture diagram: no change`; the preview fix as the one visible change; the commands run with results (failures that are not this story's named).
 
 ## Dev Notes
 
@@ -261,11 +262,11 @@ No new library or version. The dialog uses `@radix-ui/react-dialog` and the exis
 
 ## Global Rules References
 
-- [ ] `_bmad-output/project-context.md` and the area files `project-rules/frontend-ui.md`, `security.md`, `testing.md`
-- [ ] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
-- [ ] Architecture spine `festgrid-architecture-spine.md`: AD-73 (rules 3, 9, 10), AD-33, AD-6, AD-5 (no event), AD-3 (no schema change)
-- [ ] `_bmad-output/planning-artifacts/scout-shared-contracts.md` sections 1, 2, 4.1, 8.4, 10, 11, 12, 13
-- [ ] Infrastructure docs: `docs/infrastructure/index.md` (no shard needs a change)
+- [x] `_bmad-output/project-context.md` and the area files `project-rules/frontend-ui.md`, `security.md`, `testing.md`
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
+- [x] Architecture spine `festgrid-architecture-spine.md`: AD-73 (rules 3, 9, 10), AD-33, AD-6, AD-5 (no event), AD-3 (no schema change)
+- [x] `_bmad-output/planning-artifacts/scout-shared-contracts.md` sections 1, 2, 4.1, 8.4, 10, 11, 12, 13
+- [x] Infrastructure docs: `docs/infrastructure/index.md` (no shard needs a change)
 
 ## Implementation Plan (Rule-Compliant)
 
@@ -302,12 +303,12 @@ No new library or version. The dialog uses `@radix-ui/react-dialog` and the exis
 
 ## Pre-Coding Approval Gate
 
-State: **pending approval** (default for a new story; the batch decisions file approves the gate of Story 16.5 only and holds no approval for this story).
+State: **approved** by delegate: decider on 2026-12-26 (source: `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C20-parta.md`, "Story 16.7", "Gate approval 2026-12-26").
 
-- [ ] Scope confirmation: AC 1 to 16 only; the hook extraction (with its separate preview-fix commit), `showCurrentLocation`, the pure label helper, the presentational dialog, the connected wrapper, the translations and their tests; **no** mount on a page, no API or schema change, no analytics, no legal text.
-- [ ] Architecture and boundary confirmation: dialog and picker prop in `packages/ui`; hook, sheet, wrapper, queries in `apps/web`; label helper in `packages/domain/src/scout`; contracts 8.4 props kept (two optional additions); nothing stores a place or the device position.
-- [ ] Testing plan confirmation: the tests of "Testing Requirements", the two existing dialog test files unedited, the three accessibility suites.
-- [ ] Choices that go beyond the epic's wording, each with its source:
+- [x] Scope confirmation: AC 1 to 16 only; the hook extraction (with its separate preview-fix commit), `showCurrentLocation`, the pure label helper, the presentational dialog, the connected wrapper, the translations and their tests; **no** mount on a page, no API or schema change, no analytics, no legal text.
+- [x] Architecture and boundary confirmation: dialog and picker prop in `packages/ui`; hook, sheet, wrapper, queries in `apps/web`; label helper in `packages/domain/src/scout`; contracts 8.4 props kept (two optional additions); nothing stores a place or the device position.
+- [x] Testing plan confirmation: the tests of "Testing Requirements", the two existing dialog test files unedited, the three accessibility suites.
+- [x] Choices that go beyond the epic's wording, each with its source:
   1. **The hook stays in this story, as Task 2 and 3, each its own commit** (a pure refactor first, then the fix). Source: owner, 2026-12-26 (question of the root session).
   2. **The preview quirk of the set-default dialog is fixed, in the separate second commit.** Source: owner, 2026-12-26.
   3. **`onRetrySavedLocations?` and `className?` are added to the props of contracts 8.4.** Source: contracts opening paragraph ("a story may add a field or parameter to a shape"); Gate 2 (an error needs a retry).
@@ -319,30 +320,30 @@ State: **pending approval** (default for a new story; the batch decisions file a
   9. **The label helper is in `packages/domain/src/scout/`**, which belongs to Story 16.4 ("later stories only add"). Source: contracts 11; the persistent rule that a reusable pure function goes to `packages/domain`.
   10. **No `-preview` branch and no parity manifest** (nothing mounts the dialog; no prototype file is in the repository). Source: `CLAUDE.md` section 7.
   11. **`Legal docs: no change`**, the trigger first applies in Story 16.6. Source: `CLAUDE.md` section 8.
-- [ ] Explicit approval state: pending
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep found no prerequisite story for 16.7; Gate 2's one gap (a separate story for the hook) was **accepted by the owner as not split** on 2026-12-26.
+- [x] Explicit approval state: approved (delegate: decider, 2026-12-26)
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep found no prerequisite story for 16.7; Gate 2's one gap (a separate story for the hook) was **accepted by the owner as not split** on 2026-12-26.
 
 ## Testing Requirements
 
-- [ ] **Hook (`use-place-picker.test.tsx`, `msw`):** debounce 300 ms and the 3-character minimum (2 characters send nothing); a suggestion centres the map and exposes its point **and** label; a failed `previewLocation(placeId)` leaves `coordinates` `null` and the status `error`; a point preview loading, resolved and error text (coordinates fallback); typing clears the choice, the point and the error; `reset(initial)` for an edit and for a seeded value; the edit rule (no preview for the point the dialog opened with, a changed point previews); the map view keeps its zoom on confirm; **no import of the device position** (the hook's source has no `useViewerLocation`).
-- [ ] **Existing dialogs (unedited guards):** `location-form-dialog.test.tsx`, `set-default-location-dialog.test.tsx` green after commit 1 **and** after commit 2. **New** `set-default-location-dialog.current-location.test.tsx`: after "Use my current location" the field shows the resolved address; when the preview fails it shows the coordinates fallback; an edit with stored coordinates keeps its text until the point changes.
-- [ ] **`LocationPickerField`:** new cases: `showCurrentLocation={false}` renders no `use-current-location` button (queryByRole null, not just hidden); omitted and `true` render it as before.
-- [ ] **`buildPickedPlaceLabel` (`packages/domain`, 100%):** address wins; trimmed; blank address falls back to the place name; both blank falls back to `lat, lng` with four decimals (negative values, zero, rounding up); 200 code points kept whole, 201 cut to 200; an emoji (one code point, two UTF-16 units) at the cut is not split; the result is never empty.
-- [ ] **`ScoutLocationDialog` (Testing Library):** every row and its hint; the result for each of the four kinds, with `radiusMeters` in metres and **no coordinates for `CURRENT_POSITION` and `SAVED_LOCATION`**; Cancel, Escape, overlay click and the close button call `onOpenChange(false)` and never `onConfirm`; reopening starts again from `value` (a half-changed draft is gone); the radius defaults (value, saved row, 5), the kept hand-set number, clamping of 500 m and 80 km radii; `aria-valuetext`; no slider for Everywhere; the device row: no request on open with `CURRENT_POSITION`, one request per choosing, status texts, the retry button, the row stays selected on `denied`; the table of reasons (each priority, button enabled when none); saved states (loading keeps the three fixed rows, error with retry, empty without the heading, gone id with the note, loading holds the saved row of `value`); long name truncated with the full accessible name; `ph-no-capture` on overlay and content; `placePicker` is rendered inside "another place".
-- [ ] **`ScoutLocationDialogConnected` (`msw`, real hook):** the search path (typing, suggestion, `pickedPlace` null while resolving, then set, then Use this place confirms `PICKED_PLACE` with the label from the preview); a failed suggestion preview gives no place and the failure text; the map path (open the sheet, set a marker, confirm: label from the preview, and the coordinates label when the preview fails); **no "use my current location" button anywhere and no marker or centre from a held device position**; choosing the device row calls `captureExplicit` once (mocked `useViewerLocation`) and maps its errors to `'denied'` and `'unavailable'`; saved locations read through `getMyLocations` (not requested while closed); **no non-query request is sent** (no `createUserLocation`); Escape in the sheet closes only the sheet and the draft survives; focus returns to "Pick on map"; the source-scan tests (no analytics import, no `localStorage` or `sessionStorage`, no `nuqs` or router in the new files).
-- [ ] **Accessibility (the three suites):** axe on every state of AC 14; keyboard: arrow keys move the row, Tab order (rows, slider, picker, footer), Escape layers; screen reader: dialog name, row names with the radius, the status and alert regions exist before their text.
-- [ ] **Translations:** the key sets of `ScoutLocation` in `en.json` and `id.json` are equal and every key the labels type needs is present.
-- [ ] **E2E (Playwright):** none required: no page mounts the dialog yet; the first end-to-end path is Story 16.8 or 16.10. Say so in the Completion Notes.
-- [ ] **Time in tests:** no test reads the real clock for an exact value (the debounce tests use fake timers).
-- [ ] The pull request does not lower the overall coverage (the domain gate stays at 100%).
+- [x] **Hook (`use-place-picker.test.tsx`, `msw`):** debounce 300 ms and the 3-character minimum (2 characters send nothing); a suggestion centres the map and exposes its point **and** label; a failed `previewLocation(placeId)` leaves `coordinates` `null` and the status `error`; a point preview loading, resolved and error text (coordinates fallback); typing clears the choice, the point and the error; `reset(initial)` for an edit and for a seeded value; the edit rule (no preview for the point the dialog opened with, a changed point previews); the map view keeps its zoom on confirm; **no import of the device position** (the hook's source has no `useViewerLocation`).
+- [x] **Existing dialogs (unedited guards):** `location-form-dialog.test.tsx`, `set-default-location-dialog.test.tsx` green after commit 1 **and** after commit 2. **New** `set-default-location-dialog.current-location.test.tsx`: after "Use my current location" the field shows the resolved address; when the preview fails it shows the coordinates fallback; an edit with stored coordinates keeps its text until the point changes.
+- [x] **`LocationPickerField`:** new cases: `showCurrentLocation={false}` renders no `use-current-location` button (queryByRole null, not just hidden); omitted and `true` render it as before.
+- [x] **`buildPickedPlaceLabel` (`packages/domain`, 100%):** address wins; trimmed; blank address falls back to the place name; both blank falls back to `lat, lng` with four decimals (negative values, zero, rounding up); 200 code points kept whole, 201 cut to 200; an emoji (one code point, two UTF-16 units) at the cut is not split; the result is never empty.
+- [x] **`ScoutLocationDialog` (Testing Library):** every row and its hint; the result for each of the four kinds, with `radiusMeters` in metres and **no coordinates for `CURRENT_POSITION` and `SAVED_LOCATION`**; Cancel, Escape, overlay click and the close button call `onOpenChange(false)` and never `onConfirm`; reopening starts again from `value` (a half-changed draft is gone); the radius defaults (value, saved row, 5), the kept hand-set number, clamping of 500 m and 80 km radii; `aria-valuetext`; no slider for Everywhere; the device row: no request on open with `CURRENT_POSITION`, one request per choosing, status texts, the retry button, the row stays selected on `denied`; the table of reasons (each priority, button enabled when none); saved states (loading keeps the three fixed rows, error with retry, empty without the heading, gone id with the note, loading holds the saved row of `value`); long name truncated with the full accessible name; `ph-no-capture` on overlay and content; `placePicker` is rendered inside "another place".
+- [x] **`ScoutLocationDialogConnected` (`msw`, real hook):** the search path (typing, suggestion, `pickedPlace` null while resolving, then set, then Use this place confirms `PICKED_PLACE` with the label from the preview); a failed suggestion preview gives no place and the failure text; the map path (open the sheet, set a marker, confirm: label from the preview, and the coordinates label when the preview fails); **no "use my current location" button anywhere and no marker or centre from a held device position**; choosing the device row calls `captureExplicit` once (mocked `useViewerLocation`) and maps its errors to `'denied'` and `'unavailable'`; saved locations read through `getMyLocations` (not requested while closed); **no non-query request is sent** (no `createUserLocation`); Escape in the sheet closes only the sheet and the draft survives; focus returns to "Pick on map"; the source-scan tests (no analytics import, no `localStorage` or `sessionStorage`, no `nuqs` or router in the new files).
+- [x] **Accessibility (the three suites):** axe on every state of AC 14; keyboard: arrow keys move the row, Tab order (rows, slider, picker, footer), Escape layers; screen reader: dialog name, row names with the radius, the status and alert regions exist before their text.
+- [x] **Translations:** the key sets of `ScoutLocation` in `en.json` and `id.json` are equal and every key the labels type needs is present.
+- [x] **E2E (Playwright):** none required: no page mounts the dialog yet; the first end-to-end path is Story 16.8 or 16.10. Say so in the Completion Notes.
+- [x] **Time in tests:** no test reads the real clock for an exact value (the debounce tests use fake timers).
+- [x] The pull request does not lower the overall coverage (the domain gate stays at 100%).
 
 ## Deliverables Checklist
 
-- [ ] Commit 1 (pure refactor) and commit 2 (preview fix) as two separate commits, with the existing dialog tests unedited
-- [ ] `showCurrentLocation`, the label helper, `ScoutLocationDialog`, `ScoutLocationDialogConnected`, the `ScoutLocation` translations and all tests
-- [ ] The three accessibility suites (and the `apps/web` ones) cover the dialog and the wrapper
-- [ ] `pnpm --filter @festgrid/domain test`, `pnpm --filter @festgrid/ui test`, `pnpm --filter web test`, lints and builds pass
-- [ ] Completion Notes record: the pre-coding choices as approved, the commands run with results (failures that are not this story's named), `Legal docs: no change`, `Architecture diagram: no change`, the preview fix as the one visible change, that no `-preview` push and no E2E apply yet, and any difference found against the mockup
+- [x] Commit 1 (pure refactor) and commit 2 (preview fix) as two separate commits, with the existing dialog tests unedited
+- [x] `showCurrentLocation`, the label helper, `ScoutLocationDialog`, `ScoutLocationDialogConnected`, the `ScoutLocation` translations and all tests
+- [x] The three accessibility suites (and the `apps/web` ones) cover the dialog and the wrapper
+- [x] `pnpm --filter @festgrid/domain test`, `pnpm --filter @festgrid/ui test`, `pnpm --filter web test`, lints and builds pass
+- [x] Completion Notes record: the pre-coding choices as approved, the commands run with results (failures that are not this story's named), `Legal docs: no change`, `Architecture diagram: no change`, the preview fix as the one visible change, that no `-preview` push and no E2E apply yet, and any difference found against the mockup
 
 ## Out of Scope
 
@@ -357,16 +358,16 @@ State: **pending approval** (default for a new story; the batch decisions file a
 
 ## Definition of Done
 
-- [ ] AC 1 to 16 satisfied
-- [ ] Required tests passing (new tests and the unedited existing guards)
-- [ ] Lint and type checks passing for the touched packages (`@festgrid/domain`, `@festgrid/ui`, `web`)
-- [ ] Accessibility: the WCAG 2.2 AA suites include the dialog and the wrapper in every state of AC 14 (focus, names, live regions, target size, reduced motion)
-- [ ] Legal docs: checked against `CLAUDE.md` section 8; `Legal docs: no change` written in the Completion Notes
-- [ ] Architecture diagram: `Architecture diagram: no change` stated (no service, queue, Lambda, scraper, database, host or major library added)
+- [x] AC 1 to 16 satisfied
+- [x] Required tests passing (new tests and the unedited existing guards)
+- [x] Lint and type checks passing for the touched packages (`@festgrid/domain`, `@festgrid/ui`, `web`)
+- [x] Accessibility: the WCAG 2.2 AA suites include the dialog and the wrapper in every state of AC 14 (focus, names, live regions, target size, reduced motion)
+- [x] Legal docs: checked against `CLAUDE.md` section 8; `Legal docs: no change` written in the Completion Notes
+- [x] Architecture diagram: `Architecture diagram: no change` stated (no service, queue, Lambda, scraper, database, host or major library added)
 
 ## Completion Status
 
-- [ ] Implementation complete. Status `ready-for-dev`; the Pre-Coding Approval Gate is pending.
+- [x] Implementation complete. Status `review`; the Pre-Coding Approval Gate is approved. One manual check stays open for the reviewer (Task 9, the visual comparison with mockup 02; see Completion Notes).
 
 Ultimate context engine analysis completed - comprehensive developer guide created.
 
@@ -374,24 +375,53 @@ Ultimate context engine analysis completed - comprehensive developer guide creat
 
 ### Agent Model Used
 
-_To be filled by the dev agent._
+Claude Sonnet 5.5 (`claude-sonnet-5-5`), bmad-dev-story, 2026-12-26.
 
 ### Implementation Plan
 
-_To be filled by the dev agent._
+- **Hook (`apps/web/src/features/locations/use-place-picker.ts`).** One `usePlacePicker({ enabled, labels })`: text, debounced (300 ms, 3+ characters) autocomplete, chosen suggestion, pending point, point preview (`usePreviewLocationQuery`, no retry), geolocation error text, map view and open flag. The background suggestion preview uses `PreviewLocationDocument` and returns `suggestionPoint` (`idle`, `loading`, `resolved`, `error`, with point, address and name); a newer action makes an older answer stale. `reset(initial)` is called by each dialog on opening; a point equal to `initial.coordinates` is not previewed and keeps the stored text, and any explicit pick (`applyPoint`, map confirm) clears that "opening point". The hook never reads the device position (a test scans its source).
+- **Two commits.** Commit 1 (`fa6c0a3`) reproduced the set-default quirk with the temporary `previewGate: 'after-map-confirm'` option; the two dialog test files passed unedited. Commit 2 (`4aff7ec`) deleted the option and added `set-default-location-dialog.current-location.test.tsx`.
+- **Map sheet.** `PlacePickerMapSheet` (moved with `git mv`) takes `labels`, `className` and `restoreFocus`; its in-sheet search stays inside it (its map view, marker and confirm come from the hook through `picker.map.sheetProps`).
+- **Dialog.** `ScoutLocationDialog` is a Radix Dialog; the draft (row, radius, "hand-set" flag) lives in a body component that is mounted only while the dialog is open, so every opening starts from `value`. The reason for the disabled button is the pure `getScoutLocationConfirmReason` (table test). Saved rows use positional DOM values (`saved-0`) because a screen reader speaks a radio's value; the draft keeps the id.
+- **Wrapper.** `ScoutLocationDialogConnected` reads `getMyLocations` (`enabled: open && session`), asks the device only inside `onRequestDevicePosition` (the answer is dropped), builds `pickedPlace` and its status from the hook, and renders the map sheet as a sibling of the dialog. It resets the hook on every open and close.
 
 ### Debug Log References
 
-_None yet._
+- Merge of `origin/master` (Task 1): conflicts in `sprint-status.yaml` (rule: later time, higher status), `backlog.yaml` and `deferred-work.md` (both sides kept) and the 16.5 story file (the branch's version kept); owner answer "Resolve all by keeping both".
+- The set-default fallback text showed the key path (`SubscriptionsPage.addressPreviewErrorFallback`): a bare `t()` of an ICU message with `{lat}`, `{lng}`. Fixed in commit 2 by passing the values.
+- Radix `Dialog` without a Trigger does not return focus (it focuses its trigger ref, which is empty): the dialog and the sheet remember the opener themselves.
+- First full `pnpm test` run: one failure, `EventDetailWrapper.test.tsx` "one request per event and locale is shared with the contact section"; it passes alone (182 tests) and the whole `web` package passed on a second run. A load-sensitive test of Story 11/12 code this story does not touch.
 
 ### Completion Notes List
 
-_None yet._
+- All 16 acceptance criteria are implemented; Tasks 1 to 9 are done except the by-eye comparison with mockup 02 (see below).
+- **Pre-coding choices as approved** (gate approved by delegate: decider, 2026-12-26): hook stays in this story as two commits; preview quirk fixed in the second; `onRetrySavedLocations?` and `className?` added to the contract props; `ScoutLocationDialogConnected` built here; `Legal docs`, preview and diagram decisions below.
+- **Additions beyond the written ACs, for the reviewer:** (1) a third optional prop `pickedPlaceStatus` (`'none' | 'resolving' | 'failed'`) on `ScoutLocationDialog`, because AC 9 and AC 11 need the dialog to tell "resolving" and "failed" from "nothing picked" while `pickedPlace` is `null`; contracts 8.4 allows added fields, but it is not in the contracts text. (2) `restoreFocus` on the map sheet (only the Scout wrapper passes it). (3) `previewFallback` of the set-default dialog now interpolates (see Debug Log). (4) Confirm calls `onConfirm` once and then `onOpenChange(false)` (the epic text does not say who closes the dialog). (5) After an explicit pick of the same point an edit opened with, the preview runs (it used to leave "resolving address..." for ever in the saved-location form).
+- **The one visible change of the refactor:** in the default-location dialog, after "Use my current location" the field now shows the resolved address (or the coordinates fallback if the preview fails) instead of "resolving address..." for ever. The saved-location form is unchanged.
+- **Not done: the by-eye comparison of the dialog with the left frame of `mockups/02-location-pro-notify-signin.png`**, and the manual checks of AC 15 that jsdom cannot make: footer always visible at 320 px and 200 % zoom with the keyboard open, and the suggestion list not clipped by the scrolling body. No browser was available in this session. The structure (rows, yellow title bar, slider, two footer buttons) follows `LocationFilterDialog`; a reviewer should look once in a browser. No parity manifest exists (no prototype file).
+- **No `-preview` push, no E2E:** no page mounts the dialog until Story 16.8, so there is nothing to look at on a Vercel preview and no end-to-end path yet.
+- **Legal docs: no change.** The dialog stores nothing, adds no vendor, cookie, storage key, analytics event or retention change, and nothing goes live (the trigger first applies in Story 16.6).
+- **Architecture diagram: no change.**
+- **Commands run (repo root, through `run-check.ts`):** `--kind lint` all 8 tasks pass; `--kind build` all 8 tasks pass; `--kind test` unfiltered: 10 of 13 tasks passed on the first run and the one failure was the `EventDetailWrapper` test named above; `--kind test --filter web` then passed fully, `--filter @festgrid/ui` passed, `@festgrid/domain` passed with 100 % coverage (`node scripts/coverage-badge.mjs --check`: current). Guards unedited and green: `location-form-dialog.test.tsx`, `set-default-location-dialog.test.tsx`, `LocationPickerField.test.tsx` (existing cases), `LocationFilterDialog` tests, `overlay-single-copy.ratchet.test.ts`, `token-contrast.test.ts`. `sprint-status-comment-check.py` is clean.
+- No PostHog or other analytics event, no `console.*` of a place, no storage or URL write in the new files (source-scan tests).
 
 ### File List
 
-_None yet._
+- `apps/web/src/features/locations/use-place-picker.ts` (new), `use-place-picker.test.tsx` (new)
+- `apps/web/src/features/locations/place-picker-map-sheet.tsx` (moved from `apps/web/src/app/[locale]/settings/locations/map-picker-sheet.tsx`, which is deleted)
+- `apps/web/src/app/[locale]/settings/locations/location-form-dialog.tsx` (updated)
+- `apps/web/src/app/[locale]/settings/account/set-default-location-dialog.tsx` (updated), `set-default-location-dialog.current-location.test.tsx` (new)
+- `apps/web/src/features/scout/ScoutLocationDialogConnected.tsx` (new), `ScoutLocationDialogConnected.test.tsx` (new)
+- `apps/web/src/a11y/scout-location-mocks.ts`, `scout-location-support.tsx`, `scout-location-wcag-automated.test.tsx`, `scout-location-wcag-keyboard.test.tsx`, `scout-location-wcag-screen-reader.test.tsx` (new)
+- `apps/web/locales/en.json`, `apps/web/locales/id.json` (namespace `ScoutLocation`)
+- `packages/ui/src/features/scout/ScoutLocationDialog.tsx`, `ScoutLocationDialog.types.ts`, `ScoutLocationDialog.test.tsx`, `scout-location-confirm-reason.ts`, `test-labels.ts`, `index.ts` (new)
+- `packages/ui/src/index.ts` (export of `features/scout`)
+- `packages/ui/src/features/locations/LocationPickerField.tsx`, `LocationPickerField.types.ts`, `LocationPickerField.test.tsx` (two new cases)
+- `packages/ui/src/a11y/wcag-automated.test.tsx`, `wcag-keyboard.test.tsx`, `wcag-screen-reader.test.tsx` (cases added)
+- `packages/domain/src/scout/picked-place-label.ts`, `picked-place-label.test.ts` (new); `packages/domain/src/scout/index.ts`, `packages/domain/src/public-api.test.ts` (updated)
+- `_bmad-output/implementation-artifacts/16-7-choose-where-a-filter-looks.md`, `sprint-status.yaml` (status); the merge also touched `16-5-...md`, `backlog.yaml`, `deferred-work.md`, `sprint-status.yaml` (conflict resolution only)
 
 ## Change Log
 
 - 2026-12-26: Story created (`bmad-create-story`, slice C20 part A). Epic readiness report used for Gate 1 and Gate 3; Gate 2 run (one gap: hook as its own story, decided by the owner to stay in 16.7; one soft point). Owner answers recorded: hook stays in this story; the set-default preview quirk is fixed in a separate commit.
+- 2026-12-26: Implemented (`bmad-dev-story`): shared `usePlacePicker` hook and moved map sheet (commit `fa6c0a3`, pure refactor), the preview fix (commit `4aff7ec`), `showCurrentLocation`, `buildPickedPlaceLabel`, `ScoutLocationDialog`, `ScoutLocationDialogConnected`, `ScoutLocation` translations, accessibility suites. Status set to `review`. Open: the visual check against mockup 02.

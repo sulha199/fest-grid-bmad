@@ -4,7 +4,7 @@
  * that imported this file (and through it the wrapper and the mocked modules) would wait on itself.
  */
 import React from 'react';
-import { render } from '@testing-library/react';
+import { render, type RenderResult } from '@testing-library/react';
 import { graphql, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { NextIntlClientProvider } from 'next-intl';
@@ -42,7 +42,7 @@ export function ScoutDialogHarness({ initial = null, initialOpen = true }: { ini
   );
 }
 
-export function renderScoutDialog(props: React.ComponentProps<typeof ScoutDialogHarness> = {}) {
+export function renderScoutDialog(props: React.ComponentProps<typeof ScoutDialogHarness> = {}): RenderResult {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
