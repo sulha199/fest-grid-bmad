@@ -79,6 +79,8 @@ Start condition checked by the root on 2026-12-26: slices C15 and C16 are merged
 
 ## Story 15.10
 
+- A read that finishes just after a reset must not refill the record: the `discovered_ids` write in `record-discovery-read.ts` is skipped, in the same statement, when `reset_at` is later than the read's `now`; one test. (owner, 2026-12-26, question of the root session)
+
 - This batch builds the API part only: the `personalizationEnabled` field on the settings query and input, the delete of the bucket in the same change, `inputs_changed_at`, and `resetPersonalization`. The panel, the translations, the analytics event and the legal and privacy text are batch `s-C17-web`. (root, applying the split above)
 
 ## HOLD 2026-12-26: rows of Stories 15.12 and 16.7
@@ -88,3 +90,5 @@ Start condition checked by the root on 2026-12-26: slices C15 and C16 are merged
 ## Story 15.9: what did not run after the extra round, 2026-12-26
 
 - The extra follow-up round was committed (`8bd0a22`), then the pipeline's test check stopped on one failing test (`profile-lookup-attempts-store.test.ts`, `budgetMs` 24999 instead of 25000; backlog FIND-261226-rh6). On the resume the pipeline treated Story 15.9 as finished: **the third review did not run and the test check was not repeated.** The end-of-slice review and CI on the pull request cover the follow-up commit. (root, a fact of the run, not an owner decision)
+
+- The owner accepted the end-of-slice review and CI as enough for the last fix of Story 15.9; no separate third review. (owner, 2026-12-26, question of the root session)
