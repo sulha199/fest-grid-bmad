@@ -39,7 +39,7 @@ test('./scout is declared in package.json exports, points at dist/scout/index.js
   const scout = await import(pathToFileURL(join(srcDir, 'scout', 'index.ts')).href);
   for (const name of [
     'normalizeScoutFilterParts', 'validateScoutFilterParts', 'keywordHasLetterOrDigit', 'evaluateScoutFilterCap',
-    'buildScoutCondition', 'findScoutFilterProblem', 'buildScoutListKey', 'hasDeviceMoved',
+    'buildScoutCondition', 'findScoutFilterProblem', 'buildScoutListKey', 'hasDeviceMoved', 'buildPickedPlaceLabel',
   ]) {
     assert.equal(typeof scout[name], 'function', name);
   }
@@ -50,7 +50,7 @@ test('./scout is declared in package.json exports, points at dist/scout/index.js
   const config = await import(pathToFileURL(join(srcDir, 'scout', 'config.ts')).href);
   assert.equal(Object.keys(config).length, 9);
   for (const [name, value] of Object.entries(config)) assert.equal(scout[name], value, name);
-  for (const file of ['scout-filter-input', 'scout-filter-cap', 'build-scout-condition', 'scout-list-key']) {
+  for (const file of ['scout-filter-input', 'scout-filter-cap', 'build-scout-condition', 'scout-list-key', 'picked-place-label']) {
     const source = await import(pathToFileURL(join(srcDir, 'scout', `${file}.ts`)).href);
     // `compileScoutFilter` is module-internal on purpose: the barrel names only the public functions.
     for (const name of Object.keys(source).filter((n) => n !== 'compileScoutFilter')) assert.equal(name in scout, true, `${file}: ${name}`);

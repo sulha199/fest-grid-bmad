@@ -12,6 +12,7 @@ export function LocationPickerField({
   onSearchInputChange,
   onSelectSuggestion,
   onUseCurrentLocation,
+  showCurrentLocation = true,
   onPickOnMap,
   resolvedPreview,
   error,
@@ -108,18 +109,20 @@ export function LocationPickerField({
 
       {/* Geo/Map Trigger Buttons */}
       <div className="flex gap-2 pt-1">
-        <button
-          type="button"
-          id="use-current-location"
-          disabled={isCurrentLocationDisabled}
-          onClick={onUseCurrentLocation}
-          className="inline-flex items-center gap-1.5 rounded border border-input bg-background px-2.5 py-1.5 text-xs font-semibold hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {isGeoCapturing ? (
-            <span className="animate-spin inline-block w-3 h-3 border-2 border-current border-t-transparent rounded-full" />
-          ) : null}
-          {useCurrentLocationLabel}
-        </button>
+        {showCurrentLocation ? (
+          <button
+            type="button"
+            id="use-current-location"
+            disabled={isCurrentLocationDisabled}
+            onClick={onUseCurrentLocation}
+            className="inline-flex items-center gap-1.5 rounded border border-input bg-background px-2.5 py-1.5 text-xs font-semibold hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isGeoCapturing ? (
+              <span className="animate-spin inline-block w-3 h-3 border-2 border-current border-t-transparent rounded-full" />
+            ) : null}
+            {useCurrentLocationLabel}
+          </button>
+        ) : null}
         <button
           type="button"
           id="pick-on-map"

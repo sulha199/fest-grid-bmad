@@ -6,3 +6,5 @@ export * from './scout-filter-cap.js';
 export { buildScoutCondition, findScoutFilterProblem, SCOUT_CONDITION_FIELDS } from './build-scout-condition.js';
 export type { ScoutPlaces, ScoutFilterProblem } from './build-scout-condition.js';
 export { buildScoutListKey, hasDeviceMoved } from './scout-list-key.js';
+export { buildPickedPlaceLabel } from './picked-place-label.js';
+export type { PickedPlaceLabelInput } from './picked-place-label.js';

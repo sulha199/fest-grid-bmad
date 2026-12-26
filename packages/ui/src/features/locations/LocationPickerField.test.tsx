@@ -219,4 +219,19 @@ describe('LocationPickerField Component', () => {
     fireEvent.change(input, { target: { value: 'Jakarta' } });
     expect(screen.getByText('Jakarta, Indonesia')).toBeInTheDocument();
   });
+
+  it('showCurrentLocation={false} renders no "use my current location" button at all', () => {
+    const { onUseCurrentLocation: _unused, ...rest } = defaultProps;
+    const { container } = render(<LocationPickerField {...rest} showCurrentLocation={false} />);
+    expect(screen.queryByRole('button', { name: 'Use my current location' })).toBeNull();
+    expect(container.querySelector('#use-current-location')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Pick on map' })).toBeInTheDocument();
+  });
+
+  it('shows the button by default and when showCurrentLocation is true', () => {
+    const { rerender } = render(<LocationPickerField {...defaultProps} />);
+    expect(screen.getByRole('button', { name: 'Use my current location' })).toBeInTheDocument();
+    rerender(<LocationPickerField {...defaultProps} showCurrentLocation />);
+    expect(screen.getByRole('button', { name: 'Use my current location' })).toBeInTheDocument();
+  });
 });
