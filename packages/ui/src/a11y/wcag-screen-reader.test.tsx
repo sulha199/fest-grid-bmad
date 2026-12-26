@@ -100,6 +100,21 @@ describe('screen reader: navbar', () => {
   });
 });
 
+describe('screen reader: signed-in menu, History entry (Story 15.3)', () => {
+  it('speaks the History entry as a link named History, not the raw key', async () => {
+    render(
+      <AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels}
+        userMenuLabels={{ archive: 'Archive', history: 'History', widgets: 'Widgets', close: 'Close' }}>
+        <h1>Page</h1>
+      </AppShell>,
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Shulha' })[0]);
+    const log = await spoken(screen.getByTestId('user-menu'), 60);
+    expect(has(log, 'link, History')).toBe(true);
+    expect(has(log, 'link, history')).toBe(false);
+  });
+});
+
 describe('screen reader: signed-out menu', () => {
   it('speaks Log in, the language group with the current language pressed, and the legal pages', async () => {
     render(

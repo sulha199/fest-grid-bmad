@@ -1,12 +1,13 @@
-# Review 1 of slice C15 (Stories 15.3 API part and 15.5)
+# Slice review 1 of slice C15 (Stories 15.3 and 15.5)
 
-Diff: `git diff origin/master...HEAD` (55 files, +4063/-161). Layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor (all three ran; each read the three backend rule files). Rules read by me: project-context.md, backend-database.md, security.md, testing.md. No owner decision of `C15_review1.md` was needed; none contradicts a finding.
+Diff: `git diff origin/master...HEAD` (59 files, +3188/-77; the web part of 15.3; the API part and 15.5 are already on master). Spec: both story files, the ledger, the owner decisions extract (`C15_review1.md`; nothing in it needed a question).
+Layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor all returned. No layer failed.
+Rules read (this session): project-context.md, frontend-ui.md, security.md, testing.md. Each reviewer reported the same four files.
+Cross-story check: 15.5 (bucket, API) and 15.3 web share no changed surface in this diff; the privacy text mentions the stored ordering and matches 15.5's rebuild behaviour; no contradiction found. The per-story rounds 1 and 2 already deferred most findings below (FIND-261226-2p8, -qdw, -niy), so they are not repeated.
 
 ## Patches
 
-1. `apps/backend/src/lib/discovery/read-own-bucket.ts:54-58` and `apps/backend/src/lib/discovery/refresh-discovery-bucket.ts:39` - after a day change, a rebuild that returns `REVOKED` (personalization went off, or `reset_at` later than the build) falls through and serves the old stored row (the comment says so). Contracts 2.4 and 15.5 AC 6 say a revoked build answers `DATE`. The "no row" path at line 46 already does it right, so the two paths disagree. Fix: on `REVOKED` return `null` here, and have `refreshDiscoveryBucket` mark the handle `available: false` (so `DiscoveryRefresh.bucket` answers `DATE`). Add one test for each path.
-2. `_bmad-output/implementation-artifacts/15-3-record-viewed-events-and-show-them-on-a-history-page.md` (Completion Notes) - no "Legal docs" line (CLAUDE.md section 8); 15.5 has one. This API part ships recording of viewed events, the 90-day delete and clear history, while nothing in the web calls them yet. Fix: add the line saying the check is made, that no legal file changes in this API pull request because no user can reach the feature before the web batch, and that the web batch (`s-C15-web`) must update the four files (view history, retention of 90 days, clear history). Do not leave it unrecorded.
-3. `apps/backend/src/schema/view-history.test.ts` and `apps/backend/src/lib/discovery/build-user-bucket.test.ts` (new test) - no test crosses the two stories: `build-user-bucket.test.ts` seeds `event_views` by hand and `view-history.test.ts` never builds a bucket. Add one integration case: `recordEventView` at levels 0, 1 and 2, then `loadUserBuildInputs` reads the same rows (opened ids and signals); `clearViewHistory` then a build reads none and marks the bucket stale; a row at 89 and one at 91 days agree between the History read and the build inputs (one shared cutoff).
+1. `packages/ui/src/a11y/wcag-automated-extended.test.tsx:107` (and `wcag-keyboard.test.tsx`, `wcag-screen-reader.test.tsx`; `apps/web/e2e/a11y.spec.ts` profile-menu scenario): the new profile-menu entry `history` (`profile-menu-entries.ts`, label from `HistoryPage.menuLabel`) has no case in the three `packages/ui` a11y suites. The `UserMenu` fixture labels have no `history` key, so the entry renders the raw key "history" there (`UserMenu.tsx:213` falls back to `entry.labelKey`) and its spoken name and link are never asserted. Why: frontend-ui.md Accessibility rule 7 (every new or changed control gets a case) and AC 14. Fix: add `history: 'History'` to the fixture labels and assert the menu item "History" with its link in the axe, keyboard and screen-reader suites.
 
 ## Decisions needed
 
@@ -14,26 +15,26 @@ None.
 
 ## Deferred
 
-Written to `_bmad-output/implementation-artifacts/deferred-work.md`, section "Deferred from: code review of slice C15 (2026-12-25)", backlog row `FIND-261225-3ol`.
+Registered as FIND-261226-pbe (one row) with the section "Deferred from: slice review 1 of slice C15 (2026-12-26)" in `deferred-work.md`.
 
-- `event-view-writers.ts:51`, `build-user-bucket.ts` - clear history, and `keepViewHistory` turned off, leave the stored bucket, `discovered_ids` and older view rows feeding ranking until the next refresh or expiry. By design of AD-66 rule 1 (the client asks for the refresh), but the privacy reading belongs to the web batch with the legal text.
-- `read-view-history.ts`, `resolvers.ts` - `totalCount: 0` on the History connection; `Event.lastViewedAt` set by mutating the row after the select, asserted only on `events`.
-- `resolvers.ts` `recordEventView` - no per-user budget; `false` stands for six reasons.
-- `refresh-discovery-bucket.ts:35-36` - a throw of `readUserBucketRow` or `isRowStale` fails the mutation raw, the read path serves `DATE`.
-- `user-discovery-state.ts:70` - `rows[0]` not checked; the 90-day cutoff and UUID regexes repeated in several files.
-- Test hygiene: a 2036 event in `read-own-bucket.test.ts`, the `storedRowOnly` seam in `discovery.test.ts`, no single-writer ratchet over the three writers of `event_views`.
+1. `apps/web/src/app/[locale]/history/history-content.tsx` (card labels block, about lines 60-90): the History page hand-copies the `cardLabels` and `buildEnumLabels` blocks and adds `HistoryPage.priceFrom`; a seventh copy of the card label set, no parity test. A later card-label change (Epic 11 or 12) must be repeated.
+2. `history-content.tsx` "Clear all" while `isStalled`: the destructive action shows beside a "could not load more" alert and its confirm text says every event, though the user may have seen only some.
+3. `privacy-content.tsx:45`: `keepViewHistory ?? true` vs the History page's `=== true` / `=== false` reading. The field is `Boolean!`, so it differs only while loading or on error. Low.
+4. `apps/web/e2e/history.spec.ts`: `networkidle` waits, deletes the real account's history without restoring it, skipped without `E2E_AUTH_STORAGE_STATE` (so it has never run in CI). Partly covered by FIND-261226-2p8 ("never run"); the rest is new.
+
+Already deferred by the per-story rounds (reported again by this review's layers, not re-registered): no `keepalive` on levels 1 and 2 and no bfcache re-arm; Next and Previous stop at the loaded pages; `['getMySettings', {}]` key and staleness; the English end-of-list string in `EventListView.tsx:176` shown on `/id/history`; Back leaving the site; midnight regroup; level 0 waiting for the settings read; failed refetch after Clear all; missing Playwright matrices.
 
 ## Dismissed
 
-- `inputs_changed_at` (request start) against `generated_at`: a location change or clear history committed during a build looks fresh (Edge 1, Blind, Auditor) - already deferred in 15.5 round 2 (`FIND-261225-tk5`).
-- `dayChanged` from the client's `timezone` argument (Edge 2) - already deferred in 15.5 round 2.
-- No time budget on the inline build; unbounded input loaders; `isRowStale` scans `events.created_at` unindexed; ingestion keeps rows stale (Edge 3, 4, Blind) - already deferred (15.5 round 1 section: measure on prod; the switch is off by default).
-- The 90-day delete loop without a budget (Edge 8, Blind) - already deferred in 15.3 review.
-- Raised statement ceilings, loosened `durableImageUrl` assertion, `generatedAt` as request start, the AC 14 literal key check (Auditor, Blind) - already deferred in 15.5 rounds 1 and 2.
-- State rows created while personalization is off by the location writers and clear history (Edge 6) - contract 2.5 says `markDiscoveryInputsChanged` upserts the row; `writeUserBucket` checks the switch first at line 112.
-- `record-discovery-read` overwriting `last_opened_at` for a day older than the window (Edge 10), `load-candidates` ids unvalidated (Edge 11), clock skew of `reset_at` (Edge 14) - callers validate, the window cannot be reached by a real request, skew of seconds only widens a window already deferred.
-- Three merge-winner chains (Blind) - the contracts require separate chains with different rules.
-- Cleanup of tests relying on cascades (Blind) - the row-count ratchet runs in CI and would fail; no failure seen.
-- Cross-story contradictions: none found. `event_views` retention, `markDiscoveryInputsChanged` callers, merge chain cap, `read-pipeline.ts` shared lines and the single-connection rule agree between the two stories.
+- Blind: `sentinelRef={isLast ? sentinelRef : () => undefined}` re-creates the observer (`history-content.tsx:328`). The last group gets the stable ref from `useInfiniteScroll`; only non-last groups get a fresh no-op, which observes nothing.
+- Blind: Privacy text section 7 "removed items may remain until you ask" contradicts Clear all (`privacy.en.md:74`). That line lists favorites, followed accounts, locations and API keys; viewed history has its own retention and deletion lines.
+- Blind: legal claims rest on backend code outside the diff (90 days, other users cannot see it). The API part is on master and covered by its own review; not a web finding.
+- Blind: `ph-no-capture` only on the page container, dialog and toasts outside it. The privacy text claims only the Viewed history page is left out; the second sentence of that paragraph says usage analytics can still record the page view.
+- Blind: StrictMode sends level 0 twice. Dev-only; the server upserts levels.
+- Blind: `isContextValidForRoute = historyEntries.length > 0`, order store never cleared on unmount, dual `EventListView` per group without the column toggle, menu label from the `HistoryPage` namespace, padding `p-6` vs `p-3`, tab `keepMounted`, unmerged test imports, hard-coded `setTimeout` absence waits, `shadow-hard` class assertion, DST test asserts kinds only: style, test-style or by-design choices with no concrete failure; the owner's page design (UX 2026-12-24) and story text cover the layout.
+- Blind: no docs, story or sprint-status change in the web diff. The story file and sprint-status are in the diff (6 `_bmad-output` files); the status move follows CLAUDE.md §6.
+- Blind: legal `lastUpdated` pinned literally in `page.test.tsx`. Matches the repo's existing pattern for the other legal tests.
+- Edge: double press on "Turn on history" (idempotent mutation); every loaded item dropped while `hasMore` (the server always sets `lastViewedAt`); clear failure toast when only the refetch fails (already deferred in round 2).
+- Auditor: Next and Previous contradict "Context-Aware Detail Views". The story and contracts section 4.2 allow it and the rule has a stated bypass; already deferred with an owner revisit.
 
 Result: patches

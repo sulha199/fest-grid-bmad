@@ -70,7 +70,11 @@
     "termsTitle": "Syarat Layanan | FestDaily",
     "termsDescription": "Syarat penggunaan FestDaily.",
     "privacyTitle": "Kebijakan Privasi | FestDaily",
-    "privacyDescription": "Data yang dikumpulkan FestDaily dan cara penggunaannya."
+    "privacyDescription": "Data yang dikumpulkan FestDaily dan cara penggunaannya.",
+    "historyTitle": "Riwayat dilihat | FestDaily",
+    "historyDescription": "Acara yang Anda buka dalam 90 hari terakhir.",
+    "privacySettingsTitle": "Pengaturan privasi | FestDaily",
+    "privacySettingsDescription": "Simpan atau hapus riwayat dilihat Anda."
   },
   "ModeratorToolsPage": {
     "actorRunsTabLabel": "Jalankan Scraper",
@@ -321,6 +325,7 @@
     "searchEmptyState": "Tidak ada acara yang cocok dengan pencarian Anda.",
     "priceFrom": "Mulai",
     "loadingMore": "Memuat lebih banyak acara...",
+    "endOfList": "Anda sudah sampai di akhir daftar.",
     "searchPlaceholder": "Cari berdasarkan nama, pengisi acara, atau lokasi...",
     "searchClearLabel": "Hapus pencarian",
     "showFiltersLabel": "Tampilkan filter",
@@ -341,7 +346,8 @@
   "PostCollectionPage": {
     "errorState": "Gagal memuat acara. Silakan coba lagi nanti.",
     "emptyState": "Semua acara dari postingan ini telah dihapus atau digabungkan.",
-    "loadingMore": "Memuat lebih banyak acara..."
+    "loadingMore": "Memuat lebih banyak acara...",
+    "endOfList": "Anda sudah sampai di akhir daftar."
   },
   "WizardChrome": {
     "previousStepLabel": "Langkah Sebelumnya",
@@ -746,6 +752,7 @@
     "searchEmptyState": "Tidak ada acara yang cocok dengan pencarian Anda.",
     "priceFrom": "Mulai Dari",
     "loadingMore": "Memuat lebih banyak acara...",
+    "endOfList": "Anda sudah sampai di akhir daftar.",
     "searchPlaceholder": "Cari berdasarkan nama, pengisi acara, atau lokasi...",
     "searchClearLabel": "Hapus pencarian",
     "showFiltersLabel": "Tampilkan filter",
@@ -782,6 +789,7 @@
     "searchEmptyState": "Tidak ada acara yang cocok dengan pencarian Anda.",
     "priceFrom": "Mulai dari",
     "loadingMore": "Memuat lebih banyak acara...",
+    "endOfList": "Anda sudah sampai di akhir daftar.",
     "searchPlaceholder": "Cari di feed Anda...",
     "searchClearLabel": "Hapus pencarian",
     "showFiltersLabel": "Tampilkan filter",
@@ -812,6 +820,7 @@
     "searchEmptyState": "Tidak ada acara favorit yang cocok dengan pencarian Anda.",
     "priceFrom": "Mulai",
     "loadingMore": "Memuat lebih banyak acara favorit...",
+    "endOfList": "Anda sudah sampai di akhir daftar.",
     "searchPlaceholder": "Cari di favorit Anda...",
     "searchClearLabel": "Bersihkan pencarian",
     "showFiltersLabel": "Tampilkan filter",
@@ -825,6 +834,7 @@
     "emptyState": "Anda tidak memiliki acara yang diarsipkan.",
     "priceFrom": "Mulai",
     "loadingMore": "Memuat lebih banyak acara yang diarsipkan...",
+    "endOfList": "Anda sudah sampai di akhir daftar.",
     "reasonExpired": "Kedaluwarsa",
     "reasonRemoved": "Dihapus oleh Moderasi",
     "reasonHiddenByMe": "Disembunyikan oleh Saya"
@@ -1064,6 +1074,7 @@
     "archive": "Arsip",
     "widgets": "Sematkan Widget",
     "aiFilters": "Filter AI Saya",
+    "privacySettings": "Pengaturan privasi",
     "moderatorItems": "Item Moderator",
     "moderatorTools": "Alat Moderator",
     "logout": "Keluar",
@@ -1698,5 +1709,54 @@
   },
   "Legal": {
     "lastUpdated": "Terakhir diperbarui: {date}"
+  },
+  "HistoryPage": {
+    "title": "Riwayat dilihat",
+    "menuLabel": "Riwayat dilihat",
+    "back": "Kembali",
+    "groupToday": "Hari ini",
+    "groupThisWeek": "Minggu ini",
+    "ended": "Sudah selesai",
+    "retention": "Riwayat disimpan 90 hari.",
+    "clearAll": "Hapus semua",
+    "clearConfirmTitle": "Hapus seluruh riwayat dilihat?",
+    "clearConfirmBody": "Semua acara di riwayat dilihat Anda akan dihapus. Tindakan ini tidak bisa dibatalkan.",
+    "clearConfirmAction": "Hapus semua",
+    "clearCancel": "Batal",
+    "cleared": "Riwayat dilihat dihapus",
+    "clearFailed": "Riwayat gagal dihapus. Coba lagi.",
+    "empty": "Acara yang Anda buka akan muncul di sini",
+    "offNoticeTitle": "Riwayat dilihat mati",
+    "offNoticeBody": "Acara baru yang Anda buka tidak disimpan. Entri di bawah tetap ada sampai berumur 90 hari atau sampai Anda menghapusnya.",
+    "turnOn": "Nyalakan riwayat",
+    "turnOnFailed": "Riwayat gagal dinyalakan. Coba lagi.",
+    "offEmpty": "Riwayat dilihat mati. Saat menyala, kami mencatat acara yang Anda buka supaya Anda bisa menemukannya lagi, selama 90 hari. Hanya Anda yang bisa melihatnya.",
+    "loadError": "Riwayat dilihat gagal dimuat.",
+    "retry": "Coba lagi",
+    "loadMoreError": "Acara lainnya gagal dimuat. Coba lagi.",
+    "loadingMore": "Memuat acara lainnya...",
+    "endOfList": "Anda sudah sampai di akhir daftar.",
+    "itemLoadingLabel": "Memuat riwayat dilihat",
+    "priceFrom": "Mulai"
+  },
+  "PrivacySettings": {
+    "title": "Privasi",
+    "historyPanelTitle": "Riwayat",
+    "keepHistoryLabel": "Simpan riwayat dilihat",
+    "keepHistoryHelp": "Disimpan 90 hari. Hanya Anda yang bisa melihatnya.",
+    "historyLink": "Lihat riwayat",
+    "historyTextLead": "Riwayat dilihat:",
+    "historyText": "kami mencatat acara yang Anda buka dan kira-kira lamanya dibaca, supaya Anda bisa menemukannya lagi. Disimpan 90 hari, hanya Anda yang bisa melihatnya. Anda bisa mematikannya atau menghapusnya kapan saja.",
+    "turnOffDialogTitle": "Hapus juga riwayat yang tersimpan?",
+    "turnOffDialogBody": "Mematikan riwayat menghentikan penyimpanan acara yang Anda buka.",
+    "turnOffAndDelete": "Matikan dan hapus",
+    "turnOffKeep": "Matikan, simpan riwayat",
+    "turnOffCancel": "Batal",
+    "loadError": "Pengaturan privasi gagal dimuat.",
+    "loadingLabel": "Memuat pengaturan privasi",
+    "retry": "Coba lagi",
+    "saveError": "Perubahan gagal disimpan. Coba lagi.",
+    "clearFailed": "Riwayat dilihat belum terhapus. Pengaturan sudah dimatikan, tetapi riwayat tersimpan masih ada. Coba hapus lagi.",
+    "historyDeleted": "Riwayat dilihat dihapus"
   }
 }

@@ -21,6 +21,7 @@ const baseProps = {
   sentinelRef: vi.fn(),
   isFetchingNextPage: false,
   loadingMoreLabel: 'Loading more...',
+  endOfListLabel: "You've reached the end of the list.",
 } as const;
 
 const future = '2999-01-01';

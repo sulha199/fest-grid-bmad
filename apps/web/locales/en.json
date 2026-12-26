@@ -70,7 +70,11 @@
     "termsTitle": "Terms of Service | FestDaily",
     "termsDescription": "The terms for using FestDaily.",
     "privacyTitle": "Privacy Policy | FestDaily",
-    "privacyDescription": "What data FestDaily collects and how it is used."
+    "privacyDescription": "What data FestDaily collects and how it is used.",
+    "historyTitle": "Viewed history | FestDaily",
+    "historyDescription": "The events you opened in the last 90 days.",
+    "privacySettingsTitle": "Privacy settings | FestDaily",
+    "privacySettingsDescription": "Keep or delete your viewed history."
   },
   "ModeratorToolsPage": {
     "actorRunsTabLabel": "Actor Runs",
@@ -321,6 +325,7 @@
     "searchEmptyState": "No events match your search.",
     "priceFrom": "From",
     "loadingMore": "Loading more events...",
+    "endOfList": "You've reached the end of the list.",
     "searchPlaceholder": "Search by name, performer, or location...",
     "searchClearLabel": "Clear search",
     "showFiltersLabel": "Show filters",
@@ -341,7 +346,8 @@
   "PostCollectionPage": {
     "errorState": "Failed to load events. Please try again later.",
     "emptyState": "Every event from this post has since been removed or merged.",
-    "loadingMore": "Loading more events..."
+    "loadingMore": "Loading more events...",
+    "endOfList": "You've reached the end of the list."
   },
   "WizardChrome": {
     "previousStepLabel": "Previous Step",
@@ -746,6 +752,7 @@
     "searchEmptyState": "No events match your search.",
     "priceFrom": "From",
     "loadingMore": "Loading more events...",
+    "endOfList": "You've reached the end of the list.",
     "searchPlaceholder": "Search by name, performer, or location...",
     "searchClearLabel": "Clear search",
     "showFiltersLabel": "Show filters",
@@ -782,6 +789,7 @@
     "searchEmptyState": "No events match your search.",
     "priceFrom": "From",
     "loadingMore": "Loading more events...",
+    "endOfList": "You've reached the end of the list.",
     "searchPlaceholder": "Search in your feed...",
     "searchClearLabel": "Clear search",
     "showFiltersLabel": "Show filters",
@@ -812,6 +820,7 @@
     "searchEmptyState": "No favorited events match your search.",
     "priceFrom": "From",
     "loadingMore": "Loading more favorited events...",
+    "endOfList": "You've reached the end of the list.",
     "searchPlaceholder": "Search in your favorites...",
     "searchClearLabel": "Clear search",
     "showFiltersLabel": "Show filters",
@@ -825,6 +834,7 @@
     "emptyState": "You have no archived events.",
     "priceFrom": "From",
     "loadingMore": "Loading more archived events...",
+    "endOfList": "You've reached the end of the list.",
     "reasonExpired": "Expired",
     "reasonRemoved": "Removed by Moderation",
     "reasonHiddenByMe": "Hidden by Me"
@@ -1064,6 +1074,7 @@
     "archive": "Archive",
     "widgets": "Embed Widgets",
     "aiFilters": "My AI Filters",
+    "privacySettings": "Privacy settings",
     "moderatorItems": "Moderator Items",
     "moderatorTools": "Moderator Tools",
     "logout": "Log Out",
@@ -1698,5 +1709,54 @@
   },
   "Legal": {
     "lastUpdated": "Last updated: {date}"
+  },
+  "HistoryPage": {
+    "title": "Viewed history",
+    "menuLabel": "Viewed history",
+    "back": "Back",
+    "groupToday": "Today",
+    "groupThisWeek": "This week",
+    "ended": "Already ended",
+    "retention": "History is kept for 90 days.",
+    "clearAll": "Clear all",
+    "clearConfirmTitle": "Clear all viewed history?",
+    "clearConfirmBody": "Every event in your viewed history will be deleted. This cannot be undone.",
+    "clearConfirmAction": "Delete all",
+    "clearCancel": "Cancel",
+    "cleared": "Viewed history cleared",
+    "clearFailed": "Could not clear the history. Try again.",
+    "empty": "Events you open will appear here",
+    "offNoticeTitle": "Viewed history is off",
+    "offNoticeBody": "New events you open are not saved. The entries below are kept until they are 90 days old or you clear them.",
+    "turnOn": "Turn on history",
+    "turnOnFailed": "Could not turn history on. Try again.",
+    "offEmpty": "Viewed history is off. When it is on, we record the events you open so you can find them again, for 90 days. Only you can see it.",
+    "loadError": "Could not load your viewed history.",
+    "retry": "Try again",
+    "loadMoreError": "Could not load more events. Try again.",
+    "loadingMore": "Loading more events...",
+    "endOfList": "You've reached the end of the list.",
+    "itemLoadingLabel": "Loading viewed history",
+    "priceFrom": "From"
+  },
+  "PrivacySettings": {
+    "title": "Privacy",
+    "historyPanelTitle": "History",
+    "keepHistoryLabel": "Keep viewing history",
+    "keepHistoryHelp": "Kept for 90 days. Only you can see it.",
+    "historyLink": "View history",
+    "historyTextLead": "Viewed history:",
+    "historyText": "we record the events you open and roughly how long you read them, so you can find them again. It is kept for 90 days and only you can see it. You can turn it off or delete it at any time.",
+    "turnOffDialogTitle": "Also delete the saved history?",
+    "turnOffDialogBody": "Turning history off stops saving the events you open.",
+    "turnOffAndDelete": "Turn off and delete",
+    "turnOffKeep": "Turn off, keep history",
+    "turnOffCancel": "Cancel",
+    "loadError": "Could not load your privacy settings.",
+    "loadingLabel": "Loading privacy settings",
+    "retry": "Try again",
+    "saveError": "Could not save the change. Try again.",
+    "clearFailed": "Viewed history was not deleted. The switch is off, but your saved history is still stored. Try deleting it again.",
+    "historyDeleted": "Viewed history deleted"
   }
 }

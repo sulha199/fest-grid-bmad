@@ -57,8 +57,15 @@ export interface EventListViewProps<TEvent extends EventListViewItem> {
   cardLabels?: EventCardLabels;
   sentinelRef: (node: Element | null) => void;
   isFetchingNextPage: boolean;
+  /**
+   * Story 15.3: `false` leaves out the infinite-scroll sentinel and the end-of-list line, for a page that stacks several lists (the History
+   * page, one per day) and puts the sentinel under the last only. Default `true`: every other page is unchanged.
+   */
+  showListFooter?: boolean;
   hasNextPage?: boolean; // whether there are more pages to load (BUG-031 fix: show end-of-list indicator)
   loadingMoreLabel: string;
+  /** The line under the last card once every page is loaded (AC 14: every string in en and id, so the caller passes it). */
+  endOfListLabel: string;
   skeletonCount?: number; // default 6
   className?: string;
   /**

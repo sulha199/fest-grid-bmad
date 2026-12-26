@@ -231,6 +231,7 @@ export default function PostEventsContent({ postId, account }: PostEventsContent
         isFetchingNextPage={isFetchingNextPage}
         hasNextPage={hasNextPage}
         loadingMoreLabel={tPage("loadingMore")}
+        endOfListLabel={tPage("endOfList")}
       />
     </PageContainer>
   )

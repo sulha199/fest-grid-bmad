@@ -1,6 +1,6 @@
 ---
 title: Syarat Layanan
-lastUpdated: 2026-12-25
+lastUpdated: 2026-12-26
 ---
 
 Syarat ini adalah perjanjian antara Anda dan FestDaily ("kami") untuk penggunaan situs web dan aplikasi web FestDaily ("Layanan"). Dengan menggunakan Layanan, Anda menyetujui syarat ini. [Kebijakan Privasi](/privacy) kami menjelaskan cara kami menangani data Anda. Jika Anda tidak setuju, jangan gunakan Layanan.
@@ -19,7 +19,7 @@ Tautan pendaftaran serta kontak WhatsApp atau telepon mengarah ke pihak ketiga y
 
 ## 3. Akun Anda
 
-- Anda dapat menjelajah tanpa akun. Favorit, kalender, lokasi tersimpan, dan fitur serupa memerlukan masuk dengan Google.
+- Anda dapat menjelajah tanpa akun. Favorit, kalender, riwayat dilihat, lokasi tersimpan, dan fitur serupa memerlukan masuk dengan Google.
 - Mengikuti akun media sosial, menambahkan kunci API Google Gemini, notifikasi push, dan memilih unggahan secara manual hanya untuk moderator kami.
 - Jaga keamanan akun Google Anda. Anda bertanggung jawab atas aktivitas di akun Anda.
 - Jika Anda berusia di bawah 18 tahun, gunakan Layanan hanya dengan izin orang tua atau wali.
