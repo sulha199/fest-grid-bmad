@@ -34,3 +34,7 @@ The API half (batch `s-C15-api`, pull request 485) is merged. Its decisions are 
 - The History page makes view recording live, so the legal documents change in this pull request: apply `CLAUDE.md` section 8 (both documents, both languages, `lastUpdated` in all four files), describing only what this pull request ships: the history itself, the keep switch, clear all and the 90-day delete. Personalization is off and is not described. (`CLAUDE.md` section 8; applied by the root)
 - Before the page is written, read the entries of `_bmad-output/implementation-artifacts/deferred-work.md` from the code reviews of Story 15.3 and slice C15 that concern `events(history: true)` (for example `totalCount` is 0). (root)
 - Status after dev: review
+
+## HOLD 2026-12-26: row of Story 16.4
+
+- The dev step of Story 15.3 was held because the row of Story 16.4 went `backlog` to `in-progress`. Checked: it is the claim of another session on `origin/master` (pull request 488), brought in by the merge of master; the row equals `origin/master` and this batch did not edit it. Accepted with `--accept-held 16.4` under the owner's rule of 2026-12-24 (`decisions/s-C6-partb-api.md`; applied by the root).
