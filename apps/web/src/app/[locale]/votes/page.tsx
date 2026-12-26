@@ -27,7 +27,7 @@ export default function VotesPage() {
   }, [nearMe, locations, selectedLocationId])
 
   return (
-    <div className="w-full max-w-4xl mx-auto pt-4 pb-10 px-4 sm:pt-8 lg:pt-10 space-y-8">
+    <div className="w-full max-w-4xl mx-auto pt-4 pb-10 px-4 sm:px-8 sm:pt-8 lg:px-4 lg:pt-10 space-y-8">
       <AppHeader />
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

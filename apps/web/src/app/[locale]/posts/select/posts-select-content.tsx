@@ -453,7 +453,7 @@ export function PostsSelectContent({ withAppHeader = false }: { withAppHeader?: 
 
   if (isLoading) {
     return (
-      <div className="p-4 sm:p-8 space-y-8 max-w-7xl mx-auto">
+      <PageContainer>
         {appHeader}
         <div className="space-y-8 animate-pulse">
           <div className="h-10 w-48 bg-muted rounded" />
@@ -467,38 +467,42 @@ export function PostsSelectContent({ withAppHeader = false }: { withAppHeader?: 
             ))}
           </GridContainer>
         </div>
-      </div>
+      </PageContainer>
     );
   }
 
   if (hasError) {
     return (
-      <div className="w-full p-4 sm:p-8 max-w-xl mx-auto text-center space-y-4 lg:mt-20">
+      <PageContainer>
         {appHeader}
-        <p className="text-destructive dark:text-red-400 font-medium">Failed to load content. Please try again later.</p>
-        <button
-          onClick={refetchAll}
-          className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
-        >
-          Retry
-        </button>
-      </div>
+        <div className="max-w-xl mx-auto mt-20 text-center space-y-4">
+          <p className="text-destructive dark:text-red-400 font-medium">Failed to load content. Please try again later.</p>
+          <button
+            onClick={refetchAll}
+            className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
+          >
+            Retry
+          </button>
+        </div>
+      </PageContainer>
     );
   }
 
   // If user has no subscriptions, keep empty until redirected to wizard
   if (subscriptions.length === 0) {
     return (
-      <div className="w-full p-4 sm:p-8 max-w-xl mx-auto text-center space-y-4 lg:mt-20">
+      <PageContainer>
         {appHeader}
-        <p className="text-muted-foreground font-medium">{t('noSubscriptionsEmptyState')}</p>
-        <Link
-          href="/settings/account"
-          className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
-        >
-          {t('noSubscriptionsCta')}
-        </Link>
-      </div>
+        <div className="max-w-xl mx-auto mt-20 text-center space-y-4">
+          <p className="text-muted-foreground font-medium">{t('noSubscriptionsEmptyState')}</p>
+          <Link
+            href="/settings/account"
+            className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
+          >
+            {t('noSubscriptionsCta')}
+          </Link>
+        </div>
+      </PageContainer>
     );
   }
 

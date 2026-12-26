@@ -57,7 +57,7 @@ export function ModeratorToolsContent() {
   if (!authLoading && !session) return null
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pt-4 pb-8 sm:pt-8">
+    <div className="mx-auto w-full max-w-6xl px-4 pt-4 pb-8 sm:px-8 sm:pt-8 lg:px-4">
       <AppHeader />
       <div className="mb-8">
         <h1 className="text-3xl font-bold">{t("pageHeading")}</h1>

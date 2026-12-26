@@ -40,7 +40,7 @@ export function AccountSettingsContent() {
   ]
 
   return (
-    <div className="pt-4 pb-6 lg:pt-6">
+    <div className="pt-4 pb-6 sm:pt-8 lg:pt-6">
       <AppHeader className="mx-4 sm:mx-8" />
       <TabbedShell
         tabs={tabs}

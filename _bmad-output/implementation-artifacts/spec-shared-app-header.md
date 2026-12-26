@@ -2,7 +2,7 @@
 title: 'Shared app header with a children slot on every active page'
 type: 'feature'
 created: '2026-12-26'
-status: 'in-progress'
+status: 'done'
 baseline_commit: '003fde270363e09ddfa0ff0bac0b242fb34fd2a6'
 review_loop_iteration: 0
 context:
@@ -71,6 +71,8 @@ context:
 
 - 2026-12-26, PR 2: all 22 pending pages adopted. `AppHeader` publishes `--app-header-h` and the calendar's day headers stick below it; `className` (margin only) for Account Settings; the post selection draws the header only as its own page. Browser check (phone and desktop, local stack): one header per page, no overflow, the nudge works, the day tabs sit under the header. CI for PR 1 showed an old test leak (trees never unmounted in the event detail wrapper tests), fixed with `cleanup()`.
 
+- 2026-12-26, PR 1 merged (PR 495). PR 2 review (two reviewers), patched: the blocking overlay takes no `space-y` margin; the post selection's loading, error and empty states use `PageContainer`; the same top and side insets below `lg`; the moderator items' own loading state draws the header. Accepted: while scrolling down, the calendar's day headers keep their place and a 28 px strip shows under the nudged header until the scroll stops.
+
 ## Design Notes
 
 Conflict check (2026-12-26): no running story edits a header file today. Possible small textual conflicts: `frontend-ui.md` (15.8 web, 16.5, 16.7) and `packages/ui/src/index.ts`, `a11y/` (16.5 part B, 16.7). Backlog Story 15.7 will later edit `EventDiscoveryPanel` and `home-content.tsx` (pull-to-refresh); Story 16.10 (Scout page) must follow the new rule. Open PRs 480, 388, 315, 87 touch no file of this work.
@@ -85,3 +87,54 @@ Conflict check (2026-12-26): no running story edits a header file today. Possibl
 - discovery-header parity manifest and `apps/web/e2e/motion.spec.ts` -- expected: pass
 
 **Manual checks:** phone screenshots of the header-only and filter pages. Push to the `-preview` branch for a Vercel preview. Legal docs: no change.
+
+## Suggested Review Order
+
+**The component**
+
+- One card for every page; a bottom slot, and nothing from `lg` without one
+  [`app-header.tsx:46`](../../packages/ui/src/core/app-header.tsx#L46)
+
+- Publishes its height so other sticky bars can sit below it
+  [`app-header.tsx:16`](../../packages/ui/src/core/app-header.tsx#L16)
+
+- The discovery panel is built on it, with identical markup
+  [`EventDiscoveryPanel.tsx:129`](../../packages/ui/src/features/events/EventDiscoveryPanel.tsx#L129)
+
+**The page rule**
+
+- What every page must do, and what is outside
+  [`frontend-ui.md:60`](../project-rules/frontend-ui.md#L60)
+
+- A new page without the header fails here
+  [`app-header.ratchet.test.ts:15`](../../apps/web/src/components/layout/app-header.ratchet.test.ts#L15)
+
+**Pages that needed more than one line**
+
+- Feed: header first, title and picker below it
+  [`feed-content.tsx:286`](../../apps/web/src/app/[locale]/feed/feed-content.tsx#L286)
+
+- Account page: the profile card moves under the header
+  [`account-content.tsx:251`](../../apps/web/src/app/[locale]/[platformSlug]/[username]/account-content.tsx#L251)
+
+- Post selection draws the header only as its own page
+  [`posts-select-content.tsx:35`](../../apps/web/src/app/[locale]/posts/select/posts-select-content.tsx#L35)
+
+- Account Settings owns the header of its tabs
+  [`account-settings-content.tsx:44`](../../apps/web/src/app/[locale]/settings/account/account-settings-content.tsx#L44)
+
+**Side effects**
+
+- Calendar day headers stick below the banner and header
+  [`WeeklyCalendarView.tsx:51`](../../packages/ui/src/features/events/WeeklyCalendarView.tsx#L51)
+
+- The blocking overlay ignores a page's `space-y` margin
+  [`blocking-loader.tsx:82`](../../packages/ui/src/core/blocking-loader.tsx#L82)
+
+**Tests**
+
+- The published height and its removal
+  [`app-header.test.tsx:64`](../../packages/ui/src/core/app-header.test.tsx#L64)
+
+- The old tree leak that failed CI
+  [`EventDetailWrapper.test.tsx:514`](../../apps/web/src/features/events/EventDetailWrapper.test.tsx#L514)

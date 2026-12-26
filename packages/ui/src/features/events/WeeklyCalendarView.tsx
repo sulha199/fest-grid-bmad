@@ -47,7 +47,7 @@ const NAV_ROW_CLASS = "flex items-center justify-between gap-2 md:justify-start"
  * `z-chrome` (the nav rail). `isolate` is deliberately NOT on the component root, so nothing in
  * here can trap a future `fixed` overlay below chrome. Each desktop band is its own `isolate` grid.
  */
-// Below the ambient banner and the page's `AppHeader`, which publish their heights (both 0 where there is none, such as the widget).
+// Below the ambient banner and the page's `AppHeader`, which publish their heights (each is 0 where it is absent or not drawn).
 const STICKY_HEADER_CLASS = "sticky top-[calc(var(--ambient-banner-h,0px)+var(--app-header-h,0px))] z-10";
 const DAY_TAB_CLASS = "flex flex-col items-center justify-center min-h-11 py-1 text-xs font-medium border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-inset";
 /**

@@ -157,7 +157,12 @@ export function ModeratorItemsContent() {
   }
 
   if (isLoading) {
-    return <RouteLoader />
+    return (
+      <PageContainer fullWidth={false}>
+        <AppHeader />
+        <RouteLoader />
+      </PageContainer>
+    )
   }
 
   if (error) {
