@@ -74,3 +74,7 @@ Start condition checked by the root on 2026-12-26: slices C15 and C16 are merged
 ## Story 15.10
 
 - This batch builds the API part only: the `personalizationEnabled` field on the settings query and input, the delete of the bucket in the same change, `inputs_changed_at`, and `resetPersonalization`. The panel, the translations, the analytics event and the legal and privacy text are batch `s-C17-web`. (root, applying the split above)
+
+## HOLD 2026-12-26: rows of Stories 15.12 and 16.7
+
+- The pipeline held the dev step of Story 15.9 because these two rows went `backlog` to `in-progress`. Checked: they are the claims of other sessions on `origin/master` (pull requests 493 and 492), brought in by the merge of master; both rows equal `origin/master` and this batch did not edit them. Accepted with `--accept-held 15.12,16.7` under the owner's rule of 2026-12-24 (`decisions/s-C6-partb-api.md`; applied by the root).
