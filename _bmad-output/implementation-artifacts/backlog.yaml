@@ -4652,3 +4652,10 @@ items:
      ref: [implementation-artifacts/backlog.yaml],
      touches: [app:backend],
      note: "apps/backend/src/lib/scraper/profile-lookup-attempts-store.test.ts, 'a found lookup writes one FOUND row'. The budget comes from the real clock (testing.md, Time in Tests). Seen in the ritual pipeline test check of batch s-C17-api."}
+
+  FIND-261226-da0:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Personalization reset and off: request-clock guards leave narrow races that can refill the discovered record or bucket",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-15-10-control-personalization-in-settings, round 2 (2026-12-26). 3 findings."}
