@@ -126,3 +126,8 @@ Batch `s-C20-parta` runs slice C20 (`epic-11-12-execution-slices.md`, Epic 16 wa
 - Question: Story 16.7 review: the review wrote 1 decision pair above plus 13 patch findings to the story file (field stuck on 'Resolving address...', 'No addresses found' dropdown on open, '' location id, wrong 'answer is not kept' comment, refetch flicker, white-on-coral close hover, duplicate retry names, dead key mapHint, contracts 8.4, commit-1 not pure, map sheet focus restore, weak tests, overclaimed DoD). How do you want the patches handled?
 - Answer: Leave as action items
 - Request: 391645f9-e273-4b2c-8b53-4db6d936f1b2#3
+
+### Story 16.7 second review decision 2026-12-26 (owner)
+
+- "My location now" not yet asked for: keep "Use this place" disabled, with a short hint, until the position was requested by click, Space, Enter or retry. A filter that already uses the device position (the dialog opens on that row and the row is not re-chosen) can still be confirmed as it is. This adds one disabled reason to AC 9 and one text key to both locales. (owner, 2026-12-26, question of the root session)
+
