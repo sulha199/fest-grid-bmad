@@ -131,3 +131,8 @@ Batch `s-C20-parta` runs slice C20 (`epic-11-12-execution-slices.md`, Epic 16 wa
 
 - "My location now" not yet asked for: keep "Use this place" disabled, with a short hint, until the position was requested by click, Space, Enter or retry. A filter that already uses the device position (the dialog opens on that row and the row is not re-chosen) can still be confirmed as it is. This adds one disabled reason to AC 9 and one text key to both locales. (owner, 2026-12-26, question of the root session)
 
+### Relayed answer 2026-12-26 (owner)
+
+- Question: Story 16.7 review round 2, ScoutLocationDialog (packages/ui/src/features/scout/ScoutLocationDialog.tsx). By your round-1 decision, arrowing onto "My location now" selects the row but does not ask the browser for the device position. The device status then stays 'ready', so "Use this place" is enabled. Confirming returns { kind: 'CURRENT_POSITION', radiusMeters } although the position was never requested and no permission prompt was shown. What should the dialog do in that state?
+- Answer: Disable until asked (Recommended)
+- Request: b2cc1e98-6dd5-4594-a4de-d97763b52984
