@@ -60,3 +60,8 @@ Batch `s-C20-parta` runs slice C20 (`epic-11-12-execution-slices.md`, Epic 16 wa
 ## Story 16.7
 
 - Also read: `scout-shared-contracts.md`, headings "2. What exists and is reused", "4. Shared types", "8. Web" and "10. Translations"
+
+### Story creation question 2026-12-26 (owner)
+
+- The shared hook (address search, point preview, map state) and the `showCurrentLocation` prop stay **inside Story 16.7**, as its acceptance criteria are written; no new Story 16.7a. The hook extraction is the first task, committed on its own, guarded by the existing tests of the two dialogs with no assertion edits. (owner, 2026-12-26, question of the root session)
+
