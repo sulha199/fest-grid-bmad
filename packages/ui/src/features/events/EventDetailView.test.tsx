@@ -1121,6 +1121,8 @@ describe('EventDetailView', () => {
         <EventDetailView
           {...fullProps}
           coauthors={[coauthor1, coauthor2]}
+          onSubscribeToCoauthor={vi.fn()}
+          onUnsubscribeFromCoauthor={vi.fn()}
           labels={{ ...fullProps.labels, coauthorsListAriaLabel: 'Co-authors' }}
         />
       );
@@ -1128,6 +1130,22 @@ describe('EventDetailView', () => {
       const list = screen.getByRole('list', { name: 'Co-authors' });
       const toggles = within(list).getAllByTestId('subscribe-toggle');
       expect(toggles).toHaveLength(2);
+    });
+
+    it('shows a viewer who may not follow every co-author, with a toggle only where they already follow', () => {
+      render(
+        <EventDetailView
+          {...fullProps}
+          coauthors={[coauthor1, coauthor2]}
+          onUnsubscribeFromCoauthor={vi.fn()}
+          labels={{ ...fullProps.labels, coauthorsListAriaLabel: 'Co-authors' }}
+        />
+      );
+
+      const items = within(screen.getByRole('list', { name: 'Co-authors' })).getAllByRole('listitem');
+      expect(within(items[0]).getByText('Coauthor One')).toBeInTheDocument();
+      expect(within(items[0]).queryByTestId('subscribe-toggle')).not.toBeInTheDocument();
+      expect(within(items[1]).getByTestId('subscribe-toggle')).toBeInTheDocument();
     });
 
     it('renders nothing when coauthors is empty/absent (no empty-state placeholder)', () => {
@@ -1145,6 +1163,8 @@ describe('EventDetailView', () => {
         <EventDetailView
           {...fullProps}
           coauthors={[coauthor1, { ...coauthor2, isTogglePending: true }]}
+          onSubscribeToCoauthor={vi.fn()}
+          onUnsubscribeFromCoauthor={vi.fn()}
           labels={{ ...fullProps.labels, coauthorsListAriaLabel: 'Co-authors' }}
         />
       );
@@ -1264,6 +1284,8 @@ describe('EventDetailView', () => {
           {...fullProps}
           sourcePosts={[primaryPost]}
           coauthors={[primaryCoauthor]}
+          onSubscribeToCoauthor={vi.fn()}
+          onUnsubscribeFromCoauthor={vi.fn()}
           labels={{ ...fullProps.labels, coauthorsListAriaLabel: 'Co-authors' }}
         />
       );
@@ -1310,6 +1332,8 @@ describe('EventDetailView', () => {
           {...fullProps}
           sourcePosts={[primaryPost, manualPostEarly, manualPostLate]}
           coauthors={[]}
+          onSubscribeToCoauthor={vi.fn()}
+          onUnsubscribeFromCoauthor={vi.fn()}
           labels={{ ...fullProps.labels, coauthorsListAriaLabel: 'Co-authors', sourcePostsPrimaryLabel: 'Primary' }}
         />
       );

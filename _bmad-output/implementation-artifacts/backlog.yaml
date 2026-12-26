@@ -4575,3 +4575,31 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: slice review 2 of C16 (stories 15.6 and 15.11) (2026-12-25). 8 findings."}
+
+  BUG-261225-j6f:
+    {type: bug, status: backlog, created: 2026-12-25, impact: user-visible, effort: s,
+     title: "The quota warning email links to /settings/api-keys, which does not exist",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, web:settings],
+     note: "Deferred from: review of spec-moderator-only-account-settings-and-follow (2026-12-25). 1 finding."}
+
+  BUG-261225-b2q:
+    {type: bug, status: backlog, created: 2026-12-25, impact: user-visible, effort: s,
+     title: "AI-assisted correction treats a share link of a stored post as a new post (exact URL match)",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, web:events],
+     note: "Deferred from: review of spec-moderator-only-account-settings-and-follow (2026-12-25). 1 finding."}
+
+  BUG-261225-8j7:
+    {type: bug, status: backlog, created: 2026-12-25, impact: user-visible, effort: s,
+     title: "AI-assisted correction borrows keys of the publisher followers only, not co-author or scrape-source followers",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: review of spec-moderator-only-account-settings-and-follow (2026-12-25). 1 finding."}
+
+  FIND-261225-xqj:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Demoting a moderator leaves their key, follows and push token with no screen to remove them",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, web:settings],
+     note: "Deferred from: review of spec-moderator-only-account-settings-and-follow (2026-12-25). 1 finding."}
