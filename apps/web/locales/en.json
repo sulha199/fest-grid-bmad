@@ -12,8 +12,7 @@
     "apiKeysTabLabel": "API Keys",
     "subscribedAccountsTabLabel": "Subscribed Accounts",
     "postsTabLabel": "Posts",
-    "notificationsTabLabel": "Notifications",
-    "privacyTabLabel": "Privacy"
+    "notificationsTabLabel": "Notifications"
   },
   "Metadata": {
     "defaultTitle": "FestDaily",
@@ -73,7 +72,9 @@
     "privacyTitle": "Privacy Policy | FestDaily",
     "privacyDescription": "What data FestDaily collects and how it is used.",
     "historyTitle": "Viewed history | FestDaily",
-    "historyDescription": "The events you opened in the last 90 days."
+    "historyDescription": "The events you opened in the last 90 days.",
+    "privacySettingsTitle": "Privacy settings | FestDaily",
+    "privacySettingsDescription": "Keep or delete your viewed history."
   },
   "ModeratorToolsPage": {
     "actorRunsTabLabel": "Actor Runs",
@@ -324,6 +325,7 @@
     "searchEmptyState": "No events match your search.",
     "priceFrom": "From",
     "loadingMore": "Loading more events...",
+    "endOfList": "You've reached the end of the list.",
     "searchPlaceholder": "Search by name, performer, or location...",
     "searchClearLabel": "Clear search",
     "showFiltersLabel": "Show filters",
@@ -344,7 +346,8 @@
   "PostCollectionPage": {
     "errorState": "Failed to load events. Please try again later.",
     "emptyState": "Every event from this post has since been removed or merged.",
-    "loadingMore": "Loading more events..."
+    "loadingMore": "Loading more events...",
+    "endOfList": "You've reached the end of the list."
   },
   "WizardChrome": {
     "previousStepLabel": "Previous Step",
@@ -749,6 +752,7 @@
     "searchEmptyState": "No events match your search.",
     "priceFrom": "From",
     "loadingMore": "Loading more events...",
+    "endOfList": "You've reached the end of the list.",
     "searchPlaceholder": "Search by name, performer, or location...",
     "searchClearLabel": "Clear search",
     "showFiltersLabel": "Show filters",
@@ -785,6 +789,7 @@
     "searchEmptyState": "No events match your search.",
     "priceFrom": "From",
     "loadingMore": "Loading more events...",
+    "endOfList": "You've reached the end of the list.",
     "searchPlaceholder": "Search in your feed...",
     "searchClearLabel": "Clear search",
     "showFiltersLabel": "Show filters",
@@ -815,6 +820,7 @@
     "searchEmptyState": "No favorited events match your search.",
     "priceFrom": "From",
     "loadingMore": "Loading more favorited events...",
+    "endOfList": "You've reached the end of the list.",
     "searchPlaceholder": "Search in your favorites...",
     "searchClearLabel": "Clear search",
     "showFiltersLabel": "Show filters",
@@ -828,6 +834,7 @@
     "emptyState": "You have no archived events.",
     "priceFrom": "From",
     "loadingMore": "Loading more archived events...",
+    "endOfList": "You've reached the end of the list.",
     "reasonExpired": "Expired",
     "reasonRemoved": "Removed by Moderation",
     "reasonHiddenByMe": "Hidden by Me"
@@ -1067,6 +1074,7 @@
     "archive": "Archive",
     "widgets": "Embed Widgets",
     "aiFilters": "My AI Filters",
+    "privacySettings": "Privacy settings",
     "moderatorItems": "Moderator Items",
     "moderatorTools": "Moderator Tools",
     "logout": "Log Out",
@@ -1727,6 +1735,7 @@
     "retry": "Try again",
     "loadMoreError": "Could not load more events. Try again.",
     "loadingMore": "Loading more events...",
+    "endOfList": "You've reached the end of the list.",
     "itemLoadingLabel": "Loading viewed history",
     "priceFrom": "From"
   },

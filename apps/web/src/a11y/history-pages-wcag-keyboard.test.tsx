@@ -20,10 +20,10 @@ import { screen, cleanup, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, afterEach, beforeAll, afterAll } from 'vitest';
 import { routerCalls } from './history-pages-mocks';
-import { server, resetHistoryPages, renderHistoryPage, renderPrivacyPage } from './history-pages-support';
+import { server, resetHistoryPages, useFixedHistoryClock, useRealClock, renderHistoryPage, renderPrivacyPage } from './history-pages-support';
 
-beforeAll(() => server.listen());
-afterAll(() => server.close());
+beforeAll(() => { useFixedHistoryClock(); server.listen(); });
+afterAll(() => { server.close(); useRealClock(); });
 afterEach(() => {
   cleanup();
   server.resetHandlers();

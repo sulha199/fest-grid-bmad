@@ -20,10 +20,10 @@ import { screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, afterEach, beforeAll, afterAll } from 'vitest';
 import { describeViolations, wcagViolations } from './axe-helper';
-import { server, resetHistoryPages, historyState, renderHistoryPage, renderPrivacyPage } from './history-pages-support';
+import { server, resetHistoryPages, useFixedHistoryClock, useRealClock, historyState, renderHistoryPage, renderPrivacyPage } from './history-pages-support';
 
-beforeAll(() => server.listen());
-afterAll(() => server.close());
+beforeAll(() => { useFixedHistoryClock(); server.listen(); });
+afterAll(() => { server.close(); useRealClock(); });
 afterEach(() => {
   cleanup();
   server.resetHandlers();

@@ -64,6 +64,8 @@ export interface EventListViewProps<TEvent extends EventListViewItem> {
   showListFooter?: boolean;
   hasNextPage?: boolean; // whether there are more pages to load (BUG-031 fix: show end-of-list indicator)
   loadingMoreLabel: string;
+  /** The line under the last card once every page is loaded (AC 14: every string in en and id, so the caller passes it). */
+  endOfListLabel: string;
   skeletonCount?: number; // default 6
   className?: string;
   /**

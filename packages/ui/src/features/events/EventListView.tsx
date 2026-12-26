@@ -25,6 +25,7 @@ export function EventListView<TEvent extends EventListViewItem>({
   isFetchingNextPage,
   hasNextPage,
   loadingMoreLabel,
+  endOfListLabel,
   skeletonCount = 6,
   className,
   viewerTimezone,
@@ -173,7 +174,7 @@ export function EventListView<TEvent extends EventListViewItem>({
               )}
               {!isFetchingNextPage && !hasNextPage && (
                 <div className="text-sm text-muted-foreground">
-                  You&apos;ve reached the end of the list.
+                  {endOfListLabel}
                 </div>
               )}
             </div>

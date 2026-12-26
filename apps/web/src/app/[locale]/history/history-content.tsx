@@ -35,7 +35,7 @@ import {
 
 const PAGE_SIZE = 20
 
-const ACTION_BUTTON_CLASS = `${BUTTON_PRESS_CLASS} inline-flex min-h-11 items-center rounded-md bg-brand px-4 text-sm font-semibold hover:bg-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`
+const ACTION_BUTTON_CLASS = `${BUTTON_PRESS_CLASS} inline-flex min-h-11 items-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-highlight hover:text-highlight-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`
 
 type HistoryItem = GetViewHistoryQuery["events"]["items"][number]
 
@@ -272,6 +272,7 @@ export function HistoryContent() {
           sentinelRef={() => undefined}
           isFetchingNextPage={false}
           loadingMoreLabel={t("loadingMore")}
+          endOfListLabel={t("endOfList")}
           viewerTimezone={timezone}
           showListFooter={false}
         />
@@ -329,6 +330,7 @@ export function HistoryContent() {
                 isFetchingNextPage={isLast && isFetchingNextPage}
                 hasNextPage={isLast && canLoadMore}
                 loadingMoreLabel={t("loadingMore")}
+                endOfListLabel={t("endOfList")}
                 // The end-of-list line would contradict the alert below it.
                 showListFooter={isLast && !hasLoadMoreAlert}
               />
@@ -353,7 +355,7 @@ export function HistoryContent() {
           <ArrowLeft aria-hidden="true" className="h-5 w-5" />
         </button>
         <h1 ref={titleRef} tabIndex={-1} className="min-w-0 flex-1 text-lg font-bold focus:outline-none">{t("title")}</h1>
-        {hasShown && !isLoading && (
+        {hasShown && !isLoading && !isError && (
           <button
             type="button"
             onClick={() => setIsClearOpen(true)}

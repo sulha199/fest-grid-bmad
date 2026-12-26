@@ -37,7 +37,6 @@ const mergedMessages = {
     subscribedAccountsTabLabel: 'Subscribed Accounts',
     postsTabLabel: 'Posts',
     notificationsTabLabel: 'Notifications',
-    privacyTabLabel: 'Privacy',
   },
 };
 

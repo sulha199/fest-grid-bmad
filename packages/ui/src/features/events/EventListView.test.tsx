@@ -58,6 +58,7 @@ describe('EventListView', () => {
         sentinelRef={vi.fn()}
         isFetchingNextPage={false}
         loadingMoreLabel="Loading more..."
+        endOfListLabel="You've reached the end of the list."
       />
     );
 
@@ -78,6 +79,7 @@ describe('EventListView', () => {
         sentinelRef={vi.fn()}
         isFetchingNextPage={false}
         loadingMoreLabel="Loading more..."
+        endOfListLabel="You've reached the end of the list."
       />
     );
 
@@ -95,6 +97,7 @@ describe('EventListView', () => {
         sentinelRef={vi.fn()}
         isFetchingNextPage={false}
         loadingMoreLabel="Loading more..."
+        endOfListLabel="You've reached the end of the list."
       />
     );
 
@@ -112,6 +115,7 @@ describe('EventListView', () => {
         sentinelRef={vi.fn()}
         isFetchingNextPage={false}
         loadingMoreLabel="Loading more..."
+        endOfListLabel="You've reached the end of the list."
       />
     );
 
@@ -139,6 +143,7 @@ describe('EventListView', () => {
         sentinelRef={vi.fn()}
         isFetchingNextPage={false}
         loadingMoreLabel="Loading more..."
+        endOfListLabel="You've reached the end of the list."
       />
     );
 
@@ -159,6 +164,7 @@ describe('EventListView', () => {
         sentinelRef={sentinelRef}
         isFetchingNextPage={true}
         loadingMoreLabel="Loading more..."
+        endOfListLabel="You've reached the end of the list."
       />
     );
 
@@ -176,6 +182,7 @@ describe('EventListView', () => {
         sentinelRef: vi.fn(),
         isFetchingNextPage: false,
         loadingMoreLabel: 'Loading more...',
+        endOfListLabel: "You've reached the end of the list.",
       };
       const originalWidth = window.innerWidth;
       const columnsAt = (width: number, mode: 1 | 2) => {
@@ -221,6 +228,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
       const grid = container.querySelector('[data-grid-container-layout="masonry"]') as HTMLElement;
@@ -237,6 +245,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -270,6 +279,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -323,6 +333,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -365,6 +376,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -409,6 +421,7 @@ describe('EventListView', () => {
             sentinelRef={vi.fn()}
             isFetchingNextPage={false}
             loadingMoreLabel="Loading more..."
+            endOfListLabel="You've reached the end of the list."
           />
         </ScopedLocaleProvider>
       );
@@ -444,6 +457,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -474,6 +488,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -515,6 +530,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -540,6 +556,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -556,6 +573,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -572,6 +590,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -591,6 +610,7 @@ describe('EventListView', () => {
           sentinelRef={vi.fn()}
           isFetchingNextPage={false}
           loadingMoreLabel="Loading more..."
+          endOfListLabel="You've reached the end of the list."
         />
       );
 
@@ -610,6 +630,7 @@ describe('EventListView', () => {
       getCardProps: () => ({}),
       isFetchingNextPage: false,
       loadingMoreLabel: 'Loading more...',
+      endOfListLabel: "You've reached the end of the list.",
     };
 
     it('renders the sentinel and the end-of-list line by default', () => {

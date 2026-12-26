@@ -1,4 +1,4 @@
-import { LucideIcon, User, MapPin, Radio, FileText, ShieldAlert, Archive, Sparkles, Activity, Puzzle, ListChecks, ScrollText, ShieldCheck, History } from 'lucide-react';
+import { LucideIcon, User, MapPin, Radio, FileText, ShieldAlert, Archive, Sparkles, Activity, Puzzle, ListChecks, ScrollText, ShieldCheck, History, Lock } from 'lucide-react';
 
 export interface ProfileMenuEntry {
   id: string;
@@ -29,6 +29,13 @@ export const profileMenuEntries: ProfileMenuEntry[] = [
     labelKey: 'aiFilters',
     href: '/settings/ai-filters',
     icon: Sparkles,
+  },
+  {
+    // Story 15.3 (AC 11, 13): after AI Filters, every signed-in user, no role. "Privacy Policy" is the legal page (legalMenuEntries).
+    id: 'privacy-settings',
+    labelKey: 'privacySettings',
+    href: '/settings/privacy',
+    icon: Lock,
   },
   {
     id: 'account-settings',

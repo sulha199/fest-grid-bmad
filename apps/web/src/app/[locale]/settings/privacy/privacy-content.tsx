@@ -14,9 +14,9 @@ import { useClearViewHistory, useSetKeepViewHistory } from "@/features/history/u
 import { KeepHistoryOffDialog, type KeepHistoryOffChoice } from "./keep-history-off-dialog"
 
 /**
- * Story 15.3 (AC 10, 11): the Settings tab `privacy` (`?tab=privacy`). The history panel (the "Keep viewing history" switch and a link
+ * Story 15.3 (AC 10, 11): the page `/settings/privacy` (sign-in, no role). The history panel (the "Keep viewing history" switch and a link
  * to the page) and the owner-approved history text of `EXPERIENCE.md`. Story 15.10 adds `personalization-panel.tsx` as the first child
- * of this page part and changes the tab's label; this file never reads `personalizationAvailable`.
+ * of this page and changes its title; this file never reads `personalizationAvailable`.
  */
 export function PrivacyContent() {
   const t = useTranslations("PrivacySettings")
@@ -110,7 +110,7 @@ export function PrivacyContent() {
         <button
           type="button"
           onClick={() => void refetch()}
-          className={`${BUTTON_PRESS_CLASS} inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 text-sm font-semibold hover:bg-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
+          className={`${BUTTON_PRESS_CLASS} inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-highlight hover:text-highlight-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
         >
           {t("retry")}
         </button>

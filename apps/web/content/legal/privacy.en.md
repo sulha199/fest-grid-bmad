@@ -72,7 +72,7 @@ You can block or delete these in your browser. Sign-in may then stop working.
 
 - Account data is kept while you have an account.
 - Items you remove, such as a favorite, a followed account, a saved location or an API key, are deactivated and may remain in our database until you ask us to delete them.
-- Viewed history entries are deleted 90 days after you last opened the event, together with their reading level. "Clear all" deletes the stored entries at once; anything already worked out from them, such as a stored ordering of events, is replaced the next time it is rebuilt, not at that moment. Turning the history off stops new entries. This does not depend on any other setting.
+- Viewed history entries are deleted 90 days after you last opened the event, together with their reading level. "Clear all" deletes the stored entries at once. Turning the history off stops new entries. This does not depend on any other setting.
 - Registration contact entries are deleted one day after the event ends.
 - Stored text of posts linked to events is deleted 30 days after the last of those events ends. Section 3 names the text that has no automatic deletion period.
 - Database backups are deleted after 30 days.
@@ -88,7 +88,7 @@ Our providers process data outside Indonesia, including in the United States.
 
 ## 10. Your rights
 
-You may ask to access, correct, delete or receive a copy of your personal data, to restrict or object to its processing, and to withdraw consent. You can delete your viewed history yourself at any time (Settings, Privacy, or the Viewed history page). There is no self-service account deletion or data export yet, so send your request to <festdailyapps@gmail.com> from your account's email address. We will answer within the time the law requires.
+You may ask to access, correct, delete or receive a copy of your personal data, to restrict or object to its processing, and to withdraw consent. You can delete your viewed history yourself at any time (the Privacy settings page or the Viewed history page). There is no self-service account deletion or data export yet, so send your request to <festdailyapps@gmail.com> from your account's email address. We will answer within the time the law requires.
 
 You may also complain to the competent data protection authority. Other laws that apply to you, such as the GDPR, may give you further rights.
 

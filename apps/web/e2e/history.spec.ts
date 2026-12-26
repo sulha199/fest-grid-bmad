@@ -54,4 +54,22 @@ test.describe('Viewed history', () => {
     await page.waitForLoadState('networkidle');
     expect(recordCalls).toEqual([]);
   });
+
+  // Story 15.3 (AC 11, 13): the Privacy settings page is reached from the user menu, after AI Filters, by every signed-in user.
+  test('authenticated: the Privacy settings page shows the keep switch and the link to History', async ({ page }) => {
+    test.skip(!storageStatePath, 'Set E2E_AUTH_STORAGE_STATE to run the authenticated privacy flow.');
+
+    await page.goto('/en/settings/privacy');
+    await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('switch', { name: 'Keep viewing history' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'View history' })).toHaveAttribute('href', '/en/history');
+  });
+
+  test('signed out: the Privacy settings page opens the sign-in popup and shows nothing of the settings', async ({ page }) => {
+    test.skip(!!storageStatePath, 'Runs without a session.');
+
+    await page.goto('/en/settings/privacy');
+    await expect(page.getByRole('switch', { name: 'Keep viewing history' })).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 15000 });
+  });
 });

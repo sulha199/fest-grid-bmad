@@ -232,6 +232,7 @@ export function AppShellWrapper({ children }: { children: ReactNode }) {
     profile: tUserMenu('profile'),
     locations: tUserMenu('locations'),
     aiFilters: tUserMenu('aiFilters'),
+    privacySettings: tUserMenu('privacySettings'),
     accountSettings: tUserMenu('accountSettings'),
     manualPostSelection: tUserMenu('manualPostSelection'),
     reports: tUserMenu('reports'),

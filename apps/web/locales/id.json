@@ -12,8 +12,7 @@
     "apiKeysTabLabel": "Kunci API",
     "subscribedAccountsTabLabel": "Akun Berlangganan",
     "postsTabLabel": "Postingan",
-    "notificationsTabLabel": "Notifikasi",
-    "privacyTabLabel": "Privasi"
+    "notificationsTabLabel": "Notifikasi"
   },
   "Metadata": {
     "defaultTitle": "FestDaily",
@@ -73,7 +72,9 @@
     "privacyTitle": "Kebijakan Privasi | FestDaily",
     "privacyDescription": "Data yang dikumpulkan FestDaily dan cara penggunaannya.",
     "historyTitle": "Riwayat dilihat | FestDaily",
-    "historyDescription": "Acara yang Anda buka dalam 90 hari terakhir."
+    "historyDescription": "Acara yang Anda buka dalam 90 hari terakhir.",
+    "privacySettingsTitle": "Pengaturan privasi | FestDaily",
+    "privacySettingsDescription": "Simpan atau hapus riwayat dilihat Anda."
   },
   "ModeratorToolsPage": {
     "actorRunsTabLabel": "Jalankan Scraper",
@@ -324,6 +325,7 @@
     "searchEmptyState": "Tidak ada acara yang cocok dengan pencarian Anda.",
     "priceFrom": "Mulai",
     "loadingMore": "Memuat lebih banyak acara...",
+    "endOfList": "Anda sudah sampai di akhir daftar.",
     "searchPlaceholder": "Cari berdasarkan nama, pengisi acara, atau lokasi...",
     "searchClearLabel": "Hapus pencarian",
     "showFiltersLabel": "Tampilkan filter",
@@ -344,7 +346,8 @@
   "PostCollectionPage": {
     "errorState": "Gagal memuat acara. Silakan coba lagi nanti.",
     "emptyState": "Semua acara dari postingan ini telah dihapus atau digabungkan.",
-    "loadingMore": "Memuat lebih banyak acara..."
+    "loadingMore": "Memuat lebih banyak acara...",
+    "endOfList": "Anda sudah sampai di akhir daftar."
   },
   "WizardChrome": {
     "previousStepLabel": "Langkah Sebelumnya",
@@ -749,6 +752,7 @@
     "searchEmptyState": "Tidak ada acara yang cocok dengan pencarian Anda.",
     "priceFrom": "Mulai Dari",
     "loadingMore": "Memuat lebih banyak acara...",
+    "endOfList": "Anda sudah sampai di akhir daftar.",
     "searchPlaceholder": "Cari berdasarkan nama, pengisi acara, atau lokasi...",
     "searchClearLabel": "Hapus pencarian",
     "showFiltersLabel": "Tampilkan filter",
@@ -785,6 +789,7 @@
     "searchEmptyState": "Tidak ada acara yang cocok dengan pencarian Anda.",
     "priceFrom": "Mulai dari",
     "loadingMore": "Memuat lebih banyak acara...",
+    "endOfList": "Anda sudah sampai di akhir daftar.",
     "searchPlaceholder": "Cari di feed Anda...",
     "searchClearLabel": "Hapus pencarian",
     "showFiltersLabel": "Tampilkan filter",
@@ -815,6 +820,7 @@
     "searchEmptyState": "Tidak ada acara favorit yang cocok dengan pencarian Anda.",
     "priceFrom": "Mulai",
     "loadingMore": "Memuat lebih banyak acara favorit...",
+    "endOfList": "Anda sudah sampai di akhir daftar.",
     "searchPlaceholder": "Cari di favorit Anda...",
     "searchClearLabel": "Bersihkan pencarian",
     "showFiltersLabel": "Tampilkan filter",
@@ -828,6 +834,7 @@
     "emptyState": "Anda tidak memiliki acara yang diarsipkan.",
     "priceFrom": "Mulai",
     "loadingMore": "Memuat lebih banyak acara yang diarsipkan...",
+    "endOfList": "Anda sudah sampai di akhir daftar.",
     "reasonExpired": "Kedaluwarsa",
     "reasonRemoved": "Dihapus oleh Moderasi",
     "reasonHiddenByMe": "Disembunyikan oleh Saya"
@@ -1067,6 +1074,7 @@
     "archive": "Arsip",
     "widgets": "Sematkan Widget",
     "aiFilters": "Filter AI Saya",
+    "privacySettings": "Pengaturan privasi",
     "moderatorItems": "Item Moderator",
     "moderatorTools": "Alat Moderator",
     "logout": "Keluar",
@@ -1727,6 +1735,7 @@
     "retry": "Coba lagi",
     "loadMoreError": "Acara lainnya gagal dimuat. Coba lagi.",
     "loadingMore": "Memuat acara lainnya...",
+    "endOfList": "Anda sudah sampai di akhir daftar.",
     "itemLoadingLabel": "Memuat riwayat dilihat",
     "priceFrom": "Mulai"
   },

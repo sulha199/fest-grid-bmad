@@ -396,6 +396,8 @@ describe('HistoryContent (Story 15.3, AC 9, 10, 13)', () => {
       renderPage();
       expect(await screen.findByRole('alert')).toHaveTextContent('Could not load your viewed history.');
       expect(screen.queryByTestId('history-off-notice')).toBeNull();
+      // The destructive button is not live beside the load error (review 2, patch 4).
+      expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
       failSettings = false;
       await user.click(screen.getByRole('button', { name: 'Try again' }));
       expect(await screen.findByText('Alpha Fest')).toBeInTheDocument();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { History, ListChecks } from 'lucide-react';
-import { profileMenuEntries } from './profile-menu-entries';
+import { legalMenuEntries, profileMenuEntries } from './profile-menu-entries';
 import { navEntries } from './nav-entries';
 
 describe('profileMenuEntries: Jobs (Story 10.4)', () => {
@@ -34,5 +34,20 @@ describe('profileMenuEntries: viewed history (Story 15.3)', () => {
 
   it('adds nothing to the main navigation', () => {
     expect(navEntries.some((e) => 'href' in e && String(e.href).includes('/history'))).toBe(false);
+  });
+});
+
+describe('profileMenuEntries: privacy settings (Story 15.3, AC 11 and 13)', () => {
+  it('has the entry right after AI filters, for every signed-in user, pointing at /settings/privacy', () => {
+    const ids = profileMenuEntries.map((e) => e.id);
+    expect(ids.indexOf('privacy-settings')).toBe(ids.indexOf('ai-filters') + 1);
+    const entry = profileMenuEntries.find((e) => e.id === 'privacy-settings');
+    expect(entry).toMatchObject({ labelKey: 'privacySettings', href: '/settings/privacy' });
+    expect(entry?.requiresModerator).toBeUndefined();
+    expect(entry?.requiresApiKey).toBeUndefined();
+  });
+
+  it('is not the legal Privacy Policy entry', () => {
+    expect(legalMenuEntries.find((e) => e.id === 'privacy')).toMatchObject({ href: '/privacy' });
   });
 });

@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { NextIntlClientProvider } from 'next-intl';
-import { KeepHistoryOffDialog } from '@/app/[locale]/settings/account/keep-history-off-dialog';
+import { KeepHistoryOffDialog } from '@/app/[locale]/settings/privacy/keep-history-off-dialog';
 import { Switch } from '@/components/ui/switch';
 import enMessages from '../../locales/en.json';
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import { vi } from 'vitest';
 import { render, type RenderResult } from '@testing-library/react';
 import { graphql, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -7,7 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import enMessages from '../../locales/en.json';
 import { HistoryContent } from '@/app/[locale]/history/history-content';
 import { routerCalls } from './history-pages-mocks';
-import { PrivacyContent } from '@/app/[locale]/settings/account/privacy-content';
+import { PrivacyContent } from '@/app/[locale]/settings/privacy/privacy-content';
 
 /**
  * Story 15.3 (review round 4): the REAL History page and the REAL Privacy settings page for the three accessibility suites (axe,
@@ -19,10 +20,18 @@ const schedule = {
   datePrecision: 'day', eventStartDate: '2099-06-01', eventStartTime: null, eventEndDate: '2099-06-01', eventEndTime: null, ticketPrice: null,
   timezone: 'Asia/Jakarta', timezoneStatus: 'RESOLVED', applicableDaysOfWeek: null, locationDetails: null,
 };
+/** The fixed clock of the suites (testing.md "Time in Tests"): noon, so "Today" and "This week" never depend on the minute the run starts. */
+export const HISTORY_NOW = new Date('2026-12-26T12:00:00.000Z');
+/** Fakes only `Date` (timers stay real, so waitFor and user-event work); the suites call it in `beforeAll` and `useRealClock` in `afterAll`. */
+export const useFixedHistoryClock = () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(HISTORY_NOW);
+};
+export const useRealClock = () => { vi.useRealTimers(); };
 const entry = (id: string, name: string, hoursAgo: number) => ({
   id, eventName: name, slug: `slug-${id}`, isFavorited: false, favoriteCount: 0, imageUrl: null, durableImageUrl: null, durableThumbnailUrl: null,
   location: 'Somewhere', locationKeywords: null, types: [], categories: [], highlight: null,
-  lastViewedAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(), schedules: [{ ...schedule, id: `sch-${id}` }],
+  lastViewedAt: new Date(HISTORY_NOW.getTime() - hoursAgo * 3_600_000).toISOString(), schedules: [{ ...schedule, id: `sch-${id}` }],
 });
 
 export const historyState = { keep: true, failHistory: false };

@@ -72,7 +72,7 @@ Anda dapat memblokir atau menghapusnya lewat peramban. Akibatnya, fitur masuk mu
 
 - Data akun disimpan selama Anda memiliki akun.
 - Item yang Anda hapus, seperti favorit, akun yang diikuti, lokasi tersimpan, atau kunci API, dinonaktifkan dan dapat tetap berada di basis data kami sampai Anda meminta kami menghapusnya.
-- Entri riwayat dilihat dihapus 90 hari setelah Anda terakhir membuka acaranya, beserta tingkat bacanya. "Hapus semua" menghapus entri yang tersimpan seketika; hal yang sudah dihitung dari entri itu, seperti urutan acara yang tersimpan, diganti saat dibangun ulang berikutnya, bukan saat itu juga. Mematikan riwayat menghentikan entri baru. Ini tidak bergantung pada pengaturan lain.
+- Entri riwayat dilihat dihapus 90 hari setelah Anda terakhir membuka acaranya, beserta tingkat bacanya. "Hapus semua" menghapus entri yang tersimpan seketika. Mematikan riwayat menghentikan entri baru. Ini tidak bergantung pada pengaturan lain.
 - Entri kontak pendaftaran dihapus satu hari setelah acara berakhir.
 - Teks unggahan yang tertaut ke acara dihapus 30 hari setelah acara terakhir di antaranya berakhir. Bagian 3 menyebut teks yang belum punya masa penghapusan otomatis.
 - Cadangan basis data dihapus setelah 30 hari.
@@ -88,7 +88,7 @@ Penyedia kami memproses data di luar Indonesia, termasuk di Amerika Serikat.
 
 ## 10. Hak Anda
 
-Anda dapat meminta akses, perbaikan, penghapusan, atau salinan data pribadi Anda, membatasi atau mengajukan keberatan atas pemrosesannya, dan menarik persetujuan. Anda dapat menghapus riwayat dilihat Anda sendiri kapan saja (Pengaturan, Privasi, atau halaman Riwayat dilihat). Saat ini belum ada fitur hapus akun atau ekspor data mandiri, jadi kirim permintaan Anda ke <festdailyapps@gmail.com> dari alamat email akun Anda. Kami akan menjawab dalam jangka waktu yang diwajibkan hukum.
+Anda dapat meminta akses, perbaikan, penghapusan, atau salinan data pribadi Anda, membatasi atau mengajukan keberatan atas pemrosesannya, dan menarik persetujuan. Anda dapat menghapus riwayat dilihat Anda sendiri kapan saja (halaman Pengaturan privasi atau halaman Riwayat dilihat). Saat ini belum ada fitur hapus akun atau ekspor data mandiri, jadi kirim permintaan Anda ke <festdailyapps@gmail.com> dari alamat email akun Anda. Kami akan menjawab dalam jangka waktu yang diwajibkan hukum.
 
 Anda juga dapat mengadu kepada lembaga pelindungan data pribadi yang berwenang. Hukum lain yang berlaku bagi Anda, seperti GDPR, dapat memberi Anda hak tambahan.
 

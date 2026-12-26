@@ -19,10 +19,10 @@ Object.defineProperty(window, "matchMedia", {
 import { screen, cleanup } from '@testing-library/react';
 import { describe, it, expect, afterEach, beforeAll, afterAll } from 'vitest';
 import { virtual } from '@guidepup/virtual-screen-reader';
-import { server, resetHistoryPages, historyState, renderHistoryPage, renderPrivacyPage } from './history-pages-support';
+import { server, resetHistoryPages, useFixedHistoryClock, useRealClock, historyState, renderHistoryPage, renderPrivacyPage } from './history-pages-support';
 
-beforeAll(() => server.listen());
-afterAll(() => server.close());
+beforeAll(() => { useFixedHistoryClock(); server.listen(); });
+afterAll(() => { server.close(); useRealClock(); });
 afterEach(() => {
   cleanup();
   server.resetHandlers();
