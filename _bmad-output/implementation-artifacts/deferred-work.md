@@ -1674,3 +1674,11 @@ Not implemented here per this investigation's explicit scope (investigation only
 - No per-user cap on `event_not_interested` rows; the read pipeline walks all of a user's marks in one `NOT IN (WITH RECURSIVE ...)` set per statement. Decide from production figures.
 - A mark made while a build runs is not seen by that build's ranking (it is dropped at read time and by the next build); acceptable, noted.
 - `setNotInterested(value: false)` is not blocked by the switch and has no `NOT_FOUND`; a client cannot tell "no mark existed" from "removed".
+
+## Deferred from: Story 15.9 (2026-12-26)
+
+- The second batch of a visit is refused in practice: AD-66 rule 6 puts batches under the 30-minute rule, and the inline build, a refresh or a first batch has just claimed a slot. Decide from production figures whether batches need their own interval or budget (`exemption`, or a separate counter).
+- A read that finishes just before `resetPersonalization` (Story 15.10) can write its cards into `discovered_ids` just after the reset cleared it; at most 50 ids, no lock or `reset_at` comparison on the discovered write. Decide with 15.10 whether the write must compare `reset_at` with the read's `now`.
+- `nextDiscoveryBatch` loads one more full candidate list and all build inputs (about ten statements) with no row cap, like the build; measure on production with the other 15.5 items.
+- `recordDiscoveryRead` runs two statements on a first call (open days, discovered); one combined upsert would save one statement if the count matters.
+- Closed by Story 15.9: the duplicate user-settings read of `recordDiscoveryRead` (the result is passed in) and the signed-in `ids` label `source: OWN` without reading the user's setting.

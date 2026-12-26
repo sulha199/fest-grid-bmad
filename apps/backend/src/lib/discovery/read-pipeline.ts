@@ -5,8 +5,7 @@ import { activeOnly, buildDrizzleWhere } from '@festgrid/graphql-select';
 import { buildEventsQueryCondition } from '@festgrid/domain/events';
 import type { QueryCondition } from '@festgrid/domain/query';
 import { db } from '../../db/client.js';
-import { isDiscoveryPersonalizationOn } from '../../env.js';
-import { readDiscoverySettings } from '../user-settings/read-discovery-settings.js';
+import { isPersonalizationOnFor } from './personalization-access.js';
 import type { EventParent } from '../graphql-mappers.js';
 import {
   buildDefaultEventDateOrder,
@@ -63,6 +62,8 @@ export type DiscoveryPage = {
   hasMore: boolean;
   totalCount: number;
   discovery: { ids: string[]; generatedAt: string | null; stale: boolean; source: DiscoverySourceName };
+  /** Story 15.9 (contracts 2.3): switch on and the user's setting on, decided at most once per call; false for a signed-out caller. Internal, not in the GraphQL schema. */
+  personalizationOn: boolean;
 };
 
 /** AD-65 rule 3, read from the arguments: ids sent, first call, or the date continuation. */
@@ -168,13 +169,11 @@ function itemsBaseQuery(select: Record<string, PgColumn | SQL>) {
 }
 
 /** Which stored order serves this call (AD-64 rule 1 sources); `null` means the date order. `personalized: false` first, then the signed-out branch (not under the switch), then the switch, flag and settings for a signed-in caller. */
-async function resolveStoredBucket(args: DiscoveryReadArgs): Promise<StoredDiscoveryBucket | null> {
+async function resolveStoredBucket(args: DiscoveryReadArgs, personalizationOn: () => Promise<boolean>): Promise<StoredDiscoveryBucket | null> {
   if (args.input.personalized === false) return null;
   // AD-69 rule 1: the anonymous bucket is not under the server switch (FR154, AD-67 rule 3), so a signed-out caller is decided before it.
   if (!args.userId) return readAnonymousBucket(args.input.list, { now: args.now });
-  if (!isDiscoveryPersonalizationOn()) return null;
-  const settings = await readDiscoverySettings(args.userId);
-  if (!settings.personalizationEnabled) return null;
+  if (!(await personalizationOn())) return null;
   try {
     return await readOwnBucket(args.userId, args.input.list, { now: args.now, timezone: args.timezone, location: args.location ?? null, allowBuild: true });
   } catch (error) {
@@ -206,6 +205,15 @@ export async function readDiscoveryPage(args: DiscoveryReadArgs): Promise<Discov
   let stale = false;
   let totalCount = 0;
 
+  // Story 15.9 (contracts 2.3): "is personalization on for this caller" is decided at most once per call, lazily (no statement for a signed-out
+  // caller or with the switch off). The stored-bucket choice, the `ids` label and `recordDiscoveryRead` all use this one answer.
+  let personalizationAnswer: Promise<boolean> | null = null;
+  const personalizationOn = (): Promise<boolean> => {
+    if (!args.userId) return Promise.resolve(false);
+    personalizationAnswer ??= isPersonalizationOnFor(args.userId);
+    return personalizationAnswer;
+  };
+
   async function loadByIds(pageIds: string[]): Promise<EventParent[]> {
     if (pageIds.length === 0) return [];
     const rows = (await itemsBaseQuery(select).where(inArray(events.id, pageIds))) as EventParent[];
@@ -228,9 +236,10 @@ export async function readDiscoveryPage(args: DiscoveryReadArgs): Promise<Discov
   if (callKind === 'ids') {
     // The caller pins ids it was given before: they are served exactly, in the order sent, after the same rules. A short page is normal.
     // Story 15.6 AC 9: a signed-out caller can only hold ids that came from the anonymous bucket, so its label is `ANONYMOUS` (`DATE` with
-    // `personalized: false`). The signed-in label is not touched here (Stories 15.7 and 15.12).
+    // `personalized: false`). Story 15.9 (contracts 2.3): a signed-in call is `OWN` only when the server switch and the user's setting are on and
+    // `personalized` is not false; otherwise `DATE`. The access check runs on every signed-in call (once).
     if (!args.userId) source = args.input.personalized !== false ? 'ANONYMOUS' : 'DATE';
-    else source = args.input.personalized !== false && isDiscoveryPersonalizationOn() ? 'OWN' : 'DATE';
+    else source = (await personalizationOn()) && args.input.personalized !== false ? 'OWN' : 'DATE';
     const surviving = await survivingIds(args.input.ids ?? [], conditions);
     pageItems = await loadByIds(surviving);
   } else if (callKind === 'continuation') {
@@ -238,7 +247,7 @@ export async function readDiscoveryPage(args: DiscoveryReadArgs): Promise<Discov
     pageItems = [];
     await loadDatePage(exclusion);
   } else {
-    const bucket = await resolveStoredBucket(args);
+    const bucket = await resolveStoredBucket(args, personalizationOn);
     // Story 15.5: the flag survives the `DATE` fallback below, so the client still asks for a rebuild (contracts 2.3).
     stale = bucket?.stale ?? false;
     if (bucket) {
@@ -269,6 +278,8 @@ export async function readDiscoveryPage(args: DiscoveryReadArgs): Promise<Discov
   }
 
   await args.items.hydrate(pageItems);
+  // A continuation call reads no setting itself; the record needs the answer, so it is asked here (still once, still no statement when signed out or switch off).
+  const personalizationIsOn = await personalizationOn();
 
   console.log(JSON.stringify({
     event: 'discovery_read',
@@ -280,5 +291,5 @@ export async function readDiscoveryPage(args: DiscoveryReadArgs): Promise<Discov
     durationMs: Date.now() - startedAt,
   }));
 
-  return { items: pageItems, hasMore, totalCount, discovery: { ids: storedSurvivors, generatedAt, stale, source } };
+  return { items: pageItems, hasMore, totalCount, discovery: { ids: storedSurvivors, generatedAt, stale, source }, personalizationOn: personalizationIsOn };
 }

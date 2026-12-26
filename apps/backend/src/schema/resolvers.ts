@@ -77,7 +77,7 @@ import { sendTemplatedEmail } from '../lib/email/adapter.js';
 import { loadBackendEnv, isDiscoveryPersonalizationOn } from '../env.js';
 import {
   readDiscoveryPage, readViewHistoryPage, parseViewHistoryCursor, recordEventView, clearViewHistory, markDiscoveryInputsChanged,
-  classifyDiscoveryCall, recordDiscoveryRead, assertViewerInputs, viewerLocation, lookupViewerTimezone, refreshDiscoveryBucket, readDiscoveryInfo, setNotInterested,
+  classifyDiscoveryCall, recordDiscoveryRead, assertViewerInputs, viewerLocation, lookupViewerTimezone, refreshDiscoveryBucket, readDiscoveryInfo, setNotInterested, nextDiscoveryBatch,
 } from '../lib/discovery/index.js';
 import { readDiscoverySettings } from '../lib/user-settings/read-discovery-settings.js';
 import { sendDangerousReportModeratorAlerts } from '../lib/notifications/send-dangerous-report-moderator-alerts.js';
@@ -1557,6 +1557,23 @@ export const resolvers: Resolvers = {
         throw new GraphQLError('Not available.', { extensions: { code: 'FORBIDDEN' } });
       }
       return setNotInterested({ userId: authUser.userId, eventId: eventId.toLowerCase(), value, now: resolveRequestNow(context) });
+    },
+    // Story 15.9 (AD-66 rule 8): the next batch. Auth first; the user id comes only from the context; every input is checked before any database read;
+    // the function in `lib/discovery` answers `[]` when not available, refused, used up or failed. The ids are lower-cased and de-duplicated here.
+    nextDiscoveryBatch: async (_, { list, timezone: timezoneArg, excludeIds, latitude, longitude }, context) => {
+      const authUser = requireAuth(context);
+      const badInput = (message: string) => new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT' } });
+      if (excludeIds != null && excludeIds.length > DISCOVERY_EXCLUDE_IDS_MAX) throw badInput(`excludeIds holds at most ${DISCOVERY_EXCLUDE_IDS_MAX} ids.`);
+      if ((excludeIds ?? []).some((id) => !UUID_PATTERN.test(id))) throw badInput('excludeIds must be UUIDs.');
+      assertViewerInputs({ timezone: timezoneArg, latitude, longitude });
+      return nextDiscoveryBatch({
+        userId: authUser.userId,
+        list,
+        now: resolveRequestNow(context),
+        requestedTimezone: timezoneArg,
+        excludeIds: [...new Set((excludeIds ?? []).map((id) => id.toLowerCase()))],
+        location: viewerLocation({ latitude, longitude }),
+      });
     },
     toggleCalendarAddition: async (_, { eventId, scheduleId }, context) => {
       const authUser = requireAuth(context);
@@ -4518,6 +4535,7 @@ export const resolvers: Resolvers = {
           timezone: viewerTimezone,
           callKind: classifyDiscoveryCall({ list: input.list, ids: input.ids, excludeIds: input.excludeIds }, qOffset),
           returnedIds: page.items.map((item) => item.id),
+          personalizationOn: page.personalizationOn,
         });
       }
       return { items: page.items, hasMore: page.hasMore, totalCount: page.totalCount, discovery: page.discovery };

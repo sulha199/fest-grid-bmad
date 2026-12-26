@@ -5,7 +5,7 @@
 - Epic: 15 (Personalized Discovery)
 - Story ID: 15.9
 - Story key: `15-9-move-discovered-events-down-and-add-the-next-batch`
-- Status: ready-for-dev
+- Status: in-progress
 - Process tier: Full
 - Slice: C17 (wave 3). **Two pull requests.** The API part (AC 1 to 16, Tasks 1 to 9) is built in batch `s-C17-api`, the first pull request of the slice. The web part (AC 17 to 22, Tasks 10 to 13) is batch `s-C17-web`, a second pull request that starts only after the API pull request is merged and its `deploy-infrastructure` job is green (AD-69 rule 5: the API is deployed before the web). The web tasks stay unchecked in the API batch. After dev and after review the status is `in-progress` (decisions file), not `review`.
 - Depends on: 15.5 (done: `claimOnDemandBuild`, `loadUserBuildInputs`, `recordDiscoveryRead`, `isPersonalizationOnFor`, `assertViewerInputs`), 15.4 (done: the read pipeline), 15.2 (done: `user_discovery_state.discovered_ids`), 15.1 (done: `buildBucket`, `selectDemotedIds`), 15.8 (in progress, API part built on this branch: the same `extend type Mutation` block of `discovery.graphql`). The web part also depends on 15.7 (backlog: the pinned list store, `useDiscoveryListMode`, `personalizationAvailable` in the web documents).
@@ -62,32 +62,32 @@ Source: `epics.md`, "Story 15.9" (two criteria, split here into the API part AC 
 
 ### API part (batch `s-C17-api`)
 
-- [ ] Task 1: Start state (AC: #13, #16)
-  - [ ] 1.1 `git fetch origin master`; merge `origin/master` (merge, never rebase). Read again each file listed under "Current code state" before editing it.
-  - [ ] 1.2 Read `discovery-shared-contracts.md` sections 2.3 to 2.6, 3, 4.2 and 4.5 and the `deferred-work.md` entries that name this story (listed under "Previous story intelligence").
-- [ ] Task 2: One access check per read, the `ids` label (AC: #12, #13)
-  - [ ] 2.1 `lib/discovery/read-pipeline.ts`: a lazy, once-per-call `personalizationOn()` over `isPersonalizationOnFor`; `resolveStoredBucket` and the `ids` label use it; `DiscoveryPage.personalizationOn`; nothing else in the file changes.
-- [ ] Task 3: The discovered record (AC: #9, #10, #13)
-  - [ ] 3.1 `lib/discovery/record-discovery-read.ts`: the required `personalizationOn` argument; the open-days part as it is (first calls only); the new discovered upsert for every call kind with returned cards (distinct, oldest first, moved to the newest end when repeated, newest 2,000, one statement); each part in its own `try`.
-  - [ ] 3.2 `schema/resolvers.ts`: add `personalizationOn: page.personalizationOn` to the one `recordDiscoveryRead` call in `Query.discovery`.
-- [ ] Task 4: The batch function (AC: #2 to #8)
-  - [ ] 4.1 `lib/discovery/next-discovery-batch.ts` with the order of statements of AC 2, `setBatchCandidatesLoaderForTest`, and the log line; `lib/discovery/index.ts`: append `export { nextDiscoveryBatch, setBatchCandidatesLoaderForTest } from './next-discovery-batch.js';` at the end of the file (contracts 5).
-- [ ] Task 5: The schema and the resolver (AC: #1)
-  - [ ] 5.1 `schema/discovery.graphql`: `nextDiscoveryBatch` under a new `extend type Mutation` block with a comment naming the story, AD-66 rule 8 and the empty-answer rule.
-  - [ ] 5.2 `schema/resolvers.ts`: `Mutation.nextDiscoveryBatch` after `setNotInterested` (`requireAuth` first, the checks, lower-case and de-duplicate, call the function with `resolveRequestNow(context)`); add the import to the existing `lib/discovery` import list. No other edit of this file besides 3.2.
-- [ ] Task 6: Generated types (AC: #16)
-  - [ ] 6.1 `pnpm --filter backend codegen` and `pnpm --filter web codegen`; commit the two generated files; no `.graphql` document in `apps/web`.
-- [ ] Task 7: Tests (AC: #1 to #15), see "Testing Requirements"
-  - [ ] 7.1 `schema/next-discovery-batch.test.ts` (the Yoga harness of `discovery-refresh.test.ts`): the mutation, the budget, the content of the answer, nothing stored, the failure seam, the query count.
-  - [ ] 7.2 `lib/discovery/record-discovery-read.test.ts` and `schema/discovery.test.ts`: the discovered record (every call kind, the 2,000 trim, repeat to the end, not recorded cases), the `ids` label, the new ceilings, the end-to-end ranking proof of AC 11.
-  - [ ] 7.3 `lib/discovery/next-discovery-batch.ratchet.test.ts` with its negative controls (AC 15).
-  - [ ] 7.4 Clean up every row a test made (users, `user_settings` through `lib/test-support/user-settings-cleanup.ts`, buckets, state rows, events): the row-count ratchet fails the run otherwise.
-- [ ] Task 8: Docs, contracts text, measurement (AC: #13, #15, #16)
-  - [ ] 8.1 `docs/infrastructure/2-backend.md`: section "Next batch and the discovered record (Story 15.9)".
-  - [ ] 8.2 `discovery-shared-contracts.md` sections 2.3 and 2.6 (AC 13); `deferred-work.md` lines.
-  - [ ] 8.3 `apps/backend/scripts/measure-discovery-build.ts`: one added step that runs the batch once and prints its duration; record the figure in the Completion Notes.
-- [ ] Task 9: Verify (AC: all API)
-  - [ ] 9.1 `pnpm --filter backend test` (through the row-count ratchet), `tsc` and lint with `lint:invariants` of `apps/backend`, both codegens clean (no diff on a second run), `pnpm --filter web exec tsc --noEmit` (the generated file compiles; no web source change).
+- [x] Task 1: Start state (AC: #13, #16)
+  - [x] 1.1 `git fetch origin master`; merge `origin/master` (merge, never rebase). Read again each file listed under "Current code state" before editing it.
+  - [x] 1.2 Read `discovery-shared-contracts.md` sections 2.3 to 2.6, 3, 4.2 and 4.5 and the `deferred-work.md` entries that name this story (listed under "Previous story intelligence").
+- [x] Task 2: One access check per read, the `ids` label (AC: #12, #13)
+  - [x] 2.1 `lib/discovery/read-pipeline.ts`: a lazy, once-per-call `personalizationOn()` over `isPersonalizationOnFor`; `resolveStoredBucket` and the `ids` label use it; `DiscoveryPage.personalizationOn`; nothing else in the file changes.
+- [x] Task 3: The discovered record (AC: #9, #10, #13)
+  - [x] 3.1 `lib/discovery/record-discovery-read.ts`: the required `personalizationOn` argument; the open-days part as it is (first calls only); the new discovered upsert for every call kind with returned cards (distinct, oldest first, moved to the newest end when repeated, newest 2,000, one statement); each part in its own `try`.
+  - [x] 3.2 `schema/resolvers.ts`: add `personalizationOn: page.personalizationOn` to the one `recordDiscoveryRead` call in `Query.discovery`.
+- [x] Task 4: The batch function (AC: #2 to #8)
+  - [x] 4.1 `lib/discovery/next-discovery-batch.ts` with the order of statements of AC 2, `setBatchCandidatesLoaderForTest`, and the log line; `lib/discovery/index.ts`: append `export { nextDiscoveryBatch, setBatchCandidatesLoaderForTest } from './next-discovery-batch.js';` at the end of the file (contracts 5).
+- [x] Task 5: The schema and the resolver (AC: #1)
+  - [x] 5.1 `schema/discovery.graphql`: `nextDiscoveryBatch` under a new `extend type Mutation` block with a comment naming the story, AD-66 rule 8 and the empty-answer rule.
+  - [x] 5.2 `schema/resolvers.ts`: `Mutation.nextDiscoveryBatch` after `setNotInterested` (`requireAuth` first, the checks, lower-case and de-duplicate, call the function with `resolveRequestNow(context)`); add the import to the existing `lib/discovery` import list. No other edit of this file besides 3.2.
+- [x] Task 6: Generated types (AC: #16)
+  - [x] 6.1 `pnpm --filter backend codegen` and `pnpm --filter web codegen`; commit the two generated files; no `.graphql` document in `apps/web`.
+- [x] Task 7: Tests (AC: #1 to #15), see "Testing Requirements"
+  - [x] 7.1 `schema/next-discovery-batch.test.ts` (the Yoga harness of `discovery-refresh.test.ts`): the mutation, the budget, the content of the answer, nothing stored, the failure seam, the query count.
+  - [x] 7.2 `lib/discovery/record-discovery-read.test.ts` and `schema/discovery.test.ts`: the discovered record (every call kind, the 2,000 trim, repeat to the end, not recorded cases), the `ids` label, the new ceilings, the end-to-end ranking proof of AC 11.
+  - [x] 7.3 `lib/discovery/next-discovery-batch.ratchet.test.ts` with its negative controls (AC 15).
+  - [x] 7.4 Clean up every row a test made (users, `user_settings` through `lib/test-support/user-settings-cleanup.ts`, buckets, state rows, events): the row-count ratchet fails the run otherwise.
+- [x] Task 8: Docs, contracts text, measurement (AC: #13, #15, #16)
+  - [x] 8.1 `docs/infrastructure/2-backend.md`: section "Next batch and the discovered record (Story 15.9)".
+  - [x] 8.2 `discovery-shared-contracts.md` sections 2.3 and 2.6 (AC 13); `deferred-work.md` lines.
+  - [x] 8.3 `apps/backend/scripts/measure-discovery-build.ts`: one added step that runs the batch once and prints its duration; record the figure in the Completion Notes.
+- [x] Task 9: Verify (AC: all API)
+  - [x] 9.1 `pnpm --filter backend test` (through the row-count ratchet), `tsc` and lint with `lint:invariants` of `apps/backend`, both codegens clean (no diff on a second run), `pnpm --filter web exec tsc --noEmit` (the generated file compiles; no web source change).
 
 ### Web part (batch `s-C17-web`; do not start in `s-C17-api`)
 
@@ -208,11 +208,11 @@ No new library or version. The transaction pooler runs `prepare: false`: a raw s
 
 ## Global Rules References
 
-- [ ] `_bmad-output/project-context.md` and the area files `backend-database.md`, `security.md`, `testing.md` (one connection per Lambda, the auth ratchet and `requireAuth` first, no id in a log, the row-count ratchet, time in tests); for the web batch also `frontend-ui.md` (read in full at its start)
-- [ ] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
-- [ ] Architecture spine `festgrid-architecture-spine.md`: AD-64 to AD-69 (AD-1/AD-2: no event collection query is added; AD-3: no schema change; AD-5: no analytics event; AD-6: no locale key; AD-7: the user id from the context only, `requireAuth` on the mutation)
-- [ ] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`
-- [ ] `_bmad-output/planning-artifacts/discovery-shared-contracts.md` (file owners, signatures, merge notes)
+- [x] `_bmad-output/project-context.md` and the area files `backend-database.md`, `security.md`, `testing.md` (one connection per Lambda, the auth ratchet and `requireAuth` first, no id in a log, the row-count ratchet, time in tests); for the web batch also `frontend-ui.md` (read in full at its start)
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
+- [x] Architecture spine `festgrid-architecture-spine.md`: AD-64 to AD-69 (AD-1/AD-2: no event collection query is added; AD-3: no schema change; AD-5: no analytics event; AD-6: no locale key; AD-7: the user id from the context only, `requireAuth` on the mutation)
+- [x] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`
+- [x] `_bmad-output/planning-artifacts/discovery-shared-contracts.md` (file owners, signatures, merge notes)
 
 ## Implementation Plan (Rule-Compliant)
 
@@ -253,15 +253,15 @@ No new library or version. The transaction pooler runs `prepare: false`: a raw s
 
 ## Pre-Coding Approval Gate
 
-- [ ] Scope confirmation: the API batch builds AC 1 to 16 only; the web tasks stay unchecked; no web change except the regenerated types file; the edits of `read-pipeline.ts` are limited to AC 12 and AC 13.
-- [ ] Architecture and boundary confirmation: no migration, nothing in `packages/domain`; one new function in `lib/discovery`; the batch returns ids and stores nothing; the points beyond the epic wording (exclusion before ranking, `survivingIds` for the excluded winners, a repeated id moves to the end of `discovered_ids`, two statements in `recordDiscoveryRead`, the second batch refused within 30 minutes as the spine says) are accepted.
-- [ ] Testing plan confirmation: the Yoga harness on the real database, the budget at 29 and 31 minutes, the content of the answer, nothing stored, the failure seam, the discovered record and its 2,000 trim, the end-to-end ranking proof, the label cases, the query counts, the ratchet with negative controls, row-count cleanup.
-- [ ] Explicit human approval state: **pending approval.** Already decided by the owner and **not** to be asked again: the fold of the settings read by passing the result, and the contract text edit that goes with it (2026-12-26, relayed answer in the decisions file); the `ids` label `DATE` when personalization is off, with the access check on every call (contracts 2.3, named in the decisions file). Not decided by the owner, for the gate to confirm: the points listed under "Architecture and boundary confirmation".
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: Gates 1 and 3 from the swept readiness report (no prerequisite); Gate 2 for the web part is Task 10.2 (deferred to the web batch, with the reason above).
+- [x] Scope confirmation: the API batch builds AC 1 to 16 only; the web tasks stay unchecked; no web change except the regenerated types file; the edits of `read-pipeline.ts` are limited to AC 12 and AC 13.
+- [x] Architecture and boundary confirmation: no migration, nothing in `packages/domain`; one new function in `lib/discovery`; the batch returns ids and stores nothing; the points beyond the epic wording (exclusion before ranking, `survivingIds` for the excluded winners, a repeated id moves to the end of `discovered_ids`, two statements in `recordDiscoveryRead`, the second batch refused within 30 minutes as the spine says) are accepted.
+- [x] Testing plan confirmation: the Yoga harness on the real database, the budget at 29 and 31 minutes, the content of the answer, nothing stored, the failure seam, the discovered record and its 2,000 trim, the end-to-end ranking proof, the label cases, the query counts, the ratchet with negative controls, row-count cleanup.
+- [x] Explicit human approval state: **approved by delegate: decider on 2026-12-26** (decisions file `s-C17-api.md#Story 15.9`; the owner confirmed the gate points the same day). Already decided by the owner and **not** to be asked again: the fold of the settings read by passing the result, and the contract text edit that goes with it (2026-12-26, relayed answer in the decisions file); the `ids` label `DATE` when personalization is off, with the access check on every call (contracts 2.3, named in the decisions file). Not decided by the owner, for the gate to confirm: the points listed under "Architecture and boundary confirmation".
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: Gates 1 and 3 from the swept readiness report (no prerequisite); Gate 2 for the web part is Task 10.2 (deferred to the web batch, with the reason above).
 
 ## Testing Requirements
 
-- [ ] Integration tests (`apps/backend/src/schema/next-discovery-batch.test.ts`, the Yoga harness, real test database, far-future fixtures with a name prefix, `context.now` pinned):
+- [x] Integration tests (`apps/backend/src/schema/next-discovery-batch.test.ts, the Yoga harness, real test database, far-future fixtures with a name prefix, `context.now` pinned):
   - mutation: signed out is `UNAUTHENTICATED`; more than 1,000 `excludeIds`, a malformed id, a bad zone, one coordinate alone, latitude 91 and longitude -181 are `BAD_USER_INPUT` **with zero statements**; upper-case ids are lower-cased and de-duplicated;
   - not available: the switch off (zero statements, `[]`, no slot spent) and the user's setting off (`[]`, no slot spent);
   - budget: a first call answers and spends a slot; a second at 29 minutes is `[]` and logs `REFUSED`; one at 31 minutes answers; the sixth call of an Asia/Jakarta day answers and the seventh is `[]`; a new day restarts; an inline build or refresh 10 minutes earlier makes the batch `[]` (the consequence of AC 4); an empty answer spends the slot;
@@ -270,19 +270,19 @@ No new library or version. The transaction pooler runs `prepare: false`: a raw s
   - failure (AC 6): the loader seam throws, the answer is `[]` with no GraphQL error, the slot stays spent, and the log line holds the error name only (no id);
   - unhappy path (testing.md DoD b): the validation errors, `UNAUTHENTICATED`, the refused slot, the failure seam;
   - queries (AC 14): the number of statements of one batch, counted and listed in the test; none of them in parallel.
-- [ ] Integration tests of the discovered record (`record-discovery-read.test.ts`, `schema/discovery.test.ts`): a first call, an `ids` call, a continuation and a `personalized: false` call each add their cards, in shown order; a repeated id moves to the end; 2,100 ids over several calls leave exactly the newest 2,000, distinct, oldest first, with no CHECK error; a call with no card writes nothing; `Query.events`, a signed-out call, the switch off and the user's setting off write nothing; `inputs_changed_at`, `open_days`, the on-demand columns and the bucket are unchanged by the discovered write; a failure of the open-days part (a forced error) does not skip the discovered part and the list is still served; the end-to-end proof of AC 11 (read, rebuild, order, with the FR152 exceptions).
-- [ ] Label and access tests (`schema/discovery.test.ts`): the signed-in `ids` label for personalization on, the user's setting off, the switch off and `personalized: false`; exactly one settings read per call (`getExecutedQueryCount` against the ceilings of AC 14).
-- [ ] Ratchet test with negative controls (AC 15); the existing ratchets and `row-level-security.test.ts` unchanged and green.
-- [ ] Unit test: none (no code in `packages/domain`).
-- [ ] E2E tests (the web batch's Playwright flow, store and hook tests stay open for `s-C17-web`): **none in the API batch** (no web change). Web batch: see AC 22.
+- [x] Integration tests of the discovered record (`record-discovery-read.test.ts`, `schema/discovery.test.ts`): a first call, an `ids` call, a continuation and a `personalized: false` call each add their cards, in shown order; a repeated id moves to the end; 2,100 ids over several calls leave exactly the newest 2,000, distinct, oldest first, with no CHECK error; a call with no card writes nothing; `Query.events`, a signed-out call, the switch off and the user's setting off write nothing; `inputs_changed_at`, `open_days`, the on-demand columns and the bucket are unchanged by the discovered write; a failure of the open-days part (a forced error) does not skip the discovered part and the list is still served; the end-to-end proof of AC 11 (read, rebuild, order, with the FR152 exceptions).
+- [x] Label and access tests (`schema/discovery.test.ts`): the signed-in `ids` label for personalization on, the user's setting off, the switch off and `personalized: false`; exactly one settings read per call (`getExecutedQueryCount` against the ceilings of AC 14).
+- [x] Ratchet test with negative controls (AC 15); the existing ratchets and `row-level-security.test.ts` unchanged and green.
+- [x] Unit test: none (no code in `packages/domain`).
+- [x] E2E tests (the web batch's Playwright flow, store and hook tests stay open for `s-C17-web`): **none in the API batch** (no web change). Web batch: see AC 22.
 
 ## Deliverables Checklist
 
-- [ ] `next-discovery-batch.ts`, the resolver, the SDL and the export line (API batch)
-- [ ] The discovered record, the single access check, the `ids` label (API batch)
-- [ ] The tests and the ratchet of AC 1 to 15 (API batch)
-- [ ] Regenerated `resolvers-types.ts` and `graphql.ts`, committed (API batch)
-- [ ] `2-backend.md` section, the contracts text (2.3, 2.6), `deferred-work.md` lines, the measurement step (API batch)
+- [x] `next-discovery-batch.ts`, the resolver, the SDL and the export line (API batch)
+- [x] The discovered record, the single access check, the `ids` label (API batch)
+- [x] The tests and the ratchet of AC 1 to 15 (API batch)
+- [x] Regenerated `resolvers-types.ts` and `graphql.ts`, committed (API batch)
+- [x] `2-backend.md` section, the contracts text (2.3, 2.6), `deferred-work.md` lines, the measurement step (API batch)
 - [ ] The threshold hook, the store actions `appendBatch` and `nextBatchCalls`, the wiring into the Discovery list and the web tests (web batch)
 
 ## Out of Scope
@@ -306,15 +306,15 @@ No new library or version. The transaction pooler runs `prepare: false`: a raw s
 ## Definition of Done
 
 - [ ] AC satisfaction: AC 1 to 16 in the API batch; AC 17 to 22 in the web batch (open, `s-C17-web`)
-- [ ] Required tests passing
-- [ ] Lint and type checks passing for touched packages
+- [x] Required tests passing
+- [x] Lint and type checks passing for touched packages
 - [ ] Accessibility (web batch: the story adds no control, so no new case in the three suites under `packages/ui/src/a11y/`; `pnpm run test:a11y` is run to prove nothing broke)
-- [ ] Legal documents: `Legal docs: no change` (reason in AC 16) recorded in the Completion Notes of each batch, or the four files updated when a diff meets a trigger
-- [ ] A pull request that touches the generated files has merged `origin/master` first (merge, never rebase); the status after dev and after review is `in-progress` (decisions file)
+- [x] Legal documents: `Legal docs: no change` (reason in AC 16) recorded in the Completion Notes of each batch, or the four files updated when a diff meets a trigger
+- [x] A pull request that touches the generated files has merged `origin/master` first (merge, never rebase); the status after dev and after review is `in-progress` (decisions file)
 
 ## Completion Status
 
-- [ ] API part (AC 1 to 16, Tasks 1 to 9) implemented and verified in batch `s-C17-api`. Status stays `in-progress` after dev and after review (decisions file): the web part (AC 17 to 22, Tasks 10 to 13, batch `s-C17-web`) waits for the API pull request to merge and deploy, and for Story 15.7.
+- [x] API part (AC 1 to 16, Tasks 1 to 9) implemented and verified in batch `s-C17-api`. Status stays `in-progress` after dev and after review (decisions file): the web part (AC 17 to 22, Tasks 10 to 13, batch `s-C17-web`) waits for the API pull request to merge and deploy, and for Story 15.7.
 
 Ultimate context engine analysis completed - comprehensive developer guide created
 
@@ -326,10 +326,46 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-26.
 
 ### Debug Log References
 
+- A combined `node --test` run of several discovery test files runs them in parallel on one database and fails the `totalCount` and ceiling checks; run them with `--test-concurrency=1` (the repo runner does).
+- `resolveTodayISO` never throws for a bad zone, so the failing-open-days test forces the first `db.execute` to reject instead.
+
 ### Completion Notes List
 
+- API part (AC 1 to 16) built in batch `s-C17-api`; the web part (AC 17 to 22, Tasks 10 to 13) is left unchecked for `s-C17-web`. Status stays `in-progress` after dev (decisions file).
+- `read-pipeline.ts`: a lazy once-per-call `personalizationOn()` over `isPersonalizationOnFor` serves `resolveStoredBucket`, the signed-in `ids` label (`OWN` only with switch and setting on and `personalized` not false, else `DATE`) and `DiscoveryPage.personalizationOn`. A continuation call now also makes the one access read (so the record knows the answer); the three older ceilings moved as AC 14 planned: `personalized: false` first call 6, `ids` 5; first OWN call 9 and the card selection 12 are unchanged and pass.
+- `record-discovery-read.ts`: takes `personalizationOn`, two parts each in its own `try` (open days, first calls only, SQL unchanged; discovered, every call kind with cards). The discovered upsert is one statement: distinct, oldest first, repeat moves to the newest end, newest 2,000 kept, no NULL.
+- `next-discovery-batch.ts`: statements in the order of AC 2 (access, timezone, claim `NONE`, candidates of the one list, `survivingIds` of the excluded, inputs, `buildBucket` with the excluded and Not interested removed before ranking). Measured at 10 statements for a user with no input ids (11 with winners). It returns `[]` for not available, refused, used up and failed; logs `discovery_next_batch`.
+- `Mutation.nextDiscoveryBatch` added with `requireAuth` first; both codegens run, generated files committed; no `.graphql` document in `apps/web`.
+- Tests: `next-discovery-batch.test.ts` (11 cases: auth, validation with zero statements, off states, budget 29/31 minutes and 6/7 per day, shared slot, content incl. beyond-200, merge winners and a mark on a loser, windows, discovered below undiscovered with the 3-day and favorite exceptions and a month-only event, nothing stored, failure seam, 10 statements), `discovery-record.test.ts` (label cases, every call kind, not-recorded cases, ids-call ceiling, end-to-end ranking of AC 11 through `refreshDiscoveryBucket`), `record-discovery-read.test.ts` (new record cases, the 2,100-id trim, a failing open-days part), `next-discovery-batch.ratchet.test.ts` with negative controls. `discovery.test.ts` ceilings and one assertion of `discovery-refresh.test.ts` (an ids call and a continuation now write `discovered_ids` but never the viewer day or a claim) adapted.
+- Contract text: `discovery-shared-contracts.md` 2.3 (new row) and 2.6 (signature, resolver passes `personalizationOn`) updated as the owner decided on 2026-12-26. `docs/infrastructure/2-backend.md` has the new section; `deferred-work.md` has the "Deferred from: Story 15.9" lines and a line that records the two entries this story closes. `architecture-diagram.md` and `high-level-overview.md` are not changed: no service, queue, Lambda, schedule, database, hosting provider or library is added.
+- Legal docs: no change. The column exists since Story 15.2, the record is written only with the server switch on (off by default) and the privacy text for personalization is Story 15.10's; no value leaves the server.
+- Measured on the local 3,000-event catalogue (`measure-discovery-build.ts`): one next batch 113.6 ms (200 ids returned); the build 225.7 ms (no gate for the batch).
+- Verification Plan run: `run-check` lint passes and build passes (unfiltered, exit 0); backend tests pass (the new and adapted suites run with `--test-concurrency=1` as the runner does). The full `pnpm test` shows only `apps/infrastructure` CDK failures: the same 2 tests fail on the untouched baseline (`provisions correct resources`, `the job engine wiring (Story 10.1a)`), so they are not from this story; a first full run showed 41 infrastructure failures under load that did not repeat when the package ran alone. The web `tsc --noEmit` of the regenerated types file is covered by the build.
+- No code change in `build-user-bucket.ts`, `packages/domain` or `packages/database`; the end-to-end proof of AC 11 showed no gap.
+
 ### File List
+
+- `apps/backend/src/lib/discovery/next-discovery-batch.ts` (new)
+- `apps/backend/src/lib/discovery/next-discovery-batch.ratchet.test.ts` (new)
+- `apps/backend/src/lib/discovery/read-pipeline.ts`
+- `apps/backend/src/lib/discovery/record-discovery-read.ts`
+- `apps/backend/src/lib/discovery/record-discovery-read.test.ts`
+- `apps/backend/src/lib/discovery/index.ts`
+- `apps/backend/src/schema/discovery.graphql`
+- `apps/backend/src/schema/resolvers.ts`
+- `apps/backend/src/schema/next-discovery-batch.test.ts` (new)
+- `apps/backend/src/schema/discovery-record.test.ts` (new)
+- `apps/backend/src/schema/discovery.test.ts`
+- `apps/backend/src/schema/discovery-refresh.test.ts`
+- `apps/backend/scripts/measure-discovery-build.ts`
+- `apps/backend/src/generated/resolvers-types.ts`
+- `apps/web/src/generated/graphql.ts`
+- `docs/infrastructure/2-backend.md`
+- `_bmad-output/planning-artifacts/discovery-shared-contracts.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/15-9-move-discovered-events-down-and-add-the-next-batch.md`
 
 ### Change Log
 
 - 2026-12-26: Story 15.9 created (ready-for-dev) in batch `s-C17-api`. The owner's relayed answer of 2026-12-26 (fold the settings read by passing the result) is applied in AC 13.
+- 2026-12-26: API part of Story 15.9 implemented (batch `s-C17-api`): `nextDiscoveryBatch`, the discovered record inside `recordDiscoveryRead`, one access check per read and the signed-in `ids` label, tests, docs, contract text 2.3 and 2.6. Status stays `in-progress`; the web part waits for `s-C17-web`.

@@ -6,10 +6,11 @@ import { db } from '../../db/client.js';
 import { snapshotUserSettingsUserIds, deleteUserSettingsCreatedSince } from '../test-support/user-settings-cleanup.js';
 import { DiscoveryFixtures } from '../test-support/discovery-fixtures.js';
 import { recordDiscoveryRead } from './record-discovery-read.js';
+import { randomUUID } from 'node:crypto';
 import { isPersonalizationOnFor } from './personalization-access.js';
 
 // Story 15.5 AC 10 and 17: `open_days` once a day, first calls only, with personalization on; an error never fails the list.
-const base = { timezone: 'Asia/Jakarta', callKind: 'first' as const, returnedIds: [] as string[] };
+const base = { timezone: 'Asia/Jakarta', callKind: 'first' as const, returnedIds: [] as string[], personalizationOn: true };
 const day = (n: number) => new Date(`2036-03-${String(n).padStart(2, '0')}T05:00:00.000Z`);
 
 test('recordDiscoveryRead and isPersonalizationOnFor (Story 15.5)', async (t) => {
@@ -75,14 +76,11 @@ test('recordDiscoveryRead and isPersonalizationOnFor (Story 15.5)', async (t) =>
     await recordDiscoveryRead({ userId, now: day(10), ...base, callKind: 'ids' });
     await recordDiscoveryRead({ userId, now: day(10), ...base, callKind: 'continuation' });
     assert.strictEqual(await state(userId), undefined);
-    process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'false';
-    await recordDiscoveryRead({ userId, now: day(10), ...base });
+    // Story 15.9: the access answer is passed in (`personalizationOn`); with it false there is no statement, whatever the call kind.
+    await recordDiscoveryRead({ userId, now: day(10), ...base, personalizationOn: false, returnedIds: [randomUUID()] });
     assert.strictEqual(await state(userId), undefined);
-    process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
     await db.insert(userSettings).values({ userId, personalizationEnabled: false });
     assert.strictEqual(await isPersonalizationOnFor(userId), false);
-    await recordDiscoveryRead({ userId, now: day(10), ...base });
-    assert.strictEqual(await state(userId), undefined);
     await db.update(userSettings).set({ personalizationEnabled: true }).where(eq(userSettings.userId, userId));
     assert.strictEqual(await isPersonalizationOnFor(userId), true);
   });
@@ -100,5 +98,78 @@ test('recordDiscoveryRead and isPersonalizationOnFor (Story 15.5)', async (t) =>
     const line = lines.find((l) => l.includes('discovery_record_read_failed'));
     assert.ok(line);
     assert.ok(!line.includes('not-a-uuid'));
+  });
+
+  // Story 15.9 AC 9 and 10: the discovered record.
+  const ids = (n: number) => Array.from({ length: n }, () => randomUUID());
+
+  await t.test('every call kind adds its cards in shown order, distinct; a repeated id moves to the newest end', async () => {
+    const userId = await fixtures.user('rec-d1');
+    const [a, b, c, d] = ids(4);
+    await recordDiscoveryRead({ userId, now: day(10), ...base, callKind: 'first', returnedIds: [a, b, c] });
+    assert.deepStrictEqual((await state(userId)).discoveredIds, [a, b, c]);
+    await recordDiscoveryRead({ userId, now: day(10), ...base, callKind: 'ids', returnedIds: [a, d] });
+    assert.deepStrictEqual((await state(userId)).discoveredIds, [b, c, a, d]);
+    await recordDiscoveryRead({ userId, now: day(10), ...base, callKind: 'continuation', returnedIds: [b] });
+    assert.deepStrictEqual((await state(userId)).discoveredIds, [c, a, d, b]);
+    const before = await state(userId);
+    assert.deepStrictEqual(before.openDays, ['2036-03-10'], 'only the first call wrote the day');
+  });
+
+  await t.test('2,100 ids over several calls leave exactly the newest 2,000, distinct, oldest first, with no CHECK error', async () => {
+    const userId = await fixtures.user('rec-d2');
+    const all = ids(2100);
+    for (let i = 0; i < all.length; i += 50) {
+      await recordDiscoveryRead({ userId, now: day(10), ...base, callKind: 'ids', returnedIds: all.slice(i, i + 50) });
+    }
+    const held = (await state(userId)).discoveredIds;
+    assert.deepStrictEqual(held, all.slice(100));
+    await recordDiscoveryRead({ userId, now: day(10), ...base, callKind: 'ids', returnedIds: [all[100]] });
+    const after = (await state(userId)).discoveredIds;
+    assert.strictEqual(after.length, 2000);
+    assert.strictEqual(after[1999], all[100]);
+    assert.strictEqual(new Set(after).size, 2000);
+  });
+
+  await t.test('no card writes nothing; the discovered write leaves the buckets, inputs_changed_at and the budget alone', async () => {
+    const userId = await fixtures.user('rec-d3');
+    await recordDiscoveryRead({ userId, now: day(10), ...base, callKind: 'ids', returnedIds: [] });
+    assert.strictEqual(await state(userId), undefined);
+    await recordDiscoveryRead({ userId, now: day(10), ...base, callKind: 'first' });
+    const first = await state(userId);
+    await recordDiscoveryRead({ userId, now: day(11), ...base, callKind: 'ids', returnedIds: ids(3) });
+    const after = await state(userId);
+    assert.strictEqual(after.discoveredIds.length, 3);
+    assert.deepStrictEqual(after.openDays, first.openDays);
+    assert.strictEqual(after.lastOpenedAt?.toISOString(), first.lastOpenedAt?.toISOString());
+    assert.strictEqual(after.inputsChangedAt?.toISOString(), first.inputsChangedAt?.toISOString());
+    assert.strictEqual(after.lastOnDemandBuildAt?.toISOString(), first.lastOnDemandBuildAt?.toISOString());
+    assert.strictEqual(after.onDemandCount, first.onDemandCount);
+    assert.strictEqual(after.updatedAt.toISOString(), day(11).toISOString());
+  });
+
+  await t.test('a failing open-days part does not skip the discovered part', async () => {
+    // The first statement of a first call is the open-days upsert: make that one statement throw, let the next one through.
+    const userId = await fixtures.user('rec-d4');
+    const [a] = ids(1);
+    const originalError = console.error;
+    const lines: string[] = [];
+    console.error = (...args: unknown[]) => { lines.push(args.map(String).join(' ')); };
+    const mutableDb = db as unknown as { execute: (...args: unknown[]) => Promise<unknown> };
+    const realExecute = mutableDb.execute;
+    let calls = 0;
+    mutableDb.execute = (...args: unknown[]) => {
+      calls += 1;
+      if (calls === 1) return Promise.reject(new TypeError('forced'));
+      return realExecute.apply(db, args);
+    };
+    try {
+      await recordDiscoveryRead({ userId, now: day(10), ...base, returnedIds: [a] });
+    } finally {
+      mutableDb.execute = realExecute;
+      console.error = originalError;
+    }
+    assert.ok(lines.some((l) => l.includes('"part":"OPEN_DAYS"')));
+    assert.deepStrictEqual((await state(userId))?.discoveredIds, [a]);
   });
 });

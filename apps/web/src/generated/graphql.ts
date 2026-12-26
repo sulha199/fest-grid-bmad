@@ -1002,6 +1002,7 @@ export type Mutation = {
   ignoreSubsequentReports: Report;
   markJobsOpened: Scalars['Boolean']['output'];
   markSubscriptionViewed: Subscription;
+  nextDiscoveryBatch: Array<Scalars['ID']['output']>;
   previewPostReextraction: StartPostReextractionPreviewResult;
   recordEventView: Scalars['Boolean']['output'];
   refreshDiscoveryBucket: DiscoveryRefresh;
@@ -1170,6 +1171,15 @@ export type MutationIgnoreSubsequentReportsArgs = {
 
 export type MutationMarkSubscriptionViewedArgs = {
   subscriptionId: Scalars['ID']['input'];
+};
+
+
+export type MutationNextDiscoveryBatchArgs = {
+  excludeIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  latitude?: InputMaybe<Scalars['Float']['input']>;
+  list: DiscoveryList;
+  longitude?: InputMaybe<Scalars['Float']['input']>;
+  timezone?: InputMaybe<Scalars['String']['input']>;
 };
 
 

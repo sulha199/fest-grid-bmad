@@ -965,6 +965,7 @@ export type Mutation = {
   ignoreSubsequentReports: Report;
   markJobsOpened: Scalars['Boolean']['output'];
   markSubscriptionViewed: Subscription;
+  nextDiscoveryBatch: Array<Scalars['ID']['output']>;
   previewPostReextraction: StartPostReextractionPreviewResult;
   recordEventView: Scalars['Boolean']['output'];
   refreshDiscoveryBucket: DiscoveryRefresh;
@@ -1133,6 +1134,15 @@ export type MutationIgnoreSubsequentReportsArgs = {
 
 export type MutationMarkSubscriptionViewedArgs = {
   subscriptionId: Scalars['ID']['input'];
+};
+
+
+export type MutationNextDiscoveryBatchArgs = {
+  excludeIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  latitude?: InputMaybe<Scalars['Float']['input']>;
+  list: DiscoveryList;
+  longitude?: InputMaybe<Scalars['Float']['input']>;
+  timezone?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -3273,6 +3283,7 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   ignoreSubsequentReports?: Resolver<ResolversTypes['Report'], ParentType, ContextType, RequireFields<MutationIgnoreSubsequentReportsArgs, 'reportId'>>;
   markJobsOpened?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   markSubscriptionViewed?: Resolver<ResolversTypes['Subscription'], ParentType, ContextType, RequireFields<MutationMarkSubscriptionViewedArgs, 'subscriptionId'>>;
+  nextDiscoveryBatch?: Resolver<Array<ResolversTypes['ID']>, ParentType, ContextType, RequireFields<MutationNextDiscoveryBatchArgs, 'list'>>;
   previewPostReextraction?: Resolver<ResolversTypes['StartPostReextractionPreviewResult'], ParentType, ContextType, Partial<MutationPreviewPostReextractionArgs>>;
   recordEventView?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationRecordEventViewArgs, 'eventId' | 'level'>>;
   refreshDiscoveryBucket?: Resolver<ResolversTypes['DiscoveryRefresh'], ParentType, ContextType, Partial<MutationRefreshDiscoveryBucketArgs>>;

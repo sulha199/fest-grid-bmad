@@ -193,13 +193,15 @@ test('Query.discovery builds, records and flags (Story 15.5, AC 1, 2, 10, 11)', 
     assert.strictEqual(info.generatedAt, FIXTURE_NOW.toISOString());
     assert.ok(info.ids.includes(e1));
     assert.deepStrictEqual((await state(userId)).openDays, ['2036-03-10']);
-    // An ids call and a continuation never build and never record.
+    // An ids call and a continuation never build and never record the viewer day (Story 15.9: they record the discovered cards, nothing else).
     const other = await fixtures.user('q-b');
     mockUser = { userId: other, role: 'user' };
     await gql(QUERY, { input: { list: 'ANYTIME', ids: [e1] }, tz: 'Asia/Jakarta' });
     assert.strictEqual(await readUserBucketRow(other, 'ANYTIME'), null);
-    assert.strictEqual(await state(other), undefined);
-    // A continuation (offset > 0, or `excludeIds`) never builds and never records either.
+    const idsState = await state(other);
+    assert.deepStrictEqual(idsState.discoveredIds, [e1], 'the returned card is recorded as discovered');
+    assert.deepStrictEqual([idsState.openDays, idsState.lastOpenedAt, idsState.onDemandCount], [[], null, 0], 'no viewer day, no claim');
+    // A continuation (offset > 0, or `excludeIds`) never builds and never records the viewer day either.
     for (const [label, extra] of [['offset', { offset: 10 }], ['excludeIds', { excludeIds: [e1] }]] as const) {
       const user = await fixtures.user(`q-cont-${label}`);
       mockUser = { userId: user, role: 'user' };
@@ -207,7 +209,8 @@ test('Query.discovery builds, records and flags (Story 15.5, AC 1, 2, 10, 11)', 
       const result = await gql(query, { input: { list: 'ANYTIME', ...(label === 'excludeIds' ? extra : {}) }, tz: 'Asia/Jakarta' });
       assert.ok(!result.errors, JSON.stringify(result.errors));
       assert.strictEqual(await readUserBucketRow(user, 'ANYTIME'), null, `${label}: no build`);
-      assert.strictEqual(await state(user), undefined, `${label}: no record, no claim`);
+      const held = await state(user);
+      assert.deepStrictEqual([held?.openDays ?? [], held?.lastOpenedAt ?? null, held?.onDemandCount ?? 0], [[], null, 0], `${label}: no viewer day, no claim`);
     }
   });
 

@@ -19,6 +19,7 @@ import { loadUserBuildInputs, buildUserLists } from '../src/lib/discovery/build-
 import { writeUserBucket } from '../src/lib/discovery/user-bucket-store.js';
 import { claimOnDemandBuild } from '../src/lib/discovery/user-discovery-state.js';
 import { readDiscoveryPage } from '../src/lib/discovery/read-pipeline.js';
+import { nextDiscoveryBatch } from '../src/lib/discovery/next-discovery-batch.js';
 
 const PREFIX = 'measure-15-5 ';
 const NOW = new Date('2036-03-10T05:00:00.000Z');
@@ -72,6 +73,10 @@ async function main() {
     const buildMs = Math.round((candidatesMs + inputsMs + rankingMs + writeMs) * 10) / 10;
     console.log(JSON.stringify({ catalogue: eventCount, candidates: { anytime: candidates.anytime.length, today: candidates.today.length, next7: candidates.next7.length }, sizes: { anytime: lists.anytime.length, today: lists.today.length, next7: lists.next7.length }, write: written }));
     console.log(JSON.stringify({ buildMs, candidatesMs, inputsMs, rankingMs, writeMs, budgetMs: 2000, withinBudget: buildMs < 2000 }));
+
+    // Story 15.9 AC 15: one next batch (no gate: AD-69 rule 4 names reads and builds). The slot of the build above is 31 minutes old by then.
+    const [batch, batchMs] = await ms(() => nextDiscoveryBatch({ userId: user.id, list: 'ANYTIME', now: new Date(NOW.getTime() + 31 * 60_000), requestedTimezone: TIMEZONE, excludeIds: lists.anytime.slice(0, 200), location: null }));
+    console.log(JSON.stringify({ nextBatchMs: batchMs, returned: batch.length }));
 
     const durations: number[] = [];
     for (let i = 0; i < reads; i++) {

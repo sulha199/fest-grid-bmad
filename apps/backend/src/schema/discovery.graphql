@@ -56,3 +56,10 @@ extend type Mutation {
 extend type Mutation {
   setNotInterested(eventId: ID!, value: Boolean!): Boolean!
 }
+
+# Story 15.9 (AD-66 rule 8, contracts section 3): the next batch of one list, for the signed-in caller. Up to 200 further ids, ranked for the user, with
+# `excludeIds` (at most 1,000) and their merge winners left out before ranking; returned, never stored. It takes one slot of the on-demand budget
+# (30 minutes, 6 per day, no exemption). An empty list means refused, used up, failed or not available (switch or personalization off); never an error.
+extend type Mutation {
+  nextDiscoveryBatch(list: DiscoveryList!, timezone: String, excludeIds: [ID!], latitude: Float, longitude: Float): [ID!]!
+}

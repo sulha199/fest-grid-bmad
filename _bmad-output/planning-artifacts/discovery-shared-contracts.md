@@ -74,6 +74,7 @@ Order of the steps in `readOwnBucket` (AD-66 rules 2 and 3):
 | the `readAnonymousBucket` call, the location reorder, the signed-out `ids` label | 15.6 only |
 | the `readOwnBucket` call; `stale: bucket.stale ?? false` in the returned `discovery` (kept when the row has no surviving id and the page falls back to `DATE`, so the client still asks for a rebuild) | 15.5 only |
 | the signed-in `ids` label: `DATE` when personalization is off (AD-65 rule 7) | 15.9, with its access check on every call |
+| `DiscoveryPage.personalizationOn: boolean`: "is personalization on for this caller" decided at most once per call, lazily, through `isPersonalizationOnFor` (no statement for a signed-out caller or with the switch off); `resolveStoredBucket` and the `ids` label use it, and `readDiscoveryPage` no longer reads the user's setting itself | 15.9 (owner, 2026-12-26) |
 | anything else | nobody; **C18 does not edit this file** |
 
 ### 2.4 Building and writing
@@ -138,10 +139,10 @@ claimOnDemandBuild(args: { userId: string; now: Date; exemption: 'ALLOWED' | 'NO
 
 ```ts
 isPersonalizationOnFor(userId: string): Promise<boolean>;      // personalization-access.ts, 15.5: switch, then the user setting
-recordDiscoveryRead(args: { userId: string; now: Date; timezone: string; callKind: DiscoveryCallKind; returnedIds: string[] }): Promise<void>;
+recordDiscoveryRead(args: { userId: string; now: Date; timezone: string; callKind: DiscoveryCallKind; returnedIds: string[]; personalizationOn: boolean }): Promise<void>;
 ```
 
-15.5 creates it for `open_days` (first calls only) and calls it once in `Query.discovery`, after `readDiscoveryPage`, awaited, for a signed-in caller; an error is logged (name only) and never fails the list. 15.9 adds `discovered_ids` **inside this function**; the resolver line does not change. A `personalized: false` call is recorded too (AD-66 rule 7 names only the switch and the setting).
+15.5 creates it for `open_days` (first calls only) and calls it once in `Query.discovery`, after `readDiscoveryPage`, awaited, for a signed-in caller; an error is logged (name only) and never fails the list. 15.9 adds `discovered_ids` **inside this function** (every call kind with returned cards, one upsert: distinct, oldest first, a repeated id moves to the newest end, the newest 2,000 kept) and the argument `personalizationOn`: the resolver passes `personalizationOn: page.personalizationOn` from the page (one added property; owner, 2026-12-26), and the function no longer calls `isPersonalizationOnFor` (no statement when it is false). A `personalized: false` call is recorded too (AD-66 rule 7 names only the switch and the setting).
 
 ### 2.7 Daily run
 

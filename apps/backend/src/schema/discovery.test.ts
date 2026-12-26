@@ -479,7 +479,7 @@ test('Query.discovery (Story 15.4)', async (t) => {
       return n;
     }
     // Story 15.5 (re-measured: 9): settings, bucket row with its state, newest-active-event check, id filter, items, totalCount, stored timezone, then the
-    // record of the read (the personalization check and the one open-days upsert). It was 6 before the row was checked for staleness and the read recorded.
+    // record of the read (the one open-days upsert; Story 15.9: the second settings read goes, the discovered write comes, so still 9). It was 6 before the row was checked for staleness and the read recorded.
     assert.ok((await count({ list: 'ANYTIME' })) <= 9);
     // The event-card selection adds the schedules batch and the highlight attach: at most 12 for a first OWN call (Story 15.5: the three statements above the id-only selection).
     enableQueryDebug(true);
@@ -489,10 +489,10 @@ test('Query.discovery (Story 15.4)', async (t) => {
     enableQueryDebug(false);
     assert.ok(!card.errors, JSON.stringify(card.errors));
     assert.ok(cardCount <= 12, `card selection ran ${cardCount} statements`);
-    // DATE first call: settings, page, count, timezone: at most 5.
-    assert.ok((await count({ list: 'ANYTIME', personalized: false })) <= 5);
-    // ids: filter, items, timezone: at most 4.
-    assert.ok((await count({ list: 'ANYTIME', ids: [e1, e2] })) <= 4);
+    // DATE first call: page, count, timezone, then (Story 15.9) the one access read and the discovered write, no longer behind the first-call-only check: at most 6 (was 5).
+    assert.ok((await count({ list: 'ANYTIME', personalized: false })) <= 6);
+    // ids: filter, items, timezone, then (Story 15.9) the access read and the discovered write: at most 5 (was 4).
+    assert.ok((await count({ list: 'ANYTIME', ids: [e1, e2] })) <= 5);
     mockUser = null;
     // Signed out with no anonymous row (the stub): no settings read and no timezone read. The real reader's counts are pinned in `anonymous-discovery.test.ts` (Story 15.6).
     assert.ok((await count({ list: 'ANYTIME' })) <= 3);
