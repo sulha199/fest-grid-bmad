@@ -40,6 +40,7 @@ export * from './core/ui/badge';
 export * from './core/ui/button';
 export * from './core/ui/icon-button';
 export * from './features/locations';
+export * from './features/scout';
 export * from './features/events';
 export * from './features/auth';
 export * from './features/subscriptions';

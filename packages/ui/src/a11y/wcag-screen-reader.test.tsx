@@ -29,6 +29,8 @@ import { SearchBar } from '../features/events/SearchBar';
 import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
 import { CorrectionForm } from '../features/events/CorrectionForm';
 import { FilterHub } from '../features/events/FilterHub';
+import { ScoutLocationDialog } from '../features/scout/ScoutLocationDialog';
+import { scoutLocationLabels, exampleSaved } from '../features/scout/test-labels';
 import { bodyTestLabels } from '../features/events/test-body-labels';
 
 afterEach(() => {
@@ -812,5 +814,42 @@ describe('screen reader: the price section (Story 12.6 Part B)', () => {
     expect(log.some((p) => p.includes('Over'))).toBe(true);
     expect([...new Set(log.filter((p) => p.includes('Show less')))]).toEqual(['button, Show less, 1 control']); // role, name and the state-free `aria-controls` count; no expanded/collapsed word
     expect(log.some((p) => p.includes('Show all prices'))).toBe(false);
+  });
+
+  describe('Scout location dialog (Story 16.7)', () => {
+    const baseProps = {
+      open: true, onOpenChange: vi.fn(), value: null, onConfirm: vi.fn(), savedLocations: exampleSaved, savedLocationsStatus: 'ready' as const,
+      devicePositionStatus: 'ready' as const, onRequestDevicePosition: vi.fn(), placePicker: <div />, pickedPlace: null, labels: scoutLocationLabels,
+    };
+    it('speaks the dialog name, each row with its hint, the saved row with its radius and the checked state', async () => {
+      render(<ScoutLocationDialog {...baseProps} />);
+      const dialog = await screen.findByRole('dialog', { name: 'Choose event location' });
+      const log = await spoken(dialog, 120);
+      expect(has(log, 'Choose event location')).toBe(true);
+      expect(log.some((p) => p.startsWith('radio, Everywhere') && p.includes('checked'))).toBe(true);
+      expect(has(log, 'radio, Home, 8 km')).toBe(true);
+      expect(has(log, 'Pick another place...')).toBe(true);
+      expect(log.some((p) => p.includes('saved:') || p.includes('loc-'))).toBe(false);
+      expect(screen.getByRole('button', { name: 'Use this place' })).toBeEnabled();
+      expect(log.some((p) => p.includes('graphics-document'))).toBe(false);
+    });
+    it('the status and alert regions exist before their text: the empty reason region is in the tree and the device status changes in place', async () => {
+      const { rerender } = render(<ScoutLocationDialog {...baseProps} value={{ kind: 'CURRENT_POSITION', radiusMeters: 3000 }} />);
+      const dialog = await screen.findByRole('dialog');
+      const statusBefore = within(dialog).getAllByRole('status');
+      expect(statusBefore.length).toBeGreaterThanOrEqual(2);
+      rerender(<ScoutLocationDialog {...baseProps} value={{ kind: 'CURRENT_POSITION', radiusMeters: 3000 }} devicePositionStatus="capturing" />);
+      expect(statusBefore.some((el) => el.isConnected && el.textContent === 'Finding your position...')).toBe(true);
+      const button = screen.getByRole('button', { name: 'Use this place' });
+      expect(button).toBeDisabled();
+      expect(button).toHaveAccessibleDescription('Waiting for your position.');
+    });
+    it('speaks the saved-places error as an alert and the gone saved place note', async () => {
+      render(<ScoutLocationDialog {...baseProps} savedLocations={[]} savedLocationsStatus="error" />);
+      const dialog = await screen.findByRole('dialog');
+      const log = await spoken(dialog, 120);
+      expect(has(log, 'alert')).toBe(true);
+      expect(has(log, 'Your saved places could not be loaded.')).toBe(true);
+    });
   });
 });

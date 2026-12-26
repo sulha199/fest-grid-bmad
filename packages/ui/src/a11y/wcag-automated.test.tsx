@@ -29,6 +29,9 @@ import { SearchBar } from '../features/events/SearchBar';
 import { TemporalFilterToggle } from '../features/events/TemporalFilterToggle';
 import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilterToggle';
 import { LocationFilterDialog } from '../features/events/LocationFilterDialog';
+import { ScoutLocationDialog } from '../features/scout/ScoutLocationDialog';
+import type { ScoutLocationDialogProps } from '../features/scout/ScoutLocationDialog.types';
+import { scoutLocationLabels, exampleSaved } from '../features/scout/test-labels';
 import { FilterHub } from '../features/events/FilterHub';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { describeViolations, wcagViolations } from './axe-helper';
@@ -253,6 +256,32 @@ describe('WCAG automated ratchet', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Home · 5 km' }));
       expect(screen.getByRole('dialog', { name: 'Choose event location' })).toBeInTheDocument();
       await expectNoViolations(document.body);
+    });
+    describe('Scout location dialog (Story 16.7): every state', () => {
+      const scoutProps = (over: Partial<ScoutLocationDialogProps> = {}): ScoutLocationDialogProps => ({
+        open: true, onOpenChange: vi.fn(), value: null, onConfirm: vi.fn(), savedLocations: exampleSaved, savedLocationsStatus: 'ready',
+        devicePositionStatus: 'ready', onRequestDevicePosition: vi.fn(), onRetrySavedLocations: vi.fn(),
+        placePicker: <div><label htmlFor="scout-a11y-address">Address</label><input id="scout-a11y-address" type="text" /></div>,
+        pickedPlace: null, labels: scoutLocationLabels, ...over,
+      });
+      const states: Array<[string, Partial<ScoutLocationDialogProps>]> = [
+        ['ready', {}],
+        ['device capturing', { value: { kind: 'CURRENT_POSITION', radiusMeters: 3000 }, devicePositionStatus: 'capturing' }],
+        ['device denied', { value: { kind: 'CURRENT_POSITION', radiusMeters: 3000 }, devicePositionStatus: 'denied' }],
+        ['device unavailable', { value: { kind: 'CURRENT_POSITION', radiusMeters: 3000 }, devicePositionStatus: 'unavailable' }],
+        ['saved loading', { savedLocations: [], savedLocationsStatus: 'loading' }],
+        ['saved error', { savedLocations: [], savedLocationsStatus: 'error' }],
+        ['saved empty', { savedLocations: [] }],
+        ['saved place gone', { value: { kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-gone', radiusMeters: 3000 } }],
+        ['picked place', { value: { kind: 'PICKED_PLACE', label: 'Example Hall', coordinates: { latitude: -6.25, longitude: 106.85 }, radiusMeters: 3000 }, pickedPlace: { label: 'Example Hall', coordinates: { latitude: -6.25, longitude: 106.85 } } }],
+        ['picked place failed', { value: { kind: 'PICKED_PLACE', label: 'Example Hall', coordinates: { latitude: -6.25, longitude: 106.85 }, radiusMeters: 3000 }, pickedPlaceStatus: 'failed' }],
+        ['disabled reason', { value: { kind: 'PICKED_PLACE', label: 'Example Hall', coordinates: { latitude: -6.25, longitude: 106.85 }, radiusMeters: 3000 }, pickedPlaceStatus: 'resolving' }],
+      ];
+      it.each(states)('%s', async (_name, over) => {
+        render(<ScoutLocationDialog {...scoutProps(over)} />);
+        expect(screen.getByRole('dialog', { name: 'Choose event location' })).toBeInTheDocument();
+        await expectNoViolations(document.body);
+      });
     });
     it('filter hub: accordions collapsed, category open with a chosen chip, type open, and with the location popup', async () => {
       render(

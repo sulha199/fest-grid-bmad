@@ -19,6 +19,8 @@ import { TemporalFilterToggle } from '../features/events/TemporalFilterToggle';
 import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilterToggle';
 import { FilterHub } from '../features/events/FilterHub';
 import { LocationFilterDialog } from '../features/events/LocationFilterDialog';
+import { ScoutLocationDialog } from '../features/scout/ScoutLocationDialog';
+import { scoutLocationLabels, exampleSaved } from '../features/scout/test-labels';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel } from '../features/events/EventActionPanel';
@@ -1258,5 +1260,83 @@ describe('keyboard: the price section (Story 12.6 Part B)', () => {
     await user.tab();
     await user.tab();
     expect(document.body).toHaveFocus();
+  });
+
+  describe('Scout location dialog (Story 16.7)', () => {
+    function ScoutHarness({ onOpenChangeSpy }: { onOpenChangeSpy?: (open: boolean) => void }) {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(true)}>Location row</button>
+          <ScoutLocationDialog
+            open={open}
+            onOpenChange={(next) => { onOpenChangeSpy?.(next); setOpen(next); }}
+            value={{ kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 8000 }}
+            onConfirm={vi.fn()}
+            savedLocations={exampleSaved}
+            savedLocationsStatus="ready"
+            devicePositionStatus="ready"
+            onRequestDevicePosition={vi.fn()}
+            placePicker={<input aria-label="Address" type="text" />}
+            pickedPlace={null}
+            labels={scoutLocationLabels}
+          />
+        </div>
+      );
+    }
+
+    it('opens with the selected row focused, keeps Tab inside, Escape closes and focus returns to the opener', async () => {
+      const user = userEvent.setup();
+      render(<ScoutHarness />);
+      const opener = screen.getByRole('button', { name: 'Location row' });
+      await user.click(opener);
+      const dialog = await screen.findByRole('dialog', { name: 'Choose event location' });
+      await vi.waitFor(() => expect(screen.getByRole('radio', { name: 'Home, 8 km' })).toHaveFocus());
+      for (let i = 0; i < 8; i++) {
+        await user.tab();
+        expect(dialog).toContainElement(document.activeElement as HTMLElement);
+      }
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(opener).toHaveFocus();
+    });
+
+    it('Tab order: the rows are one stop, then the radius slider, then Close, Cancel and Use this place', async () => {
+      const user = userEvent.setup();
+      render(<ScoutHarness />);
+      await user.click(screen.getByRole('button', { name: 'Location row' }));
+      await screen.findByRole('dialog');
+      await vi.waitFor(() => expect(screen.getByRole('radio', { name: 'Home, 8 km' })).toHaveFocus());
+      await user.tab();
+      expect(screen.getByRole('slider', { name: 'Radius' })).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Use this place' })).toHaveFocus();
+    });
+
+    it('arrow keys move the choice between the rows', async () => {
+      const user = userEvent.setup();
+      render(<ScoutHarness />);
+      await user.click(screen.getByRole('button', { name: 'Location row' }));
+      await screen.findByRole('dialog');
+      await vi.waitFor(() => expect(screen.getByRole('radio', { name: 'Home, 8 km' })).toHaveFocus());
+      await user.keyboard('{ArrowUp>}');
+      await vi.waitFor(() => expect(screen.getByRole('radio', { name: /^My location now/ })).toHaveFocus());
+      await vi.waitFor(() => expect(screen.getByRole('radio', { name: /^My location now/ })).toBeChecked());
+      await user.keyboard('{/ArrowUp}');
+    });
+
+    it('the Cancel button closes it and returns focus to the opener', async () => {
+      const user = userEvent.setup();
+      const spy = vi.fn();
+      render(<ScoutHarness onOpenChangeSpy={spy} />);
+      const opener = screen.getByRole('button', { name: 'Location row' });
+      await user.click(opener);
+      await screen.findByRole('dialog');
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(spy).toHaveBeenLastCalledWith(false);
+      expect(opener).toHaveFocus();
+    });
   });
 });

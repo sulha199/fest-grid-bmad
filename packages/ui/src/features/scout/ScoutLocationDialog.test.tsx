@@ -1,0 +1,374 @@
+/// <reference types="@testing-library/jest-dom" />
+import React from 'react';
+import { render, screen, cleanup, within, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import type { ScoutFilterLocation } from '@festgrid/shared-types';
+import { ScoutLocationDialog } from './ScoutLocationDialog';
+import type { ScoutLocationDialogProps } from './ScoutLocationDialog.types';
+import { scoutLocationLabels, exampleSaved } from './test-labels';
+import { getScoutLocationConfirmReason } from './scout-location-confirm-reason';
+
+afterEach(cleanup);
+
+const picked = { label: 'Example Hall, Exampletown', coordinates: { latitude: -6.25, longitude: 106.85 } };
+
+export function setup(overrides: Partial<ScoutLocationDialogProps> = {}) {
+  const props: ScoutLocationDialogProps = {
+    open: true,
+    onOpenChange: vi.fn(),
+    value: null,
+    onConfirm: vi.fn(),
+    savedLocations: exampleSaved,
+    savedLocationsStatus: 'ready',
+    devicePositionStatus: 'ready',
+    onRequestDevicePosition: vi.fn(),
+    placePicker: <div data-testid="place-picker">picker</div>,
+    pickedPlace: null,
+    labels: scoutLocationLabels,
+    ...overrides,
+  };
+  const view = render(<ScoutLocationDialog {...props} />);
+  return { props, ...view };
+}
+
+const radioNamed = (name: string | RegExp) => screen.getByRole('radio', { name });
+const confirmButton = () => screen.getByRole('button', { name: 'Use this place' });
+
+describe('ScoutLocationDialog rows', () => {
+  it('shows the four kinds of row in order, each with its hint, titled by the dialog name', () => {
+    setup();
+    expect(screen.getByRole('dialog', { name: 'Choose event location' })).toBeInTheDocument();
+    const names = screen.getAllByRole('radio').map((r) => r.getAttribute('aria-label') ?? r.textContent);
+    expect(names[0]).toBe('EverywhereNo distance limit');
+    expect(names[1]).toBe('My location nowUses your device position');
+    expect(names[2]).toBe('Home, 8 km');
+    expect(names[names.length - 1]).toBe('Pick another place...Search an address or pick on the map');
+    expect(screen.getByText('Saved place · 8 km')).toBeInTheDocument();
+    expect(screen.getByText('Saved places')).toBeInTheDocument();
+  });
+
+  it('marks the row that matches the value', () => {
+    const cases: Array<[ScoutFilterLocation | null, string | RegExp]> = [
+      [null, /^Everywhere/],
+      [{ kind: 'CURRENT_POSITION', radiusMeters: 3000 }, /^My location now/],
+      [{ kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 8000 }, 'Home, 8 km'],
+      [{ kind: 'PICKED_PLACE', label: 'x', coordinates: picked.coordinates, radiusMeters: 3000 }, /^Pick another place/],
+    ];
+    for (const [value, name] of cases) {
+      const { unmount } = setup({ value });
+      expect(radioNamed(name)).toBeChecked();
+      unmount();
+    }
+  });
+
+  it('gives the selected row the initial focus', () => {
+    setup({ value: { kind: 'CURRENT_POSITION', radiusMeters: 3000 } });
+    expect(radioNamed(/^My location now/)).toHaveFocus();
+  });
+
+  it('renders the picker only inside "another place", with the optional-map sentence', async () => {
+    const user = userEvent.setup();
+    setup();
+    expect(screen.queryByTestId('place-picker')).toBeNull();
+    await user.click(radioNamed(/^Pick another place/));
+    expect(screen.getByTestId('place-picker')).toBeInTheDocument();
+    expect(screen.getByText('The map is optional: you can search by address.')).toBeInTheDocument();
+  });
+
+  it('moves the choice with the arrow keys', async () => {
+    const user = userEvent.setup();
+    setup();
+    radioNamed(/^Everywhere/).focus();
+    // Radix checks the next radio only while the arrow key is still held (see wcag-keyboard.test.tsx).
+    await user.keyboard('{ArrowDown>}');
+    await waitFor(() => expect(radioNamed(/^My location now/)).toBeChecked());
+    await user.keyboard('{/ArrowDown}');
+  });
+
+  it('truncates a long saved name visually and keeps the full name accessible', () => {
+    setup();
+    const long = exampleSaved[1].name;
+    expect(screen.getByRole('radio', { name: `${long}, 50 km` })).toBeInTheDocument();
+    expect(screen.getByText(long)).toHaveClass('truncate');
+  });
+
+  it('carries ph-no-capture on the overlay and the content', () => {
+    setup();
+    expect(screen.getByTestId('scout-location-dialog')).toHaveClass('ph-no-capture');
+    expect(document.querySelector('.ph-no-capture.fixed.inset-0')).not.toBeNull();
+  });
+});
+
+describe('ScoutLocationDialog result', () => {
+  it('Everywhere gives null and closes', async () => {
+    const user = userEvent.setup();
+    const { props } = setup({ value: { kind: 'CURRENT_POSITION', radiusMeters: 3000 } });
+    await user.click(radioNamed(/^Everywhere/));
+    expect(screen.queryByRole('slider')).toBeNull();
+    await user.click(confirmButton());
+    expect(props.onConfirm).toHaveBeenCalledTimes(1);
+    expect(props.onConfirm).toHaveBeenCalledWith(null);
+    expect(props.onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('device gives the kind and the radius in metres, and no coordinates', async () => {
+    const user = userEvent.setup();
+    const { props } = setup();
+    await user.click(radioNamed(/^My location now/));
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '12' } });
+    await user.click(confirmButton());
+    const result = (props.onConfirm as ReturnType<typeof vi.fn>).mock.calls[0][0];
+    expect(result).toEqual({ kind: 'CURRENT_POSITION', radiusMeters: 12000 });
+    expect(Object.keys(result).sort()).toEqual(['kind', 'radiusMeters']);
+  });
+
+  it('a saved row gives its id and its radius, and no coordinates or label', async () => {
+    const user = userEvent.setup();
+    const { props } = setup();
+    await user.click(radioNamed('Home, 8 km'));
+    await user.click(confirmButton());
+    const result = (props.onConfirm as ReturnType<typeof vi.fn>).mock.calls[0][0];
+    expect(result).toEqual({ kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 8000 });
+    expect(Object.keys(result).sort()).toEqual(['kind', 'locationPreferenceId', 'radiusMeters']);
+  });
+
+  it('another place gives the picked label and coordinates', async () => {
+    const user = userEvent.setup();
+    const { props } = setup({ pickedPlace: picked });
+    await user.click(radioNamed(/^Pick another place/));
+    await user.click(confirmButton());
+    expect(props.onConfirm).toHaveBeenCalledWith({
+      kind: 'PICKED_PLACE',
+      label: picked.label,
+      coordinates: picked.coordinates,
+      radiusMeters: 5000,
+    });
+  });
+
+  it('Cancel, the close button and Escape close without onConfirm', async () => {
+    const user = userEvent.setup();
+    const { props } = setup({ value: { kind: 'CURRENT_POSITION', radiusMeters: 3000 } });
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.keyboard('{Escape}');
+    expect(props.onOpenChange).toHaveBeenCalledTimes(3);
+    expect(props.onOpenChange).toHaveBeenCalledWith(false);
+    expect(props.onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('a click on the overlay closes without onConfirm', async () => {
+    const user = userEvent.setup();
+    const { props } = setup();
+    await user.click(document.querySelector('.ph-no-capture.fixed.inset-0') as HTMLElement);
+    expect(props.onOpenChange).toHaveBeenCalledWith(false);
+    expect(props.onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('starts again from value at every opening: a half-changed draft is gone', async () => {
+    const user = userEvent.setup();
+    const value: ScoutFilterLocation = { kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 8000 };
+    const { props, rerender } = setup({ value });
+    await user.click(radioNamed(/^Everywhere/));
+    rerender(<ScoutLocationDialog {...props} open={false} />);
+    rerender(<ScoutLocationDialog {...props} open />);
+    expect(radioNamed('Home, 8 km')).toBeChecked();
+    expect(screen.getByRole('slider')).toHaveValue('8');
+  });
+});
+
+describe('ScoutLocationDialog radius', () => {
+  it('opens with the radius of the value, rounded and clamped to 1 to 50', () => {
+    const cases: Array<[number, string]> = [[8400, '8'], [500, '1'], [80000, '50'], [49600, '50']];
+    for (const [meters, expected] of cases) {
+      const { unmount } = setup({ value: { kind: 'CURRENT_POSITION', radiusMeters: meters } });
+      expect(screen.getByRole('slider')).toHaveValue(expected);
+      unmount();
+    }
+  });
+
+  it('has a label, a text value, aria-valuetext, whole-km steps and the 1 to 50 range', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(radioNamed(/^My location now/));
+    const slider = screen.getByLabelText('Radius');
+    expect(slider).toHaveAttribute('type', 'range');
+    expect(slider).toHaveAttribute('min', '1');
+    expect(slider).toHaveAttribute('max', '50');
+    expect(slider).toHaveAttribute('step', '1');
+    expect(slider).toHaveAttribute('aria-valuetext', '5 km');
+    expect(screen.getByText('5 km')).toBeInTheDocument();
+    expect(slider.className).toContain('h-11');
+  });
+
+  it('takes the radius of a saved row (clamped) and 5 km for any other row', async () => {
+    const user = userEvent.setup();
+    setup({ value: { kind: 'CURRENT_POSITION', radiusMeters: 12000 } });
+    await user.click(radioNamed(`${exampleSaved[1].name}, 50 km`));
+    expect(screen.getByRole('slider')).toHaveValue('50');
+    await user.click(radioNamed('Near, 1 km'));
+    expect(screen.getByRole('slider')).toHaveValue('1');
+    await user.click(radioNamed(/^Pick another place/));
+    expect(screen.getByRole('slider')).toHaveValue('5');
+  });
+
+  it('keeps a number the user set by hand when the row changes', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(radioNamed(/^My location now/));
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '20' } });
+    await user.click(radioNamed('Home, 8 km'));
+    expect(screen.getByRole('slider')).toHaveValue('20');
+    await user.click(radioNamed(/^Pick another place/));
+    expect(screen.getByRole('slider')).toHaveValue('20');
+  });
+});
+
+describe('ScoutLocationDialog device position', () => {
+  it('asks nothing when it opens on the device row', () => {
+    const { props } = setup({ value: { kind: 'CURRENT_POSITION', radiusMeters: 3000 } });
+    expect(props.onRequestDevicePosition).not.toHaveBeenCalled();
+  });
+
+  it('asks once per choosing, by tap and by keyboard', async () => {
+    const user = userEvent.setup();
+    const { props } = setup();
+    await user.click(radioNamed(/^My location now/));
+    expect(props.onRequestDevicePosition).toHaveBeenCalledTimes(1);
+    await user.click(radioNamed(/^Everywhere/));
+    radioNamed(/^Everywhere/).focus();
+    await user.keyboard('{ArrowDown>}');
+    await waitFor(() => expect(props.onRequestDevicePosition).toHaveBeenCalledTimes(2));
+    await user.keyboard('{/ArrowDown}');
+  });
+
+  it('capturing: a text status, busy row, and Use this place disabled with its reason', async () => {
+    const user = userEvent.setup();
+    setup({ value: { kind: 'CURRENT_POSITION', radiusMeters: 3000 }, devicePositionStatus: 'capturing' });
+    expect(screen.getByText('Finding your position...')).toBeInTheDocument();
+    expect(radioNamed(/^My location now/)).toHaveAttribute('aria-busy', 'true');
+    expect(confirmButton()).toBeDisabled();
+    expect(screen.getByText('Waiting for your position.')).toBeInTheDocument();
+    await user.click(radioNamed(/^Everywhere/));
+    expect(confirmButton()).toBeEnabled();
+  });
+
+  it.each([
+    ['denied', 'Your position was refused. Allow location for this site in your browser settings, then try again.'],
+    ['unavailable', 'Your device cannot give its position now.'],
+  ] as const)('%s: sentence, Try again, row stays chosen, button disabled with a reason', async (status, sentence) => {
+    const user = userEvent.setup();
+    const { props } = setup({ value: { kind: 'CURRENT_POSITION', radiusMeters: 3000 }, devicePositionStatus: status });
+    expect(screen.getByText(sentence)).toBeInTheDocument();
+    expect(radioNamed(/^My location now/)).toBeChecked();
+    expect(confirmButton()).toBeDisabled();
+    expect(screen.getByText('Your position is not available. Choose another place.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(props.onRequestDevicePosition).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ScoutLocationDialog "Use this place" reasons', () => {
+  it('ties the reason to the button and leaves the region empty when enabled', async () => {
+    const user = userEvent.setup();
+    setup();
+    const button = confirmButton();
+    const region = document.getElementById(button.getAttribute('aria-describedby') as string) as HTMLElement;
+    expect(region).toHaveAttribute('role', 'status');
+    await user.click(radioNamed(/^Everywhere/));
+    expect(button).toBeEnabled();
+    expect(region).toBeEmptyDOMElement();
+  });
+
+  it('nothing chosen, another place with nothing picked, resolving', async () => {
+    const user = userEvent.setup();
+    const { rerender, props } = setup({ value: { kind: 'SAVED_LOCATION', locationPreferenceId: null, radiusMeters: 3000 } });
+    expect(screen.getByText('Choose where the filter looks.')).toBeInTheDocument();
+    await user.click(radioNamed(/^Pick another place/));
+    expect(screen.getByText('Search an address or pick a point on the map.')).toBeInTheDocument();
+    rerender(<ScoutLocationDialog {...props} pickedPlaceStatus="resolving" />);
+    expect(screen.getByText('Finding the address of this place.')).toBeInTheDocument();
+    expect(confirmButton()).toBeDisabled();
+    rerender(<ScoutLocationDialog {...props} pickedPlaceStatus="failed" />);
+    expect(screen.getByRole('alert')).toHaveTextContent('That place could not be found. Try another, or pick it on the map.');
+    expect(confirmButton()).toBeDisabled();
+    rerender(<ScoutLocationDialog {...props} pickedPlace={picked} />);
+    expect(confirmButton()).toBeEnabled();
+  });
+});
+
+describe('getScoutLocationConfirmReason (priority table)', () => {
+  const base = { choice: 'device', devicePositionStatus: 'ready', hasPickedPlace: false, pickedPlaceStatus: 'none' } as const;
+  it.each([
+    [{ ...base, choice: 'none' }, 'NO_CHOICE'],
+    [{ ...base, choice: 'none', devicePositionStatus: 'capturing' }, 'NO_CHOICE'],
+    [{ ...base, devicePositionStatus: 'capturing' }, 'DEVICE_WAITING'],
+    [{ ...base, devicePositionStatus: 'denied' }, 'DEVICE_FAILED'],
+    [{ ...base, devicePositionStatus: 'unavailable' }, 'DEVICE_FAILED'],
+    [{ ...base, choice: 'picked' }, 'NO_PLACE'],
+    [{ ...base, choice: 'picked', pickedPlaceStatus: 'failed' }, 'NO_PLACE'],
+    [{ ...base, choice: 'picked', pickedPlaceStatus: 'resolving' }, 'RESOLVING'],
+    [{ ...base, choice: 'picked', hasPickedPlace: true }, null],
+    [{ ...base, choice: 'picked', devicePositionStatus: 'denied', hasPickedPlace: true }, null],
+    [base, null],
+    [{ ...base, choice: 'everywhere', devicePositionStatus: 'denied' }, null],
+    [{ ...base, choice: 'saved', devicePositionStatus: 'capturing' }, null],
+  ] as const)('%j -> %s', (input, expected) => {
+    expect(getScoutLocationConfirmReason(input)).toBe(expected);
+  });
+});
+
+describe('ScoutLocationDialog saved places', () => {
+  it('loading: a status line, busy group, the fixed rows stay usable, and the saved row of value is held', async () => {
+    const user = userEvent.setup();
+    const { props } = setup({
+      savedLocations: [],
+      savedLocationsStatus: 'loading',
+      value: { kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 8000 },
+    });
+    expect(screen.getByText('Loading saved places...')).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText('The saved place of this filter was deleted. Choose another place.')).toBeNull();
+    expect(confirmButton()).toBeEnabled();
+    await user.click(radioNamed(/^Everywhere/));
+    expect(confirmButton()).toBeEnabled();
+    expect(props.onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('error: an alert, a retry button, and the fixed rows stay usable', async () => {
+    const user = userEvent.setup();
+    const onRetry = vi.fn();
+    setup({ savedLocations: [], savedLocationsStatus: 'error', onRetrySavedLocations: onRetry });
+    expect(screen.getByRole('alert')).toHaveTextContent('Your saved places could not be loaded.');
+    await user.click(screen.getByRole('button', { name: 'Try saved places again' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    await user.click(radioNamed(/^Everywhere/));
+    expect(confirmButton()).toBeEnabled();
+  });
+
+  it('error: no retry button without the callback', () => {
+    setup({ savedLocations: [], savedLocationsStatus: 'error' });
+    expect(screen.queryByRole('button', { name: 'Try saved places again' })).toBeNull();
+  });
+
+  it('ready and empty: no saved rows and no orphan heading', () => {
+    setup({ savedLocations: [] });
+    expect(screen.queryByText('Saved places')).toBeNull();
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+  });
+
+  it.each([['loc-deleted'], [null]])('a gone saved place (%s): note, nothing selected, no slider, button disabled', (id) => {
+    setup({ value: { kind: 'SAVED_LOCATION', locationPreferenceId: id, radiusMeters: 8000 } });
+    expect(screen.getByText('The saved place of this filter was deleted. Choose another place.')).toBeInTheDocument();
+    for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
+    expect(screen.queryByRole('slider')).toBeNull();
+    expect(confirmButton()).toBeDisabled();
+    expect(screen.getByText('Choose where the filter looks.')).toBeInTheDocument();
+  });
+
+  it('a saved place that exists keeps its row selected', () => {
+    setup({ value: { kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 8000 } });
+    expect(within(screen.getByRole('radiogroup')).getByRole('radio', { name: 'Home, 8 km' })).toBeChecked();
+    expect(screen.queryByText('The saved place of this filter was deleted. Choose another place.')).toBeNull();
+  });
+});
