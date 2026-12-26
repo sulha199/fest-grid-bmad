@@ -75,7 +75,11 @@ import { reportSystemErrorSchema } from '../validation/report-system-error.schem
 import { proposedEventCorrectionSchema } from '../validation/proposed-event-correction.schema.js';
 import { sendTemplatedEmail } from '../lib/email/adapter.js';
 import { loadBackendEnv, isDiscoveryPersonalizationOn } from '../env.js';
-import { readDiscoveryPage } from '../lib/discovery/index.js';
+import {
+  readDiscoveryPage, readViewHistoryPage, parseViewHistoryCursor, recordEventView, clearViewHistory, markDiscoveryInputsChanged,
+  classifyDiscoveryCall, recordDiscoveryRead, assertViewerInputs, viewerLocation, lookupViewerTimezone, refreshDiscoveryBucket, readDiscoveryInfo,
+} from '../lib/discovery/index.js';
+import { readDiscoverySettings } from '../lib/user-settings/read-discovery-settings.js';
 import { sendDangerousReportModeratorAlerts } from '../lib/notifications/send-dangerous-report-moderator-alerts.js';
 import { enqueuePostForProcessing } from '../lib/posts/enqueue-post-for-processing.js';
 import { replayActorRun } from '../lib/scraper/replay-actor-run.js';
@@ -715,7 +719,8 @@ export const resolvers: Resolvers = {
       throw new GraphQLError('Invalid action', { extensions: { code: 'BAD_REQUEST' } });
     },
     createApiKey: async (_, { input }, context) => {
-      const authUser = requireAuth(context);
+      // Keys are managed in Account Settings, which is moderator-only (owner, 2026-12-25).
+      const authUser = requireModerator(context);
       const normalizedKey = input.key.trim();
       if (input.provider.toLowerCase() !== 'gemini') {
         throw new GraphQLError('Unsupported provider', { extensions: { code: 'BAD_REQUEST' } });
@@ -812,6 +817,8 @@ export const resolvers: Resolvers = {
           .returning();
         return formatApiKey(updated);
       } else if (action === 'RESTORE') {
+        // Restoring adds the key back: moderators only, like createApiKey. Removing your own key stays open to you.
+        requireModerator(context);
         if (existing.deletedAt === null) {
           throw new GraphQLError('ApiKey is already active', { extensions: { code: 'INVALID_STATE_TRANSITION' } });
         }
@@ -824,7 +831,8 @@ export const resolvers: Resolvers = {
       throw new GraphQLError('Invalid action', { extensions: { code: 'BAD_REQUEST' } });
     },
     subscribeToAccount: async (_, { input }, context) => {
-      const authUser = requireAuth(context);
+      // Only moderators follow accounts (owner, 2026-12-25). Unfollowing stays open to the owner of the row.
+      const authUser = requireModerator(context);
       const platform = input.platform.toLowerCase();
       if (!isSupportedPlatform(platform)) {
         throw new GraphQLError('Unsupported platform', { extensions: { code: 'BAD_REQUEST' } });
@@ -872,6 +880,8 @@ export const resolvers: Resolvers = {
           .returning();
         return formatSubscription(updated);
       } else if (action === 'RESTORE') {
+        // Restoring is following again: moderators only, like subscribeToAccount.
+        requireModerator(context);
         if (existing.deletedAt === null) {
           throw new GraphQLError('Subscription is already active', { extensions: { code: 'INVALID_STATE_TRANSITION' } });
         }
@@ -890,7 +900,8 @@ export const resolvers: Resolvers = {
       throw new GraphQLError('Invalid action', { extensions: { code: 'BAD_REQUEST' } });
     },
     triggerAccountScrape: async (_, { accountId }, context) => {
-      const authUser = requireAuth(context);
+      // Manual post selection is for moderators only (owner, 2026-12-25).
+      const authUser = requireModerator(context);
 
       // 1. Check that the user has an active subscription to this account
       const activeSubRows = await db.select()
@@ -1290,14 +1301,19 @@ export const resolvers: Resolvers = {
           resolved = await resolveLocation({ kind: 'COORDINATES', coordinates: { latitude: mode.latitude, longitude: mode.longitude } });
         }
 
-        const [created] = await db.insert(userLocations).values({
-          userId: authUser.userId,
-          name: input.name,
-          latitude: resolved.coordinates.latitude,
-          longitude: resolved.coordinates.longitude,
-          radius: input.radius,
-          locationDetails: resolved,
-        }).returning();
+        // Story 15.5 AC 9 (AD-66 rule 1): the "inputs changed" mark is written in the same transaction as the location.
+        const created = await db.transaction(async (tx) => {
+          const [row] = await tx.insert(userLocations).values({
+            userId: authUser.userId,
+            name: input.name,
+            latitude: resolved.coordinates.latitude,
+            longitude: resolved.coordinates.longitude,
+            radius: input.radius,
+            locationDetails: resolved,
+          }).returning();
+          await markDiscoveryInputsChanged(tx, authUser.userId, resolveRequestNow(context));
+          return row;
+        });
 
         return {
           ...created,
@@ -1346,17 +1362,21 @@ export const resolvers: Resolvers = {
           validateRadiusMeters(input.radius);
         }
 
-        const [updated] = await db.update(userLocations)
-          .set({
-            name: input.name ?? existing.name,
-            radius: input.radius ?? existing.radius,
-            latitude: resolvedLatitude,
-            longitude: resolvedLongitude,
-            locationDetails: resolvedDetails,
-            updatedAt: new Date(),
-          })
-          .where(eq(userLocations.id, id))
-          .returning();
+        const updated = await db.transaction(async (tx) => {
+          const [row] = await tx.update(userLocations)
+            .set({
+              name: input.name ?? existing.name,
+              radius: input.radius ?? existing.radius,
+              latitude: resolvedLatitude,
+              longitude: resolvedLongitude,
+              locationDetails: resolvedDetails,
+              updatedAt: new Date(),
+            })
+            .where(eq(userLocations.id, id))
+            .returning();
+          await markDiscoveryInputsChanged(tx, authUser.userId, resolveRequestNow(context));
+          return row;
+        });
 
         return {
           ...updated,
@@ -1385,10 +1405,14 @@ export const resolvers: Resolvers = {
         if (existing.deletedAt !== null) {
           throw new GraphQLError('Location is already deleted', { extensions: { code: 'INVALID_STATE_TRANSITION' } });
         }
-        const [updated] = await db.update(userLocations)
-          .set({ deletedAt: new Date(), updatedAt: new Date() })
-          .where(eq(userLocations.id, id))
-          .returning();
+        const updated = await db.transaction(async (tx) => {
+          const [row] = await tx.update(userLocations)
+            .set({ deletedAt: new Date(), updatedAt: new Date() })
+            .where(eq(userLocations.id, id))
+            .returning();
+          await markDiscoveryInputsChanged(tx, authUser.userId, resolveRequestNow(context));
+          return row;
+        });
         return {
           ...updated,
           locationDetails: formatLocationDetails(updated.locationDetails),
@@ -1399,10 +1423,14 @@ export const resolvers: Resolvers = {
         if (existing.deletedAt === null) {
           throw new GraphQLError('Location is already active', { extensions: { code: 'INVALID_STATE_TRANSITION' } });
         }
-        const [updated] = await db.update(userLocations)
-          .set({ deletedAt: null, updatedAt: new Date() })
-          .where(eq(userLocations.id, id))
-          .returning();
+        const updated = await db.transaction(async (tx) => {
+          const [row] = await tx.update(userLocations)
+            .set({ deletedAt: null, updatedAt: new Date() })
+            .where(eq(userLocations.id, id))
+            .returning();
+          await markDiscoveryInputsChanged(tx, authUser.userId, resolveRequestNow(context));
+          return row;
+        });
         return {
           ...updated,
           locationDetails: formatLocationDetails(updated.locationDetails),
@@ -1470,6 +1498,10 @@ export const resolvers: Resolvers = {
         if (input.pushNotificationsEnabled !== undefined) {
           updateData.pushNotificationsEnabled = input.pushNotificationsEnabled;
         }
+        // Story 15.3 (AD-68): the keep switch only. It deletes nothing and does not set `inputs_changed_at` (contracts section 2.5).
+        if (input.keepViewHistory !== undefined && input.keepViewHistory !== null) {
+          updateData.keepViewHistory = input.keepViewHistory;
+        }
 
         const [updated] = await db.update(userSettings)
           .set(updateData)
@@ -1487,6 +1519,32 @@ export const resolvers: Resolvers = {
         }
         throw err;
       }
+    },
+    // Story 15.3 (AD-68 rules 1 and 3): record one opening of an event. The user id comes only from the context; every input is checked
+    // before any database read; the keep switch is read through `readDiscoverySettings` (never creates a row) and ignores the server switch.
+    recordEventView: async (_, { eventId, level }, context) => {
+      const authUser = requireAuth(context);
+      if (!Number.isInteger(level) || level < 0 || level > 2) {
+        throw new GraphQLError('level must be 0, 1 or 2.', { extensions: { code: 'BAD_USER_INPUT' } });
+      }
+      if (!UUID_PATTERN.test(eventId)) {
+        throw new GraphQLError('eventId must be a UUID.', { extensions: { code: 'BAD_USER_INPUT' } });
+      }
+      const settings = await readDiscoverySettings(authUser.userId);
+      if (!settings.keepViewHistory) return false;
+      return recordEventView({ userId: authUser.userId, eventId: eventId.toLowerCase(), level, now: resolveRequestNow(context) });
+    },
+    clearViewHistory: async (_, __, context) => {
+      const authUser = requireAuth(context);
+      return clearViewHistory({ userId: authUser.userId, now: resolveRequestNow(context) });
+    },
+    // Story 15.5 (AD-66 rule 5): the refresh. The user id comes only from the context; every input is checked before any database read; the
+    // function in `lib/discovery` rechecks staleness and builds once only when the row is stale or missing. The location is for that build only.
+    refreshDiscoveryBucket: async (_, { timezone: timezoneArg, latitude, longitude }, context) => {
+      const authUser = requireAuth(context);
+      assertViewerInputs({ timezone: timezoneArg, latitude, longitude });
+      const timezone = await lookupViewerTimezone({ userId: authUser.userId, requested: timezoneArg });
+      return refreshDiscoveryBucket({ userId: authUser.userId, now: resolveRequestNow(context), timezone, location: viewerLocation({ latitude, longitude }) });
     },
     toggleCalendarAddition: async (_, { eventId, scheduleId }, context) => {
       const authUser = requireAuth(context);
@@ -1633,7 +1691,8 @@ export const resolvers: Resolvers = {
       };
     },
     registerFcmToken: async (_, { token }, context) => {
-      const authUser = requireAuth(context);
+      // Turning push on is for moderators only (owner, 2026-12-25). `unregisterFcmToken` stays open: anyone may turn it off.
+      const authUser = requireModerator(context);
       if (token.trim().length === 0 || token.length > MAX_FCM_TOKEN_LENGTH) {
         throw new GraphQLError('Invalid FCM token', { extensions: { code: 'BAD_REQUEST' } });
       }
@@ -2559,7 +2618,8 @@ export const resolvers: Resolvers = {
       return formatSubscription(updated);
     },
     selectPostsForExtraction: async (_, { postIds }, context) => {
-      const authUser = requireAuth(context);
+      // Manual post selection is for moderators only (owner, 2026-12-25).
+      const authUser = requireModerator(context);
 
       if (postIds.length === 0) {
         return [];
@@ -3721,7 +3781,51 @@ export const resolvers: Resolvers = {
       }
       return false;
     },
-    events: async (_, { query, filter, expression, limit, offset, perDayLimit, includeSoftDeleted, includeMyArchived, timezone: timezoneArg }, context, info) => {
+    events: async (_, { query, filter, expression, limit, offset, perDayLimit, includeSoftDeleted, includeMyArchived, timezone: timezoneArg, history, historyCursor }, context, info) => {
+      // Story 15.3 (AD-68 rule 4): the History read is an early branch; the list path below is untouched. Arguments are checked before any
+      // database read, then `requireAuth` (a top-level call, so the auth ratchet keeps `Query.events` optional-auth), then it returns.
+      if (history === true || historyCursor != null) {
+        const badHistoryInput = (message: string) => new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT' } });
+        if (history !== true) throw badHistoryInput('historyCursor needs history: true.');
+        if (query != null || filter != null || expression != null || perDayLimit != null || includeSoftDeleted != null || includeMyArchived != null
+          || (offset != null && offset !== 0)) {
+          throw badHistoryInput('history: true takes only limit and historyCursor.');
+        }
+        const historyLimit = limit ?? DISCOVERY_PAGE_LIMIT_MAX;
+        if (!Number.isInteger(historyLimit) || historyLimit < 1 || historyLimit > DISCOVERY_PAGE_LIMIT_MAX) {
+          throw badHistoryInput(`limit must be between 1 and ${DISCOVERY_PAGE_LIMIT_MAX}.`);
+        }
+        const cursor = historyCursor != null ? parseViewHistoryCursor(historyCursor) : null;
+        if (historyCursor != null && !cursor) throw badHistoryInput('historyCursor must be <ISO 8601 UTC time>|<event id>.');
+        const authUser = requireAuth(context);
+        const requestedItemFields = getRequestedFieldNames(info, 'items');
+        return readViewHistoryPage({
+          userId: authUser.userId,
+          now: resolveRequestNow(context),
+          limit: historyLimit,
+          cursor,
+          items: {
+            select: (fieldMap) => buildOptimizedDrizzleSelect(events, info, {
+              path: 'items',
+              dependencies: EVENT_FIELD_DEPENDENCIES,
+              virtualFields: {
+                isFavorited: fieldMap.isFavorited,
+                favoriteCount: fieldMap.favoriteCount,
+                isAddedToCalendar: fieldMap.isAddedToCalendar,
+              },
+            }),
+            hydrate: async (items) => {
+              if (requestedItemFields.has('schedules') && items.length > 0) {
+                const schedulesByEvent = await batchScheduleRowsForEvents({ eventIds: items.map((i) => i.id), info, path: ['items', 'schedules'] });
+                for (const item of items) {
+                  item.schedules = schedulesByEvent.get(item.id) ?? [];
+                }
+              }
+              await attachHighlightItems(items as HighlightRow[], requestsHighlight(requestedItemFields));
+            },
+          },
+        });
+      }
       if (filter && expression) {
         throw new GraphQLError('Provide either the flat filter or the expression, not both.', {
           extensions: { code: 'BAD_USER_INPUT' }
@@ -4208,8 +4312,9 @@ export const resolvers: Resolvers = {
         // back to its main schedule date, then to its earliest-start schedule
         // date. Keep this chain (upcoming → main → earliest-start) in sync with
         // `packages/domain/src/events/selectDisplaySchedule.ts` (the shared
-        // display/sort contract), including the same-date tie-break on
-        // event_start_time ASC NULLS LAST. The join above is still required for
+        // display/sort contract). Story 16.2: the key is one timestamp per
+        // schedule (date, then start time; see `buildDefaultEventDateOrder`
+        // in event-list-conditions.ts), and the order ends in events.id. The join above is still required for
         // WHERE fields (performers, scheduleLocation, scheduleCoordinates);
         // sorting uses a correlated subquery so it considers every schedule for
         // the event.
@@ -4344,12 +4449,8 @@ export const resolvers: Resolvers = {
       if (input.ids != null && input.ids.length > DISCOVERY_IDS_MAX) throw badInput(`ids holds at most ${DISCOVERY_IDS_MAX} ids.`);
       if (input.excludeIds != null && input.excludeIds.length > DISCOVERY_EXCLUDE_IDS_MAX) throw badInput(`excludeIds holds at most ${DISCOVERY_EXCLUDE_IDS_MAX} ids.`);
       if ([...(input.ids ?? []), ...(input.excludeIds ?? [])].some((id) => !UUID_PATTERN.test(id))) throw badInput('ids and excludeIds must be UUIDs.');
-      if (timezoneArg != null && !isValidIanaTimezone(timezoneArg)) throw badInput('Invalid IANA timezone.');
-      const hasLatitude = input.latitude != null;
-      const hasLongitude = input.longitude != null;
-      if (hasLatitude !== hasLongitude) throw badInput('latitude and longitude are sent together or not at all.');
-      if (hasLatitude && !(Number.isFinite(input.latitude) && Math.abs(input.latitude as number) <= 90)) throw badInput('latitude must be between -90 and 90.');
-      if (hasLongitude && !(Number.isFinite(input.longitude) && Math.abs(input.longitude as number) <= 180)) throw badInput('longitude must be between -180 and 180.');
+      // Story 15.5 AC 15: the timezone and coordinate checks (same order, codes and messages) live in one helper.
+      assertViewerInputs({ timezone: timezoneArg, latitude: input.latitude, longitude: input.longitude });
 
       let userId: string | null = null;
       try {
@@ -4362,12 +4463,7 @@ export const resolvers: Resolvers = {
       }
 
       const now = resolveRequestNow(context);
-      let storedTimezone: string | null = null;
-      if (timezoneArg == null && userId) {
-        const storedRows = await db.select({ timezone: users.timezone }).from(users).where(eq(users.id, userId)).limit(1);
-        storedTimezone = storedRows[0]?.timezone ?? null;
-      }
-      const viewerTimezone = resolveViewerTimezone({ requested: timezoneArg, stored: storedTimezone });
+      const viewerTimezone = await lookupViewerTimezone({ userId, requested: timezoneArg });
       const requestedItemFields = getRequestedFieldNames(info, 'items');
 
       const page = await readDiscoveryPage({
@@ -4379,7 +4475,7 @@ export const resolvers: Resolvers = {
         timezone: viewerTimezone,
         today: resolveTodayISO(now, viewerTimezone),
         wantsTotalCount: getRequestedFieldNames(info).has('totalCount'),
-        location: hasLatitude ? { latitude: input.latitude as number, longitude: input.longitude as number } : null,
+        location: viewerLocation(input),
         items: {
           select: (fieldMap) => buildOptimizedDrizzleSelect(events, info, {
             path: 'items',
@@ -4402,6 +4498,16 @@ export const resolvers: Resolvers = {
           },
         },
       });
+      // Story 15.5 AC 10 (AD-67 rule 7): one record per viewer day, after the read, awaited; it never fails the list (logged inside).
+      if (userId) {
+        await recordDiscoveryRead({
+          userId,
+          now,
+          timezone: viewerTimezone,
+          callKind: classifyDiscoveryCall({ list: input.list, ids: input.ids, excludeIds: input.excludeIds }, qOffset),
+          returnedIds: page.items.map((item) => item.id),
+        });
+      }
       return { items: page.items, hasMore: page.hasMore, totalCount: page.totalCount, discovery: page.discovery };
     },
     event: async (_, { id, includeMyArchived }, context, info) => {
@@ -5111,6 +5217,10 @@ export const resolvers: Resolvers = {
         pageInfo: { hasNextPage, endCursor },
       };
     },
+  },
+  DiscoveryRefresh: {
+    // Story 15.5: answers like a first read with no build; the three aliased selections run one after another (one connection).
+    bucket: (refresh, { list }) => readDiscoveryInfo(refresh, list),
   },
   // Story 15.4 (AD-69 rule 1): the server switch as a read-only field; no database access.
   UserSettings: {

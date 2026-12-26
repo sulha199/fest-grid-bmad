@@ -30,6 +30,7 @@ import { ReextractOptionList } from '../features/moderation/ReextractOptionList'
 import { CorrectionForm } from '../features/events/CorrectionForm';
 import { FilterHub } from '../features/events/FilterHub';
 import { bodyTestLabels } from '../features/events/test-body-labels';
+import { AppHeader } from '../core/app-header';
 
 afterEach(() => {
   cleanup();
@@ -97,6 +98,21 @@ describe('screen reader: navbar', () => {
     const { container } = render(<AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels}><h1>Page</h1></AppShell>);
     const log = await spoken(container);
     expect(log.some((p) => p.startsWith('button, Shulha') && p.includes('not expanded'))).toBe(true);
+  });
+});
+
+describe('screen reader: signed-in menu, History entry (Story 15.3)', () => {
+  it('speaks the History entry as a link named History, not the raw key', async () => {
+    render(
+      <AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels}
+        userMenuLabels={{ archive: 'Archive', history: 'History', widgets: 'Widgets', close: 'Close' }}>
+        <h1>Page</h1>
+      </AppShell>,
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Shulha' })[0]);
+    const log = await spoken(screen.getByTestId('user-menu'), 60);
+    expect(has(log, 'link, History')).toBe(true);
+    expect(has(log, 'link, history')).toBe(false);
   });
 });
 
@@ -797,5 +813,17 @@ describe('screen reader: the price section (Story 12.6 Part B)', () => {
     expect(log.some((p) => p.includes('Over'))).toBe(true);
     expect([...new Set(log.filter((p) => p.includes('Show less')))]).toEqual(['button, Show less, 1 control']); // role, name and the state-free `aria-controls` count; no expanded/collapsed word
     expect(log.some((p) => p.includes('Show all prices'))).toBe(false);
+  });
+});
+
+describe('screen reader: the app header', () => {
+  it('speaks the product name and the bottom part, and nothing for the decorative mark', async () => {
+    const { container } = render(<AppHeader><button type="button">Back</button></AppHeader>);
+    const log = await spoken(container, 20);
+    expect(has(log, 'Fest')).toBe(true);
+    expect(has(log, 'Daily')).toBe(true);
+    expect(has(log, 'button, Back')).toBe(true);
+    expect(has(log, 'graphics-document')).toBe(false);
+    expect(has(log, 'img')).toBe(false);
   });
 });

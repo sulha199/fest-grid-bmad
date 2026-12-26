@@ -8,7 +8,7 @@ baseline_commit: 018fb7b94c61808fe020ea643b88daa39cecb5b9
 
 - **Epic:** 11 (Extraction and honest dates)
 - **Story ID:** 11.38 (sprint-status key `11-38-measure-how-precisely-the-post-extraction-call-can-tell-a-public-service-post-read-only-poc`)
-- **Status:** review (the build, Tasks 1 to 8, is done; the owner steps O1 to O6 are the owner's and stay open)
+- **Status:** review (the build, Tasks 1 to 8, is done; the owner steps O1 to O6 are done, 2026-12-26, verdict A)
 - **Process tier:** Small (a read-only script and its test; no database write, no schema, no production prompt, no fingerprint). **Where:** local, slice L15 (the production reads and the model run are done by the owner's local session, one step at a time, each with the owner's go-ahead; the pipeline session never connects to production and never makes a model call). **Depends on:** nothing.
 - **Created:** 2026-12-25 (bmad-create-story, `claude-sonnet-5-5`). Decisions file (tracked source): `_bmad-output/specs/ritual-session-orchestrator/decisions/p-11-38.md` (sections "For every story in this batch", "Shared references", "Story 11.38").
 - **Source documents:** `epics.md` "Story 11.38" (the acceptance criteria are the contract), "Story 11.39" (the reader of the verdict), "Story 11.29" group G4 (the reader of the cue list); `sprint-change-proposal-2026-12-25-public-service-event-type.md` (backlog `CC-261225-sda`) Sections 2, 3 and 6 (OPEN Q-a, the thresholds); `apps/backend/scripts/measure-month-dates.ts` and `measure-core-name-dedup.ts` (the patterns, Stories 11.36 and 11.32). Read only, never edited here: the post-extraction prompts, schemas and call (`post-extraction-prompts.ts`, `post-extraction-call.ts`), `extraction-fingerprints.ts`, the main prompt, AD-44, AD-60, AD-61, the PRD.
@@ -76,12 +76,12 @@ AC 1 to 5 are the five criteria of `epics.md` (AC 3 with the owner's two answers
 
 The order is fixed: **no model result exists before the labels do**, and the G4 cue list is frozen (its hash recorded) before the count.
 
-- [ ] **O1. Sample** (`sample --seed <n> --out <repo>\private\public-service`, from the owner's machine with the `backup_ro` login as `DATABASE_URL` for that one command). Record the seed, the two sizes and the sha256 of the three files (counts only).
-- [ ] **O2. Blind labelling (owner, 2026-12-25).** The owner gives each label (`PUBLIC_SERVICE`, `NOT` or `UNSURE`) **in chat**, as an index plus the post URL plus a few words (post URLs are shown in chat only, never in a repository file), and the owner's local session copies each answer **verbatim** into the `label` column of the labels file. **No session guesses, infers or fills a label the owner did not give**; a post the owner has not answered stays blank, and `run` refuses a blank label. The counts and inputs files are not opened, and `run` is not started, before the labels are complete. Recompute the labels file's sha256 and record it **before** O3.
-- [ ] **O3. Plan and run** (`plan`, then `run` with the key in the owner's shell, `--max-requests`, the two prices; offline from the database). Record the three wording hashes, the requests, tokens and cost (counts only).
-- [ ] **O4. Decide** (`decide`, local files only). Record the verdict, the counts of AC 4 and the error shares. A `NEITHER QUALIFIES` or `INSUFFICIENT LABELS` stops the story and goes to the owner.
-- [ ] **O5. Keywords** (`keywords`, same login and route, after a go-ahead, **after** the sha256 of the **G4 list** is recorded here). Record each group's count, the union and the G4-eligible union (the size of group G4).
-- [ ] **O6. Hand-off.** Tell Story 11.39's creator the verdict (planned: boolean `publicService`) and Story 11.29's creator the G4 cue list and the G4 size; no other document is edited by this story.
+- [x] **O1. Sample** (`sample --seed <n> --out <repo>\private\public-service`, from the owner's machine with the `backup_ro` login as `DATABASE_URL` for that one command). Record the seed, the two sizes and the sha256 of the three files (counts only).
+- [x] **O2. Blind labelling (owner, 2026-12-25).** The owner gives each label (`PUBLIC_SERVICE`, `NOT` or `UNSURE`) **in chat**, as an index plus the post URL plus a few words (post URLs are shown in chat only, never in a repository file), and the owner's local session copies each answer **verbatim** into the `label` column of the labels file. **No session guesses, infers or fills a label the owner did not give**; a post the owner has not answered stays blank, and `run` refuses a blank label. The counts and inputs files are not opened, and `run` is not started, before the labels are complete. Recompute the labels file's sha256 and record it **before** O3.
+- [x] **O3. Plan and run** (`plan`, then `run` with the key in the owner's shell, `--max-requests`, the two prices; offline from the database). Record the three wording hashes, the requests, tokens and cost (counts only).
+- [x] **O4. Decide** (`decide`, local files only). Record the verdict, the counts of AC 4 and the error shares. A `NEITHER QUALIFIES` or `INSUFFICIENT LABELS` stops the story and goes to the owner.
+- [x] **O5. Keywords** (`keywords`, same login and route, after a go-ahead, **after** the sha256 of the **G4 list** is recorded here). Record each group's count, the union and the G4-eligible union (the size of group G4).
+- [x] **O6. Hand-off.** Tell Story 11.39's creator the verdict (planned: boolean `publicService`) and Story 11.29's creator the G4 cue list and the G4 size; no other document is edited by this story.
 
 ## Production run record
 
@@ -89,10 +89,17 @@ Counts, hashes and sizes only (no URL, name, caption or id). To be filled by the
 
 - **O1 (sample):** the first sample (seed 20261225, 8 keyword candidates of 40) was discarded on 2026-12-25 before any label and any model result; nothing from it is used. Second sample: seed 20261225; candidates 40 (11 by keyword, 29 fill), controls 20; candidate list sha256 `19558aab1d55132d0a1449ce7c51589f83ebeb69dd9a7e3990c3a32f558e3f08`; sha256 labels `a07831272167dee49d1e8fc8c1fd4cd5fa62c5578505229d66e4cb3e07bee061`, inputs `437fddb117dc3fc4d6cc28a838c00059dfe220fa0e1fe0c15b5d45393735b2ee`, counts `937cd8768084bc2f4fef35497eba0ac3b1e6d6f8a08a27943db318bc2e9580d1`.
 - **O2 (labelling):** all 60 labelled by the owner in chat; labels sha256 `494ec657c539a33eaae051d838f4cfd7bf118500d2a652aadc993fd5c529e538` (after the owner changed one label from `UNSURE` to `PUBLIC_SERVICE`, before any model result); counts: PUBLIC_SERVICE 5, NOT 55, UNSURE 0.
-- **O3 (run):** wording sha256 P ____, A ____, B ____; requests ____; tokens in ____, out ____, thinking ____; cost US$ ____.
-- **O4 (decision):** interim, on the second sample: `INSUFFICIENT LABELS` (positives 5 of 10 needed; controls labelled NOT 19; hard negatives 36). No model run. The candidate list was then extended (below) and the sample is to be drawn again.
-- **O5 (G4):** G4 cue list sha256 ____ (recorded before the count); candidate list sha256 ____ (from `sample`); union ____; G4-eligible union ____; per group ____.
-- **O6 (hand-off):** ____.
+- **O2 (final sample, locked before O3):** the second sample plus 6 posts the owner added (below): candidates 46, controls 20; all 66 labelled by the owner: PUBLIC_SERVICE 11, NOT 55, UNSURE 0; sha256 labels `30d08735d788e32515c2247d50aefd11ac7a6ed10fe1592470833302d58ee301`, inputs `9ce679c533c5f85b12da2963fdde786d12217f7c4faa12a2086d940e77a09c9f`, counts `aee51189196601563edd9d9cdfe8a6c5cb40ea228a0e4dadfbe0d5a24e3f9845`.
+- **O3 (run, 2026-12-26, final sample):** script commit `a8555e23ad8e8546d95491b4b9881710069f3ee0`; model `gemini-3.5-flash-lite`; wording sha256 P `001c8b1563098fa11cae0edb2a85f2781dd1574157f924afa66b7948d660646d`, A `354985b3f669a6edbab4c9248fee4d9f2e6763ad540729102bf11e97a017ab40`, B `2e28269fed3be09b0f8ca4f894674c7b2497aee8a956a2763c1d994b9cdadd20`; cells answered 198 of 198; requests sent by the script 217 (one refused for a badly read key, two stops on the free-tier daily request limit, then the finishing run), plus one quota check outside the script; tokens in 365628, out 23455, thinking 0; cost US$ 0.17 at US$ 0.30 and US$ 2.50 per million; answers sha256 `62a214f3af4e5eb1e8dcf5c0ab579dc8638b7effa0f62f7da4ef3bf42b019f80`.
+- **O4 (decision, interim, second sample):** `INSUFFICIENT LABELS` (positives 5 of 10 needed; controls labelled NOT 19; hard negatives 36). No model run. The candidate list was then extended (below); no new draw was made, the owner added 6 posts to the second sample by hand (below).
+- **O4 (decision, final sample, 2026-12-26):** **verdict `A`** (both A and B qualify). Labelled positives 11, controls labelled NOT 19, hard negatives 36, UNSURE 0.
+  - Wording A: true positives 9 of 11 (81.8%, pass); control false positives 0 of 19 (pass); hard false positives 0 of 36 (pass); not-usable answers 0; scored posts returning fewer events than sent 0; false negatives 2, none read as `spend` by P.
+  - Wording B: the same counts as A.
+  - Error shares: false positives by origin all 0 (promotion control, civic control, other control, hard negative).
+  - Arm P (production wording) reads `spend` in any event: 2 of 11 positives, 7 of 19 controls.
+  - By draw (read before using the recall figure): the positives drawn by the script were found 3 of 5; the positives the owner added by hand were found 6 of 6. Recall passes by one post (8 of 11 would fail), and the drawn positives alone are below the minimum of 10.
+- **O5 (G4):** G4 cue list sha256 `fbed4d729cdcdc6f384b8da89a0a99ed8a6c9f3ccc280a5a03864d45785d74e6` (recorded before the count); candidate list sha256 of the draw `19558aab1d55132d0a1449ce7c51589f83ebeb69dd9a7e3990c3a32f558e3f08` (the extended list `0f2f955c3a8e319e15fd2ab1f69f5b2956f5edbc3de4268b5fd2e2aed262aaab` drew nothing); counted 2026-12-26 on 1466 active events: union **8**, G4-eligible union **8**; per group: toll 7 (`tol`), tax 1 (`pajak kendaraan`), SIM 0, road 0, operator 0, utility 0.
+- **O6 (hand-off):** for Story 11.39: verdict `A`, a required boolean `publicService`, with the narrow recall margin and the by-draw split under O4. For Story 11.29 group G4: the G4 cue list (AC 12, sha256 under O5), size 8 active events. No other document was edited.
 
 ## Dev Notes
 
@@ -241,7 +248,7 @@ This gate belongs to the owner and is **not delegated**; a message from a peer s
 - [x] `apps/backend/scripts/poc-public-service-call.test.ts` passing through `run-check.ts`.
 - [x] Dev Agent Record: owner command lines, output shapes, the two keyword lists' hashes, the three wording hashes, extra meanings.
 - [ ] Review rounds done; patches applied or answered by the owner.
-- [ ] Owner steps O1 to O6 and the Production run record filled by the owner's session (after merge or on the branch, as the owner decides).
+- [x] Owner steps O1 to O6 and the Production run record filled by the owner's session (after merge or on the branch, as the owner decides).
 
 ## Out of Scope
 
@@ -258,7 +265,7 @@ This gate belongs to the owner and is **not delegated**; a message from a peer s
 
 ## Completion Status
 
-- Status: **review** (2026-12-25). The build (Tasks 1 to 8) is done and verified offline; the owner steps O1 to O6 and the Production run record are the owner's and are still open, and the review rounds are still to run. The story is never set to `done` by an agent.
+- Status: **review** (2026-12-25). The build (Tasks 1 to 8) is done and verified offline; the owner steps O1 to O6 and the Production run record are done (2026-12-26, verdict A); the story stays in `review` for the owner. The story is never set to `done` by an agent.
 - Prerequisites: none. Stories waiting on this one: 11.39 (a qualifying verdict), 11.29 (the G4 cue list and size, through 11.39).
 
 ## Dev Agent Record
@@ -322,6 +329,13 @@ One module, `apps/backend/scripts/poc-public-service-call.ts`, in the shape of `
 - The owner asked to add posts about toll roads, road openings and tax discounts. `tol` already matches every toll mention, so the new candidate terms are `pembukaan jalan`, `jalan dibuka` (road) and `diskon pajak` (tax). The G4 list is unchanged. New candidate cue list sha256 `0f2f955c3a8e319e15fd2ab1f69f5b2956f5edbc3de4268b5fd2e2aed262aaab`.
 - The labels already given are kept: the next draw adds only the newly matched posts to the second sample; the owner labels only those.
 - Test first (the list expectation and matcher cases failed, then 48 of 48 pass through `run-check.ts`), `tsc --noEmit` clean, eslint on the two files: 0 errors. Legal docs: no change.
+
+### Six posts added by hand (2026-12-25, owner, before any model result)
+
+- The sample script reads only posts with a stored caption, so posts of curator-guide accounts (caption blanked after extraction) can never be drawn. The owner saw public-service notices of such accounts in the app.
+- Six such posts (five matching `tol`, one matching `pajak kendaraan`, among active events) were added to the second sample as keyword candidates. Their captions were read, read only, from the stored vendor run output; no scrape and no vendor call.
+- Bias to keep in mind when reading the result: these six were picked because the owner saw them, not drawn; all six are labelled `PUBLIC_SERVICE`, five of them of one kind (holiday toll notices). 6 of the 11 positives are these posts.
+- The pool limit (curator-guide accounts are never drawn) stays in the script.
 
 ### File List
 

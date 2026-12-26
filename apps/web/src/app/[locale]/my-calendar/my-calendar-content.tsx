@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useGetEventsForMyCalendarQuery, useToggleFavoriteMutation } from '@/generated/graphql';
 import { graphqlClient } from '@/lib/graphql-client';
 import { buildMyCalendarQueryCondition } from '@festgrid/domain/events';
-import { WeeklyCalendarView, Checkbox, useWeeklyCalendarController, getWeekStart, getWeekEnd, PageContainer, formatLocalizedNearbyBadgeDistance } from '@festgrid/ui';
+import { AppHeader, WeeklyCalendarView, Checkbox, useWeeklyCalendarController, getWeekStart, getWeekEnd, PageContainer, formatLocalizedNearbyBadgeDistance } from '@festgrid/ui';
 import { useRouter } from '@/i18n/navigation';
 import { useSearchParams } from 'next/navigation';
 import { usePostHog } from '@festgrid/analytics';
@@ -263,6 +263,7 @@ export function MyCalendarContent() {
 
   return (
     <PageContainer>
+      <AppHeader />
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <h1 className="text-3xl font-bold">{t('title')}</h1>
         

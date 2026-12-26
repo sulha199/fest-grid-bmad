@@ -35,6 +35,7 @@ const STATIC_ROUTES = [
   '/en/settings/locations',
   '/en/settings/widgets',
   '/en/settings/ai-filters',
+  '/en/settings/privacy',
   '/en/moderator/items',
   '/en/moderator/tools',
   '/en/test-swipe',

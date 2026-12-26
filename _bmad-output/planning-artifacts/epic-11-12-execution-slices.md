@@ -87,6 +87,26 @@ Notes for Epic 15:
 - **UI stories** (15.3, 15.7 to 15.10) use a `-preview` working branch (`CLAUDE.md` section 7).
 - **Owner steps outside the slices:** create the PostHog flag (15.7); after release, record the build time and the Lambda GB-seconds from production (15.5, 15.11, 15.12); turn the server switch on only after the legal review.
 
+## Epic 16 (Scout)
+
+Added 2026-12-25. Stories and waves: `epics.md`; every shared shape: `scout-shared-contracts.md`. Slices with no `needs` between them can run in two root sessions at the same time.
+
+| Slice | Where | Stories, in order | Needs | Status |
+|---|---|---|---|---|
+| C19 Data structure and start-time order | cloud | 16.1, 16.2 | nothing | can start now; the data structure comes first |
+| C20 Condition, popup, place picker | cloud | 16.4, 16.5, 16.7 | C19 | 16.5 merges its API before slice C22 |
+| C21 Catalogue version | cloud | 16.3 | C19 | start after the API pull request of Story 15.3 (not checked by the board) |
+| C22 Stored filters and editor | cloud | 16.6, 16.8 | C20 | start after the API pull request of Story 15.3 (not checked by the board) |
+| C23 Cached list | cloud | 16.9 | C20, C21 | |
+| C24 Scout page | cloud | 16.10 | C19, C22, C23 | |
+| C25 Bells | cloud | 16.11 | C24 | |
+| C26 Navigation and Feed | cloud | 16.12 | C25 | the owner merges it when the Scout page works in production |
+
+Notes for Epic 16:
+- **API before web:** a story with both halves makes two pull requests, API first; the web one merges after the API deploy is green (contracts, section 12).
+- **UI stories** (16.5, 16.7, 16.8, 16.10, 16.11, 16.12) use a `-preview` working branch (`CLAUDE.md` section 7).
+- **With Epic 15:** contracts, section 12.1. Story 16.2 is best merged before Story 15.7.
+
 ## Slice manifest (read by a program)
 
 The table above is for people. This block is what `mailbox-runner/src/resolve-slice.ts` reads before a root session starts a slice: it
@@ -361,6 +381,58 @@ slices:
     note: Epic 15 wave 3, lane B
     steps:
       - { story: "15.12" }
+  C19:
+    where: cloud
+    needs: []
+    note: Epic 16 wave 1; Story 16.1 (data structure) first
+    steps:
+      - { story: "16.1" }
+      - { story: "16.2" }
+  C20:
+    where: cloud
+    needs: [C19]
+    note: Epic 16 wave 2; UI, preview branch
+    steps:
+      - { story: "16.4" }
+      - { story: "16.5" }
+      - { story: "16.7" }
+  C21:
+    where: cloud
+    needs: [C19]
+    note: Epic 16 wave 2; after the API pull request of Story 15.3 (not checked by the board)
+    steps:
+      - { story: "16.3" }
+  C22:
+    where: cloud
+    needs: [C20]
+    note: Epic 16 waves 3 and 4; 16.6 after the API pull request of Story 15.3 (not checked by the board); UI, preview branch
+    steps:
+      - { story: "16.6" }
+      - { story: "16.8" }
+  C23:
+    where: cloud
+    needs: [C20, C21]
+    note: Epic 16 wave 3
+    steps:
+      - { story: "16.9" }
+  C24:
+    where: cloud
+    needs: [C19, C22, C23]
+    note: Epic 16 wave 5; UI, preview branch
+    steps:
+      - { story: "16.10" }
+  C25:
+    where: cloud
+    needs: [C24]
+    note: Epic 16 wave 6; UI, preview branch
+    steps:
+      - { story: "16.11" }
+  C26:
+    where: cloud
+    needs: [C25]
+    note: Epic 16 wave 7; the owner merges it when the Scout page works in production
+    steps:
+      - { story: "16.12" }
 ```
 
 ## Running a cloud slice

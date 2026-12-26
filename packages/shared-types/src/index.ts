@@ -322,3 +322,7 @@ export * from './event-category-definitions';
 
 // Story 15.2 (AD-64, AD-67) -- the closed list of discovery_buckets.built_by.
 export * from './discovery';
+
+// Story 16.1 (Epic 16 Scout, AD-73, AD-74) -- the closed lists and types of scout_filters and feature_interests.
+export * from './scout';
+export * from './coming-soon';

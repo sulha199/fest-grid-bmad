@@ -1,4 +1,4 @@
-import { LucideIcon, User, MapPin, Radio, FileText, ShieldAlert, Archive, Sparkles, Activity, Puzzle, ListChecks, ScrollText, ShieldCheck } from 'lucide-react';
+import { LucideIcon, User, MapPin, Radio, FileText, ShieldAlert, Archive, Sparkles, Activity, Puzzle, ListChecks, ScrollText, ShieldCheck, History, Lock } from 'lucide-react';
 
 export interface ProfileMenuEntry {
   id: string;
@@ -7,6 +7,8 @@ export interface ProfileMenuEntry {
   icon: LucideIcon;
   requiresModerator?: boolean;
   requiresApiKey?: boolean;
+  /** Draws a rule above the entry: the moderator tools section. Not every moderator-only entry starts a section. */
+  dividerBefore?: boolean;
 }
 
 export const profileMenuEntries: ProfileMenuEntry[] = [
@@ -29,10 +31,18 @@ export const profileMenuEntries: ProfileMenuEntry[] = [
     icon: Sparkles,
   },
   {
+    // Story 15.3 (AC 11, 13): after AI Filters, every signed-in user, no role. "Privacy Policy" is the legal page (legalMenuEntries).
+    id: 'privacy-settings',
+    labelKey: 'privacySettings',
+    href: '/settings/privacy',
+    icon: Lock,
+  },
+  {
     id: 'account-settings',
     labelKey: 'accountSettings',
     href: '/settings/account',
     icon: Radio,
+    requiresModerator: true,
   },
   {
     // Story 10.4 (Jobs page): after Account Settings, not a sixth main-navigation item. The finished-since-last-visit
@@ -47,6 +57,7 @@ export const profileMenuEntries: ProfileMenuEntry[] = [
     labelKey: 'manualPostSelection',
     href: '/posts/select',
     icon: Sparkles,
+    requiresModerator: true,
   },
   {
     id: 'reports',
@@ -61,6 +72,13 @@ export const profileMenuEntries: ProfileMenuEntry[] = [
     icon: Archive,
   },
   {
+    // Story 15.3: the viewed-history page. Signed-in only like every entry here (a signed-out visitor sees no profile entries).
+    id: 'history',
+    labelKey: 'history',
+    href: '/history',
+    icon: History,
+  },
+  {
     id: 'widgets',
     labelKey: 'widgets',
     href: '/settings/widgets',
@@ -72,6 +90,7 @@ export const profileMenuEntries: ProfileMenuEntry[] = [
     href: '/moderator/items',
     icon: ShieldAlert,
     requiresModerator: true,
+    dividerBefore: true,
   },
   {
     id: 'moderator-tools',
@@ -79,6 +98,7 @@ export const profileMenuEntries: ProfileMenuEntry[] = [
     href: '/moderator/tools',
     icon: Activity,
     requiresModerator: true,
+    dividerBefore: true,
   },
 ];
 

@@ -132,6 +132,7 @@ let mockEventsItems: any[] = [
 let mockSubscriptions: any[] = [];
 let mockHasMore = false;
 let shouldRejectToggle = false;
+let mockRole: 'user' | 'moderator' = 'user';
 
 let mockRequestSpy = vi.fn().mockImplementation(async (document: any, variables: any) => {
   const queryStr = JSON.stringify(document);
@@ -139,6 +140,10 @@ let mockRequestSpy = vi.fn().mockImplementation(async (document: any, variables:
     return {
       mySubscriptions: mockSubscriptions,
     };
+  }
+
+  if (queryStr.includes('query me {')) {
+    return { me: { id: 'user-1', email: 'user@test.dev', role: mockRole } };
   }
 
   if (queryStr.includes('toggleFavorite')) {
@@ -219,6 +224,7 @@ afterEach(() => {
   mockSubscriptions = [];
   mockHasMore = false;
   shouldRejectToggle = false;
+  mockRole = 'user';
   if ((global as any).__resetNuqsStore) {
     (global as any).__resetNuqsStore();
   }
@@ -332,8 +338,20 @@ describe('FeedContent', () => {
     await waitFor(() => expect(JSON.stringify(mockRequestSpy.mock.calls.at(-1)?.[1]?.query)).toContain(value));
   });
 
-  it('renders empty feed state with subscribe CTA when feed query returns no events', async () => {
+  it('asks a regular user with an empty feed to browse events, never to follow accounts', async () => {
     mockEventsItems = [];
+
+    renderWithProviders();
+
+    const ctaButton = await screen.findByRole('link', { name: 'Browse events' });
+    expect(ctaButton).toHaveAttribute('href', '/');
+    expect(screen.getByText('Your feed is empty.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Manage Subscriptions' })).not.toBeInTheDocument();
+  });
+
+  it('renders empty feed state with subscribe CTA for a moderator when feed query returns no events', async () => {
+    mockEventsItems = [];
+    mockRole = 'moderator';
 
     renderWithProviders();
 

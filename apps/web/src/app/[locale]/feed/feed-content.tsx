@@ -5,7 +5,7 @@ import { useTranslations, useLocale } from "next-intl";
 import { useInfiniteQuery, InfiniteData, useQueryClient } from "@tanstack/react-query";
 import { EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AIFilterOverlay, BlockingLoader, formatLocalizedNearbyBadgeDistance, useListPaginationController, usePrefersReducedMotion } from "@festgrid/ui";
 import { EventCategory, EventType, withoutHeldInputValues } from "@festgrid/shared-types";
-import { GetEventsDocument, GetEventsQuery, EventQueryConditionInput, useToggleFavoriteMutation, useGetMySubscriptionsQuery } from "@/generated/graphql";
+import { GetEventsDocument, GetEventsQuery, EventQueryConditionInput, useToggleFavoriteMutation, useGetMySubscriptionsQuery, useMeQuery } from "@/generated/graphql";
 import { graphqlClient } from "@/lib/graphql-client";
 import { useQueryState, parseAsString, parseAsArrayOf } from "nuqs";
 import { usePostHog } from "@festgrid/analytics";
@@ -73,6 +73,11 @@ export function FeedContent() {
   );
 
   const showSubscriptionPicker = (subData?.mySubscriptions?.length ?? 0) > 1;
+
+  // Only moderators follow accounts, so only they are asked to when the feed is empty.
+  const { data: meData } = useMeQuery(graphqlClient, undefined, { enabled: !!session && !isLoading });
+  const isModerator = meData?.me?.role === "moderator";
+  const isRoleKnown = !!meData?.me;
 
   // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
   useRequireSession()
@@ -277,23 +282,26 @@ export function FeedContent() {
 
   return (
     <PageContainer>
-      <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">{t("title")}</h1>
-      </div>
-
-      {showSubscriptionPicker && subData?.mySubscriptions && (
-        <div className="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200/60 dark:border-slate-800">
-          <SubscriptionPicker
-            facetLabel={t("subscriptionFilterLabel")}
-            subscriptions={subData.mySubscriptions as any}
-            value={subscriptionsQuery}
-            onChange={setSubscriptionsQuery}
-            labels={{ clearLabel: tFilterHub("clearLabel") }}
-          />
-        </div>
-      )}
-
       <EventDiscoveryPanel
+        pageHeading={
+          <div className="space-y-4">
+            <div className="flex justify-between items-center">
+              <h1 className="text-3xl font-bold">{t("title")}</h1>
+            </div>
+
+            {showSubscriptionPicker && subData?.mySubscriptions && (
+              <div className="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200/60 dark:border-slate-800">
+                <SubscriptionPicker
+                  facetLabel={t("subscriptionFilterLabel")}
+                  subscriptions={subData.mySubscriptions as any}
+                  value={subscriptionsQuery}
+                  onChange={setSubscriptionsQuery}
+                  labels={{ clearLabel: tFilterHub("clearLabel") }}
+                />
+              </div>
+            )}
+          </div>
+        }
         {...temporalFilterPanelProps}
         query={q}
         onSearchSubmit={handleSearchSubmit}
@@ -337,6 +345,7 @@ export function FeedContent() {
             content: (
               <EventListView
                 status={listStatus === "pending" ? "loading" : listStatus}
+                viewerTimezone={timezone}
                 events={events}
                 errorMessage={t("errorState")}
                 errorDetail={error?.message || "Unknown error"}
@@ -345,14 +354,14 @@ export function FeedContent() {
                     <p className="text-muted-foreground">
                       {q.trim() || types.length > 0 || categories.length > 0
                         ? t("searchEmptyState")
-                        : t("emptyState")}
+                        : t(isModerator ? "emptyState" : "emptyStateViewer")}
                     </p>
-                    {!(q.trim() || types.length > 0 || categories.length > 0) && (
+                    {isRoleKnown && !(q.trim() || types.length > 0 || categories.length > 0) && (
                       <Link
-                        href="/settings/account"
+                        href={isModerator ? "/settings/account" : "/"}
                         className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
                       >
-                        {t("emptyStateCta")}
+                        {t(isModerator ? "emptyStateCta" : "emptyStateViewerCta")}
                       </Link>
                     )}
                   </div>
@@ -395,6 +404,7 @@ export function FeedContent() {
                 isFetchingNextPage={isFetchingNextPage}
                 hasNextPage={hasNextPage}
                 loadingMoreLabel={t("loadingMore")}
+                endOfListLabel={t("endOfList")}
               />
             ),
           },

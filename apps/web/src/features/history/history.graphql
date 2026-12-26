@@ -1,0 +1,55 @@
+# Story 15.3: the viewed-history page and the recording call. `history: true` is an explicit argument of `events` (AD-68 rule 4).
+# The cursor is a string the client builds from the last item it holds (`<lastViewedAt>|<id>`, see `history-cursor.ts`).
+query getViewHistory($historyCursor: String, $limit: Int, $timezone: String) {
+  events(history: true, historyCursor: $historyCursor, limit: $limit, timezone: $timezone) {
+    items {
+      id
+      eventName
+      slug
+      isFavorited
+      favoriteCount
+      imageUrl
+      durableImageUrl
+      durableThumbnailUrl
+      location
+      locationKeywords
+      types
+      categories
+      highlight
+      lastViewedAt
+      schedules {
+        stage
+        isDisplay
+        displayStartDate
+        displayEndDate
+        displayIsDummy
+        datePrecision
+        id
+        isMainSchedule
+        eventStartDate
+        eventStartTime
+        eventEndDate
+        eventEndTime
+        ticketPrice
+        timezone
+        timezoneStatus
+        applicableDaysOfWeek
+        locationDetails {
+          coordinates {
+            lat
+            lng
+          }
+        }
+      }
+    }
+    hasMore
+  }
+}
+
+mutation recordEventView($eventId: ID!, $level: Int!) {
+  recordEventView(eventId: $eventId, level: $level)
+}
+
+mutation clearViewHistory {
+  clearViewHistory
+}

@@ -57,8 +57,22 @@ export interface EventListViewProps<TEvent extends EventListViewItem> {
   cardLabels?: EventCardLabels;
   sentinelRef: (node: Element | null) => void;
   isFetchingNextPage: boolean;
+  /**
+   * Story 15.3: `false` leaves out the infinite-scroll sentinel and the end-of-list line, for a page that stacks several lists (the History
+   * page, one per day) and puts the sentinel under the last only. Default `true`: every other page is unchanged.
+   */
+  showListFooter?: boolean;
   hasNextPage?: boolean; // whether there are more pages to load (BUG-031 fix: show end-of-list indicator)
   loadingMoreLabel: string;
+  /** The line under the last card once every page is loaded (AC 14: every string in en and id, so the caller passes it). */
+  endOfListLabel: string;
   skeletonCount?: number; // default 6
   className?: string;
+  /**
+   * Story 16.2 (AD-70 rule 3, contracts 6.4): the viewer's IANA zone (the page's `useViewerTimezoneState()` / `useViewerTimezone()` value). It
+   * is the zone of "today" for choosing which schedule a card shows, so the date on a card is the date the list is sorted by (the server counts
+   * the same viewer day). Every page that renders the list passes it (`event-list-view-viewer-timezone.ratchet.test.ts`). It is NOT read from
+   * `useScopedTimezone()`: no page sets that zone. Absent: the UTC day, as before the story.
+   */
+  viewerTimezone?: string;
 }

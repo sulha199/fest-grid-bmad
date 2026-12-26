@@ -19,7 +19,9 @@ Mobile-first web app. Visual identity: [DESIGN.md](DESIGN.md). Indonesian and En
 |---|---|
 | Discovery title row and card menus | Discovery |
 | Riwayat dilihat (History) | user menu |
-| Privasi dan personalisasi (new tab) | account settings |
+| Privasi dan personalisasi (a page of its own, `/settings/privacy`) | user menu, "Pengaturan privasi" / "Privacy settings" |
+
+**Change 2026-12-26 (owner):** the privacy and personalization controls are a page of their own for every signed-in user, not a new tab of account settings, because account settings is now for moderators only. The panels, texts and states below are unchanged; where they say "tab", read this page. The mock `08-pengaturan.png` shows the panels, not the place.
 
 ## Component Patterns
 - **Not interested:** three dots on the card at the right of the status-pill row ([`mockups/kartu-titik-tiga.png`](mockups/kartu-titik-tiga.png), option A, owner), one item "Tidak tertarik"; on the detail page the same item in the existing three-dot menu. The card leaves at once; toast "Disembunyikan dari Temukan" with "Urungkan" (at least 5 s, stays while focused or hovered). Undo puts the card back in place. Focus moves to the next card; "Urungkan" is the next tab stop.

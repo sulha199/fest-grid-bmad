@@ -15,6 +15,7 @@ test('notifier lambda handler tests', async (t) => {
     await handler({} as any, {} as any, {
       sendQuotaWarningEmails: mockSendQuotaWarningEmails,
       sendScraperProviderDownAlerts: mockSendScraperProviderDownAlerts,
+      deleteExpiredEventViews: async () => ({ deleted: 0 }),
     });
 
     // Verify it was invoked exactly once
@@ -32,6 +33,7 @@ test('notifier lambda handler tests', async (t) => {
       sendScraperProviderDownAlerts: async () => {
         scraperAlertCallCount++;
       },
+      deleteExpiredEventViews: async () => ({ deleted: 0 }),
     });
 
     assert.strictEqual(quotaCallCount, 1, 'Should have invoked sendQuotaWarningEmails exactly once');
@@ -49,6 +51,7 @@ test('notifier lambda handler tests', async (t) => {
         sendScraperProviderDownAlerts: async () => {
           throw new Error('scraper alert boom');
         },
+        deleteExpiredEventViews: async () => ({ deleted: 0 }),
       })
     );
 
@@ -66,10 +69,55 @@ test('notifier lambda handler tests', async (t) => {
         sendScraperProviderDownAlerts: async () => {
           scraperAlertCallCount++;
         },
+        deleteExpiredEventViews: async () => ({ deleted: 0 }),
       })
     );
 
     assert.strictEqual(scraperAlertCallCount, 1, 'sendScraperProviderDownAlerts should still run even though the other sweep threw first');
+  });
+
+  // Story 15.3 (AD-67 rule 6, contracts 2.7): the 90-day delete is the last step, runs after a failure of another step, and its own failure fails the run.
+  await t.test('deleteExpiredEventViews runs once, last, with a pinned-able now, and after a failure of an earlier sweep', async () => {
+    const order: string[] = [];
+    let receivedNow: unknown;
+    await assert.rejects(
+      handler({} as any, {} as any, {
+        sendQuotaWarningEmails: async () => {
+          order.push('quota');
+          throw new Error('quota boom');
+        },
+        sendScraperProviderDownAlerts: async () => {
+          order.push('scraper');
+        },
+        deleteExpiredEventViews: async (args: { now: Date }) => {
+          order.push('views');
+          receivedNow = args.now;
+          return { deleted: 0 };
+        },
+      })
+    );
+    assert.deepStrictEqual(order, ['quota', 'scraper', 'views']);
+    assert.ok(receivedNow instanceof Date);
+  });
+
+  await t.test('a failure of deleteExpiredEventViews fails the run only after every step ran', async () => {
+    const order: string[] = [];
+    await assert.rejects(
+      handler({} as any, {} as any, {
+        sendQuotaWarningEmails: async () => {
+          order.push('quota');
+        },
+        sendScraperProviderDownAlerts: async () => {
+          order.push('scraper');
+        },
+        deleteExpiredEventViews: async () => {
+          order.push('views');
+          throw new Error('views boom');
+        },
+      }),
+      /one or more notification sweeps threw/
+    );
+    assert.deepStrictEqual(order, ['quota', 'scraper', 'views']);
   });
 
   // Story 15.11 (AD-67 rule 5, AC 3 and 6b): the discovery-rebuild branch returns before the sweeps and never throws.
@@ -112,6 +160,7 @@ test('notifier lambda handler tests', async (t) => {
       runDiscoveryRebuildTick: async () => { ticks++; return { state: 'RAN' as const, anonymousBuilt: false, usersBuilt: 0, usersFailed: 0, usersLeft: 0 }; },
       sendQuotaWarningEmails: async () => { quota++; },
       sendScraperProviderDownAlerts: async () => {},
+      deleteExpiredEventViews: async () => ({ deleted: 0 }),
     });
     assert.deepStrictEqual([ticks, quota], [0, 1]);
   });

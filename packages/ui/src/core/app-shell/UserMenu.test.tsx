@@ -59,7 +59,9 @@ describe('UserMenu component', () => {
     // Verify links exist
     expect(screen.getByTestId('menu-link-/settings')).toBeInTheDocument();
     expect(screen.getByTestId('menu-link-/settings/locations')).toBeInTheDocument();
-    expect(screen.getByTestId('menu-link-/settings/account')).toBeInTheDocument();
+    // Account Settings and manual post selection are for moderators only.
+    expect(screen.queryByTestId('menu-link-/settings/account')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('menu-link-/posts/select')).not.toBeInTheDocument();
     expect(screen.getByTestId('menu-link-/reports')).toBeInTheDocument();
 
     // Verify Moderator Items is NOT rendered for a regular user
@@ -74,6 +76,8 @@ describe('UserMenu component', () => {
 
     // Verify Moderator link is rendered
     expect(screen.getByTestId('menu-link-/moderator/items')).toBeInTheDocument();
+    expect(screen.getByTestId('menu-link-/settings/account')).toBeInTheDocument();
+    expect(screen.getByTestId('menu-link-/posts/select')).toBeInTheDocument();
   });
 
   it('keeps Moderator Items link hidden when role is user', () => {

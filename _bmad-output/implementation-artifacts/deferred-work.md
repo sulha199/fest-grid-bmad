@@ -1501,6 +1501,15 @@ Not implemented here per this investigation's explicit scope (investigation only
 - Stories 15.7, 15.12: a call with `ids` answers `source: OWN` for any signed-in caller with the switch on and `personalized` not false (`read-pipeline.ts:226`), without reading `personalizationEnabled`, while AC 3 of 15.4 and AD-65 rule 7 say personalization off gives `DATE`; a signed-out `ids` call always says `DATE` even when its ids came from the anonymous bucket. Disclosed in the story's Query plan and closed by per-story review, but the AC text was not amended and the impression event of 15.7 and 15.12 reads `source`. Decide the label (amend AC 3, or read the settings on `ids`) before they ship.
 - `discovery-switch-single-read.ratchet.test.ts:17`: the `SWITCH_READ` regex misses a destructured read (`const { DISCOVERY_PERSONALIZATION_ENABLED } = process.env`) and `stripComments` drops text after a `//` inside a string on the same line; the negative controls cover neither shape.
 
+## Deferred from: code review of story-15.3 (2026-12-25)
+
+- History read has no per-user row cap or bound on the viewed CTE; bounded by live events today (`read-view-history.ts`).
+- The 90-day delete loop has no wall-clock budget; a very large first backlog could time out the Notifier, the next daily run continues (`delete-expired-event-views.ts`).
+
+## Deferred from: code review of story-16-1 (2026-12-25)
+
+- Story 16.1 (`scout_filters.saved_location_id`): `ON DELETE SET NULL` only runs on a hard delete of the `user_locations` row, and that table is soft-deleted (`deleted_at`). A `SAVED_LOCATION` filter can therefore point at a soft-deleted location; the stories that read or write a filter's place (16.4 condition builder, 16.6 API, 16.8 to 16.10 editor, store and page; not 16.3, the catalogue version) must treat such a row as gone, and a test there should cover it.
+
 ## Deferred from: quick-dev review of user-menu-legal-pages (2026-12-25)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
@@ -1518,6 +1527,71 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
   summary: The profile user menu does not follow the WAI-ARIA menu button pattern required for a hand-rolled menu (no focus on the first item, no arrow, Home or End keys).
   evidence: `packages/ui/src/core/app-shell/UserMenu.tsx` only handles Escape, outside click and Tab at the ends; `frontend-ui.md` Accessibility rule 4. Now reaches signed-out visitors too.
+
+## Deferred from: Story 15.5 (2026-12-25)
+
+- Three chain-walk statements now exist for "event id to merge winner": `read-view-history.ts` (Story 15.3), `winnersOfIdsSql` in `read-pipeline.ts` (Story 15.4) and `resolveWinners` in `build-user-bucket.ts` (this story). One shared helper is a refactor of three files owned by three stories; left for a cleanup story. The duplicated `UUID_PATTERN` is the same kind of cleanup.
+- Loader items from the entry of Story 15.5 above stay open (row cap, venue de-duplication, month rows, tie-break, default-order pick written twice). Measured on a local database with a 3,000-event catalogue (2026-12-25): candidates of the three lists 104 ms, whole build 194 ms, read p95 33 ms, so no stop was needed; a production catalogue is larger and the owner's production figures decide.
+- `events.created_at` has no index: the staleness check "an active event was created after `generated_at`" scans for it on every fresh read of a signed-in first call (one statement, only when every other reason says fresh). Measured inside the read figures above; revisit with the production figures.
+
+## Deferred from: code review of story-15.5 (2026-12-25)
+
+- The staleness check scans `events.created_at` (no index) on every fresh signed-in first read and in the refresh mutation; measure on prod after release.
+- Build inputs (favorites, calendar additions, 90 days of views) and the three candidate loads have no cap; measured locally only.
+- `recordDiscoveryRead` repeats the user-settings read of the same request and the query-count ceilings were raised (6 to 9, 9 to 12); fold into the settings read in Story 15.9.
+- `measure-discovery-build.ts` measures the build once, by parts, and does not validate its numeric arguments.
+- `resolvers.test.ts` loosens the `durableImageUrl` assertion, unrelated to Story 15.5.
+
+## Deferred from: code review round 2 of story-15.5 (2026-12-25)
+
+- `dayChanged` is derived from the client's `timezone` argument and exempts a build from the 30 minutes (`refresh-discovery-bucket.ts`, `read-own-bucket.ts`): a client that alternates two zones a day apart can spend its own six daily slots on demand. The cap of 6 holds and only the caller's own budget is spent, so no harm to others; revisit if the budget is ever shared.
+- `inputs_changed_at` is the request-start time of the location mutation while `generated_at` is the request-start time of the build: a build that starts after the location request but reads its inputs before that request commits is served as fresh without the new location until the next staleness reason. Narrow window; fix when the mark can use commit time.
+- Test and script hygiene: an uncleared 15 s timer in `user-bucket-store.test.ts`; a fixed trigger name in `user-locations.test.ts`; the "two claims started together" test runs on one connection, so it does not show real concurrency; the AC 14 runtime key check compares a literal with a literal (the compile-time assignability is the real check); `measure-discovery-build.ts` imports `db` before its local-only assertion; `user-bucket.ratchet.test.ts` misses quoted identifiers and `UPDATE ONLY`.
+- Stale comments in `load-candidates.ts` ("Story 15.5 moves it into the ranking config", "replaces this local type") come from C16's version taken unchanged (AC 14); fix them in C16's file, not here.
+
+## Deferred from: code review of slice C15 (2026-12-25)
+
+- Clear history and a keep-history switch turned off leave the already stored bucket, `discovered_ids` and older `event_views` rows feeding ranking until the next refresh or expiry (`event-view-writers.ts`, `build-user-bucket.ts`); decide in the web batch together with the legal text whether the build reads views only while `keepViewHistory` is on.
+- `events(history: true)` answers `totalCount: 0` and sets `Event.lastViewedAt` by mutating the row after the select; only the `events` list asserts it (`read-view-history.ts`, `resolvers.ts`).
+- `recordEventView` has no per-user budget and answers `false` for six different reasons (`resolvers.ts`).
+- `refreshDiscoveryBucket` does not catch a throw of `readUserBucketRow` or `isRowStale`, while the read path serves `DATE` (`refresh-discovery-bucket.ts`).
+- `lockUserDiscoveryState` does not check `rows[0]` (account deleted mid-build); the 90-day cutoff, the UUID regexes and the `string_to_array` cast are written in several files (`user-discovery-state.ts`, `user-bucket-store.ts`, `read-view-history.ts`).
+- Test hygiene: a 2036 event in `read-own-bucket.test.ts` can make other files' rows read stale; `discovery.test.ts` reads through the `storedRowOnly` seam; `event_views` has three writers and no single-writer ratchet.
+
+## Deferred from: code review round 2 of slice C15 (2026-12-25)
+
+- `recordEventView(loserId, 0)` after a merge returns `false` and writes nothing, because the writer requires `deleted_at IS NULL` and a merge soft-deletes the loser (`event-view-writers.ts:25-26`); 15.3 AC 3 only tests "recorded live, merged later". Decide in the web batch: the client always sends the id it shows (the winner), or the writer resolves the winner.
+- `loadUserBuildInputs` keeps one Not interested entry per mark, not per merge winner, so a marked loser and a marked winner count twice in the "3 marks in 7 days" rule (`build-user-bucket.ts:106-109`, `packages/domain` `signals.ts`).
+- `event_views` expiry does not mark the inputs changed, so an exemption from demotion lasts until the next rebuild (`delete-expired-event-views.ts`); `open_days` is derived from the client's `timezone` and written whatever `keepViewHistory` says (`record-discovery-read.ts`).
+- `Query.events(history: true)` checks its arguments before `requireAuth` (`resolvers.ts:3778-3790`); a signed-out call with bad arguments answers `BAD_USER_INPUT`, as the test pins.
+- `refreshDiscoveryBucket` and `queryOwnBucket` each read the row and check staleness, so one refresh with three `bucket` aliases costs more statements than the budget table in `2-backend.md` says; three merge-winner walks (`read-pipeline.ts`, `build-user-bucket.ts`, `read-view-history.ts`) share only the depth cap.
+- Wording: 15.5 AC 18 ("no change to `Query.events`") and Task 8.2 ("diagram files unchanged") hold for 15.5's own diff only; 15.3 changes both in the same pull request. No recorded green full backend run for the final HEAD (CI runs it).
+
+## Deferred from: code review of story-16-2 (2026-12-25)
+
+- Story 16.2 (`select-card-display-schedule.ts`): the Story 11.14 label-row rescue sort orders by `localeCompare` on the start date and the raw `eventStartTime` (`'99'` for none), not by the shared sort key of `schedule-sort-key.ts`: `09:00` and `09:00:00` compare unequal and a month row has no rule there. Only reached when a flagged label row is rescued; AC 4 says to keep that logic as it is.
+- Story 16.2 (`EventListView.tsx`): a page left open past the viewer's midnight renders cards with `new Date()` while the loaded order used the day of the fetch, so a card can show the next schedule before the list is refetched. The same gap existed with the UTC day.
+- Story 16.2 (`schedule-sort-key.ts`): a schedule payload without `datePrecision` (a list document that does not select it) reads a month row as a day row at its first day. AC 7 keeps the list documents unchanged; the Archive card shows a date only.
+- Story 16.2 (`schedule-sort-key.ts`): a stored time `24:00:00` is valid in Postgres (the SQL key is the next midnight) and counts as "no time" in the domain. No writer produces it today.
+
+## Deferred from: code review of slice C19 (2026-12-25)
+
+- Migration 0115 (`scout_filters`): both indexes are partial, so no index serves `ON DELETE CASCADE` from `users` for soft-deleted rows, the Story 16.6 "highest position + 1, deleted rows counted" read, or `ON DELETE SET NULL` on `saved_location_id` (no index on that column). Harmless while the table is small; the indexes are copied from scout-shared-contracts 3.1, so a change is a contract change (a new migration). Decide before 16.6 ships or when the table grows.
+- Migration 0115 CHECKs: `cardinality(types) > 0` counts an array holding only NULL, and `keyword` accepts a whitespace-only string, so such a row passes `scout_filters_not_empty_check`. The 16.5/16.6 writer must trim and reject both; pin it with a test there.
+- `scout_filters` `SAVED_LOCATION` with a NULL `saved_location_id` is valid on INSERT (it must stay valid after `SET NULL`); the 16.6 create path must refuse a null id.
+- `apps/backend/src/lib/discovery/load-candidates.ts:85`: the Discovery candidate loader keeps `nextDateSortSql ASC, event_start_time ASC NULLS LAST, id`, a third mechanism beside the list's SQL key and `scheduleSortKey`. A month row with a start time, or two rows on one date, can be picked differently from the list. Reads only the date today; no test pins it to the shared key.
+- `resolveEventSortDay` / `selectDisplaySchedule` with an invalid `viewerTimezone` count the UTC day, while the server's `resolveViewerTimezone` falls back to the stored zone, the browser zone, then the default. The web always sends a valid zone; direct API callers see a different day for the card and the list.
+- `Query.events` pages by OFFSET and each request recomputes the viewer day, so a viewer's midnight between two page fetches can repeat or skip a card (the card-side midnight gap is already deferred above).
+- `EventListView.viewerTimezone` is optional and falls back to the UTC day; the ratchet scans `apps/web/src` only, so a new consumer (a Scout results list, Story 16.10) that wraps it in `ScopedLocaleProvider` silently loses the zone. Make the prop required, or extend the ratchet, when the next consumer is added.
+- Sort key vs domain parity fixtures miss: `24:00:00` / `23:59:60`, a real time equal to the untimed or month marker, several `is_main_schedule` rows or tied stamps, rows without `isDisplay`, and the end-date fallback (`display_end_date` null, `event_end_date` set; SQL `COALESCE(display_end_date, display_start_date)` against domain `displayEndDate ?? eventEndDate ?? start`). `HH:MM` against `HH:MM:SS` fixtures prove nothing in the database (the `time` column normalises both). No test runs `selectCardDisplaySchedule` against the SQL order on the shared fixtures, and no test reads `Query.discovery` with start times (AC 1 and AC 4).
+- Wall-clock key compared across venue zones (a 19:00 WIT event ties a 19:00 WIB one). By design of AD-70 (venue wall clock, viewer day); recorded as a known limit.
+
+## Deferred from: code review of slice C19, round 2 (2026-12-25)
+
+- `apps/web/src/app/[locale]/archive/archive-content.tsx:70` and `.../posts/.../events/post-events-content.tsx:83` use `useViewerTimezone()` and do not wait for `settled` (the other pages use `useViewerTimezoneState` and `enabled`). A signed-in viewer whose stored zone differs from the browser zone gets one request and render with the browser zone, then a refetch when `me` resolves (zone is in the query key, so list and cards stay consistent; the cost is one extra request and a flash).
+- `packages/database/migrations/0115_good_masked_marvel.sql` (`feature_interests`): no database cap on rows per user and no retention; the closed list of feature ids lives in code (`isComingSoonFeatureId`). Decide cap and clean-up with the writer story (16.5/16.6).
+- Contract 6.4 says a Scout day label and its card use the same row, but `resolveEventSortDay` calls `selectDisplaySchedule`, while the card calls `selectCardDisplaySchedule` (label-row rescue and skip by venue zone). For a rescued or skipped label row a day label and its card can differ. Stories 16.9 and 16.10 must pick one source of the row.
+- `apps/web/src/event-list-view-viewer-timezone.ratchet.test.ts:40` checks that `viewerTimezone` is passed, not its value (`undefined` or a hard-coded zone passes); only `home-content` has a value test.
 
 ## Deferred from: code review of story-15.6 (2026-12-25)
 
@@ -1555,3 +1629,57 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `read-buckets.test.ts`: the anonymous assertion was replaced by a stub that is never called; `anonymous-bucket-store.test.ts` `assert.ok(ANONYMOUS_BUILD_LEASE_SECONDS < 3600)` asserts nothing of the lease; `daily-rebuild-gate.test.ts` teardown sets the queue-depth seam to `NaN` instead of restoring it.
 - `anonymous-bucket.ratchet.test.ts` and `daily-rebuild.ratchet.test.ts`: an `indexOf` of -1 in a `slice`, a `dailyRunAt)` shape the regex misses, `read-pipeline.ts` not in the scanned list, and `notifierBranchProblems` accepting a `return;` inside the catch. Joins the 15.6 "ratchet regex weakness" item.
 - `loadDiscoveryCandidates({ ids })` and `writeAnonymousBucket` do not validate that ids are UUIDs (comma-joined text); exported from `index.ts`. Joins the existing comma-join item.
+
+## Deferred from: code review of story-15.3 web batch (2026-12-26)
+
+- `EventListView.tsx:176`: the hard-coded English "You've reached the end of the list." shows under the last group of the Indonesian History page (string predates the story).
+- `use-record-event-view.ts`: levels 1 and 2 go through a plain fetch without `keepalive`, so a tab close can drop them; `left` is not re-armed after a bfcache restore. Best-effort by design; sending on `visibilitychange` to hidden needs a product decision.
+- History Next and Previous stop at the loaded pages (`hasNextPage` false in the `fromList=history` branch), per contracts section 4.2; revisit with the owner.
+- Low: `['getMySettings', {}]` 5-minute staleness across accounts or tabs, a divergent `['getMySettings']` key in `onboarding-notification-step.tsx`, `e2e/history.spec.ts` never run, a failed level 0 still followed by the further call.
+
+## Deferred from: code review round 2 of story-15.3 web batch (2026-12-26)
+
+- `use-keep-view-history.ts` / `history-content.tsx`: a failed refetch after "Hapus semua" leaves the deleted entries on screen with the success toast (`isError` needs `!data`); the in-memory order is already empty.
+- `history-content.tsx` Back: `window.history.length > 1` is also true for an external or new-tab entry, so `router.back()` can leave the site.
+- `use-keep-view-history.ts`: `setQueryData` on `['getMySettings', {}]` without `cancelQueries`, so an in-flight read can overwrite the saved switch.
+- `history-content.tsx`: `new Date()` in a memo keyed on `items`; after local midnight a page append moves "Hari ini" entries to "Minggu ini".
+- `use-record-event-view.ts`: recording starts only after `getMySettings` resolves (a cold direct open credits the 10 s clock late); three `staleTime` values (5 min, 60 s, default) share one settings key.
+- No Playwright cases for `/en/history`, `/en/settings/account?tab=privacy` and the two dialogs in `responsive-overflow.spec.ts`, `responsive-popups.spec.ts` and `a11y.spec.ts`.
+
+## Deferred from: slice review 1 of slice C15 (2026-12-26)
+
+- `history-content.tsx:~60-90` card labels: the History page hand-copies the `cardLabels` block and `buildEnumLabels` and adds its own `HistoryPage.priceFrom` key, a seventh copy of the card label set; a later card-label change (Epic 11 or 12) must be repeated here and no test pins label parity.
+- `history-content.tsx` "Clear all" stays visible while the list is stalled (a "could not load more" alert with an unknown remainder); the confirm text says "every event", the user may not have seen all of them.
+- `privacy-content.tsx:45`: `keepViewHistory ?? true` shows the switch on while the value is unknown (the field is `Boolean!`, so only during load or error), while the History page reads unknown as "not on".
+- `history.spec.ts`: fixed waits (`networkidle`) and a delete of the real account's history with no restore; skipped when `E2E_AUTH_STORAGE_STATE` is unset.
+
+## Deferred from: slice review 2 of slice C15 (2026-12-26)
+
+- `use-record-event-view.ts`: a re-run of the effect for the same event (enabled flips, StrictMode) sends a second level 0; a failed level 0 is still followed by level 1 or 2; `pagehide` does not re-arm after a bfcache restore (`pageshow` persisted). Best-effort recording, see slice review 1.
+- `navigation-hook.ts`: History Next and Previous stop at the loaded pages although the project rule "Context-Aware Detail Views" (frontend-ui.md) says to fetch the next page; contracts section 4.2 allows it. Already deferred; the owner should settle which document wins. While the session is still loading, `fromList=history` has no entries for one render (list context flickers off).
+- `history-order-store.ts`: the frozen order is emptied only on sign-out or `clear()`; a hand-typed or shared `/events/x?fromList=history` link opened in the same tab reuses the old order. Clearing on History unmount would break Next and Previous on the full-page detail route, so it needs a design (a visit token in the store).
+- `history-content.tsx`: (a) `!hasShown` with a next page and no sentinel (every loaded item dropped for a missing `lastViewedAt`) shows "empty" and never fetches; (b) the off notice reads `hasEntries` while the body reads `hasShown`; (c) the comment on `new Date()` says the clock is frozen but it is read again on each `items` change (already deferred as behaviour); (d) the cards get favorite fields and a label but no `onFavoriteToggle`, so no heart is drawn; (e) `buildEnumLabels` has a `try/catch` that `t()` never reaches (next-intl returns the key).
+- `privacy-content.tsx`: the dialog's "Matikan dan hapus" has no busy guard, a double press runs `save(false)` and the clear twice and toasts twice.
+- `use-keep-view-history.ts`: `setQueryData` returns `old` when `['getMySettings', {}]` is not cached, so the saved value is not written; a clear that resolves while a record is in flight can be followed by the entry again.
+- `profile-menu-entries.ts` / `UserMenu.tsx`: a missing label shows the raw `labelKey`; no ratchet that every `labelKey` has a label.
+- `EventDetailWrapper.test.tsx` covers recording on the page route only, not the modal route; no test that a signed-out visitor sees no History entry; the keep switch is under 44 px and the dialog buttons are 40 px (shared primitives).
+- `docs/badges/domain-coverage.json` is not in the diff although `group-history-by-day.ts` is new domain code: check that CI's `coverage-badge --check` passes.
+
+## Deferred from: review of spec-moderator-only-account-settings-and-follow (2026-12-25)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
+  summary: The quota warning email links to `/settings/api-keys`, a page that does not exist; it should point to `/settings/account?tab=api-keys`.
+  evidence: `apps/backend/src/lib/notifications/send-quota-warning-emails.ts:31`; no route under `apps/web/src/app/[locale]/settings/api-keys`. Older than this change.
+- source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
+  summary: AI-assisted correction matches a stored post by its exact URL, so a share link with a query string is treated as a new post and a user without a key is told to use a stored post.
+  evidence: `apps/backend/src/schema/resolvers.ts` (`extractEventFromUrl`, `eq(posts.postUrl, url)` / `eq(posts.originalPostUrl, url)`); no URL normalisation. The matching is older; regular users now have no key, so a miss is a dead end.
+- source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
+  summary: AI-assisted correction on a stored post borrows keys only from the followers of the publishing account, not of co-author or scrape-source accounts.
+  evidence: `apps/backend/src/lib/ai-processor/extract-events-with-gemini.ts` uses `getActiveSubscriberUserIds(post.accountId)` while the batch and re-extract paths use `getActiveSubscriberUserIdsForPost`. Older than this change.
+- source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
+  summary: Changing a moderator back to a regular user leaves their Gemini key, followed accounts and push token in place with no screen to remove them, and the key still reads new post links.
+  evidence: Account Settings is now moderator-only and there is no demotion flow that clears these rows; the owner confirmed no regular user has a key or a follow today. Remove those rows by hand when demoting, or add a cleanup step.
+
+## Owner decision: History Next and Previous (2026-12-26)
+
+- The event page opened from History must load the next history page at the end of the loaded list; it must not stop there. To be built later, not in the slice C15 pull request (FIND-261226-31a). This settles the conflict between discovery-shared-contracts section 4.2 and frontend-ui.md, Context-Aware Detail Views. (owner, 2026-12-26)

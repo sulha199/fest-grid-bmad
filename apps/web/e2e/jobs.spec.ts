@@ -55,7 +55,8 @@ test.describe('Jobs page, ordinary user', () => {
     await expect(jobsLink).toHaveAccessibleName('Jobs 2 jobs finished since you last looked', { timeout: 30_000 });
     await expect(jobsLink).toContainText('2');
     // Only the Jobs entry carries it.
-    await expect(menu.getByRole('link', { name: /^Account Settings$/ })).toBeVisible();
+    // Account Settings is a moderator entry (2026-12-25).
+    await expect(menu.getByRole('link', { name: /^Account Settings$/ })).toHaveCount(0);
 
     await jobsLink.click();
     await expect(page).toHaveURL(/\/en\/jobs$/);

@@ -95,7 +95,8 @@ test('extractEventDataFromUrl resolver integration', async (t) => {
     // 1. Create a dedicated test user for this test file to avoid concurrent interference
     const [insertedUser] = await db.insert(users).values({
       email: `extraction-test-${Date.now()}-${Math.random()}@example.com`,
-      role: 'user',
+      // Choosing posts by hand is moderator-only.
+      role: 'moderator',
     }).returning();
     testUser = insertedUser;
 
@@ -694,7 +695,8 @@ test('manual post selection & extraction integration tests', async (t) => {
     // User
     const [insertedUser] = await db.insert(users).values({
       email: `mps-test-${Date.now()}-${Math.random()}@example.com`,
-      role: 'user',
+      // Choosing posts by hand is moderator-only.
+      role: 'moderator',
     }).returning();
     testUser = insertedUser;
 
@@ -1247,7 +1249,8 @@ test('manual post selection & extraction integration tests', async (t) => {
       assert.ok((await list(coUser, coauthor.id, ['PENDING'])).includes(post.id), 'listed in the co-author tab');
 
       // The co-author's subscriber selects it although posts.account_id is the publisher.
-      mockUser = { userId: coUser.id, role: coUser.role };
+      // Only a moderator chooses posts by hand; what this covers is the subscription check through the co-author.
+      mockUser = { userId: coUser.id, role: 'moderator' };
       const select = await yoga.fetch('http://yoga/graphql', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

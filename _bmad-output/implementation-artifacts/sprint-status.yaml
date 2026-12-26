@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-25T09:56:33Z
+last_updated: 2026-12-26T02:43:56Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2661,26 +2661,26 @@ development_status:
   epic-15: in-progress
   15-1-rank-and-merge-discovery-buckets-in-one-pure-module: done
   15-2-add-the-discovery-tables-settings-and-the-server-switch: done
-  15-3-record-viewed-events-and-show-them-on-a-history-page: in-progress
+  15-3-record-viewed-events-and-show-them-on-a-history-page: done
   15-4-read-discovery-through-the-discovery-query: done
-  15-5-build-and-refresh-a-personal-bucket-within-limits: in-progress
+  15-5-build-and-refresh-a-personal-bucket-within-limits: done
   15-6-give-signed-out-visitors-a-shared-fresh-order: done
   15-7-show-the-personal-order-on-the-discovery-page: backlog
-  15-8-dismiss-events-with-not-interested: backlog
-  15-9-move-discovered-events-down-and-add-the-next-batch: backlog
+  15-8-dismiss-events-with-not-interested: in-progress
+  15-9-move-discovered-events-down-and-add-the-next-batch: in-progress
   15-10-control-personalization-in-settings: backlog
   15-11-run-the-daily-rebuild: done
-  15-12-rebuild-frequent-users-daily-and-give-returning-users-a-merged-list: backlog
+  15-12-rebuild-frequent-users-daily-and-give-returning-users-a-merged-list: in-progress
   epic-15-retrospective: optional
   # Added 2026-12-25: Scout (PRD 3.23, FR157 to FR166; spine AD-70 to AD-75; planning-artifacts/scout-shared-contracts.md).
   epic-16: backlog
-  16-1-fix-the-scout-data-structure-tables-and-shared-types: in-progress
-  16-2-sort-events-by-start-time-inside-a-day: in-progress
+  16-1-fix-the-scout-data-structure-tables-and-shared-types: done
+  16-2-sort-events-by-start-time-inside-a-day: done
   16-3-tell-clients-when-the-event-catalogue-has-changed: backlog
-  16-4-turn-saved-filters-into-one-safe-condition: backlog
-  16-5-show-one-coming-soon-popup-and-record-interest: backlog
+  16-4-turn-saved-filters-into-one-safe-condition: in-progress
+  16-5-show-one-coming-soon-popup-and-record-interest: in-progress
   16-6-save-scout-filters-for-the-account: backlog
-  16-7-choose-where-a-filter-looks: backlog
+  16-7-choose-where-a-filter-looks: in-progress
   16-8-create-and-edit-a-filter: backlog
   16-9-keep-the-list-on-the-device-and-re-check-it: backlog
   16-10-show-the-scout-page: backlog

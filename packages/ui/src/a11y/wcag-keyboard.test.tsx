@@ -104,6 +104,25 @@ describe('keyboard: navbar', () => {
   });
 });
 
+describe('keyboard: signed-in menu, History entry (Story 15.3)', () => {
+  it('Tab reaches the History link from the Archive link, and it links to /history', async () => {
+    const user = userEvent.setup();
+    render(
+      <AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels}
+        userMenuLabels={{ archive: 'Archive', history: 'History', widgets: 'Widgets', close: 'Close' }}>
+        <h1>Page</h1>
+      </AppShell>,
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Shulha' })[0]);
+    const menu = screen.getByTestId('user-menu');
+    const history = within(menu).getByRole('link', { name: 'History' });
+    expect(history).toHaveAttribute('href', '/history');
+    within(menu).getByRole('link', { name: 'Archive' }).focus();
+    await user.tab();
+    expect(history).toHaveFocus();
+  });
+});
+
 describe('keyboard: signed-out menu', () => {
   const SignedOut = ({ onSelectLanguage }: { onSelectLanguage?: (code: string) => void }) => (
     <AppShell
@@ -673,6 +692,26 @@ describe('keyboard: event detail', () => {
     // One compact row: the poster button comes first, then the icon-only source link (its name is its aria-label).
     expect(posterAt).toBeGreaterThan(followAt);
     expect(linkAt).toBeGreaterThan(posterAt);
+  });
+
+  it('co-author rows for a viewer who may not follow: no Follow button, and unfollowing with Enter moves focus to the account, not to the body', async () => {
+    const user = userEvent.setup();
+    const onUnsubscribe = vi.fn();
+    const props = {
+      ...detailProps,
+      coauthors: [
+        { accountId: 'a1', platform: 'instagram', username: 'followed', displayName: 'Followed Co', accountHref: '/ig/followed', isSubscribed: true },
+        { accountId: 'a2', platform: 'instagram', username: 'other', displayName: 'Other Co', accountHref: '/ig/other', isSubscribed: false },
+      ],
+      onUnsubscribeFromCoauthor: onUnsubscribe,
+    } as unknown as DetailProps;
+    render(<EventDetailView {...props} />);
+    const toggles = screen.getAllByTestId('subscribe-toggle');
+    expect(toggles).toHaveLength(1);
+    toggles[0].focus();
+    await user.keyboard('{Enter}');
+    expect(onUnsubscribe).toHaveBeenCalledWith('a1');
+    expect(screen.getByRole('link', { name: /Followed Co/ })).toHaveFocus();
   });
 
   it('an online-only location is not a tab stop', async () => {

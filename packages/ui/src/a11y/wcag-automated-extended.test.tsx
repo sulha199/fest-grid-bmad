@@ -27,6 +27,7 @@ import { describeViolations, wcagViolations } from './axe-helper';
 import { ContactSectionHarness, FIXTURE_NUMBER, phoneOption, whatsAppOption } from './registration-contact-support';
 import { RevealedNumberBlock } from '../features/events/RevealedNumberBlock';
 import { RetryCountdown } from '../core/retry-countdown';
+import { AppHeader } from '../core/app-header';
 
 vi.mock('nuqs', async () => {
   const ReactMock = await vi.importActual<typeof import('react')>('react');
@@ -104,7 +105,7 @@ const menuLink = ({ href, className, children, onClick }: { href: string; classN
 const menuProps = {
   isOpen: true, onClose: vi.fn(), triggerRef: { current: document.createElement('button') }, avatarUrl: 'https://example.com/avatar.jpg', displayName: 'Ahmad Shulhan',
   onSignOut: vi.fn(), renderLink: menuLink,
-  labels: { profile: 'Profile', locations: 'Locations', accountSettings: 'Account Settings', reports: 'Reports', moderatorItems: 'Moderator Items', logout: 'Log Out', close: 'Close' },
+  labels: { profile: 'Profile', locations: 'Locations', accountSettings: 'Account Settings', history: 'History', reports: 'Reports', moderatorItems: 'Moderator Items', logout: 'Log Out', close: 'Close' },
 };
 
 describe('WCAG automated ratchet, shared components', () => {
@@ -146,6 +147,18 @@ describe('WCAG automated ratchet, shared components', () => {
         <div>
           <EventCardCalendarGridItem eventName="Summer Music Festival" location="Central Park" isMultiDay imageUrl="https://img.example/poster.jpg" />
           <EventCardCalendarGridItem eventName="Gallery Tour" location="Museum" isMultiDay={false} />
+        </div>,
+      );
+      await expectNoViolations(container);
+    });
+  });
+
+  describe('app header (every page)', () => {
+    it('brand only, and with a bottom part', async () => {
+      const { container } = render(
+        <div>
+          <AppHeader />
+          <AppHeader testId="with-bottom"><div><button type="button">Back</button></div></AppHeader>
         </div>,
       );
       await expectNoViolations(container);
@@ -195,10 +208,15 @@ describe('WCAG automated ratchet, shared components', () => {
   describe('user menu variants (navbar)', () => {
     it('regular user', async () => {
       render(<UserMenu {...(menuProps as unknown as React.ComponentProps<typeof UserMenu>)} />);
+      // Story 15.3: the History entry is named "History" (not the raw key) and links to the page.
+      expect(screen.getByRole('link', { name: 'History' })).toHaveAttribute('href', '/history');
+      // Account Settings is for moderators only.
+      expect(screen.queryByText('Account Settings')).toBeNull();
       await expectNoViolations(document.body);
     });
     it('moderator with pending items and a jobs badge', async () => {
       render(<UserMenu {...({ ...menuProps, role: 'moderator', moderatorPendingItemCount: 5, jobsBadgeCount: 2, jobsBadgeLabel: '2 jobs finished' } as unknown as React.ComponentProps<typeof UserMenu>)} />);
+      expect(screen.getByText('Account Settings')).toBeInTheDocument();
       await expectNoViolations(document.body);
     });
   });

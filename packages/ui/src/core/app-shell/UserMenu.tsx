@@ -191,12 +191,10 @@ export function UserMenu({
           {visibleEntries.map((entry, index) => {
             const Icon = entry.icon;
             const isFirst = index === 0;
-            const isModeratorLink = entry.requiresModerator;
 
             return (
               <React.Fragment key={entry.id}>
-                {/* Leading divider only for Moderator Items */}
-                {isModeratorLink && (
+                {entry.dividerBefore && (
                   <li className="my-1 border-t border-border" aria-hidden="true" />
                 )}
 

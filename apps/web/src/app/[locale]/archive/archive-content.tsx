@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react"
 import { useTranslations, useLocale } from "next-intl"
 import { useInfiniteQuery, InfiniteData } from "@tanstack/react-query"
 import {
+  AppHeader,
   EventListView,
   useInfiniteScroll,
   StatusBadge,
@@ -141,12 +142,14 @@ export function ArchiveContent() {
 
   return (
     <PageContainer>
+      <AppHeader />
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold">{t("title")}</h1>
       </div>
 
       <EventListView
         status={listStatus}
+        viewerTimezone={timezone}
         events={events as any}
         errorMessage={t("errorState")}
         errorDetail={error?.message || "Unknown error"}
@@ -206,6 +209,7 @@ export function ArchiveContent() {
         isFetchingNextPage={isFetchingNextPage}
         hasNextPage={hasNextPage}
         loadingMoreLabel={t("loadingMore")}
+        endOfListLabel={t("endOfList")}
       />
 
     </PageContainer>

@@ -37,6 +37,7 @@ const baseProps = {
   sentinelRef: vi.fn(),
   isFetchingNextPage: false,
   loadingMoreLabel: 'Loading more...',
+  endOfListLabel: "You've reached the end of the list.",
 } as const;
 
 describe('EventListView — price fallback from main schedule (Story 2.7)', () => {

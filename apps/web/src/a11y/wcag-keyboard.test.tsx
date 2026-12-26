@@ -8,6 +8,7 @@ import React from 'react';
 import { render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { KeepHistoryHarness } from './keep-history-support';
 import { ModalHeaderHarness, PageHeaderHarness } from './event-page-header-support';
 
 class MockResizeObserver {
@@ -109,5 +110,25 @@ describe('event modal header (keyboard, layout fix L10)', () => {
     screen.getByRole('button', { name: 'Close modal' }).focus()
     await user.keyboard('{Enter}');
     expect(onBack).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('keep-history dialog (keyboard, Story 15.3)', () => {
+  it('Space on the switch opens the dialog with focus inside, Tab stays inside, Escape closes it and returns focus to the switch', async () => {
+    const user = userEvent.setup();
+    render(<KeepHistoryHarness />);
+    const sw = screen.getByRole('switch', { name: 'Keep viewing history' });
+    sw.focus();
+    await user.keyboard(' ');
+    const dialog = await screen.findByRole('dialog', { name: 'Also delete the saved history?' });
+    await vi.waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    for (let i = 0; i < 6; i++) {
+      await user.tab();
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+    await user.keyboard('{Escape}');
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(sw).toHaveFocus();
+    expect(sw).toBeChecked();
   });
 });

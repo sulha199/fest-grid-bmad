@@ -3,7 +3,6 @@ import { EventListViewItem, EventListViewProps } from './EventListView.types';
 import { GridContainer } from '../../core/grid-container';
 import { useGridColumns } from './GridColumnsContext';
 import { selectDisplaySchedule, selectCardDisplaySchedule, resolveScheduleTimezone, getDummyDateLabelParts, getMonthDateParts } from '@festgrid/domain/events';
-import { useScopedTimezone } from '../../hooks';
 
 /** The "wide" mode of the column toggle: one column on a phone or tablet, two wide columns from `lg` (the desktop sidebar) up (module constant: GridContainer memoizes on it). */
 const WIDE_COLUMN_COUNTS = { base: 1, md: 1, lg: 2, xl: 2, twoXl: 2 };
@@ -26,13 +25,15 @@ export function EventListView<TEvent extends EventListViewItem>({
   isFetchingNextPage,
   hasNextPage,
   loadingMoreLabel,
+  endOfListLabel,
   skeletonCount = 6,
   className,
+  viewerTimezone,
+  showListFooter = true,
 }: EventListViewProps<TEvent>) {
   // The header's column toggle (owner prototype 2026-12-22): "wide" is one column on a phone or tablet and two wide columns from `lg` up,
   // the other mode is the multi-column masonry that adds a column per breakpoint.
   const columns = useGridColumns();
-  const viewerTimezone = useScopedTimezone();
   const gridProps =
     columns === 1
       ? { columnCounts: WIDE_COLUMN_COUNTS, className }
@@ -86,6 +87,7 @@ export function EventListView<TEvent extends EventListViewItem>({
             // back to the main schedule, then the first schedule), instead of
             // always preferring the main schedule.
             // Story 11.14: the row choice follows the venue day for a flagged dummy-date row (`selectCardDisplaySchedule`).
+            // Story 16.2 (AD-70 rule 3): `viewerTimezone` is the viewer's day the list is sorted by, so the card shows the date of its place in the list.
             const displaySchedule = selectCardDisplaySchedule(event.schedules ?? [], new Date(), viewerTimezone, selectDisplaySchedule);
             // Story 2.7 — the display schedule drives the shown date, but price
             // (and by extension any other main-schedule-only field this pattern is
@@ -143,37 +145,41 @@ export function EventListView<TEvent extends EventListViewItem>({
           })}
         </GridContainer>
 
-        {/*
-          Infinite scroll sentinel: kept at consistent height to prevent scroll-anchoring jumps.
-          BUG-031 fix: the sentinel's height must not change between loading/loaded states,
-          otherwise the browser's scroll-anchoring algorithm can jump when the element shrinks.
-          Using min-h-16 ensures the sentinel is tall enough for either the spinner or the
-          end-of-list message, preventing height collapse on page load.
+        {showListFooter && (
+          <>
+            {/*
+              Infinite scroll sentinel: kept at consistent height to prevent scroll-anchoring jumps.
+              BUG-031 fix: the sentinel's height must not change between loading/loaded states,
+              otherwise the browser's scroll-anchoring algorithm can jump when the element shrinks.
+              Using min-h-16 ensures the sentinel is tall enough for either the spinner or the
+              end-of-list message, preventing height collapse on page load.
 
-          BUG-038 fix: even with a stable sentinel height, the browser's native CSS
-          scroll-anchoring can still anchor to this bottom-of-DOM sentinel and, when a new
-          page's cards are inserted above it, pull the viewport down to the new bottom of the
-          list on every page load. See the `overflow-anchor: none` wrapper above (also
-          covers the cards, since an anchored last-card can cause the same jump) — the class
-          here is a belt-and-suspenders duplicate directly on the node most likely to be
-          picked as the anchor. Validated live against production (see BUG-038 backlog note).
-        */}
-        <div
-          ref={sentinelRef}
-          className="min-h-16 py-4 flex justify-center items-center [overflow-anchor:none]"
-        >
-          {isFetchingNextPage && (
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <span className="animate-spin inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full" />
-              <span>{loadingMoreLabel}</span>
+              BUG-038 fix: even with a stable sentinel height, the browser's native CSS
+              scroll-anchoring can still anchor to this bottom-of-DOM sentinel and, when a new
+              page's cards are inserted above it, pull the viewport down to the new bottom of the
+              list on every page load. See the `overflow-anchor: none` wrapper above (also
+              covers the cards, since an anchored last-card can cause the same jump) — the class
+              here is a belt-and-suspenders duplicate directly on the node most likely to be
+              picked as the anchor. Validated live against production (see BUG-038 backlog note).
+            */}
+            <div
+              ref={sentinelRef}
+              className="min-h-16 py-4 flex justify-center items-center [overflow-anchor:none]"
+            >
+              {isFetchingNextPage && (
+                <div className="flex items-center gap-2 text-muted-foreground">
+                  <span className="animate-spin inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full" />
+                  <span>{loadingMoreLabel}</span>
+                </div>
+              )}
+              {!isFetchingNextPage && !hasNextPage && (
+                <div className="text-sm text-muted-foreground">
+                  {endOfListLabel}
+                </div>
+              )}
             </div>
-          )}
-          {!isFetchingNextPage && !hasNextPage && (
-            <div className="text-sm text-muted-foreground">
-              You&apos;ve reached the end of the list.
-            </div>
-          )}
-        </div>
+          </>
+        )}
       </div>
     );
   }

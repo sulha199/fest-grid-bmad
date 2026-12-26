@@ -42,8 +42,9 @@ test('FCM device token registry integration tests', async (t) => {
   await t.test('setup - get two seeded test users', async () => {
     const seededUsers = await db.select().from(users).orderBy(users.id).limit(2);
     assert.ok(seededUsers.length >= 2, 'Must have at least 2 seeded users to run FCM token ownership tests');
-    user1 = seededUsers[0];
-    user2 = seededUsers[1];
+    // Registering a token is moderator-only, so both act as moderators here.
+    user1 = { ...seededUsers[0], role: 'moderator' };
+    user2 = { ...seededUsers[1], role: 'moderator' };
 
     // Cleanup existing tokens for the test token string before starting
     await db.delete(fcmTokens).where(eq(fcmTokens.token, tokenString));

@@ -999,7 +999,7 @@ test('events resolver integration via Yoga', async (t) => {
     const allReq = await yoga.fetch('http://yoga/graphql', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: `{ events(limit: 1) { items { id slug originalPostUrl } } }` })
+      body: JSON.stringify({ query: `{ events(limit: 1) { items { id slug originalPostUrl durableImageUrl } } }` })
     });
     const allRes = await allReq.json();
 
@@ -1040,7 +1040,8 @@ test('events resolver integration via Yoga', async (t) => {
     assert.ok(Array.isArray(result.data.eventBySlug.schedules));
     assert.strictEqual(result.data.eventBySlug.originalPostUrl, firstEvent.originalPostUrl);
     assert.strictEqual(result.data.eventBySlug.videoUrl, null, 'videoUrl should resolve and be null for existing seed data');
-    assert.strictEqual(result.data.eventBySlug.durableImageUrl, null, 'durableImageUrl should resolve and be null for existing seed data');
+    // The seed gives some events a durable image, so compare with the list instead of assuming null.
+    assert.strictEqual(result.data.eventBySlug.durableImageUrl, firstEvent.durableImageUrl, 'durableImageUrl should resolve to the same value as in the list');
   });
 
   await t.test('eventBySlug - return null for non-existent slug', async () => {

@@ -31,6 +31,7 @@ const config: CodegenConfig = {
           Coordinates: '../lib/graphql-mappers.js#CoordinatesParent',
           Schedule: '../lib/graphql-mappers.js#ScheduleParent',
           UnprocessedScraperPayload: '../lib/graphql-mappers.js#UnprocessedScraperPayloadParent',
+          DiscoveryRefresh: '../lib/discovery/refresh-discovery-bucket.js#DiscoveryRefreshHandle',
           PayloadContext: '../lib/graphql-mappers.js#PayloadContextParent',
         },
       },

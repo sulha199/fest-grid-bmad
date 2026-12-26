@@ -139,7 +139,7 @@ describe('PostEventsContent', () => {
 
     mockRelatedEventIdsResult = [{ postId: 'post_1', eventIds: [], extractionProgress: 'COMPLETE' }];
     renderWithProviders(<PostEventsContent postId="post_1" account={ACCOUNT} />);
-    await screen.findByText(/./);
+    await screen.findByRole('heading', { name: 'Events from Some Account' });
     expect(screen.queryByTestId('post-events-incomplete-note')).not.toBeInTheDocument();
   });
 

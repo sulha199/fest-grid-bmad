@@ -1,6 +1,6 @@
 ---
 title: Syarat Layanan
-lastUpdated: 2026-12-25
+lastUpdated: 2026-12-26
 ---
 
 Syarat ini adalah perjanjian antara Anda dan FestDaily ("kami") untuk penggunaan situs web dan aplikasi web FestDaily ("Layanan"). Dengan menggunakan Layanan, Anda menyetujui syarat ini. [Kebijakan Privasi](/privacy) kami menjelaskan cara kami menangani data Anda. Jika Anda tidak setuju, jangan gunakan Layanan.
@@ -19,26 +19,29 @@ Tautan pendaftaran serta kontak WhatsApp atau telepon mengarah ke pihak ketiga y
 
 ## 3. Akun Anda
 
-- Anda dapat menjelajah tanpa akun. Favorit, kalender, akun yang diikuti, lokasi tersimpan, dan fitur serupa memerlukan masuk dengan Google.
+- Anda dapat menjelajah tanpa akun. Favorit, kalender, riwayat dilihat, lokasi tersimpan, dan fitur serupa memerlukan masuk dengan Google.
+- Mengikuti akun media sosial, menambahkan kunci API Google Gemini, notifikasi push, dan memilih unggahan secara manual hanya untuk moderator kami.
 - Jaga keamanan akun Google Anda. Anda bertanggung jawab atas aktivitas di akun Anda.
 - Jika Anda berusia di bawah 18 tahun, gunakan Layanan hanya dengan izin orang tua atau wali.
 - Untuk menghapus akun, kirim email ke <festdailyapps@gmail.com> dari alamat email akun Anda.
 
-## 4. Kunci API Google Gemini milik Anda
+## 4. Kunci API Google Gemini
 
-Beberapa fitur meminta Anda menambahkan kunci API Google Gemini milik Anda sendiri.
+Hanya moderator yang dapat menambahkan kunci API Google Gemini. Jika Anda moderator, bagian ini berlaku untuk kunci Anda.
 
 - Kunci tersebut harus milik Anda sendiri. Ketentuan Google berlaku atasnya, termasuk biaya dan batas kuota.
 - Anda mengizinkan kami menggunakannya untuk mengambil acara dari unggahan publik akun yang Anda ikuti atau yang tautan unggahannya Anda kirim, untuk memeriksa jenis akun yang diikuti serta dari mana akun itu biasanya mengunggah, dan untuk fitur AI lain yang Anda jalankan.
 - Acara yang diambil dengan kunci Anda ditampilkan kepada semua pengguna Layanan, bukan hanya kepada Anda.
-- Kami menyimpan kunci tersebut dalam keadaan terenkripsi. Anda dapat menghapusnya kapan saja di Pengaturan.
+- Kami menyimpan kunci tersebut dalam keadaan terenkripsi. Anda dapat menghapusnya kapan saja di Pengaturan Akun.
 - Pada paket Gemini yang tidak berbayar, Google dapat menggunakan konten yang dikirim dengan kunci Anda untuk meningkatkan produknya.
 
 ## 5. Mengikuti akun media sosial
 
+Hanya moderator yang dapat mengikuti akun media sosial.
+
 - Ikuti hanya akun publik. Jangan gunakan Layanan untuk memantau individu secara pribadi.
-- Kami mengumpulkan unggahan publik dari akun yang diikuti, serta unggahan tunggal yang tautannya Anda kirim, melalui layanan pengambilan data (scraping) pihak ketiga.
-- Kami dapat membatasi jumlah akun yang dapat Anda ikuti, dan dapat menolak mengumpulkan unggahan dari suatu akun, misalnya akun pribadi.
+- Kami mengumpulkan unggahan publik dari akun yang diikuti, serta unggahan tunggal yang tautannya dikirim moderator, melalui layanan pengambilan data (scraping) pihak ketiga.
+- Kami dapat membatasi jumlah akun yang dapat diikuti, dan dapat menolak mengumpulkan unggahan dari suatu akun, misalnya akun pribadi.
 
 ## 6. Kiriman Anda
 
@@ -47,6 +50,7 @@ Anda dapat mengirim koreksi, laporan, suara (vote), tautan unggahan, dan pengatu
 - Kirim hanya informasi yang Anda yakini benar dan boleh Anda bagikan.
 - Anda memberi kami lisensi non-eksklusif dan bebas royalti untuk menggunakan, menampilkan, dan menyunting kiriman Anda guna menjalankan Layanan.
 - Koreksi dapat mengubah halaman acara publik. Moderator dapat menyunting, membatalkan, atau menghapusnya.
+- Moderator dapat memakai alat AI untuk meninjau laporan dan kiriman lain serta menindaklanjutinya.
 
 ## 7. Penggunaan yang diperbolehkan
 

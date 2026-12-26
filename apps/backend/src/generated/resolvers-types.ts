@@ -1,6 +1,7 @@
 /* eslint-disable */
 import { GraphQLResolveInfo, GraphQLScalarType, GraphQLScalarTypeConfig } from 'graphql';
 import { SocialMediaAccountProfileParent, SubscriptionParent, EventParent, EventLinkDescriptorParent, RegistrationOptionDescriptorParent, ReportParent, UserSettingsParent, WidgetParent, PublicWidgetParent, AIEventFilterParent, AccountVoteParent, EmbedDomainParent, RankedAccountVoteParent, CoordinatesParent, ScheduleParent, UnprocessedScraperPayloadParent, PayloadContextParent } from '../lib/graphql-mappers.js';
+import { DiscoveryRefreshHandle } from '../lib/discovery/refresh-discovery-bucket.js';
 import { GraphQLContext } from '../lib/auth/context.js';
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
@@ -321,6 +322,16 @@ export type DiscoveryList =
   | 'NEXT_7_DAYS'
   | 'TODAY';
 
+export type DiscoveryRefresh = {
+  __typename?: 'DiscoveryRefresh';
+  bucket: DiscoveryInfo;
+};
+
+
+export type DiscoveryRefreshBucketArgs = {
+  list: DiscoveryList;
+};
+
 export type DiscoverySource =
   | 'ANONYMOUS'
   | 'DATE'
@@ -362,6 +373,7 @@ export type Event = {
   isExpiredForCurrentUser: Scalars['Boolean']['output'];
   isFavorited: Scalars['Boolean']['output'];
   isHiddenForCurrentUser: Scalars['Boolean']['output'];
+  lastViewedAt?: Maybe<Scalars['String']['output']>;
   links?: Maybe<Array<EventLinkDescriptor>>;
   location?: Maybe<Scalars['String']['output']>;
   /** Place names for searching `location` on a map, most specific first. Null when none are known: older rows, or the location text was corrected. */
@@ -936,6 +948,7 @@ export type Mutation = {
   applyPostReextraction: ApplyPostReextractionResult;
   castVote: AccountVote;
   clearAccountDefaultLocation: SocialMediaAccountProfile;
+  clearViewHistory: Scalars['Boolean']['output'];
   createApiKey: ApiKey;
   createUserLocation: UserLocation;
   createWidget: Widget;
@@ -953,6 +966,8 @@ export type Mutation = {
   markJobsOpened: Scalars['Boolean']['output'];
   markSubscriptionViewed: Subscription;
   previewPostReextraction: StartPostReextractionPreviewResult;
+  recordEventView: Scalars['Boolean']['output'];
+  refreshDiscoveryBucket: DiscoveryRefresh;
   registerEmbedDomain: EmbedDomain;
   registerFcmToken: Scalars['Boolean']['output'];
   removeSubscription: Subscription;
@@ -1123,6 +1138,19 @@ export type MutationMarkSubscriptionViewedArgs = {
 export type MutationPreviewPostReextractionArgs = {
   postId?: InputMaybe<Scalars['ID']['input']>;
   url?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationRecordEventViewArgs = {
+  eventId: Scalars['ID']['input'];
+  level: Scalars['Int']['input'];
+};
+
+
+export type MutationRefreshDiscoveryBucketArgs = {
+  latitude?: InputMaybe<Scalars['Float']['input']>;
+  longitude?: InputMaybe<Scalars['Float']['input']>;
+  timezone?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -1631,6 +1659,8 @@ export type QueryEventLinksForCorrectionArgs = {
 export type QueryEventsArgs = {
   expression?: InputMaybe<FilterNodeInput>;
   filter?: InputMaybe<EventFilterInput>;
+  history?: InputMaybe<Scalars['Boolean']['input']>;
+  historyCursor?: InputMaybe<Scalars['String']['input']>;
   includeMyArchived?: InputMaybe<Scalars['Boolean']['input']>;
   includeSoftDeleted?: InputMaybe<Scalars['Boolean']['input']>;
   limit?: InputMaybe<Scalars['Int']['input']>;
@@ -2243,6 +2273,7 @@ export type UpdateUserLocationInput = {
 
 export type UpdateUserSettingsInput = {
   hidePastEventsAfterDays?: InputMaybe<Scalars['Int']['input']>;
+  keepViewHistory?: InputMaybe<Scalars['Boolean']['input']>;
   pushNotificationsEnabled?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
@@ -2268,6 +2299,7 @@ export type UserSettings = {
   createdAt: Scalars['String']['output'];
   hidePastEventsAfterDays: Scalars['Int']['output'];
   id: Scalars['ID']['output'];
+  keepViewHistory: Scalars['Boolean']['output'];
   personalizationAvailable: Scalars['Boolean']['output'];
   pushNotificationsEnabled: Scalars['Boolean']['output'];
   updatedAt: Scalars['String']['output'];
@@ -2423,6 +2455,7 @@ export type ResolversTypes = ResolversObject<{
   DiscoveryInfo: ResolverTypeWrapper<DiscoveryInfo>;
   DiscoveryInput: DiscoveryInput;
   DiscoveryList: DiscoveryList;
+  DiscoveryRefresh: ResolverTypeWrapper<DiscoveryRefreshHandle>;
   DiscoverySource: DiscoverySource;
   EmbedDomain: ResolverTypeWrapper<EmbedDomainParent>;
   Event: ResolverTypeWrapper<EventParent>;
@@ -2612,6 +2645,7 @@ export type ResolversParentTypes = ResolversObject<{
   DefaultLocationChangeRequest: Omit<DefaultLocationChangeRequest, 'account' | 'newLocation' | 'previousLocation'> & { account: ResolversParentTypes['SocialMediaAccountProfile'], newLocation: ResolversParentTypes['LocationDetails'], previousLocation?: Maybe<ResolversParentTypes['LocationDetails']> };
   DiscoveryInfo: DiscoveryInfo;
   DiscoveryInput: DiscoveryInput;
+  DiscoveryRefresh: DiscoveryRefreshHandle;
   EmbedDomain: EmbedDomainParent;
   Event: EventParent;
   EventConnection: Omit<EventConnection, 'items'> & { items: Array<ResolversParentTypes['Event']> };
@@ -2872,6 +2906,11 @@ export type DiscoveryInfoResolvers<ContextType = GraphQLContext, ParentType exte
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type DiscoveryRefreshResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['DiscoveryRefresh'] = ResolversParentTypes['DiscoveryRefresh']> = ResolversObject<{
+  bucket?: Resolver<ResolversTypes['DiscoveryInfo'], ParentType, ContextType, RequireFields<DiscoveryRefreshBucketArgs, 'list'>>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type EmbedDomainResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['EmbedDomain'] = ResolversParentTypes['EmbedDomain']> = ResolversObject<{
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   deletedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -2906,6 +2945,7 @@ export type EventResolvers<ContextType = GraphQLContext, ParentType extends Reso
   isExpiredForCurrentUser?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isFavorited?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isHiddenForCurrentUser?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  lastViewedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   links?: Resolver<Maybe<Array<ResolversTypes['EventLinkDescriptor']>>, ParentType, ContextType>;
   location?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   locationKeywords?: Resolver<Maybe<Array<ResolversTypes['String']>>, ParentType, ContextType>;
@@ -3209,6 +3249,7 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   applyPostReextraction?: Resolver<ResolversTypes['ApplyPostReextractionResult'], ParentType, ContextType, RequireFields<MutationApplyPostReextractionArgs, 'jobId'>>;
   castVote?: Resolver<ResolversTypes['AccountVote'], ParentType, ContextType, RequireFields<MutationCastVoteArgs, 'input'>>;
   clearAccountDefaultLocation?: Resolver<ResolversTypes['SocialMediaAccountProfile'], ParentType, ContextType, RequireFields<MutationClearAccountDefaultLocationArgs, 'accountId'>>;
+  clearViewHistory?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   createApiKey?: Resolver<ResolversTypes['ApiKey'], ParentType, ContextType, RequireFields<MutationCreateApiKeyArgs, 'input'>>;
   createUserLocation?: Resolver<ResolversTypes['UserLocation'], ParentType, ContextType, RequireFields<MutationCreateUserLocationArgs, 'input'>>;
   createWidget?: Resolver<ResolversTypes['Widget'], ParentType, ContextType, RequireFields<MutationCreateWidgetArgs, 'input'>>;
@@ -3226,6 +3267,8 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   markJobsOpened?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   markSubscriptionViewed?: Resolver<ResolversTypes['Subscription'], ParentType, ContextType, RequireFields<MutationMarkSubscriptionViewedArgs, 'subscriptionId'>>;
   previewPostReextraction?: Resolver<ResolversTypes['StartPostReextractionPreviewResult'], ParentType, ContextType, Partial<MutationPreviewPostReextractionArgs>>;
+  recordEventView?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationRecordEventViewArgs, 'eventId' | 'level'>>;
+  refreshDiscoveryBucket?: Resolver<ResolversTypes['DiscoveryRefresh'], ParentType, ContextType, Partial<MutationRefreshDiscoveryBucketArgs>>;
   registerEmbedDomain?: Resolver<ResolversTypes['EmbedDomain'], ParentType, ContextType, RequireFields<MutationRegisterEmbedDomainArgs, 'pattern' | 'widgetId'>>;
   registerFcmToken?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationRegisterFcmTokenArgs, 'token'>>;
   removeSubscription?: Resolver<ResolversTypes['Subscription'], ParentType, ContextType, RequireFields<MutationRemoveSubscriptionArgs, 'action' | 'id'>>;
@@ -3771,6 +3814,7 @@ export type UserSettingsResolvers<ContextType = GraphQLContext, ParentType exten
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   hidePastEventsAfterDays?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  keepViewHistory?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   personalizationAvailable?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   pushNotificationsEnabled?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   updatedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
@@ -3822,6 +3866,7 @@ export type Resolvers<ContextType = GraphQLContext> = ResolversObject<{
   DateTime?: GraphQLScalarType;
   DefaultLocationChangeRequest?: DefaultLocationChangeRequestResolvers<ContextType>;
   DiscoveryInfo?: DiscoveryInfoResolvers<ContextType>;
+  DiscoveryRefresh?: DiscoveryRefreshResolvers<ContextType>;
   EmbedDomain?: EmbedDomainResolvers<ContextType>;
   Event?: EventResolvers<ContextType>;
   EventConnection?: EventConnectionResolvers<ContextType>;

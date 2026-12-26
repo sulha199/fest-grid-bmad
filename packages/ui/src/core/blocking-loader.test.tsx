@@ -120,4 +120,9 @@ describe('BlockingLoader', () => {
     document.body.removeChild(buttonBefore);
     document.body.removeChild(buttonAfter);
   });
+
+  it('covers the whole viewport even as a later child of a `space-y-*` page', () => {
+    const { container } = render(<BlockingLoader active />);
+    expect(container.firstElementChild).toHaveClass('fixed', 'inset-0', '!mt-0');
+  });
 });

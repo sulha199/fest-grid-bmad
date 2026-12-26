@@ -7,12 +7,17 @@ import { useSearchParams } from "next/navigation"
 import { useMemo } from "react"
 import { buildEventsQueryCondition } from "@festgrid/domain/events"
 import { useViewerTimezone } from "@/features/events/use-viewer-timezone"
+import { useAuthSession } from "@/components/providers/auth-session-provider"
+import { selectHistoryEntriesFor, useHistoryOrderStore } from "@/features/history/history-order-store"
 
 const FAVORITES_PAGE_SIZE = 10;
 // Story 3.6x (AC5) -- same page size convention as the favorites branch; the Post Collection
 // Page's own event-count cap (AD-30 Rule 5, default 10) means this frozen list almost always fits
 // in a single batch anyway.
 const POST_PAGE_SIZE = 10;
+
+// The History list in memory is what Next and Previous walk; there is no further page to fetch from the detail page.
+const noopFetchNextPage = async () => undefined;
 
 export function useListNavigationForEvent(currentEventId: string, isModal: boolean) {
   const searchParams = useSearchParams()
@@ -27,6 +32,12 @@ export function useListNavigationForEvent(currentEventId: string, isModal: boole
   // `favoriteIds`), so Next/Previous here re-batches over the exact same frozen list rather than
   // re-resolving the post's identity and re-running `relatedEventIds(postId) -> events` itself.
   const isPostContext = fromList === 'post';
+  // Story 15.3 (AC 9): the History page freezes the order it showed into an in-memory store (never a URL: no event id in any URL), so
+  // Next and Previous walk exactly that list. The store holds one user's list; another user (or nobody) gets no list context.
+  const isHistoryContext = fromList === 'history';
+  const { session } = useAuthSession();
+  const historyUserId = session?.user?.id;
+  const historyEntries = useHistoryOrderStore((state) => selectHistoryEntriesFor(state, historyUserId));
 
   const frozenFavoriteIds = useMemo(() => {
     const value = searchParams.get('favoriteIds');
@@ -73,7 +84,7 @@ export function useListNavigationForEvent(currentEventId: string, isModal: boole
     getNextPageParam: (lastPage, allPages) => {
       return lastPage.events.hasMore ? allPages.length * 10 : undefined
     },
-    enabled: shouldFetchList && !isFavoritesContext,
+    enabled: shouldFetchList && !isFavoritesContext && !isHistoryContext,
   })
 
   const {
@@ -189,7 +200,9 @@ export function useListNavigationForEvent(currentEventId: string, isModal: boole
   })
 
   type EventItem = GetEventsQuery['events']['items'][number];
-  const items: EventItem[] = isFavoritesContext
+  const items: EventItem[] = isHistoryContext
+    ? historyEntries
+    : isFavoritesContext
     ? (favoritesData?.pages || []).flatMap((page: GetEventsQuery) => page.events.items) ?? []
     : isPostContext
     ? (postData?.pages || []).flatMap((page: GetEventsQuery) => page.events.items) ?? []
@@ -198,16 +211,18 @@ export function useListNavigationForEvent(currentEventId: string, isModal: boole
   const nav = useContextAwareListNavigation({
     items,
     currentId: currentEventId,
-    hasNextPage: isFavoritesContext ? !!hasNextFavoritePage : isPostContext ? !!hasNextPostPage : !!hasNextPage,
-    isFetchingNextPage: isFavoritesContext ? isFetchingNextFavoritePage : isPostContext ? isFetchingNextPostPage : isFetchingNextPage,
-    fetchNextPage: isFavoritesContext ? fetchNextFavoritePage : isPostContext ? fetchNextPostPage : fetchNextPage,
+    hasNextPage: isHistoryContext ? false : isFavoritesContext ? !!hasNextFavoritePage : isPostContext ? !!hasNextPostPage : !!hasNextPage,
+    isFetchingNextPage: isHistoryContext ? false : isFavoritesContext ? isFetchingNextFavoritePage : isPostContext ? isFetchingNextPostPage : isFetchingNextPage,
+    fetchNextPage: isHistoryContext ? noopFetchNextPage : isFavoritesContext ? fetchNextFavoritePage : isPostContext ? fetchNextPostPage : fetchNextPage,
   })
 
   // We explicitly declare list context exists ONLY if:
   // 1. We are in the modal (always has list context) OR the URL carries filter context
   // AND
   // 2. The item was actually found in the list (nav.hasContext)
-  const isContextValidForRoute = isFavoritesContext
+  const isContextValidForRoute = isHistoryContext
+    ? historyEntries.length > 0
+    : isFavoritesContext
     ? frozenFavoriteIds.length > 0
     : isPostContext
     ? frozenPostEventIds.length > 0

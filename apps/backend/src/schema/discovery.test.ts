@@ -9,6 +9,8 @@ import { resolvers, setEventsAuthProbe, eventsAuthProbe } from './resolvers.js';
 import { db, enableQueryDebug, resetExecutedQueryCount, getExecutedQueryCount } from '../db/client.js';
 import { snapshotUserSettingsUserIds, deleteUserSettingsCreatedSince } from '../lib/test-support/user-settings-cleanup.js';
 import { setOwnBucketQueryForTest, setAnonymousBucketQueryForTest } from '../lib/discovery/index.js';
+import { isRowStale } from '../lib/discovery/read-own-bucket.js';
+import { readUserBucketRow } from '../lib/discovery/user-bucket-store.js';
 import { requireAuth } from '../lib/auth/context.js';
 
 // Story 15.4: `Query.discovery` and `UserSettings.personalizationAvailable` on the real test database, through the real Yoga harness. Every
@@ -139,6 +141,16 @@ test('Query.discovery (Story 15.4)', async (t) => {
     builtBy: 'ON_DEMAND',
     algoVersion: 1,
   });
+
+  // Story 15.5: a signed-in first call with no row, or a day change on TODAY and NEXT_7_DAYS, now BUILDS the bucket, and on a shared database the
+  // build takes in other events of the window. These cases of Story 15.4 are about serving the stored row (or `DATE` with none), so they read through
+  // this seam: the stored row with its `stale` flag, never a build. The build, the day change and the statement counts are tested in
+  // `discovery-refresh.test.ts`, `read-own-bucket.test.ts` and the "query counts" case below (which uses the real reader).
+  const storedRowOnly: Parameters<typeof setOwnBucketQueryForTest>[0] = async (userId, list, ctx) => {
+    const row = await readUserBucketRow(userId, list);
+    return row ? { ids: row.ids, generatedAt: new Date(row.meta.generatedAt), source: 'OWN', stale: await isRowStale(row, ctx) } : null;
+  };
+  setOwnBucketQueryForTest(storedRowOnly);
 
   t.after(async () => {
     mockUser = null;
@@ -381,7 +393,7 @@ test('Query.discovery (Story 15.4)', async (t) => {
       assert.strictEqual((await ok({ list: 'ANYTIME' })).discovery.source, 'DATE');
     } finally {
       console.error = originalError;
-      setOwnBucketQueryForTest(null);
+      setOwnBucketQueryForTest(storedRowOnly);
     }
   });
 
@@ -457,6 +469,7 @@ test('Query.discovery (Story 15.4)', async (t) => {
   await t.test('query counts: one after another, within the plan (AD-64, one connection per Lambda)', async () => {
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
     mockUser = { userId: me.id, role: 'user' };
+    setOwnBucketQueryForTest(null); // the real reader: the counts include its staleness check
     async function count(input: Record<string, unknown>, extra: Record<string, unknown> = {}): Promise<number> {
       enableQueryDebug(true);
       resetExecutedQueryCount();
@@ -465,16 +478,17 @@ test('Query.discovery (Story 15.4)', async (t) => {
       enableQueryDebug(false);
       return n;
     }
-    // settings, bucket, id filter, items, totalCount, stored timezone: at most 6 (the id-only selection of these tests has no schedules to batch).
-    assert.ok((await count({ list: 'ANYTIME' })) <= 6);
-    // The event-card selection adds the schedules batch and the highlight attach: at most 9 for a first OWN call (measured).
+    // Story 15.5 (re-measured: 9): settings, bucket row with its state, newest-active-event check, id filter, items, totalCount, stored timezone, then the
+    // record of the read (the personalization check and the one open-days upsert). It was 6 before the row was checked for staleness and the read recorded.
+    assert.ok((await count({ list: 'ANYTIME' })) <= 9);
+    // The event-card selection adds the schedules batch and the highlight attach: at most 12 for a first OWN call (Story 15.5: the three statements above the id-only selection).
     enableQueryDebug(true);
     resetExecutedQueryCount();
     const card = await gql(CARD_DISCOVERY_QUERY, { input: { list: 'ANYTIME' } });
     const cardCount = getExecutedQueryCount();
     enableQueryDebug(false);
     assert.ok(!card.errors, JSON.stringify(card.errors));
-    assert.ok(cardCount <= 9, `card selection ran ${cardCount} statements`);
+    assert.ok(cardCount <= 12, `card selection ran ${cardCount} statements`);
     // DATE first call: settings, page, count, timezone: at most 5.
     assert.ok((await count({ list: 'ANYTIME', personalized: false })) <= 5);
     // ids: filter, items, timezone: at most 4.
@@ -493,6 +507,7 @@ test('Query.discovery (Story 15.4)', async (t) => {
       return n;
     };
     assert.strictEqual((await count({ list: 'ANYTIME' })) - (await withoutTotal()), 1, 'one count statement more when totalCount is asked');
+    setOwnBucketQueryForTest(storedRowOnly);
   });
 
   await t.test('no writes: the Discovery tables and settings do not change over a call', async () => {
@@ -507,6 +522,8 @@ test('Query.discovery (Story 15.4)', async (t) => {
       }
       return result;
     };
+    // Story 15.5: a first call also upserts the user's state row (open days), once per viewer day; that adds no row here because an earlier case of
+    // this file already created it, so the counts stay equal. The bucket, view, settings and Not interested tables are never written by a read.
     const before = await counts();
     await ok({ list: 'ANYTIME' });
     await ok({ list: 'TODAY', ids: [e1] });

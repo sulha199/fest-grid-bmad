@@ -25,12 +25,11 @@ export function useRequireModerator() {
     status = 'loading';
   } else if (!session) {
     status = 'unauthenticated';
+  } else if (data?.me?.role === 'moderator') {
+    // Before the error check: a failed refetch keeps the role already read, and must not throw a moderator off the page.
+    status = 'authorized';
   } else if (meQueryStatus === 'pending') {
     status = 'loading';
-  } else if (meQueryStatus === 'error') {
-    status = 'unauthorized';
-  } else if (data?.me?.role === 'moderator') {
-    status = 'authorized';
   } else {
     status = 'unauthorized';
   }
@@ -40,7 +39,8 @@ export function useRequireModerator() {
 
   useEffect(() => {
     if (status === 'unauthorized') {
-      router.push('/');
+      // replace, not push: with push, Back returns to the gated page, which sends the viewer home again.
+      router.replace('/');
     }
   }, [status, router]);
 

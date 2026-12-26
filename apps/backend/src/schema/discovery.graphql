@@ -38,3 +38,14 @@ extend type Query {
   # `limit` at most 50 (default 50); above it is BAD_USER_INPUT. Public with an optional session, like `Query.events` (AD-65 rule 7).
   discovery(input: DiscoveryInput!, limit: Int, offset: Int, timezone: String): EventConnection!
 }
+
+# Story 15.5 (AD-66 rule 5, contracts section 3): the refresh. It rechecks the stored row and builds once only when it is stale or missing
+# (`built_by` ON_DEMAND). `bucket` answers as a first read with no build: after a refused or failed build it returns the old list, still
+# stale; with the switch or personalization off it is `DATE` with no ids. The client calls it at most once per visit on `stale`.
+type DiscoveryRefresh {
+  bucket(list: DiscoveryList!): DiscoveryInfo!
+}
+
+extend type Mutation {
+  refreshDiscoveryBucket(timezone: String, latitude: Float, longitude: Float): DiscoveryRefresh!
+}

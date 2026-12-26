@@ -393,6 +393,16 @@ describe('WCAG automated ratchet', () => {
       expect(screen.getByRole('button', { name: 'Hide poster' })).toHaveAttribute('aria-expanded', 'true');
       await expectNoViolations(container);
     });
+    it('page body: co-author rows for a viewer who may not follow, with and without an account link', async () => {
+      const coauthors = [
+        { accountId: 'a1', platform: 'instagram', username: 'followed', displayName: 'Followed Co', accountHref: '/ig/followed', isSubscribed: true },
+        { accountId: 'a2', platform: 'instagram', username: 'nolink', displayName: 'No Link Co', isSubscribed: true },
+        { accountId: 'a3', platform: 'instagram', username: 'other', displayName: 'Other Co', accountHref: '/ig/other', isSubscribed: false },
+      ];
+      const { container } = render(<EventDetailView {...({ ...detailFull, coauthors, onUnsubscribeFromCoauthor: vi.fn() } as unknown as DetailProps)} />);
+      expect(screen.getAllByTestId('subscribe-toggle')).toHaveLength(2);
+      await expectNoViolations(container);
+    });
     it('page body: account props passed (no organizer row) and an event with no optional block have no violations', async () => {
       for (const props of [
         { ...detailFull, isSubscribedToAccount: true, onUnsubscribeFromAccount: vi.fn() },

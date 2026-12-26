@@ -17,6 +17,8 @@ const NO_REFRESH_ALLOWLIST: Record<string, string> = {
     'changes an end date only. Checked 2026-12-13: `computeDisplayFlags` takes `endDate` on `DisplayFlagRow` but no rule reads it (the rules read stage, title, start date and id), so `is_display` and `is_main_schedule` cannot change; `display_start_date` (the registration dummy date is the end date) and `display_end_date` are GENERATED columns that Postgres recomputes in the same UPDATE, and the highlight facts do not read end dates. A one-off script, so it stays off the refresh',
   'packages/database/seed.ts': 'fixtures with explicit flags: every seeded row names its own is_main_schedule and keeps is_display true',
   'packages/database/seed-volume.ts': 'synthetic volume rows with explicit flags (one main row per event, is_display true); removed by seed:volume:clean',
+  'apps/backend/src/lib/test-support/discovery-fixtures.ts': 'test support (Story 15.5): one schedule per fixture event, written with the column defaults (is_display true, is_main_schedule true), so the flags are already right; deleted with the event',
+  'apps/backend/scripts/measure-discovery-build.ts': 'local-only measurement (Story 15.5): one schedule per fictional event, written with the column defaults (is_display true, is_main_schedule true); deleted with the events at the end of the run',
   'apps/backend/src/lib/extraction/reextract-test-support.ts': 'test support: deletes fixture schedules during cleanup, after which no event is read',
 };
 

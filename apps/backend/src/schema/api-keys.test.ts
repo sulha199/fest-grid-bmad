@@ -45,7 +45,8 @@ test('api keys resolvers integration', async (t) => {
   await t.test('setup - get test users and clear existing data', async () => {
     const seededUsers = await db.select().from(users).limit(2);
     assert.ok(seededUsers.length >= 2, 'Should have at least 2 users for cross-user tests');
-    testUser = seededUsers[0];
+    // Adding a key is moderator-only, so the acting user of this file is a moderator.
+    testUser = { ...seededUsers[0], role: 'moderator' };
     anotherUser = seededUsers[1];
 
     await db.delete(apiKeys).where(eq(apiKeys.userId, testUser.id));

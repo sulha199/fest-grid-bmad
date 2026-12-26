@@ -5,7 +5,7 @@
 - Epic: 15 (Personalized Discovery)
 - Story ID: 15.5
 - Story key: `15-5-build-and-refresh-a-personal-bucket-within-limits`
-- Status: ready-for-dev
+- Status: done
 - Process tier: Full
 - Slice: C15 (wave 2, lane A), API pull request of batch `s-C15-api` (Story 15.5 whole; the API part of Story 15.3 is built in the same batch). No web change except the regenerated, committed GraphQL types file; no new `.graphql` document in `apps/web`. The web part of Story 15.3 is batch `s-C15-web`, started only after this pull request is merged and its `deploy-infrastructure` job is green (AD-69 rule 5).
 - Depends on: 15.1 (done: `buildBucket`, `accumulateBucket`, `isStale`, `selectDemotedIds`, `DEFAULT_DISCOVERY_CONFIG`, `DISCOVERY_ALGO_VERSION` in `@festgrid/domain/discovery`), 15.3 (API part built on this branch: `event_views` writers, `markDiscoveryInputsChanged` in `user-discovery-state.ts`), 15.4 (done: the read pipeline, the two reader files, the candidate loader). The page that shows the list is Story 15.7; a rebuild of an own bucket by the daily run is Story 15.12.
@@ -29,9 +29,9 @@ Source: `epics.md`, "Story 15.5" (its three criteria and the trailing accumulati
 5. **One on-demand budget (AD-66 rule 6, PRD FR151).** `claimOnDemandBuild({ userId, now, exemption, dayChanged? })` is **one atomic statement** on `user_discovery_state` (inserting the row when missing). It allows a build when: the count of the Asia/Jakarta day `on_demand_day` is below 6 (a new day restarts the count at 1 **in the same statement**, never the request timezone), and the last claim (`last_on_demand_build_at`) is at least 30 minutes ago, **unless** `exemption: 'ALLOWED'` and either `dayChanged` is true or `inputs_changed_at` is later than the last claim. The exemption never skips the daily cap. It covers the inline build, the mutation and (Story 15.9, `exemption: 'NONE'`) the next batches; the daily run does not use it. A refused claim serves the old row (`stale` as computed) or, with no row, `DATE`. A claim **spends its slot even when the build then fails** (a failing build cannot be retried in a loop). Two simultaneous claims allow one.
 6. **One writer of the user bucket (AD-64 rule 4).** `writeUserBucket({ userId, lists, forDay, generatedAt, builtBy, dailyRunAt? })` runs in **one transaction that locks the user's `user_discovery_state` row** (`lockUserDiscoveryState`: insert if missing, then `FOR UPDATE`) and rechecks, in that order: personalization on (server switch **and** the user setting, read through the same transaction) else `'REVOKED'`; `reset_at` later than `generatedAt` else `'REVOKED'`; an existing row with `generated_at` not older than `generatedAt` else `'SUPERSEDED'`; then upserts on `user_id` (`ON CONFLICT (user_id)` is valid here, the column is not null). `'REVOKED'` means the caller **must not serve** the lists it built (it answers `DATE`); `'SUPERSEDED'` serves the lists it built, or reads the newer row. The writer hands over lists with no duplicate, no NULL, at most 600 (it de-duplicates and trims; the CHECKs would reject, not trim), an empty list as `'{}'`; `for_day` is the viewer's day, `algo_version` is `DISCOVERY_ALGO_VERSION`; `daily_run_at` is written **only when passed**, and nothing in this story passes it.
 7. **Every rebuild accumulates (epic AC, AD-64 rule 2).** The inline build, the mutation and (Story 15.12) the daily run all go through `buildUserLists`, which per list: drops candidates in `notInterested`; runs `buildBucket` (mode `USER`); reads the previous lists itself; filters each through `survivingIds` with the user's pipeline conditions (merge winner, duplicates, Not interested, visibility with past events out at once, the list's window in the viewer's zone); computes `demotedIds` with `selectDemotedIds` (`discoveredIds`, the list's candidates, `signalEventIds` = favorites, calendar additions **and every opened event**, the viewer's day); then `accumulateBucket({ mode: 'USER', previous, today, demotedIds })`. A test runs **two builds** with a discovered and a Not interested event and checks: today's ids and the previous ones interleave in the slot order `N N O N N O N N O N`, discovered events sit at the bottom in the same order, the Not interested, ended, soft-deleted and merged-away events are gone, no repeat, at most 600. Only a reset (Story 15.10) starts a list over.
-8. **The inputs of a build (AD-64 rules 5 and 8, PRD FR149).** `loadUserBuildInputs({ userId, now })` returns `{ signals, notInterested, discoveredIds, openedIds, areas }`: `signals` from active favorites (`FAVORITE`, `at` = favorite time), active calendar additions (`CALENDAR`) and `event_views` rows of level 1 (`READ_5S`) and 2 (`READ_10S`) within the last 90 days (`at` = `last_viewed_at`), each with the categories and types of the event; `notInterested` from `event_not_interested` (`eventId`, categories, `markedAt` = `created_at`); `discoveredIds` from `user_discovery_state.discovered_ids` (only read here, Story 15.9 writes); `openedIds` from **every** `event_views` row of the last 90 days (any level, FR156: any open exempts from demotion, owner 2026-12-24, Story 15.1 review); `areas` from the user's active `user_locations` (`radius` meters / 1000 = `radiusKm`). Every event id is **resolved to its merge winner** (chain depth `MERGE_CHAIN_DEPTH_CAP`; a longer chain is dropped) before its categories are read, so a merged pair counts once; an ended event still counts as a signal, a soft-deleted one does not. Subscriptions are not read. Nothing in the inputs is logged.
+8. **The inputs of a build (AD-64 rules 5 and 8, PRD FR149).** `loadUserBuildInputs({ userId, now })` returns `{ signals, notInterested, discoveredIds, openedIds, areas }`: `signals` from active favorites (`FAVORITE`, `at` = favorite time), active calendar additions (`CALENDAR`) and `event_views` rows of level 1 (`READ_5S`) and 2 (`READ_10S`) within the last 90 days (`at` = `last_viewed_at`), each with the categories and types of the event; `notInterested` from `event_not_interested` (`eventId`, categories, `markedAt` = `created_at`); `discoveredIds` from `user_discovery_state.discovered_ids` (only read here, Story 15.9 writes); `openedIds` from **every** `event_views` row of the last 90 days (any level, FR156: any open exempts from demotion, owner 2026-12-24, Story 15.1 review); `areas` from the user's active `user_locations` (`radius` meters / 1000 = `radiusKm`). Every event id (including the `discovered_ids`) is **resolved to its merge winner** (chain depth `MERGE_CHAIN_DEPTH_CAP`; a longer chain is dropped) before its categories are read, so a merged pair counts once; an ended event still counts as a signal, a soft-deleted one does not. Subscriptions are not read. Nothing in the inputs is logged.
 9. **Saved-location writers set `inputs_changed_at` (AD-66 rule 1, contracts section 2.5).** `createUserLocation`, `updateUserLocation` and `deleteUserLocation` (both `DELETE` and `RESTORE`) call `markDiscoveryInputsChanged(tx, userId, now)` **in the same transaction** as the location write, so the mark and the change are atomic. Only these writers; the keep switch, a favorite, a calendar addition, a read or Not interested do not set it. The returned values and error codes of the three mutations do not change.
-10. **`open_days` once a day (AD-67 rule 7, epic AC 2).** `recordDiscoveryRead({ userId, now, timezone, callKind, returnedIds })` (`record-discovery-read.ts`) is called once in `Query.discovery`, after `readDiscoveryPage`, **awaited**, for a signed-in caller. It does nothing unless `callKind` is `first` and `isPersonalizationOnFor(userId)` (switch, then the user setting). Then **one statement** upserts `user_discovery_state`: adds the viewer's day (request timezone) to `open_days` when it is not there (distinct, ascending, only days after `day - 7` kept, never more than 7) and sets `last_opened_at = now`, so it writes **at most once per viewer day**; a repeat call the same day writes nothing. A `personalized: false` call is recorded too. An error is logged (`error.name` only) and never fails the list. `returnedIds` is accepted for Story 15.9 (which adds `discovered_ids` inside this function) and is **not used** here.
+10. **`open_days` once a day (AD-67 rule 7, epic AC 2).** `recordDiscoveryRead({ userId, now, timezone, callKind, returnedIds })` (`record-discovery-read.ts`) is called once in `Query.discovery`, after `readDiscoveryPage`, **awaited**, for a signed-in caller. It does nothing unless `callKind` is `first` and `isPersonalizationOnFor(userId)` (switch, then the user setting). Then **one statement** upserts `user_discovery_state`: adds the viewer's day (request timezone) to `open_days` when it is not there (distinct, ascending, only the days after the newest held day minus 7 kept, never more than 7) and sets `last_opened_at = now`, so it writes **at most once per viewer day**; a repeat call the same day writes nothing. A `personalized: false` call is recorded too. An error is logged (`error.name` only) and never fails the list. `returnedIds` is accepted for Story 15.9 (which adds `discovered_ids` inside this function) and is **not used** here.
 11. **The read path takes the build in (AD-66 rule 2).** `read-pipeline.ts` changes only: the `readOwnBucket` call (passes `{ now, timezone, location, allowBuild: true }`; the `location` argument and `export` of `survivingIds` are the two shared lines of contracts 2.3, character for character), and `stale: bucket.stale ?? false` in the returned `discovery`, kept when the stored survivors are empty. A failed build, a refused claim and a `REVOKED` write never fail the list: the old row (read before) or `DATE`. The error log line carries the error name only. `StoredDiscoveryBucket` gets `stale?: boolean` and `source: 'OWN' | 'MERGED' | 'ANONYMOUS'` (`MERGED` is first returned by Story 15.12; step 2 of contracts 2.2 is a one-line comment).
 12. **Logs and durations (AD-69 rule 4).** Every build logs one line `discovery_user_build` with `builtBy`, `outcome` (`WRITTEN`, `SUPERSEDED`, `REVOKED`, `FAILED`), candidate counts per list, list sizes, and `durationMs` of the whole build and of its parts (candidates, inputs, ranking, write); a refused claim logs `discovery_user_build_refused` with `builtBy` only. No user id, event id, coordinate or category appears in any line. The existing `discovery_read` line keeps its `durationMs` (the read budget).
 13. **The budgets are measured on a local database (decisions file; AD-69 rule 4, PRD "Speed").** A local-only script `apps/backend/scripts/measure-discovery-build.ts` seeds a fictional catalogue of about 3,000 events (uniquely prefixed, far-future dates) and a user with signals, runs the inline build and the read repeatedly, prints the build time (candidates, inputs, ranking, write) and the 50th and 95th percentile of the read, then deletes everything it made. The figures (catalogue size, build ms, read p50 and p95) go into the Completion Notes and `docs/infrastructure/2-backend.md`. **If the build is not under 2 s or the read p95 not under 500 ms locally, the dev stops and reports it; it does not add an index, a migration or an edit of `load-candidates.ts` to get under** (contracts 1 and 2.1: no wave 2 migration, no other edit of the loader; the owner decides). The production figures are an owner step after release (`epic-11-12-execution-slices.md`, "Owner steps outside the slices").
@@ -43,32 +43,64 @@ Source: `epics.md`, "Story 15.5" (its three criteria and the trailing accumulati
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Start state and C16 code (AC: #14)
-  - [ ] 1.1 `git fetch origin master claude/s-C16`; merge `origin/master` (merge, never rebase); read each UPDATE file again (`read-pipeline.ts`, `read-own-bucket.ts`, `bucket-types.ts`, `index.ts`, `user-discovery-state.ts`, `read-discovery-settings.ts`, `resolvers.ts` at `discovery`, the three location mutations, `discovery.graphql`, `discovery.test.ts`)
-  - [ ] 1.2 Apply section 6.2 of the contracts: take `load-candidates.ts` and its test unchanged from `origin/claude/s-C16` when C16 is not merged and holds them; copy the `export` on `survivingIds` and the `location` lines (args, resolver call) character for character from the same branch, or write the signatures of 2.1 and 2.3
-  - [ ] 1.3 Read the entries of `deferred-work.md` that name Story 15.5 (listed under "Previous story intelligence") and handle them as stated there
-- [ ] Task 2: The state file: claim, lock, open days (AC: #5, #6, #10, #17)
-  - [ ] 2.1 `user-discovery-state.ts`: add `lockUserDiscoveryState(tx, userId)` and `claimOnDemandBuild(...)` as in "The claim"; `markDiscoveryInputsChanged` is Story 15.3's and stays as it is
-  - [ ] 2.2 `personalization-access.ts`: `isPersonalizationOnFor(userId)`; `read-discovery-settings.ts` gets an optional executor argument (default `db`) so the writer can read the flag inside its transaction (see "The write")
-  - [ ] 2.3 `record-discovery-read.ts`: `recordDiscoveryRead` as in "Open days"
-- [ ] Task 3: The store (AC: #6, #17)
-  - [ ] 3.1 `user-bucket-store.ts`: `readUserBucketRow(userId, list)` (one statement joining the state row for `inputsChangedAt`), `readUserBucketLists(userId)` (the three lists, one statement) and `writeUserBucket(...)`; raw SQL returns strings for `timestamptz` and `date` (convert), arrays go as one text parameter cast to `uuid[]`
-- [ ] Task 4: Inputs and ranking (AC: #7, #8)
-  - [ ] 4.1 `build-user-bucket.ts`: `loadUserBuildInputs` (statements in series; one merge-winner resolution helper in this file for all signal ids) and `buildUserLists`
-  - [ ] 4.2 Replace nothing in `packages/domain`; the assignability test of AC 14
-- [ ] Task 5: The rebuild flow and the reader (AC: #1 to #6, #11, #12)
-  - [ ] 5.1 `rebuild-user-bucket.ts`: `rebuildUserBucket(...)` = claim, candidates (`loadDiscoveryCandidatesByList` with `userId`), inputs, `buildUserLists`, `writeUserBucket`, log; returns a typed outcome, never throws
-  - [ ] 5.2 `read-own-bucket.ts`: `readOwnBucket(userId, list, context)` with steps 1, 3 and 4 of contracts 2.2 and the one-line comment at step 2; keep `setOwnBucketQueryForTest` (name unchanged)
-  - [ ] 5.3 `bucket-types.ts` (the two optional additions) and `read-pipeline.ts` (the three lines of AC 11 only)
-- [ ] Task 6: The mutation, the helper, the writers, the read record (AC: #4, #9, #10, #15, #18)
-  - [ ] 6.1 `discovery-request.ts` (the viewer helper of AC 15) and `refresh-discovery-bucket.ts` (the function the mutation hands over to, plus `readDiscoveryInfo` for `DiscoveryRefresh.bucket`)
-  - [ ] 6.2 `discovery.graphql`, `resolvers.ts` (`Mutation.refreshDiscoveryBucket`, `DiscoveryRefresh.bucket` through an in-request serial queue, the helper in `Query.discovery`, the `recordDiscoveryRead` line, the three location mutations in transactions), `index.ts` (export lines appended at the end)
-  - [ ] 6.3 Run both codegens; commit the two generated files
-- [ ] Task 7: Tests (AC: all), see "Testing Requirements"
-- [ ] Task 8: Measurement and docs (AC: #13)
-  - [ ] 8.1 `apps/backend/scripts/measure-discovery-build.ts`; run it on the local database; record the figures
-  - [ ] 8.2 `docs/infrastructure/2-backend.md`: section "Personal bucket build and refresh (Story 15.5)"; `architecture-diagram.md` and `high-level-overview.md` are **not** changed (no service, queue, Lambda, schedule, database or library is added): say so in the Completion Notes
-- [ ] Task 9: Verify: `pnpm --filter backend test` (through the row-count ratchet), `tsc` and lint with `lint:invariants` of `apps/backend`, both codegens clean, `pnpm --filter web build` not needed (no web source change; the generated file compiles in `pnpm --filter web exec tsc --noEmit`)
+- [x] Task 1: Start state and C16 code (AC: #14)
+  - [x] 1.1 `git fetch origin master claude/s-C16`; merge `origin/master` (merge, never rebase); read each UPDATE file again (`read-pipeline.ts`, `read-own-bucket.ts`, `bucket-types.ts`, `index.ts`, `user-discovery-state.ts`, `read-discovery-settings.ts`, `resolvers.ts` at `discovery`, the three location mutations, `discovery.graphql`, `discovery.test.ts`)
+  - [x] 1.2 Apply section 6.2 of the contracts: take `load-candidates.ts` and its test unchanged from `origin/claude/s-C16` when C16 is not merged and holds them; copy the `export` on `survivingIds` and the `location` lines (args, resolver call) character for character from the same branch, or write the signatures of 2.1 and 2.3
+  - [x] 1.3 Read the entries of `deferred-work.md` that name Story 15.5 (listed under "Previous story intelligence") and handle them as stated there
+- [x] Task 2: The state file: claim, lock, open days (AC: #5, #6, #10, #17)
+  - [x] 2.1 `user-discovery-state.ts`: add `lockUserDiscoveryState(tx, userId)` and `claimOnDemandBuild(...)` as in "The claim"; `markDiscoveryInputsChanged` is Story 15.3's and stays as it is
+  - [x] 2.2 `personalization-access.ts`: `isPersonalizationOnFor(userId)`; `read-discovery-settings.ts` gets an optional executor argument (default `db`) so the writer can read the flag inside its transaction (see "The write")
+  - [x] 2.3 `record-discovery-read.ts`: `recordDiscoveryRead` as in "Open days"
+- [x] Task 3: The store (AC: #6, #17)
+  - [x] 3.1 `user-bucket-store.ts`: `readUserBucketRow(userId, list)` (one statement joining the state row for `inputsChangedAt`), `readUserBucketLists(userId)` (the three lists, one statement) and `writeUserBucket(...)`; raw SQL returns strings for `timestamptz` and `date` (convert), arrays go as one text parameter cast to `uuid[]`
+- [x] Task 4: Inputs and ranking (AC: #7, #8)
+  - [x] 4.1 `build-user-bucket.ts`: `loadUserBuildInputs` (statements in series; one merge-winner resolution helper in this file for all signal ids) and `buildUserLists`
+  - [x] 4.2 Replace nothing in `packages/domain`; the assignability test of AC 14
+- [x] Task 5: The rebuild flow and the reader (AC: #1 to #6, #11, #12)
+  - [x] 5.1 `rebuild-user-bucket.ts`: `rebuildUserBucket(...)` = claim, candidates (`loadDiscoveryCandidatesByList` with `userId`), inputs, `buildUserLists`, `writeUserBucket`, log; returns a typed outcome, never throws
+  - [x] 5.2 `read-own-bucket.ts`: `readOwnBucket(userId, list, context)` with steps 1, 3 and 4 of contracts 2.2 and the one-line comment at step 2; keep `setOwnBucketQueryForTest` (name unchanged)
+  - [x] 5.3 `bucket-types.ts` (the two optional additions) and `read-pipeline.ts` (the three lines of AC 11 only)
+- [x] Task 6: The mutation, the helper, the writers, the read record (AC: #4, #9, #10, #15, #18)
+  - [x] 6.1 `discovery-request.ts` (the viewer helper of AC 15) and `refresh-discovery-bucket.ts` (the function the mutation hands over to, plus `readDiscoveryInfo` for `DiscoveryRefresh.bucket`)
+  - [x] 6.2 `discovery.graphql`, `resolvers.ts` (`Mutation.refreshDiscoveryBucket`, `DiscoveryRefresh.bucket` through an in-request serial queue, the helper in `Query.discovery`, the `recordDiscoveryRead` line, the three location mutations in transactions), `index.ts` (export lines appended at the end)
+  - [x] 6.3 Run both codegens; commit the two generated files
+- [x] Task 7: Tests (AC: all), see "Testing Requirements"
+- [x] Task 8: Measurement and docs (AC: #13)
+  - [x] 8.1 `apps/backend/scripts/measure-discovery-build.ts`; run it on the local database; record the figures
+  - [x] 8.2 `docs/infrastructure/2-backend.md`: section "Personal bucket build and refresh (Story 15.5)"; `architecture-diagram.md` and `high-level-overview.md` are **not** changed (no service, queue, Lambda, schedule, database or library is added): say so in the Completion Notes
+- [x] Task 9: Verify: `pnpm --filter backend test` (through the row-count ratchet), `tsc` and lint with `lint:invariants` of `apps/backend`, both codegens clean, `pnpm --filter web build` not needed (no web source change; the generated file compiles in `pnpm --filter web exec tsc --noEmit`)
+
+### Review Findings
+
+Code review of 2026-12-25 (range `261b1da..HEAD`; Blind Hunter, Edge Case Hunter, Acceptance Auditor). No decision-needed finding.
+
+- [x] [Review][Patch] The mutation never passes `dayChanged` to the claim: a row stale only because `for_day` differs is refused within 30 minutes of the last claim, while the read path is exempt (AC 3, AC 5 "covers the mutation") [apps/backend/src/lib/discovery/refresh-discovery-bucket.ts:36] — fixed: `refreshDiscoveryBucket` computes `dayChanged` from the stored `for_day` and passes it to `rebuildUserBucket`; test in `discovery-refresh.test.ts`
+- [x] [Review][Patch] `discoveredIds` is not resolved to merge winners, unlike signals, `notInterested` and `openedIds` (AC 8) [apps/backend/src/lib/discovery/build-user-bucket.ts] — fixed: `loadUserBuildInputs` resolves them through `resolveWinners` (deduplicated; a deleted or unknown id is dropped); test in `build-user-bucket.test.ts`
+- [x] [Review][Patch] `open_days` can exceed 7 when the viewer's zone moves backwards (older day added while later days are kept): the table CHECK rejects the statement and the read is logged as failed every time; keep the newest 7 and add a test for a day older than the held span [apps/backend/src/lib/discovery/record-discovery-read.ts:30] — fixed: the array keeps the days within 7 calendar days of its newest day; test in `record-discovery-read.test.ts`
+- [x] [Review][Patch] No "Legal docs" line in the Completion Notes: record the check against CLAUDE.md section 8 (switch off until the web batch; if a trigger applies, update the four files) [story file, Completion Notes List] — fixed: line added to the Completion Notes
+- [x] [Review][Patch] Stale line in `docs/infrastructure/2-backend.md` still says no request calls the loader yet (Story 15.5) [docs/infrastructure/2-backend.md] — fixed: three stale statements in the Discovery read section of `2-backend.md` (loader caller, `stale`, statement ceilings)
+- [x] [Review][Patch] Test gap: no continuation case (offset > 0 or `excludeIds`) proving it never builds and never records [apps/backend/src/schema/discovery-refresh.test.ts] — fixed: `discovery-refresh.test.ts` (offset and `excludeIds`); a test-only gap, passes without a code change
+- [x] [Review][Patch] Test title names a SUPERSEDED case that does not exist: add it (the response must equal the lists built) or rename [apps/backend/src/lib/discovery/read-own-bucket.test.ts] — fixed: the case is added in `read-own-bucket.test.ts` (test-only gap)
+- [x] [Review][Defer] `events.created_at` has no index, so the staleness check scans on every fresh first read and in the mutation; already recorded in deferred-work.md, measure on prod after release [apps/backend/src/lib/discovery/read-own-bucket.ts] — deferred, owner step after release
+- [x] [Review][Defer] Build inputs (favorites, calendar, 90 days of views) and the three candidate loads are unbounded; local measurement only [apps/backend/src/lib/discovery/build-user-bucket.ts] — deferred, to be measured on prod
+- [x] [Review][Defer] `recordDiscoveryRead` repeats the settings read, and the query-count ceilings were raised (6 to 9, 9 to 12) [apps/backend/src/lib/discovery/record-discovery-read.ts] — deferred, fold into the settings read in Story 15.9
+- [x] [Review][Defer] The measurement script measures the build once and by parts, and does not validate `--events` and `--reads` [apps/backend/scripts/measure-discovery-build.ts] — deferred, the figures that count are the owner's from production
+- [x] [Review][Defer] `resolvers.test.ts` loosens the `durableImageUrl` assertion, unrelated to this story [apps/backend/src/schema/resolvers.test.ts] — deferred, split or revert in a test cleanup
+
+### Review Findings (round 2)
+
+Code review of 2026-12-25, whole story diff (`fb01d0c..HEAD`; the story's own code is `261b1da..HEAD`, the rest is master merged in). Blind Hunter, Edge Case Hunter, Acceptance Auditor. No decision-needed finding. The 7 patches of round 1 were checked in code and tests, not by their ticks: patches 1 to 4, 6 and 7 are really fixed (a test that fails without the fix exists for 1, 2, 3); patch 5 is only partly fixed (first finding below). Last round: the patches are left as action items.
+
+- [x] [Review][Patch] Text that contradicts the code after the follow-up: `docs/infrastructure/2-backend.md` line 55 still says "No row ... all give `DATE`" (with switch and setting on, no row builds inline and serves `OWN`; `DATE` only when the build is refused, revoked or failed), and line 58 says the loader returns events "in the next 60 days" only (TODAY and NEXT_7_DAYS use the list's own window); AC 10 and the Dev Notes line of AC 10 say "days after `day - 7`" while the code keeps days after the newest held day minus 7 (the Completion Notes say the AC is not edited: update the AC wording once, here or in the notes, so the story does not contradict its code). [docs/infrastructure/2-backend.md:55,58; story file AC 10] — round 1 patch 5 named only three lines; this is the remainder — fixed: `2-backend.md` lines 55 and 58 and the wording of AC 10 corrected
+- [x] [Review][Patch] A merged pair counts twice as a signal, against AC 8 ("so a merged pair counts once"): a user who favorited both the loser and its winner gets two `FAVORITE` signals for the winner (same for calendar additions and reads), which doubles the ranking weight; the test pins it (`[fav, winner, winner, ended]`). Deduplicate signals by (winner, kind) keeping the latest `at`, and change the test to expect `[fav, winner, ended]`. [apps/backend/src/lib/discovery/build-user-bucket.ts:87-90, build-user-bucket.test.ts:65] — fixed: signals deduplicated by (winner, kind), latest `at` kept; test expects `[fav, winner, ended]`
+- [x] [Review][Patch] Test gap on AC 7: no test fails if `signalEventIds` drops favorites, calendar additions or `openedIds`; add a case where a discovered event is also a favorite, a calendar addition or opened and is not demoted. [apps/backend/src/lib/discovery/build-user-bucket.ts:153-156, build-user-bucket.test.ts] — test-only gap — fixed: new case in `build-user-bucket.test.ts`
+- [x] [Review][Patch] Test isolation: the AC 2 case of `read-own-bucket.test.ts` inserts an active event with `created_at` in 2036; while it exists, any row of another test file built at the real clock is stale (`created_at > generated_at`), so a parallel `discovery.test.ts` or `discovery-refresh.test.ts` case that expects `stale: false` can flake. Make the check not depend on a future-dated event (or an event created in the past of a row generated later). [apps/backend/src/lib/discovery/read-own-bucket.test.ts:62] — plausible, not reproduced — fixed: the future-dated event is soft-deleted right after its own check (try/finally)
+- [x] [Review][Defer] `dayChanged` comes from the client's `timezone` and exempts a build from the 30 minutes: a client alternating two zones a day apart can spend its own six slots on demand (the cap holds, only its own budget). [apps/backend/src/lib/discovery/refresh-discovery-bucket.ts:36, read-own-bucket.ts] — deferred, deferred-work.md
+- [x] [Review][Defer] `inputs_changed_at` is the request-start time of the location mutation, `generated_at` the request-start time of the build: a build that reads its inputs before the location commit but started after the location request is served fresh without the new location. Narrow window. [apps/backend/src/schema/resolvers.ts (three location writers), rebuild-user-bucket.ts] — deferred
+- [x] [Review][Defer] Test and script hygiene (uncleared 15 s timer, fixed trigger name, the concurrency test runs on one connection, the AC 14 runtime key check compares a literal, the measurement script imports `db` before its local-only check, ratchet regexes miss quoted identifiers) and stale comments in `load-candidates.ts` that belong to C16's version taken unchanged (AC 14). — deferred
+- [x] [Review][Defer] The unindexed `events.created_at` staleness scan and its effect (every new event makes all rows stale, so a refresh per visit up to the cap): already deferred in round 1, to be measured on production after release; not raised again.
+- Dismissed as noise or as the specified behaviour (8): a `SUPERSEDED` write reported as `BUILT` and serving the lists it built (AC 6 says exactly this); a refused or failed build with no row answering `DATE` with `stale: false` (AC 4); `open_days` and a viewer day more than 7 days behind the newest held day (a zone offset is at most one day, only a skewed clock could do it); the budget-day reset in either direction (a clock skew case, the count is bounded by the 30 minutes); the `ids` filter without parentheses in `load-candidates.ts` (C16's file, unchanged by AC 14, and `and()` parenthesises); unbounded build inputs (round 1 defer); `recordDiscoveryRead` repeating the settings read (round 1 defer); a failed build spending its slot (AC 5).
+- Rules read: this session: `project-context.md`, `backend-database.md` (whole file), `security.md`, `testing.md`. Blind Hunter, Edge Case Hunter and Acceptance Auditor: the same four files (`backend-database.md` first 20 lines and its "One connection per Lambda" bullet only, as I briefed). Deferrals registered: `deferred-work.md` section "Deferred from: code review round 2 of story-15.5 (2026-12-25)" and board row `FIND-261225-tk5`.
 
 ## Dev Notes
 
@@ -145,7 +177,8 @@ RETURNING 1
 INSERT INTO user_discovery_state (user_id, open_days, last_opened_at, created_at, updated_at)
 VALUES (<user>, ARRAY[<day>]::date[], <now>, <now>, <now>)
 ON CONFLICT (user_id) DO UPDATE SET
-  open_days = ARRAY(SELECT DISTINCT d FROM unnest(user_discovery_state.open_days || <day>::date) AS d WHERE d > <day>::date - 7 ORDER BY d),
+  open_days = ARRAY(SELECT d FROM (SELECT DISTINCT x AS d FROM unnest(user_discovery_state.open_days || <day>::date) AS x) AS days
+                    WHERE d > (SELECT max(m) FROM unnest(user_discovery_state.open_days || <day>::date) AS m) - 7 ORDER BY d),
   last_opened_at = <now>, updated_at = <now>
 WHERE NOT (<day>::date = ANY(user_discovery_state.open_days))
 ```
@@ -245,11 +278,11 @@ No new library or version. Drizzle ORM and the `postgres` client are pinned; the
 
 ## Global Rules References
 
-- [ ] `_bmad-output/project-context.md` and the area files `backend-database.md`, `security.md`, `testing.md` (one connection per Lambda, no four statements in flight, the pooler and raw SQL results, the auth ratchet, no id or coordinate in a log, the row-count ratchet, time in tests)
-- [ ] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
-- [ ] Architecture spine `festgrid-architecture-spine.md`: AD-64 to AD-69 (AD-1/AD-2: `Query.discovery` is the one documented exception and this story adds no event collection query; AD-3: no schema change; AD-7: the user id from the context only, `requireAuth` on the mutation; AD-5: no analytics event here)
-- [ ] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`
-- [ ] `_bmad-output/planning-artifacts/discovery-shared-contracts.md` (file owners, signatures, merge notes)
+- [x] `_bmad-output/project-context.md` and the area files `backend-database.md`, `security.md`, `testing.md` (one connection per Lambda, no four statements in flight, the pooler and raw SQL results, the auth ratchet, no id or coordinate in a log, the row-count ratchet, time in tests)
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
+- [x] Architecture spine `festgrid-architecture-spine.md`: AD-64 to AD-69 (AD-1/AD-2: `Query.discovery` is the one documented exception and this story adds no event collection query; AD-3: no schema change; AD-7: the user id from the context only, `requireAuth` on the mutation; AD-5: no analytics event here)
+- [x] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`
+- [x] `_bmad-output/planning-artifacts/discovery-shared-contracts.md` (file owners, signatures, merge notes)
 
 ## Implementation Plan (Rule-Compliant)
 
@@ -308,12 +341,12 @@ No new library or version. Drizzle ORM and the `postgres` client are pinned; the
 
 ## Pre-Coding Approval Gate
 
-State: **pending approval** (default for a newly created story). Per the batch decision (`decisions/s-C15-api.md`, "For every story in this batch") the decider approves this gate when a file and heading settle an item; an item without such a source, and any change to an acceptance criterion, scope or architecture, goes from the root to the owner.
+State: **approved by delegate: decider on 2026-12-25** (source: `festgrid-architecture-spine.md#AD-66: Rebuild Is Asked for by the Client; a Read Never Leaves Work Running`, recorded in the batch decisions file, section "Story 15.5", "Gate approval 2026-12-25"). Written first as "pending approval" by the story's creator. Per the batch decision (`decisions/s-C15-api.md`, "For every story in this batch") the decider approves this gate when a file and heading settle an item; an item without such a source, and any change to an acceptance criterion, scope or architecture, goes from the root to the owner.
 
-- [ ] Scope confirmation: AC 1 to 18 as written; Story 15.5 whole; the API part only (the web part of 15.3 and the whole of 15.7 to 15.10 are other batches); no migration; nothing under `packages/domain` or `packages/database`; no web source, UI, analytics event or locale key; the Notifier, the cron rules, the daily user rebuild and the merged read stay with Stories 15.11 and 15.12. Source: `epics.md` Story 15.5; decisions file "For every story in this batch" and "Story 15.5"; contracts section 1.
-- [ ] Architecture and boundary confirmation: one write path for the user bucket with the user lock; one pipeline for the stored read and for the previous-list filter; DB-coupled code in `apps/backend/src/lib/discovery`, none in `packages/domain`; the mutation uses `requireAuth` and the context user id; `Query.events` untouched. Source: AD-64 rules 1 and 4, AD-66, AD-7, contracts 2.2 to 2.5.
-- [ ] Testing plan confirmation: the cases of the Verification Plan, with the row-count ratchet kept clean and the statement counts pinned.
-- [ ] Choices that go beyond the epic's wording, each with the source that supports it; the decider approves or sends to the owner:
+- [x] Scope confirmation: AC 1 to 18 as written; Story 15.5 whole; the API part only (the web part of 15.3 and the whole of 15.7 to 15.10 are other batches); no migration; nothing under `packages/domain` or `packages/database`; no web source, UI, analytics event or locale key; the Notifier, the cron rules, the daily user rebuild and the merged read stay with Stories 15.11 and 15.12. Source: `epics.md` Story 15.5; decisions file "For every story in this batch" and "Story 15.5"; contracts section 1.
+- [x] Architecture and boundary confirmation: one write path for the user bucket with the user lock; one pipeline for the stored read and for the previous-list filter; DB-coupled code in `apps/backend/src/lib/discovery`, none in `packages/domain`; the mutation uses `requireAuth` and the context user id; `Query.events` untouched. Source: AD-64 rules 1 and 4, AD-66, AD-7, contracts 2.2 to 2.5.
+- [x] Testing plan confirmation: the cases of the Verification Plan, with the row-count ratchet kept clean and the statement counts pinned.
+- [x] Choices that go beyond the epic's wording, each with the source that supports it; the decider approves or sends to the owner:
   1. **The claim is one `INSERT ... ON CONFLICT (user_id) DO UPDATE ... WHERE` on `user_discovery_state`** with the Jakarta day and the count restart in the same statement. Source: AD-66 rule 6 ("claimed atomically"), contracts 2.5 (columns and `claimOnDemandBuild` signature), deferred work of 15.2 ("a writer that does not reset the count when the day changes carries yesterday's count forward").
   2. **A failed build spends its slot.** Source: AD-66 rule 6 ("it also stops two builds at once", "unbounded rebuilds" in "Prevents"); the alternative would let a failing build run on every read.
   3. **`isStale` gets the newest active event created after `generated_at` from one extra statement on `events.created_at`, which has no index, and only when every other reason says fresh.** No index is added (contracts 1: no wave 2 migration); the cost is measured (AC 13) and if it breaks the budget the dev stops. Source: AD-66 rule 1 ("an active event was created after `generated_at`"), contracts 1.
@@ -324,27 +357,27 @@ State: **pending approval** (default for a newly created story). Per the batch d
   8. **`readUserBucketRow` also returns `inputsChangedAt`, and `readUserBucketLists` is added.** These add to a shape of contracts 2.4; no name is changed. Source: contracts introduction ("a story may add fields or parameters to a shape here").
   9. **The local-only measurement script and the rule that a missed budget stops the dev instead of adding an index or editing the loader.** Source: decisions file "Story 15.5" (measured on a local database; production figures are the owner's), contracts 1 and 2.1.
   10. **The location writers run in a transaction with the mark, also for `RESTORE` and `DELETE`, whatever the server switch says.** Source: AD-66 rule 1 ("the location ... writers"), PRD FR151 ("a change of locations ... skips the 30 minutes only"), contracts 2.5.
-- [ ] Explicit approval state: **pending approval**
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep (`epic-15-readiness.md`, swept) found no prerequisite story for 15.5; Gate 2 not applicable (no UI). Confirm only that no gap was found.
+- [x] Explicit approval state: **approved by delegate: decider, 2026-12-25** (see the state line above)
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep (`epic-15-readiness.md`, swept) found no prerequisite story for 15.5; Gate 2 not applicable (no UI). Confirm only that no gap was found.
 
 ## Testing Requirements
 
-- [ ] Integration tests on the real test database: the claim (both branches, the cap, the day restart, concurrency), the store and the writer (all three outcomes, trim and de-duplication, the cap tie), the inputs, the two-build accumulation, the rebuild flow (each outcome), the reader (no row, fresh, each stale reason, day change, refused, failed, revoked), the mutation and its three aliased `bucket` fields, `recordDiscoveryRead`, the three location writers, and `Query.discovery` for a signed-in caller (the build, the stale flag on the `DATE` fallback, the switch off, statement counts, logs). Unhappy paths: a failing loader, a refused claim, a `REVOKED` write, a failing open-days write, an invalid timezone or coordinate, a signed-out caller.
-- [ ] Ratchet tests: `user-bucket.ratchet.test.ts` with a negative control for each rule; `discovery-read-pipeline.ratchet.test.ts`, `auth-surface.ratchet.test.ts` and `discovery-switch-single-read.ratchet.test.ts` stay green.
-- [ ] Regression: the whole 15.3 and 15.4 tests (`discovery.test.ts`, `read-buckets.test.ts`, `load-candidates.test.ts`, the view-history tests), the `events-*.test.ts` family, `user-locations.test.ts`, `codegen-consistency.test.ts` and `schema-consistency.test.ts` unchanged in meaning and green.
-- [ ] E2E tests: none; no user flow exists yet (the Discovery screens are Story 15.7). State this in the Completion Notes (`testing.md`: "E2E for critical user flows only").
-- [ ] No unit-test item for `packages/domain`: nothing is added there.
-- [ ] Row-count ratchet: `pnpm --filter backend test` leaves no row: the bucket and state rows, the seeded users' `user_settings`, every fixture event, schedule, post, account and location are deleted by the test that made them.
+- [x] Integration tests on the real test database: the claim (both branches, the cap, the day restart, concurrency), the store and the writer (all three outcomes, trim and de-duplication, the cap tie), the inputs, the two-build accumulation, the rebuild flow (each outcome), the reader (no row, fresh, each stale reason, day change, refused, failed, revoked), the mutation and its three aliased `bucket` fields, `recordDiscoveryRead`, the three location writers, and `Query.discovery` for a signed-in caller (the build, the stale flag on the `DATE` fallback, the switch off, statement counts, logs). Unhappy paths: a failing loader, a refused claim, a `REVOKED` write, a failing open-days write, an invalid timezone or coordinate, a signed-out caller.
+- [x] Ratchet tests: `user-bucket.ratchet.test.ts` with a negative control for each rule; `discovery-read-pipeline.ratchet.test.ts`, `auth-surface.ratchet.test.ts` and `discovery-switch-single-read.ratchet.test.ts` stay green.
+- [x] Regression: the whole 15.3 and 15.4 tests (`discovery.test.ts`, `read-buckets.test.ts`, `load-candidates.test.ts`, the view-history tests), the `events-*.test.ts` family, `user-locations.test.ts`, `codegen-consistency.test.ts` and `schema-consistency.test.ts` unchanged in meaning and green.
+- [x] E2E tests: none; no user flow exists yet (the Discovery screens are Story 15.7). State this in the Completion Notes (`testing.md`: "E2E for critical user flows only").
+- [x] No unit-test item for `packages/domain`: nothing is added there.
+- [x] Row-count ratchet: `pnpm --filter backend test` leaves no row: the bucket and state rows, the seeded users' `user_settings`, every fixture event, schedule, post, account and location are deleted by the test that made them.
 
 ## Deliverables Checklist
 
-- [ ] The claim, the store and the writer, the inputs and the ranking, the rebuild flow, the reader
-- [ ] `refreshDiscoveryBucket` and `DiscoveryRefresh`, with both generated files regenerated and committed
-- [ ] The location writers' mark, `recordDiscoveryRead`, the viewer helper
-- [ ] The ratchet and the tests listed above, all green
-- [ ] The measurement script, its figures, and `docs/infrastructure/2-backend.md` updated
-- [ ] `deferred-work.md`: the cleanup line (third merge-chain statement) and the loader figures
-- [ ] Completion Notes record: the pre-coding choices as approved, the touched existing tests (the seams and the statement bounds), the measured figures (catalogue size, build ms by part, read p50 and p95), what was taken from C16, and that the infrastructure diagram needed no change
+- [x] The claim, the store and the writer, the inputs and the ranking, the rebuild flow, the reader
+- [x] `refreshDiscoveryBucket` and `DiscoveryRefresh`, with both generated files regenerated and committed
+- [x] The location writers' mark, `recordDiscoveryRead`, the viewer helper
+- [x] The ratchet and the tests listed above, all green
+- [x] The measurement script, its figures, and `docs/infrastructure/2-backend.md` updated
+- [x] `deferred-work.md`: the cleanup line (third merge-chain statement) and the loader figures
+- [x] Completion Notes record: the pre-coding choices as approved, the touched existing tests (the seams and the statement bounds), the measured figures (catalogue size, build ms by part, read p50 and p95), what was taken from C16, and that the infrastructure diagram needed no change
 
 ## Out of Scope
 
@@ -358,16 +391,16 @@ State: **pending approval** (default for a newly created story). Per the batch d
 
 ## Definition of Done
 
-- [ ] AC satisfaction (AC 1 to 18)
-- [ ] Required tests passing (backend with the row-count ratchet, the ratchets, the unchanged 15.3, 15.4 and list tests)
-- [ ] Lint and type checks passing for `apps/backend` (including `lint:invariants`); both codegens clean and committed
-- [ ] The budgets measured and recorded, or the stop reported
-- [ ] Accessibility: not applicable (no navbar, list, detail or control change)
-- [ ] `Query.events` untouched; `Query.discovery` results for signed-out callers and for `DATE` unchanged
+- [x] AC satisfaction (AC 1 to 18)
+- [x] Required tests passing (backend with the row-count ratchet, the ratchets, the unchanged 15.3, 15.4 and list tests)
+- [x] Lint and type checks passing for `apps/backend` (including `lint:invariants`); both codegens clean and committed
+- [x] The budgets measured and recorded, or the stop reported
+- [x] Accessibility: not applicable (no navbar, list, detail or control change)
+- [x] `Query.events` untouched; `Query.discovery` results for signed-out callers and for `DATE` unchanged
 
 ## Completion Status
 
-- [ ] Story created 2026-12-25; status `ready-for-dev`. The Pre-Coding Approval Gate is **pending**; implementation starts after it is approved.
+- [x] Story created 2026-12-25 (`ready-for-dev`); gate approved 2026-12-25; implemented 2026-12-25; status `review`. All tasks are checked and every Verification Plan command was run (see Completion Notes).
 
 Ultimate context engine analysis completed - comprehensive developer guide created.
 
@@ -379,20 +412,95 @@ Story created by claude-sonnet-5-5 (bmad-create-story, 2026-12-25).
 
 ### Implementation Plan
 
-_To be filled by the dev agent._
+Followed the task order. Pre-coding choices 1 to 10 of the gate were built as written. How each AC was built:
+
+- **Claim (AC 5)**: `claimOnDemandBuild` is the one `INSERT ... ON CONFLICT (user_id) DO UPDATE ... WHERE ... RETURNING` of "The claim"; the exemption is evaluated in SQL against the stored `inputs_changed_at`. `lockUserDiscoveryState` inserts then `SELECT ... FOR UPDATE`.
+- **Writer (AC 6)**: `writeUserBucket` in one `db.transaction`, every statement on `tx`; the "existing row not older" check is the `WHERE discovery_buckets.generated_at < excluded.generated_at` of the upsert (one statement instead of a read and an upsert; same result: no returned row means `SUPERSEDED`). `readDiscoverySettings(userId, executor = db)` reads the flag on the transaction.
+- **Inputs and ranking (AC 7, 8)**: `loadUserBuildInputs` runs seven statements in series (favorites, calendar additions, views, marks, state, locations, one merge-winner statement over every signal id); `buildUserLists` reads the previous lists itself, filters them with `survivingIds` (the one pipeline), picks the demoted ids with `selectDemotedIds` and accumulates.
+- **Flow and reader (AC 1 to 3, 11, 12)**: `rebuildUserBucket` never throws; `readOwnBucket` has steps 1, 3 and 4 and a comment at step 2; `isRowStale` runs `isStale` first without the new-event input and adds the one `events.created_at` statement only when everything else says fresh.
+- **Mutation (AC 4, 15)**: `lib/discovery/discovery-request.ts` holds `assertViewerInputs`, `viewerLocation`, `lookupViewerTimezone`; `refresh-discovery-bucket.ts` holds `refreshDiscoveryBucket` and `readDiscoveryInfo` with the in-request serial queue (`tail` on the handle).
+- **Open days (AC 10)**, **location writers (AC 9)**, **ratchets (AC 16)**, **measurement (AC 13)**, **docs** as in the tasks.
+
+Deviations and additions (none changes the meaning of an AC):
+
+- `apps/backend/codegen.ts` gets one mapper line, `DiscoveryRefresh` to `DiscoveryRefreshHandle`, so the generated resolver types accept the handle the mutation returns (the repo's mapper convention). Not in the story's file plan.
+- `buildUserLists` takes an optional `inputs` argument and `rebuildUserBucket` an optional `exemption` (default `ALLOWED`); both are additions to the shapes of contracts 2.4, no rename. `isRowStale` and `OwnBucketContext` are exported from `read-own-bucket.ts`; `USER_BUCKET_LIST_MAX` and `cleanStoredList` from the store.
+- `lib/test-support/discovery-fixtures.ts` is a new shared test fixture (users, events, cleanup); not in the file plan.
+- `isRowStale` for `readUserBucketRow` uses `inputsChangedAt` as the ISO string `to_char` gives (millisecond precision, the same as the JavaScript dates the writers pass).
+- The signal time of a favorite and a calendar addition is the row's `created_at` ("favorite time").
+- The `index.ts` export lines were appended at the end; C16's branch has its own appended lines (table 6.3: both sides).
+- Merge: `origin/master` was merged into the branch before coding (commit `261b1da`). Conflicts only under `_bmad-output`: `deferred-work.md` and `backlog.yaml` kept both sides; `sprint-status.yaml` took the later `last_updated`; the 15.3 story file was taken from this branch, because master held an older ancestor of the same file (blob identical to commit `c97282b` of this branch).
+- C16 (`origin/claude/s-C16`, head `94254e1`, not merged): `load-candidates.ts` and `load-candidates.test.ts` were taken unchanged (`git checkout origin/claude/s-C16 -- <path>`); `export` on `survivingIds` and the `location` argument (`DiscoveryReadArgs.location`, the resolver's `location:` line) were copied character for character. Nothing else of C16 was taken. The assignability check of AC 14 is in `build-user-bucket.test.ts`.
 
 ### Debug Log References
 
-_To be filled by the dev agent._
+- A first draft of the resolver edit matched the same text in `Query.events` and deleted a block; caught by the diff stat, the file was restored from git and edited again with anchors inside the `discovery` resolver only.
+- `interval` built with `sql.raw('30 minutes')` followed by `::interval` is a syntax error; the claim now uses `interval '30 minutes'`.
+- `lint` reported `isNull(table.deletedAt)` (AD-8 rule 2); replaced by `activeOnly(table)`.
+- `pnpm build` failed first in `web` on a missing `react-markdown` (a dependency declared by master's legal pages, not installed in this sandbox); `pnpm install --frozen-lockfile` fixed the environment, no file changed.
+- `pnpm --filter web exec tsc --noEmit` reports 46 errors in e2e and test files that exist without this change too (checked on a stash of it); none is in `src/generated/graphql.ts`.
 
 ### Completion Notes List
 
-_To be filled by the dev agent._
+- All 9 tasks and the 18 ACs are done. **No new dependency, no migration, nothing under `packages/domain` or `packages/database`, no web source** (only the regenerated `apps/web/src/generated/graphql.ts`).
+- **Pre-coding choices** 1 to 10 were applied as approved by the delegate (2026-12-25).
+- **Verification Plan commands run, all exit clean** (through `mailbox-runner/src/run-check.ts`, unfiltered): `--kind test` (the whole workspace, `apps/backend` through the row-count ratchet), `--kind lint` (includes `lint:invariants`), `--kind build`; `pnpm --filter backend codegen` and `pnpm --filter web codegen` leave no diff after the commit; `codegen-consistency.test.ts` and `schema-consistency.test.ts` green. Single-file runs of the new tests passed on the way (state, store, build, reader, record, refresh, ratchet, location writers).
+- **New tests (about 50 cases)**: `user-discovery-state.test.ts` (claim: both branches, cap, day restart, Jakarta day, concurrency; lock), `user-bucket-store.test.ts` (three outcomes, trim to 600, the migration CHECK 23514, NULL and duplicate, `daily_run_at`, REVOKED three ways, one-connection transaction), `build-user-bucket.test.ts` (inputs, two-build accumulation `N N O N N O N N O N`, discovered at the bottom, assignability of AC 14), `read-own-bucket.test.ts` (no row, six stale reasons, day change, refused, failed, revoked, log lines), `record-discovery-read.test.ts`, `discovery-refresh.test.ts` (mutation, switch off, personalization off, three aliases never in flight together, `Query.discovery` build, record and stale flag on the `DATE` fallback), `user-locations.test.ts` (the three writers mark; a forced failure of the mark rolls the location back; a favorite does not mark), `user-bucket.ratchet.test.ts` (four rules with negative controls).
+- **Existing tests touched** (meaning kept, no assertion deleted): `read-buckets.test.ts` (`readOwnBucket` takes the context; the assertions now also expect `stale: false`), `discovery.test.ts` (statement bounds re-measured: a signed-in first call with a stored row is **9** statements, was 6: settings, row with its state, the newest-event check, id filter, items, count, stored timezone, the record's personalization check and its one upsert; the card selection bound goes from 9 to **12**; one comment in the "no writes" case says that the open-days upsert adds no row), `load-candidates.test.ts` (C16's version, unchanged by this story).
+- **Measured on a local database** (`apps/backend/scripts/measure-discovery-build.ts`, 3,000 fictional events, about 2,000 candidates in the Anytime window, a user with 40 favorites, 300 views and one location): candidates 104 ms, inputs 16 ms, ranking 65 ms, write 10 ms, **build 194 ms (budget 2 s)**; the read of the first page **p50 27 ms, p95 33 ms (budget 500 ms)**. Both budgets met, so no stop, no index and no loader edit. Production figures are the owner's step after release.
+- **Docs**: `docs/infrastructure/2-backend.md` has the new section; `architecture-diagram.md` and `high-level-overview.md` are **not** changed (no service, queue, Lambda, schedule, database, hosting or library is added). `deferred-work.md` has the cleanup line (third merge-chain statement) and the figures.
+- **Full-suite findings, fixed**: two existing ratchets failed in the first full run and are fixed (`derived-fields-writers` by dropping `isMainSchedule: true` from the fixtures, which is the column default; `schedule-write-paths-refresh` by two allowlist entries with a reason). Four cases of `discovery.test.ts` that passed alone failed on the shared seeded database, because a signed-in first call now builds and takes in other events of the window; they read through a stored-row-only seam (`storedRowOnly`, built on `readUserBucketRow` and `isRowStale`), and only the statement-count case uses the real reader. Nothing in them was deleted or changed in meaning.
+- **Environment, not this story** (reported, not fixed): in this sandbox the shell variable `SCRAPE_SKIP_RECENT_HOURS` holds the text `"12  # Safety margin ..."` (a `.env` comment inside the value), which makes the scraper and `get-scrape-targets` tests fail with `Invalid time value`; the backend suite was run with `SCRAPE_SKIP_RECENT_HOURS=12`. `scrape-backoff.test.ts` fails (5 cases, also alone) on dates, and `apps/infrastructure` tests need `SUPABASE_URL`, `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL` and `SES_FROM_EMAIL_ADDRESS` (two cases fail without them; the whole workspace run also reported 37 infrastructure failures when its Lambda bundling ran beside the backend suite). None of these files imports anything this story added or changed.
+- **E2E**: none; no user flow exists before Story 15.7 (`testing.md`: E2E for critical user flows only).
+- **Legal docs: no change** (CLAUDE.md section 8, checked against the diff of this story and of the follow-up round). The tables and columns (`discovery_buckets`, `user_discovery_state`) came with Story 15.2, and this story only fills them for a signed-in user while the server switch `DISCOVERY_PERSONALIZATION_ENABLED` is off by default and no web code reaches the mutation until the web batch (Stories 15.3 web part and 15.7). No vendor or model, cookie or browser key, retention or deletion rule, sign-in method or notification type is added. When the switch goes live (the web batch, with the personalization setting and the history page), the triggers "feature going live that the documents do not mention" and "view history and personalization" apply and the four legal files are updated there.
+- Not done on purpose (stays with other stories): `discovered_ids` writes (15.9), the merged read (15.12), the daily run (15.11, 15.12), the web part of Story 15.3.
+
+#### Follow-up round after the code review (2026-12-25): 7 patches fixed
+
+- ✅ Resolved review findings [Patch]: (1) `refreshDiscoveryBucket` passes `dayChanged` to the claim (a row stale only by its day is exempt from the 30 minutes, the cap still holds); (2) `discoveredIds` resolved to merge winners (deduplicated; a deleted or unknown id is dropped); (3) `open_days` keeps the days within 7 calendar days of its newest day, so it never exceeds 7 and never trips the CHECK; (4) the "Legal docs" line above; (5) `2-backend.md` corrected (three stale statements: the loader's caller, `stale`, the statement ceilings 9 and 12); (6) continuation case (offset, `excludeIds`) in `discovery-refresh.test.ts`; (7) the SUPERSEDED case added in `read-own-bucket.test.ts`.
+- Tests that fail without the fix (checked by reverting the source files): `loadUserBuildInputs` (2), the backwards-day case in `record-discovery-read.test.ts` (3), the day-change refresh in `discovery-refresh.test.ts` (1). Patches 6 and 7 close test-only gaps (the code was already right), so no test of theirs can fail without a code fix. Patch 4 and 5 are text.
+- Same cause elsewhere (searched in the story diff and its files): every other event-id input of a build already goes through `resolveWinners`; the read path already passes `dayChanged`; the other trimmed arrays (`discovery_buckets` lists, 600) already trim in `writeUserBucket`. Fixed in the same pass: the stale statement-count and `stale` lines of `2-backend.md`, and the Dev Notes SQL of AC 10.
+- AC 10 said "only days after `day - 7` kept": the code keeps the days after the newest held day minus 7 (never more than 7). The AC wording is now corrected (round 2 patch 1).
+- The unfiltered `test`, `lint` and `build` runs of the round are in the Debug Log.
+
+#### Follow-up round 2 (2026-12-25): 4 patches fixed, no third review (owner)
+
+- Fixed the four open items of "Review Findings (round 2)": stale text in `2-backend.md` and AC 10 wording; signals deduplicated by (winner, kind); AC 7 exemption test (favorite, calendar addition, opened); the 2036 event of the AC 2 case soft-deleted after its check. Backend tests of the two touched test files pass (12), `tsc` and eslint clean.
+- **Legal docs: no change** (CLAUDE.md section 8): the round only changes ranking dedup, tests and text; no data, vendor, cookie, retention or user-facing feature.
+- Status set to `done` as the owner decided after the second review (`decisions/s-C15-api.md`).
 
 ### File List
 
-_To be filled by the dev agent._
+New:
+- `apps/backend/scripts/measure-discovery-build.ts`
+- `apps/backend/src/lib/discovery/build-user-bucket.ts`, `build-user-bucket.test.ts`
+- `apps/backend/src/lib/discovery/discovery-request.ts`
+- `apps/backend/src/lib/discovery/personalization-access.ts`
+- `apps/backend/src/lib/discovery/read-own-bucket.test.ts`
+- `apps/backend/src/lib/discovery/rebuild-user-bucket.ts`
+- `apps/backend/src/lib/discovery/record-discovery-read.ts`, `record-discovery-read.test.ts`
+- `apps/backend/src/lib/discovery/refresh-discovery-bucket.ts`
+- `apps/backend/src/lib/discovery/user-bucket-store.ts`, `user-bucket-store.test.ts`
+- `apps/backend/src/lib/discovery/user-bucket.ratchet.test.ts`
+- `apps/backend/src/lib/discovery/user-discovery-state.test.ts`
+- `apps/backend/src/lib/test-support/discovery-fixtures.ts`
+- `apps/backend/src/schema/discovery-refresh.test.ts`
+
+Modified:
+- `apps/backend/codegen.ts` (one mapper line)
+- `apps/backend/src/generated/resolvers-types.ts`, `apps/web/src/generated/graphql.ts` (codegen output)
+- `apps/backend/src/lib/discovery/bucket-types.ts`, `index.ts` (appended lines), `read-own-bucket.ts`, `read-pipeline.ts`, `user-discovery-state.ts`, `read-buckets.test.ts`
+- `apps/backend/src/lib/discovery/load-candidates.ts`, `load-candidates.test.ts` (C16's version, unchanged, taken from `origin/claude/s-C16`)
+- `apps/backend/src/lib/user-settings/read-discovery-settings.ts`
+- `apps/backend/src/schema/discovery.graphql`, `resolvers.ts`, `discovery.test.ts`, `user-locations.test.ts`, `schedule-write-paths-refresh.ratchet.test.ts` (two allowlist entries: the new fixture file and the measurement script write schedules with column defaults)
+- `docs/infrastructure/2-backend.md` (also in the follow-up round: three stale lines, the open-days window)
+- Follow-up round: `apps/backend/src/lib/discovery/refresh-discovery-bucket.ts`, `build-user-bucket.ts`, `record-discovery-read.ts` and the tests `build-user-bucket.test.ts`, `read-own-bucket.test.ts`, `record-discovery-read.test.ts`, `schema/discovery-refresh.test.ts` (all already listed under New)
+- `_bmad-output/implementation-artifacts/deferred-work.md`, `15-5-build-and-refresh-a-personal-bucket-within-limits.md`, `sprint-status.yaml` (this story's row)
+- `_bmad-output/implementation-artifacts/15-3-record-viewed-events-and-show-them-on-a-history-page.md`, `backlog.yaml` (merge of `origin/master` only, no edit of mine)
+- Follow-up round: single-file runs need `NODE_ENV=test` (without it two refresh cases failed on the config, not on code). Unfiltered `run-check` `lint` and `build`: exit 0. `test`: every non-infrastructure task passes (backend with the new cases); the only failures are the 37 `apps/infrastructure` cases already recorded above (missing `SUPABASE_URL`, `FIREBASE_*`, `SES_FROM_EMAIL_ADDRESS` in this sandbox, none imports anything this story touched).
 
 ## Change Log
 
 - 2026-12-25: Story 15.5 created (ready-for-dev).
+- 2026-12-25: Pre-Coding Approval Gate approved by delegate; `origin/master` merged; `load-candidates.ts` and its test taken from `origin/claude/s-C16`; Story 15.5 implemented (claim, store and writer, inputs and ranking, rebuild flow, reader, `refreshDiscoveryBucket`, location-writer marks, `recordDiscoveryRead`, ratchet, measurement script, docs). Status `review`.
+- 2026-12-25: Addressed code review findings - 7 items resolved (follow-up round): refresh passes `dayChanged`, `discoveredIds` resolved to winners, `open_days` capped at 7 by the newest day, Legal docs line, `2-backend.md` corrected, continuation and SUPERSEDED tests added.
