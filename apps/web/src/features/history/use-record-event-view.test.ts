@@ -129,4 +129,25 @@ describe('useRecordEventView', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(levels()).toEqual([0, 2])
   })
+
+  it('sends no level when the visit ends because the session ended (enabled goes false), only level 0 stays', async () => {
+    const { rerender, unmount } = renderHook(({ on }) => useRecordEventView({ eventId: 'e1', enabled: on }), { initialProps: { on: true } })
+    await vi.advanceTimersByTimeAsync(6_000)
+    rerender({ on: false })
+    await vi.advanceTimersByTimeAsync(30_000)
+    unmount()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(levels()).toEqual([0])
+  })
+
+  it('drops a further level that was waiting for level 0 when the session ends before it settles', async () => {
+    let resolveOpen: (value: unknown) => void = () => undefined
+    request.mockReturnValueOnce(new Promise((resolve) => { resolveOpen = resolve }))
+    const { rerender } = renderHook(({ on }) => useRecordEventView({ eventId: 'e1', enabled: on }), { initialProps: { on: true } })
+    await vi.advanceTimersByTimeAsync(10_000)
+    rerender({ on: false })
+    resolveOpen({ recordEventView: true })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(levels()).toEqual([0])
+  })
 })

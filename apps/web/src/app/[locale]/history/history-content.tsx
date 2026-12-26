@@ -1,11 +1,12 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { useInfiniteQuery, type InfiniteData } from "@tanstack/react-query"
 import { ArrowLeft } from "lucide-react"
 import { toast } from "sonner"
 import {
+  BUTTON_PRESS_CLASS,
   BlockingLoader,
   ConfirmActionDialog,
   EventListView,
@@ -14,8 +15,7 @@ import {
   useInfiniteScroll,
 } from "@festgrid/ui"
 import { EventCategory, EventType } from "@festgrid/shared-types"
-import { groupHistoryByDay, type HistoryDayGroup } from "@festgrid/domain/events"
-import { DayOfWeek as DomainDayOfWeek } from "@festgrid/domain/events"
+import { DayOfWeek as DomainDayOfWeek, groupHistoryByDay, type HistoryDayGroup } from "@festgrid/domain/events"
 import { GetViewHistoryDocument, useGetMySettingsQuery, type GetViewHistoryQuery } from "@/generated/graphql"
 import { graphqlClient } from "@/lib/graphql-client"
 import { Link, useRouter } from "@/i18n/navigation"
@@ -34,6 +34,8 @@ import {
 } from "@/features/history/use-keep-view-history"
 
 const PAGE_SIZE = 20
+
+const ACTION_BUTTON_CLASS = `${BUTTON_PRESS_CLASS} inline-flex min-h-11 items-center rounded-md bg-brand px-4 text-sm font-semibold hover:bg-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`
 
 type HistoryItem = GetViewHistoryQuery["events"]["items"][number]
 
@@ -68,6 +70,8 @@ export function HistoryContent() {
   const { timezone, settled: timezoneSettled } = useViewerTimezoneState()
   const [isClearOpen, setIsClearOpen] = useState(false)
   const [isBlocking, setIsBlocking] = useState(false)
+  // The button that held the focus goes away after a successful action (the list empties, the notice closes): the title takes it.
+  const titleRef = useRef<HTMLHeadingElement>(null)
   const userId = session?.user?.id ?? null
 
   // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
@@ -79,7 +83,7 @@ export function HistoryContent() {
   const settings = useGetMySettingsQuery(graphqlClient, {}, { enabled: !!session, staleTime: 60_000 })
   const keepViewHistory = settings.data?.mySettings?.keepViewHistory
 
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, status, error, refetch } = useInfiniteQuery<
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError, status, refetch } = useInfiniteQuery<
     GetViewHistoryQuery,
     Error,
     InfiniteData<GetViewHistoryQuery, string | null>,
@@ -102,8 +106,14 @@ export function HistoryContent() {
     enabled: !!session && !authLoading && timezoneSettled,
   })
 
+  // The server has more but no usable cursor can be built from the last item: the list cannot go on, and must not read as complete.
+  const lastPage = data?.pages.at(-1)
+  const isStalled = !!lastPage?.events.hasMore && !hasNextPage
+  // After a failed next page the sentinel stops asking (it would fire again at once, in a loop); the inline retry asks instead.
+  const canLoadMore = !!hasNextPage && !isFetchNextPageError
+
   const { sentinelRef } = useInfiniteScroll({
-    hasNextPage: !!hasNextPage,
+    hasNextPage: canLoadMore,
     isFetchingNextPage,
     fetchNextPage,
   })
@@ -121,13 +131,13 @@ export function HistoryContent() {
     return all
   }, [data])
 
-  // The order as shown, frozen in memory for Next and Previous on the detail page (contracts section 4.2).
+  // The order as shown, frozen in memory for Next and Previous on the detail page (contracts section 4.2). Written once the list has
+  // loaded, also when it is empty, so an emptied list does not leave the order of an earlier visit behind.
   useEffect(() => {
-    if (userId && items.length > 0) useHistoryOrderStore.getState().setOrder(userId, items)
-  }, [userId, items])
+    if (userId && status === "success") useHistoryOrderStore.getState().setOrder(userId, items)
+  }, [userId, items, status])
 
   // `now` is the clock of the data it groups, so a page left open past midnight does not regroup under the user's eyes.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   const groups = useMemo(() => groupHistoryByDay(items, new Date(), timezone), [items, timezone])
 
   const categoryLabels = useMemo(() => buildEnumLabels(Object.values(EventCategory), tCategory), [tCategory])
@@ -163,9 +173,12 @@ export function HistoryContent() {
   }
 
   const isLoading = authLoading || !timezoneSettled || status === "pending" || settings.isPending
-  const isError = status === "error"
+  // A failed next page also sets the query to `error`, but the pages already read stay on screen (the inline retry is its UI).
+  const isError = status === "error" && !data
   const isOff = keepViewHistory === false
   const hasEntries = items.length > 0
+  // Entries the grouping leaves out (no valid time) are not shown: the page reads as empty when none is left to show.
+  const hasShown = groups.length > 0
 
   const groupLabel = (group: HistoryDayGroup<HistoryItem>) => {
     if (group.kind === "today") return t("groupToday")
@@ -174,9 +187,16 @@ export function HistoryContent() {
     return dateFormatter.format(new Date(`${group.date}T00:00:00Z`))
   }
 
+  // A direct open of /history has nothing to go back to: leave for the home page instead of leaving the site.
+  const handleBack = () => {
+    if (window.history.length > 1) router.back()
+    else router.push("/")
+  }
+
   const handleTurnOn = async () => {
     try {
       await setKeepViewHistory(true)
+      titleRef.current?.focus()
     } catch {
       toast.error(t("turnOnFailed"))
     }
@@ -188,6 +208,7 @@ export function HistoryContent() {
     try {
       await clearViewHistory()
       toast(t("cleared"))
+      titleRef.current?.focus()
     } catch {
       toast.error(t("clearFailed"))
     } finally {
@@ -198,7 +219,7 @@ export function HistoryContent() {
   const offNotice = isOff ? (
     <section
       aria-labelledby="history-off-title"
-      className="mb-4 rounded-lg border-2 border-ink bg-card p-4 shadow-hard"
+      className="mb-4 rounded-lg border-2 border-ink bg-card p-4 shadow"
       data-testid="history-off-notice"
     >
       <h2 id="history-off-title" className="font-semibold">{t("offNoticeTitle")}</h2>
@@ -206,7 +227,7 @@ export function HistoryContent() {
       <button
         type="button"
         onClick={handleTurnOn}
-        className="mt-3 inline-flex min-h-11 items-center rounded-md border-2 border-ink bg-brand px-4 text-sm font-semibold hover:bg-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        className={`mt-3 ${ACTION_BUTTON_CLASS}`}
       >
         {t("turnOn")}
       </button>
@@ -237,13 +258,13 @@ export function HistoryContent() {
         <button
           type="button"
           onClick={() => void refetch()}
-          className="mt-4 inline-flex min-h-11 items-center rounded-md border-2 border-ink bg-brand px-4 text-sm font-semibold hover:bg-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className={`mt-4 ${ACTION_BUTTON_CLASS}`}
         >
           {t("retry")}
         </button>
       </div>
     )
-  } else if (!hasEntries) {
+  } else if (!hasShown) {
     // Off with nothing kept: the notice above is the explanation and "Nyalakan riwayat". Otherwise the plain empty state.
     body = isOff ? null : <p className="py-10 text-center text-muted-foreground">{t("empty")}</p>
   } else {
@@ -251,7 +272,8 @@ export function HistoryContent() {
       <div className="space-y-6">
         {groups.map((group, index) => {
           const isLast = index === groups.length - 1
-          const headingId = `history-group-${group.key}`
+          // The index keeps the id unique when the same bucket comes back (an out-of-order list).
+          const headingId = `history-group-${index}-${group.key}`
           return (
             <section key={`${group.key}-${index}`} aria-labelledby={headingId}>
               <h2 id={headingId} className="mb-2 font-mono text-sm font-bold uppercase tracking-wide">
@@ -275,30 +297,43 @@ export function HistoryContent() {
                 })}
                 sentinelRef={isLast ? sentinelRef : () => undefined}
                 isFetchingNextPage={isLast && isFetchingNextPage}
-                hasNextPage={isLast && !!hasNextPage}
+                hasNextPage={isLast && canLoadMore}
                 loadingMoreLabel={t("loadingMore")}
                 showListFooter={isLast}
               />
             </section>
           )
         })}
-        {!hasNextPage && <p className="text-sm">{t("retention")}</p>}
+        {(isFetchNextPageError || isStalled) && (
+          <div role="alert" className="py-4 text-center">
+            <p className="text-destructive dark:text-red-400">{t("loadMoreError")}</p>
+            <button
+              type="button"
+              // A failed next page asks for it again; a stalled list (no cursor) can only be read again from the start.
+              onClick={() => void (isFetchNextPageError ? fetchNextPage() : refetch())}
+              className={`mt-3 ${ACTION_BUTTON_CLASS}`}
+            >
+              {t("retry")}
+            </button>
+          </div>
+        )}
+        {!hasNextPage && !isStalled && <p className="text-sm">{t("retention")}</p>}
       </div>
     )
   }
 
   return (
     <PageContainer className="ph-no-capture">
-      <header className="mb-4 flex items-center gap-3 rounded-lg border-2 border-ink bg-card p-3 shadow-hard">
+      <header className="mb-4 flex items-center gap-3 rounded-lg border-2 border-ink bg-card p-3 shadow">
         <button
           type="button"
-          onClick={() => router.back()}
+          onClick={handleBack}
           aria-label={t("back")}
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border-2 border-ink bg-card shadow-hard focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className={`${BUTTON_PRESS_CLASS} inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
         >
           <ArrowLeft aria-hidden="true" className="h-5 w-5" />
         </button>
-        <h1 className="min-w-0 flex-1 text-lg font-bold">{t("title")}</h1>
+        <h1 ref={titleRef} tabIndex={-1} className="min-w-0 flex-1 text-lg font-bold focus:outline-none">{t("title")}</h1>
         {hasEntries && !isLoading && (
           <button
             type="button"

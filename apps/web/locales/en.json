@@ -1721,6 +1721,7 @@
     "offEmpty": "Viewed history is off. When it is on, we record the events you open so you can find them again, for 90 days. Only you can see it.",
     "loadError": "Could not load your viewed history.",
     "retry": "Try again",
+    "loadMoreError": "Could not load more events. Try again.",
     "loadingMore": "Loading more events...",
     "listLabel": "Viewed events",
     "itemLoadingLabel": "Loading viewed history",
@@ -1742,6 +1743,7 @@
     "loadError": "Could not load your privacy settings.",
     "retry": "Try again",
     "saveError": "Could not save the change. Try again.",
+    "clearFailed": "Viewed history was not deleted. The switch is off, but your saved history is still stored. Try deleting it again.",
     "historyDeleted": "Viewed history deleted"
   }
 }

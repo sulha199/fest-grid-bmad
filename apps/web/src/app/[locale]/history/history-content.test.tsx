@@ -64,13 +64,14 @@ const item = (id: string, name: string, hoursAgo: number, start = '2099-06-01') 
 let pages: Array<{ items: any[]; hasMore: boolean }> = [];
 let keep = true;
 let failHistory = false;
+let failNextPage = false;
 const historyVariables: any[] = [];
 const calls: string[] = [];
 
 const server = setupServer(
   graphql.query('getViewHistory', ({ variables }) => {
     historyVariables.push(variables);
-    if (failHistory) return HttpResponse.json({ errors: [{ message: 'boom' }] });
+    if (failHistory || (failNextPage && variables.historyCursor)) return HttpResponse.json({ errors: [{ message: 'boom' }] });
     const index = variables.historyCursor ? 1 : 0;
     return HttpResponse.json({ data: { events: pages[index] ?? { items: [], hasMore: false } } });
   }),
@@ -102,11 +103,14 @@ afterEach(() => {
   pages = [];
   keep = true;
   failHistory = false;
+  failNextPage = false;
   historyVariables.length = 0;
   calls.length = 0;
   scrollOptions = null;
   mockSession = { user: { id: 'user-1' } };
   mockPush.mockClear();
+  mockBack.mockClear();
+  Reflect.deleteProperty(window.history, 'length');
   useHistoryOrderStore.getState().clear();
 });
 afterAll(() => server.close());
@@ -243,5 +247,105 @@ describe('HistoryContent (Story 15.3, AC 9, 10, 13)', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByRole('heading')).toBeNull();
     expect(historyVariables).toHaveLength(0);
+  });
+
+  describe('review round 4 (patches)', () => {
+    it('uses no undefined shadow-hard class: the header card and the notice carry the theme shadow', async () => {
+      keep = false;
+      pages = [{ items: [item('a', 'Alpha Fest', 1)], hasMore: false }];
+      const { container } = renderPage();
+      await screen.findByTestId('history-off-notice');
+      expect(container.querySelector('[class*="shadow-hard"]')).toBeNull();
+      expect(container.querySelector('header')?.className).toMatch(/\bshadow\b/);
+      expect(screen.getByTestId('history-off-notice').className).toMatch(/\bshadow\b/);
+      expect(screen.getByRole('button', { name: 'Back' }).className).toContain('shadow-sm');
+    });
+
+    it('a failed next page shows an inline retry, stops the sentinel, and the retry loads it', async () => {
+      const user = userEvent.setup();
+      failNextPage = true;
+      pages = [{ items: [item('a', 'Alpha Fest', 1)], hasMore: true }, { items: [item('c', 'Charlie Fest', 3)], hasMore: false }];
+      renderPage();
+      await screen.findByText('Alpha Fest');
+      await waitFor(() => expect(scrollOptions?.hasNextPage).toBe(true));
+      await act(async () => { await scrollOptions!.fetchNextPage(); });
+      expect(await screen.findByText('Could not load more events. Try again.')).toBeInTheDocument();
+      expect(screen.getByText('Alpha Fest')).toBeInTheDocument();
+      expect(scrollOptions?.hasNextPage).toBe(false);
+      expect(screen.queryByText('History is kept for 90 days.')).toBeNull();
+      failNextPage = false;
+      await user.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByText('Charlie Fest')).toBeInTheDocument();
+      expect(screen.queryByText('Could not load more events. Try again.')).toBeNull();
+    });
+
+    it('keeps every group heading id unique when the same bucket comes back in an out-of-order list', async () => {
+      pages = [{ items: [item('a', 'Alpha Fest', 1), item('b', 'Bravo Fest', 60), item('c', 'Charlie Fest', 2)], hasMore: false }];
+      const { container } = renderPage();
+      await screen.findByText('Charlie Fest');
+      const ids = Array.from(container.querySelectorAll('[id]')).map((el) => el.id);
+      expect(ids.filter((id) => id.startsWith('history-group-'))).toHaveLength(3);
+      expect(new Set(ids).size).toBe(ids.length);
+    });
+
+    it('does not read as complete when the server has more but the last item gives no cursor; the retry reads the list again', async () => {
+      const user = userEvent.setup();
+      pages = [{ items: [{ ...item('a', 'Alpha Fest', 1), lastViewedAt: null }, item('b', 'Bravo Fest', 2)].reverse(), hasMore: true }];
+      renderPage();
+      await screen.findByText('Bravo Fest');
+      expect(screen.queryByText('History is kept for 90 days.')).toBeNull();
+      expect(screen.getByRole('alert')).toHaveTextContent('Could not load more events.');
+      const before = historyVariables.length;
+      await user.click(screen.getByRole('button', { name: 'Try again' }));
+      await waitFor(() => expect(historyVariables.length).toBeGreaterThan(before));
+      expect(historyVariables[before].historyCursor).toBeNull();
+    });
+
+    it('shows the empty state when the grouping leaves every entry out (no valid time)', async () => {
+      pages = [{ items: [{ ...item('a', 'Alpha Fest', 1), lastViewedAt: null }], hasMore: false }];
+      renderPage();
+      expect(await screen.findByText('Events you open will appear here')).toBeInTheDocument();
+      expect(screen.queryByText('Alpha Fest')).toBeNull();
+    });
+
+    it('Back goes to the previous page when there is one, and to the home page on a direct open', async () => {
+      const user = userEvent.setup();
+      pages = [{ items: [item('a', 'Alpha Fest', 1)], hasMore: false }];
+      renderPage();
+      await screen.findByText('Alpha Fest');
+      await user.click(screen.getByRole('button', { name: 'Back' }));
+      expect(mockPush).toHaveBeenCalledWith('/');
+      expect(mockBack).not.toHaveBeenCalled();
+      Object.defineProperty(window.history, 'length', { configurable: true, value: 3 });
+      await user.click(screen.getByRole('button', { name: 'Back' }));
+      expect(mockBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('an emptied list replaces the frozen order of an earlier visit with an empty one', async () => {
+      useHistoryOrderStore.getState().setOrder('user-1', [{ id: 'old', slug: 'old' } as any]);
+      renderPage();
+      await screen.findByText('Events you open will appear here');
+      await waitFor(() => expect(useHistoryOrderStore.getState().entries).toEqual([]));
+    });
+
+    it('moves the focus to the page title when the button that held it goes away (Clear all, Turn on history)', async () => {
+      const user = userEvent.setup();
+      pages = [{ items: [item('a', 'Alpha Fest', 1)], hasMore: false }];
+      renderPage();
+      await screen.findByText('Alpha Fest');
+      await user.click(screen.getByRole('button', { name: 'Clear all' }));
+      await user.click(await screen.findByRole('button', { name: 'Delete all' }));
+      await screen.findByText('Events you open will appear here');
+      await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus());
+    });
+
+    it('moves the focus to the page title after "Turn on history"', async () => {
+      const user = userEvent.setup();
+      keep = false;
+      renderPage();
+      await user.click(await screen.findByRole('button', { name: 'Turn on history' }));
+      await waitFor(() => expect(screen.queryByTestId('history-off-notice')).toBeNull());
+      expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+    });
   });
 });

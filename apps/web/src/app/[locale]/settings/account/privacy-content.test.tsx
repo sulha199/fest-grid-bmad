@@ -181,8 +181,25 @@ describe('PrivacyContent (Story 15.3, AC 10 and 11)', () => {
     renderPage();
     await user.click(await keepSwitch());
     await user.click(await screen.findByRole('button', { name: 'Turn off and delete' }));
-    expect(await screen.findByText('Could not save the change. Try again.')).toBeInTheDocument();
+    expect(await screen.findByText(/Viewed history was not deleted\./)).toBeInTheDocument();
+    expect(screen.queryByText('Could not save the change. Try again.')).toBeNull();
     expect(screen.getByRole('switch', { name: 'Keep viewing history' })).not.toBeChecked();
+  });
+
+  it('gives the focus back to the switch once saving ends, after "Turn off, keep history" and after "Turn off and delete"', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await keepSwitch());
+    await user.click(await screen.findByRole('button', { name: 'Turn off, keep history' }));
+    await waitFor(() => expect(calls).toContain('updateUserSettings:{"keepViewHistory":false}'));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Keep viewing history' })).toHaveFocus());
+    await user.click(screen.getByRole('switch', { name: 'Keep viewing history' }));
+    await waitFor(() => expect(keepOnServer).toBe(true));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Keep viewing history' })).toHaveFocus());
+    await user.click(screen.getByRole('switch', { name: 'Keep viewing history' }));
+    await user.click(await screen.findByRole('button', { name: 'Turn off and delete' }));
+    await waitFor(() => expect(calls).toContain('clearViewHistory'));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Keep viewing history' })).toHaveFocus());
   });
 
   it('turning it on saves at once, without a question', async () => {

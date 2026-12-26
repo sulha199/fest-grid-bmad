@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { graphqlClient } from '@/lib/graphql-client'
 import { RecordEventViewDocument } from '@/generated/graphql'
 
@@ -26,6 +26,11 @@ function sendLevel(eventId: string, level: 0 | 1 | 2): Promise<unknown> {
  * after at least 5 foreground seconds. A hidden tab does not count. Each event id is its own visit (Next and Previous restart it).
  */
 export function useRecordEventView({ eventId, enabled }: UseRecordEventViewOptions): void {
+  // The latest `enabled`, read when the visit ends: when the visit ends because the session ended (or the switch went off) `enabled` is
+  // already false, and a level sent then would be unauthenticated (a "Session expired" toast and a second sign-out) or refused.
+  const enabledRef = useRef(enabled)
+  enabledRef.current = enabled
+
   useEffect(() => {
     if (!enabled || !eventId) return
 
@@ -40,7 +45,9 @@ export function useRecordEventView({ eventId, enabled }: UseRecordEventViewOptio
       if (furtherSent) return
       furtherSent = true
       // After level 0 has settled, so the row exists when the level arrives.
-      void opened.then(() => sendLevel(eventId, level))
+      void opened.then(() => {
+        if (enabledRef.current) void sendLevel(eventId, level)
+      })
     }
     const elapsed = () => foregroundMs + (visibleSince === null ? 0 : Date.now() - visibleSince)
     const clearTimer = () => {
@@ -69,7 +76,7 @@ export function useRecordEventView({ eventId, enabled }: UseRecordEventViewOptio
       if (left) return
       left = true
       clearTimer()
-      if (!furtherSent && elapsed() >= LEVEL_1_FOREGROUND_MS) sendFurther(1)
+      if (!furtherSent && enabledRef.current && elapsed() >= LEVEL_1_FOREGROUND_MS) sendFurther(1)
     }
 
     arm()

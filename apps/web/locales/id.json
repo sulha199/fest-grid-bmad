@@ -1721,6 +1721,7 @@
     "offEmpty": "Riwayat dilihat mati. Saat menyala, kami mencatat acara yang Anda buka supaya Anda bisa menemukannya lagi, selama 90 hari. Hanya Anda yang bisa melihatnya.",
     "loadError": "Riwayat dilihat gagal dimuat.",
     "retry": "Coba lagi",
+    "loadMoreError": "Acara lainnya gagal dimuat. Coba lagi.",
     "loadingMore": "Memuat acara lainnya...",
     "listLabel": "Acara yang dilihat",
     "itemLoadingLabel": "Memuat riwayat dilihat",
@@ -1742,6 +1743,7 @@
     "loadError": "Pengaturan privasi gagal dimuat.",
     "retry": "Coba lagi",
     "saveError": "Perubahan gagal disimpan. Coba lagi.",
+    "clearFailed": "Riwayat dilihat belum terhapus. Pengaturan sudah dimatikan, tetapi riwayat tersimpan masih ada. Coba hapus lagi.",
     "historyDeleted": "Riwayat dilihat dihapus"
   }
 }

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { BlockingLoader, PageContainer, PageHeader } from "@festgrid/ui"
@@ -24,6 +24,16 @@ export function PrivacyContent() {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isBlocking, setIsBlocking] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  // The switch is disabled while saving, so the focus it held falls to <body>: it is given back once saving and the blocking loader end.
+  const switchRef = useRef<HTMLButtonElement>(null)
+  const restoreFocusRef = useRef(false)
+
+  useEffect(() => {
+    if (!isSaving && !isBlocking && restoreFocusRef.current) {
+      restoreFocusRef.current = false
+      switchRef.current?.focus()
+    }
+  }, [isSaving, isBlocking])
 
   // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
   useRequireSession()
@@ -35,6 +45,7 @@ export function PrivacyContent() {
   const keep = data?.mySettings?.keepViewHistory ?? true
 
   const save = async (value: boolean) => {
+    restoreFocusRef.current = true
     setIsSaving(true)
     try {
       await setKeepViewHistory(value)
@@ -70,7 +81,8 @@ export function PrivacyContent() {
         await clearViewHistory()
         toast(t("historyDeleted"))
       } catch {
-        toast.error(t("saveError"))
+        // The switch is saved (off) and the history is still stored: say that, not "could not save".
+        toast.error(t("clearFailed"))
       }
     } finally {
       setIsBlocking(false)
@@ -119,6 +131,7 @@ export function PrivacyContent() {
           </div>
           <Switch
             checked={keep}
+            ref={switchRef}
             disabled={isSaving}
             onCheckedChange={handleSwitch}
             aria-labelledby="keep-history-label"
