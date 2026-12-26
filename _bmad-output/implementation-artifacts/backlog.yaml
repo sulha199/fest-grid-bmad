@@ -4603,3 +4603,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:events],
      note: "Deferred from: slice review 1 of slice C15 (2026-12-26). 4 findings."}
+
+  FIND-261226-mos:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Slice C15 review 2 deferrals: recording hook re-runs and bfcache, History order store outlives the page, Next stops at loaded pages vs project rule, dialog busy guard, settings cache write",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: slice review 2 of slice C15 (2026-12-26). 9 bullets."}
