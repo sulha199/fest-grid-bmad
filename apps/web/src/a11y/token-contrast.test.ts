@@ -38,8 +38,8 @@ const PAIRS: Pair[] = [
   { fg: 'accent-foreground', bg: 'accent', min: TEXT, what: 'accent text' },
   { fg: 'success-foreground', bg: 'success', min: TEXT, what: 'success text' },
   { fg: 'destructive-foreground', bg: 'destructive', min: TEXT, what: 'destructive button text' },
-  { fg: 'muted-foreground', bg: 'muted', min: TEXT, what: 'muted text on a muted surface; the rows, badge, chips and captions of the price section (Story 12.6 Part B)' },
-  { fg: 'muted-foreground', bg: 'background', min: TEXT, what: 'muted text on the page' },
+  { fg: 'muted-foreground', bg: 'muted', min: TEXT, what: 'muted text on a muted surface; the rows, badge, chips and captions of the price section (Story 12.6 Part B); the hint of an unchosen row on its hover fill in the Scout location dialog (Story 16.7)' },
+  { fg: 'muted-foreground', bg: 'background', min: TEXT, what: 'muted text on the page; the status lines, the "Saved places" heading, the radius value and the optional-map sentence of the Scout location dialog body (Story 16.7)' },
   // Neobrutalist theme (2026-12-20): the yellow call-to-action, its hover, and the pastel category pills all carry ink text.
   { fg: 'brand-foreground', bg: 'brand', min: TEXT, what: 'Button default (yellow) text, the contact sheet and message preview headers, the "Main" mark and the bracket placeholders (Story 12.6 Part C); the rows, badge, chips and captions of the price section (Story 12.6 Part B)' },
   { fg: 'highlight-foreground', bg: 'highlight', min: TEXT, what: 'hover of the yellow button, star and climax pills' },
@@ -68,9 +68,9 @@ const PAIRS: Pair[] = [
   { fg: 'field-border', bg: 'card', min: UI, what: 'text-entry control border on a card or dialog' },
   // Story 11.25 (page body): the highlight callout (title and list), the About card, the Information tiles, the source rows, the chips,
   // the schedule badges (Upcoming, Ended) and the ended notice.
-  { fg: 'foreground', bg: 'muted', min: TEXT, what: 'highlight callout title, Upcoming badge and ended notice text on a muted surface (Story 11.25)' },
+  { fg: 'foreground', bg: 'muted', min: TEXT, what: 'highlight callout title, Upcoming badge and ended notice text on a muted surface (Story 11.25); the name of an unchosen row on its hover fill in the Scout location dialog (Story 16.7)' },
   { fg: 'foreground', bg: 'card', min: TEXT, what: 'tag and place chips, Information tiles, source row names, labelled follow button (Story 11.25)' },
-  { fg: 'muted-foreground', bg: 'card', min: TEXT, what: 'About text, schedule details and source dates on a card (Story 11.25); the rows, badge, chips and captions of the price section (Story 12.6 Part B)' },
+  { fg: 'muted-foreground', bg: 'card', min: TEXT, what: 'About text, schedule details and source dates on a card (Story 11.25); the rows, badge, chips and captions of the price section (Story 12.6 Part B); the hint of an unchosen row and the footer reason of the Scout location dialog (Story 16.7)' },
   { fg: 'primary', bg: 'card', min: TEXT, what: 'source-post links as text on a card (Story 11.25)' },
   { fg: 'destructive', bg: 'card', min: TEXT, what: 'destructive text on a card or menu (light only: the dark theme uses text-red-400)', only: 'light' },
   // Story 16.7 (`ScoutLocationDialog`): the hint line of the chosen row is `brand-foreground` on the yellow fill (muted grey there is 1.5:1 in the
@@ -120,6 +120,15 @@ describe('design token contrast', () => {
   it('every listed known failure names a real pair', () => {
     const real = new Set((Object.keys(THEMES) as Theme[]).flatMap((th) => PAIRS.filter((p) => !p.only || p.only === th).map((p) => key(th, p))));
     for (const k of Object.keys(KNOWN_BELOW_AA)) expect(real.has(k), k).toBe(true);
+  });
+});
+
+// Story 16.7 (round 2): the dark-theme error and refusal lines of the Scout location dialog are `text-red-400` (a palette value, not a
+// token: the dark `--destructive` is a button fill) on the dark `background` of the dialog body.
+describe('Scout location dialog error colour (Story 16.7)', () => {
+  const RED_400: [number, number, number] = [248, 113, 113]; // #f87171
+  it('red-400 on the dark background is at least 4.5:1', () => {
+    expect(contrastRatio(RED_400, hslTripleToRgb(THEMES.dark.background))).toBeGreaterThanOrEqual(TEXT);
   });
 });
 

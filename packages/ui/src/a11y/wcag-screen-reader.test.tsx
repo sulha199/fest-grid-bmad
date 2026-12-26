@@ -9,6 +9,7 @@
 import React from 'react';
 import { ContactSectionHarness, contactLabelsEn, contactLabelsId, phoneOption, whatsAppOption, FIXTURE_NUMBER } from './registration-contact-support';
 import { render, screen, cleanup, fireEvent, within, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { virtual } from '@guidepup/virtual-screen-reader';
 import { AppShell } from '../core/app-shell/AppShell';
@@ -860,6 +861,66 @@ describe('screen reader: the price section (Story 12.6 Part B)', () => {
       const log = await spoken(dialog, 160);
       expect(has(log, 'The saved place of this filter was deleted. Choose another place.')).toBe(true);
       expect(within(dialog).getByRole('button', { name: 'Use this place' })).toBeDisabled();
+    });
+    it.each([
+      ['denied', 'Your position was refused. Allow location for this site in your browser settings, then try again.'],
+      ['unavailable', 'Your device cannot give its position now.'],
+    ] as const)('speaks the %s device state in text, with a retry button and the reason on the disabled button', async (status, sentence) => {
+      render(<ScoutLocationDialog {...baseProps} value={{ kind: 'CURRENT_POSITION', radiusMeters: 3000 }} devicePositionStatus={status} />);
+      const dialog = await screen.findByRole('dialog');
+      const log = await spoken(dialog, 160);
+      expect(has(log, sentence)).toBe(true);
+      expect(has(log, 'button, Try finding my position again')).toBe(true);
+      expect(screen.getByRole('button', { name: 'Use this place' })).toHaveAccessibleDescription('Your position is not available. Choose another place.');
+    });
+    it('speaks the saved-places loading text in the live region, with the group busy', async () => {
+      render(<ScoutLocationDialog {...baseProps} savedLocations={[]} savedLocationsStatus="loading" />);
+      const dialog = await screen.findByRole('dialog');
+      expect(screen.getByRole('radiogroup')).toHaveAttribute('aria-busy', 'true');
+      expect(screen.getByText('Loading saved places...').closest('[role="status"]')).not.toBeNull();
+      const log = await spoken(dialog, 160);
+      expect(has(log, 'Loading saved places...')).toBe(true);
+    });
+    it('speaks an empty saved list with the three fixed rows and no "Saved places" heading', async () => {
+      render(<ScoutLocationDialog {...baseProps} savedLocations={[]} />);
+      const dialog = await screen.findByRole('dialog');
+      const log = await spoken(dialog, 160);
+      expect(has(log, 'Saved places')).toBe(false);
+      expect(has(log, 'radio, Everywhere')).toBe(true);
+      expect(has(log, 'radio, My location now')).toBe(true);
+      expect(has(log, 'radio, Pick another place...')).toBe(true);
+    });
+    it('speaks the heading of the saved rows as a heading', async () => {
+      render(<ScoutLocationDialog {...baseProps} />);
+      const dialog = await screen.findByRole('dialog');
+      const log = await spoken(dialog, 160);
+      expect(log.some((p) => p.includes('heading') && p.includes('Saved places'))).toBe(true);
+    });
+    it('speaks a picked place: the row checked, the picker, the optional-map sentence, and an enabled button', async () => {
+      render(
+        <ScoutLocationDialog
+          {...baseProps}
+          value={{ kind: 'PICKED_PLACE', label: 'Example Hall', coordinates: { latitude: -6.25, longitude: 106.85 }, radiusMeters: 3000 }}
+          pickedPlace={{ label: 'Example Hall', coordinates: { latitude: -6.25, longitude: 106.85 } }}
+          placePicker={<input aria-label="Address" type="text" defaultValue="Example Hall" />}
+        />
+      );
+      const dialog = await screen.findByRole('dialog');
+      const log = await spoken(dialog, 200);
+      expect(log.some((p) => p.startsWith('radio, Pick another place') && p.includes('checked'))).toBe(true);
+      expect(has(log, 'The map is optional: you can search by address.')).toBe(true);
+      expect(has(log, 'Address')).toBe(true);
+      expect(screen.getByRole('button', { name: 'Use this place' })).toBeEnabled();
+    });
+    it('"My location now" chosen but not asked for: the reason is the button\'s description', async () => {
+      const user = userEvent.setup();
+      render(<ScoutLocationDialog {...baseProps} />);
+      await screen.findByRole('dialog');
+      screen.getByRole('radio', { name: /^Everywhere/ }).focus();
+      await user.keyboard('{ArrowDown>}');
+      await vi.waitFor(() => expect(screen.getByRole('radio', { name: /^My location now/ })).toBeChecked());
+      await user.keyboard('{/ArrowDown}');
+      expect(screen.getByRole('button', { name: 'Use this place' })).toHaveAccessibleDescription('Press the row, or Enter, to find your position.');
     });
   });
 });

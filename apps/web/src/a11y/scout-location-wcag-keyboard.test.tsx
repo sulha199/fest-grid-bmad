@@ -4,7 +4,7 @@
  * Escape and focus return, the whole flow by address search without the map.
  */
 import React from 'react';
-import { screen, cleanup } from '@testing-library/react';
+import { screen, cleanup, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest';
 import { renderScoutDialog, scoutServer } from './scout-location-support';
@@ -13,8 +13,9 @@ import { scoutApi, resetScoutApi } from './scout-location-mocks';
 vi.mock("@/lib/graphql-client", async () => (await import("./scout-location-mocks")).scoutGraphqlClientMock());
 vi.mock("@/lib/hooks/useViewerLocation", async () => (await import("./scout-location-mocks")).scoutViewerLocationMock());
 vi.mock("@/components/providers/auth-session-provider", async () => (await import("./scout-location-mocks")).scoutAuthMock);
+vi.mock('@festgrid/ui', async (importOriginal) => (await import('./scout-location-map-mock')).withMockMapPanel(await importOriginal<object>()));
 
-beforeAll(() => scoutServer.listen({ onUnhandledRequest: 'bypass' }));
+beforeAll(() => scoutServer.listen({ onUnhandledRequest: 'error' }));
 afterAll(() => scoutServer.close());
 afterEach(() => {
   cleanup();
@@ -74,5 +75,53 @@ describe('Scout location dialog (connected): keyboard', () => {
     expect(screen.queryByText('Finding your position...')).toBeNull();
     await user.keyboard(' ');
     expect(await screen.findByText('Finding your position...')).toBeInTheDocument();
+  });
+
+  it('arrowing onto "My location now" and pressing "Use this place" does nothing: the button is disabled with its reason, and nothing was asked', async () => {
+    const user = userEvent.setup();
+    renderScoutDialog();
+    const everywhere = await screen.findByRole('radio', { name: /^Everywhere/ });
+    await vi.waitFor(() => expect(everywhere).toHaveFocus());
+    await user.keyboard('{ArrowDown>}');
+    await vi.waitFor(() => expect(screen.getByRole('radio', { name: /^My location now/ })).toBeChecked());
+    await user.keyboard('{/ArrowDown}');
+    const button = screen.getByRole('button', { name: 'Use this place' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription('Press the row, or Enter, to find your position.');
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('button', { name: 'Use this place' })).toBeEnabled();
+  });
+
+  it('the map sheet opens over the dialog: Escape closes only the sheet and focus returns to "Pick on map"; the next Escape closes the dialog and focus returns to the opener', async () => {
+    const user = userEvent.setup();
+    renderScoutDialog({ initialOpen: false });
+    const opener = screen.getByRole('button', { name: 'Location row' });
+    await user.click(opener);
+    await user.click(await screen.findByRole('radio', { name: /^Pick another place/ }));
+    const pickOnMap = screen.getByRole('button', { name: 'Pick on map' });
+    await user.click(pickOnMap);
+    expect(await screen.findByText('Select a place on the map')).toBeInTheDocument();
+    expect(screen.getByTestId('mock-map')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await vi.waitFor(() => expect(screen.queryByTestId('mock-map')).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'Choose event location' })).toBeInTheDocument();
+    await vi.waitFor(() => expect(pickOnMap).toHaveFocus());
+    await user.keyboard('{Escape}');
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(opener).toHaveFocus();
+  });
+
+  it('"Searching..." and "No results" of the address list are in a status region that exists before its text', async () => {
+    const user = userEvent.setup();
+    renderScoutDialog();
+    await user.click(await screen.findByRole('radio', { name: /^Pick another place/ }));
+    const dialog = screen.getByRole('dialog');
+    const list = screen.getByTestId('location-suggestions');
+    const region = list.querySelector('[role="status"]') as HTMLElement;
+    expect(region).toBeEmptyDOMElement();
+    fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'Exa' } });
+    await vi.waitFor(() => expect(region).toHaveTextContent(/Searching\.\.\.|No results found/));
+    expect(dialog).toContainElement(region);
+    expect(region.isConnected).toBe(true);
   });
 });

@@ -14,8 +14,9 @@ import { scoutApi, resetScoutApi, holdSavedLocations } from './scout-location-mo
 vi.mock("@/lib/graphql-client", async () => (await import("./scout-location-mocks")).scoutGraphqlClientMock());
 vi.mock("@/lib/hooks/useViewerLocation", async () => (await import("./scout-location-mocks")).scoutViewerLocationMock());
 vi.mock("@/components/providers/auth-session-provider", async () => (await import("./scout-location-mocks")).scoutAuthMock);
+vi.mock('@festgrid/ui', async (importOriginal) => (await import('./scout-location-map-mock')).withMockMapPanel(await importOriginal<object>()));
 
-beforeAll(() => scoutServer.listen({ onUnhandledRequest: 'bypass' }));
+beforeAll(() => scoutServer.listen({ onUnhandledRequest: 'error' }));
 afterAll(() => scoutServer.close());
 afterEach(() => {
   cleanup();
@@ -91,6 +92,36 @@ describe('Scout location dialog (connected): axe, every state', () => {
     await user.click(screen.getByRole('radio', { name: /^Pick another place/ }));
     fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'ab' } });
     await screen.findByText('Search an address or pick a point on the map.');
+    await expectNoViolations();
+  });
+  it('the address list states: searching or no results, announced in a status region', async () => {
+    const user = userEvent.setup();
+    renderScoutDialog();
+    await user.click(await screen.findByRole('radio', { name: /^Pick another place/ }));
+    fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'Exam' } });
+    await waitFor(() => expect(screen.getByText('No results found')).toBeInTheDocument());
+    expect(screen.getByText('No results found').closest('[role="status"]')).not.toBeNull();
+    await expectNoViolations();
+  });
+  it('the map sheet open over the dialog', async () => {
+    const user = userEvent.setup();
+    renderScoutDialog();
+    await user.click(await screen.findByRole('radio', { name: /^Pick another place/ }));
+    await user.click(screen.getByRole('button', { name: 'Pick on map' }));
+    await screen.findByTestId('mock-map');
+    await expectNoViolations();
+  });
+  it('"My location now" chosen and not asked for yet: the disabled reason', async () => {
+    const user = userEvent.setup();
+    renderScoutDialog();
+    await user.click(await screen.findByRole('radio', { name: /^My location now/ }));
+    // A click asks at once; an unasked state needs an arrow key, so check the reason after the arrow onto the row.
+    await user.click(screen.getByRole('radio', { name: /^Everywhere/ }));
+    screen.getByRole('radio', { name: /^Everywhere/ }).focus();
+    await user.keyboard('{ArrowDown>}');
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^My location now/ })).toBeChecked());
+    await user.keyboard('{/ArrowDown}');
+    expect(screen.getByText('Press the row, or Enter, to find your position.')).toBeInTheDocument();
     await expectNoViolations();
   });
 });

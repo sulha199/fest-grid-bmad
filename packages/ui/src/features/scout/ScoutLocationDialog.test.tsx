@@ -44,8 +44,9 @@ describe('ScoutLocationDialog rows', () => {
     expect(names[1]).toBe('My location nowUses your device position');
     expect(names[2]).toBe('Home, 8 km');
     expect(names[names.length - 1]).toBe('Pick another place...Search an address or pick on the map');
-    expect(screen.getByText('Saved place · 8 km')).toBeInTheDocument();
-    expect(screen.getByText('Saved places')).toBeInTheDocument();
+    // The hint is the radius, and the accessible name holds the visible name and the visible hint (WCAG 2.5.3).
+    expect(within(radioNamed('Home, 8 km')).getByText('8 km')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Saved places' })).toBeInTheDocument();
   });
 
   it('marks the row that matches the value', () => {
@@ -60,17 +61,6 @@ describe('ScoutLocationDialog rows', () => {
       expect(radioNamed(name)).toBeChecked();
       unmount();
     }
-  });
-
-  it('uses ink, not muted grey, for the hint of the chosen yellow row, and no white on the coral close hover', () => {
-    setup({ value: { kind: 'CURRENT_POSITION', radiusMeters: 3000 } });
-    const chosenHint = screen.getByText('Uses your device position');
-    expect(chosenHint).toHaveClass('text-brand-foreground');
-    expect(chosenHint).not.toHaveClass('text-muted-foreground');
-    expect(screen.getByText('No distance limit')).toHaveClass('text-muted-foreground');
-    const close = screen.getByRole('button', { name: 'Close' });
-    expect(close.className).toContain('hover:text-secondary-foreground');
-    expect(close.className).not.toContain('text-white');
   });
 
   it('gives the selected row the initial focus', () => {
@@ -277,17 +267,31 @@ describe('ScoutLocationDialog radius', () => {
     });
   });
 
-  it('never sends an empty location id: a saved value without an id keeps null while the list is not verified', async () => {
+  it('never sends an empty or null location id: a saved value with no id is gone, and an unverified saved row cannot be confirmed', async () => {
     const user = userEvent.setup();
-    for (const status of ['loading', 'error'] as const) {
+    for (const status of ['loading', 'error', 'ready'] as const) {
       const { props, unmount } = setup({
         value: { kind: 'SAVED_LOCATION', locationPreferenceId: null, radiusMeters: 3000 },
         savedLocations: [],
         savedLocationsStatus: status,
       });
-      expect(confirmButton()).toBeEnabled();
+      // A null id is gone by definition, whatever the list status says.
+      expect(screen.getByText('The saved place of this filter was deleted. Choose another place.')).toBeInTheDocument();
+      expect(confirmButton()).toBeDisabled();
       await user.click(confirmButton());
-      expect(props.onConfirm).toHaveBeenCalledWith({ kind: 'SAVED_LOCATION', locationPreferenceId: null, radiusMeters: 3000 });
+      expect(props.onConfirm).not.toHaveBeenCalled();
+      unmount();
+    }
+    for (const status of ['loading', 'error'] as const) {
+      const { props, unmount } = setup({
+        value: { kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 3000 },
+        savedLocations: [],
+        savedLocationsStatus: status,
+      });
+      expect(confirmButton()).toBeDisabled();
+      expect(screen.getByText('Your saved places must load first.')).toBeInTheDocument();
+      await user.click(confirmButton());
+      expect(props.onConfirm).not.toHaveBeenCalled();
       unmount();
     }
   });
@@ -350,6 +354,78 @@ describe('ScoutLocationDialog device position', () => {
     expect(props.onRequestDevicePosition).toHaveBeenCalledTimes(1);
   });
 
+  it('arrowing onto the device row and confirming is not possible: the button stays disabled with its reason until the position was asked for', async () => {
+    const user = userEvent.setup();
+    const { props } = setup();
+    radioNamed(/^Everywhere/).focus();
+    await user.keyboard('{ArrowDown>}');
+    await waitFor(() => expect(radioNamed(/^My location now/)).toBeChecked());
+    await user.keyboard('{/ArrowDown}');
+    expect(props.onRequestDevicePosition).not.toHaveBeenCalled();
+    expect(confirmButton()).toBeDisabled();
+    expect(screen.getByText('Press the row, or Enter, to find your position.')).toBeInTheDocument();
+    await user.click(confirmButton());
+    expect(props.onConfirm).not.toHaveBeenCalled();
+    // Asked: enabled again.
+    radioNamed(/^My location now/).focus();
+    await user.keyboard('{Enter}');
+    expect(props.onRequestDevicePosition).toHaveBeenCalledTimes(1);
+    expect(confirmButton()).toBeEnabled();
+    // Away and back by arrow keys: it must be asked again.
+    await user.click(radioNamed(/^Everywhere/));
+    radioNamed(/^Everywhere/).focus();
+    await user.keyboard('{ArrowDown>}');
+    await waitFor(() => expect(radioNamed(/^My location now/)).toBeChecked());
+    await user.keyboard('{/ArrowDown}');
+    expect(confirmButton()).toBeDisabled();
+  });
+
+  it('a filter that already uses the device position can be confirmed as it is, with no request', async () => {
+    const user = userEvent.setup();
+    const value: ScoutFilterLocation = { kind: 'CURRENT_POSITION', radiusMeters: 3000 };
+    const { props } = setup({ value });
+    expect(confirmButton()).toBeEnabled();
+    await user.click(confirmButton());
+    expect(props.onConfirm).toHaveBeenCalledWith(value);
+    expect(props.onRequestDevicePosition).not.toHaveBeenCalled();
+  });
+
+  describe('the arrow-key guard (Radix clicks the row it moved to, in a later frame than the key)', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('a quick tap (keydown, keyup, then the click with detail 0) asks nothing; a later keyboard click asks', () => {
+      vi.useFakeTimers();
+      const { props } = setup();
+      const group = screen.getByRole('radiogroup');
+      const device = radioNamed(/^My location now/);
+      fireEvent.keyDown(group, { key: 'ArrowDown' });
+      fireEvent.keyUp(group, { key: 'ArrowDown' });
+      fireEvent.click(device, { detail: 0 });
+      expect(props.onRequestDevicePosition).not.toHaveBeenCalled();
+      // The flag ends when the click was seen: the next detail-0 click (Space on a button) is a real activation.
+      fireEvent.click(device, { detail: 0 });
+      expect(props.onRequestDevicePosition).toHaveBeenCalledTimes(1);
+    });
+
+    it('the flag also ends after a short time, and on another key', () => {
+      vi.useFakeTimers();
+      const { props } = setup();
+      const group = screen.getByRole('radiogroup');
+      const device = radioNamed(/^My location now/);
+      fireEvent.keyDown(group, { key: 'ArrowDown' });
+      fireEvent.keyUp(group, { key: 'ArrowDown' });
+      vi.advanceTimersByTime(1000);
+      fireEvent.click(device, { detail: 0 });
+      expect(props.onRequestDevicePosition).toHaveBeenCalledTimes(1);
+      cleanup();
+      const second = setup();
+      fireEvent.keyDown(screen.getByRole('radiogroup'), { key: 'ArrowDown' });
+      fireEvent.keyDown(screen.getByRole('radiogroup'), { key: ' ' });
+      fireEvent.click(radioNamed(/^My location now/), { detail: 0 });
+      expect(second.props.onRequestDevicePosition).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('the refusal text sits in a status region that is in the DOM before the text, and the device and saved retries have distinct names', async () => {
     const { rerender, props } = setup({ value: { kind: 'CURRENT_POSITION', radiusMeters: 3000 } });
     const regionsBefore = screen.getAllByRole('status').length;
@@ -370,6 +446,8 @@ describe('ScoutLocationDialog device position', () => {
     expect(screen.getByText('Waiting for your position.')).toBeInTheDocument();
     await user.click(radioNamed(/^Everywhere/));
     expect(confirmButton()).toBeEnabled();
+    // Switched away mid-capture: the live region no longer announces it.
+    expect(screen.queryByText('Finding your position...')).toBeNull();
   });
 
   it.each([
@@ -384,6 +462,67 @@ describe('ScoutLocationDialog device position', () => {
     expect(screen.getByText('Your position is not available. Choose another place.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Try finding my position again' }));
     expect(props.onRequestDevicePosition).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ScoutLocationDialog focus', () => {
+  it('device retry: the button stays mounted (busy) while its request runs, and focus goes back to the chosen row after a success', async () => {
+    const user = userEvent.setup();
+    const value: ScoutFilterLocation = { kind: 'CURRENT_POSITION', radiusMeters: 3000 };
+    const { props, rerender } = setup({ value, devicePositionStatus: 'denied' });
+    const retry = screen.getByRole('button', { name: 'Try finding my position again' });
+    await user.click(retry);
+    expect(props.onRequestDevicePosition).toHaveBeenCalledTimes(1);
+    rerender(<ScoutLocationDialog {...props} devicePositionStatus="capturing" />);
+    const busy = screen.getByRole('button', { name: 'Try finding my position again' });
+    expect(busy).toBe(retry);
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    expect(busy).toHaveFocus();
+    // A click while it runs asks nothing more.
+    await user.click(busy);
+    expect(props.onRequestDevicePosition).toHaveBeenCalledTimes(1);
+    rerender(<ScoutLocationDialog {...props} devicePositionStatus="ready" />);
+    expect(screen.queryByRole('button', { name: 'Try finding my position again' })).toBeNull();
+    expect(radioNamed(/^My location now/)).toHaveFocus();
+  });
+
+  it('device retry that fails again keeps the button and its focus', async () => {
+    const user = userEvent.setup();
+    const { props, rerender } = setup({ value: { kind: 'CURRENT_POSITION', radiusMeters: 3000 }, devicePositionStatus: 'unavailable' });
+    await user.click(screen.getByRole('button', { name: 'Try finding my position again' }));
+    rerender(<ScoutLocationDialog {...props} devicePositionStatus="capturing" />);
+    rerender(<ScoutLocationDialog {...props} devicePositionStatus="denied" />);
+    expect(screen.getByRole('button', { name: 'Try finding my position again' })).toHaveFocus();
+  });
+
+  it('saved retry: the button stays mounted while the list reloads, and focus goes back to a row after a success', async () => {
+    const user = userEvent.setup();
+    const onRetry = vi.fn();
+    const { props, rerender } = setup({ savedLocations: [], savedLocationsStatus: 'error', onRetrySavedLocations: onRetry });
+    const retry = screen.getByRole('button', { name: 'Reload saved places' });
+    await user.click(retry);
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    rerender(<ScoutLocationDialog {...props} savedLocations={[]} savedLocationsStatus="loading" onRetrySavedLocations={onRetry} />);
+    const busy = screen.getByRole('button', { name: 'Reload saved places' });
+    expect(busy).toBe(retry);
+    expect(busy).toHaveFocus();
+    expect(screen.queryByRole('alert')).toBeNull();
+    rerender(<ScoutLocationDialog {...props} savedLocationsStatus="ready" onRetrySavedLocations={onRetry} />);
+    expect(screen.queryByRole('button', { name: 'Reload saved places' })).toBeNull();
+    expect(screen.getAllByRole('radio').some((r) => r === document.activeElement)).toBe(true);
+  });
+
+  it('returns focus to the control the caller names when it closes, also when the focus at opening was <body>', async () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    const ref = { current: opener };
+    try {
+      const { props, rerender } = setup({ restoreFocusTo: ref });
+      rerender(<ScoutLocationDialog {...props} restoreFocusTo={ref} open={false} />);
+      await waitFor(() => expect(opener).toHaveFocus());
+    } finally {
+      opener.remove();
+    }
   });
 });
 
@@ -417,11 +556,26 @@ describe('ScoutLocationDialog "Use this place" reasons', () => {
 });
 
 describe('getScoutLocationConfirmReason (priority table)', () => {
-  const base = { choice: 'device', devicePositionStatus: 'ready', hasPickedPlace: false, pickedPlaceStatus: 'none' } as const;
+  const base = {
+    choice: 'device',
+    devicePositionStatus: 'ready',
+    deviceAsked: true,
+    savedUnverified: false,
+    hasPickedPlace: false,
+    pickedPlaceStatus: 'none',
+  } as const;
   it.each([
     [{ ...base, choice: 'none' }, 'NO_CHOICE'],
     [{ ...base, choice: 'none', devicePositionStatus: 'capturing' }, 'NO_CHOICE'],
     [{ ...base, devicePositionStatus: 'capturing' }, 'DEVICE_WAITING'],
+    [{ ...base, devicePositionStatus: 'capturing', deviceAsked: false }, 'DEVICE_WAITING'],
+    [{ ...base, deviceAsked: false }, 'DEVICE_NOT_ASKED'],
+    [{ ...base, deviceAsked: false, devicePositionStatus: 'denied' }, 'DEVICE_NOT_ASKED'],
+    [{ ...base, choice: 'saved', savedUnverified: true }, 'SAVED_UNVERIFIED'],
+    [{ ...base, choice: 'saved', savedUnverified: true, devicePositionStatus: 'capturing' }, 'SAVED_UNVERIFIED'],
+    [{ ...base, choice: 'saved' }, null],
+    [{ ...base, choice: 'everywhere', deviceAsked: false, savedUnverified: true }, null],
+    [{ ...base, choice: 'none', savedUnverified: true }, 'NO_CHOICE'],
     [{ ...base, devicePositionStatus: 'denied' }, 'DEVICE_FAILED'],
     [{ ...base, devicePositionStatus: 'unavailable' }, 'DEVICE_FAILED'],
     [{ ...base, choice: 'picked' }, 'NO_PLACE'],
@@ -431,6 +585,7 @@ describe('getScoutLocationConfirmReason (priority table)', () => {
     [{ ...base, choice: 'picked', devicePositionStatus: 'denied', hasPickedPlace: true }, null],
     [base, null],
     [{ ...base, choice: 'everywhere', devicePositionStatus: 'denied' }, null],
+    [{ ...base, choice: 'picked', deviceAsked: false, hasPickedPlace: true }, null],
     [{ ...base, choice: 'saved', devicePositionStatus: 'capturing' }, null],
   ] as const)('%j -> %s', (input, expected) => {
     expect(getScoutLocationConfirmReason(input)).toBe(expected);
@@ -448,7 +603,8 @@ describe('ScoutLocationDialog saved places', () => {
     expect(screen.getByText('Loading saved places...')).toBeInTheDocument();
     expect(screen.getByRole('radiogroup')).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByText('The saved place of this filter was deleted. Choose another place.')).toBeNull();
-    expect(confirmButton()).toBeEnabled();
+    // The saved row cannot be verified while the list loads: held, not confirmable.
+    expect(confirmButton()).toBeDisabled();
     await user.click(radioNamed(/^Everywhere/));
     expect(confirmButton()).toBeEnabled();
     expect(props.onConfirm).not.toHaveBeenCalled();

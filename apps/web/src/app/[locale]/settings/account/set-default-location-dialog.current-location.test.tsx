@@ -5,7 +5,7 @@ vi.mock('@/lib/graphql-client', async () => {
 
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
-import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, cleanup, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterEach, afterAll, beforeEach } from 'vitest';
 import { graphql, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -48,13 +48,15 @@ const server = setupServer(
   })
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   previewShouldFail = false;
   previewVariables = [];
   mockCaptureGeo.mockResolvedValue({ latitude: -6.25, longitude: 106.85 });
 });
 afterEach(() => {
+  vi.useRealTimers();
   server.resetHandlers();
   cleanup();
   vi.clearAllMocks();
@@ -110,7 +112,10 @@ describe('SetDefaultLocationDialog: "Use my current location" shows the real add
     );
 
     const input = screen.getByPlaceholderText('Search for an address...');
-    await new Promise((r) => setTimeout(r, 200));
+    // Let the 300 ms debounce and any query run on a fake clock: nothing may be requested for the stored point.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(600);
+    });
     expect(input).toHaveValue('Stored Street 1, Exampletown');
     expect(previewVariables).toEqual([]);
 

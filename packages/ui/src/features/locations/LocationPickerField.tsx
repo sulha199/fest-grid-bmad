@@ -20,6 +20,8 @@ export function LocationPickerField({
   isCurrentLocationDisabled = false,
   isPickOnMapDisabled = false,
   isGeoCapturing = false,
+  suggestionsLayout = 'floating',
+  pickOnMapRef,
 }: LocationPickerFieldProps) {
   const [addressSearch, setAddressSearch] = useState(value ?? '');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -54,7 +56,7 @@ export function LocationPickerField({
       !resolvedPreview &&
       typedText !== null &&
       typedText === addressSearch &&
-      addressSearch.length >= 3
+      addressSearch.trim().length >= 3
     ) {
       setIsDropdownOpen(true);
     } else {
@@ -132,6 +134,7 @@ export function LocationPickerField({
         <button
           type="button"
           id="pick-on-map"
+          ref={pickOnMapRef}
           disabled={isPickOnMapDisabled}
           onClick={onPickOnMap}
           className="inline-flex items-center gap-1.5 rounded border border-input bg-background px-2.5 py-1.5 text-xs font-semibold hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed"
@@ -146,19 +149,29 @@ export function LocationPickerField({
         </p>
       )}
 
-      {/* Suggestions Dropdown */}
-      {isDropdownOpen && (
-        <div className={`absolute ${OVERLAY_MODAL_Z} w-full mt-1 bg-popover text-popover-foreground border rounded-md shadow-md max-h-60 overflow-y-auto py-1`}>
-          {isSuggestionsLoading && (
+      {/* Suggestions: the status region is always mounted, so "Searching..." and "No results" are announced when their text appears. */}
+      <div
+        className={
+          isDropdownOpen
+            ? `${suggestionsLayout === 'floating' ? `absolute ${OVERLAY_MODAL_Z}` : ''} w-full mt-1 bg-popover text-popover-foreground border rounded-md shadow-md max-h-60 overflow-y-auto py-1`
+            : 'sr-only'
+        }
+        data-testid="location-suggestions"
+        data-layout={suggestionsLayout}
+      >
+        <div role="status">
+          {isDropdownOpen && isSuggestionsLoading && (
             <div className="flex items-center gap-2 px-4 py-2 text-sm text-muted-foreground">
               <span className="animate-spin inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full" />
               {addressSearching}
             </div>
           )}
-          {!isSuggestionsLoading && suggestions.length === 0 && (
+          {isDropdownOpen && !isSuggestionsLoading && suggestions.length === 0 && (
             <div className="px-4 py-2 text-sm text-muted-foreground">{addressNoResults}</div>
           )}
-          {suggestions.map((suggestion) => (
+        </div>
+        {isDropdownOpen &&
+          suggestions.map((suggestion) => (
             <button
               key={suggestion.placeId}
               type="button"
@@ -168,8 +181,7 @@ export function LocationPickerField({
               {suggestion.description}
             </button>
           ))}
-        </div>
-      )}
+      </div>
     </div>
   );
 }

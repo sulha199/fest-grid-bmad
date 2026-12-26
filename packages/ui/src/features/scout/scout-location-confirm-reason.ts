@@ -4,7 +4,9 @@ export type ScoutLocationChoice = 'none' | 'everywhere' | 'device' | 'saved' | '
 
 export type ScoutLocationConfirmReason =
   | 'NO_CHOICE'
+  | 'SAVED_UNVERIFIED'
   | 'DEVICE_WAITING'
+  | 'DEVICE_NOT_ASKED'
   | 'DEVICE_FAILED'
   | 'NO_PLACE'
   | 'RESOLVING';
@@ -16,12 +18,18 @@ export type ScoutLocationConfirmReason =
 export function getScoutLocationConfirmReason(input: {
   choice: ScoutLocationChoice;
   devicePositionStatus: ScoutDevicePositionStatus;
+  /** The device position was asked for by click, Space, Enter or the retry button (or the filter already uses it). */
+  deviceAsked: boolean;
+  /** The chosen saved row is not in the list and the list is not read yet (loading or failed): it cannot be verified. */
+  savedUnverified: boolean;
   hasPickedPlace: boolean;
   pickedPlaceStatus: ScoutPickedPlaceStatus;
 }): ScoutLocationConfirmReason | null {
   if (input.choice === 'none') return 'NO_CHOICE';
+  if (input.choice === 'saved' && input.savedUnverified) return 'SAVED_UNVERIFIED';
   if (input.choice === 'device') {
     if (input.devicePositionStatus === 'capturing') return 'DEVICE_WAITING';
+    if (!input.deviceAsked) return 'DEVICE_NOT_ASKED';
     if (input.devicePositionStatus === 'denied' || input.devicePositionStatus === 'unavailable') return 'DEVICE_FAILED';
   }
   if (input.choice === 'picked' && !input.hasPickedPlace) {

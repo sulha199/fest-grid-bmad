@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react"
 import { useTranslations } from "next-intl"
 import {
   LocationPickerField,
@@ -8,6 +8,7 @@ import {
   type ScoutDevicePositionStatus,
   type ScoutLocationDialogLabels,
   type ScoutPickedPlaceStatus,
+  type ScoutSavedLocationsStatus,
 } from "@festgrid/ui"
 import { buildPickedPlaceLabel } from "@festgrid/domain/scout"
 import type { Coordinates, ScoutFilterLocation } from "@festgrid/shared-types"
@@ -24,9 +25,12 @@ interface ScoutLocationDialogConnectedProps {
   /** What the filter holds now; `null` is Everywhere. */
   value: ScoutFilterLocation | null
   onConfirm: (next: ScoutFilterLocation | null) => void
+  /** The control that opened the dialog (16.8's "Location" row): focus goes back to it on close. */
+  restoreFocusTo?: RefObject<HTMLElement | null>
 }
 
-const coordinatesLabel = (c: Coordinates) => `${c.latitude.toFixed(4)}, ${c.longitude.toFixed(4)}`
+// The coordinates text is built by the one label helper, never a second copy of the format.
+const coordinatesLabel = (c: Coordinates) => buildPickedPlaceLabel({ coordinates: c })
 
 /**
  * Wires `ScoutLocationDialog` to the app (Story 16.7, AD-73 rules 9 and 10): saved locations through `getMyLocations`,
@@ -35,20 +39,30 @@ const coordinatesLabel = (c: Coordinates) => `${c.latitude.toFixed(4)}, ${c.long
  * that request runs on after the dialog closes), and the address search, point preview and map through `usePlacePicker`.
  * It saves nothing: no mutation, no storage, no URL, no analytics. A place half-picked is dropped when the dialog closes.
  */
-export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConfirm }: ScoutLocationDialogConnectedProps) {
+export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConfirm, restoreFocusTo }: ScoutLocationDialogConnectedProps) {
   const t = useTranslations("ScoutLocation")
   const { session } = useAuthSession()
   const { isAvailable, captureExplicit } = useViewerLocation()
 
-  const savedQuery = useGetMyLocationsQuery(graphqlClient, {}, { enabled: open && !!session })
+  // Every query of this dialog needs a session (the resolvers call `requireAuth`): none is sent without one.
+  const hasSession = !!session
+  const savedQuery = useGetMyLocationsQuery(graphqlClient, {}, { enabled: open && hasSession })
   const savedLocations = useMemo(
     () => (savedQuery.data?.myLocations ?? []).map((l) => ({ id: l.id, name: l.name, radiusMeters: l.radius })),
     [savedQuery.data]
   )
-  const savedLocationsStatus = savedQuery.isError ? "error" : savedQuery.isLoading ? "loading" : "ready"
+  // 'ready' needs data. A failed refetch with data in the cache keeps the working list; a retry shows 'loading' (not a stale
+  // 'error'); a visitor with no session cannot read the list, so a stored saved place is "not verifiable" (never "deleted").
+  const savedLocationsStatus: ScoutSavedLocationsStatus = savedQuery.data
+    ? "ready"
+    : savedQuery.isFetching
+      ? "loading"
+      : savedQuery.isError || !hasSession
+        ? "error"
+        : "loading"
 
   const picker = usePlacePicker({
-    enabled: open,
+    enabled: open && hasSession,
     labels: { resolving: t("resolvingAddress"), previewFallback: coordinatesLabel },
   })
 
@@ -59,14 +73,8 @@ export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConf
   const closeMap = picker.map.close
   const [deviceStatus, setDeviceStatus] = useState<ScoutDevicePositionStatus>("ready")
   const deviceRequest = useRef(0)
-  // The "Pick on map" button, read when the map opens (before anything is disabled): focus goes back to it when the sheet closes.
-  const mapOpenerRef = useRef<HTMLElement | null>(null)
-  const pickerRootRef = useRef<HTMLDivElement>(null)
-  const { open: openMap } = picker.map
-  const openMapFromPicker = useCallback(() => {
-    mapOpenerRef.current = pickerRootRef.current?.querySelector<HTMLElement>("#pick-on-map") ?? null
-    openMap()
-  }, [openMap])
+  // The "Pick on map" button (a ref the picker field fills): focus goes back to it when the sheet closes.
+  const mapOpenerRef = useRef<HTMLButtonElement | null>(null)
   useEffect(() => {
     const current = valueRef.current
     const seed: PlacePickerInitial | undefined =
@@ -142,6 +150,7 @@ export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConf
     deviceDenied: t("deviceDenied"),
     deviceUnavailable: t("deviceUnavailable"),
     deviceRetry: t("deviceRetry"),
+    choiceGroupLabel: t("choiceGroupLabel"),
     savedHeading: t("savedHeading"),
     savedRowName: (name, km) => t("savedRowName", { name, count: km }),
     savedRowHint: (km) => t("savedRowHint", { count: km }),
@@ -159,6 +168,8 @@ export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConf
     confirm: t("confirm"),
     reasonNoChoice: t("reasonNoChoice"),
     reasonDeviceWaiting: t("reasonDeviceWaiting"),
+    reasonDeviceNotAsked: t("reasonDeviceNotAsked"),
+    reasonSavedUnverified: t("reasonSavedUnverified"),
     reasonDeviceFailed: t("reasonDeviceFailed"),
     reasonNoPlace: t("reasonNoPlace"),
     reasonResolving: t("reasonResolving"),
@@ -173,14 +184,15 @@ export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConf
         onConfirm={onConfirm}
         savedLocations={savedLocations}
         savedLocationsStatus={savedLocationsStatus}
-        onRetrySavedLocations={() => void savedQuery.refetch()}
+        onRetrySavedLocations={hasSession ? () => void savedQuery.refetch() : undefined}
+        restoreFocusTo={restoreFocusTo}
         devicePositionStatus={deviceStatus}
         onRequestDevicePosition={requestDevicePosition}
         pickedPlace={pickedPlace}
         pickedPlaceStatus={pickedPlaceStatus}
         labels={labels}
         placePicker={
-          <div ref={pickerRootRef} className="ph-no-capture">
+          <div className="ph-no-capture">
             <LocationPickerField
               showCurrentLocation={false}
               value={picker.text}
@@ -188,7 +200,9 @@ export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConf
               isSuggestionsLoading={picker.isSuggestionsLoading}
               onSearchInputChange={picker.onSearchInputChange}
               onSelectSuggestion={picker.onSelectSuggestion}
-              onPickOnMap={openMapFromPicker}
+              onPickOnMap={picker.map.open}
+              pickOnMapRef={mapOpenerRef}
+              suggestionsLayout="inline"
               resolvedPreview={resolvedPreview}
               labels={{
                 addressLabel: t("addressLabel"),
@@ -207,6 +221,8 @@ export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConf
         {...picker.map.sheetProps}
         className="ph-no-capture"
         restoreFocusTo={mapOpenerRef}
+        queriesEnabled={hasSession}
+        draftUntilConfirm
         labels={{
           title: t("mapSheetTitle"),
           mapSearchPlaceholder: t("mapSearchPlaceholder"),

@@ -17,7 +17,8 @@ let autocompleteInputs: string[] = []
 let previewVariables: Array<Record<string, unknown>> = []
 let failPreview = false
 let emptyPreview: "null" | "blank" | null = null
-let previewDelayMs = 0
+// A held answer: the test releases it (no sleeping in a test, `testing.md` "Time in Tests").
+let previewGate: Promise<void> | null = null
 
 const server = setupServer(
   graphql.query("addressAutocomplete", ({ variables }) => {
@@ -28,7 +29,7 @@ const server = setupServer(
   }),
   graphql.query("previewLocation", async ({ variables }) => {
     previewVariables.push(variables)
-    if (previewDelayMs) await new Promise((r) => setTimeout(r, previewDelayMs))
+    if (previewGate) await previewGate
     if (emptyPreview === "null") return HttpResponse.json({ data: { previewLocation: null } })
     if (emptyPreview === "blank") {
       return HttpResponse.json({
@@ -53,6 +54,7 @@ const server = setupServer(
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }))
 afterEach(() => {
+  vi.useRealTimers()
   cleanup()
   server.resetHandlers()
 })
@@ -62,7 +64,9 @@ beforeEach(() => {
   previewVariables = []
   failPreview = false
   emptyPreview = null
-  previewDelayMs = 0
+  previewGate = null
+  // Fake timers drive the 300 ms debounce; real time still advances so msw and React Query settle.
+  vi.useFakeTimers({ shouldAdvanceTime: true })
 })
 
 const labels = {
@@ -71,24 +75,86 @@ const labels = {
     `${c.latitude.toFixed(4)}, ${c.longitude.toFixed(4)}`,
 }
 
-function setup() {
+function setup(enabled = true) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   )
-  return { queryClient, ...renderHook(() => usePlacePicker({ enabled: true, labels }), { wrapper }) }
+  return { queryClient, ...renderHook((props: { enabled: boolean }) => usePlacePicker({ enabled: props.enabled, labels }), { wrapper, initialProps: { enabled } }) }
 }
+
+/** Lets the fake clock run (the 300 ms debounce) and the pending requests settle. */
+const advance = (ms: number) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms)
+  })
 
 describe("usePlacePicker", () => {
   it("queries suggestions only after 300 ms and at least 3 characters", async () => {
     const { result } = setup()
     act(() => result.current.onSearchInputChange("ab"))
-    await new Promise((r) => setTimeout(r, 450))
+    await advance(450)
     expect(autocompleteInputs).toEqual([])
 
     act(() => result.current.onSearchInputChange("abc"))
+    await advance(250)
+    expect(autocompleteInputs).toEqual([])
+    await advance(100)
     await waitFor(() => expect(result.current.suggestions).toHaveLength(1))
     expect(autocompleteInputs).toEqual(["abc"])
+  })
+
+  it("sends nothing while it is not enabled (no session, or the dialog is closed)", async () => {
+    const { result } = setup(false)
+    act(() => result.current.onSearchInputChange("abcd"))
+    act(() => result.current.applyPoint({ latitude: -6.2, longitude: 106.8 }))
+    await advance(1000)
+    expect(autocompleteInputs).toEqual([])
+    expect(previewVariables).toEqual([])
+  })
+
+  it("a reopening does not search or show the previous session's text (the debounced copy is stale until it catches up)", async () => {
+    const { result, rerender } = setup()
+    act(() => result.current.onSearchInputChange("abc"))
+    await advance(350)
+    await waitFor(() => expect(result.current.suggestions).toHaveLength(1))
+    expect(autocompleteInputs).toEqual(["abc"])
+    // close, and open again on a fresh draft
+    rerender({ enabled: false })
+    act(() => result.current.reset())
+    rerender({ enabled: true })
+    await advance(50)
+    expect(result.current.text).toBe("")
+    expect(result.current.suggestions).toEqual([])
+    expect(autocompleteInputs).toEqual(["abc"])
+    // once the user types, the new text is searched, once
+    act(() => result.current.onSearchInputChange("xyz"))
+    await advance(350)
+    await waitFor(() => expect(autocompleteInputs).toEqual(["abc", "xyz"]))
+  })
+
+  it("typing over a resolved address does not search the old address while the debounce catches up", async () => {
+    const { result } = setup()
+    act(() => result.current.applyPoint({ latitude: -6.2, longitude: 106.8 }))
+    await waitFor(() => expect(result.current.text).toBe("Resolved -6.2, 106.8"))
+    await advance(350) // the debounced copy is now the resolved address
+    act(() => result.current.onSearchInputChange("Resolved -6.2, 106.8x"))
+    await advance(250)
+    expect(autocompleteInputs).toEqual([])
+    expect(result.current.suggestions).toEqual([])
+    await advance(150)
+    await waitFor(() => expect(autocompleteInputs).toEqual(["Resolved -6.2, 106.8x"]))
+  })
+
+  it("typing over a chosen suggestion does not search the old description either", async () => {
+    const { result } = setup()
+    act(() => result.current.onSelectSuggestion("place-1", "1 Example Street"))
+    await advance(350)
+    act(() => result.current.onSearchInputChange("1 Example Streets"))
+    await advance(250)
+    expect(autocompleteInputs).toEqual([])
+    await advance(150)
+    await waitFor(() => expect(autocompleteInputs).toEqual(["1 Example Streets"]))
   })
 
   it("resolves a suggestion to its point and label, and centres the map on it", async () => {
@@ -153,7 +219,10 @@ describe("usePlacePicker", () => {
     const { result, queryClient } = setup()
     act(() => result.current.applyPoint({ latitude: -6.2, longitude: 106.8 }))
     await waitFor(() => expect(result.current.text).toBe("Resolved -6.2, 106.8"))
-    previewDelayMs = 150
+    let release!: () => void
+    previewGate = new Promise<void>((resolve) => {
+      release = resolve
+    })
     const before = previewVariables.length
     let refetch!: Promise<void>
     act(() => {
@@ -164,16 +233,42 @@ describe("usePlacePicker", () => {
     expect(result.current.preview?.status).toBe("resolved")
     expect(result.current.text).toBe("Resolved -6.2, 106.8")
     await act(async () => {
+      release()
       await refetch
     })
     expect(result.current.text).toBe("Resolved -6.2, 106.8")
+  })
+
+  it("a point whose earlier preview failed shows \"resolving\" again while it is fetched again, then swaps once", async () => {
+    const { result } = setup()
+    const a = { latitude: -6.2, longitude: 106.8 }
+    failPreview = true
+    act(() => result.current.applyPoint(a))
+    await waitFor(() => expect(result.current.text).toBe("-6.2000, 106.8000"))
+    failPreview = false
+    act(() => result.current.applyPoint({ latitude: -6.9, longitude: 107.1 }))
+    await waitFor(() => expect(result.current.text).toBe("Resolved -6.9, 107.1"))
+    // A again: its cached answer was an error; the service now answers, slowly.
+    let release!: () => void
+    previewGate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    act(() => result.current.applyPoint(a))
+    await waitFor(() => expect(previewVariables.length).toBeGreaterThanOrEqual(3))
+    expect(result.current.preview?.status).toBe("loading")
+    expect(result.current.isPreviewLoading).toBe(true)
+    expect(result.current.text).toBe("resolving address...")
+    await act(async () => {
+      release()
+    })
+    await waitFor(() => expect(result.current.text).toBe("Resolved -6.2, 106.8"))
   })
 
   it("an explicit re-pick of the point the dialog opened with is previewed (second visible change of the refactor, Story 16.7)", async () => {
     const { result } = setup()
     const opening = { latitude: -6.3, longitude: 106.9 }
     act(() => result.current.reset({ text: "Stored address", description: "Stored address", coordinates: opening }))
-    await new Promise((r) => setTimeout(r, 100))
+    await advance(400)
     expect(previewVariables).toEqual([])
     act(() => result.current.applyPoint(opening))
     expect(result.current.isOpeningPoint).toBe(false)
@@ -205,7 +300,7 @@ describe("usePlacePicker", () => {
     expect(result.current.text).toBe("Stored address")
     expect(result.current.isOpeningPoint).toBe(true)
     expect(result.current.map.view).toEqual({ center: opening, zoom: 15, marker: opening })
-    await new Promise((r) => setTimeout(r, 400))
+    await advance(400)
     expect(previewVariables).toEqual([])
     expect(autocompleteInputs).toEqual([])
     expect(result.current.text).toBe("Stored address")

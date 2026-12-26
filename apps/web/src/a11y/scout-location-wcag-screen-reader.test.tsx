@@ -15,7 +15,7 @@ vi.mock("@/lib/graphql-client", async () => (await import("./scout-location-mock
 vi.mock("@/lib/hooks/useViewerLocation", async () => (await import("./scout-location-mocks")).scoutViewerLocationMock());
 vi.mock("@/components/providers/auth-session-provider", async () => (await import("./scout-location-mocks")).scoutAuthMock);
 
-beforeAll(() => scoutServer.listen({ onUnhandledRequest: 'bypass' }));
+beforeAll(() => scoutServer.listen({ onUnhandledRequest: 'error' }));
 afterAll(() => scoutServer.close());
 afterEach(() => {
   cleanup();

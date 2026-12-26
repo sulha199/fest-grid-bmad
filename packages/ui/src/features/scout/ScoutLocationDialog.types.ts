@@ -24,10 +24,12 @@ export interface ScoutLocationDialogLabels {
   deviceDenied: string;
   deviceUnavailable: string;
   deviceRetry: string;
+  /** The name of the radio group of rows (not the dialog title, which is announced once by the dialog). */
+  choiceGroupLabel: string;
   savedHeading: string;
-  /** Accessible name of a saved row ("Home, 5 km"). */
+  /** Accessible name of a saved row ("Home, 5 km"): the visible name, then the visible hint (WCAG 2.5.3). */
   savedRowName: (name: string, km: number) => string;
-  /** Hint line of a saved row ("Saved place · 5 km"). */
+  /** Hint line of a saved row: its radius ("5 km"); the accessible name above holds the same words. */
   savedRowHint: (km: number) => string;
   savedLoading: string;
   savedError: string;
@@ -44,6 +46,8 @@ export interface ScoutLocationDialogLabels {
   confirm: string;
   reasonNoChoice: string;
   reasonDeviceWaiting: string;
+  reasonDeviceNotAsked: string;
+  reasonSavedUnverified: string;
   reasonDeviceFailed: string;
   reasonNoPlace: string;
   reasonResolving: string;
@@ -61,7 +65,7 @@ export interface ScoutLocationDialogProps {
   /** Optional addition to contracts 8.4 (Story 16.7): retry of a failed saved-locations read. */
   onRetrySavedLocations?: () => void;
   devicePositionStatus: ScoutDevicePositionStatus;
-  /** Called once per choosing of the device row, and by its "Try again" button. Never at opening. */
+  /** Called once per activation (click, Space, Enter) of the device row, and by its "Try again" button. Never at opening. */
   onRequestDevicePosition: () => void;
   /** The address search and map button of the "another place" row, wired by the web (`showCurrentLocation={false}`). */
   placePicker: React.ReactNode;
@@ -69,6 +73,8 @@ export interface ScoutLocationDialogProps {
   /** Optional addition (Story 16.7): why `pickedPlace` is `null`; default `'none'`. */
   pickedPlaceStatus?: ScoutPickedPlaceStatus;
   labels: ScoutLocationDialogLabels;
+  /** Optional: the control that gets focus back when the dialog closes (the editor's "Location" row). Falls back to the element focused at opening. */
+  restoreFocusTo?: React.RefObject<HTMLElement | null>;
   /** Optional addition (Story 16.7): extra classes of the dialog content (the wrapper passes `ph-no-capture`). */
   className?: string;
 }

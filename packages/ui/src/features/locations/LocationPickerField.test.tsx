@@ -249,4 +249,57 @@ describe('LocationPickerField Component', () => {
     render(<LocationPickerField {...defaultProps} value="Stored Hall, Exampletown" />);
     expect(screen.queryByText('No addresses found.')).toBeNull();
   });
+
+  describe('suggestion states (AC 14: a loading, empty or error state is announced)', () => {
+    it('keeps one status region mounted before its text appears, so "Searching..." and "No results" are announced', () => {
+      const { rerender } = render(<LocationPickerField {...defaultProps} />);
+      const regionBefore = screen.getByRole('status');
+      expect(regionBefore).toBeEmptyDOMElement();
+      fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'Exa' } });
+      rerender(<LocationPickerField {...defaultProps} isSuggestionsLoading />);
+      expect(screen.getByRole('status')).toBe(regionBefore);
+      expect(regionBefore).toHaveTextContent('Searching...');
+      rerender(<LocationPickerField {...defaultProps} isSuggestionsLoading={false} />);
+      expect(screen.getByRole('status')).toBe(regionBefore);
+      expect(regionBefore).toHaveTextContent('No addresses found.');
+    });
+
+    it('text of 3 or more spaces is not a search: no false "No results"', () => {
+      render(<LocationPickerField {...defaultProps} />);
+      fireEvent.change(screen.getByLabelText('Address'), { target: { value: '    ' } });
+      expect(screen.queryByText('No addresses found.')).toBeNull();
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
+      fireEvent.change(screen.getByLabelText('Address'), { target: { value: ' ab ' } });
+      expect(screen.queryByText('No addresses found.')).toBeNull();
+      fireEvent.change(screen.getByLabelText('Address'), { target: { value: ' abc ' } });
+      expect(screen.getByText('No addresses found.')).toBeInTheDocument();
+    });
+  });
+
+  describe('suggestionsLayout', () => {
+    const open = (layout?: 'floating' | 'inline') => {
+      render(<LocationPickerField {...defaultProps} suggestionsLayout={layout} suggestions={[{ placeId: 'p1', description: 'Example Hall' }]} />);
+      fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'Exam' } });
+      return screen.getByTestId('location-suggestions');
+    };
+
+    it('floats over what follows by default (the two older dialogs)', () => {
+      const list = open();
+      expect(list.className).toContain('absolute');
+      expect(list.dataset.layout).toBe('floating');
+    });
+
+    it('"inline" is part of the flow, so a scrolling parent cannot clip it (Scout dialog)', () => {
+      const list = open('inline');
+      expect(list.className).not.toContain('absolute');
+      expect(list.dataset.layout).toBe('inline');
+      expect(screen.getByRole('button', { name: 'Example Hall' })).toBeInTheDocument();
+    });
+  });
+
+  it('hands the "Pick on map" button to a ref', () => {
+    const ref = React.createRef<HTMLButtonElement>();
+    render(<LocationPickerField {...defaultProps} pickOnMapRef={ref} />);
+    expect(ref.current).toBe(screen.getByRole('button', { name: 'Pick on map' }));
+  });
 });

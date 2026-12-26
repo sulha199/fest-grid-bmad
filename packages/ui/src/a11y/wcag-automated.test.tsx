@@ -272,6 +272,7 @@ describe('WCAG automated ratchet', () => {
         ['saved loading', { savedLocations: [], savedLocationsStatus: 'loading' }],
         ['saved error', { savedLocations: [], savedLocationsStatus: 'error' }],
         ['saved empty', { savedLocations: [] }],
+        ['saved place unverified (list loading)', { savedLocations: [], savedLocationsStatus: 'loading', value: { kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 3000 } }],
         ['saved place gone', { value: { kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-gone', radiusMeters: 3000 } }],
         ['picked place', { value: { kind: 'PICKED_PLACE', label: 'Example Hall', coordinates: { latitude: -6.25, longitude: 106.85 }, radiusMeters: 3000 }, pickedPlace: { label: 'Example Hall', coordinates: { latitude: -6.25, longitude: 106.85 } } }],
         ['picked place failed', { value: { kind: 'PICKED_PLACE', label: 'Example Hall', coordinates: { latitude: -6.25, longitude: 106.85 }, radiusMeters: 3000 }, pickedPlaceStatus: 'failed' }],

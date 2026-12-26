@@ -1,3 +1,5 @@
+import type * as React from 'react';
+
 export interface LocationSuggestion {
   placeId: string;
   description: string;
@@ -28,6 +30,13 @@ export interface LocationPickerFieldBaseProps {
   isCurrentLocationDisabled?: boolean;
   isPickOnMapDisabled?: boolean;
   isGeoCapturing?: boolean;
+  /**
+   * `'floating'` (default): the list is absolutely positioned over what follows. `'inline'`: the list is part of the
+   * flow, so a scrolling parent (the Scout dialog's body) can never clip it; the content below moves down instead.
+   */
+  /** Optional: the "Pick on map" button, so a caller can return focus to it without searching the DOM for its id. */
+  pickOnMapRef?: React.Ref<HTMLButtonElement>;
+  suggestionsLayout?: 'floating' | 'inline';
 }
 
 /**

@@ -70,16 +70,29 @@ export function usePlacePicker({ enabled, labels }: UsePlacePickerOptions) {
   const [suggestionPoint, setSuggestionPoint] = useState<PlacePickerSuggestionPoint>({ status: "idle" })
 
   const labelsRef = useRef(labels)
-  labelsRef.current = labels
+  useEffect(() => {
+    labelsRef.current = labels
+  }, [labels])
   const suggestionRequest = useRef(0)
 
   const debouncedText = useDebounce(text, 300)
+  const debouncedRef = useRef(debouncedText)
+  useEffect(() => {
+    debouncedRef.current = debouncedText
+  }, [debouncedText])
+  // The debounced text can be older than the last reset (a reopening) or older than a text the code put there (a resolved address,
+  // a chosen suggestion): until the debounce catches up it must not be searched for, nor its cached suggestions shown.
+  const [staleText, setStaleText] = useState<string | null>(null)
+  const isDebounceStale = staleText !== null && debouncedText === staleText && debouncedText !== text
+  useEffect(() => {
+    if (staleText !== null && debouncedText !== staleText) setStaleText(null)
+  }, [debouncedText, staleText])
 
   const { data: autocompleteData, isLoading: isSuggestionsLoading } = useAddressAutocompleteQuery(
     graphqlClient,
     { input: debouncedText },
     {
-      enabled: enabled && debouncedText.trim().length >= 3 && !selectedDescription && !coordinates,
+      enabled: enabled && !isDebounceStale && debouncedText.trim().length >= 3 && !selectedDescription && !coordinates,
     }
   )
 
@@ -88,13 +101,17 @@ export function usePlacePicker({ enabled, labels }: UsePlacePickerOptions) {
   const {
     data: previewData,
     // First fetch only: a background refetch of a point already resolved must not blank the text or disable Save.
-    isLoading: isPreviewLoading,
+    isLoading: isPreviewFirstLoad,
     isError: isPreviewError,
+    isFetching: isPreviewFetching,
     isSuccess: isPreviewDone,
   } = usePreviewLocationQuery(graphqlClient, coordinates ?? { latitude: 0, longitude: 0 }, {
     enabled: enabled && !!coordinates && !isOpeningPoint,
     retry: false,
   })
+
+  // Resolving: the first fetch, or a refetch of a point whose earlier answer failed (the label must not swap silently).
+  const isPreviewLoading = isPreviewFirstLoad || (isPreviewError && isPreviewFetching)
 
   // The field shows the resolved address of the pending point (never the point the dialog opened with).
   useEffect(() => {
@@ -110,6 +127,7 @@ export function usePlacePicker({ enabled, labels }: UsePlacePickerOptions) {
 
   const reset = useCallback((initial?: PlacePickerInitial) => {
     suggestionRequest.current += 1
+    setStaleText(debouncedRef.current)
     setSuggestionPoint({ status: "idle" })
     setGeoError(null)
     setText(initial?.text ?? "")
@@ -121,15 +139,18 @@ export function usePlacePicker({ enabled, labels }: UsePlacePickerOptions) {
     setMapView(point ? { center: point, zoom: 15, marker: point } : null)
   }, [])
 
+  // Text the code put there (a resolved address, a chosen suggestion) is no search: its debounced copy is stale once the user types.
+  const hasCodeText = coordinates !== null || selectedDescription !== null
   const onSearchInputChange = useCallback((value: string) => {
     suggestionRequest.current += 1
+    if (hasCodeText) setStaleText(debouncedRef.current)
     setSuggestionPoint({ status: "idle" })
     setText(value)
     setSelectedPlaceId(null)
     setSelectedDescription(null)
     setCoordinates(null) // typing goes back to search and drops the point
     setGeoError(null)
-  }, [])
+  }, [hasCodeText])
 
   const onSelectSuggestion = useCallback((placeId: string, description: string) => {
     const request = ++suggestionRequest.current
@@ -192,6 +213,8 @@ export function usePlacePicker({ enabled, labels }: UsePlacePickerOptions) {
   const openMap = useCallback(() => setIsMapOpen(true), [])
   const closeMap = useCallback(() => setIsMapOpen(false), [])
 
+  // The two older dialogs keep every move live (a cancelled sheet reopens on the same marker: Story 2.4 AC18). A sheet opened with
+  // `draftUntilConfirm` (Scout) keeps its own draft and calls these only when the user confirms.
   const onViewStateChange = useCallback((state: { center: Coordinates; zoom: number }) => {
     setMapView((prev) => ({ ...prev, ...state, marker: prev?.marker ?? null }))
   }, [])
@@ -209,7 +232,7 @@ export function usePlacePicker({ enabled, labels }: UsePlacePickerOptions) {
 
   return {
     text,
-    suggestions: autocompleteData?.addressAutocomplete || [],
+    suggestions: isDebounceStale ? [] : autocompleteData?.addressAutocomplete || [],
     isSuggestionsLoading,
     selectedPlaceId,
     coordinates,

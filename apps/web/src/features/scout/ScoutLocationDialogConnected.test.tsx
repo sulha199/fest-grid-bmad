@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import React from 'react'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { render, screen, waitFor, fireEvent, cleanup, within } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, cleanup, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeAll, afterEach, afterAll, beforeEach } from 'vitest'
 import { graphql, HttpResponse } from 'msw'
@@ -57,6 +57,12 @@ vi.mock('@festgrid/ui', async (importOriginal) => {
       <div data-testid="mock-map" data-center={JSON.stringify(props.center)} data-marker={JSON.stringify(props.marker)}>
         <button type="button" data-testid="mock-map-click" onClick={() => props.onMarkerChange({ latitude: -6.3, longitude: 106.9 })}>
           Click Map
+        </button>
+        <button type="button" data-testid="mock-map-click-b" onClick={() => props.onMarkerChange({ latitude: -6.4, longitude: 107 })}>
+          Click Map B
+        </button>
+        <button type="button" data-testid="mock-map-select" onClick={() => props.onSelectSuggestion('place-1')}>
+          Select in sheet
         </button>
         <button type="button" onClick={props.onCancel}>Cancel map</button>
         <button type="button" disabled={props.isConfirmDisabled} onClick={props.onConfirm}>Confirm point</button>
@@ -187,6 +193,70 @@ describe('ScoutLocationDialogConnected: saved locations', () => {
     expect(screen.getAllByRole('radio')).toHaveLength(3)
     expect(requests).toEqual([])
     expect(fetchedQueries(signedOut.queryClient, 'getMyLocations')).toHaveLength(0)
+  })
+
+  it('a visitor with no session sends no request at all, even when typing in the open dialog or searching in the map sheet', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      mockSession = null
+      const { queryClient } = renderConnected()
+      fireEvent.click(await screen.findByRole('radio', { name: /^Pick another place/ }))
+      fireEvent.change(address(), { target: { value: 'Example' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Pick on map' }))
+      fireEvent.click(await screen.findByTestId('mock-map-select'))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000)
+      })
+      expect(requests).toEqual([])
+      expect(fetchedQueries(queryClient, 'addressAutocomplete')).toHaveLength(0)
+      expect(fetchedQueries(queryClient, 'previewLocation')).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a stored saved place is "not verifiable", never "deleted", for a visitor with no session; no useless retry', async () => {
+    mockSession = null
+    const { onConfirmSpy } = renderConnected({ initial: { kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 8000 } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your saved places could not be loaded.')
+    expect(screen.queryByText('The saved place of this filter was deleted. Choose another place.')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reload saved places' })).toBeNull()
+    expect(confirm()).toBeDisabled()
+    expect(screen.getByText('Your saved places must load first.')).toBeInTheDocument()
+    expect(onConfirmSpy).not.toHaveBeenCalled()
+  })
+
+  it('a failed reload keeps a list that was read before; a retry shows the loading text, not the old error', async () => {
+    const user = userEvent.setup()
+    const { queryClient } = renderConnected()
+    await screen.findByRole('radio', { name: 'Home, 8 km' })
+    savedMode = 'fail'
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ['getMyLocations'] }).catch(() => {})
+    })
+    expect(screen.getByRole('radio', { name: 'Home, 8 km' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+    cleanup()
+
+    // Retry with no data yet: while it runs the status is loading (text, busy button), not the stale error.
+    savedMode = 'fail'
+    renderConnected()
+    await screen.findByText('Your saved places could not be loaded.')
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    server.use(
+      graphql.query('getMyLocations', async () => {
+        await gate
+        return HttpResponse.json({ errors: [{ message: 'still nope' }] })
+      })
+    )
+    await user.click(screen.getByRole('button', { name: 'Reload saved places' }))
+    expect(await screen.findByText('Loading saved places...')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Reload saved places' })).toHaveAttribute('aria-busy', 'true')
+    release()
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reload saved places' })).toHaveFocus()
   })
 
   it('shows a saved row with its radius and confirms it with its id', async () => {
@@ -333,6 +403,60 @@ describe('ScoutLocationDialogConnected: another place', () => {
     await waitFor(() => expect(pickOnMap).toHaveFocus())
   })
 
+  it('a cancelled map sheet keeps nothing of its draft: the picked place and the next opening stay on the confirmed point', async () => {
+    const user = userEvent.setup()
+    const { onConfirmSpy } = renderConnected()
+    await choosePlace(user)
+    await user.click(screen.getByRole('button', { name: 'Pick on map' }))
+    await user.click(await screen.findByTestId('mock-map-click'))
+    await user.click(screen.getByRole('button', { name: 'Confirm point' }))
+    await waitFor(() => expect(confirm()).toBeEnabled())
+    // Move the marker and cancel: nothing is committed.
+    await user.click(screen.getByRole('button', { name: 'Pick on map' }))
+    expect(JSON.parse((await screen.findByTestId('mock-map')).getAttribute('data-marker') as string)).toEqual({ latitude: -6.3, longitude: 106.9 })
+    await user.click(screen.getByTestId('mock-map-click-b'))
+    expect(JSON.parse(screen.getByTestId('mock-map').getAttribute('data-marker') as string)).toEqual({ latitude: -6.4, longitude: 107 })
+    await user.click(screen.getByRole('button', { name: 'Cancel map' }))
+    await waitFor(() => expect(screen.queryByTestId('mock-map')).toBeNull())
+    await user.click(screen.getByRole('button', { name: 'Pick on map' }))
+    expect(JSON.parse((await screen.findByTestId('mock-map')).getAttribute('data-marker') as string)).toEqual({ latitude: -6.3, longitude: 106.9 })
+    // Escape drops a draft too.
+    await user.click(screen.getByTestId('mock-map-click-b'))
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByTestId('mock-map')).toBeNull())
+    await user.click(confirm())
+    expect(onConfirmSpy).toHaveBeenCalledWith(expect.objectContaining({ kind: 'PICKED_PLACE', coordinates: { latitude: -6.3, longitude: 106.9 } }))
+  })
+
+  it('a map sheet with no confirmed point never opens on a cancelled marker', async () => {
+    const user = userEvent.setup()
+    renderConnected()
+    await choosePlace(user)
+    await user.click(screen.getByRole('button', { name: 'Pick on map' }))
+    await user.click(await screen.findByTestId('mock-map-click'))
+    await user.click(screen.getByRole('button', { name: 'Cancel map' }))
+    await waitFor(() => expect(screen.queryByTestId('mock-map')).toBeNull())
+    await user.click(screen.getByRole('button', { name: 'Pick on map' }))
+    expect(JSON.parse((await screen.findByTestId('mock-map')).getAttribute('data-marker') as string)).toBeNull()
+  })
+
+  it('choosing the same in-sheet suggestion again after a failed preview asks again', async () => {
+    const user = userEvent.setup()
+    previewMode = 'fail'
+    renderConnected()
+    await choosePlace(user)
+    await user.click(screen.getByRole('button', { name: 'Pick on map' }))
+    const placeRequests = () => requests.filter((r) => r.operation === 'previewLocation' && r.variables.placeId === 'place-1')
+    await user.click(await screen.findByTestId('mock-map-select'))
+    await waitFor(() => expect(placeRequests()).toHaveLength(1))
+    await user.click(screen.getByTestId('mock-map-select'))
+    await waitFor(() => expect(placeRequests()).toHaveLength(2))
+    // and it works once the service answers
+    previewMode = 'ok'
+    await user.click(screen.getByTestId('mock-map-select'))
+    await waitFor(() => expect(JSON.parse(screen.getByTestId('mock-map').getAttribute('data-marker') as string)).toEqual({ latitude: -6.25, longitude: 106.85 }))
+  })
+
   it('closing without confirming drops a half-picked place: the next opening starts from value', async () => {
     const user = userEvent.setup()
     const { onConfirmSpy } = renderConnected({ initialOpen: false })
@@ -381,7 +505,7 @@ describe('ScoutLocationDialogConnected: device position', () => {
     const result = onConfirmSpy.mock.calls[0][0]
     // back on the row the dialog opened on, with the slider untouched: the stored radius (owner, 2026-12-26)
     expect(result).toEqual({ kind: 'CURRENT_POSITION', radiusMeters: 3000 })
-    expect(JSON.stringify(result)).not.toContain('-1')
+    expect(Object.keys(result).sort()).toEqual(['kind', 'radiusMeters'])
   })
 
   it('an arrow key onto the row selects it without asking the browser; Space asks (owner, 2026-12-26)', async () => {
@@ -393,8 +517,12 @@ describe('ScoutLocationDialogConnected: device position', () => {
     await waitFor(() => expect(screen.getByRole('radio', { name: /^My location now/ })).toBeChecked())
     await user.keyboard('{/ArrowDown}')
     expect(mockCapture).not.toHaveBeenCalled()
+    // Not asked yet: "Use this place" waits, with its reason (owner, 2026-12-26, second review).
+    expect(confirm()).toBeDisabled()
+    expect(screen.getByText('Press the row, or Enter, to find your position.')).toBeInTheDocument()
     await user.keyboard(' ')
     expect(mockCapture).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(confirm()).toBeEnabled())
   })
 
   it('shows capturing while it runs', async () => {
@@ -434,21 +562,8 @@ describe('ScoutLocationDialogConnected: device position', () => {
 })
 
 describe('ScoutLocationDialogConnected: privacy and translations', () => {
-  const sources = ['ScoutLocationDialogConnected.tsx', '../locations/use-place-picker.ts', '../locations/place-picker-map-sheet.tsx'].map((f) =>
-    readFileSync(join(__dirname, f), 'utf8')
-  )
-  const dialogSource = readFileSync(join(__dirname, '../../../../../packages/ui/src/features/scout/ScoutLocationDialog.tsx'), 'utf8')
-
-  const stripComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
-
-  it('no file of the story imports analytics, a URL state, a router or a browser store (comments left out)', () => {
-    for (const source of [...sources, dialogSource].map(stripComments)) {
-      expect(source).not.toMatch(/@festgrid\/analytics|usePostHog|capturePostHogEvent|posthog/i)
-      expect(source).not.toMatch(/from ["']nuqs["']|next\/navigation|useRouter/)
-      expect(source).not.toMatch(/localStorage|sessionStorage/)
-      expect(source).not.toMatch(/console\.(log|error|info|debug)/)
-    }
-  })
+  // The privacy claim is proved by the behaviour below (spies on analytics, storage, history and console), not by scanning sources.
+  const wrapperSource = readFileSync(join(__dirname, 'ScoutLocationDialogConnected.tsx'), 'utf8')
 
   it('a whole flow (search, map, device, confirm) sends no analytics, writes no storage, no URL and no console line', async () => {
     const user = userEvent.setup()
@@ -482,16 +597,11 @@ describe('ScoutLocationDialogConnected: privacy and translations', () => {
     vi.restoreAllMocks()
   })
 
-  it('the hook and the wrapper never put the device position anywhere but the hook of the app', () => {
-    expect(sources[1]).not.toContain('useViewerLocation')
-    expect(sources[0]).not.toMatch(/useViewerLocationStore|\.coordinate\b.*captureExplicit/)
-  })
-
   it('ScoutLocation has the same keys in English and Indonesian, and every label the wrapper reads', () => {
     const en = Object.keys(enMessages.ScoutLocation).sort()
     const id = Object.keys((idMessages as typeof enMessages).ScoutLocation).sort()
     expect(id).toEqual(en)
-    for (const key of sources[0].matchAll(/\bt\("(\w+)"/g)) expect(en).toContain(key[1])
+    for (const key of wrapperSource.matchAll(/\bt\("(\w+)"/g)) expect(en).toContain(key[1])
   })
 
   it('renders in Indonesian with the numbers of the active locale', async () => {
