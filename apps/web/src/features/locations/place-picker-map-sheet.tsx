@@ -1,14 +1,27 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useTranslations } from "next-intl"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { LocationPickerMapPanel, useDebounce } from "@festgrid/ui"
 import { useAddressAutocompleteQuery, usePreviewLocationQuery } from "@/generated/graphql"
 import { graphqlClient } from "@/lib/graphql-client"
 import type { Coordinates } from "@festgrid/shared-types"
 
-interface MapPickerSheetProps {
+export interface PlacePickerMapSheetLabels {
+  title: string
+  mapSearchPlaceholder: string
+  mapSearchSearching: string
+  mapSearchNoResults: string
+  resolvingAddressLabel: string
+  mapErrorLabel: string
+  mapCancelLabel: string
+  mapConfirmLabel: string
+}
+
+export interface PlacePickerMapSheetProps {
+  labels: PlacePickerMapSheetLabels
+  /** Only the Scout wrapper passes this (`ph-no-capture`); the other dialogs render as before. */
+  className?: string
   isOpen: boolean
   onClose: () => void
   onConfirm: (coordinates: Coordinates) => void
@@ -19,7 +32,9 @@ interface MapPickerSheetProps {
   onMarkerChange: (coords: Coordinates) => void
 }
 
-export function MapPickerSheet({
+export function PlacePickerMapSheet({
+  labels,
+  className,
   isOpen,
   onClose,
   onConfirm,
@@ -28,8 +43,7 @@ export function MapPickerSheet({
   marker,
   onViewStateChange,
   onMarkerChange,
-}: MapPickerSheetProps) {
-  const t = useTranslations("SavedLocationsPage")
+}: PlacePickerMapSheetProps) {
   const apiKey = process.env.NEXT_PUBLIC_GEOAPIFY_MAPS_API_KEY || ""
 
   // In-sheet search state
@@ -99,9 +113,12 @@ export function MapPickerSheet({
 
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="bottom" className="h-[90vh] flex flex-col p-0 gap-0 sm:max-w-none">
+      <SheetContent
+        side="bottom"
+        className={["h-[90vh] flex flex-col p-0 gap-0 sm:max-w-none", className].filter(Boolean).join(" ")}
+      >
         <SheetHeader className="px-6 py-4 border-b flex-shrink-0">
-          <SheetTitle>{t("mapSheetTitle")}</SheetTitle>
+          <SheetTitle>{labels.title}</SheetTitle>
         </SheetHeader>
 
         {isOpen && (
@@ -124,13 +141,13 @@ export function MapPickerSheet({
             onCancel={onClose}
             isConfirmDisabled={!marker}
             labels={{
-              mapSearchPlaceholder: t("mapSearchPlaceholder"),
-              mapSearchSearching: t("mapSearchSearching"),
-              mapSearchNoResults: t("mapSearchNoResults"),
-              resolvingAddressLabel: t("resolvingAddressLabel"),
-              mapErrorLabel: t("mapErrorLabel"),
-              mapCancelLabel: t("mapCancelLabel"),
-              mapConfirmLabel: t("mapConfirmLabel"),
+              mapSearchPlaceholder: labels.mapSearchPlaceholder,
+              mapSearchSearching: labels.mapSearchSearching,
+              mapSearchNoResults: labels.mapSearchNoResults,
+              resolvingAddressLabel: labels.resolvingAddressLabel,
+              mapErrorLabel: labels.mapErrorLabel,
+              mapCancelLabel: labels.mapCancelLabel,
+              mapConfirmLabel: labels.mapConfirmLabel,
             }}
           />
         )}

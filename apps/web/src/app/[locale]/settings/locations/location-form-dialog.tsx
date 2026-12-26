@@ -3,20 +3,14 @@
 import { useEffect, useState } from "react"
 import { useTranslations } from "next-intl"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
-import { BlockingLoader, useDebounce, type GeolocationCaptureError, LocationPickerField } from "@festgrid/ui"
+import { BlockingLoader, type GeolocationCaptureError, LocationPickerField } from "@festgrid/ui"
 import { useViewerLocation } from "@/lib/hooks/useViewerLocation"
 import { graphqlClient } from "@/lib/graphql-client"
-import {
-  useCreateUserLocationMutation,
-  useUpdateUserLocationMutation,
-  useAddressAutocompleteQuery,
-  usePreviewLocationQuery,
-  GetMyLocationsDocument,
-} from "@/generated/graphql"
+import { useCreateUserLocationMutation, useUpdateUserLocationMutation } from "@/generated/graphql"
 import { toast } from "sonner"
-import { Search } from "lucide-react"
 import { useQueryClient } from "@tanstack/react-query"
-import { MapPickerSheet } from "./map-picker-sheet"
+import { PlacePickerMapSheet } from "@/features/locations/place-picker-map-sheet"
+import { usePlacePicker } from "@/features/locations/use-place-picker"
 import type { Coordinates } from "@festgrid/shared-types"
 
 // Simple type for UserLocation matching our query
@@ -40,35 +34,25 @@ interface LocationFormDialogProps {
   location?: UserLocation // undefined -> Add mode, present -> Edit mode
 }
 
-const DEFAULT_CENTER: Coordinates = {
-  latitude: -6.2088,
-  longitude: 106.8456,
-}
-
 export function LocationFormDialog({ isOpen, onClose, location }: LocationFormDialogProps) {
   const t = useTranslations("SavedLocationsPage")
   const queryClient = useQueryClient()
 
   const [name, setName] = useState("")
-  const [addressSearch, setAddressSearch] = useState("")
-  const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null)
-  const [selectedDescription, setSelectedDescription] = useState<string | null>(null)
   const [radiusKm, setRadiusKm] = useState(5) // default 5 km
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false)
 
-  // Coordinate capture states
-  const [pendingCoords, setPendingCoords] = useState<Coordinates | null>(null)
-  const [isMapOpen, setIsMapOpen] = useState(false)
-  const [geoErrorMsg, setGeoErrorMsg] = useState<string | null>(null)
-
-  // Shared map-picker continuity state (AC18-AC20)
-  const [mapViewState, setMapViewState] = useState<{
-    center: Coordinates
-    zoom: number
-    marker: Coordinates | null
-  } | null>(null)
-
-  const debouncedSearch = useDebounce(addressSearch, 300)
+  const picker = usePlacePicker({
+    enabled: isOpen,
+    labels: {
+      resolving: t("resolvingAddressLabel"),
+      previewFallback: (c) =>
+        t("addressPreviewErrorFallback", { lat: c.latitude.toFixed(4), lng: c.longitude.toFixed(4) }),
+    },
+  })
+  const addressSearch = picker.text
+  const selectedPlaceId = picker.selectedPlaceId
+  const pendingCoords = picker.coordinates
+  const isPreviewLoading = picker.isPreviewLoading
 
   // Geolocation Hook — Story 0.39: shared source, always a fresh capture via captureExplicit
   const {
@@ -77,34 +61,6 @@ export function LocationFormDialog({ isOpen, onClose, location }: LocationFormDi
     captureExplicit: captureGeo,
   } = useViewerLocation()
 
-  // Autocomplete Query
-  const { data: autocompleteData, isLoading: isAutocompleteLoading } = useAddressAutocompleteQuery(
-    graphqlClient,
-    { input: debouncedSearch },
-    {
-      enabled: isOpen && debouncedSearch.trim().length >= 3 && !selectedDescription && !pendingCoords,
-    }
-  )
-
-  // Preview Query
-  const {
-    data: previewData,
-    isFetching: isPreviewLoading,
-    isError: isPreviewError,
-  } = usePreviewLocationQuery(
-    graphqlClient,
-    pendingCoords ?? { latitude: 0, longitude: 0 },
-    {
-      enabled:
-        isOpen &&
-        !!pendingCoords &&
-        (!location ||
-          pendingCoords.latitude !== location.locationDetails.coordinates.lat ||
-          pendingCoords.longitude !== location.locationDetails.coordinates.lng),
-      retry: false,
-    }
-  )
-
   const { mutateAsync: createUserLocation, isPending: isCreating } = useCreateUserLocationMutation(graphqlClient)
   const { mutateAsync: updateUserLocation, isPending: isUpdating } = useUpdateUserLocationMutation(graphqlClient)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -112,173 +68,51 @@ export function LocationFormDialog({ isOpen, onClose, location }: LocationFormDi
   const isSaving = isCreating || isUpdating || isSubmitting
 
   // Pre-populate if editing
+  const { reset: resetPicker } = picker
   useEffect(() => {
     if (isOpen) {
-      setGeoErrorMsg(null)
       if (location) {
         setName(location.name)
-        setAddressSearch(location.locationDetails.formattedAddress)
-        setSelectedDescription(location.locationDetails.formattedAddress)
-        setSelectedPlaceId(null) // no placeId needed if unchanged
         setRadiusKm(Math.round(location.radius / 1000))
-        const coords = {
-          latitude: location.locationDetails.coordinates.lat,
-          longitude: location.locationDetails.coordinates.lng,
-        }
-        setPendingCoords(coords)
-
-        // Seed continuity state on Edit mode
-        setMapViewState({
-          center: coords,
-          zoom: 15,
-          marker: coords,
+        resetPicker({
+          text: location.locationDetails.formattedAddress,
+          description: location.locationDetails.formattedAddress, // no search while the stored address is kept
+          placeId: null, // no placeId needed if unchanged
+          coordinates: {
+            latitude: location.locationDetails.coordinates.lat,
+            longitude: location.locationDetails.coordinates.lng,
+          },
         })
       } else {
         setName("")
-        setAddressSearch("")
-        setSelectedPlaceId(null)
-        setSelectedDescription(null)
-        setPendingCoords(null)
         setRadiusKm(5)
-
-        // Reset continuity state on Add mode
-        setMapViewState(null)
-      }
-      setIsDropdownOpen(false)
-    }
-  }, [isOpen, location])
-
-  // Handle preview query results
-  useEffect(() => {
-    if (pendingCoords) {
-      // Check if coordinates match edited location to prevent overriding original address
-      const isUnchanged =
-        location &&
-        pendingCoords.latitude === location.locationDetails.coordinates.lat &&
-        pendingCoords.longitude === location.locationDetails.coordinates.lng
-
-      if (isUnchanged) return
-
-      if (isPreviewLoading) {
-        setAddressSearch(t("resolvingAddressLabel"))
-      } else if (previewData?.previewLocation) {
-        setAddressSearch(previewData.previewLocation.formattedAddress || "")
-      } else if (isPreviewError) {
-        setAddressSearch(
-          t("addressPreviewErrorFallback", {
-            lat: pendingCoords.latitude.toFixed(4),
-            lng: pendingCoords.longitude.toFixed(4),
-          })
-        )
+        resetPicker()
       }
     }
-  }, [pendingCoords, previewData, isPreviewLoading, isPreviewError, location, t])
-
-  // Open dropdown if we have predictions or are loading
-  const suggestions = autocompleteData?.addressAutocomplete || []
-  useEffect(() => {
-    if (
-      isOpen &&
-      (suggestions.length > 0 || isAutocompleteLoading) &&
-      addressSearch.length >= 3 &&
-      !selectedDescription &&
-      !pendingCoords
-    ) {
-      setIsDropdownOpen(true)
-    } else {
-      setIsDropdownOpen(false)
-    }
-  }, [suggestions, addressSearch, selectedDescription, isOpen, isAutocompleteLoading, pendingCoords])
-
-  const handleAddressChange = (val: string) => {
-    setAddressSearch(val)
-    setSelectedPlaceId(null)
-    setSelectedDescription(null)
-    setPendingCoords(null) // Typing reverts mode to search and clears coordinates
-    setGeoErrorMsg(null)
-  }
-
-  const handleSelectSuggestion = (placeId: string, description: string) => {
-    setSelectedPlaceId(placeId)
-    setSelectedDescription(description)
-    setAddressSearch(description)
-    setIsDropdownOpen(false)
-
-    // Kick off AC18b background previewLocation(placeId) continuity update (fire-and-forget)
-    graphqlClient
-      .request(
-        `query previewLocation($placeId: String) {
-          previewLocation(placeId: $placeId) {
-            coordinates {
-              lat
-              lng
-            }
-          }
-        }`,
-        { placeId }
-      )
-      .then((res: any) => {
-        if (res?.previewLocation?.coordinates) {
-          const { lat, lng } = res.previewLocation.coordinates
-          setMapViewState({
-            center: { latitude: lat, longitude: lng },
-            zoom: 15,
-            marker: { latitude: lat, longitude: lng },
-          })
-        }
-      })
-      .catch((err) => {
-        console.warn("Background previewLocation resolution failed:", err)
-      })
-  }
+  }, [isOpen, location, resetPicker])
 
   const handleUseCurrentLocation = async () => {
-    setGeoErrorMsg(null)
+    picker.setGeoError(null)
     try {
       const coords = await captureGeo()
-      setSelectedPlaceId(null)
-      setSelectedDescription(null)
-      setPendingCoords(coords)
-      setAddressSearch(t("resolvingAddressLabel"))
-
-      // Update continuity state (AC2 / AC18)
-      setMapViewState({
-        center: coords,
-        zoom: 15,
-        marker: coords,
-      })
+      picker.applyPoint(coords)
     } catch (err: any) {
       console.error("Geolocation capture failed:", err)
       const errType = err.message as GeolocationCaptureError
       if (errType === "permission-denied") {
-        setGeoErrorMsg(t("geolocationPermissionDeniedError"))
+        picker.setGeoError(t("geolocationPermissionDeniedError"))
       } else if (errType === "timeout") {
-        setGeoErrorMsg(t("geolocationTimeoutError"))
+        picker.setGeoError(t("geolocationTimeoutError"))
       } else if (errType === "unavailable") {
-        setGeoErrorMsg(t("geolocationUnavailableError"))
+        picker.setGeoError(t("geolocationUnavailableError"))
       } else {
-        setGeoErrorMsg(t("locationSaveErrorAnnouncement"))
+        picker.setGeoError(t("locationSaveErrorAnnouncement"))
       }
     }
   }
 
-  const handleMapConfirm = (coords: Coordinates) => {
-    setGeoErrorMsg(null)
-    setSelectedPlaceId(null)
-    setSelectedDescription(null)
-    setPendingCoords(coords)
-    setAddressSearch(t("resolvingAddressLabel"))
-
-    // Confirm updates/synchronizes the shared continuity state
-    setMapViewState((prev) => ({
-      center: coords,
-      zoom: prev?.zoom ?? 15,
-      marker: coords,
-    }))
-  }
-
-  const isCurrentLocationDisabled = !isGeoAvailable || isGeoCapturing || isMapOpen || isPreviewLoading || isSaving
-  const isPickOnMapDisabled = isGeoCapturing || isMapOpen || isPreviewLoading || isSaving
+  const isCurrentLocationDisabled = !isGeoAvailable || isGeoCapturing || picker.map.isOpen || isPreviewLoading || isSaving
+  const isPickOnMapDisabled = isGeoCapturing || picker.map.isOpen || isPreviewLoading || isSaving
 
   const hasCoordinates = !!pendingCoords
   const hasPlaceId = !!selectedPlaceId
@@ -378,26 +212,14 @@ export function LocationFormDialog({ isOpen, onClose, location }: LocationFormDi
             {/* Address Field */}
             <LocationPickerField
               value={addressSearch}
-              suggestions={suggestions}
-              isSuggestionsLoading={isAutocompleteLoading}
-              onSearchInputChange={handleAddressChange}
-              onSelectSuggestion={handleSelectSuggestion}
+              suggestions={picker.suggestions}
+              isSuggestionsLoading={picker.isSuggestionsLoading}
+              onSearchInputChange={picker.onSearchInputChange}
+              onSelectSuggestion={picker.onSelectSuggestion}
               onUseCurrentLocation={handleUseCurrentLocation}
-              onPickOnMap={() => setIsMapOpen(true)}
-              resolvedPreview={
-                pendingCoords &&
-                !(
-                  location &&
-                  pendingCoords.latitude === location.locationDetails.coordinates.lat &&
-                  pendingCoords.longitude === location.locationDetails.coordinates.lng
-                )
-                  ? {
-                      status: isPreviewLoading ? "loading" : isPreviewError ? "error" : "resolved",
-                      text: addressSearch,
-                    }
-                  : null
-              }
-              error={geoErrorMsg}
+              onPickOnMap={picker.map.open}
+              resolvedPreview={picker.isOpeningPoint ? null : picker.preview}
+              error={picker.geoError}
               isCurrentLocationDisabled={isCurrentLocationDisabled}
               isPickOnMapDisabled={isPickOnMapDisabled}
               isGeoCapturing={isGeoCapturing}
@@ -451,27 +273,18 @@ export function LocationFormDialog({ isOpen, onClose, location }: LocationFormDi
         </DialogContent>
       </Dialog>
 
-      <MapPickerSheet
-        isOpen={isMapOpen}
-        onClose={() => setIsMapOpen(false)}
-        onConfirm={handleMapConfirm}
-        center={mapViewState?.center || DEFAULT_CENTER}
-        zoom={mapViewState?.zoom ?? 12}
-        marker={mapViewState?.marker ?? null}
-        onViewStateChange={(state) =>
-          setMapViewState((prev) => ({
-            ...prev,
-            ...state,
-            marker: prev?.marker ?? null,
-          }))
-        }
-        onMarkerChange={(coords) =>
-          setMapViewState((prev) => ({
-            center: prev?.center || coords,
-            zoom: prev?.zoom ?? 15,
-            marker: coords,
-          }))
-        }
+      <PlacePickerMapSheet
+        {...picker.map.sheetProps}
+        labels={{
+          title: t("mapSheetTitle"),
+          mapSearchPlaceholder: t("mapSearchPlaceholder"),
+          mapSearchSearching: t("mapSearchSearching"),
+          mapSearchNoResults: t("mapSearchNoResults"),
+          resolvingAddressLabel: t("resolvingAddressLabel"),
+          mapErrorLabel: t("mapErrorLabel"),
+          mapCancelLabel: t("mapCancelLabel"),
+          mapConfirmLabel: t("mapConfirmLabel"),
+        }}
       />
     </>
   )

@@ -1,0 +1,210 @@
+import React from "react"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { renderHook, act, waitFor, cleanup } from "@testing-library/react"
+import { describe, it, expect, vi, beforeAll, afterAll, afterEach, beforeEach } from "vitest"
+import { graphql, HttpResponse } from "msw"
+import { setupServer } from "msw/node"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { usePlacePicker, DEFAULT_CENTER } from "./use-place-picker"
+
+vi.mock("@/lib/graphql-client", async () => {
+  const { GraphQLClient } = await import("graphql-request")
+  return { graphqlClient: new GraphQLClient("http://localhost:4000/graphql") }
+})
+
+let autocompleteInputs: string[] = []
+let previewVariables: Array<Record<string, unknown>> = []
+let failPreview = false
+
+const server = setupServer(
+  graphql.query("addressAutocomplete", ({ variables }) => {
+    autocompleteInputs.push(variables.input)
+    return HttpResponse.json({
+      data: { addressAutocomplete: [{ placeId: "place-1", description: "1 Example Street" }] },
+    })
+  }),
+  graphql.query("previewLocation", ({ variables }) => {
+    previewVariables.push(variables)
+    if (failPreview) return HttpResponse.json({ errors: [{ message: "boom" }] })
+    const lat = (variables.latitude as number | undefined) ?? -6.1
+    const lng = (variables.longitude as number | undefined) ?? 106.7
+    return HttpResponse.json({
+      data: {
+        previewLocation: {
+          formattedAddress: `Resolved ${lat}, ${lng}`,
+          placeName: "Example Place",
+          coordinates: { lat, lng },
+          provider: "GEOAPIFY",
+        },
+      },
+    })
+  })
+)
+
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }))
+afterEach(() => {
+  cleanup()
+  server.resetHandlers()
+})
+afterAll(() => server.close())
+beforeEach(() => {
+  autocompleteInputs = []
+  previewVariables = []
+  failPreview = false
+})
+
+const labels = {
+  resolving: "resolving address...",
+  previewFallback: (c: { latitude: number; longitude: number }) =>
+    `${c.latitude.toFixed(4)}, ${c.longitude.toFixed(4)}`,
+}
+
+function setup(options: { previewGate?: "after-map-confirm" } = {}) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const wrapper = ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  )
+  return renderHook(() => usePlacePicker({ enabled: true, labels, ...options }), { wrapper })
+}
+
+describe("usePlacePicker", () => {
+  it("queries suggestions only after 300 ms and at least 3 characters", async () => {
+    const { result } = setup()
+    act(() => result.current.onSearchInputChange("ab"))
+    await new Promise((r) => setTimeout(r, 450))
+    expect(autocompleteInputs).toEqual([])
+
+    act(() => result.current.onSearchInputChange("abc"))
+    await waitFor(() => expect(result.current.suggestions).toHaveLength(1))
+    expect(autocompleteInputs).toEqual(["abc"])
+  })
+
+  it("resolves a suggestion to its point and label, and centres the map on it", async () => {
+    const { result } = setup()
+    act(() => result.current.onSelectSuggestion("place-1", "1 Example Street"))
+    expect(result.current.text).toBe("1 Example Street")
+    expect(result.current.suggestionPoint.status).toBe("loading")
+    await waitFor(() => expect(result.current.suggestionPoint.status).toBe("resolved"))
+    expect(result.current.suggestionPoint.formattedAddress).toBe("Resolved -6.1, 106.7")
+    expect(result.current.suggestionPoint.placeName).toBe("Example Place")
+    expect(result.current.suggestionPoint.coordinates).toEqual({ latitude: -6.1, longitude: 106.7 })
+    expect(result.current.map.view).toEqual({
+      center: { latitude: -6.1, longitude: 106.7 },
+      zoom: 15,
+      marker: { latitude: -6.1, longitude: 106.7 },
+    })
+    // a suggestion is not a pending point
+    expect(result.current.coordinates).toBeNull()
+  })
+
+  it("leaves the point null and reports an error when the suggestion preview fails", async () => {
+    failPreview = true
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    const { result } = setup()
+    act(() => result.current.onSelectSuggestion("place-1", "1 Example Street"))
+    await waitFor(() => expect(result.current.suggestionPoint.status).toBe("error"))
+    expect(result.current.suggestionPoint.coordinates).toBeUndefined()
+    expect(result.current.map.view).toBeNull()
+    expect(warn).toHaveBeenCalledWith("Background previewLocation resolution failed")
+    warn.mockRestore()
+  })
+
+  it("previews an applied point: loading, then the resolved address", async () => {
+    const { result } = setup()
+    act(() => result.current.applyPoint({ latitude: -6.2, longitude: 106.8 }))
+    expect(result.current.text).toBe("resolving address...")
+    expect(result.current.preview?.status).toBe("loading")
+    await waitFor(() => expect(result.current.preview?.status).toBe("resolved"))
+    expect(result.current.text).toBe("Resolved -6.2, 106.8")
+  })
+
+  it("falls back to the coordinates when the point preview fails", async () => {
+    failPreview = true
+    const { result } = setup()
+    act(() => result.current.applyPoint({ latitude: -6.2, longitude: 106.8 }))
+    await waitFor(() => expect(result.current.preview?.status).toBe("error"))
+    expect(result.current.text).toBe("-6.2000, 106.8000")
+  })
+
+  it("typing clears the choice, the point and the geolocation error", async () => {
+    const { result } = setup()
+    act(() => result.current.applyPoint({ latitude: -6.2, longitude: 106.8 }))
+    await waitFor(() => expect(result.current.preview?.status).toBe("resolved"))
+    act(() => result.current.setGeoError("denied"))
+    act(() => result.current.onSearchInputChange("new"))
+    expect(result.current.coordinates).toBeNull()
+    expect(result.current.selectedPlaceId).toBeNull()
+    expect(result.current.geoError).toBeNull()
+    expect(result.current.preview).toBeNull()
+    expect(result.current.text).toBe("new")
+  })
+
+  it("reset(initial) seeds an edit and does not preview the point the dialog opened with", async () => {
+    const { result } = setup()
+    const opening = { latitude: -6.3, longitude: 106.9 }
+    act(() => result.current.reset({ text: "Stored address", description: "Stored address", coordinates: opening }))
+    expect(result.current.text).toBe("Stored address")
+    expect(result.current.isOpeningPoint).toBe(true)
+    expect(result.current.map.view).toEqual({ center: opening, zoom: 15, marker: opening })
+    await new Promise((r) => setTimeout(r, 400))
+    expect(previewVariables).toEqual([])
+    expect(autocompleteInputs).toEqual([])
+    expect(result.current.text).toBe("Stored address")
+
+    // a changed point is previewed
+    act(() => result.current.applyPoint({ latitude: -6.4, longitude: 107 }))
+    await waitFor(() => expect(result.current.text).toBe("Resolved -6.4, 107"))
+    expect(result.current.isOpeningPoint).toBe(false)
+  })
+
+  it("reset() without an initial value clears everything", () => {
+    const { result } = setup()
+    act(() => result.current.onSearchInputChange("abc"))
+    act(() => result.current.reset())
+    expect(result.current.text).toBe("")
+    expect(result.current.coordinates).toBeNull()
+    expect(result.current.map.view).toBeNull()
+    expect(result.current.map.sheetProps.center).toEqual(DEFAULT_CENTER)
+    expect(result.current.map.sheetProps.zoom).toBe(12)
+  })
+
+  it("a map confirm keeps the zoom and sets the marker; marker and view changes update the view", async () => {
+    const { result } = setup()
+    act(() => result.current.map.sheetProps.onViewStateChange({ center: { latitude: -6.5, longitude: 106.5 }, zoom: 9 }))
+    act(() => result.current.map.sheetProps.onMarkerChange({ latitude: -6.6, longitude: 106.6 }))
+    expect(result.current.map.view).toEqual({
+      center: { latitude: -6.5, longitude: 106.5 },
+      zoom: 9,
+      marker: { latitude: -6.6, longitude: 106.6 },
+    })
+    act(() => result.current.map.sheetProps.onConfirm({ latitude: -6.6, longitude: 106.6 }))
+    expect(result.current.map.view?.zoom).toBe(9)
+    expect(result.current.coordinates).toEqual({ latitude: -6.6, longitude: 106.6 })
+    await waitFor(() => expect(result.current.text).toBe("Resolved -6.6, 106.6"))
+  })
+
+  it("opens and closes the map", () => {
+    const { result } = setup()
+    act(() => result.current.map.open())
+    expect(result.current.map.isOpen).toBe(true)
+    act(() => result.current.map.close())
+    expect(result.current.map.isOpen).toBe(false)
+  })
+
+  it("never reads the device position", () => {
+    const source = readFileSync(join(__dirname, "use-place-picker.ts"), "utf8")
+    expect(source).not.toContain("useViewerLocation")
+    expect(source).not.toContain("navigator.geolocation")
+  })
+
+  it("temporary gate: previews a point only after a map confirm", async () => {
+    const { result } = setup({ previewGate: "after-map-confirm" })
+    act(() => result.current.applyPoint({ latitude: -6.2, longitude: 106.8 }))
+    await new Promise((r) => setTimeout(r, 300))
+    expect(previewVariables).toEqual([])
+    expect(result.current.text).toBe("resolving address...")
+    act(() => result.current.map.sheetProps.onConfirm({ latitude: -6.2, longitude: 106.8 }))
+    await waitFor(() => expect(result.current.text).toBe("Resolved -6.2, 106.8"))
+  })
+})

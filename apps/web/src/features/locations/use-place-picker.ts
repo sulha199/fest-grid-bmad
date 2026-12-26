@@ -1,0 +1,254 @@
+"use client"
+
+import { useCallback, useEffect, useRef, useState } from "react"
+import { useDebounce } from "@festgrid/ui"
+import type { Coordinates } from "@festgrid/shared-types"
+import { graphqlClient } from "@/lib/graphql-client"
+import {
+  PreviewLocationDocument,
+  useAddressAutocompleteQuery,
+  usePreviewLocationQuery,
+  type PreviewLocationQuery,
+} from "@/generated/graphql"
+
+/** Central Jakarta, the map centre every place picker starts from. */
+export const DEFAULT_CENTER: Coordinates = {
+  latitude: -6.2088,
+  longitude: 106.8456,
+}
+
+export interface PlacePickerInitial {
+  /** The address text the field starts with. */
+  text: string
+  /** The point the dialog opened with (an edit). A point equal to it is not previewed until the user picks again. */
+  coordinates?: Coordinates | null
+  placeId?: string | null
+  /** A "chosen suggestion" label; while set, address search stays off (an edit keeps its stored address). */
+  description?: string | null
+}
+
+export interface PlacePickerLabels {
+  resolving: string
+  previewFallback: (coordinates: Coordinates) => string
+}
+
+export interface PlacePickerSuggestionPoint {
+  status: "idle" | "loading" | "resolved" | "error"
+  coordinates?: Coordinates
+  formattedAddress?: string | null
+  placeName?: string | null
+}
+
+export interface PlacePickerMapView {
+  center: Coordinates
+  zoom: number
+  marker: Coordinates | null
+}
+
+export interface UsePlacePickerOptions {
+  /** Gates every query: the dialog is open. */
+  enabled: boolean
+  labels: PlacePickerLabels
+  /**
+   * TEMPORARY, removed in the next commit (16.7 commit 2): the set-default dialog only previews a point after the
+   * user confirmed one on the map.
+   */
+  previewGate?: "after-map-confirm"
+}
+
+const sameCoordinates = (a: Coordinates | null, b: Coordinates | null) =>
+  !!a && !!b && a.latitude === b.latitude && a.longitude === b.longitude
+
+/**
+ * Address search, point preview and map state shared by the place-picking dialogs.
+ * It never reads the device position: a caller captures it and passes the answer to `applyPoint`.
+ */
+export function usePlacePicker({ enabled, labels, previewGate }: UsePlacePickerOptions) {
+  const [text, setText] = useState("")
+  const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null)
+  const [selectedDescription, setSelectedDescription] = useState<string | null>(null)
+  const [coordinates, setCoordinates] = useState<Coordinates | null>(null)
+  const [openingCoordinates, setOpeningCoordinates] = useState<Coordinates | null>(null)
+  const [geoError, setGeoError] = useState<string | null>(null)
+  const [isMapOpen, setIsMapOpen] = useState(false)
+  const [mapView, setMapView] = useState<PlacePickerMapView | null>(null)
+  const [isMapConfirmed, setIsMapConfirmed] = useState(false)
+  const [suggestionPoint, setSuggestionPoint] = useState<PlacePickerSuggestionPoint>({ status: "idle" })
+
+  const labelsRef = useRef(labels)
+  labelsRef.current = labels
+  const suggestionRequest = useRef(0)
+
+  const debouncedText = useDebounce(text, 300)
+
+  const { data: autocompleteData, isLoading: isSuggestionsLoading } = useAddressAutocompleteQuery(
+    graphqlClient,
+    { input: debouncedText },
+    {
+      enabled: enabled && debouncedText.trim().length >= 3 && !selectedDescription && !coordinates,
+    }
+  )
+
+  const isOpeningPoint = sameCoordinates(coordinates, openingCoordinates)
+  const isPreviewAllowed = previewGate === "after-map-confirm" ? isMapConfirmed : !isOpeningPoint
+
+  const {
+    data: previewData,
+    isFetching: isPreviewLoading,
+    isError: isPreviewError,
+  } = usePreviewLocationQuery(graphqlClient, coordinates ?? { latitude: 0, longitude: 0 }, {
+    enabled: enabled && !!coordinates && isPreviewAllowed,
+    retry: false,
+  })
+
+  // The field shows the resolved address of the pending point (never the point the dialog opened with).
+  useEffect(() => {
+    if (!coordinates || isOpeningPoint) return
+    if (isPreviewLoading) {
+      setText(labelsRef.current.resolving)
+    } else if (previewData?.previewLocation) {
+      setText(previewData.previewLocation.formattedAddress || "")
+    } else if (isPreviewError) {
+      setText(labelsRef.current.previewFallback(coordinates))
+    }
+  }, [coordinates, isOpeningPoint, previewData, isPreviewLoading, isPreviewError])
+
+  const reset = useCallback((initial?: PlacePickerInitial) => {
+    suggestionRequest.current += 1
+    setSuggestionPoint({ status: "idle" })
+    setGeoError(null)
+    setIsMapConfirmed(false)
+    setText(initial?.text ?? "")
+    setSelectedPlaceId(initial?.placeId ?? null)
+    setSelectedDescription(initial?.description ?? null)
+    const point = initial?.coordinates ?? null
+    setCoordinates(point)
+    setOpeningCoordinates(point)
+    setMapView(point ? { center: point, zoom: 15, marker: point } : null)
+  }, [])
+
+  const onSearchInputChange = useCallback((value: string) => {
+    suggestionRequest.current += 1
+    setSuggestionPoint({ status: "idle" })
+    setText(value)
+    setSelectedPlaceId(null)
+    setSelectedDescription(null)
+    setCoordinates(null) // typing goes back to search and drops the point
+    setGeoError(null)
+  }, [])
+
+  const onSelectSuggestion = useCallback((placeId: string, description: string) => {
+    const request = ++suggestionRequest.current
+    setSelectedPlaceId(placeId)
+    setSelectedDescription(description)
+    setText(description)
+    setSuggestionPoint({ status: "loading" })
+
+    // Fire-and-forget: the point of the suggestion centres the map and is handed to the caller.
+    graphqlClient
+      .request<PreviewLocationQuery>(PreviewLocationDocument.toString(), { placeId })
+      .then((res) => {
+        if (request !== suggestionRequest.current) return
+        const place = res?.previewLocation
+        if (place?.coordinates) {
+          const point = { latitude: place.coordinates.lat, longitude: place.coordinates.lng }
+          setMapView({ center: point, zoom: 15, marker: point })
+          setSuggestionPoint({
+            status: "resolved",
+            coordinates: point,
+            formattedAddress: place.formattedAddress,
+            placeName: place.placeName,
+          })
+        } else {
+          setSuggestionPoint({ status: "error" })
+        }
+      })
+      .catch(() => {
+        // A fixed text only: never the place.
+        console.warn("Background previewLocation resolution failed")
+        if (request === suggestionRequest.current) setSuggestionPoint({ status: "error" })
+      })
+  }, [])
+
+  /** A point the user picked by hand or the caller captured: marker on it, zoom 15, address to be resolved. */
+  const applyPoint = useCallback((point: Coordinates) => {
+    suggestionRequest.current += 1
+    setSuggestionPoint({ status: "idle" })
+    setGeoError(null)
+    setSelectedPlaceId(null)
+    setSelectedDescription(null)
+    setCoordinates(point)
+    setOpeningCoordinates(null)
+    setText(labelsRef.current.resolving)
+    setMapView({ center: point, zoom: 15, marker: point })
+  }, [])
+
+  const onMapConfirm = useCallback((point: Coordinates) => {
+    suggestionRequest.current += 1
+    setSuggestionPoint({ status: "idle" })
+    setGeoError(null)
+    setSelectedPlaceId(null)
+    setSelectedDescription(null)
+    setIsMapConfirmed(true)
+    setCoordinates(point)
+    setOpeningCoordinates(null)
+    setText(labelsRef.current.resolving)
+    setMapView((prev) => ({ center: point, zoom: prev?.zoom ?? 15, marker: point }))
+  }, [])
+
+  const openMap = useCallback(() => setIsMapOpen(true), [])
+  const closeMap = useCallback(() => setIsMapOpen(false), [])
+
+  const onViewStateChange = useCallback((state: { center: Coordinates; zoom: number }) => {
+    setMapView((prev) => ({ ...prev, ...state, marker: prev?.marker ?? null }))
+  }, [])
+
+  const onMarkerChange = useCallback((point: Coordinates) => {
+    setMapView((prev) => ({ center: prev?.center || point, zoom: prev?.zoom ?? 15, marker: point }))
+  }, [])
+
+  const preview = coordinates
+    ? {
+        status: (isPreviewLoading ? "loading" : isPreviewError ? "error" : "resolved") as "loading" | "error" | "resolved",
+        text,
+      }
+    : null
+
+  return {
+    text,
+    suggestions: autocompleteData?.addressAutocomplete || [],
+    isSuggestionsLoading,
+    selectedPlaceId,
+    coordinates,
+    /** The pending point is the one the dialog opened with (an edit that was not touched). */
+    isOpeningPoint,
+    suggestionPoint,
+    preview,
+    isPreviewLoading,
+    geoError,
+    setGeoError,
+    onSearchInputChange,
+    onSelectSuggestion,
+    applyPoint,
+    reset,
+    map: {
+      isOpen: isMapOpen,
+      open: openMap,
+      close: closeMap,
+      view: mapView,
+      /** Props for `PlacePickerMapSheet`. */
+      sheetProps: {
+        isOpen: isMapOpen,
+        onClose: closeMap,
+        onConfirm: onMapConfirm,
+        center: mapView?.center || DEFAULT_CENTER,
+        zoom: mapView?.zoom ?? 12,
+        marker: mapView?.marker ?? null,
+        onViewStateChange,
+        onMarkerChange,
+      },
+    },
+  }
+}
+
+export type PlacePicker = ReturnType<typeof usePlacePicker>
