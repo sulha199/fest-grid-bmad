@@ -431,6 +431,8 @@ for (const theme of THEMES) {
       await profileMenuTrigger(page).first().click();
       await expect(page.getByTestId('user-menu').filter({ visible: true })).toBeVisible();
       await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^((?!dark).)*$/);
+      // Story 15.3: the History entry is spoken by name and links to the page.
+      await expect(page.getByTestId('user-menu').filter({ visible: true }).getByRole('link', { name: /^(History|Riwayat)/ })).toHaveAttribute('href', /\/history$/);
       await audit(page, `profile menu open desktop ${theme}`);
     });
 

@@ -104,6 +104,25 @@ describe('keyboard: navbar', () => {
   });
 });
 
+describe('keyboard: signed-in menu, History entry (Story 15.3)', () => {
+  it('Tab reaches the History link from the Archive link, and it links to /history', async () => {
+    const user = userEvent.setup();
+    render(
+      <AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels}
+        userMenuLabels={{ archive: 'Archive', history: 'History', widgets: 'Widgets', close: 'Close' }}>
+        <h1>Page</h1>
+      </AppShell>,
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Shulha' })[0]);
+    const menu = screen.getByTestId('user-menu');
+    const history = within(menu).getByRole('link', { name: 'History' });
+    expect(history).toHaveAttribute('href', '/history');
+    within(menu).getByRole('link', { name: 'Archive' }).focus();
+    await user.tab();
+    expect(history).toHaveFocus();
+  });
+});
+
 describe('keyboard: signed-out menu', () => {
   const SignedOut = ({ onSelectLanguage }: { onSelectLanguage?: (code: string) => void }) => (
     <AppShell

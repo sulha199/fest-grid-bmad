@@ -104,7 +104,7 @@ const menuLink = ({ href, className, children, onClick }: { href: string; classN
 const menuProps = {
   isOpen: true, onClose: vi.fn(), triggerRef: { current: document.createElement('button') }, avatarUrl: 'https://example.com/avatar.jpg', displayName: 'Ahmad Shulhan',
   onSignOut: vi.fn(), renderLink: menuLink,
-  labels: { profile: 'Profile', locations: 'Locations', accountSettings: 'Account Settings', reports: 'Reports', moderatorItems: 'Moderator Items', logout: 'Log Out', close: 'Close' },
+  labels: { profile: 'Profile', locations: 'Locations', accountSettings: 'Account Settings', history: 'History', reports: 'Reports', moderatorItems: 'Moderator Items', logout: 'Log Out', close: 'Close' },
 };
 
 describe('WCAG automated ratchet, shared components', () => {
@@ -195,6 +195,8 @@ describe('WCAG automated ratchet, shared components', () => {
   describe('user menu variants (navbar)', () => {
     it('regular user', async () => {
       render(<UserMenu {...(menuProps as unknown as React.ComponentProps<typeof UserMenu>)} />);
+      // Story 15.3: the History entry is named "History" (not the raw key) and links to the page.
+      expect(screen.getByRole('link', { name: 'History' })).toHaveAttribute('href', '/history');
       await expectNoViolations(document.body);
     });
     it('moderator with pending items and a jobs badge', async () => {
