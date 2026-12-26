@@ -1,0 +1,22 @@
+# Story 16.5 (Epic 16 Scout, AD-74; scout-shared-contracts.md 7.1). "Coming soon" interest entries of the signed-in user.
+# The entry is a HARD delete (no deleted_at, outside AD-8). `featureId` is a String, not an enum, so an old client and a
+# newer closed list never break each other; the resolver checks it with `isComingSoonFeatureId`. No field takes a user id.
+enum FeatureInterestChange {
+  CREATED
+  REMOVED
+  UNCHANGED
+}
+
+type FeatureInterestResult {
+  featureId: String!
+  interested: Boolean!
+  change: FeatureInterestChange!
+}
+
+extend type Query {
+  myFeatureInterests: [String!]!
+}
+
+extend type Mutation {
+  setFeatureInterest(featureId: String!, interested: Boolean!): FeatureInterestResult!
+}

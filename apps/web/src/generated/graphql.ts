@@ -610,6 +610,19 @@ export type ExtractionQuota = {
   used: Scalars['Int']['output'];
 };
 
+export enum FeatureInterestChange {
+  Created = 'CREATED',
+  Removed = 'REMOVED',
+  Unchanged = 'UNCHANGED'
+}
+
+export type FeatureInterestResult = {
+  __typename?: 'FeatureInterestResult';
+  change: FeatureInterestChange;
+  featureId: Scalars['String']['output'];
+  interested: Scalars['Boolean']['output'];
+};
+
 export type FilterNode = {
   __typename?: 'FilterNode';
   child?: Maybe<FilterNode>;
@@ -1042,6 +1055,7 @@ export type Mutation = {
    * last entry. Returns one result per distinct scheduleId, in first-seen order.
    */
   setCalendarAdditions: Array<ToggleCalendarAdditionResult>;
+  setFeatureInterest: FeatureInterestResult;
   setImageStorageOptIn: SocialMediaAccountProfile;
   submitCorrection: Correction;
   submitReport: Report;
@@ -1304,6 +1318,12 @@ export type MutationSetAccountDefaultLocationArgs = {
 export type MutationSetCalendarAdditionsArgs = {
   changes: Array<CalendarAdditionChangeInput>;
   eventId: Scalars['ID']['input'];
+};
+
+
+export type MutationSetFeatureInterestArgs = {
+  featureId: Scalars['String']['input'];
+  interested: Scalars['Boolean']['input'];
 };
 
 
@@ -1617,6 +1637,7 @@ export type Query = {
   myAIEventFilters: Array<AiEventFilter>;
   myApiKeys: Array<ApiKey>;
   myExtractionQuota: ExtractionQuota;
+  myFeatureInterests: Array<Scalars['String']['output']>;
   myJobs: JobConnection;
   myLocations: Array<UserLocation>;
   myReports: Array<Report>;

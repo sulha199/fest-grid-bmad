@@ -7,6 +7,8 @@ import { db } from '../db/client.js';
 import { events, schedules, posts, users, favorites, calendarAdditions, userLocations, userSettings, fcmTokens, socialMediaAccountProfiles, apiKeys, subscriptions, defaultLocationChangeRequests, corrections, reports, accountVotes, widgets, embedDomains, unprocessedScraperPayloads, parserVersionRegistry, scraperActorRuns, aiEventFilters, accountTypeClassificationReviews, postAccountAssociations, eventPosts, eventSlugAliases, eventMatchCandidates, eventMerges, registrationOptions } from '@festgrid/database';
 import { buildOptimizedDrizzleSelect, buildDrizzleWhere, activeOnly, getRequestedFieldNames, buildPastCutoffDateSql, buildEventWithinRetentionCondition } from '@festgrid/graphql-select';
 import { requireAuth, requireModerator, type GraphQLContext } from '../lib/auth/context.js';
+import { setFeatureInterestRow, listFeatureInterestIds } from '../lib/feature-interests/feature-interest-store.js';
+import { assertSettableFeatureId } from '../lib/feature-interests/assert-settable-feature-id.js';
 import { buildEventAccountMatchCondition } from '../lib/events/event-account-match.js';
 import { buildEventFieldMap, buildEventListVisibilityConditions, buildDefaultEventDateOrder, eventListRowProjection, mainSchedulesOnly, flaggedOrNoFlaggedRowSql, pastRowRangeSql } from '../lib/events/event-list-conditions.js';
 import { deleteRegistrationPhonesOfEvent, removeLinkOptionsNotListed } from '../lib/events/registration-options.js';
@@ -522,6 +524,13 @@ export const resolvers: Resolvers = {
     },
   },
   Mutation: {
+    // Story 16.5 (AD-74 rules 3 to 5) -- signed in; the user is the session, never an argument. Refuses unknown ids and the bell id. One statement.
+    setFeatureInterest: async (_, { featureId, interested }: { featureId: string; interested: boolean }, context) => {
+      const authUser = requireAuth(context);
+      assertSettableFeatureId(featureId);
+      const change = await setFeatureInterestRow(db, { userId: authUser.userId, featureId, interested });
+      return { featureId, interested, change };
+    },
     // Story 12.10 (AD-7 amendment, AD-55 Rule 3, PRD FR133) -- public, no `requireAuth`: a visitor reveals a number by an action. It reads
     // `context.clientIp` only (the per-IP budget), takes no user argument and returns no user identifier. Never log the result.
     revealRegistrationContact: async (_, { optionId }: { optionId: string }, context) =>
@@ -3158,6 +3167,11 @@ export const resolvers: Resolvers = {
     },
   },
   Query: {
+    // Story 16.5 (AD-74) -- the caller's own coming-soon entries, known ids only, in a fixed order. One SELECT.
+    myFeatureInterests: async (_, __, context) => {
+      const authUser = requireAuth(context);
+      return listFeatureInterestIds(db, authUser.userId);
+    },
     // Story 12.4 (AD-57 Rule 1, PRD FR132) -- public: the first-party `/go/` route reads it without a session. Takes only an opaque id, never
     // a URL; never says why an id is unavailable; carries no user identifier. Story 12.10: a destination that carries a phone number takes one
     // slot of the per-IP budget (`context.clientIp`) after every other check, and over budget gives RATE_LIMITED; `locale` is a closed value.

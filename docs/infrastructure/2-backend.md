@@ -100,6 +100,15 @@ The viewed-events history of a signed-in user (AD-68). Tables `event_views` and 
 *   **90-day delete:** the daily Notifier sweep has one more step, `deleteExpiredEventViews` (the last key of its `deps` and the last `try` block), deleting rows with `last_viewed_at` older than `EVENT_VIEW_RETENTION_DAYS` (90) in batches of 5,000 through the `idx_event_views_last_viewed_at` index (the cutoff is repeated in the outer `DELETE`, so a row viewed again meanwhile is kept). It runs whatever `DISCOVERY_PERSONALIZATION_ENABLED` says and logs `event_views_expired_deleted` with the count and duration only, never an id. A failure fails the run after every step ran.
 *   **Not logged anywhere:** no event id, user id or id list in any log line, error message or analytics property (FR153). The History page, the Settings switch and the recording call are the web batch of the story.
 
+## Feature interests API (Story 16.5)
+
+The "coming soon" entries of a signed-in user (AD-74). Table `feature_interests` exists since Story 16.1; this story adds no table, queue, Lambda, schedule or library. Schema `apps/backend/src/schema/feature-interests.graphql`, code in `apps/backend/src/lib/feature-interests/`.
+
+*   **`Mutation.setFeatureInterest(featureId, interested)`** (`requireAuth` first, user id from the session only) returns `{ featureId, interested, change }`, where `change` (`CREATED`, `REMOVED`, `UNCHANGED`) is what happened to the stored entry. One atomic statement, no lock and no transaction: `INSERT ... ON CONFLICT DO NOTHING RETURNING` or a hard `DELETE ... RETURNING` (no `deleted_at`, outside AD-8). Two simultaneous calls of one user give one `CREATED` and one `UNCHANGED`.
+*   **Refusals** (`assertSettableFeatureId`, `BAD_USER_INPUT`, fixed sentence that never repeats the client's string, nothing written): an id that is not on `COMING_SOON_FEATURES`, and `scout_filter_notification` for `true` and `false`, because the bells alone own that entry (Story 16.11).
+*   **`Query.myFeatureInterests`** (`requireAuth`): the caller's feature ids, known ids only, ordered by `created_at` then `feature_id`, one `SELECT`. Neither field is public or optional-auth.
+*   **`setFeatureInterestRow(executor, { userId, featureId, interested })`** (`feature-interest-store.ts`) is the only writer of the table. It does not check the id (the resolver does, because Story 16.11 calls it with the bell id inside its own transaction). No cap and no sweep: an entry stays until the user turns it off or the account is deleted (`ON DELETE CASCADE`).
+
 ## API request log lines
 
 The API Lambda writes one JSON object per line. The field names are stable; a change to them updates this section.

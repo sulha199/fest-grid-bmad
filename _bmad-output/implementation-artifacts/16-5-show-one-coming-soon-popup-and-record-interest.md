@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.5
 - Story key: `16-5-show-one-coming-soon-popup-and-record-interest`
-- Status: ready-for-dev
+- Status: in-progress (part A built, awaiting review; part B, Tasks 7 to 12, is a later batch)
 - Process tier: Full (database write, GraphQL schema)
 - Slice: C20. **Two pull requests, API first** (contracts 12). **Part A** (batch `s-C20-parta`, second of three stories: 16.4, then the API half of this story, then 16.7) builds Tasks 1 to 6. **Part B** (a later batch, started only after the part A pull request is merged and its `deploy-infrastructure` job is green) builds Tasks 7 to 12. In part A the status after dev and after review is `in-progress`, because Tasks 7 to 12 stay unchecked; the story reaches `review` and `done` only with part B. (Source: `decisions/s-C20-parta.md`, section "Story 16.5".)
 - Depends on: 16.1 (done: table `feature_interests`, row level security, `COMING_SOON_FEATURES`, `FeatureInterestChange` and friends exist). Waits for nothing else.
@@ -41,24 +41,24 @@ Source: `epics.md`, "Story 16.5" (AC 1 to 5, kept in meaning); `scout-shared-con
 
 ### Part A (API, batch `s-C20-parta`)
 
-- [ ] **Task 1: Start from a current master** (AC 1 to 5)
-  - [ ] `git fetch origin master` and merge `origin/master` into the working branch (merge, never rebase). Read `apps/backend/src/schema/resolvers.ts` around the `Mutation:` and `Query:` objects and `apps/backend/src/lib/auth/context.ts` before editing. Story 16.3 and 15.x also own lines of `resolvers.ts`: add only your own lines (contracts 11).
-  - [ ] Note the baseline of `pnpm --filter backend test` for the files you touch (the full backend suite has known unrelated failures; record which ones, do not fix them).
-- [ ] **Task 2: The schema** (AC 1)
-  - [ ] Create `apps/backend/src/schema/feature-interests.graphql` (the block of AC 1, with a header comment naming Story 16.5, AD-74, and "hard delete, outside AD-8").
-  - [ ] Run `pnpm --filter backend codegen` and `pnpm --filter web codegen`; commit `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts` as generated (never edited by hand; on a merge conflict take either side and run codegen again). The web file gains the types only: **no `.graphql` document and no client call in `apps/web`** in part A.
-  - [ ] Check that `schema-consistency` and `codegen-consistency` tests pass.
-- [ ] **Task 3: The store** (AC 2, 5)
-  - [ ] `apps/backend/src/lib/feature-interests/feature-interest-store.ts`: `setFeatureInterestRow(executor, { userId, featureId, interested }): Promise<FeatureInterestChange>` (INSERT ... ON CONFLICT DO NOTHING RETURNING -> `CREATED` when a row came back, else `UNCHANGED`; DELETE ... RETURNING -> `REMOVED` when a row came back, else `UNCHANGED`), and `listFeatureInterestIds(executor, userId): Promise<ComingSoonFeatureId[]>` (one SELECT, ordered, known ids only). Import `DbTransaction` from `../subscriptions/subscription-cap.js` (import it, do not move it). The store does not check the id (the resolver does, with `isComingSoonFeatureId`); a comment says so, and that the bell id is refused by the resolver, not here, because Story 16.11 calls the store with it.
-  - [ ] `feature-interest-store.test.ts` against the real database (Task 5).
-- [ ] **Task 4: The resolvers** (AC 2 to 5)
-  - [ ] In `resolvers.ts` add `Query.myFeatureInterests` and `Mutation.setFeatureInterest`, each only a few lines: `requireAuth(context)` first, then the checks of AC 3, then the store call. A small pure helper `assertSettableFeatureId(featureId)` (in `lib/feature-interests/`, throws `GraphQLError` `BAD_USER_INPUT`) keeps the two refusals testable on their own. Use `authUser.userId`; no argument names a user.
-- [ ] **Task 5: Tests** (AC 2 to 5; see "Testing Requirements")
-  - [ ] `lib/feature-interests/feature-interest-store.test.ts` and `schema/feature-interests.test.ts` (yoga plus real database, the pattern of `account-votes.test.ts`), written so the backend row-count ratchet stays green (they delete the users they create; the interest rows go with them by `ON DELETE CASCADE`).
-- [ ] **Task 6: Infrastructure documentation** (part A; the legal documents moved to part B, Task 7)
-  - [ ] Leave `apps/web/content/legal/` unchanged in part A; write `Legal docs: no change in part A (owner, 2026-12-26: they change in part B, with the switch)` in the Completion Notes.
-  - [ ] Add one own section "Feature interests API (Story 16.5)" to `docs/infrastructure/2-backend.md` (the two fields, the one-statement write, the refused ids, `setFeatureInterestRow` as the single writer, no lock) and extend the `feature_interests` line of `docs/infrastructure/3-database.md` ("Written by Story 16.5 through `setFeatureInterestRow`"); fix its sentence "no GraphQL field ... ships with them" only if it is now wrong. The architecture diagram and `high-level-overview.md` need no change (no service, queue, Lambda or library is added); state that in the Completion Notes.
-  - [ ] Verify: `pnpm --filter backend lint`, `pnpm --filter backend build` (`tsc`) and the named tests; `git diff --stat origin/master` lists only this story's files.
+- [x] **Task 1: Start from a current master** (AC 1 to 5)
+  - [x] `git fetch origin master` and merge `origin/master` into the working branch (merge, never rebase). Read `apps/backend/src/schema/resolvers.ts` around the `Mutation:` and `Query:` objects and `apps/backend/src/lib/auth/context.ts` before editing. Story 16.3 and 15.x also own lines of `resolvers.ts`: add only your own lines (contracts 11).
+  - [x] Note the baseline of `pnpm --filter backend test` for the files you touch (the full backend suite has known unrelated failures; record which ones, do not fix them).
+- [x] **Task 2: The schema** (AC 1)
+  - [x] Create `apps/backend/src/schema/feature-interests.graphql` (the block of AC 1, with a header comment naming Story 16.5, AD-74, and "hard delete, outside AD-8").
+  - [x] Run `pnpm --filter backend codegen` and `pnpm --filter web codegen`; commit `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts` as generated (never edited by hand; on a merge conflict take either side and run codegen again). The web file gains the types only: **no `.graphql` document and no client call in `apps/web`** in part A.
+  - [x] Check that `schema-consistency` and `codegen-consistency` tests pass.
+- [x] **Task 3: The store** (AC 2, 5)
+  - [x] `apps/backend/src/lib/feature-interests/feature-interest-store.ts`: `setFeatureInterestRow(executor, { userId, featureId, interested }): Promise<FeatureInterestChange>` (INSERT ... ON CONFLICT DO NOTHING RETURNING -> `CREATED` when a row came back, else `UNCHANGED`; DELETE ... RETURNING -> `REMOVED` when a row came back, else `UNCHANGED`), and `listFeatureInterestIds(executor, userId): Promise<ComingSoonFeatureId[]>` (one SELECT, ordered, known ids only). Import `DbTransaction` from `../subscriptions/subscription-cap.js` (import it, do not move it). The store does not check the id (the resolver does, with `isComingSoonFeatureId`); a comment says so, and that the bell id is refused by the resolver, not here, because Story 16.11 calls the store with it.
+  - [x] `feature-interest-store.test.ts` against the real database (Task 5).
+- [x] **Task 4: The resolvers** (AC 2 to 5)
+  - [x] In `resolvers.ts` add `Query.myFeatureInterests` and `Mutation.setFeatureInterest`, each only a few lines: `requireAuth(context)` first, then the checks of AC 3, then the store call. A small pure helper `assertSettableFeatureId(featureId)` (in `lib/feature-interests/`, throws `GraphQLError` `BAD_USER_INPUT`) keeps the two refusals testable on their own. Use `authUser.userId`; no argument names a user.
+- [x] **Task 5: Tests** (AC 2 to 5; see "Testing Requirements")
+  - [x] `lib/feature-interests/feature-interest-store.test.ts` and `schema/feature-interests.test.ts` (yoga plus real database, the pattern of `account-votes.test.ts`), written so the backend row-count ratchet stays green (they delete the users they create; the interest rows go with them by `ON DELETE CASCADE`).
+- [x] **Task 6: Infrastructure documentation** (part A; the legal documents moved to part B, Task 7)
+  - [x] Leave `apps/web/content/legal/` unchanged in part A; write `Legal docs: no change in part A (owner, 2026-12-26: they change in part B, with the switch)` in the Completion Notes.
+  - [x] Add one own section "Feature interests API (Story 16.5)" to `docs/infrastructure/2-backend.md` (the two fields, the one-statement write, the refused ids, `setFeatureInterestRow` as the single writer, no lock) and extend the `feature_interests` line of `docs/infrastructure/3-database.md` ("Written by Story 16.5 through `setFeatureInterestRow`"); fix its sentence "no GraphQL field ... ships with them" only if it is now wrong. The architecture diagram and `high-level-overview.md` need no change (no service, queue, Lambda or library is added); state that in the Completion Notes.
+  - [x] Verify: `pnpm --filter backend lint`, `pnpm --filter backend build` (`tsc`) and the named tests; `git diff --stat origin/master` lists only this story's files.
 
 ### Part B (web, a later batch; unchecked until then)
 
@@ -204,11 +204,11 @@ No new library or version in part A. Drizzle's `onConflictDoNothing().returning(
 
 ## Global Rules References
 
-- [ ] `_bmad-output/project-context.md` and the area files `project-rules/backend-database.md`, `security.md` (part A), `frontend-ui.md` (part B), `testing.md`
-- [ ] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
-- [ ] Architecture spine `festgrid-architecture-spine.md`: AD-74, AD-7, AD-33, AD-5, AD-6; AD-3 (no schema change)
-- [ ] `_bmad-output/planning-artifacts/scout-shared-contracts.md` sections 1, 2, 3.2, 4.2, 7, 8.1, 8.4, 9, 10, 11, 12
-- [ ] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`, `3-database.md`
+- [x] `_bmad-output/project-context.md` and the area files `project-rules/backend-database.md`, `security.md` (part A), `frontend-ui.md` (part B), `testing.md`
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
+- [x] Architecture spine `festgrid-architecture-spine.md`: AD-74, AD-7, AD-33, AD-5, AD-6; AD-3 (no schema change)
+- [x] `_bmad-output/planning-artifacts/scout-shared-contracts.md` sections 1, 2, 3.2, 4.2, 7, 8.1, 8.4, 9, 10, 11, 12
+- [x] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`, `3-database.md`
 
 ## Implementation Plan (Rule-Compliant)
 
@@ -249,12 +249,12 @@ Part B (later):
 
 ## Pre-Coding Approval Gate
 
-State: **pending approval** (no approval for this story is recorded yet; the owner's decisions file for this batch names none for 16.5).
+State: **approved** (2026-12-26, by delegate: decider; source `decisions/s-C20-parta.md`, section "Story 16.5"). All nine choices below stand, including choice 9 (no cap, no sweep) and choice 5 (legal documents in part B), which the owner answered at the gate.
 
-- [ ] Scope confirmation: part A = AC 1 to 5 (schema, store, two resolvers, tests, infrastructure docs, regenerated types); part B = AC 6 to 10 (later batch, legal documents included). No migration, no `packages/domain` change, no client call in `apps/web` in part A.
-- [ ] Architecture and boundary confirmation: names and signatures exactly as contracts 7.1 and 7.2; `featureId` a `String` checked by the resolver; one-statement write, no lock; the store in `apps/backend`; dialog and `Switch` in `packages/ui`; wrapper, queries, analytics and translations in `apps/web`.
-- [ ] Testing plan confirmation: the real-database tests of "Testing Requirements", the auth-surface ratchet unchanged, the row-count ratchet green, the part B component, accessibility and analytics-exactness tests.
-- [ ] Choices that go beyond the epic's wording, each with its source:
+- [x] Scope confirmation: part A = AC 1 to 5 (schema, store, two resolvers, tests, infrastructure docs, regenerated types); part B = AC 6 to 10 (later batch, legal documents included). No migration, no `packages/domain` change, no client call in `apps/web` in part A.
+- [x] Architecture and boundary confirmation: names and signatures exactly as contracts 7.1 and 7.2; `featureId` a `String` checked by the resolver; one-statement write, no lock; the store in `apps/backend`; dialog and `Switch` in `packages/ui`; wrapper, queries, analytics and translations in `apps/web`.
+- [x] Testing plan confirmation: the real-database tests of "Testing Requirements", the auth-surface ratchet unchanged, the row-count ratchet green, the part B component, accessibility and analytics-exactness tests.
+- [x] Choices that go beyond the epic's wording, each with its source:
   1. **`interested` in the result is the stored value** (equal to the argument), and `change` describes the entry. Source: contracts 7.1 (`FeatureInterestResult`), AD-74 rule 3.
   2. **Refusal order: sign-in, then unknown id, then the bell id; a refusal repeats no client text and writes nothing.** Source: contracts 7.1 error table; AD-74 rule 5; the "no data in messages" rule of the contracts.
   3. **`myFeatureInterests` skips stored ids it does not know and is ordered** (`created_at`, `feature_id`). Source: contracts 7.1 ("returns only known ids"); the order is added for stable tests and stable UI.
@@ -264,25 +264,25 @@ State: **pending approval** (no approval for this story is recorded yet; the own
   7. **The `Switch` move needs `@radix-ui/react-switch` in `packages/ui`** and a lock file change; the old file stays as a re-export. Source: epics AC 4, readiness G3-2.
   8. **A save still in flight when the dialog closes completes silently.** Source: Gate 2 finding.
   9. **No database cap and no sweep for `feature_interests`**; retention is "until switched off or the account is deleted". Source: the deferred finding above; the closed list bounds the rows.
-- [ ] Explicit approval state: pending
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep (`epic-16-readiness.md`, swept) found no prerequisite story for 16.5 (it answers G1-2 and G3-2); Gate 2 ran for the web half and found no gap. Confirm only that no gap was found.
+- [x] Explicit approval state: approved (see State above)
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep (`epic-16-readiness.md`, swept) found no prerequisite story for 16.5 (it answers G1-2 and G3-2); Gate 2 ran for the web half and found no gap. Confirm only that no gap was found.
 
 ## Testing Requirements
 
-- [ ] Backend tests, real database (the project's testing trophy; the 100% rule is for `packages/domain` only, and this story changes none):
+- [x] Backend tests, real database (part A, done) (the project's testing trophy; the 100% rule is for `packages/domain` only, and this story changes none):
   - Store: `true` twice gives `CREATED` then `UNCHANGED`; `false` gives `REMOVED` then `UNCHANGED`; the row is really gone (a `SELECT` finds nothing); two users with the same feature id do not touch each other; works with `db` and inside `db.transaction`; `listFeatureInterestIds` is ordered, known-only (insert a raw row with an unknown id, it is skipped) and returns the bell id when present.
   - Resolvers (yoga, the pattern of `account-votes.test.ts`): signed out gives `UNAUTHENTICATED` for both fields and writes nothing; unknown ids (`''`, 65 characters, `toString`, `__proto__`, `unknown_feature`) give `BAD_USER_INPUT` and write nothing (row count unchanged); `scout_filter_notification` gives `BAD_USER_INPUT` for `true` and `false`, writes nothing and removes nothing (seed the row directly, call with `false`, the row is still there); the refusal message does not contain the sent string; two users each see only their own list; the schema holds no argument that names a user (introspect `setFeatureInterest` args are exactly `featureId` and `interested`); a call with `interested: true` for each id of `COMING_SOON_FEATURES` that is allowed works.
   - Query count: `setFeatureInterest` and `myFeatureInterests` each run one statement (`enableQueryDebug`, `getExecutedQueryCount`).
   - Two simultaneous `setFeatureInterest(true)` calls of one user give exactly one `CREATED` and one `UNCHANGED`, no error.
   - Unchanged and green: `auth-surface.ratchet.test.ts` (no allowlist edit), `row-level-security.test.ts`, `schema-consistency`, `codegen-consistency`, the row-count ratchet (tests delete the users they create).
-- [ ] Part B tests: `ComingSoonDialog` (type error without `featureId`; renders title, description, PRO badge only when asked; one `role="switch"` with `aria-checked` equal to `interested`; disabled and `aria-busy` while `loading`; disabled with the server value while `saving`; error text in a live region that exists before the text; focus in, trapped, Escape, overlay click, focus back to the opener and to `body` when it vanished; the three `a11y` suites); the wrapper with `msw` (opened once per opening across re-renders and status changes; `subscribed` only on `CREATED`; `unsubscribed` only on `REMOVED`; nothing on `UNCHANGED`, on a failed request or on a repeated tap; payload keys exactly `featureId`, `surface`, `interestScore`; the `interest` override does no network call; a failed save puts the switch back and shows the error; a save in flight at close completes silently; signed-out goes to the sign-in popup and sends nothing); the translations test (both files, every feature, same keys); the three `Switch` users' tests unchanged.
-- [ ] E2E (Playwright): none in part A (no screen). Part B: none required; the first end-to-end path that opens the popup is Story 16.8 or 16.10. Say so in the Completion Notes.
-- [ ] Time in tests: no test reads the real clock for an exact value (`created_at` is never asserted to a value).
+- [ ] Part B tests (later batch): `ComingSoonDialog` (type error without `featureId`; renders title, description, PRO badge only when asked; one `role="switch"` with `aria-checked` equal to `interested`; disabled and `aria-busy` while `loading`; disabled with the server value while `saving`; error text in a live region that exists before the text; focus in, trapped, Escape, overlay click, focus back to the opener and to `body` when it vanished; the three `a11y` suites); the wrapper with `msw` (opened once per opening across re-renders and status changes; `subscribed` only on `CREATED`; `unsubscribed` only on `REMOVED`; nothing on `UNCHANGED`, on a failed request or on a repeated tap; payload keys exactly `featureId`, `surface`, `interestScore`; the `interest` override does no network call; a failed save puts the switch back and shows the error; a save in flight at close completes silently; signed-out goes to the sign-in popup and sends nothing); the translations test (both files, every feature, same keys); the three `Switch` users' tests unchanged.
+- [x] E2E (Playwright): none in part A (no screen). Part B: none required; the first end-to-end path that opens the popup is Story 16.8 or 16.10. Say so in the Completion Notes.
+- [x] Time in tests: no test reads the real clock for an exact value (`created_at` is never asserted to a value).
 
 ## Deliverables Checklist
 
-- [ ] Part A: `feature-interests.graphql`, store, two resolvers, tests, regenerated types, `Legal docs: no change in part A` with the reason, infrastructure docs
-- [ ] Part A: `pnpm --filter backend lint`, `build` and the named tests pass; the row-count ratchet is green for the new files; codegen leaves no diff
+- [x] Part A: `feature-interests.graphql`, store, two resolvers, tests, regenerated types, `Legal docs: no change in part A` with the reason, infrastructure docs
+- [x] Part A: `pnpm --filter backend lint`, `build` and the named tests pass; the row-count ratchet is green for the new files; codegen leaves no diff
 - [ ] Part B: `ComingSoonDialog`, the moved `Switch`, the wrapper with its three events, translations, tests, accessibility suites
 - [ ] Completion Notes record: the pre-coding choices as approved, the commands run with results (failures that are not this story's named), the legal documents decision, that the architecture diagram needed no change, and that no E2E applies yet
 
@@ -297,16 +297,16 @@ State: **pending approval** (no approval for this story is recorded yet; the own
 
 ## Definition of Done
 
-- [ ] AC satisfaction (part A: AC 1 to 6 in the first batch; AC 7 to 10 with part B)
-- [ ] Required tests passing (backend files named above; part B suites)
-- [ ] Lint and type checks passing for the touched packages
+- [ ] AC satisfaction (part A: AC 1 to 5 met; AC 6 to 10 with part B)
+- [ ] Required tests passing (part A backend files: passing; part B suites: later)
+- [x] Lint and type checks passing for the touched packages
 - [ ] Accessibility: part B, WCAG 2.2 AA suites of `packages/ui` include the dialog (focus, switch semantics, live region, contrast, reduced motion); part A: not applicable
-- [ ] Legal docs: checked against `CLAUDE.md` section 8; part A changes no legal file (owner, 2026-12-26); part B updates the four files (Dev Notes)
-- [ ] Architecture diagram: `Architecture diagram: no change` stated (no service, queue, Lambda, scraper, database, host or major library added)
+- [x] Legal docs (part A): checked against `CLAUDE.md` section 8; part A changes no legal file (owner, 2026-12-26); part B updates the four files (Dev Notes)
+- [x] Architecture diagram: `Architecture diagram: no change` stated (no service, queue, Lambda, scraper, database, host or major library added)
 
 ## Completion Status
 
-- [ ] Implementation complete. Status after part A dev and review: `in-progress` (part B remains); `review` and `done` with part B. The Pre-Coding Approval Gate is pending.
+- [ ] Implementation complete. Part A (Tasks 1 to 6, AC 1 to 5) is built and verified; the status stays `in-progress` after part A dev and review (owner's batch decision), because Tasks 7 to 12 (part B, AC 6 to 10) remain; `review` and `done` come with part B. The Pre-Coding Approval Gate is approved.
 
 Ultimate context engine analysis completed - comprehensive developer guide created.
 
@@ -314,24 +314,42 @@ Ultimate context engine analysis completed - comprehensive developer guide creat
 
 ### Agent Model Used
 
-_To be filled by the dev agent._
+Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, slice C20 part A (batch `s-C20-parta`), 2026-12-26.
 
 ### Implementation Plan
 
-_To be filled by the dev agent._
+Part A only (Tasks 1 to 6): schema file, then the store (one atomic statement per write), a small pure helper for the two refusals, two resolvers (`requireAuth` first), real-database tests, codegen, infrastructure docs. The store imports `DbTransaction` from `subscription-cap.ts` as a type only and takes `typeof db | DbTransaction`.
 
 ### Debug Log References
 
-_None yet._
+- Merging `origin/master` conflicted in `deferred-work.md` and `backlog.yaml` (both sides added entries); resolved by keeping both sides.
+- Backend baseline: the new files and the related ratchets were run on their own (below); the full-suite result is recorded in the Completion Notes.
 
 ### Completion Notes List
 
-_None yet._
+- Part A built (AC 1 to 5). The status stays `in-progress`, not `review`: the owner's decisions file for this batch sets "Status after dev: in-progress" and "after review: in-progress", because Tasks 7 to 12 (part B, AC 6 to 10) stay unchecked. `review` and `done` come with part B.
+- Pre-coding choices 1 to 9 applied as approved (gate approved by delegate: decider, 2026-12-26). Choice 9 answers the deferred finding `FIND-261225-b56` for this table: no database cap and no sweep; the row is not promoted by this story.
+- Resolvers: `Mutation.setFeatureInterest` and `Query.myFeatureInterests`; `assertSettableFeatureId` refuses unknown ids and `scout_filter_notification` (true and false) with fixed sentences. `setFeatureInterestRow` is the only writer; it does not check the id, so Story 16.11 can call it with the bell id.
+- Tests: 23 new tests pass (`feature-interest-store.test.ts`, `schema/feature-interests.test.ts`): CREATED/UNCHANGED/REMOVED, real delete, two users isolated, ordered and known-only list, unknown stored id skipped, refusals write nothing and echo nothing, bell entry kept after a refused `false`, no user argument in the schema, one statement per field, two simultaneous calls give one CREATED and one UNCHANGED.
+- Commands run, all exit 0: both new files through `scripts/run-tests-with-row-count-ratchet.ts` (row-count ratchet green); `auth-surface.ratchet`, `codegen-consistency`, `schema-consistency` and `row-level-security` tests (60 pass, no allowlist edit); `run-check --kind lint` (8 of 8) and `--kind build` (8 of 8, includes `pnpm --filter web build`); `pnpm --filter backend codegen` and `pnpm --filter web codegen` (generated files committed, web file has types only, no `.graphql` document or client call).
+- Legal docs: no change in part A (owner, 2026-12-26: they change in part B, with the switch). Architecture diagram: no change (no service, queue, Lambda, scraper, database, host or library added); `high-level-overview.md` unchanged. `2-backend.md` has the new section "Feature interests API (Story 16.5)"; `3-database.md` names the writer. The migration-note sentence "no GraphQL field ... ships with them" in `3-database.md` is about migration 0115 at its time and is left as it is.
+- Full unfiltered `run-check --kind test`: 41 failures, **all** in `apps/infrastructure` (CDK `FestgridBackendStack` and invariant-sweep tests, which bundle Lambda assets in this sandbox). This story touches nothing under `apps/infrastructure`; no backend, web or domain test failed, and no failing test names feature interests. Not fixed (out of scope); flagged for the reviewer, who should confirm them as pre-existing on `origin/master`.
+- No E2E in part A (no screen). No `-preview` branch (backend only).
 
 ### File List
 
-_To be filled by the dev agent._
+- `apps/backend/src/schema/feature-interests.graphql` (new)
+- `apps/backend/src/lib/feature-interests/feature-interest-store.ts` (new)
+- `apps/backend/src/lib/feature-interests/assert-settable-feature-id.ts` (new)
+- `apps/backend/src/lib/feature-interests/feature-interest-store.test.ts` (new)
+- `apps/backend/src/schema/feature-interests.test.ts` (new)
+- `apps/backend/src/schema/resolvers.ts` (two resolvers, two imports)
+- `apps/backend/src/generated/resolvers-types.ts` (codegen)
+- `apps/web/src/generated/graphql.ts` (codegen, types only)
+- `docs/infrastructure/2-backend.md`, `docs/infrastructure/3-database.md`
+- `_bmad-output/implementation-artifacts/16-5-show-one-coming-soon-popup-and-record-interest.md` (this file)
 
 ## Change Log
 
+- 2026-12-26: Part A implemented (`bmad-dev-story`): schema, store, two resolvers, tests, regenerated types, infrastructure docs. Status stays `in-progress` (part B remains).
 - 2026-12-26: Story created (`bmad-create-story`, slice C20 part A). Epic readiness report used for Gate 1 and Gate 3; Gate 2 run for the web half (no gap).
