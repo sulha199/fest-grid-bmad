@@ -8,6 +8,7 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/.github/workflows/**",
         "$TURBO_ROOT$/scripts/dedup-review-apply-guard.sh",
+        "$TURBO_ROOT$/docs/infrastructure/2-backend.md",
         "$TURBO_ROOT$/docs/infrastructure/3-database.md",
         "$TURBO_ROOT$/_bmad-output/implementation-artifacts/cc-024-reference-posts/**",
         "$TURBO_ROOT$/_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md",
