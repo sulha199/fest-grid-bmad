@@ -1,0 +1,313 @@
+# Story 15.8: Dismiss events with Not interested
+
+## Story Details
+
+- Epic: 15 (Personalized Discovery)
+- Story ID: 15.8
+- Story key: `15-8-dismiss-events-with-not-interested`
+- Status: ready-for-dev
+- Process tier: Full
+- Slice: C17 (wave 3). **Two pull requests.** The API part (AC 1 to 12, Tasks 1 to 7) is built in batch `s-C17-api`, the first pull request of the slice. The web part (AC 13 to 20, Tasks 8 to 12) is batch `s-C17-web`, a second pull request that starts only after the API pull request is merged and its `deploy-infrastructure` job is green (AD-69 rule 5: the API is deployed before the web). The web tasks stay unchecked in the API batch.
+- Depends on: 15.4 (done: the read pipeline already drops the caller's Not interested events), 15.5 (done: `buildUserLists` and `loadUserBuildInputs` already read the marks), 15.2 (done: table `event_not_interested`). The web part also depends on 15.7 (backlog: the pinned list store, `useDiscoveryListMode`, `personalizationAvailable` in the web documents) and on the UX of `planning-artifacts/ux-designs/ux-festgrid-2026-12-24/` (approved 2026-12-24).
+- Decisions file: `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C17-api.md`, section "Story 15.8" (tracked source; the batch's disposable extract is not cited)
+- Shared contracts: `_bmad-output/planning-artifacts/discovery-shared-contracts.md`, sections 2.3 to 2.6, 3, 4.2, 4.3, 4.5, 5 and 6. This story may add to a shape there; it may not rename, retype or duplicate one. When that file and the spine disagree, the spine wins.
+
+## Story
+
+As a signed-in user,
+I want to dismiss an event,
+so that I do not see it again in Discovery.
+
+## Acceptance Criteria
+
+Source: `epics.md`, "Story 15.8" (one criterion, split here into the API part AC 1 to 12 and the web part AC 13 to 20), AD-64 rule 1, AD-65 rule 8, AD-68 rules 1, 2, 5 and 6, AD-69 rules 1 and 2, PRD 3.21 "Discovered and Not Interested" (FR152) and "Controls and Data" (FR153), UX `EXPERIENCE.md` "Component Patterns" and "State Patterns". AC 2 to 12 spell out what those rules and `discovery-shared-contracts.md` already require, so that the contract is complete and testable.
+
+### API part (batch `s-C17-api`)
+
+1. **`Mutation.setNotInterested(eventId: ID!, value: Boolean!): Boolean!` (AD-68 rule 2; contracts section 3).** Added to `discovery.graphql` under `extend type Mutation`, with the signature and name exactly as in contracts section 3. The resolver in `resolvers.ts` calls `requireAuth(context)` as its **first top-level statement** (the auth ratchet reads it there; no `PUBLIC_ROOT_FIELDS` entry), takes the user id from the context only (never an argument), and hands over to one function in `lib/discovery` (AC 2). Order of checks, all before any database read: auth; `eventId` is a UUID (else `GraphQLError` with `extensions.code: 'BAD_USER_INPUT'`, the message pattern of `recordEventView`); then the switch (AC 4). The id is lower-cased before it is used.
+2. **One writer module, one statement per call (AD-68 rule 2 "one writer module").** `apps/backend/src/lib/discovery/not-interested-writers.ts` exports `setNotInterested({ userId, eventId, value, now }): Promise<boolean>`, modelled on `event-view-writers.ts`. It is the **only** file that inserts into or deletes from `event_not_interested`; Story 15.10's `resetPersonalization` adds its delete **to this same file**.
+   - `value: true`: inserts `(user_id, event_id, created_at = now)` for an event that exists and is not soft-deleted (`INSERT ... SELECT ... FROM events e WHERE e.id = $1 AND e.deleted_at IS NULL ... ON CONFLICT (user_id, event_id) DO NOTHING`), in **one statement**. An existing mark keeps its original `created_at` (the "3 marks in 7 days" rule of AD-64 rule 8 reads it; a repeat call must not renew it). Returns `true` when the mark exists afterwards (inserted now or already there); returns `false`, writing nothing, when the event does not exist or is soft-deleted (no foreign-key error can occur).
+   - `value: false` (Undo): `DELETE FROM event_not_interested WHERE user_id = $1 AND event_id = $2`, one statement, always returns `true` (the mark is gone, also when there was none or the event is deleted).
+   - The id is stored **as given**, never resolved to its merge winner (AD-68 rule 5: merge does not move rows; reads resolve `merged_into_event_id`, which `notInterestedCondition` in `read-pipeline.ts` already does, in both directions).
+3. **What a mark does not touch (contracts 2.5, AD-66 rule 1).** It does not set `inputs_changed_at`, does not write or delete a `discovery_buckets` row, does not write `user_discovery_state` (so `discovered_ids`, `open_days` and the on-demand budget are unchanged), and is not under the on-demand budget. A mark therefore makes no stored bucket stale: the read pipeline drops the marked event at read time and the next build drops it from candidates and from the previous list. A test proves the three tables are unchanged by a mark and by an Undo.
+4. **The server switch and the user's own setting (AD-69 rule 1, contracts 4.5).** With `isDiscoveryPersonalizationOn()` false, `value: true` is rejected with `GraphQLError` `extensions.code: 'FORBIDDEN'` (neutral message, no statement run). With the switch on, `value: true` works whether or not the user's `personalization_enabled` is on (every read drops marked events either way; contracts 4.5 "User setting off: works"). `value: false` is never blocked by the switch (it only removes the user's own data). The switch is read only through `isDiscoveryPersonalizationOn()` (`discovery-switch-single-read.ratchet.test.ts` stays green); the user setting is not read at all.
+5. **A marked event stays out of every Discovery read, the control arm included (AD-64 rule 1; epic AC).** This is already true in `read-pipeline.ts` (`notInterestedCondition` is applied in `buildPipelineConditions`, before the `personalized` and switch branches), so **this story makes no edit to `read-pipeline.ts`** (contracts 2.3: "anything else: nobody"). It pins the behavior with tests that call the new mutation and then `Query.discovery` and `Mutation.refreshDiscoveryBucket`, for a signed-in caller with a stored bucket row that still holds the marked id:
+   - first call from the stored bucket (`source: OWN`): the id is absent from `items` and from `discovery.ids`, and `totalCount` does not count it;
+   - first call with `personalized: false` (the control arm, `source: DATE`) and the date continuation (`excludeIds`): absent;
+   - a call with `ids` that includes it: absent;
+   - the switch off (`DATE`) and the user's personalization off (`DATE`): absent;
+   - `DiscoveryRefresh.bucket(list)` after `refreshDiscoveryBucket`: absent from its `ids`;
+   - a mark on a merge loser excludes its winner, and a mark on the winner excludes it (the chain, to `MERGE_CHAIN_DEPTH_CAP`);
+   - **Undo** (`value: false`) brings the event back in its stored place on the next read (the stored row was not changed), and a rebuild after Undo treats it as a normal candidate again;
+   - a second user's marks never change the first user's reads; a signed-out `Query.discovery` is unaffected by any mark.
+   If a test shows a gap in the pipeline, the dev **stops and reports it**; it does not edit `read-pipeline.ts` or the loader.
+6. **The event stays reachable elsewhere (epic AC; PRD FR152 "differs from a Personal report").** After a mark, the event is still returned by `Query.events` (search, filters, list), by the event-by-slug read, by the favorites and calendar lists and by the History read; it is not listed as a report. A test proves `Query.events` and the by-slug read still return a marked event. No change to `Query.events` (it gets no Not interested argument).
+7. **Ownership and RLS (AD-68 rule 1).** A signed-out call fails with the existing `UNAUTHENTICATED` error; a caller can only create, keep or delete **their own** rows (the user id comes from the context). `event_not_interested` already has row level security (migration 0114, `row-level-security.test.ts` lists it); no new table is added, so that test needs no change and must stay green.
+8. **Idempotent and safe under repetition.** Two `value: true` calls leave one row and both return `true`; two `value: false` calls both return `true`; `true`, `false`, `true` leaves one row with a new `created_at`. Two simultaneous `true` calls leave one row (the unique constraint plus `ON CONFLICT DO NOTHING`, no error reaches the caller). A test covers the sequential cases; the concurrent one is covered by `Promise.all` of **two** calls in the test only (the product code runs one statement).
+9. **One statement, one connection, no leak (backend-database.md "One connection per Lambda").** The mutation runs exactly **one** statement on `db` (no settings read, no transaction); a test counts it with `enableQueryDebug` / `getExecutedQueryCount`. No id (event or user), no category and no coordinate is logged by the new code; an error is logged by `error.name` only, if at all.
+10. **Ratchet (AD-68 rule 2, AD-69 rule 5).** A new source-scan test `lib/discovery/not-interested.ratchet.test.ts`, in the style of `user-bucket.ratchet.test.ts` (comments stripped, a negative control for each rule), pins: only `lib/discovery/not-interested-writers.ts` writes `event_not_interested` (`INSERT INTO`, `DELETE FROM`, `UPDATE`, or `.insert(` / `.update(` / `.delete(` on `eventNotInterested`; `lib/test-support/` and test files excluded, named writers of the scan checked to exist); the resolver `Mutation.setNotInterested` calls `requireAuth` and the writer function and runs no raw statement and no `eventNotInterested` table access itself; the new file never reads `process.env` and never references `user_discovery_state`, `discovery_buckets` or `discovered_ids` (AC 3). `discovery-read-pipeline.ratchet.test.ts`, `auth-surface.ratchet.test.ts` and `discovery-switch-single-read.ratchet.test.ts` stay green with no edit.
+11. **No migration; GraphQL additions only; generated types.** No change in `packages/database` (migration 0114 holds the table, its unique pair and its indexes; contracts 1: "A story that thinks it does stops and asks"), nothing under `packages/domain/src/discovery`, no change to `Query.events`. Run `pnpm --filter backend codegen` and `pnpm --filter web codegen`; commit `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts` (never merged by hand; on a conflict take either side and run codegen again, contracts section 5). **No new `.graphql` document in `apps/web`** in this batch. `codegen-consistency.test.ts` and `schema-consistency.test.ts` are green.
+12. **Docs and legal check.** `docs/infrastructure/2-backend.md` gets a section "Not interested (Story 15.8)" (the mutation, the writer file, what a mark does not touch, where the reads drop it). `architecture-diagram.md` and `high-level-overview.md` are **not** changed (no service, queue, Lambda, schedule, database, hosting provider or library is added); say so in the Completion Notes. `deferred-work.md` gets the lines of "Deferred items" below. Legal documents (`CLAUDE.md` section 8): the table exists since Story 15.2, the control does not exist for any user until the web batch and the server switch (off by default, on only after the counsel review), and the owner-approved privacy text for personalization is Story 15.10's; record **`Legal docs: no change`** in the Completion Notes with that reason. The web batch checks the triggers again against its own diff.
+
+### Web part (batch `s-C17-web`, started after the API pull request is merged and deployed)
+
+13. **The card menu (epic AC; UX "Component Patterns").** On the default Discovery list and its time filter only (`useDiscoveryListMode().isDiscoveryList` of Story 15.7: no search, type, category, location or AI filter), a signed-in user's card shows three dots **at the right of the status-pill row, a sibling of the card link** (never inside the link), drawn by `EventActionsMenu` (`packages/ui`), with one item, "Tidak tertarik" / "Not interested". The trigger has an accessible name and meets the target size of `frontend-ui.md` "Accessibility". It is **not rendered** for a signed-out visitor, off the default list, or while `personalizationAvailable` is false (the server switch; contracts 4.5 "control hidden"). The parity prototype of the card (`design-artifacts/UX-festgrid-run-1/prototypes/`, `mockups/kartu-titik-tiga.png` option A) and its `packages/visual-audit` manifest entry get the three dots, and `frontend-ui.md` gets the rule (see "Web notes").
+14. **The card leaves at once, with Undo (AD-65 rule 8; UX "Not interested").** Selecting the item calls `dismiss(eventId)` of the pinned list store (contracts 4.2: the id stays in `entries` so Undo puts it back in place and later slices do not shift; `selectShownIds` leaves it out), then sends `setNotInterested(eventId, true)`. A toast "Disembunyikan dari Temukan" with the action "Urungkan" shows for **at least 5 s** and stays while it has focus or the pointer is over it. "Urungkan" calls `restore(eventId)` and `setNotInterested(eventId, false)`; the card returns **in place**. Focus moves to the next card and "Urungkan" is the next tab stop. A dismissed **continuation** card lowers the next continuation `offset` by one and Undo raises it (contracts 4.2). **A failed save returns the card and shows an error toast** (UX "State Patterns"); a failed Undo keeps the card hidden and shows the error toast.
+15. **The detail page (epic AC; UX "State Patterns").** The same item is added to the existing three-dot menu of the event detail (`EventActionsMenu` items in `EventDetailWrapper.tsx`, page and modal) for a signed-in user while `personalizationAvailable` is true. Selecting it sends the mutation, then returns the user to the list it came from (`fromList=discovery`) with the Undo toast; with no list context (a direct link) the user stays and the toast shows `[ASSUMPTION, UX]`. Undo from there restores the pinned entry when the store holds one.
+16. **The event stays reachable (epic AC).** A marked event still appears in search, in filters and by direct link; only the Discovery list leaves it out (the server does this, AC 5). A reload shows the same list without it (the server drops it), and a rebuild never brings it back until Undo or a reset.
+17. **Locale keys (AD-6).** Namespace `NotInterested` in `apps/web/locales/en.json` and `apps/web/locales/id.json`, the same keys in both (one owner, contracts 4.3): `menuItem` ("Not interested" / "Tidak tertarik"), `hiddenToast` ("Hidden from Discovery" / "Disembunyikan dari Temukan"), `undo` ("Undo" / "Urungkan"), `saveFailed` ("Could not save. The event is back." / "Tidak dapat menyimpan. Acara dikembalikan." `[ASSUMPTION: the UX gives no error text]`), `undoFailed` ("Could not undo. Try again." / "Tidak dapat mengurungkan. Coba lagi." `[ASSUMPTION]`), `cardMenuLabel` ("More actions for this event" / "Aksi lainnya untuk acara ini"). The Indonesian text is the UX's; the English is a faithful translation.
+18. **Accessibility (WCAG 2.2 AA; DoD item).** The card three dots and the new menu item have cases in the three suites under `packages/ui/src/a11y/` (axe, keyboard, screen reader; `pnpm run test:a11y`); the trigger meets the 44 px target rule or its recorded exception; focus handling of AC 14 is tested; the toast is announced (existing toast live region); `frontend-ui.md` "Accessibility" rules 1 to 8 are met.
+19. **Analytics and privacy.** **No PostHog event** is added for Not interested (AD-69 rule 3 lists none), and no event id appears in any analytics property, URL or log. The detail page and the cards keep their existing `ph-no-capture` rules.
+20. **Unauthenticated and error states.** A signed-out visitor never sees the control. An `UNAUTHENTICATED` answer follows the existing forced-logout path of `graphql-client.ts`. A `FORBIDDEN` answer (the switch turned off since page load) returns the card and shows no error toast beyond `saveFailed`.
+
+## Tasks / Subtasks
+
+### API part (batch `s-C17-api`)
+
+- [ ] Task 1: Start state (AC: #5, #11)
+  - [ ] 1.1 `git fetch origin master`; merge `origin/master` (merge, never rebase). Read again each file listed under "Current code state" before editing it.
+  - [ ] 1.2 Read `discovery-shared-contracts.md` sections 2.3 to 2.6, 3 and 4.5 and the entries of `deferred-work.md` that name this story (none name 15.8 directly; the related lines are under "Previous story intelligence").
+- [ ] Task 2: The schema and the resolver (AC: #1, #4, #7)
+  - [ ] 2.1 `apps/backend/src/schema/discovery.graphql`: `setNotInterested(eventId: ID!, value: Boolean!): Boolean!` under `extend type Mutation`, with a comment naming the story, AD-68 rule 2 and the switch rule.
+  - [ ] 2.2 `apps/backend/src/schema/resolvers.ts`: `Mutation.setNotInterested` next to `refreshDiscoveryBucket` (`requireAuth` first, UUID check, switch check for `value: true`, call the writer with `resolveRequestNow(context)`); add the import to the existing `lib/discovery` import list. No other edit of this file.
+- [ ] Task 3: The writer (AC: #2, #3, #8, #9)
+  - [ ] 3.1 `lib/discovery/not-interested-writers.ts`: `setNotInterested` as in AC 2 (one statement per value; the `true` branch must report "the mark exists afterwards" also when the row was already there, for example with a CTE that counts the insert and the existing row, not by updating the row).
+  - [ ] 3.2 `lib/discovery/index.ts`: append `export { setNotInterested } from './not-interested-writers.js';` at the end of the file (contracts 5: each story appends its own export lines).
+- [ ] Task 4: Generated types (AC: #11)
+  - [ ] 4.1 Run `pnpm --filter backend codegen` and `pnpm --filter web codegen`; commit the two generated files; no `.graphql` document in `apps/web`.
+- [ ] Task 5: Tests (AC: #1 to #10), see "Testing Requirements"
+  - [ ] 5.1 `apps/backend/src/schema/not-interested.test.ts` (the Yoga harness of `view-history.test.ts`): mutation behavior, the reads of AC 5, AC 6, the unchanged tables of AC 3, the query count of AC 9.
+  - [ ] 5.2 `lib/discovery/not-interested-writers.test.ts` only if a writer behavior is not reachable through the harness (the `created_at` kept on a repeat; the deleted-event `false`).
+  - [ ] 5.3 `lib/discovery/not-interested.ratchet.test.ts` with its negative controls (AC 10).
+  - [ ] 5.4 Clean up every row a test made (marks, users, `user_settings` through `lib/test-support/user-settings-cleanup.ts`, buckets, state rows): the row-count ratchet fails the run otherwise.
+- [ ] Task 6: Docs (AC: #12)
+  - [ ] 6.1 `docs/infrastructure/2-backend.md`: section "Not interested (Story 15.8)".
+  - [ ] 6.2 `deferred-work.md`: the lines of "Deferred items".
+- [ ] Task 7: Verify (AC: all API)
+  - [ ] 7.1 `pnpm --filter backend test` (through the row-count ratchet), `tsc` and lint with `lint:invariants` of `apps/backend`, both codegens clean, `pnpm --filter web exec tsc --noEmit` (the generated file compiles; no web source change).
+
+### Web part (batch `s-C17-web`; do not start in `s-C17-api`)
+
+- [ ] Task 8: Start state of the web batch (AC: #13 to #20)
+  - [ ] 8.1 Confirm the API pull request is merged and its `deploy-infrastructure` job is green; read the built Story 15.7 (the store `discovery-list-store.ts`, `useDiscoveryListMode`, the `getMySettings` document with `personalizationAvailable`, `patchListCache`) and re-read `frontend-ui.md` in full, `EXPERIENCE.md` (Component Patterns, State Patterns) and `DESIGN.md`, plus `EVENT-CARD-DESIGN.md` because the card is touched.
+  - [ ] 8.2 Run Gate 2 (UI complexity and reusability) against the built 15.7 code before coding (see "Architecture & UX Gate Findings").
+- [ ] Task 9: The mutation hook and the store (AC: #14, #15, #20)
+  - [ ] 9.1 `apps/web/src/features/discovery/set-not-interested.graphql` and a hook (React Query mutation, optimistic through the store's `dismiss` / `restore`, rollback on error); `dismiss`, `restore` and `dismissedIds` in `src/lib/state/discovery-list-store.ts`, as in contracts 4.2 (the id stays in `entries`; the continuation `offset` correction).
+- [ ] Task 10: The menus (AC: #13, #15, #16)
+  - [ ] 10.1 `packages/ui/src/features/events/EventCard.tsx` (and the grid, wide and compact variants that show the status-pill row): the three dots as a sibling of the card link, driven by props (`onNotInterested`, visible flag); `EventDetailWrapper.tsx`: the item in `kebabItems`.
+  - [ ] 10.2 The toast with "Urungkan", focus handling, return to the originating list from the detail page.
+- [ ] Task 11: Prototype, rules, locales, a11y (AC: #13, #17, #18)
+  - [ ] 11.1 Update the card prototype and its parity manifest entry (`prototype-parity` skill; never widen a tolerance); `frontend-ui.md` rule; `apps/web/locales/en.json` and `id.json` (`NotInterested`); the three a11y suites.
+- [ ] Task 12: Tests and verify (AC: #13 to #20), see "Testing Requirements"; legal-trigger check against the web diff (`CLAUDE.md` section 8); `pnpm --filter web build`, `pnpm run test:a11y`, E2E for the happy path (menu, toast, Undo).
+
+## Dev Notes
+
+### Planned-changes block and read-before-edit list
+
+- Epics 11 and 12 block of `project-context.md`: this story touches none of extraction, schedules, the list query (`Query.events`), registration, outbound links or geocoding. The event card (web part) is shared with Epic 11 and 12 work: read `EVENT-CARD-DESIGN.md` and the parity manifest before the web batch edits it.
+- Read before editing (API batch): `apps/backend/src/schema/discovery.graphql`, `apps/backend/src/schema/resolvers.ts` (around `refreshDiscoveryBucket`, line 1543, and the import list at line 79), `apps/backend/src/lib/discovery/event-view-writers.ts` (the pattern), `index.ts`, `read-pipeline.ts` (read only), `personalization-access.ts` (read only), `apps/backend/src/schema/view-history.test.ts` (the test harness to copy), `discovery.test.ts` (read only).
+
+### Current code state, what this story changes, what must be preserved
+
+- **`lib/discovery/read-pipeline.ts` (read only).** `notInterestedCondition(userId)` builds one uncorrelated `NOT IN (WITH RECURSIVE marked ...)` set from `event_not_interested` joined to `events`, walking `merged_into_event_id` up to `MERGE_CHAIN_DEPTH_CAP` (5); it returns `undefined` for a signed-out caller. `buildPipelineConditions` puts it first in the `and(...)`, so `survivingIds` (stored ids, `ids` calls, the refresh info) and `loadDatePage` / the count (the date order, the continuation, `personalized: false`, the switch off, personalization off) all apply it. `resolveStoredBucket` returns `null` for `personalized: false` before any bucket is read. **Preserve:** all of it; contracts 2.3 gives this file to nobody else in wave 3. The existing ratchet `discovery-read-pipeline.ratchet.test.ts` pins the step order.
+- **`lib/discovery/build-user-bucket.ts` (read only).** `loadUserBuildInputs` reads the marks (`eventId`, categories, `markedAt = created_at`) and `buildUserLists` drops candidates in `notInterested`, then `accumulateBucket` filters the previous lists through `survivingIds`. A mark made while a build runs is not seen by that build's ranking but is dropped at read time; nothing to do.
+- **`lib/discovery/event-view-writers.ts`.** The shape to copy: one raw statement, `db.execute(sql...)`, `now` passed in, `::uuid` casts, `e.deleted_at IS NULL` in raw SQL (the AD-8 lint rule only forbids a hand-written `isNull(table.deletedAt)` in Drizzle builders), `true` when a row was written. Raw SQL returns strings for `timestamptz`.
+- **`schema/resolvers.ts`.** `recordEventView` (line ~1525) shows the order auth, input checks, settings, writer, with `UUID_PATTERN` (line 112) and `resolveRequestNow(context)` (line 192); `FORBIDDEN` is already used as `extensions: { code: 'FORBIDDEN' }`. **Preserve:** every other resolver; `resolvers.ts` is C17's alone in wave 3 (contracts 5), C18 does not edit it.
+- **`discovery.graphql`.** Holds `DiscoveryList`, `DiscoverySource`, `DiscoveryInput`, `DiscoveryInfo`, `Query.discovery`, `DiscoveryRefresh` and `Mutation.refreshDiscoveryBucket`. **Preserve:** all; the mutation is added under a new `extend type Mutation` block at the end (`nextDiscoveryBatch` of Story 15.9 and `resetPersonalization` of 15.10 are added there by their own stories; both sides merge by the table 6.3 rule "documents: both sides").
+- **`packages/database/schema.ts`, `eventNotInterested`.** `id`, `user_id` and `event_id` (both FK `ON DELETE CASCADE`), `created_at`; unique `(user_id, event_id)`; indexes `(user_id, created_at)` and `(event_id)`. "Inserted or deleted, never updated." RLS on (migration 0114). **Not edited.**
+- **Web (for the web batch).** `EventActionsMenu.tsx` (108 lines): `items: { label, onClick, icon?, destructive? }[]`, `triggerLabel`, `triggerClassName`; renders nothing with no items; a Radix `Popover` with the WAI-ARIA menu-button keys. `EventDetailWrapper.tsx` builds `kebabItems` and renders the menu twice (page at line ~1424 and modal at ~1435). `EventCard.tsx` and its variants hold the status-pill row. **Preserve:** the detail menu's existing items and order, the keyboard behavior and the `z-overlay-modal` portal.
+
+### Contract details the epic leaves open (decided here from AD-64, AD-65, AD-68, contracts 4.5; the decider checks them in the gate)
+
+- **What the mutation returns:** `true` means "the stored state now equals the request" (the mark exists for `true`; the mark is gone for `false`); `false` only for `value: true` on an event that does not exist or is deleted. The same meaning as `recordEventView` (`false` = nothing written). No `NOT_FOUND` error, so a stale card (an event deleted since the page loaded) shows the generic failure path of AC 14 without a new error code.
+- **Undo is not blocked by the switch** (AC 4): contracts 4.5 names only `value: true` as rejected.
+- **Which id is stored:** the id the caller sends. The web sends the id of the card (a merge winner, since lists show winners); the detail page sends the id of the event it shows. No resolution to a winner on write (AD-68 rule 5).
+- **A repeat mark keeps `created_at`** (AC 2) so a repeat call cannot move the "3 marks in 7 days" window; Undo then mark creates a new row with a new time (a real new choice).
+- **No analytics event, no `inputs_changed_at`, no bucket change** (AC 3, AC 19).
+- **No cap on the number of marks per user.** AD-68 sets none and a cap that silently refused a mark would be a product rule nobody decided. Each mark is one small row and the read walks them through the `(user_id, created_at)` index; it is listed as a deferred item so the owner can decide from production figures.
+
+### Architecture & UX Gate Findings
+
+- **Source of the gates:** `epic-readiness/epic-15-readiness.md` exists and is `swept: true` (2026-12-24), so Gate 1 and Gate 3 were not re-run; the readiness report lists **no prerequisite story for 15.8** and its wave 3 note (C17 and C18 share `resolvers.ts` and `lib/discovery`; no collision for this story, which adds one resolver, one file and one export line) is followed.
+- **Lightweight guard (is anything here outside the sweep?):** no external service, queue, Lambda, schedule, library, table, column, migration or infrastructure is added. Points that go beyond the epic's wording: the return semantics, `FORBIDDEN` only for `true`, a repeat mark keeping `created_at`, no cap per user, and no edit of `read-pipeline.ts` because the read side already exists (recorded above and in the Pre-Coding Approval Gate). The three-queue and AI Gateway rule is not touched (no extraction or subscription logic). **Result: no gap found.**
+- **Gate 2 (UI complexity and reusability):** for the **API part** not applicable (no UI, no component, no hook, no locale key). For the **web part** it was assessed in this session without a subagent call, on purpose: the UI scope is one extra item in the existing `EventActionsMenu`, a three-dot trigger on the existing `EventCard` family, a toast with an action (the existing toast) and two actions on the store of Story 15.7, which does not exist yet, so a subagent would judge a store and a hook (`useDiscoveryListMode`) that are only specified. Assessment: no complex or reusable component is introduced; the reusable mechanism is the three-dot slot of the card (a prop on `EventCard` in `packages/ui`, per the rule that reusable UI lives there) and the dismiss flow, which stays in `apps/web` because it holds React Query and zustand state (state-management isolation). **Task 8.2 runs Gate 2 with the persona subagent against the built Story 15.7 before the web batch writes code**, with `DESIGN.md`, `EVENT-CARD-DESIGN.md` and the `EXPERIENCE.md` excerpts passed in the prompt. If it finds a split, the web batch stops and reports; no `sprint-status.yaml` or `epics.md` entry was added by this story.
+- **Infrastructure shard check** (`docs/infrastructure/2-backend.md`): no queue or Lambda change; the mutation runs in the API Lambda as one statement on the one `db` connection.
+
+### Data Type Compatibility & Migration Requirements
+
+- Compatibility finding: **no mismatch, no migration.** `event_not_interested` (migration 0114): `id uuid` (database default), `user_id uuid`, `event_id uuid` (FKs cascade), `created_at timestamptz default now()`, unique `(user_id, event_id)`. The mutation's `eventId: ID!` is a string checked with the UUID pattern, written as `::uuid`; `value: Boolean!`; the return `Boolean!`.
+- Impacted contracts and the alignment to keep:
+  - GraphQL `ID` (string) to `uuid`: lower-case before use, cast in SQL, reject a non-UUID with `BAD_USER_INPUT` before any read (no cast error can reach the caller).
+  - `created_at`: written from the request's `now` (`resolveRequestNow(context)`), never `now()` in SQL, so a test pins it (testing.md "Time in Tests").
+  - The web side: `SetNotInterestedMutation` types come from codegen; the pinned store's `dismissedIds` is `string[]` (contracts 4.2).
+- Required DB migration changes: **No changes required.**
+- Required TypeScript changes: the new writer module and its export; the resolver; both generated files. Nothing under `packages/domain` or `packages/shared-types`.
+- Backward compatibility and rollout: additive. The API is deployed before the web (AD-69 rule 5): no web code calls the mutation until the web batch. With the server switch off (the default) `value: true` is refused and nothing is written; marks already stored keep being dropped by every read (the pipeline does not read the switch for this step).
+- Verification checks: the tests below on the real test database; both codegens clean; `codegen-consistency.test.ts` and `schema-consistency.test.ts` green.
+
+### State management and async loaders
+
+- State management: **API part: none.** Web part: the mark is **Server State** (a React Query mutation; no cached query holds marks); the hidden card is **Client Global State** (`dismissedIds` in the zustand store `src/lib/state/discovery-list-store.ts`, in memory only, contracts 4.2); **URL State:** none (`fromList=discovery` only, no id).
+- Async process: the mutation is **Non-Blocking** (optimistic: the card leaves at once, a localized toast reports the result; no overlay, no skeleton). It is not a critical mutation, so no full-screen blocking loader.
+
+### Package boundaries
+
+API part: `apps/backend` only (and the generated types file of `apps/web`). zod only in `apps/web`, AJV only in `apps/backend`: no schema library is added. `firebase-admin` is not touched. `packages/domain` and `packages/database` are not edited; no reusable pure function is introduced (the rule "dropped when marked" already lives in the ranking module of Story 15.1 and the SQL pipeline of Story 15.4). Web part: the three-dot slot is a prop of `EventCard` in `packages/ui` (reusable UI); React Query, zustand and the toast wiring stay in `apps/web`; `packages/ui` receives callbacks and booleans only.
+
+### Previous story intelligence
+
+- **Story 15.4 (done):** one pipeline, one `notInterestedCondition`; a stored row whose ids all drop out serves `DATE` (owner 2026-12-25) and `stale` stays true for the client to ask for a rebuild. `discovery.test.ts` already covers marks on reads (lines ~118 to 135, ~202, ~325, ~622); the new test adds the mutation in front and the refresh and control-arm cases rather than copying those.
+- **Story 15.3 (done, API part):** `recordEventView` and `clearViewHistory` are the pattern for a writer module, a resolver with `requireAuth`, a UUID check and `resolveRequestNow`, and for `view-history.test.ts` (pinned `context.now`, far-future fixtures, a name prefix, cleanup). `clearViewHistory` sets `inputs_changed_at`; a mark does not (contracts 2.5).
+- **Story 15.5 (done):** `buildUserLists` drops marked candidates and previous ids; `loadUserBuildInputs` reads marks with `created_at` as `markedAt`; the on-demand budget is not used by a mark. A test that acts as a seeded user creates a `user_settings` row through `Query.events`; clean it with `lib/test-support/user-settings-cleanup.ts` (the row-count ratchet). One connection per Lambda: never four statements in flight.
+- **Story 15.1 (done):** the "3 marks in 7 days halve a category for 2 weeks" rule and "a read does not count once the event is Not interested" are in `@festgrid/domain/discovery`; nothing to add.
+- **Deferred items that touch this story, and what is done with each** (`deferred-work.md`):
+  - "`loadUserBuildInputs` keeps one Not interested entry per mark, not per merge winner, so a marked loser and a marked winner count twice in the '3 marks in 7 days' rule" (review round 2 of C15; backlog row `FIND-261225-pl0`): **not changed here.** AD-68 rule 5 stores the id as given; resolving to a winner on write would change what Undo deletes. It stays open with the row.
+  - "`recordDiscoveryRead` repeats the user-settings read of the same request ... fold into the settings read in Story 15.9": Story 15.9's, not this one's.
+  - Nothing in `deferred-work.md` names Story 15.8 directly.
+
+### Git intelligence
+
+Latest commits: `b9e55ea` (decisions for the API batch of slice C17), `99a5a4e` (merge of the C15 web batch), `3bd4f30` (Story 15.3: privacy controls move to `/settings/privacy`). The discovery folder was built by Stories 15.3 to 15.6 and 15.11 on 2026-12-24 to 2026-12-26 and reviewed several times. Commit style: `feat(discovery): Story 15.8, <short description>`; fixes `fix(15.8): ...`; pipeline commits `pipeline(s-C17-api): ...`.
+
+### Latest technical information
+
+No new library or version. The transaction pooler runs `prepare: false`: a raw statement passes the user id and the event id as parameters with explicit `::uuid` casts. `INSERT ... SELECT ... ON CONFLICT DO NOTHING RETURNING` returns no row on a conflict, which is why the "already marked" case needs the CTE (or a second read in the same statement) to answer `true`; a no-op `DO UPDATE` is avoided because the table is "inserted or deleted, never updated" and would write a new row version for nothing. Web (for the web batch): the zustand and React Query versions are the ones pinned in `apps/web/package.json`; the toast is the existing one; check `frontend-ui.md` for its action and duration support before writing the Undo.
+
+### Web notes (for batch `s-C17-web`)
+
+- UX source: `_bmad-output/planning-artifacts/ux-designs/ux-festgrid-2026-12-24/EXPERIENCE.md` "Component Patterns" (Not interested), "State Patterns" (rows "Tidak tertarik", "Server switch off", "Search or a category, type or location filter active", "Signed out") and mockups `kartu-titik-tiga.png` (option A, owner) and `02-urungkan`. The three dots have **no box** (owner decision in `.memlog.md`).
+- `frontend-ui.md` must gain the rule for the card's three dots (position, sibling of the link, when it shows) in the same pull request; the prototype parity gate (`testing.md` "Prototype parity gate") applies to the card; `prototype-parity` skill, `parity:report`.
+- The pinned store, `useDiscoveryListMode` and `personalizationAvailable` in the web are created by Story 15.7; if 15.7 is not built, the web batch must not start.
+
+### Project Structure Notes
+
+- API batch, new: `apps/backend/src/lib/discovery/not-interested-writers.ts`, `not-interested.ratchet.test.ts` (and `not-interested-writers.test.ts` only if needed), `apps/backend/src/schema/not-interested.test.ts`. Modified: `schema/discovery.graphql`, `schema/resolvers.ts`, `lib/discovery/index.ts`, `docs/infrastructure/2-backend.md`, `_bmad-output/implementation-artifacts/deferred-work.md`, the two generated files.
+- Web batch, new: `apps/web/src/features/discovery/set-not-interested.graphql`, a hook beside it, its tests, the `NotInterested` locale keys. Modified: `packages/ui/src/features/events/EventCard.tsx` and variants, `apps/web/src/features/events/EventDetailWrapper.tsx`, `apps/web/src/lib/state/discovery-list-store.ts` (15.7's file), `apps/web/locales/en.json` and `id.json`, the card prototype and its `packages/visual-audit` manifest entry, `_bmad-output/project-rules/frontend-ui.md`, the three a11y suites.
+- Conflicts or variances: none found. The persistent rule that an event collection goes through the AD-1 DSL is not touched: the mutation reads and returns no event collection, and `Query.discovery` stays the documented exception of AD-65 rule 1.
+
+### References
+
+- [Source: `_bmad-output/planning-artifacts/epics.md`, "Epic 15: Personalized Discovery" and "Story 15.8"]
+- [Source: `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, AD-64 rules 1, 2 and 8; AD-65 rules 3 and 8; AD-66 rule 1; AD-68 rules 1, 2, 5 and 6; AD-69 rules 1, 2, 3 and 5]
+- [Source: `_bmad-output/planning-artifacts/discovery-shared-contracts.md`, sections 1, 2.3 to 2.6, 3, 4.2, 4.3, 4.5, 5, 6.3]
+- [Source: `_bmad-output/planning-artifacts/epic-readiness/epic-15-readiness.md`]
+- [Source: PRD `prd.md`, 3.21 "Discovered and Not Interested" (FR152), "Controls and Data" (FR153), "Measurement" (FR155)]
+- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-festgrid-2026-12-24/EXPERIENCE.md`, "Component Patterns", "State Patterns"]
+- [Source: `_bmad-output/implementation-artifacts/15-3-record-viewed-events-and-show-them-on-a-history-page.md`, `15-4-read-discovery-through-the-discovery-query.md`, `15-5-build-and-refresh-a-personal-bucket-within-limits.md`]
+- [Source: `_bmad-output/implementation-artifacts/deferred-work.md` (the C15 round 2 entry on Not interested counted per mark)]
+- [Source: `_bmad-output/project-rules/backend-database.md`, `security.md`, `testing.md`]
+- [Source: `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C17-api.md`, sections "For every story in this batch", "Shared references", "Story 15.8"]
+
+## Global Rules References
+
+- [ ] `_bmad-output/project-context.md` and the area files `backend-database.md`, `security.md`, `testing.md` (one connection per Lambda, the auth ratchet and `requireAuth` first, no id in a log, the row-count ratchet, time in tests); for the web batch also `frontend-ui.md` (read in full at its start)
+- [ ] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
+- [ ] Architecture spine `festgrid-architecture-spine.md`: AD-64 to AD-69 (AD-1/AD-2: no event collection query is added; AD-3: no schema change; AD-5: no analytics event; AD-6: locale keys listed in AC 17; AD-7: the user id from the context only, `requireAuth` on the mutation)
+- [ ] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`
+- [ ] `_bmad-output/planning-artifacts/discovery-shared-contracts.md` (file owners, signatures, merge notes)
+
+## Implementation Plan (Rule-Compliant)
+
+### File Change Plan
+
+- `apps/backend/src/lib/discovery/not-interested-writers.ts` (new): `setNotInterested({ userId, eventId, value, now })`, one statement per value.
+- `apps/backend/src/lib/discovery/index.ts`: one export line appended.
+- `apps/backend/src/schema/discovery.graphql`: the mutation (new `extend type Mutation` block at the end).
+- `apps/backend/src/schema/resolvers.ts`: import and `Mutation.setNotInterested` (after `refreshDiscoveryBucket`).
+- Tests: `apps/backend/src/schema/not-interested.test.ts` (new), `lib/discovery/not-interested.ratchet.test.ts` (new), `lib/discovery/not-interested-writers.test.ts` (only if needed).
+- `docs/infrastructure/2-backend.md`, `_bmad-output/implementation-artifacts/deferred-work.md`.
+- `apps/backend/src/generated/resolvers-types.ts`, `apps/web/src/generated/graphql.ts` (regenerated).
+- Not edited, on purpose: `read-pipeline.ts`, `read-own-bucket.ts`, `build-user-bucket.ts`, `user-discovery-state.ts`, `record-discovery-read.ts` (contracts section 5), `packages/database`, `packages/domain`, `Query.events`.
+- Web batch: see "Project Structure Notes".
+
+### Rule Mapping
+
+- AD-68 rule 2 "one writer module" and rule 5 "merge does not move rows" -> AC 2, AC 10.
+- AD-64 rule 1 (every read drops the caller's marks, the control arm included) -> AC 5 (already built by Story 15.4; pinned by tests).
+- AD-66 rule 1 / contracts 2.5 (what sets `inputs_changed_at`) -> AC 3.
+- AD-69 rule 1 and contracts 4.5 (switch off: `true` is `FORBIDDEN`, control hidden) -> AC 4, AC 13, AC 20.
+- AD-65 rule 8 and contracts 4.2 (`dismiss`, `restore`, the continuation offset) -> AC 14.
+- AD-7 / security.md "Every GraphQL Query/Mutation must authorize up front" -> AC 1, AC 7, AC 10.
+- backend-database.md "One connection per Lambda" -> AC 9. testing.md "Backend Tests Must Not Leave Rows", "Time in Tests" -> AC 8, Task 5.4.
+- Persistent rules: reusable UI in `packages/ui` (the card's three-dot slot); no reusable pure logic added (nothing for `packages/domain`); no cloud or external service (no `SETUP_WALKTHROUGH.md` change); schema change: none (no Drizzle-kit migration); analytics: none (AC 19); i18n keys listed (AC 17); state categorized and loader categorized (above).
+
+### Verification Plan
+
+- `pnpm --filter backend test` (the whole suite through the row-count ratchet), including the new `not-interested.test.ts` and `not-interested.ratchet.test.ts`; `discovery.test.ts`, `view-history.test.ts`, the auth, switch and read-pipeline ratchets, `row-level-security.test.ts`, `codegen-consistency.test.ts` and `schema-consistency.test.ts` stay green with no edit.
+- `pnpm --filter backend exec tsc --noEmit`, `pnpm --filter backend lint` (includes `lint:invariants`), `pnpm --filter backend codegen`, `pnpm --filter web codegen` clean (no diff after a second run), `pnpm --filter web exec tsc --noEmit`.
+- Runtime check on the local database: mark an event, read `Query.discovery` in the four ways of AC 5, Undo, read again.
+- Web batch: `pnpm --filter web build`, `pnpm run test:a11y`, the parity manifest run, the E2E happy path.
+
+## Pre-Coding Approval Gate
+
+- [ ] Scope confirmation: the API batch builds AC 1 to 12 only; the web tasks stay unchecked; no web source change except the regenerated types file; no edit of `read-pipeline.ts`.
+- [ ] Architecture and boundary confirmation: one writer module, one statement, no migration, no `inputs_changed_at`, no bucket write; the points beyond the epic wording (return semantics, `FORBIDDEN` only for `true`, a repeat mark keeps `created_at`, no cap per user) are accepted.
+- [ ] Testing plan confirmation: the reads of AC 5 and AC 6 through the Yoga harness on the real database, the query count, the ratchet with negative controls, row-count cleanup.
+- [ ] Explicit human approval state: **pending approval** (default).
+- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: Gates 1 and 3 from the swept readiness report (no prerequisite); Gate 2 for the web part is Task 8.2 (accepted here as deferred to the web batch, with the reason above).
+
+## Testing Requirements
+
+- [ ] Integration tests (`apps/backend/src/schema/not-interested.test.ts`, the Yoga harness, real test database, far-future fixtures with a name prefix, `context.now` pinned):
+  - mutation: `true` creates one row with `created_at = now` and returns `true`; a repeat keeps the first `created_at`; `false` deletes and returns `true`, also with no row; `true` on an unknown id and on a soft-deleted event returns `false` and writes nothing; a malformed id is `BAD_USER_INPUT`; signed out is `UNAUTHENTICATED`; switch off: `true` is `FORBIDDEN` and writes nothing, `false` still works; personalization off (the user's setting): `true` works;
+  - unhappy path (testing.md DoD b): the three rejections above and the missing-event `false`;
+  - reads of AC 5 (stored bucket first call with `totalCount`, `personalized: false`, the continuation, `ids`, switch off, personalization off, `refreshDiscoveryBucket` plus `DiscoveryRefresh.bucket`, merge loser and winner, Undo returns the event in place, a second user unaffected, signed out unaffected);
+  - AC 6: `Query.events` and the by-slug read still return a marked event;
+  - AC 3: `user_discovery_state` (`inputs_changed_at`, `discovered_ids`, `on_demand_count`) and `discovery_buckets` rows are identical before and after a mark and an Undo;
+  - AC 8: sequential repeats and two simultaneous `true` calls leave one row;
+  - AC 9: exactly one statement per call (`getExecutedQueryCount`).
+- [ ] Ratchet test with negative controls (AC 10); the existing ratchets and `row-level-security.test.ts` unchanged and green.
+- [ ] Unit test: none (no code in `packages/domain`).
+- [ ] E2E tests: **none in the API batch** (no web change). Web batch: one Playwright flow for the happy path (open Discovery, three dots, "Tidak tertarik", toast, "Urungkan", card back), skipped when the auth storage state is unset like the other Epic 15 specs; component tests for the menu item and the toast; the three a11y suites; the parity manifest.
+
+## Deliverables Checklist
+
+- [ ] `not-interested-writers.ts`, the resolver, the SDL and the export line (API batch)
+- [ ] The tests and the ratchet of AC 5 to 10 (API batch)
+- [ ] Regenerated `resolvers-types.ts` and `graphql.ts`, committed (API batch)
+- [ ] `2-backend.md` section and `deferred-work.md` lines (API batch)
+- [ ] The card three dots, the detail-menu item, the Undo toast, the store actions, the locale keys, the prototype and manifest entry, the `frontend-ui.md` rule, the a11y cases (web batch)
+
+## Out of Scope
+
+- `nextDiscoveryBatch` and `discovered_ids`: Story 15.9. `resetPersonalization` (which deletes the marks, through a function added to `not-interested-writers.ts`), the personalization switch and the Settings page: Story 15.10. The Discovery page, the pinned store, pull-to-refresh, the flag and impressions: Story 15.7. The rebuild of frequent users and the merged list: Story 15.12.
+- A change to the ranking, `DISCOVERY_ALGO_VERSION`, the "3 marks in 7 days" rule or `packages/domain/src/discovery`.
+- An edit of `read-pipeline.ts`, `load-candidates.ts`, `Query.events` or any migration; a per-user cap on marks; throttling beyond the existing limits.
+- Counting a marked loser and its marked winner once (deferred, backlog row `FIND-261225-pl0`).
+- A "Not interested" control for a signed-out visitor, a list of marked events for the user to review, or a read field such as `Event.isNotInterested` (the user's later way back is Undo or a reset).
+- Legal text for personalization: Story 15.10 and the counsel review.
+- The web batch's work in the API pull request (AC 13 to 20, Tasks 8 to 12).
+- No gate found a blocking gap, so there is no prerequisite story key.
+
+### Deferred items (the dev adds these lines to `deferred-work.md` under "Deferred from: Story 15.8")
+
+- No per-user cap on `event_not_interested` rows; the read pipeline walks all of a user's marks in one `NOT IN (WITH RECURSIVE ...)` set per statement. Decide from production figures.
+- A mark made while a build runs is not seen by that build's ranking (it is dropped at read time and by the next build); acceptable, noted.
+- `setNotInterested(value: false)` is not blocked by the switch and has no `NOT_FOUND`; a client cannot tell "no mark existed" from "removed".
+
+## Definition of Done
+
+- [ ] AC satisfaction (AC 1 to 12 in the API batch; AC 13 to 20 in the web batch)
+- [ ] Required tests passing
+- [ ] Lint and type checks passing for touched packages
+- [ ] Accessibility (web batch: the story adds a control to the event list and the event detail): each new or changed control has a case in the three suites under `packages/ui/src/a11y/` (axe, keyboard, screen reader; `pnpm run test:a11y`), uses `IconButton` / `ToggleIconButton` where it is an icon-only control, and meets `_bmad-output/project-rules/frontend-ui.md` "Accessibility" rules 1 to 8
+- [ ] Legal documents: `Legal docs: no change` (reason in AC 12) recorded in the Completion Notes of each batch, or the four files updated when the web diff meets a trigger
+- [ ] A pull request that touches the generated files has merged `origin/master` first (merge, never rebase); the status after dev and after review is `in-progress` (decisions file)
+
+## Completion Status
+
+- [ ] Not started. Created by `bmad-create-story` on 2026-12-26 for batch `s-C17-api`; the API part is ready for dev, the web part waits for Story 15.7 and the second pull request.
+
+## Dev Agent Record
+
+### Agent Model Used
+
+Claude Sonnet 5.5 (`claude-sonnet-5-5`), story creation 2026-12-26.
+
+### Debug Log References
+
+### Completion Notes List
+
+- Ultimate context engine analysis completed - comprehensive developer guide created.
+
+### File List
