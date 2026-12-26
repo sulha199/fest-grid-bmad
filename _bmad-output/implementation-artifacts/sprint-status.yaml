@@ -2666,7 +2666,7 @@ development_status:
   15-5-build-and-refresh-a-personal-bucket-within-limits: done
   15-6-give-signed-out-visitors-a-shared-fresh-order: done
   15-7-show-the-personal-order-on-the-discovery-page: backlog
-  15-8-dismiss-events-with-not-interested: backlog
+  15-8-dismiss-events-with-not-interested: in-progress
   15-9-move-discovered-events-down-and-add-the-next-batch: backlog
   15-10-control-personalization-in-settings: backlog
   15-11-run-the-daily-rebuild: done
