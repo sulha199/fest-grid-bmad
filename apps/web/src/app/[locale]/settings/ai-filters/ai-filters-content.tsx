@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
-import { SwipeToReveal, useSoftDeleteWithUndo, PageContainer, PageHeader } from "@festgrid/ui";
+import { AppHeader, SwipeToReveal, useSoftDeleteWithUndo, PageContainer, PageHeader } from "@festgrid/ui";
 import { useAuthSession } from "@/components/providers/auth-session-provider";
 import { AI_FILTER_ENTRY_AVAILABLE } from "@/features/events/ai-filter-entry";
 import { useRequireSession } from "@/features/auth/use-require-session";
@@ -184,6 +184,7 @@ export function AiFiltersContent() {
   if (authLoading || isLoading) {
     return (
       <PageContainer fullWidth={false}>
+        <AppHeader />
         <div className="space-y-4 animate-pulse">
           <div className="h-10 bg-muted rounded-md w-1/4" />
           <div className="h-32 bg-muted rounded-md w-full" />
@@ -196,6 +197,7 @@ export function AiFiltersContent() {
   if (error) {
     return (
       <PageContainer fullWidth={false}>
+        <AppHeader />
         <PageHeader title={t("title")} />
         {!AI_FILTER_ENTRY_AVAILABLE && <ComingSoonNote message={t("comingSoonMessage")} />}
         <div className="flex flex-col items-center justify-center p-12 border rounded-lg text-center space-y-4 bg-card text-card-foreground">
@@ -207,6 +209,7 @@ export function AiFiltersContent() {
 
   return (
     <PageContainer fullWidth={false}>
+      <AppHeader />
       <PageHeader title={t("title")} />
       {!AI_FILTER_ENTRY_AVAILABLE && <ComingSoonNote message={t("comingSoonMessage")} />}
 

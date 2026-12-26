@@ -60,4 +60,18 @@ describe('AppHeader', () => {
     scrollTo(100);
     expect(screen.getByTestId('app-header')).toHaveAttribute('data-nudged', 'false');
   });
+
+  it('publishes the room it takes as --app-header-h, and removes it when it goes', () => {
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 64 } as DOMRect);
+    const { unmount } = render(<AppHeader />);
+    expect(document.documentElement.style.getPropertyValue('--app-header-h')).toBe('72px');
+    unmount();
+    expect(document.documentElement.style.getPropertyValue('--app-header-h')).toBe('');
+    rect.mockRestore();
+  });
+
+  it('publishes 0 while it is not drawn', () => {
+    render(<AppHeader />);
+    expect(document.documentElement.style.getPropertyValue('--app-header-h')).toBe('0px');
+  });
 });

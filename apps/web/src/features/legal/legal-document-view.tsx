@@ -1,4 +1,4 @@
-import { PageContainer, PageHeader } from '@festgrid/ui';
+import { AppHeader, PageContainer, PageHeader } from '@festgrid/ui';
 import Markdown, { type Components } from 'react-markdown';
 import { Link } from '@/i18n/navigation';
 
@@ -27,6 +27,7 @@ const MARKDOWN_COMPONENTS: Components = {
 export function LegalDocumentView({ title, lastUpdatedText, body }: { title: string; lastUpdatedText: string; body: string }) {
   return (
     <PageContainer fullWidth={false} className="max-w-3xl lg:min-w-0">
+      <AppHeader />
       <PageHeader title={title} description={lastUpdatedText} />
       <div className="space-y-4">
         <Markdown components={MARKDOWN_COMPONENTS}>{body}</Markdown>

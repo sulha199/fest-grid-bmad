@@ -2,7 +2,7 @@
 title: 'Shared app header with a children slot on every active page'
 type: 'feature'
 created: '2026-12-26'
-status: 'in-progress'
+status: 'done'
 baseline_commit: '003fde270363e09ddfa0ff0bac0b242fb34fd2a6'
 review_loop_iteration: 0
 context:
@@ -53,8 +53,8 @@ context:
 **Execution:**
 - [x] `packages/ui/src/core/app-header.tsx` (+ test, export in `index.ts`) -- new `AppHeader`: brand card, `children`, nudge with a `disabled` flag, hidden from `lg` without children.
 - [x] `packages/ui/src/features/events/EventDiscoveryPanel.tsx` -- render its card through `AppHeader`, same markup.
-- [ ] `feed/feed-content.tsx`, `[platformSlug]/[username]/account-content.tsx` -- header first; title, picker and profile card move below it (`pageHeading`).
-- [ ] Add `<AppHeader />` as first child in: `my-calendar`, `archive`, `history` (its back/title row stays below), `reports`, `jobs`, `jobs/[jobId]`, `moderator/items`, `moderator/tools`, `posts/select`, `posts/.../events`, `settings/{account,ai-filters,locations,privacy,widgets}`, `votes`, the `link-*` pages and their `features/go` contents, `features/legal/legal-document-view.tsx` (terms, privacy).
+- [x] `feed/feed-content.tsx`, `[platformSlug]/[username]/account-content.tsx` -- header first; title, picker and profile card move below it (`pageHeading`).
+- [x] Add `<AppHeader />` as first child in: `my-calendar`, `archive`, `history` (its back/title row stays below), `reports`, `jobs`, `jobs/[jobId]`, `moderator/items`, `moderator/tools`, `posts/select`, `posts/.../events`, `settings/{account,ai-filters,locations,privacy,widgets}`, `votes`, the `link-*` pages and their `features/go` contents, `features/legal/legal-document-view.tsx` (terms, privacy).
 - [x] `apps/web/src/components/layout/app-header.ratchet.test.ts` -- every `app/[locale]/**/page.tsx` renders the header or is in a reasoned exclusion list.
 - [x] `_bmad-output/project-rules/frontend-ui.md` -- new "App header" bullet (the page rule, exclusions, children slot).
 - [x] `packages/ui/src/a11y/` suites -- cases for the header.
@@ -68,6 +68,10 @@ context:
 - 2026-12-26, owner at approval: deliver in two pull requests. PR 1 = `AppHeader`, the discovery panel built on it, the page rule, the ratchet (with a shrinking pending list) and a11y cases, merged to `master` first so other work can adopt the header. PR 2 = the header on the pages that do not conflict with running work.
 
 - 2026-12-26, PR 1 review (two reviewers): rule wording made exact (session-gated pages and route loaders have no header; the widget keeps the card), ratchet ignores line-start comments and pins the pending count, `app-header.tsx` added to the parity CSS sources. Open for PR 2: Feed and account put the header first; `/my-calendar` sticky day headers must clear the header; check the header-only gap in a real browser.
+
+- 2026-12-26, PR 2: all 22 pending pages adopted. `AppHeader` publishes `--app-header-h` and the calendar's day headers stick below it; `className` (margin only) for Account Settings; the post selection draws the header only as its own page. Browser check (phone and desktop, local stack): one header per page, no overflow, the nudge works, the day tabs sit under the header. CI for PR 1 showed an old test leak (trees never unmounted in the event detail wrapper tests), fixed with `cleanup()`.
+
+- 2026-12-26, PR 1 merged (PR 495). PR 2 review (two reviewers), patched: the blocking overlay takes no `space-y` margin; the post selection's loading, error and empty states use `PageContainer`; the same top and side insets below `lg`; the moderator items' own loading state draws the header. Accepted: while scrolling down, the calendar's day headers keep their place and a 28 px strip shows under the nudged header until the scroll stops.
 
 ## Design Notes
 
@@ -83,3 +87,54 @@ Conflict check (2026-12-26): no running story edits a header file today. Possibl
 - discovery-header parity manifest and `apps/web/e2e/motion.spec.ts` -- expected: pass
 
 **Manual checks:** phone screenshots of the header-only and filter pages. Push to the `-preview` branch for a Vercel preview. Legal docs: no change.
+
+## Suggested Review Order
+
+**The component**
+
+- One card for every page; a bottom slot, and nothing from `lg` without one
+  [`app-header.tsx:46`](../../packages/ui/src/core/app-header.tsx#L46)
+
+- Publishes its height so other sticky bars can sit below it
+  [`app-header.tsx:16`](../../packages/ui/src/core/app-header.tsx#L16)
+
+- The discovery panel is built on it, with identical markup
+  [`EventDiscoveryPanel.tsx:129`](../../packages/ui/src/features/events/EventDiscoveryPanel.tsx#L129)
+
+**The page rule**
+
+- What every page must do, and what is outside
+  [`frontend-ui.md:60`](../project-rules/frontend-ui.md#L60)
+
+- A new page without the header fails here
+  [`app-header.ratchet.test.ts:15`](../../apps/web/src/components/layout/app-header.ratchet.test.ts#L15)
+
+**Pages that needed more than one line**
+
+- Feed: header first, title and picker below it
+  [`feed-content.tsx:286`](../../apps/web/src/app/[locale]/feed/feed-content.tsx#L286)
+
+- Account page: the profile card moves under the header
+  [`account-content.tsx:251`](../../apps/web/src/app/[locale]/[platformSlug]/[username]/account-content.tsx#L251)
+
+- Post selection draws the header only as its own page
+  [`posts-select-content.tsx:35`](../../apps/web/src/app/[locale]/posts/select/posts-select-content.tsx#L35)
+
+- Account Settings owns the header of its tabs
+  [`account-settings-content.tsx:44`](../../apps/web/src/app/[locale]/settings/account/account-settings-content.tsx#L44)
+
+**Side effects**
+
+- Calendar day headers stick below the banner and header
+  [`WeeklyCalendarView.tsx:51`](../../packages/ui/src/features/events/WeeklyCalendarView.tsx#L51)
+
+- The blocking overlay ignores a page's `space-y` margin
+  [`blocking-loader.tsx:82`](../../packages/ui/src/core/blocking-loader.tsx#L82)
+
+**Tests**
+
+- The published height and its removal
+  [`app-header.test.tsx:64`](../../packages/ui/src/core/app-header.test.tsx#L64)
+
+- The old tree leak that failed CI
+  [`EventDetailWrapper.test.tsx:514`](../../apps/web/src/features/events/EventDetailWrapper.test.tsx#L514)

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react"
 import { useTranslations } from "next-intl"
-import { RouteLoader, BlockingLoader, PageContainer } from "@festgrid/ui"
+import { AppHeader, RouteLoader, BlockingLoader, PageContainer } from "@festgrid/ui"
 import { useRequireModerator } from "@/features/auth/use-require-moderator"
 import { graphqlClient } from "@/lib/graphql-client"
 import { usePostHog } from "@festgrid/analytics"
@@ -157,12 +157,18 @@ export function ModeratorItemsContent() {
   }
 
   if (isLoading) {
-    return <RouteLoader />
+    return (
+      <PageContainer fullWidth={false}>
+        <AppHeader />
+        <RouteLoader />
+      </PageContainer>
+    )
   }
 
   if (error) {
     return (
       <div className="p-4 sm:p-8 w-full max-w-4xl mx-auto text-center space-y-4">
+        <AppHeader />
         <h1 className="text-xl font-bold text-destructive dark:text-red-400">{t("errorTitle")}</h1>
         <p className="text-muted-foreground">{t("errorDescription")}</p>
         <button
@@ -324,7 +330,7 @@ export function ModeratorItemsContent() {
 
   return (
     <PageContainer fullWidth={false}>
-      <BlockingLoader active={isMutating} />
+      <AppHeader />
 
       <div>
         <h1 className="text-3xl font-bold">{t("pageTitle")}</h1>
@@ -446,6 +452,7 @@ export function ModeratorItemsContent() {
           asModeratorCorrection
         />
       )}
+      <BlockingLoader active={isMutating} />
     </PageContainer>
   )
 }

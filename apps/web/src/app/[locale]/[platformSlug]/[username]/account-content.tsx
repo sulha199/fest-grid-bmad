@@ -246,23 +246,24 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
 
   return (
     <PageContainer>
-      {/* Account Profile Header */}
-      <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6 bg-slate-50 dark:bg-slate-900/50 p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800">
-        <AccountAvatar
-          profileImageUrl={profile.profileImageUrl}
-          displayName={profile.displayName}
-          username={profile.username}
-          size="lg"
-        />
-        <div className="text-center sm:text-left space-y-2">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{profile.displayName}</h1>
-          {profile.description && (
-            <p className="text-muted-foreground text-sm sm:text-base max-w-2xl">{profile.description}</p>
-          )}
-        </div>
-      </div>
-
       <EventDiscoveryPanel
+        // The profile card sits under the header card, like every page title.
+        pageHeading={
+          <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6 bg-slate-50 dark:bg-slate-900/50 p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800">
+            <AccountAvatar
+              profileImageUrl={profile.profileImageUrl}
+              displayName={profile.displayName}
+              username={profile.username}
+              size="lg"
+            />
+            <div className="text-center sm:text-left space-y-2">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{profile.displayName}</h1>
+              {profile.description && (
+                <p className="text-muted-foreground text-sm sm:text-base max-w-2xl">{profile.description}</p>
+              )}
+            </div>
+          </div>
+        }
         {...temporalFilterPanelProps}
         query={q}
         onSearchSubmit={handleSearchSubmit}

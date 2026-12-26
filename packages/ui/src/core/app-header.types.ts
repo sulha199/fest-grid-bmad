@@ -19,4 +19,6 @@ export interface AppHeaderProps {
   nudgeDisabled?: boolean;
   /** `data-testid` of the card. Default `app-header`. */
   testId?: string;
+  /** Horizontal margin only, for a page block without side padding (`mx-4 sm:mx-8`). Never restyle the card. */
+  className?: string;
 }
