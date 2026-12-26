@@ -94,3 +94,9 @@ Batch `s-C20-parta` runs slice C20 (`epic-11-12-execution-slices.md`, Epic 16 wa
 - Question: Task 1 of Story 16.7 merges origin/master (3e2ba58, PR 491) into claude/s-C20-parta-preview. The merge conflicts in 4 files: sprint-status.yaml (two spots, the rule "later time, higher status" resolves it: it keeps our 16.4 `done`), plus three that no rule covers: 16-5-show-one-coming-soon-popup-and-record-interest.md (7 blocks; our side holds the 16.5 part A dev record, master a different version), backlog.yaml (2 blocks) and deferred-work.md (1 block, both sides add text). CLAUDE.md section 6 says any other conflict stops the run and goes to you. I aborted the merge; the tree is clean. How should I proceed?
 - Answer: Resolve all by keeping both
 - Request: 96f2ab4a-d7d8-4c90-9ff7-b643e9cab114
+
+### HOLD 2026-12-26: rows of Stories 15.3 and 15.8 (owner)
+
+- Accepted: resume with `--accept-held 15.3,15.8`. Both rows are identical to `origin/master` and arrived with the approved merge; this slice did not edit them. (owner, 2026-12-26, question of the root session)
+- For the rest of slice C20 the root also accepts a held row without asking, only when that row is identical to `origin/master`. (owner, 2026-12-26, question of the root session)
+
