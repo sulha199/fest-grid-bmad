@@ -4610,3 +4610,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, web:settings],
      note: "Deferred from: review of spec-moderator-only-account-settings-and-follow (2026-12-25). 1 finding."}
+
+  FIND-261226-tew:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Story 16.5 part A review deferrals: retired ids cannot be cleaned, no single-writer ratchet, no toggle throttle, test notes",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-16.5 (2026-12-26). 5 findings."}

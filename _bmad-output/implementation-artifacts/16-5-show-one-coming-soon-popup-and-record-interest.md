@@ -310,6 +310,18 @@ State: **approved** (2026-12-26, by delegate: decider; source `decisions/s-C20-p
 
 Ultimate context engine analysis completed - comprehensive developer guide created.
 
+### Review Findings
+
+Code review of part A (2026-12-26, commit `7cd50af`; Blind Hunter, Edge Case Hunter, Acceptance Auditor). 0 decision-needed, 0 patch, 5 deferred, 9 dismissed. The Acceptance Auditor found no violation of AC 1 to 5.
+
+- [x] [Review][Defer] A stored id that leaves the closed list can never be removed by the user [feature-interest-store.ts, assert-settable-feature-id.ts] — deferred, follows contracts 7.1 and choice 9
+- [x] [Review][Defer] "Only writer" of `feature_interests` has no ratchet [feature-interest-store.ts] — deferred to Story 16.11
+- [x] [Review][Defer] No per-user throttle on toggling; analytics scores can be inflated [resolvers.ts] — deferred to part B
+- [x] [Review][Defer] Concurrency and query-count tests are weaker than their titles (`max: 1`, mocked context) [feature-interests.test.ts] — deferred
+- [x] [Review][Defer] A session for a deleted user gives a generic error on the foreign key [resolvers.ts] — deferred, same as other user-owned writes
+
+Dismissed: legal documents (owner moved them to part B, 2026-12-26), local `BELL_FEATURE_ID` constant, no `LIMIT` on a closed-list read, `interested` echoed from the argument (the contract says so), generated-types and docs remarks, large `resolvers.ts`, test casts. Status stays `in-progress` (owner's batch decision: part B remains).
+
 ## Dev Agent Record
 
 ### Agent Model Used

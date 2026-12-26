@@ -1621,6 +1621,14 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `scout-list-key.ts` `buildScoutListKey`: holds the symbolic `time` value, so the key of `TODAY`, `THIS_WEEKEND` and `THIS_MONTH` does not change across local midnight. Story 16.9 must not use the key alone to skip a refresh.
 - `build-scout-condition.ts` keyword compile: `a%` or `_a` passes the letter-or-digit rule and the existing `contains` leaf treats `%` and `_` as ILIKE wildcards. Narrower than the lone `%` closed by this story; fix belongs to the leaf builder.
 
+## Deferred from: code review of story-16.5 (2026-12-26)
+
+- `feature-interest-store.ts` / `resolvers.ts` `setFeatureInterest`: the id check runs before the `interested` branch, so once an id leaves `COMING_SOON_FEATURES` a stored row for it can never be switched off and `myFeatureInterests` hides it; it stays until account deletion. Contracts 7.1 and the approved choice 9 (no cap, no sweep) lead here; decide a cleanup when the first id is retired.
+- `setFeatureInterestRow` is documented as the only writer of `feature_interests`, but no source-scan ratchet enforces it (the resolver, not the store, refuses the bell id). Add a small ratchet (no other `.insert(featureInterests)` or `.delete(featureInterests)` outside `lib/feature-interests/`) when Story 16.11 adds its caller.
+- `setFeatureInterest` has no per-user throttle. Rows are bounded by the closed list, so nothing grows; but each toggle returns `CREATED` or `REMOVED`, so Story 16.11 and the part B analytics (scores +5 and -5) can be inflated by toggling. Decide in part B whether to accept it.
+- `feature-interests.test.ts` "two simultaneous true calls": `db` has `max: 1`, so the two requests are serialized at the connection and the real `ON CONFLICT` race is not exercised; the guarantee rests on the single SQL statement. The query-count test mocks `context.user`, so "besides the auth lookup" is only what the title says.
+- A valid session whose `users` row is gone makes the insert fail on the foreign key and surfaces as a generic internal error, not `UNAUTHENTICATED`. Same shape as the other user-owned writes; narrow window after account deletion.
+
 ## Deferred from: review of spec-moderator-only-account-settings-and-follow (2026-12-25)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
