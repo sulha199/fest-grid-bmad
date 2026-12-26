@@ -1,0 +1,38 @@
+# Decisions for slice C20, part A (batch s-C20-parta)
+
+Handed to every child of the batch with `--decisions <this file>`. A child applies what is written
+here without asking, and asks about everything else.
+
+Batch `s-C20-parta` runs slice C20 (`epic-11-12-execution-slices.md`, Epic 16 wave 2), branch `claude/s-C20-parta-preview` from `master` 6afd8b4. Root session title `root C20 2026-12-26`.
+
+## For every story in this batch
+
+- Scope is slice C20: **Story 16.4**, **Story 16.5** and **Story 16.7**. (owner, 2026-12-26, root session command)
+- Slice C20 ships in two pull requests, API first. Part A (this batch) is Story 16.4, the **API half** of Story 16.5 and all of Story 16.7 (web only, no new API field). Part B is the web half of Story 16.5, started only after the part A pull request is merged and its `deploy-infrastructure` job is green. (`scout-shared-contracts.md` section 12 and slice note "API before web"; split applied by the root)
+- The data structure conventions come first: every shape and name comes from `scout-shared-contracts.md`. (owner, 2026-12-25, `decisions/s-C19.md`)
+- The owner accepted the defaults of section 13 of the shared contracts. (owner, 2026-12-25)
+- Only a place the user picks by hand is stored, never the current position. (owner, 2026-12-25)
+- An account is not a part of a Scout filter. (owner, 2026-12-25)
+- The repository is public: no real post URLs, captions, account or event names, keys, tokens or database URLs in any committed file or pull request text. (`CLAUDE.md` section 5)
+
+## Shared references
+
+- `_bmad-output/planning-artifacts/scout-shared-contracts.md`, headings "1. Conventions", "2. What exists and is reused", "11. Who owns which file", "12. Order of merging", "13. Defaults, accepted by the owner (2026-12-25)"
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, headings "AD-70" to "AD-74"
+- `_bmad-output/planning-artifacts/epic-readiness/epic-16-readiness.md`
+- `_bmad-output/project-context.md`; `_bmad-output/project-rules/testing.md`
+
+## Story 16.4
+
+- Also read: `scout-shared-contracts.md`, headings "4. Shared types", "5. Domain" and "6. Query condition"
+
+## Story 16.5
+
+- Also read: `scout-shared-contracts.md`, headings "3. Database", "4. Shared types", "7. API", "8. Web", "9. Analytics" and "10. Translations"
+- This batch builds the API half only: `myFeatureInterests`, `setFeatureInterest` and their store and tests (and whatever the legal documents need once the API records data, `CLAUDE.md` section 8). NOT in this batch: `ComingSoonDialog`, the web wrapper and its analytics events, the `Switch` move, translations and any client call or new `.graphql` document in `apps/web` (the regenerated, committed types file is allowed). They stay unchecked tasks of the story file for part B. (root, applying the split above)
+- Status after dev: in-progress
+- Status after review: in-progress
+
+## Story 16.7
+
+- Also read: `scout-shared-contracts.md`, headings "2. What exists and is reused", "4. Shared types", "8. Web" and "10. Translations"
