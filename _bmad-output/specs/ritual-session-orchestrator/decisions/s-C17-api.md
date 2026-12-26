@@ -83,6 +83,12 @@ Start condition checked by the root on 2026-12-26: slices C15 and C16 are merged
 
 - This batch builds the API part only: the `personalizationEnabled` field on the settings query and input, the delete of the bucket in the same change, `inputs_changed_at`, and `resetPersonalization`. The panel, the translations, the analytics event and the legal and privacy text are batch `s-C17-web`. (root, applying the split above)
 
+### Relayed answer 2026-12-26 (owner)
+
+- Question: Story 15.10 (`resetPersonalization`, API part): `deferred-work.md` (Story 15.9 entry) says a Discovery read that finishes just before a reset can write its returned cards (at most 50 ids) into `user_discovery_state.discovered_ids` just AFTER the reset cleared it, so the user's "discovered" record is not really empty after a reset. The write in `record-discovery-read.ts` has no `reset_at` check today. It compares nothing, while the bucket writer already refuses a build whose inputs were read before `reset_at` (AD-64 rule 4). How should Story 15.10 handle it?
+- Answer: Guard the write by reset_at (Recommended)
+- Request: ad966715-de7c-4ea9-8233-44aba14746fd
+
 ## HOLD 2026-12-26: rows of Stories 15.12 and 16.7
 
 - The pipeline held the dev step of Story 15.9 because these two rows went `backlog` to `in-progress`. Checked: they are the claims of other sessions on `origin/master` (pull requests 493 and 492), brought in by the merge of master; both rows equal `origin/master` and this batch did not edit them. Accepted with `--accept-held 15.12,16.7` under the owner's rule of 2026-12-24 (`decisions/s-C6-partb-api.md`; applied by the root).
