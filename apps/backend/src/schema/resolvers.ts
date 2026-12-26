@@ -78,6 +78,7 @@ import { loadBackendEnv, isDiscoveryPersonalizationOn } from '../env.js';
 import {
   readDiscoveryPage, readViewHistoryPage, parseViewHistoryCursor, recordEventView, clearViewHistory, markDiscoveryInputsChanged,
   classifyDiscoveryCall, recordDiscoveryRead, assertViewerInputs, viewerLocation, lookupViewerTimezone, refreshDiscoveryBucket, readDiscoveryInfo, setNotInterested, nextDiscoveryBatch,
+  updateSettingsWithPersonalization, resetPersonalization,
 } from '../lib/discovery/index.js';
 import { readDiscoverySettings } from '../lib/user-settings/read-discovery-settings.js';
 import { sendDangerousReportModeratorAlerts } from '../lib/notifications/send-dangerous-report-moderator-alerts.js';
@@ -1488,6 +1489,22 @@ export const resolvers: Resolvers = {
         // Ensure settings row exists first
         await getOrCreateUserSettings(authUser.userId);
 
+        // Story 15.10 (AD-68 rule 2): a call that carries `personalizationEnabled` is one transaction in `lib/discovery` (lock, update, delete the
+        // bucket on off, mark the change). Any other call keeps the path below unchanged.
+        if (input.personalizationEnabled !== undefined && input.personalizationEnabled !== null) {
+          const row = await updateSettingsWithPersonalization({
+            userId: authUser.userId,
+            now: resolveRequestNow(context),
+            fields: {
+              hidePastEventsAfterDays: input.hidePastEventsAfterDays,
+              pushNotificationsEnabled: input.pushNotificationsEnabled,
+              keepViewHistory: input.keepViewHistory,
+              personalizationEnabled: input.personalizationEnabled,
+            },
+          });
+          return { ...row, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() };
+        }
+
         // Update fields if provided
         const updateData: any = {
           updatedAt: new Date(),
@@ -1574,6 +1591,12 @@ export const resolvers: Resolvers = {
         excludeIds: [...new Set((excludeIds ?? []).map((id) => id.toLowerCase()))],
         location: viewerLocation({ latitude, longitude }),
       });
+    },
+    // Story 15.10 (AD-68 rule 2, FR153): the reset. Auth first; the user id comes only from the context; no argument; the function in `lib/discovery`
+    // runs one transaction. It works whatever the server switch and the user's setting say.
+    resetPersonalization: async (_, __, context) => {
+      const authUser = requireAuth(context);
+      return resetPersonalization({ userId: authUser.userId, now: resolveRequestNow(context) });
     },
     toggleCalendarAddition: async (_, { eventId, scheduleId }, context) => {
       const authUser = requireAuth(context);

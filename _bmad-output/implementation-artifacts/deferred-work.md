@@ -1682,3 +1682,10 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `nextDiscoveryBatch` loads one more full candidate list and all build inputs (about ten statements) with no row cap, like the build; measure on production with the other 15.5 items.
 - `recordDiscoveryRead` runs two statements on a first call (open days, discovered); one combined upsert would save one statement if the count matters.
 - Closed by Story 15.9: the duplicate user-settings read of `recordDiscoveryRead` (the result is passed in) and the signed-in `ids` label `source: OWN` without reading the user's setting.
+
+## Deferred from: Story 15.10 (2026-12-26)
+
+- `resetPersonalization` and the personalization switch use the request clock for `reset_at` and `inputs_changed_at`; two API Lambdas with a skew can order a reset and a build wrongly by that skew (a build read just after the reset may be revoked, or a read just before it may write at most 50 ids). Not measured; acceptable at the expected skew of milliseconds.
+- Turning personalization on builds nothing; the first read after it builds inline (one on-demand slot). If production figures show many users flipping the switch, decide whether the settings call should warm the bucket.
+- A reset does not clear `user_discovery_state.open_days`, `last_opened_at` or the daily-failure columns (they are not personal signals of ranking, and the daily run reads them); decide with the counsel review whether FR153's "discovered record" wording must also cover them.
+- Closed by Story 15.10: the discovered write now compares `reset_at` (Story 15.9's entry "a read that finishes just before `resetPersonalization`").

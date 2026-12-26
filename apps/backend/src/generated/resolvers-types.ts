@@ -975,6 +975,7 @@ export type Mutation = {
   replayActorRun: ReplayActorRunResult;
   reportSystemError: Scalars['Boolean']['output'];
   reprocessPayload: ReprocessResult;
+  resetPersonalization: Scalars['Boolean']['output'];
   resolveAccountTypeClassificationReview: AccountTypeClassificationReview;
   resolveDefaultLocationChange: DefaultLocationChangeRequest;
   resolvePromptToEventFilter: ResolvedAiEventFilterResult;
@@ -2291,6 +2292,7 @@ export type UpdateUserLocationInput = {
 export type UpdateUserSettingsInput = {
   hidePastEventsAfterDays?: InputMaybe<Scalars['Int']['input']>;
   keepViewHistory?: InputMaybe<Scalars['Boolean']['input']>;
+  personalizationEnabled?: InputMaybe<Scalars['Boolean']['input']>;
   pushNotificationsEnabled?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
@@ -2318,6 +2320,7 @@ export type UserSettings = {
   id: Scalars['ID']['output'];
   keepViewHistory: Scalars['Boolean']['output'];
   personalizationAvailable: Scalars['Boolean']['output'];
+  personalizationEnabled: Scalars['Boolean']['output'];
   pushNotificationsEnabled: Scalars['Boolean']['output'];
   updatedAt: Scalars['String']['output'];
 };
@@ -3293,6 +3296,7 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   replayActorRun?: Resolver<ResolversTypes['ReplayActorRunResult'], ParentType, ContextType, RequireFields<MutationReplayActorRunArgs, 'actorRunId'>>;
   reportSystemError?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationReportSystemErrorArgs, 'input'>>;
   reprocessPayload?: Resolver<ResolversTypes['ReprocessResult'], ParentType, ContextType, RequireFields<MutationReprocessPayloadArgs, 'parserVersion' | 'payloadId'>>;
+  resetPersonalization?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   resolveAccountTypeClassificationReview?: Resolver<ResolversTypes['AccountTypeClassificationReview'], ParentType, ContextType, RequireFields<MutationResolveAccountTypeClassificationReviewArgs, 'accountType' | 'id'>>;
   resolveDefaultLocationChange?: Resolver<ResolversTypes['DefaultLocationChangeRequest'], ParentType, ContextType, RequireFields<MutationResolveDefaultLocationChangeArgs, 'action' | 'id'>>;
   resolvePromptToEventFilter?: Resolver<ResolversTypes['ResolvedAIEventFilterResult'], ParentType, ContextType, RequireFields<MutationResolvePromptToEventFilterArgs, 'prompt'>>;
@@ -3835,6 +3839,7 @@ export type UserSettingsResolvers<ContextType = GraphQLContext, ParentType exten
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   keepViewHistory?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   personalizationAvailable?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  personalizationEnabled?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   pushNotificationsEnabled?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   updatedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;

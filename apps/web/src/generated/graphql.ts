@@ -1012,6 +1012,7 @@ export type Mutation = {
   replayActorRun: ReplayActorRunResult;
   reportSystemError: Scalars['Boolean']['output'];
   reprocessPayload: ReprocessResult;
+  resetPersonalization: Scalars['Boolean']['output'];
   resolveAccountTypeClassificationReview: AccountTypeClassificationReview;
   resolveDefaultLocationChange: DefaultLocationChangeRequest;
   resolvePromptToEventFilter: ResolvedAiEventFilterResult;
@@ -2350,6 +2351,7 @@ export type UpdateUserLocationInput = {
 export type UpdateUserSettingsInput = {
   hidePastEventsAfterDays?: InputMaybe<Scalars['Int']['input']>;
   keepViewHistory?: InputMaybe<Scalars['Boolean']['input']>;
+  personalizationEnabled?: InputMaybe<Scalars['Boolean']['input']>;
   pushNotificationsEnabled?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
@@ -2377,6 +2379,7 @@ export type UserSettings = {
   id: Scalars['ID']['output'];
   keepViewHistory: Scalars['Boolean']['output'];
   personalizationAvailable: Scalars['Boolean']['output'];
+  personalizationEnabled: Scalars['Boolean']['output'];
   pushNotificationsEnabled: Scalars['Boolean']['output'];
   updatedAt: Scalars['String']['output'];
 };

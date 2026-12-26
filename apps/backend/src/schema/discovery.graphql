@@ -63,3 +63,10 @@ extend type Mutation {
 extend type Mutation {
   nextDiscoveryBatch(list: DiscoveryList!, timezone: String, excludeIds: [ID!], latitude: Float, longitude: Float): [ID!]!
 }
+
+# Story 15.10 (AD-68 rule 2, FR153, contracts section 3): the reset, for the signed-in caller. In one transaction it deletes the stored list and every
+# Not interested mark, empties the discovered record and sets `reset_at` and `inputs_changed_at`. It keeps history, favorites, the calendar, saved
+# locations, the setting and the on-demand budget. It works whatever the server switch and the user's setting say. Always `true` when signed in.
+extend type Mutation {
+  resetPersonalization: Boolean!
+}

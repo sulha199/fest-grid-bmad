@@ -1,9 +1,10 @@
 import { sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
+import type { Tx } from './user-discovery-state.js';
 
 /**
  * Story 15.8 (AD-68 rule 2 "one writer module", rule 5): the only file that inserts into or deletes from `event_not_interested`
- * (Story 15.10's reset adds its delete here). The caller has already checked the sign-in, the id format and the server switch.
+ * (Story 15.10's reset adds its delete here: `deleteAllNotInterested`). The caller has already checked the sign-in, the id format and the server switch.
  * One statement per call; the id is stored as given, never resolved to its merge winner.
  * - `value: true`: inserts `(user_id, event_id, created_at = now)` for an event that exists and is not soft-deleted. An existing mark keeps
  *   its `created_at` (the "3 marks in 7 days" rule reads it; a repeat call must not renew it) and the table is never updated. Returns `true` when
@@ -31,4 +32,9 @@ export async function setNotInterested(args: { userId: string; eventId: string; 
     SELECT (SELECT count(*) FROM ev) AS marked
   `)) as unknown as Array<{ marked: string | number }>;
   return Number(rows[0]?.marked ?? 0) > 0;
+}
+
+/** Story 15.10 (AD-68 rule 2): the reset's delete of every mark of one user, on the reset's transaction. Other users' marks are never matched. */
+export async function deleteAllNotInterested(tx: Tx, userId: string): Promise<void> {
+  await tx.execute(sql`DELETE FROM event_not_interested WHERE user_id = ${userId}::uuid`);
 }

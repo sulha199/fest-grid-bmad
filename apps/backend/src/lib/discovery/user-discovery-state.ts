@@ -24,6 +24,24 @@ export async function markDiscoveryInputsChanged(executor: Db | Tx, userId: stri
   `);
 }
 
+/**
+ * Story 15.10 (AD-68 rule 2, AD-64 rule 4, AD-66 rules 1 and 6): the reset's write on the state row, run on the transaction that holds the lock
+ * (`lockUserDiscoveryState`). One `UPDATE`: `reset_at` and `inputs_changed_at` to `now` (never backwards: a stored later value is kept), the
+ * discovered record to the empty array (never NULL), `updated_at`. It leaves the open days, the on-demand budget and the daily-failure columns alone.
+ * `now` is a parameter, never read here.
+ */
+export async function resetDiscoveryState(tx: Tx, userId: string, now: Date): Promise<void> {
+  const nowIso = now.toISOString();
+  await tx.execute(sql`
+    UPDATE user_discovery_state SET
+      reset_at = GREATEST(COALESCE(reset_at, ${nowIso}::timestamptz), ${nowIso}::timestamptz),
+      inputs_changed_at = GREATEST(COALESCE(inputs_changed_at, ${nowIso}::timestamptz), ${nowIso}::timestamptz),
+      discovered_ids = '{}'::uuid[],
+      updated_at = ${nowIso}::timestamptz
+    WHERE user_id = ${userId}::uuid
+  `);
+}
+
 /** AD-66 rule 6 (untested start values from the PRD): at least this long between two on-demand builds of one user ... */
 export const ON_DEMAND_MIN_INTERVAL_MINUTES = 30;
 /** ... and at most this many per Asia/Jakarta day. */

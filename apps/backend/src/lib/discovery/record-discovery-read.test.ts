@@ -221,4 +221,28 @@ test('recordDiscoveryRead and isPersonalizationOnFor (Story 15.5)', async (t) =>
     assert.strictEqual(new Set(held).size, 2000);
     assert.deepStrictEqual(held, all.slice(100), 'the newest 2,000 of the distinct input, in shown order');
   });
+  await t.test('Story 15.10 AC 6: the discovered write compares reset_at in the same statement (read before the reset writes nothing; at or after it writes)', async () => {
+    const userId = await fixtures.user('rec-reset');
+    const [x, y] = ids(2);
+    // A reset at T plus 1 s left the record empty; a read that began at T and ends later must not refill it.
+    await db.insert(userDiscoveryState).values({ userId, resetAt: new Date(day(10).getTime() + 1000), discoveredIds: [] });
+    await recordDiscoveryRead({ userId, now: day(10), ...base, callKind: 'ids', returnedIds: [x] });
+    assert.deepStrictEqual((await state(userId)).discoveredIds, [], 'a read before reset_at writes nothing');
+    await recordDiscoveryRead({ userId, now: new Date(day(10).getTime() + 1000), ...base, callKind: 'ids', returnedIds: [x] });
+    assert.deepStrictEqual((await state(userId)).discoveredIds, [x], 'a read at reset_at writes');
+    await recordDiscoveryRead({ userId, now: new Date(day(10).getTime() + 2000), ...base, callKind: 'ids', returnedIds: [y] });
+    assert.deepStrictEqual((await state(userId)).discoveredIds, [x, y], 'a read after reset_at writes');
+    // The open-days part is not guarded: a first call before reset_at still records the day.
+    await recordDiscoveryRead({ userId, now: day(9), ...base, callKind: 'first', returnedIds: [] });
+    assert.ok((await state(userId)).openDays.includes('2036-03-09'));
+  });
+
+  await t.test('Story 15.10 AC 6: a user with no reset_at (and no row) writes as before', async () => {
+    const userId = await fixtures.user('rec-noreset');
+    const [x] = ids(1);
+    await recordDiscoveryRead({ userId, now: day(10), ...base, callKind: 'ids', returnedIds: [x] });
+    assert.deepStrictEqual((await state(userId)).discoveredIds, [x]);
+    await recordDiscoveryRead({ userId, now: day(11), ...base, callKind: 'ids', returnedIds: [x] });
+    assert.deepStrictEqual((await state(userId)).discoveredIds, [x]);
+  });
 });

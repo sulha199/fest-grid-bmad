@@ -144,6 +144,8 @@ recordDiscoveryRead(args: { userId: string; now: Date; timezone: string; callKin
 
 15.5 creates it for `open_days` (first calls only) and calls it once in `Query.discovery`, after `readDiscoveryPage`, awaited, for a signed-in caller; an error is logged (name only) and never fails the list. 15.9 adds `discovered_ids` **inside this function** (every call kind with returned cards, one upsert: distinct, oldest first, a repeated id moves to the newest end, the newest 2,000 kept) and the argument `personalizationOn`: the resolver passes `personalizationOn: page.personalizationOn` from the page (one added property; owner, 2026-12-26), and the function no longer calls `isPersonalizationOnFor` (no statement when it is false). A `personalized: false` call is recorded too (AD-66 rule 7 names only the switch and the setting).
 
+15.10 adds one condition to the discovered upsert, in the same statement: its `DO UPDATE` runs only when `user_discovery_state.reset_at` is null or not later than the read's `now`, so a read that began before a reset writes nothing into the cleared record (owner, 2026-12-26; AD-64 rule 4).
+
 ### 2.7 Daily run
 
 - **Payload:** `{ "jobType": "discovery-rebuild" }`, the repository's EventBridge convention. Nothing else is in it. A scheduled event without `jobType` stays the daily notifier sweep.

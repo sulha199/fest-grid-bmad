@@ -13,6 +13,8 @@ export const DISCOVERED_IDS_MAX = 2000;
  * - open days: first calls only, one statement, once per viewer day (Story 15.5);
  * - discovered: every call kind with returned cards, one upsert; the ids of the returned cards are added distinct, oldest first, a repeated id
  *   moves to the newest end, the newest 2,000 kept (the trim and de-duplication are in the same statement).
+ *   Story 15.10 (AD-64 rule 4): the update runs only when the user's `reset_at` is not later than this read's `now`, in the same statement, so a read
+ *   that finished just after a reset writes nothing into the cleared record. The insert branch (no row yet) needs no guard: a reset leaves a row.
  * An error is logged (name and part only) and never fails the list.
  */
 export async function recordDiscoveryRead(args: {
@@ -65,6 +67,7 @@ export async function recordDiscoveryRead(args: {
           ) kept ORDER BY kept.pos ASC
         ),
         updated_at = ${nowIso}::timestamptz
+      WHERE user_discovery_state.reset_at IS NULL OR user_discovery_state.reset_at <= ${nowIso}::timestamptz
     `);
   } catch (error) {
     logRecordFailure('DISCOVERED', error);

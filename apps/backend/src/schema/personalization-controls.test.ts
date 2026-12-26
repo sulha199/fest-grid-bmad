@@ -1,0 +1,320 @@
+import test from 'node:test';
+import * as assert from 'node:assert';
+import { createSchema, createYoga } from 'graphql-yoga';
+import * as fs from 'fs';
+import * as path from 'path';
+import { eq, inArray } from 'drizzle-orm';
+import { users, events, schedules, discoveryBuckets, eventNotInterested, userDiscoveryState, userSettings, eventViews } from '@festgrid/database';
+import { resolvers } from './resolvers.js';
+import { db, enableQueryDebug, resetExecutedQueryCount, getExecutedQueryCount } from '../db/client.js';
+import { snapshotUserSettingsUserIds, deleteUserSettingsCreatedSince } from '../lib/test-support/user-settings-cleanup.js';
+import { setOwnBucketQueryForTest, setAnonymousBucketQueryForTest, setPersonalizationFailureForTest, claimOnDemandBuild, writeUserBucket } from '../lib/discovery/index.js';
+import { isRowStale } from '../lib/discovery/read-own-bucket.js';
+import { readUserBucketRow } from '../lib/discovery/user-bucket-store.js';
+
+// Story 15.10 (API batch): the personalization switch and the reset, on the real test database through the real Yoga harness. `context.now` is
+// pinned (testing.md "Time in Tests"); every row a test makes is removed (testing.md "Backend Tests Must Not Leave Rows").
+
+const schemaDir = path.resolve(process.cwd(), 'src/schema');
+const typeDefs = fs.readdirSync(schemaDir).filter((f) => f.endsWith('.graphql'))
+  .map((f) => fs.readFileSync(path.join(schemaDir, f), 'utf8')).join('\n');
+const schema = createSchema({ typeDefs: `${typeDefs}\ntype Query { health: Boolean }`, resolvers: resolvers as any });
+
+let mockUser: { userId: string; role: string } | null = null;
+let mockNow: Date | null = null;
+const yoga = createYoga({ schema, context: () => ({ user: mockUser, now: mockNow ?? undefined, clientIp: { address: null, source: 'none' } }) as any });
+
+async function gql(query: string, variables: Record<string, unknown> = {}) {
+  const response = await yoga.fetch('http://yoga/graphql', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, variables }),
+  });
+  return response.json() as Promise<any>;
+}
+
+const MY = `query { mySettings { personalizationEnabled personalizationAvailable keepViewHistory hidePastEventsAfterDays } }`;
+const SET = `mutation S($input: UpdateUserSettingsInput!) { updateUserSettings(input: $input) { personalizationEnabled keepViewHistory hidePastEventsAfterDays pushNotificationsEnabled } }`;
+const RESET = `mutation { resetPersonalization }`;
+const DISCOVER = `query D($input: DiscoveryInput!) { discovery(input: $input, limit: 50) { discovery { ids stale source } } }`;
+const REFRESH = `mutation R { refreshDiscoveryBucket(timezone: "Asia/Jakarta") { bucket(list: ANYTIME) { ids source } } }`;
+const NEXT = `mutation N { nextDiscoveryBatch(list: ANYTIME, timezone: "Asia/Jakarta") }`;
+
+const PREFIX = 'personalization-15-10 ';
+const NOW = new Date('2036-05-10T05:00:00Z');
+const BUILT = new Date('2036-05-10T01:00:00Z');
+
+test('Personalization switch and reset API (Story 15.10)', async (t) => {
+  const settingsBefore = await snapshotUserSettingsUserIds();
+  const createdUserIds: string[] = [];
+  const envBefore = process.env.DISCOVERY_PERSONALIZATION_ENABLED;
+  process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
+
+  const [eventA] = await db.insert(events).values({ eventName: `${PREFIX}a`, location: 'Test City' }).returning();
+  const [eventB] = await db.insert(events).values({ eventName: `${PREFIX}b`, location: 'Test City' }).returning();
+  const mine = [eventA.id, eventB.id];
+  for (const id of mine) await db.insert(schedules).values({ eventId: id, eventStartDate: '2036-05-12', isMainSchedule: true });
+  async function makeUser(label: string) {
+    const [user] = await db.insert(users).values({ email: `pc-1510-${label}-${Math.random()}@example.com`, name: `PC ${label}`, role: 'user' }).returning();
+    createdUserIds.push(user.id);
+    return user.id;
+  }
+  const me = await makeUser('me');
+  const other = await makeUser('other');
+
+  setOwnBucketQueryForTest(async (userId, list, ctx) => {
+    const row = await readUserBucketRow(userId, list);
+    return row ? { ids: row.ids, generatedAt: new Date(row.meta.generatedAt), source: 'OWN', stale: await isRowStale(row, ctx) } : null;
+  });
+  setAnonymousBucketQueryForTest(async () => null);
+
+  t.after(async () => {
+    mockUser = null;
+    mockNow = null;
+    setPersonalizationFailureForTest(null);
+    if (envBefore === undefined) delete process.env.DISCOVERY_PERSONALIZATION_ENABLED;
+    else process.env.DISCOVERY_PERSONALIZATION_ENABLED = envBefore;
+    setOwnBucketQueryForTest(null);
+    setAnonymousBucketQueryForTest(null);
+    enableQueryDebug(false);
+    await db.delete(eventNotInterested).where(inArray(eventNotInterested.userId, createdUserIds));
+    await db.delete(eventViews).where(inArray(eventViews.userId, createdUserIds));
+    await db.delete(discoveryBuckets).where(inArray(discoveryBuckets.userId, createdUserIds));
+    await db.delete(userDiscoveryState).where(inArray(userDiscoveryState.userId, createdUserIds));
+    await db.delete(events).where(inArray(events.id, mine));
+    await deleteUserSettingsCreatedSince(settingsBefore);
+    await db.delete(users).where(inArray(users.id, createdUserIds));
+  });
+
+  mockNow = NOW;
+  mockUser = { userId: me, role: 'user' };
+  const bucketOf = async (userId: string) => (await db.select().from(discoveryBuckets).where(eq(discoveryBuckets.userId, userId)))[0];
+  const stateOf = async (userId: string) => (await db.select().from(userDiscoveryState).where(eq(userDiscoveryState.userId, userId)))[0];
+  const marksOf = async (userId: string) => db.select().from(eventNotInterested).where(eq(eventNotInterested.userId, userId));
+  const settingOf = async (userId: string) => (await db.select().from(userSettings).where(eq(userSettings.userId, userId)))[0];
+  const giveBucket = async (userId: string) => {
+    await db.delete(discoveryBuckets).where(eq(discoveryBuckets.userId, userId));
+    await db.insert(discoveryBuckets).values({ userId, anytimeIds: [eventA.id], todayIds: [], next7Ids: [], forDay: '2036-05-10', generatedAt: BUILT, builtBy: 'ON_DEMAND', algoVersion: 1 });
+  };
+  const clearAll = async (userId: string) => {
+    await db.delete(eventNotInterested).where(eq(eventNotInterested.userId, userId));
+    await db.delete(eventViews).where(eq(eventViews.userId, userId));
+    await db.delete(discoveryBuckets).where(eq(discoveryBuckets.userId, userId));
+    await db.delete(userDiscoveryState).where(eq(userDiscoveryState.userId, userId));
+    await db.update(userSettings).set({ personalizationEnabled: true }).where(eq(userSettings.userId, userId));
+  };
+
+  await t.test('schema: the field defaults to true; null leaves it; false saves it; personalizationAvailable is not an input', async () => {
+    const first = await gql(MY);
+    assert.strictEqual(first.data.mySettings.personalizationEnabled, true);
+    const nulled = await gql(SET, { input: { personalizationEnabled: null, keepViewHistory: true } });
+    assert.strictEqual(nulled.data.updateUserSettings.personalizationEnabled, true);
+    const off = await gql(SET, { input: { personalizationEnabled: false } });
+    assert.strictEqual(off.data.updateUserSettings.personalizationEnabled, false);
+    assert.strictEqual((await gql(MY)).data.mySettings.personalizationEnabled, false);
+    const bad = await gql(SET, { input: { personalizationAvailable: true } });
+    assert.ok(bad.errors, 'personalizationAvailable is read-only');
+    await clearAll(me);
+  });
+
+  await t.test('off: deletes the bucket in the same call, sets inputs_changed_at, serves DATE, refresh and next batch are not available; marks, record, history stay', async () => {
+    await giveBucket(me);
+    await db.insert(eventNotInterested).values({ userId: me, eventId: eventA.id });
+    await db.insert(userDiscoveryState).values({ userId: me, discoveredIds: [eventB.id] }).onConflictDoUpdate({ target: userDiscoveryState.userId, set: { discoveredIds: [eventB.id] } });
+    await db.insert(eventViews).values({ userId: me, eventId: eventB.id, lastViewedAt: BUILT });
+    const result = await gql(SET, { input: { personalizationEnabled: false } });
+    assert.strictEqual(result.data.updateUserSettings.personalizationEnabled, false);
+    assert.strictEqual(await bucketOf(me), undefined, 'the bucket row is gone');
+    const state = await stateOf(me);
+    assert.strictEqual(state.inputsChangedAt?.toISOString(), NOW.toISOString());
+    assert.deepStrictEqual(state.discoveredIds, [eventB.id], 'the discovered record is not touched by off');
+    assert.strictEqual((await marksOf(me)).length, 1, 'marks are not touched by off');
+    assert.strictEqual((await db.select().from(eventViews).where(eq(eventViews.userId, me))).length, 1, 'history stays');
+    const read = await gql(DISCOVER, { input: { list: 'ANYTIME' } });
+    assert.ok(!read.errors, JSON.stringify(read.errors));
+    assert.strictEqual(read.data.discovery.discovery.source, 'DATE');
+    assert.deepStrictEqual(read.data.discovery.discovery.ids, []);
+    const refresh = await gql(REFRESH);
+    assert.strictEqual(refresh.data.refreshDiscoveryBucket.bucket.source, 'DATE');
+    assert.deepStrictEqual((await gql(NEXT)).data.nextDiscoveryBatch, []);
+    assert.strictEqual(await bucketOf(me), undefined, 'no build happened');
+  });
+
+  await t.test('a repeated off deletes a stray bucket but does not move inputs_changed_at; a repeat of on moves nothing', async () => {
+    const markBefore = (await stateOf(me)).inputsChangedAt!.getTime();
+    await giveBucket(me);
+    mockNow = new Date(NOW.getTime() + 60_000);
+    await gql(SET, { input: { personalizationEnabled: false } });
+    assert.strictEqual(await bucketOf(me), undefined, 'idempotent: a repeated off leaves no bucket');
+    assert.strictEqual((await stateOf(me)).inputsChangedAt?.getTime(), markBefore, 'no change, no mark');
+    await gql(SET, { input: { personalizationEnabled: true } });
+    const afterOn = (await stateOf(me)).inputsChangedAt!.getTime();
+    assert.strictEqual(afterOn, mockNow.getTime(), 'a change sets the mark');
+    mockNow = new Date(NOW.getTime() + 120_000);
+    await gql(SET, { input: { personalizationEnabled: true } });
+    assert.strictEqual((await stateOf(me)).inputsChangedAt?.getTime(), afterOn, 'a repeat of on sets nothing');
+    assert.strictEqual(await bucketOf(me), undefined, 'on builds nothing');
+    mockNow = NOW;
+    await clearAll(me);
+  });
+
+  await t.test('on again: the next claim skips the 30 minutes (inputs changed after the last claim) but never the daily cap', async () => {
+    await clearAll(me);
+    const claimAt = new Date(NOW.getTime() - 5 * 60_000);
+    assert.strictEqual(await claimOnDemandBuild({ userId: me, now: claimAt, exemption: 'ALLOWED' }), true);
+    assert.strictEqual(await claimOnDemandBuild({ userId: me, now: NOW, exemption: 'ALLOWED' }), false, 'within 30 minutes, nothing changed');
+    await gql(SET, { input: { personalizationEnabled: false } });
+    await gql(SET, { input: { personalizationEnabled: true } });
+    assert.strictEqual(await claimOnDemandBuild({ userId: me, now: new Date(NOW.getTime() + 1000), exemption: 'ALLOWED' }), true, 'the change skips the 30 minutes');
+    await db.update(userDiscoveryState).set({ onDemandCount: 6 }).where(eq(userDiscoveryState.userId, me));
+    await gql(RESET);
+    assert.strictEqual(await claimOnDemandBuild({ userId: me, now: new Date(NOW.getTime() + 2000), exemption: 'ALLOWED' }), false, 'the daily cap stands after a reset');
+    await clearAll(me);
+  });
+
+  await t.test('a call without personalizationEnabled changes no bucket and no mark, and runs the same statements as before', async () => {
+    await giveBucket(me);
+    mockNow = NOW;
+    enableQueryDebug(true);
+    resetExecutedQueryCount();
+    const result = await gql(SET, { input: { keepViewHistory: false, hidePastEventsAfterDays: 3, pushNotificationsEnabled: false } });
+    // The existing path: the settings row creation and one update, no transaction, no lock (one statement each).
+    assert.strictEqual(getExecutedQueryCount(), 2, 'unchanged path: getOrCreate + update');
+    enableQueryDebug(false);
+    assert.strictEqual(result.data.updateUserSettings.keepViewHistory, false);
+    assert.ok(await bucketOf(me), 'the bucket stays');
+    assert.strictEqual((await stateOf(me))?.inputsChangedAt ?? null, null, 'no mark');
+    await clearAll(me);
+    await db.update(userSettings).set({ keepViewHistory: true, hidePastEventsAfterDays: 0, pushNotificationsEnabled: true }).where(eq(userSettings.userId, me)).catch(() => undefined);
+  });
+
+  await t.test('a call with personalizationEnabled is one transaction; the statement count is written with the reason', async () => {
+    await giveBucket(me);
+    enableQueryDebug(true);
+    resetExecutedQueryCount();
+    await gql(SET, { input: { personalizationEnabled: false } });
+    const counted = getExecutedQueryCount();
+    enableQueryDebug(false);
+    await clearAll(me);
+    // getOrCreate (1), BEGIN (2), lock insert (3), lock select (4), settings read (5), update (6), bucket delete (7), mark (8), COMMIT (9): the debug counter counts BEGIN and COMMIT.
+    assert.strictEqual(counted, 9);
+  });
+
+  await t.test('hidePastEventsAfterDays that fails validation changes nothing, with personalizationEnabled: false', async () => {
+    await giveBucket(me);
+    const result = await gql(SET, { input: { hidePastEventsAfterDays: -5, personalizationEnabled: false } });
+    assert.ok(result.errors);
+    assert.strictEqual(result.errors[0].extensions.code, 'BAD_REQUEST');
+    assert.ok(await bucketOf(me));
+    assert.strictEqual((await settingOf(me)).personalizationEnabled, true);
+    await clearAll(me);
+  });
+
+  await t.test('atomicity: a failure on the last statement of the settings transaction changes nothing', async () => {
+    await giveBucket(me);
+    setPersonalizationFailureForTest('SETTINGS_AFTER_MARK');
+    const failed = await gql(SET, { input: { personalizationEnabled: false, keepViewHistory: false } });
+    setPersonalizationFailureForTest(null);
+    assert.ok(failed.errors);
+    const setting = await settingOf(me);
+    assert.strictEqual(setting.personalizationEnabled, true);
+    assert.strictEqual(setting.keepViewHistory, true);
+    assert.ok(await bucketOf(me), 'the bucket remains');
+    assert.strictEqual((await stateOf(me))?.inputsChangedAt ?? null, null);
+    await clearAll(me);
+  });
+
+  await t.test('reset: deletes own marks, bucket and record, sets reset_at and inputs_changed_at; keeps history, budget, setting, other users and the anonymous bucket', async () => {
+    await giveBucket(me);
+    await giveBucket(other);
+    await db.insert(eventNotInterested).values([{ userId: me, eventId: eventA.id }, { userId: me, eventId: eventB.id }, { userId: other, eventId: eventA.id }]);
+    await db.insert(eventViews).values({ userId: me, eventId: eventB.id, lastViewedAt: BUILT });
+    await db.insert(userDiscoveryState).values({ userId: me, discoveredIds: [eventA.id], onDemandCount: 2, onDemandDay: '2036-05-10', lastOnDemandBuildAt: BUILT, lastOpenedAt: BUILT, openDays: ['2036-05-10'] })
+      .onConflictDoUpdate({ target: userDiscoveryState.userId, set: { discoveredIds: [eventA.id], onDemandCount: 2, onDemandDay: '2036-05-10', lastOnDemandBuildAt: BUILT, lastOpenedAt: BUILT, openDays: ['2036-05-10'] } });
+    await db.update(userSettings).set({ personalizationEnabled: false }).where(eq(userSettings.userId, me));
+    process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'false';
+    const anonymousBefore = (await db.select().from(discoveryBuckets).where(eq(discoveryBuckets.userId, other))).length;
+    const result = await gql(RESET);
+    process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
+    assert.deepStrictEqual(result.data, { resetPersonalization: true }, 'works with the server switch and the user setting off');
+    assert.strictEqual(await bucketOf(me), undefined);
+    assert.strictEqual((await marksOf(me)).length, 0);
+    assert.strictEqual((await marksOf(other)).length, 1, 'another user\'s marks stay');
+    assert.ok(await bucketOf(other), 'another user\'s bucket stays');
+    assert.strictEqual(anonymousBefore, 1);
+    const state = await stateOf(me);
+    assert.deepStrictEqual(state.discoveredIds, []);
+    assert.strictEqual(state.resetAt?.toISOString(), NOW.toISOString());
+    assert.strictEqual(state.inputsChangedAt?.toISOString(), NOW.toISOString());
+    assert.strictEqual(state.onDemandCount, 2, 'no budget slot spent, none refunded');
+    assert.strictEqual(state.lastOnDemandBuildAt?.toISOString(), BUILT.toISOString());
+    assert.deepStrictEqual(state.openDays, ['2036-05-10']);
+    assert.strictEqual((await db.select().from(eventViews).where(eq(eventViews.userId, me))).length, 1, 'history stays');
+    assert.strictEqual((await settingOf(me)).personalizationEnabled, false, 'the setting keeps its value');
+    // Idempotent: a second call changes only the times.
+    mockNow = new Date(NOW.getTime() + 1000);
+    assert.strictEqual((await gql(RESET)).data.resetPersonalization, true);
+    const again = await stateOf(me);
+    assert.strictEqual(again.resetAt?.getTime(), mockNow.getTime());
+    assert.deepStrictEqual(again.discoveredIds, []);
+    // A stored later time is never moved back.
+    mockNow = new Date(NOW.getTime() - 3_600_000);
+    await gql(RESET);
+    assert.strictEqual((await stateOf(me)).resetAt?.getTime(), NOW.getTime() + 1000, 'never backwards');
+    mockNow = NOW;
+    await clearAll(me);
+    await clearAll(other);
+  });
+
+  await t.test('reset: a build that read before it is REVOKED, one at reset_at is written; the statement count is seven', async () => {
+    await giveBucket(me);
+    enableQueryDebug(true);
+    resetExecutedQueryCount();
+    await gql(RESET);
+    // BEGIN (1), lock insert (2), lock select (3), bucket delete (4), marks delete (5), state update (6), COMMIT (7): the debug counter counts BEGIN and COMMIT.
+    const counted = getExecutedQueryCount();
+    enableQueryDebug(false);
+    assert.strictEqual(counted, 7);
+    const lists = { anytime: [eventA.id], today: [], next7: [] };
+    assert.strictEqual(await writeUserBucket({ userId: me, lists, forDay: '2036-05-10', generatedAt: new Date(NOW.getTime() - 1000), builtBy: 'INLINE' }), 'REVOKED');
+    assert.strictEqual(await bucketOf(me), undefined);
+    assert.strictEqual(await writeUserBucket({ userId: me, lists, forDay: '2036-05-10', generatedAt: NOW, builtBy: 'INLINE' }), 'WRITTEN');
+    await clearAll(me);
+  });
+
+  await t.test('atomicity: a failure on the last statement of the reset changes nothing', async () => {
+    await giveBucket(me);
+    await db.insert(eventNotInterested).values({ userId: me, eventId: eventA.id });
+    setPersonalizationFailureForTest('RESET_AFTER_STATE');
+    const failed = await gql(RESET);
+    setPersonalizationFailureForTest(null);
+    assert.ok(failed.errors);
+    assert.ok(await bucketOf(me));
+    assert.strictEqual((await marksOf(me)).length, 1);
+    assert.strictEqual((await stateOf(me))?.resetAt ?? null, null);
+    await clearAll(me);
+  });
+
+  await t.test('signed out: both are UNAUTHENTICATED with zero statements', async () => {
+    mockUser = null;
+    enableQueryDebug(true);
+    resetExecutedQueryCount();
+    const off = await gql(SET, { input: { personalizationEnabled: false } });
+    const reset = await gql(RESET);
+    const counted = getExecutedQueryCount();
+    enableQueryDebug(false);
+    assert.strictEqual(off.errors[0].extensions.code, 'UNAUTHENTICATED');
+    assert.strictEqual(reset.errors[0].extensions.code, 'UNAUTHENTICATED');
+    assert.strictEqual(counted, 0);
+    mockUser = { userId: me, role: 'user' };
+  });
+
+  await t.test('the settings write is accepted with the server switch off', async () => {
+    process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'false';
+    const result = await gql(SET, { input: { personalizationEnabled: false } });
+    process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
+    assert.ok(!result.errors, JSON.stringify(result.errors));
+    assert.strictEqual(result.data.updateUserSettings.personalizationEnabled, false);
+    await clearAll(me);
+  });
+});

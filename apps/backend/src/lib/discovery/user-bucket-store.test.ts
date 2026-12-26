@@ -8,7 +8,7 @@ import { db } from '../../db/client.js';
 import { snapshotUserSettingsUserIds, deleteUserSettingsCreatedSince } from '../test-support/user-settings-cleanup.js';
 import { DiscoveryFixtures } from '../test-support/discovery-fixtures.js';
 import { DISCOVERY_STORED_LIST_MAX } from './read-pipeline.js';
-import { readUserBucketLists, readUserBucketRow, writeUserBucket, USER_BUCKET_LIST_MAX, cleanStoredList } from './user-bucket-store.js';
+import { readUserBucketLists, readUserBucketRow, writeUserBucket, deleteUserBucket, USER_BUCKET_LIST_MAX, cleanStoredList } from './user-bucket-store.js';
 
 // Story 15.5 AC 6 and 17: the one writer of a user's bucket and its readers, on the real test database.
 const T1 = new Date('2036-03-10T01:00:00.000Z');
@@ -109,5 +109,31 @@ test('writeUserBucket and the store readers (Story 15.5, AC 6 and 17)', async (t
     await assert.rejects(
       db.execute(sql`UPDATE user_discovery_state SET open_days = ARRAY(SELECT ('2036-03-01'::date + i) FROM generate_series(0, 7) AS i) WHERE user_id = ${userId}::uuid`),
     );
+  });
+  await t.test('Story 15.10: deleteUserBucket deletes the own row only, keeps another user\'s row, and no row is fine', async () => {
+    const mine = await fixtures.user('store-del-a');
+    const theirs = await fixtures.user('store-del-b');
+    const lists = { anytime: [a], today: [], next7: [] };
+    await writeUserBucket({ userId: mine, lists, generatedAt: T1, ...base });
+    await writeUserBucket({ userId: theirs, lists, generatedAt: T1, ...base });
+    await db.transaction(async (tx) => { await deleteUserBucket(tx, mine); });
+    assert.strictEqual(await readUserBucketRow(mine, 'ANYTIME'), null);
+    assert.ok(await readUserBucketRow(theirs, 'ANYTIME'), 'another user\'s row stays');
+    await db.transaction(async (tx) => { await deleteUserBucket(tx, mine); });
+  });
+
+  await t.test('Story 15.10 AC 9: a build that read before the reset or the switch off is REVOKED (both orders); one at reset_at is written', async () => {
+    const userId = await fixtures.user('store-ord');
+    const lists = { anytime: [a], today: [], next7: [] };
+    // Build, then reset: the row is deleted by the reset; a build whose inputs were read before it, writing after, is REVOKED.
+    await db.insert(userDiscoveryState).values({ userId, resetAt: T2 });
+    assert.strictEqual(await writeUserBucket({ userId, lists, generatedAt: T1, ...base }), 'REVOKED');
+    assert.strictEqual(await readUserBucketRow(userId, 'ANYTIME'), null, 'no row remains');
+    assert.strictEqual(await writeUserBucket({ userId, lists, generatedAt: T2, ...base }), 'WRITTEN', 'generatedAt at reset_at is written');
+    await db.transaction(async (tx) => { await deleteUserBucket(tx, userId); });
+    // Switch off while a build is running: the write after it is REVOKED.
+    await db.insert(userSettings).values({ userId, personalizationEnabled: false });
+    assert.strictEqual(await writeUserBucket({ userId, lists, generatedAt: new Date(T2.getTime() + 5000), ...base }), 'REVOKED');
+    assert.strictEqual(await readUserBucketRow(userId, 'ANYTIME'), null);
   });
 });
