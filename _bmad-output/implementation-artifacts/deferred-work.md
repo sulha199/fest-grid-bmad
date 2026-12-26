@@ -1703,3 +1703,18 @@ Not implemented here per this investigation's explicit scope (investigation only
 - The "Pick on map" `geoRequest` guard in both older dialogs is unreachable (the button is disabled while capturing) and its test passes only because the mock hard-codes `isCapturing: false`.
 - `setFeatureInterest` is last-write-wins by arrival order and returns the argument, not the stored state; a deleted users row surfaces as a raw foreign-key error.
 - `ScoutLocationDialogConnected.test.tsx` waits 450 ms on the real clock for the debounce (testing.md, "Time in Tests"); `ScoutLocation.resolvingAddress` is lowercase in both locales and now frozen by a test.
+
+## Deferred from: slice review 2 of C20 (stories 16.4, 16.5 part A and 16.7) (2026-12-26)
+
+- `build-scout-condition.ts` `resolvePoint`: a saved-location point (and a non-finite device point, already noted in review 1) is not range-checked; NaN or latitude 100 compiles and `withinRadius` returns nothing or fails in SQL. Treat as missing at 16.8/16.9.
+- `packages/graphql-select/drizzle-where.ts` `withinRadius`: the bounding box does not wrap at the antimeridian and `lngDelta` grows near the poles (pre-existing, now reachable from Scout).
+- Keyword with a backslash: `\` is ILIKE's escape, so `foo\` matches "foo%" only and `a\b` matches `%ab%`. Same mechanism as the open `%`/`_` deferral of 16.4; one fix (escape in `contains`) closes both.
+- `scout-list-key.ts`: keyword case and a leading `#` give different keys for the same condition (spurious refresh).
+- `use-place-picker.ts`: a failed preview is not retried when the same point is applied twice in a row (same query key). Coordinates label remains usable.
+- `ScoutLocationDialogConnected.tsx`: saved-location status is `ready` from stale cache while a refetch runs (a new place can show "deleted" until it lands).
+- `ScoutLocationDialog.tsx`: `retrySeenBusyRef` is reset only inside its effect, so a retry ended by `choose` or unmount leaves a stale `true`; an `<h3>` inside `role="radiogroup"`.
+- `LocationPickerField.tsx`: the always-mounted `role="status"` regions now sit in both older dialogs; check their screen-reader suites.
+- `feature-interests.test.ts` concurrency case runs on the single `db` connection, so it proves little (known `max: 1` item; needs a second connection).
+- Legal docs: part B must carry `feature_interests`; re-check at 16.6 (stored picked places, name Scout filters in privacy line 20) and 16.9 (device position sent on list read).
+- Story 16.8 must make the user re-pick a place whose saved-location id is `null` (contract 4.1 allows it, the validator returns `LOCATION_SHAPE_INVALID`), or Save always fails.
+- Test gap: nothing feeds `buildScoutCondition` output through the backend's real reader (`buildDrizzleWhere`, `buildEventFieldMap`); 16.4 uses test-local copies. Story 16.3's column test or 16.6 should own it.

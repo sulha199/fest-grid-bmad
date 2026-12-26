@@ -4671,3 +4671,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [pkg:domain, web:locations, app:backend],
      note: "Deferred from: slice review 1 of C20 (stories 16.4, 16.5 part A and 16.7) (2026-12-26). 13 findings."}
+
+  FIND-261226-t71:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Slice C20 review 2 deferrals: saved and device point range checks, antimeridian bounding box, ILIKE backslash, list key case, place picker retry and dialog small gaps",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:domain, web:locations, app:backend],
+     note: "Deferred from: slice review 2 of C20 (stories 16.4, 16.5 part A and 16.7) (2026-12-26). 12 findings."}
