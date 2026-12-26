@@ -3229,6 +3229,14 @@ This document defines the core architectural invariants for the FestDaily applic
     `dedup-review` and `dedup-review-live`; PRD 3.7 (Matching) and 3.9.3 (Moderator Tools). Design
     record: `_bmad-output/specs/ai-dedup-review/DESIGN.md`. Interacts with AD-30 Rules 7 and 9, AD-34
     (the scrape gate is a separate rule) and AD-40 (a write-free preview, unrelated).
+*   **Amended 2026-12-26:** the owner's instruction is that the moderator skills decide and escalate only what they
+    cannot decide. (a) The dedup accepts that `validate` calls eligible are applied live without asking, in scheduled
+    sessions too; rejects and floor overrides keep their attended rules below, and the environment's reviewer and kill
+    switch are unchanged. This replaces every statement below that a live accept needs the owner's word. (b) The other
+    queues (reports, default locations, account types, unprocessed payloads) use a second bridge,
+    `moderation-bridge.yml`: a closed action list, an evidence hash, a per-run cap, a kill switch, writes only through
+    the API's mutations, output encrypted to the caller; no reviewer is required unless the owner adds one, and the
+    database does not mark those decisions as AI (`docs/infrastructure/8-moderation-bridge.md`).
 *   **Amended 2026-11-07 (FIND-120):** the apply-side reject path below is an amendment of this AD, not a new
     AD. Each amended rule carries its own dated note. **Amended 2026-11-07 (FIND-124):** the same for the floor
     override, a decision kind that merges a pair the floor refuses. **Amended 2026-11-11:** the same for the floor's

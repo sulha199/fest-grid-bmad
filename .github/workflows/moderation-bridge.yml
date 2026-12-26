@@ -1,0 +1,196 @@
+name: Moderation Bridge
+
+# The caller's tag is in the name, so it can find its own run (a dispatch returns no run id).
+run-name: Moderation Bridge ${{ inputs.op }} ${{ inputs.queue }} tag=${{ inputs.run_tag }}
+
+# The one path by which an AI session with no database credentials reads a moderation queue and writes its
+# decisions (skills: .claude/skills/moderation-bridge and moderator-*-review; runbook:
+# docs/infrastructure/8-moderation-bridge.md). Manual dispatch only, `master` only.
+#
+#   op export   : the queue's evidence, read in a READ ONLY transaction (environment `moderation-read`).
+#   op validate : every check on a set of decisions, writes nothing (environment `moderation-read`).
+#   op apply    : runs the decisions through the API's own mutations (environment `moderation-write`).
+#
+# THE REPO IS PUBLIC. Inputs show on the run page and in the log, so they hold ids, codes and hashes only. The
+# evidence holds names and user text, so the output is encrypted to the caller's one-run public key; the log gets
+# counts and that sealed block, and the job summary counts.
+#
+# One-time setup (the owner, in GitHub). Create the environments BEFORE this file reaches master: a workflow that
+# names a missing environment makes GitHub create it unprotected.
+#   1. Environment `moderation-read`: deployment branches `master`; secret MODERATION_READONLY_DATABASE_URL.
+#   2. Environment `moderation-write`: deployment branches `master`; secret MODERATION_APPLY_DATABASE_URL; variable
+#      MODERATION_APPLY_DISABLED = `false` (apply refuses unless it is exactly `false` or `0`); optional variable
+#      MODERATION_PER_RUN_CAP (default 25, at most 100); secret GEOAPIFY_API_KEY (location corrections).
+#      A required reviewer is the owner's choice: with one, every apply run waits for a click.
+# The two database roles: docs/infrastructure/8-moderation-bridge.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      op:
+        description: export, validate or apply
+        required: true
+        type: choice
+        options: [export, validate, apply]
+      queue:
+        description: The moderation queue
+        required: true
+        type: choice
+        options: [reports, default-locations, account-types, unprocessed-payloads]
+      run_tag:
+        description: Unique tag of this run (letters, digits, hyphens)
+        required: true
+        type: string
+      public_key:
+        description: Base64 DER RSA public key the output is encrypted to
+        required: true
+        type: string
+      limit:
+        description: export only. Items to read, 1 to 50 (default 10)
+        required: false
+        type: string
+      skip_ids:
+        description: export only. Comma-separated item ids to leave out
+        required: false
+        type: string
+      decisions:
+        description: validate and apply. JSON of ids, evidence hashes and action codes
+        required: false
+        type: string
+      invoker_hash:
+        description: validate and apply. SHA-256 of the lowercased account email of the moderator
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  read:
+    name: Read the queue or validate (read-only)
+    if: github.ref == 'refs/heads/master' && inputs.op != 'apply'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: moderation-read
+    concurrency:
+      group: moderation-bridge-read-${{ inputs.run_tag }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3.0.0
+        with:
+          run_install: false
+
+      # No `cache:` on purpose: this job holds a database credential, and a restored cache is code this run did not fetch.
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: 'package.json'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Build the backend's workspace dependencies
+        run: pnpm --filter "backend^..." build
+
+      - name: Run
+        working-directory: apps/backend
+        env:
+          BACKEND_PORT: '4001'
+          DATABASE_URL: ${{ secrets.MODERATION_READONLY_DATABASE_URL }}
+          # Inputs reach the script through the environment, never interpolated into the shell text.
+          BRIDGE_OP: ${{ inputs.op }}
+          BRIDGE_QUEUE: ${{ inputs.queue }}
+          BRIDGE_RUN_TAG: ${{ inputs.run_tag }}
+          BRIDGE_PUBLIC_KEY: ${{ inputs.public_key }}
+          BRIDGE_LIMIT: ${{ inputs.limit }}
+          BRIDGE_SKIP_IDS: ${{ inputs.skip_ids }}
+          BRIDGE_DECISIONS: ${{ inputs.decisions }}
+          BRIDGE_INVOKER_HASH: ${{ inputs.invoker_hash }}
+          MODERATION_PER_RUN_CAP: ${{ vars.MODERATION_PER_RUN_CAP }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::The 'moderation-read' environment has no MODERATION_READONLY_DATABASE_URL secret."
+            exit 1
+          fi
+          pnpm exec tsx src/moderation-bridge.ts
+
+  apply:
+    name: Apply the decisions (writes)
+    if: github.ref == 'refs/heads/master' && inputs.op == 'apply'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: moderation-write
+    # One group for every apply, so two runs never write at once.
+    concurrency:
+      group: moderation-bridge-write
+      cancel-in-progress: false
+    steps:
+      - name: Check the credential and the kill switch
+        env:
+          DATABASE_URL: ${{ secrets.MODERATION_APPLY_DATABASE_URL }}
+          DISABLED: ${{ vars.MODERATION_APPLY_DISABLED }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::The 'moderation-write' environment has no MODERATION_APPLY_DATABASE_URL secret."
+            exit 1
+          fi
+          case "$DISABLED" in
+            false | 0) ;;
+            *)
+              echo "::error::Apply is switched off: the variable MODERATION_APPLY_DISABLED of the 'moderation-write' environment must be exactly false or 0."
+              exit 1
+              ;;
+          esac
+
+      - name: Checkout Repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # An approval can come days after the dispatch: never run code that `master` has moved past.
+      - name: Check this commit is still the head of master
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin master
+          if [ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]; then
+            echo "::error::master has moved since this run was dispatched. Dispatch it again."
+            exit 1
+          fi
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3.0.0
+        with:
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: 'package.json'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Build the backend's workspace dependencies
+        run: pnpm --filter "backend^..." build
+
+      - name: Apply
+        working-directory: apps/backend
+        env:
+          BACKEND_PORT: '4001'
+          DATABASE_URL: ${{ secrets.MODERATION_APPLY_DATABASE_URL }}
+          GEOAPIFY_API_KEY: ${{ secrets.GEOAPIFY_API_KEY }}
+          BRIDGE_OP: ${{ inputs.op }}
+          BRIDGE_QUEUE: ${{ inputs.queue }}
+          BRIDGE_RUN_TAG: ${{ inputs.run_tag }}
+          BRIDGE_PUBLIC_KEY: ${{ inputs.public_key }}
+          BRIDGE_DECISIONS: ${{ inputs.decisions }}
+          BRIDGE_INVOKER_HASH: ${{ inputs.invoker_hash }}
+          MODERATION_APPLY_DISABLED: ${{ vars.MODERATION_APPLY_DISABLED }}
+          MODERATION_PER_RUN_CAP: ${{ vars.MODERATION_PER_RUN_CAP }}
+        run: pnpm exec tsx src/moderation-bridge.ts
