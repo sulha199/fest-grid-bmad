@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
-import { BlockingLoader, PageContainer, PageHeader } from "@festgrid/ui"
+import { BUTTON_PRESS_CLASS, BlockingLoader, PageContainer, PageHeader } from "@festgrid/ui"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { useRequireSession } from "@/features/auth/use-require-session"
 import { graphqlClient } from "@/lib/graphql-client"
@@ -95,9 +95,9 @@ export function PrivacyContent() {
   if (authLoading || isLoading) {
     return (
       <PageContainer fullWidth={false}>
-        <div role="status" aria-busy="true" aria-label={t("title")}>
-          <div className="h-10 w-48 bg-muted rounded animate-pulse" />
-          <div className="mt-4 h-24 w-full bg-muted rounded animate-pulse" />
+        <div role="status" aria-busy="true" aria-label={t("loadingLabel")}>
+          <div className="h-10 w-48 bg-muted rounded motion-safe:animate-pulse" />
+          <div className="mt-4 h-24 w-full bg-muted rounded motion-safe:animate-pulse" />
         </div>
       </PageContainer>
     )
@@ -110,7 +110,7 @@ export function PrivacyContent() {
         <button
           type="button"
           onClick={() => void refetch()}
-          className="inline-flex min-h-11 items-center justify-center rounded-md border-2 border-ink bg-brand px-4 text-sm font-semibold hover:bg-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className={`${BUTTON_PRESS_CLASS} inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 text-sm font-semibold hover:bg-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
         >
           {t("retry")}
         </button>
@@ -122,7 +122,7 @@ export function PrivacyContent() {
     <PageContainer fullWidth={false}>
       <PageHeader title={t("title")} />
 
-      <section aria-labelledby="privacy-history-title" className="rounded-lg border bg-card p-6 text-card-foreground shadow-sm">
+      <section aria-labelledby="privacy-history-title" className="rounded-lg border-2 border-ink bg-card p-6 text-card-foreground shadow">
         <h2 id="privacy-history-title" className="text-lg font-semibold leading-none">{t("historyPanelTitle")}</h2>
         <div className="mt-4 flex items-start justify-between gap-4">
           <div className="space-y-1.5">
@@ -146,7 +146,7 @@ export function PrivacyContent() {
         </p>
       </section>
 
-      <KeepHistoryOffDialog open={isDialogOpen} onChoose={handleChoose} onCancel={() => setIsDialogOpen(false)} />
+      <KeepHistoryOffDialog open={isDialogOpen} returnFocusRef={switchRef} onChoose={handleChoose} onCancel={() => setIsDialogOpen(false)} />
       <BlockingLoader active={isBlocking} />
     </PageContainer>
   )

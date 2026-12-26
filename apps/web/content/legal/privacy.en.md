@@ -9,7 +9,7 @@ This policy explains what personal data FestDaily ("we", "us") collects, why, wh
 
 - **Account.** When you sign in with Google we receive your name, email address and profile picture link. We never receive your Google password.
 - **Your choices and activity.** Favorites, events added to your calendar, followed accounts, account votes, saved locations (name, coordinates and radius), reports, corrections, links to posts you send us for AI-assisted correction, widgets and their domains, settings, and AI filters you saved earlier, including the text you typed (creating new ones is paused).
-- **Viewed history.** While "Keep viewing history" is on (it is on by default), we record which events you open and roughly how long you read each one (a level of up to 10 seconds, never the exact time), so you can find them again on the Viewed history page. Only you can see it. You can turn it off in Settings, under Privacy, and delete it there or on the Viewed history page.
+- **Viewed history.** While "Keep viewing history" is on (it is on by default), we record which events you open and a reading level for each one (0 when you open it, 1 after you leave it open on screen for at least 5 seconds, 2 after 10 seconds on screen; never the exact time), so you can find them again on the Viewed history page. Other users cannot see it, and the Viewed history page is left out of session replay, but the usage analytics described in section 2 can still record that you opened an event page. You can turn it off in Settings, under Privacy, and delete it there or on the Viewed history page.
 - **Time zone.** Taken from your browser when you are signed in.
 - **Gemini API key.** Stored encrypted. We show you only its last four characters.
 
@@ -72,7 +72,7 @@ You can block or delete these in your browser. Sign-in may then stop working.
 
 - Account data is kept while you have an account.
 - Items you remove, such as a favorite, a followed account, a saved location or an API key, are deactivated and may remain in our database until you ask us to delete them.
-- Viewed history entries are deleted 90 days after you last opened the event, together with their reading level. "Clear all" deletes them at once, and turning the history off stops new entries. This does not depend on any other setting.
+- Viewed history entries are deleted 90 days after you last opened the event, together with their reading level. "Clear all" deletes the stored entries at once; anything already worked out from them, such as a stored ordering of events, is replaced the next time it is rebuilt, not at that moment. Turning the history off stops new entries. This does not depend on any other setting.
 - Registration contact entries are deleted one day after the event ends.
 - Stored text of posts linked to events is deleted 30 days after the last of those events ends. Section 3 names the text that has no automatic deletion period.
 - Database backups are deleted after 30 days.

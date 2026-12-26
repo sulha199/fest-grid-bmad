@@ -65,6 +65,7 @@ let pages: Array<{ items: any[]; hasMore: boolean }> = [];
 let keep = true;
 let failHistory = false;
 let failNextPage = false;
+let failSettings = false;
 const historyVariables: any[] = [];
 const calls: string[] = [];
 
@@ -76,7 +77,7 @@ const server = setupServer(
     return HttpResponse.json({ data: { events: pages[index] ?? { items: [], hasMore: false } } });
   }),
   graphql.query('getMySettings', () =>
-    HttpResponse.json({ data: { mySettings: { id: 's1', hidePastEventsAfterDays: 7, pushNotificationsEnabled: true, keepViewHistory: keep, createdAt: 'x', updatedAt: 'x' } } }),
+    failSettings ? HttpResponse.json({ errors: [{ message: 'boom' }] }) : HttpResponse.json({ data: { mySettings: { id: 's1', hidePastEventsAfterDays: 7, pushNotificationsEnabled: true, keepViewHistory: keep, createdAt: 'x', updatedAt: 'x' } } }),
   ),
   graphql.mutation('clearViewHistory', () => {
     calls.push('clearViewHistory');
@@ -104,6 +105,7 @@ afterEach(() => {
   keep = true;
   failHistory = false;
   failNextPage = false;
+  failSettings = false;
   historyVariables.length = 0;
   calls.length = 0;
   scrollOptions = null;
@@ -346,6 +348,82 @@ describe('HistoryContent (Story 15.3, AC 9, 10, 13)', () => {
       await user.click(await screen.findByRole('button', { name: 'Turn on history' }));
       await waitFor(() => expect(screen.queryByTestId('history-off-notice')).toBeNull());
       expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+    });
+  });
+
+  describe('review round 2 (patches)', () => {
+    it('does not refetch on window focus, so the order frozen for Next and Previous is not rewritten under the user', async () => {
+      pages = [{ items: [item('a', 'Alpha Fest', 1), item('b', 'Bravo Fest', 2)], hasMore: false }];
+      renderPage();
+      await screen.findByText('Bravo Fest');
+      await waitFor(() => expect(useHistoryOrderStore.getState().entries.map((e) => e.id)).toEqual(['a', 'b']));
+      const before = historyVariables.length;
+      // The server moved an opened event to the top; a focus refetch would now reorder the list.
+      pages = [{ items: [item('b', 'Bravo Fest', 0), item('a', 'Alpha Fest', 1)], hasMore: false }];
+      await act(async () => {
+        window.dispatchEvent(new Event('visibilitychange'));
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('focus'));
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(historyVariables.length).toBe(before);
+      expect(useHistoryOrderStore.getState().entries.map((e) => e.id)).toEqual(['a', 'b']);
+    });
+
+    it('freezes only the entries the page shows: one the grouping leaves out is not in the order', async () => {
+      pages = [{ items: [item('a', 'Alpha Fest', 1), { ...item('x', 'Ghost Fest', 2), lastViewedAt: null }, item('b', 'Bravo Fest', 3)], hasMore: false }];
+      renderPage();
+      await screen.findByText('Bravo Fest');
+      await waitFor(() => expect(useHistoryOrderStore.getState().entries.map((e) => e.id)).toEqual(['a', 'b']));
+    });
+
+    it('draws no end-of-list line next to the "could not load more" alert', async () => {
+      failNextPage = true;
+      pages = [{ items: [item('a', 'Alpha Fest', 1)], hasMore: true }];
+      renderPage();
+      await screen.findByText('Alpha Fest');
+      await waitFor(() => expect(scrollOptions?.hasNextPage).toBe(true));
+      await act(async () => { await scrollOptions!.fetchNextPage(); });
+      await screen.findByText('Could not load more events. Try again.');
+      expect(screen.queryByText("You've reached the end of the list.")).toBeNull();
+    });
+
+    it('a failed settings read shows the load error with a retry, not a page that reads the switch as on', async () => {
+      const user = userEvent.setup();
+      keep = false;
+      failSettings = true;
+      pages = [{ items: [item('a', 'Alpha Fest', 1)], hasMore: false }];
+      renderPage();
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not load your viewed history.');
+      expect(screen.queryByTestId('history-off-notice')).toBeNull();
+      failSettings = false;
+      await user.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByText('Alpha Fest')).toBeInTheDocument();
+      expect(screen.getByTestId('history-off-notice')).toHaveTextContent('Viewed history is off');
+    });
+
+    it('the stalled-list retry starts again from the first page only (the loaded pages are dropped)', async () => {
+      const user = userEvent.setup();
+      pages = [
+        { items: [item('b', 'Bravo Fest', 2), { ...item('a', 'Alpha Fest', 1), lastViewedAt: null }], hasMore: true },
+      ];
+      renderPage();
+      await screen.findByText('Bravo Fest');
+      const before = historyVariables.length;
+      pages = [{ items: [item('c', 'Charlie Fest', 1)], hasMore: false }];
+      await user.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByText('Charlie Fest')).toBeInTheDocument();
+      expect(historyVariables.slice(before).map((v) => v.historyCursor)).toEqual([null]);
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('every loaded entry without a valid time while the server has more: the stalled alert and retry show, and no "Clear all"', async () => {
+      pages = [{ items: [{ ...item('a', 'Alpha Fest', 1), lastViewedAt: null }], hasMore: true }];
+      renderPage();
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not load more events.');
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+      expect(screen.queryByText('Events you open will appear here')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
     });
   });
 });

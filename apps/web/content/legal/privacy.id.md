@@ -9,7 +9,7 @@ Kebijakan ini menjelaskan data pribadi apa yang dikumpulkan FestDaily ("kami"), 
 
 - **Akun.** Saat Anda masuk dengan Google, kami menerima nama, alamat email, dan tautan foto profil Anda. Kami tidak pernah menerima kata sandi Google Anda.
 - **Pilihan dan aktivitas Anda.** Favorit, acara yang ditambahkan ke kalender, akun yang diikuti, suara (vote) untuk akun, lokasi tersimpan (nama, koordinat, dan radius), laporan, koreksi, tautan unggahan yang Anda kirim untuk koreksi berbantuan AI, widget beserta domainnya, pengaturan, serta filter AI yang Anda simpan sebelumnya, termasuk teks yang Anda ketik (pembuatan filter baru sedang dijeda).
-- **Riwayat dilihat.** Selama "Simpan riwayat dilihat" menyala (menyala secara bawaan), kami mencatat acara mana yang Anda buka dan kira-kira berapa lama Anda membacanya (tingkat sampai 10 detik, bukan waktu persisnya), supaya Anda bisa menemukannya lagi di halaman Riwayat dilihat. Hanya Anda yang bisa melihatnya. Anda bisa mematikannya di Pengaturan, bagian Privasi, dan menghapusnya di sana atau di halaman Riwayat dilihat.
+- **Riwayat dilihat.** Selama "Simpan riwayat dilihat" menyala (menyala secara bawaan), kami mencatat acara mana yang Anda buka dan tingkat baca untuk tiap acara (0 saat Anda membukanya, 1 setelah acara terbuka di layar minimal 5 detik, 2 setelah 10 detik di layar; bukan waktu persisnya), supaya Anda bisa menemukannya lagi di halaman Riwayat dilihat. Pengguna lain tidak dapat melihatnya, dan halaman Riwayat dilihat dikecualikan dari rekaman sesi, tetapi analitik penggunaan pada bagian 2 tetap dapat mencatat bahwa Anda membuka halaman sebuah acara. Anda bisa mematikannya di Pengaturan, bagian Privasi, dan menghapusnya di sana atau di halaman Riwayat dilihat.
 - **Zona waktu.** Diambil dari peramban Anda saat Anda masuk.
 - **Kunci API Gemini.** Disimpan dalam keadaan terenkripsi. Kami hanya menampilkan empat karakter terakhirnya.
 
@@ -72,7 +72,7 @@ Anda dapat memblokir atau menghapusnya lewat peramban. Akibatnya, fitur masuk mu
 
 - Data akun disimpan selama Anda memiliki akun.
 - Item yang Anda hapus, seperti favorit, akun yang diikuti, lokasi tersimpan, atau kunci API, dinonaktifkan dan dapat tetap berada di basis data kami sampai Anda meminta kami menghapusnya.
-- Entri riwayat dilihat dihapus 90 hari setelah Anda terakhir membuka acaranya, beserta tingkat bacanya. "Hapus semua" menghapusnya seketika, dan mematikan riwayat menghentikan entri baru. Ini tidak bergantung pada pengaturan lain.
+- Entri riwayat dilihat dihapus 90 hari setelah Anda terakhir membuka acaranya, beserta tingkat bacanya. "Hapus semua" menghapus entri yang tersimpan seketika; hal yang sudah dihitung dari entri itu, seperti urutan acara yang tersimpan, diganti saat dibangun ulang berikutnya, bukan saat itu juga. Mematikan riwayat menghentikan entri baru. Ini tidak bergantung pada pengaturan lain.
 - Entri kontak pendaftaran dihapus satu hari setelah acara berakhir.
 - Teks unggahan yang tertaut ke acara dihapus 30 hari setelah acara terakhir di antaranya berakhir. Bagian 3 menyebut teks yang belum punya masa penghapusan otomatis.
 - Cadangan basis data dihapus setelah 30 hari.

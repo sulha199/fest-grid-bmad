@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import type { RefObject } from "react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import {
@@ -16,6 +16,8 @@ export type KeepHistoryOffChoice = "delete" | "keep"
 
 interface KeepHistoryOffDialogProps {
   open: boolean
+  /** The switch that opened it: focus goes back to it by ref (a click does not focus a button in Safari, so `document.activeElement` is `<body>`). */
+  returnFocusRef: RefObject<HTMLElement | null>
   onChoose: (choice: KeepHistoryOffChoice) => void
   /** "Batal" and Escape: the switch stays on. */
   onCancel: () => void
@@ -26,20 +28,15 @@ interface KeepHistoryOffDialogProps {
  * "Matikan dan hapus", "Matikan, simpan riwayat" and "Batal". Settings-local on the shared Radix dialog (the focus trap, Escape and the
  * focus return to the switch come from it); one use, so it is not a shared component (Gate 2 of the story).
  */
-export function KeepHistoryOffDialog({ open, onChoose, onCancel }: KeepHistoryOffDialogProps) {
+export function KeepHistoryOffDialog({ open, returnFocusRef, onChoose, onCancel }: KeepHistoryOffDialogProps) {
   const t = useTranslations("PrivacySettings")
-  // The dialog has no `Dialog.Trigger` (the switch lives outside it), so Radix has nothing to give the focus back to: remember the opener.
-  const openerRef = useRef<HTMLElement | null>(null)
-  useEffect(() => {
-    if (open) openerRef.current = document.activeElement as HTMLElement | null
-  }, [open])
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onCancel() }}>
       <DialogContent
         showCloseButton={false}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
-          openerRef.current?.focus()
+          returnFocusRef.current?.focus()
         }}
       >
         <DialogHeader>

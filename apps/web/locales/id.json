@@ -1723,7 +1723,6 @@
     "retry": "Coba lagi",
     "loadMoreError": "Acara lainnya gagal dimuat. Coba lagi.",
     "loadingMore": "Memuat acara lainnya...",
-    "listLabel": "Acara yang dilihat",
     "itemLoadingLabel": "Memuat riwayat dilihat",
     "priceFrom": "Mulai"
   },
@@ -1741,6 +1740,7 @@
     "turnOffKeep": "Matikan, simpan riwayat",
     "turnOffCancel": "Batal",
     "loadError": "Pengaturan privasi gagal dimuat.",
+    "loadingLabel": "Memuat pengaturan privasi",
     "retry": "Coba lagi",
     "saveError": "Perubahan gagal disimpan. Coba lagi.",
     "clearFailed": "Riwayat dilihat belum terhapus. Pengaturan sudah dimatikan, tetapi riwayat tersimpan masih ada. Coba hapus lagi.",

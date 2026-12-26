@@ -19,6 +19,7 @@ Object.defineProperty(window, "matchMedia", {
 import { screen, cleanup, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, afterEach, beforeAll, afterAll } from 'vitest';
+import { routerCalls } from './history-pages-mocks';
 import { server, resetHistoryPages, renderHistoryPage, renderPrivacyPage } from './history-pages-support';
 
 beforeAll(() => server.listen());
@@ -55,7 +56,18 @@ describe('keyboard: the real History and Privacy pages (Story 15.3)', () => {
     renderHistoryPage();
     await screen.findByText('Alpha Fest');
     screen.getByRole('button', { name: 'Back' }).focus();
+    // A direct open (jsdom has one history entry): Enter goes to the home page, not back.
     await user.keyboard('{Enter}');
+    expect(routerCalls.push).toEqual(['/']);
+    expect(routerCalls.back).toBe(0);
+    // With an earlier page to return to, Enter goes back.
+    Object.defineProperty(window.history, 'length', { configurable: true, value: 3 });
+    try {
+      await user.keyboard('{Enter}');
+      expect(routerCalls.back).toBe(1);
+    } finally {
+      Reflect.deleteProperty(window.history, 'length');
+    }
     const seen = new Set<Element | null>();
     for (let i = 0; i < 12; i++) {
       await user.tab();

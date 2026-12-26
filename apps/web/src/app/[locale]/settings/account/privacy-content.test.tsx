@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
-import { render, screen, waitFor, cleanup, within } from '@testing-library/react';
+import { render, screen, waitFor, cleanup, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeAll, afterEach, afterAll } from 'vitest';
 import { graphql, HttpResponse } from 'msw';
@@ -127,6 +127,36 @@ describe('PrivacyContent (Story 15.3, AC 10 and 11)', () => {
     expect(sw).toBeChecked();
     expect(sw).toHaveFocus();
     expect(calls.some((c) => c.startsWith('updateUserSettings') || c === 'clearViewHistory')).toBe(false);
+  });
+
+  it('Cancel returns focus to the switch by ref when the click did not focus it (Safari, Firefox on macOS)', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const sw = await keepSwitch();
+    // `fireEvent.click` does not focus the switch, as a mouse click does not in Safari: `document.activeElement` stays <body>.
+    fireEvent.click(sw);
+    await screen.findByRole('dialog');
+    expect(sw).not.toHaveFocus();
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(sw).toHaveFocus());
+  });
+
+  it('the loading state is named with a loading label and its skeleton pulses only with motion allowed', async () => {
+    const { container } = renderPage();
+    const status = screen.getByRole('status');
+    expect(status).toHaveAccessibleName('Loading privacy settings');
+    expect(container.innerHTML).not.toMatch(/(^|[\s"])animate-pulse/);
+    expect(container.querySelector('.motion-safe\\:animate-pulse')).not.toBeNull();
+    await keepSwitch();
+  });
+
+  it('the panel is the neobrutalist card (ink outline, hard shadow) and the retry is a pressed button', async () => {
+    const { container } = renderPage();
+    await keepSwitch();
+    const panel = container.querySelector('section[aria-labelledby="privacy-history-title"]')!;
+    expect(panel.className).toMatch(/border-2 border-ink/);
+    expect(panel.className).toMatch(/\bshadow\b/);
   });
 
   it('Escape behaves as Cancel', async () => {

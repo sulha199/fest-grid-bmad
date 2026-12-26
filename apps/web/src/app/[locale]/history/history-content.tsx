@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
-import { useInfiniteQuery, type InfiniteData } from "@tanstack/react-query"
+import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query"
 import { ArrowLeft } from "lucide-react"
 import { toast } from "sonner"
 import {
@@ -66,6 +66,7 @@ export function HistoryContent() {
   const tEventCard = useTranslations("EventCard")
   const locale = useLocale()
   const router = useRouter()
+  const queryClient = useQueryClient()
   const { session, isLoading: authLoading } = useAuthSession()
   const { timezone, settled: timezoneSettled } = useViewerTimezoneState()
   const [isClearOpen, setIsClearOpen] = useState(false)
@@ -83,6 +84,8 @@ export function HistoryContent() {
   const settings = useGetMySettingsQuery(graphqlClient, {}, { enabled: !!session, staleTime: 60_000 })
   const keepViewHistory = settings.data?.mySettings?.keepViewHistory
 
+  const historyQueryKey = [VIEW_HISTORY_QUERY_KEY, { viewer: userId, timezone }]
+
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError, status, refetch } = useInfiniteQuery<
     GetViewHistoryQuery,
     Error,
@@ -90,7 +93,7 @@ export function HistoryContent() {
     unknown[],
     string | null
   >({
-    queryKey: [VIEW_HISTORY_QUERY_KEY, { viewer: userId, timezone }],
+    queryKey: historyQueryKey,
     queryFn: async ({ pageParam }) =>
       graphqlClient.request<GetViewHistoryQuery>(GetViewHistoryDocument, {
         historyCursor: pageParam,
@@ -103,6 +106,10 @@ export function HistoryContent() {
       lastPage.events.hasMore ? (buildHistoryCursor(lastPage.events.items.at(-1)) ?? undefined) : undefined,
     // A visit always reads the list again: the order of the previous visit is not kept.
     gcTime: 0,
+    // The order of the visit is frozen for Next and Previous (AC 9): a refetch on focus or reconnect (the event opens as a modal over this
+    // page, so it stays mounted) would reorder the list, because the open itself moves the entry to the top on the server.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     enabled: !!session && !authLoading && timezoneSettled,
   })
 
@@ -131,14 +138,15 @@ export function HistoryContent() {
     return all
   }, [data])
 
-  // The order as shown, frozen in memory for Next and Previous on the detail page (contracts section 4.2). Written once the list has
-  // loaded, also when it is empty, so an emptied list does not leave the order of an earlier visit behind.
-  useEffect(() => {
-    if (userId && status === "success") useHistoryOrderStore.getState().setOrder(userId, items)
-  }, [userId, items, status])
-
   // `now` is the clock of the data it groups, so a page left open past midnight does not regroup under the user's eyes.
   const groups = useMemo(() => groupHistoryByDay(items, new Date(), timezone), [items, timezone])
+
+  // The order as shown, frozen in memory for Next and Previous on the detail page (contracts section 4.2). Built from the grouped items
+  // only (an entry the grouping leaves out is never shown, so Next and Previous never reach it). Written once the list has loaded, also
+  // when it is empty, so an emptied list does not leave the order of an earlier visit behind.
+  useEffect(() => {
+    if (userId && status === "success") useHistoryOrderStore.getState().setOrder(userId, groups.flatMap((group) => group.items))
+  }, [userId, groups, status])
 
   const categoryLabels = useMemo(() => buildEnumLabels(Object.values(EventCategory), tCategory), [tCategory])
   const typeLabels = useMemo(() => buildEnumLabels(Object.values(EventType), tType), [tType])
@@ -174,7 +182,9 @@ export function HistoryContent() {
 
   const isLoading = authLoading || !timezoneSettled || status === "pending" || settings.isPending
   // A failed next page also sets the query to `error`, but the pages already read stay on screen (the inline retry is its UI).
-  const isError = status === "error" && !data
+  // A failed settings read is its own state: the switch is unknown, and reading it as "on" would hide the off notice and its button.
+  const settingsFailed = settings.isError && !settings.data
+  const isError = (status === "error" && !data) || settingsFailed
   const isOff = keepViewHistory === false
   const hasEntries = items.length > 0
   // Entries the grouping leaves out (no valid time) are not shown: the page reads as empty when none is left to show.
@@ -188,6 +198,22 @@ export function HistoryContent() {
   }
 
   // A direct open of /history has nothing to go back to: leave for the home page instead of leaving the site.
+  const hasLoadMoreAlert = isFetchNextPageError || isStalled
+  const loadMoreAlert = hasLoadMoreAlert ? (
+    <div role="alert" className="py-4 text-center">
+      <p className="text-destructive dark:text-red-400">{t("loadMoreError")}</p>
+      <button
+        type="button"
+        // A failed next page asks for it again; a stalled list (no cursor) can only start again from its first page: the loaded pages are
+        // dropped first, because a refetch of the infinite query reads them again with the same cursors and rebuilds the same stall.
+        onClick={() => void (isFetchNextPageError ? fetchNextPage() : queryClient.resetQueries({ queryKey: historyQueryKey }))}
+        className={`mt-3 ${ACTION_BUTTON_CLASS}`}
+      >
+        {t("retry")}
+      </button>
+    </div>
+  ) : null
+
   const handleBack = () => {
     if (window.history.length > 1) router.back()
     else router.push("/")
@@ -257,7 +283,10 @@ export function HistoryContent() {
         <p className="text-destructive dark:text-red-400">{t("loadError")}</p>
         <button
           type="button"
-          onClick={() => void refetch()}
+          onClick={() => {
+            if (settingsFailed) void settings.refetch()
+            if (status === "error" && !data) void refetch()
+          }}
           className={`mt-4 ${ACTION_BUTTON_CLASS}`}
         >
           {t("retry")}
@@ -266,7 +295,8 @@ export function HistoryContent() {
     )
   } else if (!hasShown) {
     // Off with nothing kept: the notice above is the explanation and "Nyalakan riwayat". Otherwise the plain empty state.
-    body = isOff ? null : <p className="py-10 text-center text-muted-foreground">{t("empty")}</p>
+    // A stalled list whose loaded entries are all left out is not empty: it says so and offers the retry.
+    body = isStalled ? loadMoreAlert : isOff ? null : <p className="py-10 text-center text-muted-foreground">{t("empty")}</p>
   } else {
     body = (
       <div className="space-y-6">
@@ -299,24 +329,13 @@ export function HistoryContent() {
                 isFetchingNextPage={isLast && isFetchingNextPage}
                 hasNextPage={isLast && canLoadMore}
                 loadingMoreLabel={t("loadingMore")}
-                showListFooter={isLast}
+                // The end-of-list line would contradict the alert below it.
+                showListFooter={isLast && !hasLoadMoreAlert}
               />
             </section>
           )
         })}
-        {(isFetchNextPageError || isStalled) && (
-          <div role="alert" className="py-4 text-center">
-            <p className="text-destructive dark:text-red-400">{t("loadMoreError")}</p>
-            <button
-              type="button"
-              // A failed next page asks for it again; a stalled list (no cursor) can only be read again from the start.
-              onClick={() => void (isFetchNextPageError ? fetchNextPage() : refetch())}
-              className={`mt-3 ${ACTION_BUTTON_CLASS}`}
-            >
-              {t("retry")}
-            </button>
-          </div>
-        )}
+        {loadMoreAlert}
         {!hasNextPage && !isStalled && <p className="text-sm">{t("retention")}</p>}
       </div>
     )
@@ -334,7 +353,7 @@ export function HistoryContent() {
           <ArrowLeft aria-hidden="true" className="h-5 w-5" />
         </button>
         <h1 ref={titleRef} tabIndex={-1} className="min-w-0 flex-1 text-lg font-bold focus:outline-none">{t("title")}</h1>
-        {hasEntries && !isLoading && (
+        {hasShown && !isLoading && (
           <button
             type="button"
             onClick={() => setIsClearOpen(true)}

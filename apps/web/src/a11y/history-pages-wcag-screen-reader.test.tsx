@@ -29,18 +29,24 @@ afterEach(() => {
   resetHistoryPages();
 });
 
-/** Everything the virtual cursor speaks while it walks `container` from start to end (one pass). */
-async function spoken(container: HTMLElement, steps = 80): Promise<string[]> {
+/**
+ * Everything the virtual cursor speaks while it walks `container` from start to end (one pass). The cursor wraps to the start after
+ * the last node, so the walk ends when the first phrase is spoken again (one pass = the log up to it), never on two equal phrases in a
+ * row (a page repeats "separator" or a label). It throws when no wrap came within `maxSteps`, instead of returning a truncated log that
+ * a `has(...)` could pass or fail on.
+ */
+async function spoken(container: HTMLElement, maxSteps = 600): Promise<string[]> {
   await virtual.start({ container });
-  for (let i = 0; i < steps; i++) {
-    const before = (await virtual.lastSpokenPhrase()) as string;
+  let wrapAt = -1;
+  let all: string[] = [];
+  for (let i = 0; i < maxSteps && wrapAt === -1; i++) {
     await virtual.next();
-    if ((await virtual.lastSpokenPhrase()) === before && i > 0) break;
+    all = (await virtual.spokenPhraseLog()) as string[];
+    wrapAt = all.indexOf(all[0], 1);
   }
-  const all = (await virtual.spokenPhraseLog()) as string[];
   await virtual.stop();
-  const wrap = all.indexOf(all[0], 1);
-  return wrap === -1 ? all : all.slice(0, wrap);
+  if (wrapAt === -1) throw new Error(`the virtual cursor did not reach the end of the page in ${maxSteps} steps`);
+  return all.slice(0, wrapAt);
 }
 const has = (log: string[], text: string) => log.some((phrase) => phrase.includes(text));
 

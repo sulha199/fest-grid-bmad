@@ -1723,7 +1723,6 @@
     "retry": "Try again",
     "loadMoreError": "Could not load more events. Try again.",
     "loadingMore": "Loading more events...",
-    "listLabel": "Viewed events",
     "itemLoadingLabel": "Loading viewed history",
     "priceFrom": "From"
   },
@@ -1741,6 +1740,7 @@
     "turnOffKeep": "Turn off, keep history",
     "turnOffCancel": "Cancel",
     "loadError": "Could not load your privacy settings.",
+    "loadingLabel": "Loading privacy settings",
     "retry": "Try again",
     "saveError": "Could not save the change. Try again.",
     "clearFailed": "Viewed history was not deleted. The switch is off, but your saved history is still stored. Try deleting it again.",

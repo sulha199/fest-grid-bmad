@@ -13,7 +13,10 @@ test.describe('Viewed history', () => {
     await page.goto('/en');
     const firstCard = page.locator('article').first();
     await expect(firstCard).toBeVisible({ timeout: 15000 });
-    const eventName = (await firstCard.getByRole('heading').first().textContent())?.trim() ?? '';
+    const eventName = (await firstCard.getByRole('heading').first().textContent())?.trim();
+    // An empty name would make `getByText('')` match anything: stop instead of passing for the wrong reason.
+    expect(eventName, 'the first card has a name').toBeTruthy();
+    if (!eventName) return;
 
     // Opening the detail page records level 0.
     const recorded = page.waitForRequest((request) => request.url().includes('/api/graphql') && (request.postData() ?? '').includes('recordEventView'));
@@ -35,7 +38,7 @@ test.describe('Viewed history', () => {
     await expect(page.getByText('Events you open will appear here')).toBeVisible();
   });
 
-  test('signed out: no History entry is reachable and nothing is recorded', async ({ page }) => {
+  test('signed out: opening an event records nothing', async ({ page }) => {
     test.skip(!!storageStatePath, 'Runs without a session.');
 
     const recordCalls: string[] = [];
@@ -46,7 +49,9 @@ test.describe('Viewed history', () => {
     const firstCard = page.locator('article').first();
     await expect(firstCard).toBeVisible({ timeout: 15000 });
     await firstCard.click();
-    await page.waitForTimeout(1500);
+    // The event page has loaded when its heading is there; a call would have been sent by then (level 0 goes out on open).
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 15000 });
+    await page.waitForLoadState('networkidle');
     expect(recordCalls).toEqual([]);
   });
 });

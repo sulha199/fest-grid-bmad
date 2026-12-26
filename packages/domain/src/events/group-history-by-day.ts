@@ -43,12 +43,16 @@ function makeLocalDayFormatter(timeZone: string): Intl.DateTimeFormat {
   }
 }
 
-/** `YYYY-MM-DD` of `instant` in the zone, or `null` for an invalid instant. */
-export function localDayOf(instant: Date, timeZone: string): string | null {
+function localDayWith(formatter: Intl.DateTimeFormat, instant: Date): string | null {
   if (Number.isNaN(instant.getTime())) return null;
-  const parts = makeLocalDayFormatter(timeZone).formatToParts(instant);
+  const parts = formatter.formatToParts(instant);
   const fields = Object.fromEntries(parts.map((p) => [p.type, p.value]));
   return `${fields.year}-${fields.month}-${fields.day}`;
+}
+
+/** `YYYY-MM-DD` of `instant` in the zone, or `null` for an invalid instant. */
+export function localDayOf(instant: Date, timeZone: string): string | null {
+  return localDayWith(makeLocalDayFormatter(timeZone), instant);
 }
 
 /**
@@ -61,13 +65,15 @@ export function groupHistoryByDay<T extends HistoryItemWithViewTime>(
   now: Date,
   timeZone: string,
 ): HistoryDayGroup<T>[] {
-  const today = localDayOf(now, timeZone);
+  // One formatter for the whole call: building one per item cost hundreds of constructions per page of a long history.
+  const formatter = makeLocalDayFormatter(timeZone);
+  const today = localDayWith(formatter, now);
   if (today === null) return [];
 
   const groups: HistoryDayGroup<T>[] = [];
   for (const item of items) {
     if (!item.lastViewedAt) continue;
-    const day = localDayOf(new Date(item.lastViewedAt), timeZone);
+    const day = localDayWith(formatter, new Date(item.lastViewedAt));
     if (day === null) continue;
 
     const age = dayDifference(today, day);
