@@ -131,6 +131,42 @@ test('Mutation.nextDiscoveryBatch (Story 15.9)', async (t) => {
     assert.ok(mine((await gql(BATCH, { list: 'ANYTIME', tz: 'Asia/Jakarta' })).data.nextDiscoveryBatch).length > 0, 'a new day restarts');
   });
 
+  await t.test('the boundary: exactly 30 minutes after the last claim answers (the claim is `<=`), 29 minutes 59 seconds does not (review round 3)', async () => {
+    const userId = await asUser('nb-edge');
+    assert.ok(mine((await gql(BATCH, { list: 'ANYTIME', tz: 'Asia/Jakarta' })).data.nextDiscoveryBatch).length > 0);
+    clock = new Date(FIXTURE_NOW.getTime() + 30 * MIN - 1000);
+    assert.deepStrictEqual((await gql(BATCH, { list: 'ANYTIME', tz: 'Asia/Jakarta' })).data.nextDiscoveryBatch, [], '29 minutes 59 seconds');
+    assert.strictEqual((await state(userId)).onDemandCount, 1);
+    clock = at(30);
+    assert.ok(mine((await gql(BATCH, { list: 'ANYTIME', tz: 'Asia/Jakarta' })).data.nextDiscoveryBatch).length > 0, 'exactly 30 minutes');
+    assert.strictEqual((await state(userId)).onDemandCount, 2);
+  });
+
+  await t.test('exactly 1,000 excludeIds is accepted and answered, not only a precondition (review round 3)', async () => {
+    await asUser('nb-thousand');
+    const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+    const ex = Array.from({ length: 1000 }, (_, i) => uuid(i));
+    const result = await gql(BATCH, { list: 'ANYTIME', tz: 'Asia/Jakarta', ex });
+    assert.ok(!result.errors, JSON.stringify(result.errors));
+    assert.ok(mine(result.data.nextDiscoveryBatch).length > 0, 'answered with candidates (none of the sent ids is a real event)');
+  });
+
+  await t.test('the OK log line: outcome, candidate and returned counts and the four timings, numbers only (review round 3)', async () => {
+    await asUser('nb-oklog');
+    const { result, lines } = await captureLogs(() => gql(BATCH, { list: 'ANYTIME', tz: 'Asia/Jakarta' }));
+    const returned = result.data.nextDiscoveryBatch as string[];
+    const line = lines.find((l) => l.includes('"event":"discovery_next_batch"'));
+    assert.ok(line, 'one log line');
+    const parsed = JSON.parse(line);
+    assert.strictEqual(parsed.outcome, 'OK');
+    assert.strictEqual(parsed.list, 'ANYTIME');
+    assert.strictEqual(parsed.returned, returned.length);
+    assert.ok(Number.isInteger(parsed.candidates) && parsed.candidates >= returned.length);
+    assert.deepStrictEqual(Object.keys(parsed.parts).sort(), ['candidatesMs', 'claimMs', 'inputsMs', 'rankingMs']);
+    for (const value of Object.values(parsed.parts)) assert.ok(typeof value === 'number' && value >= 0);
+    assert.ok(returned.every((id) => !line.includes(id)), 'no event id in the line');
+  });
+
   await t.test('a slot taken 10 minutes earlier by another on-demand claim makes the batch empty (the consequence of AC 4)', async () => {
     const userId = await asUser('nb-shared');
     await db.insert(userDiscoveryState).values({ userId, lastOnDemandBuildAt: at(-10), onDemandDay: '2036-03-10', onDemandCount: 1 });

@@ -172,4 +172,53 @@ test('recordDiscoveryRead and isPersonalizationOnFor (Story 15.5)', async (t) =>
     assert.ok(lines.some((l) => l.includes('"part":"OPEN_DAYS"')));
     assert.deepStrictEqual((await state(userId))?.discoveredIds, [a]);
   });
+
+  await t.test('and the reverse: a failing discovered part does not skip the open-days part (review round 3)', async () => {
+    // The second statement of a first call is the discovered upsert: make that one throw; the open-days upsert before it must already be written.
+    const userId = await fixtures.user('rec-d5');
+    const [a] = ids(1);
+    const originalError = console.error;
+    const lines: string[] = [];
+    console.error = (...args: unknown[]) => { lines.push(args.map(String).join(' ')); };
+    const mutableDb = db as unknown as { execute: (...args: unknown[]) => Promise<unknown> };
+    const realExecute = mutableDb.execute;
+    let calls = 0;
+    mutableDb.execute = (...args: unknown[]) => {
+      calls += 1;
+      if (calls === 2) return Promise.reject(new TypeError('forced'));
+      return realExecute.apply(db, args);
+    };
+    try {
+      await recordDiscoveryRead({ userId, now: day(10), ...base, returnedIds: [a] });
+    } finally {
+      mutableDb.execute = realExecute;
+      console.error = originalError;
+    }
+    assert.strictEqual(calls, 2, 'two statements: open days, then discovered');
+    assert.ok(lines.some((l) => l.includes('"part":"DISCOVERED"')));
+    assert.ok(!lines.some((l) => l.includes('"part":"OPEN_DAYS"')));
+    const row = await state(userId);
+    assert.deepStrictEqual(row?.openDays, ['2036-03-10']);
+    assert.deepStrictEqual(row?.discoveredIds, []);
+  });
+
+  await t.test('one call with more than 2,000 ids (some repeated inside the call) keeps the newest 2,000 distinct, oldest first, no CHECK error (review round 3)', async () => {
+    const userId = await fixtures.user('rec-d6');
+    const all = ids(2100);
+    // A repeat of an early id inside the same call: it counts at its first place in the de-duplicated input, so the newest-2,000 cut is on distinct ids.
+    const returned = [...all, all[0]];
+    const lines: string[] = [];
+    const originalError = console.error;
+    console.error = (...args: unknown[]) => { lines.push(args.map(String).join(' ')); };
+    try {
+      await recordDiscoveryRead({ userId, now: day(10), ...base, callKind: 'ids', returnedIds: returned });
+    } finally {
+      console.error = originalError;
+    }
+    assert.deepStrictEqual(lines, [], 'no failed-record log line');
+    const held = (await state(userId)).discoveredIds;
+    assert.strictEqual(held.length, 2000);
+    assert.strictEqual(new Set(held).size, 2000);
+    assert.deepStrictEqual(held, all.slice(100), 'the newest 2,000 of the distinct input, in shown order');
+  });
 });
