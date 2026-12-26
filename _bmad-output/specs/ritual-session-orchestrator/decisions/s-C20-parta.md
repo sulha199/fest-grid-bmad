@@ -88,3 +88,9 @@ Batch `s-C20-parta` runs slice C20 (`epic-11-12-execution-slices.md`, Epic 16 wa
 ### Merge of `origin/master` during Story 16.7, 2026-12-26 (owner)
 
 - Resolve as described: `sprint-status.yaml` by the rule "later time, higher status per row"; the Story 16.5 story file keeps our branch's version (master holds only an older checkpoint of it); `backlog.yaml` and `deferred-work.md` keep both sides' additions. Then continue Story 16.7. (owner, 2026-12-26, question of the root session)
+
+### Relayed answer 2026-12-26 (owner)
+
+- Question: Task 1 of Story 16.7 merges origin/master (3e2ba58, PR 491) into claude/s-C20-parta-preview. The merge conflicts in 4 files: sprint-status.yaml (two spots, the rule "later time, higher status" resolves it: it keeps our 16.4 `done`), plus three that no rule covers: 16-5-show-one-coming-soon-popup-and-record-interest.md (7 blocks; our side holds the 16.5 part A dev record, master a different version), backlog.yaml (2 blocks) and deferred-work.md (1 block, both sides add text). CLAUDE.md section 6 says any other conflict stops the run and goes to you. I aborted the merge; the tree is clean. How should I proceed?
+- Answer: Resolve all by keeping both
+- Request: 96f2ab4a-d7d8-4c90-9ff7-b643e9cab114
