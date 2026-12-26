@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.7
 - Story key: `16-7-choose-where-a-filter-looks`
-- Status: review
+- Status: done
 - Process tier: Light (web only, no new API field, no database change)
 - Slice: C20 part A (batch `s-C20-parta`, third of three stories: 16.4, then the API half of 16.5, then this one). Web only: this story is **one** pull request with the rest of part A; it needs no deployed API of its own (it calls only `getMyLocations`, `addressAutocomplete` and `previewLocation`, which exist). (Source: `decisions/s-C20-parta.md`, "For every story in this batch" and "Story 16.7".)
 - Depends on: 16.1 (done: `ScoutFilterLocation` and the other shared types exist in `packages/shared-types/src/scout.ts`). Waits for nothing else.
@@ -581,3 +581,4 @@ Dismissed (not findings): `[...text].slice(0, 200)` can split a ZWJ emoji, a fla
 - 2026-12-26: Review follow-up round (`bmad-dev-story`): 15 review patches resolved (stored radius kept, device row asks on activation only, null-answer and blank-address fallback, no refetch flicker, no dropdown over a seeded label, no empty location id, ink hover and chosen-row hint tokens, distinct retry names and one status region, `mapHint` dropped, contracts 8.4, second visible change named, map sheet focus return, stronger tests, DoD unticked where the manual checks are open). Status set to `review`.
 - 2026-12-26: Extra review follow-up round 2 (`bmad-dev-story`): 16 patches resolved (device row disabled until asked, race-free arrow guard, unverified saved row not confirmable, session gate on every query, stale debounce, announced suggestion states, inline suggestion list, retry focus, capturing text gated, map sheet draft, text size and contrast pairs, test quality, tests for the older dialogs, text reconciled, small items). Status set to `review`.
 - 2026-12-26: Last fix session, round 3 (`bmad-dev-story`): 10 patches resolved (no-session "resolving" text, false "No results", hydrating session, stale device status, retry feedback, saved radius follows the list, 12 text contradictions, test gaps, small items incl. a timer-free arrow guard, request guard of the two older dialogs). Addressed code review findings - 10 items resolved (Date: 2026-12-26). Status set to `review`.
+- 2026-12-26: The round 3 items were fixed in one last session (7497eda). The owner decided no further review; status `done`.
