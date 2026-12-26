@@ -84,3 +84,7 @@ Start condition checked by the root on 2026-12-26: slices C15 and C16 are merged
 ## HOLD 2026-12-26: rows of Stories 15.12 and 16.7
 
 - The pipeline held the dev step of Story 15.9 because these two rows went `backlog` to `in-progress`. Checked: they are the claims of other sessions on `origin/master` (pull requests 493 and 492), brought in by the merge of master; both rows equal `origin/master` and this batch did not edit them. Accepted with `--accept-held 15.12,16.7` under the owner's rule of 2026-12-24 (`decisions/s-C6-partb-api.md`; applied by the root).
+
+## Story 15.9: what did not run after the extra round, 2026-12-26
+
+- The extra follow-up round was committed (`8bd0a22`), then the pipeline's test check stopped on one failing test (`profile-lookup-attempts-store.test.ts`, `budgetMs` 24999 instead of 25000; backlog FIND-261226-rh6). On the resume the pipeline treated Story 15.9 as finished: **the third review did not run and the test check was not repeated.** The end-of-slice review and CI on the pull request cover the follow-up commit. (root, a fact of the run, not an owner decision)
