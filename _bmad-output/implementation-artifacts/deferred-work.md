@@ -1467,6 +1467,21 @@ Not implemented here per this investigation's explicit scope (investigation only
 - Tests cover the page route only for the wrapper cases (the popup path is covered by e2e written but not run); the sheet header line is tested from the side card only (not the bar); `seed.ts` has no assertion of its five tiers, which three e2e specs rely on; `mapper.test.ts` label parity uses substring checks on `mapper.ts` and a fixed count of 8.
 - Process: browser proof (e2e, a11y, parity) and the owner's screenshots (AC 13) were not run in the sandbox; `done` should wait for a green CI.
 
+## Deferred from: code review of story-11.34 (2026-12-25)
+
+- Two `month` rows of one event in the same month (for example two stages) become identical whole-month rows; `mergeSchedules` matches only one (`apply-month-precision.ts`). Rare model answer.
+- A re-extract of an event stored earlier with an invented day does not pair on date with the new first-of-month row (date score 0) and may become an orphan plus a new stub (`pair-post-events.ts`). Same class as duplicate paths D and E.
+- Local-only readers (`layer2/read-post.ts`, `poc-ingestion-preview.ts`, `gate-highlight.ts`) call the transform without `applyMonthPrecision`; none writes schedules to a database. Add the call if one ever does.
+- Deploy skew: an AI processor deployed before the ingestor sends a `month` row that an old ingestor stores as a plain first-to-last-day range. Name the deploy order in the pull request.
+- Stepped path: a month item is one event only when every step returns it as `month`; a `day` row with an invented day in one step gives a second key. Known limit.
+
+## Deferred from: code review of story-11.34, round 3 (2026-12-25)
+
+- The month scorer pairs through the shared `matchEvents`, whose pass 3 pairs by earliest start date alone, so an unrelated month-only event on the same day can lend its precision to an exact-day item; an item split into two model events matches only one (`month-recording-score.ts`, `match-events.ts`). AC 9 forbids a second matcher and an edit of the gate modules.
+- `applyMonthPrecision` reads `applicableDaysOfWeek` with `days.length > 0`, so a non-array with a length (a hand-made recording) takes the weekdays branch; `Array.isArray` closes it. Unreachable in production (AJV).
+- The scorer drops a schedule whose `eventStartDate` is not a string and counts a duplicate `runIndex` as two runs; both read a recording the gate tool wrote.
+- An end date in an earlier month than the start is neither counted nor logged; the row becomes the start month (`apply-month-precision.ts`).
+
 ## Deferred from: code review of story-15.2 (2026-12-24)
 
 - Story 15.6: the anonymous bucket row has no Drizzle-typed conflict target. `user_id` is nullable and unique, so `ON CONFLICT (user_id)` never fires for NULL; the upsert must target the partial index (`ON CONFLICT ((1)) WHERE user_id IS NULL`, raw SQL) or two concurrent first builds raise 23505. The index is hand-written and `schema.ts` does not model it.

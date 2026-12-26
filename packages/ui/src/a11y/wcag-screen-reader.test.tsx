@@ -30,6 +30,7 @@ import { ReextractOptionList } from '../features/moderation/ReextractOptionList'
 import { CorrectionForm } from '../features/events/CorrectionForm';
 import { FilterHub } from '../features/events/FilterHub';
 import { bodyTestLabels } from '../features/events/test-body-labels';
+import { AppHeader } from '../core/app-header';
 
 afterEach(() => {
   cleanup();
@@ -812,5 +813,17 @@ describe('screen reader: the price section (Story 12.6 Part B)', () => {
     expect(log.some((p) => p.includes('Over'))).toBe(true);
     expect([...new Set(log.filter((p) => p.includes('Show less')))]).toEqual(['button, Show less, 1 control']); // role, name and the state-free `aria-controls` count; no expanded/collapsed word
     expect(log.some((p) => p.includes('Show all prices'))).toBe(false);
+  });
+});
+
+describe('screen reader: the app header', () => {
+  it('speaks the product name and the bottom part, and nothing for the decorative mark', async () => {
+    const { container } = render(<AppHeader><button type="button">Back</button></AppHeader>);
+    const log = await spoken(container, 20);
+    expect(has(log, 'Fest')).toBe(true);
+    expect(has(log, 'Daily')).toBe(true);
+    expect(has(log, 'button, Back')).toBe(true);
+    expect(has(log, 'graphics-document')).toBe(false);
+    expect(has(log, 'img')).toBe(false);
   });
 });

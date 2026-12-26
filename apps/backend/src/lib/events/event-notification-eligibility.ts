@@ -9,7 +9,7 @@ import type { DbExecutor } from './set-event-primary-post.js';
  * Eligibility stays the caller's decision (`notifyNewEvent` only claims and sends); this file is the one place that answers it for the
  * ingestion insert path, the enrich path and the moderator accept.
  *
- * A notification needs a DAY to name: an event with `month` rows and no displayed `day` row (Story 11.34 will store them) is not announced.
+ * A notification needs a DAY to name: an event with `month` rows and no displayed `day` row (extraction stores them through `applyMonthPrecision`, Story 11.34, once its replay gate has passed) is not announced.
  * Such an event is announced when it first has a displayed `day` row. An event with no rows, or with `day` rows only, behaves as before. The trigger is TRANSITION based: it fires only in the write that took a month-only event
  * to its first displayed `day` row (`gainedFirstDayRowFromMonth`: the event must have held a `month` row), or made it organizer-authored
  * (the rule before this story), never for an old organizer-authored event whose `notified_at` is null for another reason (a released

@@ -22,6 +22,9 @@ const scheduleTestTable = pgTable('schedule_test_table', {
   timezoneStatus: text('timezone_status'),
   isDisplay: boolean('is_display'),
   datePrecision: text('date_precision'),
+  // Story 11.34: stand-ins for the stored first and last day (the display columns are the descriptor's startCol and endCol).
+  storedStartDate: date('stored_start_date'),
+  storedEndDate: date('stored_end_date'),
 });
 
 const fieldMap = {
@@ -91,6 +94,20 @@ const fieldMap = {
     endCol: scheduleTestTable.eventEndDate,
     conditionCol: scheduleTestTable.isDisplay,
     precisionCol: scheduleTestTable.datePrecision,
+    timezoneCol: scheduleTestTable.timezone,
+    timezoneStatusCol: scheduleTestTable.timezoneStatus,
+  },
+  // Story 11.34: the production descriptor, with the pair of stored-date columns the month containment reads.
+  scheduleDateRangeStoredPair: {
+    table: scheduleTestTable,
+    eventIdCol: scheduleTestTable.eventId,
+    correlateCol: testTable.id,
+    startCol: scheduleTestTable.eventStartDate,
+    endCol: scheduleTestTable.eventEndDate,
+    conditionCol: scheduleTestTable.isDisplay,
+    precisionCol: scheduleTestTable.datePrecision,
+    precisionStartCol: scheduleTestTable.storedStartDate,
+    precisionEndCol: scheduleTestTable.storedEndDate,
     timezoneCol: scheduleTestTable.timezone,
     timezoneStatusCol: scheduleTestTable.timezoneStatus,
   },
@@ -302,6 +319,25 @@ test('buildDrizzleWhere', async (t) => {
       buildDrizzleWhere({ field: 'scheduleDateRangePrecision', operator: 'overlaps', value: { from: '2027-05-10', to: null } }, fieldMap)!
     );
     assert.match(open.sql, /NULL IS NULL/);
+  });
+
+  await t.test('Story 11.34: the month containment reads the stored first and last day when the descriptor carries the pair, and only inside the month branch', () => {
+    const dialect = new PgDialect();
+    const q = dialect.sqlToQuery(
+      buildDrizzleWhere({ field: 'scheduleDateRangeStoredPair', operator: 'overlaps', value: { from: '2027-05-25', to: '2027-05-31' } }, fieldMap)!
+    );
+    assert.match(q.sql, /"schedule_test_table"."date_precision" IS DISTINCT FROM 'month' OR \$\d+::date IS NULL OR \(\$\d+::date <= "schedule_test_table"."stored_start_date" AND \$\d+::date >= COALESCE\("schedule_test_table"."stored_end_date", "schedule_test_table"."stored_start_date"\)\)/);
+    // The overlap test itself still reads the display columns.
+    assert.match(q.sql, /daterange\("schedule_test_table"."event_start_date", COALESCE\("schedule_test_table"."event_end_date", "schedule_test_table"."event_start_date"\), '\[\]'\)\s+&& daterange/);
+  });
+
+  await t.test('Story 11.34: a descriptor with precisionCol but without the pair reads the display columns exactly as in Story 11.33', () => {
+    const dialect = new PgDialect();
+    const q = dialect.sqlToQuery(
+      buildDrizzleWhere({ field: 'scheduleDateRangePrecision', operator: 'overlaps', value: { from: '2027-05-25', to: '2027-05-31' } }, fieldMap)!
+    );
+    assert.doesNotMatch(q.sql, /stored_start_date/);
+    assert.match(q.sql, /::date <= "schedule_test_table"."event_start_date" AND .*::date >= COALESCE\("schedule_test_table"."event_end_date", "schedule_test_table"."event_start_date"\)/s);
   });
 
   await t.test('Story 11.33: a descriptor without precisionCol builds the same SQL as before (no month rule)', () => {

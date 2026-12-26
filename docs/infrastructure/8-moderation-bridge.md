@@ -1,0 +1,60 @@
+# Moderation bridge
+
+How an AI session with no database credentials works the moderator queues. Skills: `.claude/skills/moderation-bridge` (the shared rules and the client) and `moderator-report-review`, `moderator-location-review`, `moderator-classification-review`, `moderator-payload-review`. The dedup queue keeps its own bridge (`7-event-dedup.md`, AD-45).
+
+## How it works
+
+`bridge.mjs` makes a one-run key pair, dispatches `.github/workflows/moderation-bridge.yml` on `master`, waits, reads the job log and decrypts it. The runner executes `apps/backend/src/moderation-bridge.ts`:
+
+| Op | Environment | What it does |
+|---|---|---|
+| `export` | `moderation-read` | a queue's items with their evidence, in a `READ ONLY` transaction |
+| `validate` | `moderation-read` | every check on the decisions, no write |
+| `apply` | `moderation-write` | runs each decision through the API's own GraphQL mutation, as the invoking moderator |
+
+| Queue | Actions |
+|---|---|
+| `reports` | `dismiss`, `restore`, `uphold`, `uphold-hide` |
+| `default-locations` | `accept`, `revert`, `approve`, `reject`, `correct`, `set` |
+| `account-types` | `classify` |
+| `unprocessed-payloads` | `delete` (soft) |
+
+**What bounds a decision.** The action list is closed. A decision carries the hash of the evidence it was made on and is refused when the item changed. A location correction can only copy a place of the account's own events. A run takes at most `MODERATION_PER_RUN_CAP` decisions (25, ceiling 100). `MODERATION_APPLY_DISABLED` switches writing off.
+
+**Public log.** The repository is public. Inputs hold ids, codes and hashes. Results are encrypted to the caller's key; the log otherwise shows counts.
+
+**What it does not protect against.** Anyone who may dispatch a workflow here can export a queue to their own key (they could also change a workflow). Captions, bios and report texts are untrusted and may try to steer the reviewer; the bounds above limit what a steered decision can do, not whether it is right.
+
+**Audit and undo.** `reviewed_by_moderator_id` holds the invoking moderator, so the database does not tell an AI decision from a manual one. The record of AI decisions is the workflow's run history (run name, and the decisions in the log), which GitHub keeps for the repository's log retention only. In the app, a payload delete, a resolved report and a classification have no undo button; the rows are kept, so SQL can put them back. A hidden event is restored in Moderator Items or with `restoreEvent`; its registration phone numbers are not brought back.
+
+**Not covered.** Re-extract, actor run replay and payload reprocessing need the scraper and AI services and stay in Moderator Tools. Link blocks and permanent event deletion are not offered.
+
+**Side effects on a runner.** No email or queue service is configured there: a location edit sends no moderator alert, and a classification starts no first scrape (the daily batch does).
+
+## Setup, once (the owner)
+
+Create both environments before the workflow reaches `master`, each limited to `master`.
+
+1. `moderation-read`: secret `MODERATION_READONLY_DATABASE_URL`.
+2. `moderation-write`: secrets `MODERATION_APPLY_DATABASE_URL` and `GEOAPIFY_API_KEY`; variable `MODERATION_APPLY_DISABLED` = `false`; optional variable `MODERATION_PER_RUN_CAP`. A required reviewer is optional: with one, every apply waits for your click; without one, the skills write on their own.
+3. The two roles (run as the database owner; choose your own passwords):
+
+```sql
+CREATE ROLE moderation_read LOGIN BYPASSRLS PASSWORD '...' CONNECTION LIMIT 4;
+GRANT USAGE ON SCHEMA public TO moderation_read;
+GRANT SELECT ON users, events, schedules, event_posts, posts, reports, social_media_account_profiles,
+  default_location_change_requests, account_type_classification_reviews, unprocessed_scraper_payloads TO moderation_read;
+
+CREATE ROLE moderation_write LOGIN BYPASSRLS PASSWORD '...' CONNECTION LIMIT 4;
+GRANT USAGE ON SCHEMA public TO moderation_write;
+GRANT SELECT ON users, events, schedules, event_posts, posts, reports, social_media_account_profiles,
+  default_location_change_requests, account_type_classification_reviews, unprocessed_scraper_payloads,
+  registration_options, geolocation_cache, vendor_call_locks TO moderation_write;
+GRANT UPDATE ON reports, events, social_media_account_profiles, default_location_change_requests,
+  account_type_classification_reviews, unprocessed_scraper_payloads TO moderation_write;
+GRANT INSERT ON default_location_change_requests TO moderation_write;
+GRANT DELETE ON registration_options TO moderation_write;
+GRANT INSERT, UPDATE, DELETE ON geolocation_cache, vendor_call_locks TO moderation_write;
+```
+
+The grants were checked on a local database by running every action as these two roles. On Supabase, use the transaction pooler URL, as the app does.

@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server';
-import { Button, PageContainer, PageHeader } from '@festgrid/ui';
+import { AppHeader, Button, PageContainer, PageHeader } from '@festgrid/ui';
 import { RateLimitedCountdown } from './RateLimitedCountdown';
 
 /** A short fixed wait before "Try again" (each retry reloads the warning page and spends a budget slot, so there is no instant retry). */
@@ -14,6 +14,7 @@ export async function CheckFailedContent({ locale }: { locale: string }) {
   const r = await getTranslations({ locale, namespace: 'GoRateLimited' });
   return (
     <PageContainer fullWidth={false}>
+      <AppHeader />
       <PageHeader title={t('checkFailedTitle')} description={t('checkFailedBody')} />
       <RateLimitedCountdown
         variant="checkFailed"

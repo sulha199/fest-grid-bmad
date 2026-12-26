@@ -2,7 +2,7 @@ import { headers } from 'next/headers';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { TriangleAlert } from 'lucide-react';
 import { classifyOutboundHost, parseOutboundLinkId } from '@festgrid/domain/events';
-import { Button, PageContainer, PageHeader } from '@festgrid/ui';
+import { AppHeader, Button, PageContainer, PageHeader } from '@festgrid/ui';
 import { Link } from '@/i18n/navigation';
 import { buildPageMetadata } from '@/lib/metadata';
 import { resolveOutboundLinkViaApi } from '@/features/go/resolve-outbound-link';
@@ -81,6 +81,7 @@ export default async function LinkWarningPage({ params }: { params: Promise<{ lo
 
   return (
     <PageContainer fullWidth={false}>
+      <AppHeader />
       <div className="flex flex-col gap-4">
         <div className="flex items-start gap-3">
           <TriangleAlert aria-hidden="true" className="mt-1 size-7 shrink-0 text-muted-foreground" />

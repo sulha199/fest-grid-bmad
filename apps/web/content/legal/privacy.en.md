@@ -22,7 +22,7 @@ This policy explains what personal data FestDaily ("we", "us") collects, why, wh
 
 ## 3. Data from public social media posts
 
-We collect public posts from public accounts that our moderators follow, including the account name, bio, post text, images and links. We also fetch a single public post when a moderator sends us its link. We extract event information with Google Gemini, and use it to check what kind of account an account is and where it usually posts from. Our team also re-checks and corrects events with Anthropic's Claude. This can include personal data of organizers and of people shown or named in posts. We limit it as follows:
+We collect public posts from public accounts that our moderators follow, including the account name, bio, post text, images and links. We also fetch a single public post when a moderator sends us its link. We extract event information with Google Gemini, and use it to check what kind of account an account is and where it usually posts from. Our team also re-checks and corrects events with Anthropic's Claude, and uses it to help decide moderation items such as reports, account types and default locations. This can include personal data of organizers and of people shown or named in posts. We limit it as follows:
 
 - Faces detected in images are blurred by default before the image is sent to Gemini in automated processing and before we store a thumbnail. Detection can miss faces. When our team re-checks an event, the original images may be used. If our moderators turn on image storage for an account, original images of posts collected through it are stored without blurring.
 - A phone or WhatsApp number that an organizer publishes for registration becomes a contact entry used only for that purpose, and the entry is deleted one day after the event ends. The same number can still be in the stored text of the post, see the next point. We try to remove other personal mobile numbers.
@@ -45,9 +45,9 @@ We rely on performing our agreement with you, on our legitimate interests, on le
 We do not sell your personal data. These providers process data to run the Service:
 
 - **Google** for sign-in, the Gemini AI and push notification delivery (Firebase). Requests to Gemini are made with moderators' API keys, or with ours when no such key is available.
-- **Anthropic**: our team uses Claude to re-check and correct events, and post text and images are sent to it.
+- **Anthropic**: our team uses Claude to re-check and correct events and to help decide, or decide, moderation items. Post text and images, public account details and the reason and text of reports (not who sent them) are sent to it.
 - **Supabase** for the database and authentication.
-- **GitHub** to run database backups and restore tests.
+- **GitHub** to run database backups and restore tests, and moderation tasks. Moderation data is encrypted in the task logs.
 - **Amazon Web Services** for servers, file storage, email and key encryption.
 - **Vercel** for website hosting.
 - **PostHog** for analytics and session replay.
@@ -56,7 +56,7 @@ We do not sell your personal data. These providers process data to run the Servi
 
 Some content is loaded from or opened on other services, which follow their own policies: an embedded Instagram post, Google Maps, Google or Outlook Calendar and WhatsApp. Adding an event to a calendar does not give us access to your calendar.
 
-Moderators can see reports, corrections and related information in order to review them. We may disclose data when the law requires it.
+Moderators, and AI tools they run, can see reports, corrections and related information in order to review them. We may disclose data when the law requires it.
 
 ## 6. Cookies and storage on your device
 

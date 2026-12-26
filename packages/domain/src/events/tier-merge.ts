@@ -145,7 +145,13 @@ interface MainRow {
 /** The main schedule through the AD-58 rule (`computeDisplayFlags` over the guarded stages); `null` when there is none or it has no start date. */
 function mainRowOf(event: GeminiEventPayload): MainRow | null {
   const schedules = Array.isArray(event.schedules) ? event.schedules : [];
-  const plain = schedules.map((s) => ({ title: s.title ?? null, startDate: s.eventStartDate ?? '', endDate: s.eventEndDate ?? null }));
+  const plain = schedules.map((s) => ({
+    title: s.title ?? null,
+    startDate: s.eventStartDate ?? '',
+    endDate: s.eventEndDate ?? null,
+    // Story 11.34: the precision the extraction carried, so rule 0 prefers a dated row over a month row of the same month.
+    datePrecision: s.datePrecision ?? undefined,
+  }));
   const guarded = guardScheduleStages(plain.map((row, i) => ({ ...row, stage: schedules[i].stage })));
   const flags = computeDisplayFlags({
     rows: plain.map((row, i) => ({ ...row, id: String(i), stage: guarded[i].stage })),

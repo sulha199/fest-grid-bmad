@@ -8,6 +8,7 @@ import { useAuthSession } from "@/components/providers/auth-session-provider";
 import { useRequireSession } from "@/features/auth/use-require-session";
 import { usePostHog } from "@festgrid/analytics";
 import { ReportListItem } from "./report-list-item";
+import { AppHeader } from '@festgrid/ui';
 
 export function ReportsContent() {
   const t = useTranslations("ReportsPage");
@@ -45,7 +46,8 @@ export function ReportsContent() {
   }
 
   return (
-    <div className="p-4 sm:p-8 space-y-8 max-w-4xl mx-auto">
+    <div className="w-full p-4 sm:p-8 space-y-8 max-w-4xl mx-auto">
+      <AppHeader />
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold">{t("title")}</h1>
       </div>

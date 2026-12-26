@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
-import { BUTTON_PRESS_CLASS, BlockingLoader, PageContainer, PageHeader } from "@festgrid/ui"
+import { AppHeader, BUTTON_PRESS_CLASS, BlockingLoader, PageContainer, PageHeader } from "@festgrid/ui"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { useRequireSession } from "@/features/auth/use-require-session"
 import { graphqlClient } from "@/lib/graphql-client"
@@ -95,6 +95,7 @@ export function PrivacyContent() {
   if (authLoading || isLoading) {
     return (
       <PageContainer fullWidth={false}>
+        <AppHeader />
         <div role="status" aria-busy="true" aria-label={t("loadingLabel")}>
           <div className="h-10 w-48 bg-muted rounded motion-safe:animate-pulse" />
           <div className="mt-4 h-24 w-full bg-muted rounded motion-safe:animate-pulse" />
@@ -106,6 +107,7 @@ export function PrivacyContent() {
   if (error) {
     return (
       <PageContainer fullWidth={false} className="text-center space-y-4">
+        <AppHeader />
         <p role="alert" className="text-destructive dark:text-red-400 font-medium">{t("loadError")}</p>
         <button
           type="button"
@@ -120,6 +122,7 @@ export function PrivacyContent() {
 
   return (
     <PageContainer fullWidth={false}>
+      <AppHeader />
       <PageHeader title={t("title")} />
 
       <section aria-labelledby="privacy-history-title" className="rounded-lg border-2 border-ink bg-card p-6 text-card-foreground shadow">

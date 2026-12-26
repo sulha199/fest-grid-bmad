@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ArrowLeft } from 'lucide-react';
-import { JobProgressView, PageContainer, PageHeader, getJobSignature, useJobClock } from '@festgrid/ui';
+import { AppHeader, JobProgressView, PageContainer, PageHeader, getJobSignature, useJobClock } from '@festgrid/ui';
 import { useAuthSession } from '@/components/providers/auth-session-provider';
 import { useRequireSession } from '@/features/auth/use-require-session';
 import { Link, useRouter } from '@/i18n/navigation';
@@ -103,6 +103,7 @@ export function JobDetailContent({ jobId }: { jobId: string }) {
 
   return (
     <PageContainer fullWidth={false}>
+      <AppHeader />
       <Link href="/jobs" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium underline" data-testid="job-back-link">
         <ArrowLeft aria-hidden="true" className="h-4 w-4" />
         {t('backToJobs')}
