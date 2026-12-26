@@ -44,9 +44,17 @@ test('./scout is declared in package.json exports, points at dist/scout/index.js
     assert.equal(typeof scout[name], 'function', name);
   }
   assert.equal(typeof scout.ScoutFilterCapReachedError, 'function');
-  assert.equal(scout.SCOUT_KEYWORD_MAX_LENGTH, 100);
-  assert.equal(scout.SCOUT_MOVE_MIN_METERS, 500);
   assert.equal(scout.SCOUT_CONDITION_FIELDS.length, 9);
+  // The barrel re-exports every constant of config.ts, and every runtime export of the other Story 16.4
+  // modules, not a sample: a dropped `export` line shows up here.
+  const config = await import(pathToFileURL(join(srcDir, 'scout', 'config.ts')).href);
+  assert.equal(Object.keys(config).length, 9);
+  for (const [name, value] of Object.entries(config)) assert.equal(scout[name], value, name);
+  for (const file of ['scout-filter-input', 'scout-filter-cap', 'build-scout-condition', 'scout-list-key']) {
+    const source = await import(pathToFileURL(join(srcDir, 'scout', `${file}.ts`)).href);
+    // `compileScoutFilter` is module-internal on purpose: the barrel names only the public functions.
+    for (const name of Object.keys(source).filter((n) => n !== 'compileScoutFilter')) assert.equal(name in scout, true, `${file}: ${name}`);
+  }
   // Sub-path only: the package root does not carry it.
   const root = await import(pathToFileURL(join(srcDir, 'index.ts')).href);
   assert.equal(root.buildScoutCondition, undefined);

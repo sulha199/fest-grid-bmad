@@ -94,6 +94,22 @@ describe('hasDeviceMoved (AC 7)', () => {
     assert.equal(hasDeviceMoved({ from, to: northBy(0.0046), filters: [device(1000)] }), true);
   });
 
+  it('keeps the 500 m floor tight on the small-radius side (just under is not moved, just over is)', () => {
+    // The distance is a spherical-law-of-cosines value, quantised to about 0.00001 m near 500 m, so no
+    // point lies at exactly 500 m (searched; the grid steps over it). These two neighbours straddle the
+    // floor as tightly as the formula allows: one 0.000002 m under it, one 0.000007 m over it.
+    const under = northBy(0.004496608054135986);
+    const over = northBy(0.004496608054135987);
+    assert.ok(metres(under) < SCOUT_MOVE_MIN_METERS && SCOUT_MOVE_MIN_METERS - metres(under) < 0.00001, String(metres(under)));
+    assert.ok(metres(over) > SCOUT_MOVE_MIN_METERS && metres(over) - SCOUT_MOVE_MIN_METERS < 0.00001, String(metres(over)));
+    // Radius 1,000 m (10% is 100 m) and radius 5,000 m (10% is exactly the floor) both use the 500 m floor.
+    for (const radius of [1000, 5000]) {
+      assert.equal(SCOUT_MOVE_RADIUS_SHARE * radius <= SCOUT_MOVE_MIN_METERS, true);
+      assert.equal(hasDeviceMoved({ from, to: under, filters: [device(radius)] }), false, `under, radius ${radius}`);
+      assert.equal(hasDeviceMoved({ from, to: over, filters: [device(radius)] }), true, `over, radius ${radius}`);
+    }
+  });
+
   it('is not moved at exactly the threshold and moved just over it, with a large radius', () => {
     const to = northBy(0.0135);
     const d = metres(to); // about 1,501 m

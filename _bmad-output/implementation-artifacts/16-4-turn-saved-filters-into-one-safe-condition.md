@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.4
 - Story key: `16-4-turn-saved-filters-into-one-safe-condition`
-- Status: in-progress
+- Status: review
 - Process tier: Light (pure domain code)
 - Slice: C20 part A (batch `s-C20-parta`, first of three stories: 16.4, then the API half of 16.5, then 16.7)
 - Depends on: 16.1 (done: the shared types `ScoutFilterParts` and friends exist). Waits for nothing else.
@@ -310,13 +310,20 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, 2026-12-26.
 - Legal docs: no change (pure functions; no data is collected, stored or sent). The architecture diagram and `high-level-overview.md` need no change (no service, queue, Lambda, scraper, database, host or library added).
 - Boundary: `git diff --stat origin/master` lists only the files of the File List below (plus this story and `sprint-status.yaml`).
 
+### Follow-up round (review of 2026-12-26)
+
+- ✅ Resolved review finding [Patch]: `public-api.test.ts` asserted 2 of 9 constants; now every entry of `config.ts` is compared with the barrel (`assert.equal(scout[name], value)`), the count of 9 is pinned, and every runtime export of `scout-filter-input`, `scout-filter-cap`, `build-scout-condition` and `scout-list-key` must be on the barrel (`compileScoutFilter` is internal on purpose). Fails if any `export` line is dropped from `scout/index.ts`.
+- ✅ Resolved review finding [Patch]: `scout-list-key.test.ts` got "keeps the 500 m floor tight on the small-radius side", for radius 1,000 m and 5,000 m (10% equals the floor). Exact equality at 500 m is not constructible: `computeDistanceKm` (law of cosines, `acos` near 1) is quantised to about 0.00001 m near 500 m, and a bisection over 3,000 start points and directions never gave exactly 500. The test pins the nearest points on each side (0.000002 m under = not moved, 0.000007 m over = moved) and asserts those gaps, so a shifted floor or a changed comparison direction fails it; a `>` to `>=` mutation cannot be told apart at this resolution, and the existing large-radius case (`d / 0.1`) still proves strict `>` at exact equality.
+- Same cause, other places: searched the story diff. Other barrel assertions: only the `./scout` case asserted a sample, now fixed for all five modules. Other boundary tests: the large-radius equal case and the cap, keyword and label limits already test both sides; no other instance.
+- Legal docs: no change. Verification: `pnpm --filter @festgrid/domain test` 3134 tests, 0 fail, 100% coverage; `run-check --kind lint` and `--kind build` 8 of 8 passed; badge current. The whole-repo `pnpm test` still fails only in `infrastructure` (sandbox certificate, unrelated, see above).
+
 ### File List
 
 - `packages/domain/package.json` (modified: `exports` `./scout`)
 - `packages/domain/src/events/buildEventsQueryCondition.ts` (modified: `buildNotEndedCondition`)
 - `packages/domain/src/events/buildEventsQueryCondition.not-ended.test.ts` (new)
 - `packages/domain/src/ai-event-filters/__tests__/filter-consumer-no-bypass.ratchet.test.ts` (modified: allowlist of Check 1)
-- `packages/domain/src/public-api.test.ts` (modified: the `./scout` case)
+- `packages/domain/src/public-api.test.ts` (modified: the `./scout` case, all constants and exports checked)
 - `packages/domain/src/scout/config.ts`, `config.test.ts` (new)
 - `packages/domain/src/scout/scout-filter-cap.ts`, `scout-filter-cap.test.ts` (new)
 - `packages/domain/src/scout/scout-filter-input.ts`, `scout-filter-input.test.ts` (new)
@@ -332,12 +339,14 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, 2026-12-26.
 - 2026-12-26: Story created (`bmad-create-story`, slice C20 part A), status `ready-for-dev`.
 - 2026-12-26: Implemented (`bmad-dev-story`): `buildNotEndedCondition` extracted; `packages/domain/src/scout/` added with tests at 100% coverage; `./scout` export and `public-api.test.ts` case; ratchet allowlist extended for the two Scout builder files. Gate approved by the owner (2026-12-26). Status `review`.
 
+- 2026-12-26: Addressed code review findings, 2 items resolved (`bmad-dev-story` follow-up round): barrel test covers every export; `hasDeviceMoved` floor test tightened. Status `review`.
+
 ### Review Findings
 
 Code review 2026-12-26 (layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor; all three ran; 0 decision-needed, 2 patch, 3 defer, 9 dismissed).
 
-- [ ] [Review][Patch] The explicit `./scout` case in `public-api.test.ts` checks only 2 of the 9 constants; assert that the barrel re-exports every constant of `config.ts` [packages/domain/src/public-api.test.ts:152-171]
-- [ ] [Review][Patch] `hasDeviceMoved` tests do not cover equality at the `SCOUT_MOVE_MIN_METERS` floor (only about 489 m and 511 m); add an equal-is-not-moved case on the small-radius side [packages/domain/src/scout/scout-list-key.test.ts:1084-1102]
+- [x] [Review][Patch] The explicit `./scout` case in `public-api.test.ts` checks only 2 of the 9 constants; assert that the barrel re-exports every constant of `config.ts` [packages/domain/src/public-api.test.ts:152-171] — fixed: the case now compares all 9 values of `config.ts` with the barrel and checks every runtime export of the other four modules (all but the module-internal `compileScoutFilter`) is present
+- [x] [Review][Patch] `hasDeviceMoved` tests do not cover equality at the `SCOUT_MOVE_MIN_METERS` floor (only about 489 m and 511 m); add an equal-is-not-moved case on the small-radius side [packages/domain/src/scout/scout-list-key.test.ts:1084-1102] — fixed as tightly as the formula allows: exactly 500 m cannot be built (see Dev Agent Record), so the new case uses the two neighbouring points 0.000002 m under and 0.000007 m over the floor
 - [x] [Review][Defer] `hasDeviceMoved` takes the radius of every `CURRENT_POSITION` filter, including filters the condition leaves out (and a malformed radius makes the threshold NaN); the spec text says "among the `CURRENT_POSITION` filters", so the code follows it, but Story 16.9 should decide whether unusable filters count [packages/domain/src/scout/scout-list-key.ts:70-80] — deferred, spec-literal behaviour, low
 - [x] [Review][Defer] `buildScoutListKey` holds the symbolic `time` value, so `TODAY`, `THIS_WEEKEND` and `THIS_MONTH` give the same key across local midnight; Story 16.9 must not use the key alone to skip a refresh [packages/domain/src/scout/scout-list-key.ts:30-40] — deferred, belongs to the consumer (16.9)
 - [x] [Review][Defer] A keyword such as `a%` or `_a` passes the letter-or-digit rule and `contains` still treats `%` and `_` as ILIKE wildcards (narrower than the lone `%` this story closes); the leaf builder is existing code [packages/domain/src/scout/build-scout-condition.ts:500] — deferred, pre-existing leaf behaviour
