@@ -94,13 +94,13 @@ so that they are neither lost nor shown on a day that nobody announced.
 - [x] Task 7: The scorer (AC: 9, 10)
   - [x] 7.1 Pure scorer in `packages/domain/src/extraction-eval/` + barrel line + tests (fictional recording, hand-calculated numbers, 100% coverage).
   - [x] 7.2 The script, argument errors, path refusals, counts-only output; tests on a fictional recording written to a temp folder outside the checkout.
-- [ ] Task 8: Documents (AC: 15) (8.1 done; 8.2 open until the gate `PASS`)
+- [x] Task 8: Documents (AC: 15)
   - [x] 8.1 Items (a) to (e), (g) and (h) (the owner said yes at gate item (a)) are done. Item (f) and the fingerprint wording of item (a) are in 8.2.
-  - [ ] 8.2 (open, waits for Task 9.3, the gate `PASS`) Item (f), the AD-61 sentence, and the fingerprint wording of item (a).
+  - [x] 8.2 Item (f), the AD-61 sentence, and the fingerprint wording (done 2026-12-26, after the gate).
 - [ ] Task 9: Gate run and record (AC: 11, 12, 13, 14, 16), **owner-run, dev agent waits**
   - [ ] 9.1 The dev agent finishes Tasks 1 to 8, opens the pull request as a **draft** (the fingerprint ratchet and the gate-commands test are expected red until 9.3) and hands the owner the steps of "The gate run".
-  - [ ] 9.2 The owner runs the gate and the scorer. A `FAIL` stops the story and goes back to the owner (AC 14).
-  - [ ] 9.3 After a `PASS`: paste the `release` output into `extraction-fingerprints.ts`, the ratchet literal and the variant header; attach `gate-report.md`; the AD-61 sentence; the PRD marks; the `project-context.md` wording.
+  - [x] 9.2 The owner runs the gate and the scorer. A `FAIL` stops the story and goes back to the owner (AC 14).
+  - [x] 9.3 After a `PASS`: paste the `release` output into `extraction-fingerprints.ts`, the ratchet literal and the variant header; attach `gate-report.md`; the AD-61 sentence; the PRD marks; the `project-context.md` wording.
   - [ ] 9.4 Full checks through the repo tooling; mark the pull request ready; status `review` only after the merge conditions of AC 14 (never `done`).
 - [ ] Task 10: Verification (AC: all; open, see 10.1)
   - [ ] 10.1 (open for the whole backend suite: not completed locally; the checks that were run are in the Debug Log and Completion Notes) `run-check.ts` / `run-act-with-checks.ts` for lint, build and tests of `packages/shared-types`, `packages/domain`, `packages/graphql-select`, `apps/backend` (rebuild `packages/domain` and `packages/database` dist before backend tests; compare the two known local-only backend failures with `mailbox-runner/test-baseline.json` when it exists; `lint:invariants`).
@@ -318,7 +318,7 @@ Do not touch: the Story 11.2 gate tool and its modules (`apps/backend/scripts/ru
 - [x] Backend tests: AJV values, the tie test, the prompt assertions (`4c`, `4d`, `4e`, the clauses), the request lock, the three callers' log lines and normalisation, the correction job unchanged, the stepped test, the `ALLOWED_WRITERS` ratchet, the script on a fictional recording, `drizzle-where.test.ts`; stay green untouched: schema and codegen consistency, `gate-library-no-gateway.test.ts`, single-place ratchets, the S, X and tier fingerprint assertions.
 - [x] Local Postgres: the two Apply tests (same item as `month`; a real day), the registration-stage reader tests, `EXPLAIN` recorded (volume run, same plan shape, no `month` rows in the volume data: Debug Log); the Story 11.33 reader suites pass unmodified.
 - [ ] Integration or E2E: none added (no web change).
-- [ ] Owner-run, recorded in the Gate run record: the replay gate verdict, the scorer figures. (Waits for the owner's gate run.)
+- [x] Owner-run, recorded in the Gate run record: the replay gate verdict, the scorer figures.
 
 ## Deliverables Checklist
 
@@ -329,8 +329,8 @@ Do not touch: the Story 11.2 gate tool and its modules (`apps/backend/scripts/ru
 - [x] Carry through message and insert; preview, Apply and tier merge; the two Apply tests
 - [x] Registration-stage reader fix, tests and `EXPLAIN` (volume run recorded in the Debug Log; the cost on many `month` rows not measured); the AD-58 sentence
 - [x] Month scorer and script
-- [ ] Documents of AC 15 (done except the AD-61 sentence and the fingerprint wording, which wait for the gate `PASS`; marks, `backend-database.md`, `3-database.md`, `extraction-accuracy-eval.md`, AD-58 and AD-61 sentences, `project-context.md`, `epics.md` if the owner says so)
-- [ ] (Owner-run, open) Draft pull request with the owner-run steps; after the gate: fingerprints and gate reference recorded, `gate-report.md` attached
+- [x] Documents of AC 15 (marks, `backend-database.md`, `3-database.md`, `extraction-accuracy-eval.md`, AD-58 and AD-61 sentences, `project-context.md`, `epics.md` if the owner says so)
+- [x] Draft pull request with the owner-run steps; after the gate: fingerprints and gate reference recorded, `gate-report.md` attached
 - [x] Dev Agent Record filled in; the Gate run record stays empty until the owner's gate run
 
 ## Out of Scope
@@ -353,8 +353,8 @@ Do not touch: the Story 11.2 gate tool and its modules (`apps/backend/scripts/ru
 
 - [x] Story file created (2026-12-25); Pre-Coding Approval Gate approved by the owner (2026-12-25); status stays `in-progress` until the gate `PASS` (decisions file; AC 14)
 - [x] Implemented and tested offline (Tasks 1 to 8); two review follow-up rounds done 2026-12-25
-- [ ] Documents still open: item (f), the AD-61 sentence and the fingerprint wording (Task 8.2, after the gate `PASS`)
-- [ ] Owner's gate run and release (Task 9)
+- [x] Item (f), the AD-61 sentence and the fingerprint wording (Task 8.2), 2026-12-26
+- [x] Owner's gate run and release (Task 9): run 2 accepted 2026-12-26
 
 ## Dev Agent Record
 
@@ -393,6 +393,20 @@ Re-extraction of the hand-written calendar post does not duplicate when names st
 - Month figures (AC 10, from the partial recording), candidate / production: month-only returned as `month` 72 of 74 / 0 of 62; exact-day returned as `month` in a majority of runs 0 / 0 items (0 of 430 / 0 of 431 item-runs); daily or weekly items still returned as events 1 of 306 / 38 of 306; month rows normalised 78 / 0.
 - Limit of the labels: 10 exact-day items of one post matched no event in either arm, so they measure nothing. The labels were not changed after the output was seen.
 - **Owner decision (2026-12-25):** revise the prompt and run the gate again on a fresh set. One sentence added at the end of the ROUNDUP HANDLING clause (exact text in the Dev Notes), approved by the owner. The set of run 1 has been read by a model and is not used again.
+
+**Run 2, 2026-12-26: accepted by the owner (verdict `OWNER DECISION`).** Run by the root session on the owner's instruction, with the keys the owner named.
+
+- A fresh set of 23 posts, frozen before any model output (`615931b7f5b2bcdc`), labels approved by the owner: 52 exact-day events, 23 month-only items, 3 other. The set has **no list of daily or weekly items** (no new post of that kind existed; the owner accepted this), so the recurring figure comes from run 1 only, on the prompt before the added sentence.
+- Model `gemini-3.5-flash-lite`, 6 runs per arm, stage writes off. Prompt hashes: arm A `f1931011ae1f`, arm B `59d2d6358e23`. Schema: 75 enum values, +57 characters against arm A.
+- Rehearsal: 46 of 46 cells, 120 requests. Real run: 276 of 276 main cells, 398 requests (stopped once by a spent daily quota, continued with `--resume` on a second key).
+- Tool verdict with the default per-post slack 0: **`FAIL`**, on one criterion only: one post lost events in 6 of 6 candidate runs and 5 of 6 production runs. Both prompts usually merge its three contests into one event that keeps all three times.
+- **Owner decision (2026-12-26):** accept a per-post slack of 1 (`--per-post-slack 1`, the value the POC gate used; Story 11.2 D6 leaves it to the owner). The owner was told this loosens the rule after the result was seen. Rescored offline on the same recording: `OWNER DECISION`, released with `--owner-accepted` and recorded in the release history.
+- Lost runs, pooled: candidate 12, production 13. `MAX_TOKENS`: candidate 0, production 2. Rejected calls (400): 0 and 0.
+- First-look composer precision: candidate 68.0% (17 of 25), production 65.0% (13 of 20), previous release 81.3%: below, within sampling noise (the reason for `OWNER DECISION`).
+- Month figures (AC 10), candidate / production: month-only returned as `month` 131 of 138 / 0 of 138; exact-day returned as `month` 0 of 312 / 0 of 308 item-runs (0 items in a majority of runs); month rows normalised 135 / 0; spans kept as a day range 8 / 0; times dropped 0 / 0; items moved to `skippedItems` 12 / 27; month-only items on the stepped path 0 of 23.
+- Limit of the labels: 7 exact-day items matched no event in a majority of runs, the same 7 in both arms (merged or renamed events). The labels were not changed after the output was seen.
+- Reported, not gated: image ticket prices missed 6 of 7 in both arms (the trigger of `IDEA-261124-ofm`).
+- New main fingerprint: `16e171de2516c251+c983ca972abd9748`; second-call and tier-call fingerprints unchanged.
 
 ### Implementation Plan
 

@@ -16,9 +16,9 @@
  * `9d0bca31a0eac8e0+bb15322e8ab17692`; verdicts in extraction-fingerprints.ts.
  *
  * Story 11.34 (AD-61, proposal OPEN Q-h): ONE optional schedule field, `datePrecision` (`day` | `month`), enters the main call by the owner's
- * decision, with rule 4e and two ROUNDUP HANDLING clauses (a month counts as a readable date; daily and weekly patterns are skipped). This is
- * a CANDIDATE: the fingerprint of this text is recorded in extraction-fingerprints.ts and here only after the owner's replay gate PASS, so the
- * ratchet is red until then (owner, 2026-12-25). Never edit a hash, a prompt text or a schema to make it pass.
+ * decision, with rule 4e and two ROUNDUP HANDLING clauses (a month counts as a readable date; daily and weekly patterns are skipped). Gate
+ * recorded 2026-12-26 as `16e171de2516c251+c983ca972abd9748` (OWNER DECISION accepted by the owner, per-post slack 1); verdicts in
+ * extraction-fingerprints.ts. Never edit a hash, a prompt text or a schema to make the ratchet pass.
  */
 import { EventType, EventCategory, SCHEDULE_STAGES, CODE_DERIVED_EVENT_TYPES, DATE_PRECISIONS } from '@festgrid/shared-types';
 import { POST_GROUPING_REASONS, POST_PLAN_SLIDE_ROLES } from '@festgrid/domain/posts';
