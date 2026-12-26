@@ -136,3 +136,8 @@ Batch `s-C20-parta` runs slice C20 (`epic-11-12-execution-slices.md`, Epic 16 wa
 - Question: Story 16.7 review round 2, ScoutLocationDialog (packages/ui/src/features/scout/ScoutLocationDialog.tsx). By your round-1 decision, arrowing onto "My location now" selects the row but does not ask the browser for the device position. The device status then stays 'ready', so "Use this place" is enabled. Confirming returns { kind: 'CURRENT_POSITION', radiusMeters } although the position was never requested and no permission prompt was shown. What should the dialog do in that state?
 - Answer: Disable until asked (Recommended)
 - Request: b2cc1e98-6dd5-4594-a4de-d97763b52984
+
+### Story 16.7 after the second review 2026-12-26 (owner)
+
+- One more follow-up round for the 16 open items of "Review Findings (round 2)", then a third review (`--extra-followup 16.7`). If items remain, the owner is asked again. (owner, 2026-12-26, question of the root session)
+
