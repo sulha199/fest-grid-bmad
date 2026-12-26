@@ -75,3 +75,8 @@ Batch `s-C20-parta` runs slice C20 (`epic-11-12-execution-slices.md`, Epic 16 wa
 
 - Fix it in a separate step: first extract the hook with the quirk kept (commit 1, pure refactor), then fix the preview of `set-default-location-dialog.tsx` after "Use my current location" in a second commit of Story 16.7, with a test. (owner, 2026-12-26, question of the root session)
 
+### Relayed answer 2026-12-26 (owner)
+
+- Question: Story 16.7 merges the address-search/preview/map code that `location-form-dialog.tsx` and `set-default-location-dialog.tsx` each hold a copy of into one hook, and both dialogs must behave as before. The two copies differ in one place that looks like a bug. In `set-default-location-dialog.tsx` the point preview stays disabled (`isInitializing` is true) until the user confirms a point on the map. After tapping "Use my current location" there, the address field therefore stays on "resolving address..." and never shows the real address (the saved-location form does show it). No existing test pins this. What should the shared hook do?
+- Answer: Fix it, in a separate step
+- Request: 27807ea2-9017-4ed3-8b43-f072ed16e188
