@@ -5,6 +5,7 @@ import { isStale } from '@festgrid/domain/discovery';
 import { resolveTodayISO } from '@festgrid/domain/events';
 import { db } from '../../db/client.js';
 import type { DiscoveryListName, StoredDiscoveryBucket } from './bucket-types.js';
+import { mergeOwnWithAnonymous } from './merge-own-with-anonymous.js';
 import { rebuildUserBucket } from './rebuild-user-bucket.js';
 import { readUserBucketRow, type UserBucketRow } from './user-bucket-store.js';
 
@@ -48,7 +49,14 @@ async function queryOwnBucket(userId: string, list: DiscoveryListName, ctx: OwnB
       : null;
   }
 
-  // Step 2 is Story 15.12's `mergeOwnWithAnonymous` (contracts 2.2): a result there ends the read.
+  // Step 2 (Story 15.12, AD-66 rule 3): a row older than the anonymous daily run is served merged with the anonymous list, stale, with no build
+  // (so `allowBuild: false` does not skip it). A failing merge never fails the read: the own row is served by steps 3 and 4 (error name only).
+  try {
+    const merged = await mergeOwnWithAnonymous({ userId, list, row, now: ctx.now, timezone: ctx.timezone });
+    if (merged) return merged;
+  } catch (error) {
+    console.error(JSON.stringify({ event: 'discovery_merge_failed', list, message: error instanceof Error ? error.name : 'error' }));
+  }
 
   // Step 3: a day change builds Today and Next 7 days before they are shown (FR151); `ANYTIME` only turns stale (`isStale` below).
   const dayChanged = row.meta.forDay !== resolveTodayISO(ctx.now, ctx.timezone);

@@ -2,6 +2,7 @@ import { emitOpsMetric, OpsMetric } from '../metrics/emit-metric.js';
 import { readAnonymousDailyRunAt, writeAnonymousBucket } from './anonymous-bucket-store.js';
 import { loadAndBuildAnonymousLists, logAnonymousBuild } from './build-anonymous-bucket.js';
 import { readDailyScrapeState, type DailyScrapeCondition } from './daily-rebuild-gate.js';
+import { runUserRebuildStep, type LoadedCandidates } from './daily-user-rebuild.js';
 
 // Story 15.11 (AD-67): untested start values. The CDK stack cannot import these; `festgrid-backend-stack.test.ts` pins the cron strings and
 // `daily-rebuild.test.ts` pins these constants, each naming the other.
@@ -25,10 +26,12 @@ export type DiscoveryRebuildTickResult = {
 const minuteOfDayUtc = (date: Date) => date.getUTCHours() * 60 + date.getUTCMinutes();
 
 /**
- * Builds the anonymous row when due. Returns whether this tick built it and whether the row was due at all.
- * The server switch is not read here (AD-69 rule 1, FR154). Only this function passes `dailyRunAt` (AD-67 rule 3).
+ * Builds the anonymous row when due. Returns whether this tick built it and whether the row was due at all. When it loaded the candidates
+ * (Asia/Jakarta, `userId: null`) it hands them over with the clock read taken just before the load, so the user step reuses them
+ * (Story 15.12 AC 4, AD-67 rule 4); nothing loads, and `loaded` is absent, when the row is not due or there is no time.
+ * The server switch is not read here (AD-69 rule 1, FR154). Only this function and the user step pass `dailyRunAt` (AD-67 rule 3).
  */
-async function runAnonymousStep(now: Date, getRemainingTimeInMillis: () => number, readClock: () => Date): Promise<{ due: boolean; built: boolean }> {
+async function runAnonymousStep(now: Date, getRemainingTimeInMillis: () => number, readClock: () => Date): Promise<{ due: boolean; built: boolean; loaded?: LoadedCandidates }> {
   const dueBefore = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, DAILY_RUN_DUE_MINUTE_UTC));
   const dailyRunAt = await readAnonymousDailyRunAt();
   const due = dailyRunAt === null || dailyRunAt.getTime() < dueBefore.getTime();
@@ -41,7 +44,7 @@ async function runAnonymousStep(now: Date, getRemainingTimeInMillis: () => numbe
   const { forDay, candidates, lists } = await loadAndBuildAnonymousLists({ now });
   const written = await writeAnonymousBucket({ lists, forDay, generatedAt: buildStart, builtBy: 'DAILY', dailyRunAt: buildStart });
   logAnonymousBuild({ builtBy: 'DAILY', candidates, lists, written, startedAt });
-  return { due: true, built: written };
+  return { due: true, built: written, loaded: { candidates, at: buildStart, forDay } };
 }
 
 /**
@@ -72,7 +75,11 @@ export async function runDiscoveryRebuildTick({ now, getRemainingTimeInMillis, r
       const step = await runAnonymousStep(now, getRemainingTimeInMillis, readClock);
       result.anonymousBuilt = step.built;
       stillDue = step.due && !step.built;
-      // Story 15.12 adds its one call here, after the anonymous step.
+      // Story 15.12 (AC 4): users are rebuilt only when the anonymous row is no longer due, so no user row is older than the daily run.
+      const users = await runUserRebuildStep({ now, getRemainingTimeInMillis, readClock, anonymousStillDue: stillDue, anonymous: step.loaded ?? null });
+      result.usersBuilt = users.usersBuilt;
+      result.usersFailed = users.usersFailed;
+      result.usersLeft = users.usersLeft;
     }
   } catch (error) {
     console.error(JSON.stringify({ event: 'discovery_rebuild_tick_failed', message: error instanceof Error ? error.name : 'error' }));
