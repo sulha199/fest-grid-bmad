@@ -1,6 +1,6 @@
 ---
 title: Kebijakan Privasi
-lastUpdated: 2026-12-25
+lastUpdated: 2026-12-26
 ---
 
 Kebijakan ini menjelaskan data pribadi apa yang dikumpulkan FestDaily ("kami"), untuk apa, siapa yang menerimanya, dan pilihan apa yang Anda miliki. Kebijakan ini disusun dengan memperhatikan Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi. [Syarat Layanan](/terms) kami berlaku atas penggunaan FestDaily.
@@ -9,6 +9,7 @@ Kebijakan ini menjelaskan data pribadi apa yang dikumpulkan FestDaily ("kami"), 
 
 - **Akun.** Saat Anda masuk dengan Google, kami menerima nama, alamat email, dan tautan foto profil Anda. Kami tidak pernah menerima kata sandi Google Anda.
 - **Pilihan dan aktivitas Anda.** Favorit, acara yang ditambahkan ke kalender, akun yang diikuti (khusus moderator), suara (vote) untuk akun, lokasi tersimpan (nama, koordinat, dan radius), laporan, koreksi, tautan unggahan yang Anda kirim untuk koreksi berbantuan AI, widget beserta domainnya, pengaturan, serta filter AI yang Anda simpan sebelumnya, termasuk teks yang Anda ketik (pembuatan filter baru sedang dijeda).
+- **Riwayat dilihat.** Selama "Simpan riwayat dilihat" menyala (menyala secara bawaan), kami mencatat acara mana yang Anda buka dan tingkat baca untuk tiap acara (0 saat Anda membukanya, 1 setelah acara terbuka di layar minimal 5 detik, 2 setelah 10 detik di layar; bukan waktu persisnya), supaya Anda bisa menemukannya lagi di halaman Riwayat dilihat. Pengguna lain tidak dapat melihatnya, dan halaman Riwayat dilihat dikecualikan dari rekaman sesi, tetapi analitik penggunaan pada bagian 2 tetap dapat mencatat bahwa Anda membuka halaman sebuah acara. Anda bisa mematikannya di halaman Pengaturan privasi dan menghapusnya di sana atau di halaman Riwayat dilihat.
 - **Zona waktu.** Diambil dari peramban Anda saat Anda masuk.
 - **Kunci API Gemini (khusus moderator).** Disimpan dalam keadaan terenkripsi. Kami hanya menampilkan empat karakter terakhirnya.
 
@@ -31,7 +32,7 @@ Jika unggahan, nomor, nama, atau gambar Anda tampil dan Anda ingin menghapusnya,
 
 ## 4. Untuk apa data digunakan
 
-- Menyediakan Layanan yang Anda minta: masuk, daftar dan pengaturan Anda, serta menampilkan dan memfilter acara.
+- Menyediakan Layanan yang Anda minta: masuk, daftar dan pengaturan Anda, serta menampilkan dan memfilter acara, dan riwayat dilihat Anda.
 - Mengirim kepada moderator notifikasi push tentang acara baru dari akun yang mereka ikuti dan tentang pekerjaan ekstraksi yang mereka jalankan, serta email tentang kuota kunci API mereka.
 - Menjaga keamanan Layanan dan mencegah penyalahgunaan.
 - Memahami cara Layanan digunakan dan meningkatkannya.
@@ -71,6 +72,7 @@ Anda dapat memblokir atau menghapusnya lewat peramban. Akibatnya, fitur masuk mu
 
 - Data akun disimpan selama Anda memiliki akun.
 - Item yang Anda hapus, seperti favorit, akun yang diikuti, lokasi tersimpan, atau kunci API, dinonaktifkan dan dapat tetap berada di basis data kami sampai Anda meminta kami menghapusnya.
+- Entri riwayat dilihat dihapus 90 hari setelah Anda terakhir membuka acaranya, beserta tingkat bacanya. "Hapus semua" menghapus entri yang tersimpan seketika. Mematikan riwayat menghentikan entri baru. Ini tidak bergantung pada pengaturan lain.
 - Entri kontak pendaftaran dihapus satu hari setelah acara berakhir.
 - Teks unggahan yang tertaut ke acara dihapus 30 hari setelah acara terakhir di antaranya berakhir. Bagian 3 menyebut teks yang belum punya masa penghapusan otomatis.
 - Cadangan basis data dihapus setelah 30 hari.
@@ -86,7 +88,7 @@ Penyedia kami memproses data di luar Indonesia, termasuk di Amerika Serikat.
 
 ## 10. Hak Anda
 
-Anda dapat meminta akses, perbaikan, penghapusan, atau salinan data pribadi Anda, membatasi atau mengajukan keberatan atas pemrosesannya, dan menarik persetujuan. Saat ini belum ada fitur hapus akun atau ekspor data mandiri, jadi kirim permintaan Anda ke <festdailyapps@gmail.com> dari alamat email akun Anda. Kami akan menjawab dalam jangka waktu yang diwajibkan hukum.
+Anda dapat meminta akses, perbaikan, penghapusan, atau salinan data pribadi Anda, membatasi atau mengajukan keberatan atas pemrosesannya, dan menarik persetujuan. Anda dapat menghapus riwayat dilihat Anda sendiri kapan saja (halaman Pengaturan privasi atau halaman Riwayat dilihat). Saat ini belum ada fitur hapus akun atau ekspor data mandiri, jadi kirim permintaan Anda ke <festdailyapps@gmail.com> dari alamat email akun Anda. Kami akan menjawab dalam jangka waktu yang diwajibkan hukum.
 
 Anda juga dapat mengadu kepada lembaga pelindungan data pribadi yang berwenang. Hukum lain yang berlaku bagi Anda, seperti GDPR, dapat memberi Anda hak tambahan.
 

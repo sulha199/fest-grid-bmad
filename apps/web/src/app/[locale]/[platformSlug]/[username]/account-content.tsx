@@ -350,6 +350,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
                 isFetchingNextPage={isFetchingNextPage}
                 hasNextPage={hasNextPage}
                 loadingMoreLabel={t("loadingMore")}
+                endOfListLabel={t("endOfList")}
               />
             ),
           },

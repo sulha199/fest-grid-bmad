@@ -1,6 +1,6 @@
 ---
 title: Terms of Service
-lastUpdated: 2026-12-25
+lastUpdated: 2026-12-26
 ---
 
 These terms are the agreement between you and FestDaily ("we", "us") for using the FestDaily website and web app (the "Service"). By using the Service you agree to them. Our [Privacy Policy](/privacy) explains how we handle your data. If you do not agree, do not use the Service.
@@ -19,7 +19,7 @@ Registration links and WhatsApp or phone contacts lead to third parties that we 
 
 ## 3. Your account
 
-- You can browse without an account. Favorites, calendar, saved locations and similar features require signing in with Google.
+- You can browse without an account. Favorites, calendar, viewed history, saved locations and similar features require signing in with Google.
 - Following social media accounts, adding a Google Gemini API key, push notifications and choosing posts by hand are for our moderators only.
 - Keep your Google account secure. You are responsible for what happens under your account.
 - If you are under 18, use the Service only with the permission of a parent or guardian.

@@ -2848,6 +2848,28 @@ export type ResolveOutboundLinkQueryVariables = Exact<{
 
 export type ResolveOutboundLinkQuery = { resolveOutboundLink: { outcome: OutboundLinkOutcome, url: string | null, retryAfterSeconds: number | null } };
 
+export type GetViewHistoryQueryVariables = Exact<{
+  historyCursor?: string | null | undefined;
+  limit?: number | null | undefined;
+  timezone?: string | null | undefined;
+}>;
+
+
+export type GetViewHistoryQuery = { events: { hasMore: boolean, items: Array<{ id: string, eventName: string, slug: string, isFavorited: boolean, favoriteCount: number, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, highlight: string | null, lastViewedAt: string | null, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, datePrecision: DatePrecision, id: string, isMainSchedule: boolean, eventStartDate: string, eventStartTime: string | null, eventEndDate: string | null, eventEndTime: string | null, ticketPrice: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }> } };
+
+export type RecordEventViewMutationVariables = Exact<{
+  eventId: string | number;
+  level: number;
+}>;
+
+
+export type RecordEventViewMutation = { recordEventView: boolean };
+
+export type ClearViewHistoryMutationVariables = Exact<{ [key: string]: never; }>;
+
+
+export type ClearViewHistoryMutation = { clearViewHistory: boolean };
+
 export type JobsFinishedSinceLastOpenedQueryVariables = Exact<{ [key: string]: never; }>;
 
 
@@ -3130,7 +3152,7 @@ export type UpdateUserSettingsMutationVariables = Exact<{
 }>;
 
 
-export type UpdateUserSettingsMutation = { updateUserSettings: { id: string, hidePastEventsAfterDays: number, pushNotificationsEnabled: boolean, updatedAt: string } };
+export type UpdateUserSettingsMutation = { updateUserSettings: { id: string, hidePastEventsAfterDays: number, pushNotificationsEnabled: boolean, keepViewHistory: boolean, updatedAt: string } };
 
 export type RegisterFcmTokenMutationVariables = Exact<{
   token: string;
@@ -3142,7 +3164,7 @@ export type RegisterFcmTokenMutation = { registerFcmToken: boolean };
 export type GetMySettingsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetMySettingsQuery = { mySettings: { id: string, hidePastEventsAfterDays: number, pushNotificationsEnabled: boolean, createdAt: string, updatedAt: string } };
+export type GetMySettingsQuery = { mySettings: { id: string, hidePastEventsAfterDays: number, pushNotificationsEnabled: boolean, keepViewHistory: boolean, createdAt: string, updatedAt: string } };
 
 export type RemoveSubscriptionMutationVariables = Exact<{
   id: string | number;
@@ -5254,6 +5276,123 @@ export const useResolveOutboundLinkQuery = <
   }
     )};
 
+export const GetViewHistoryDocument = new TypedDocumentString(`
+    query getViewHistory($historyCursor: String, $limit: Int, $timezone: String) {
+  events(
+    history: true
+    historyCursor: $historyCursor
+    limit: $limit
+    timezone: $timezone
+  ) {
+    items {
+      id
+      eventName
+      slug
+      isFavorited
+      favoriteCount
+      imageUrl
+      durableImageUrl
+      durableThumbnailUrl
+      location
+      locationKeywords
+      types
+      categories
+      highlight
+      lastViewedAt
+      schedules {
+        stage
+        isDisplay
+        displayStartDate
+        displayEndDate
+        displayIsDummy
+        datePrecision
+        id
+        isMainSchedule
+        eventStartDate
+        eventStartTime
+        eventEndDate
+        eventEndTime
+        ticketPrice
+        timezone
+        timezoneStatus
+        applicableDaysOfWeek
+        locationDetails {
+          coordinates {
+            lat
+            lng
+          }
+        }
+      }
+    }
+    hasMore
+  }
+}
+    `);
+
+export const useGetViewHistoryQuery = <
+      TData = GetViewHistoryQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: GetViewHistoryQueryVariables,
+      options?: Omit<UseQueryOptions<GetViewHistoryQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetViewHistoryQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<GetViewHistoryQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['getViewHistory'] : ['getViewHistory', variables],
+    queryFn: fetcher<GetViewHistoryQuery, GetViewHistoryQueryVariables>(client, GetViewHistoryDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const RecordEventViewDocument = new TypedDocumentString(`
+    mutation recordEventView($eventId: ID!, $level: Int!) {
+  recordEventView(eventId: $eventId, level: $level)
+}
+    `);
+
+export const useRecordEventViewMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<RecordEventViewMutation, TError, RecordEventViewMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<RecordEventViewMutation, TError, RecordEventViewMutationVariables, TContext>(
+      {
+    mutationKey: ['recordEventView'],
+    mutationFn: (variables?: RecordEventViewMutationVariables) => fetcher<RecordEventViewMutation, RecordEventViewMutationVariables>(client, RecordEventViewDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const ClearViewHistoryDocument = new TypedDocumentString(`
+    mutation clearViewHistory {
+  clearViewHistory
+}
+    `);
+
+export const useClearViewHistoryMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<ClearViewHistoryMutation, TError, ClearViewHistoryMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<ClearViewHistoryMutation, TError, ClearViewHistoryMutationVariables, TContext>(
+      {
+    mutationKey: ['clearViewHistory'],
+    mutationFn: (variables?: ClearViewHistoryMutationVariables) => fetcher<ClearViewHistoryMutation, ClearViewHistoryMutationVariables>(client, ClearViewHistoryDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
 export const JobsFinishedSinceLastOpenedDocument = new TypedDocumentString(`
     query jobsFinishedSinceLastOpened {
   jobsFinishedSinceLastOpened
@@ -6823,6 +6962,7 @@ export const UpdateUserSettingsDocument = new TypedDocumentString(`
     id
     hidePastEventsAfterDays
     pushNotificationsEnabled
+    keepViewHistory
     updatedAt
   }
 }
@@ -6874,6 +7014,7 @@ export const GetMySettingsDocument = new TypedDocumentString(`
     id
     hidePastEventsAfterDays
     pushNotificationsEnabled
+    keepViewHistory
     createdAt
     updatedAt
   }

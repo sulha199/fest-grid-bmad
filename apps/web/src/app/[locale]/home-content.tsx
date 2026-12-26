@@ -435,6 +435,7 @@ export function HomeContent() {
                 isFetchingNextPage={isFetchingNextPage}
                 hasNextPage={hasNextPage}
                 loadingMoreLabel={t('loadingMore')}
+                endOfListLabel={t('endOfList')}
               />
             )
           },

@@ -1628,6 +1628,40 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `setFeatureInterest` has no per-user throttle. Rows are bounded by the closed list, so nothing grows; but each toggle returns `CREATED` or `REMOVED`, so Story 16.11 and the part B analytics (scores +5 and -5) can be inflated by toggling. Decide in part B whether to accept it.
 - `feature-interests.test.ts` "two simultaneous true calls": `db` has `max: 1`, so the two requests are serialized at the connection and the real `ON CONFLICT` race is not exercised; the guarantee rests on the single SQL statement. The query-count test mocks `context.user`, so "besides the auth lookup" is only what the title says.
 - A valid session whose `users` row is gone makes the insert fail on the foreign key and surfaces as a generic internal error, not `UNAUTHENTICATED`. Same shape as the other user-owned writes; narrow window after account deletion.
+## Deferred from: code review of story-15.3 web batch (2026-12-26)
+
+- `EventListView.tsx:176`: the hard-coded English "You've reached the end of the list." shows under the last group of the Indonesian History page (string predates the story).
+- `use-record-event-view.ts`: levels 1 and 2 go through a plain fetch without `keepalive`, so a tab close can drop them; `left` is not re-armed after a bfcache restore. Best-effort by design; sending on `visibilitychange` to hidden needs a product decision.
+- History Next and Previous stop at the loaded pages (`hasNextPage` false in the `fromList=history` branch), per contracts section 4.2; revisit with the owner.
+- Low: `['getMySettings', {}]` 5-minute staleness across accounts or tabs, a divergent `['getMySettings']` key in `onboarding-notification-step.tsx`, `e2e/history.spec.ts` never run, a failed level 0 still followed by the further call.
+
+## Deferred from: code review round 2 of story-15.3 web batch (2026-12-26)
+
+- `use-keep-view-history.ts` / `history-content.tsx`: a failed refetch after "Hapus semua" leaves the deleted entries on screen with the success toast (`isError` needs `!data`); the in-memory order is already empty.
+- `history-content.tsx` Back: `window.history.length > 1` is also true for an external or new-tab entry, so `router.back()` can leave the site.
+- `use-keep-view-history.ts`: `setQueryData` on `['getMySettings', {}]` without `cancelQueries`, so an in-flight read can overwrite the saved switch.
+- `history-content.tsx`: `new Date()` in a memo keyed on `items`; after local midnight a page append moves "Hari ini" entries to "Minggu ini".
+- `use-record-event-view.ts`: recording starts only after `getMySettings` resolves (a cold direct open credits the 10 s clock late); three `staleTime` values (5 min, 60 s, default) share one settings key.
+- No Playwright cases for `/en/history`, `/en/settings/account?tab=privacy` and the two dialogs in `responsive-overflow.spec.ts`, `responsive-popups.spec.ts` and `a11y.spec.ts`.
+
+## Deferred from: slice review 1 of slice C15 (2026-12-26)
+
+- `history-content.tsx:~60-90` card labels: the History page hand-copies the `cardLabels` block and `buildEnumLabels` and adds its own `HistoryPage.priceFrom` key, a seventh copy of the card label set; a later card-label change (Epic 11 or 12) must be repeated here and no test pins label parity.
+- `history-content.tsx` "Clear all" stays visible while the list is stalled (a "could not load more" alert with an unknown remainder); the confirm text says "every event", the user may not have seen all of them.
+- `privacy-content.tsx:45`: `keepViewHistory ?? true` shows the switch on while the value is unknown (the field is `Boolean!`, so only during load or error), while the History page reads unknown as "not on".
+- `history.spec.ts`: fixed waits (`networkidle`) and a delete of the real account's history with no restore; skipped when `E2E_AUTH_STORAGE_STATE` is unset.
+
+## Deferred from: slice review 2 of slice C15 (2026-12-26)
+
+- `use-record-event-view.ts`: a re-run of the effect for the same event (enabled flips, StrictMode) sends a second level 0; a failed level 0 is still followed by level 1 or 2; `pagehide` does not re-arm after a bfcache restore (`pageshow` persisted). Best-effort recording, see slice review 1.
+- `navigation-hook.ts`: History Next and Previous stop at the loaded pages although the project rule "Context-Aware Detail Views" (frontend-ui.md) says to fetch the next page; contracts section 4.2 allows it. Already deferred; the owner should settle which document wins. While the session is still loading, `fromList=history` has no entries for one render (list context flickers off).
+- `history-order-store.ts`: the frozen order is emptied only on sign-out or `clear()`; a hand-typed or shared `/events/x?fromList=history` link opened in the same tab reuses the old order. Clearing on History unmount would break Next and Previous on the full-page detail route, so it needs a design (a visit token in the store).
+- `history-content.tsx`: (a) `!hasShown` with a next page and no sentinel (every loaded item dropped for a missing `lastViewedAt`) shows "empty" and never fetches; (b) the off notice reads `hasEntries` while the body reads `hasShown`; (c) the comment on `new Date()` says the clock is frozen but it is read again on each `items` change (already deferred as behaviour); (d) the cards get favorite fields and a label but no `onFavoriteToggle`, so no heart is drawn; (e) `buildEnumLabels` has a `try/catch` that `t()` never reaches (next-intl returns the key).
+- `privacy-content.tsx`: the dialog's "Matikan dan hapus" has no busy guard, a double press runs `save(false)` and the clear twice and toasts twice.
+- `use-keep-view-history.ts`: `setQueryData` returns `old` when `['getMySettings', {}]` is not cached, so the saved value is not written; a clear that resolves while a record is in flight can be followed by the entry again.
+- `profile-menu-entries.ts` / `UserMenu.tsx`: a missing label shows the raw `labelKey`; no ratchet that every `labelKey` has a label.
+- `EventDetailWrapper.test.tsx` covers recording on the page route only, not the modal route; no test that a signed-out visitor sees no History entry; the keep switch is under 44 px and the dialog buttons are 40 px (shared primitives).
+- `docs/badges/domain-coverage.json` is not in the diff although `group-history-by-day.ts` is new domain code: check that CI's `coverage-badge --check` passes.
 
 ## Deferred from: review of spec-moderator-only-account-settings-and-follow (2026-12-25)
 
@@ -1643,3 +1677,7 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
   summary: Changing a moderator back to a regular user leaves their Gemini key, followed accounts and push token in place with no screen to remove them, and the key still reads new post links.
   evidence: Account Settings is now moderator-only and there is no demotion flow that clears these rows; the owner confirmed no regular user has a key or a follow today. Remove those rows by hand when demoting, or add a cleanup step.
+
+## Owner decision: History Next and Previous (2026-12-26)
+
+- The event page opened from History must load the next history page at the end of the loaded list; it must not stop there. To be built later, not in the slice C15 pull request (FIND-261226-31a). This settles the conflict between discovery-shared-contracts section 4.2 and frontend-ui.md, Context-Aware Detail Views. (owner, 2026-12-26)

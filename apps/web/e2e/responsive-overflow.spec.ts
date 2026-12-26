@@ -66,6 +66,9 @@ test.describe('signed in', () => {
     '/en/settings/locations',
     '/en/settings/widgets',
     '/en/settings/ai-filters',
+    // Story 15.3 (AC 11): the Privacy settings page, open to every signed-in user.
+    '/en/settings/privacy',
+    '/en/history',
     // Story 10.4: the Jobs page and a job's own page (an open job with the stepper, and a failed one).
     '/en/jobs',
     `/en/jobs/${FIXTURE_JOB_IDS.userRunning}`,

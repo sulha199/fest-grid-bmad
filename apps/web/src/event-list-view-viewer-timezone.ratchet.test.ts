@@ -55,6 +55,7 @@ const EXPECTED_PAGES = [
   "apps/web/src/app/[locale]/home-content.tsx",
   "apps/web/src/app/[locale]/feed/feed-content.tsx",
   "apps/web/src/app/[locale]/favorites/favorites-content.tsx",
+  "apps/web/src/app/[locale]/history/history-content.tsx",
   "apps/web/src/app/[locale]/archive/archive-content.tsx",
   "apps/web/src/app/[locale]/[platformSlug]/[username]/account-content.tsx",
   "apps/web/src/app/[locale]/posts/[platformSlug]/[postType]/[platformPostId]/events/post-events-content.tsx",

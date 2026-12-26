@@ -207,6 +207,7 @@ export function ArchiveContent() {
         isFetchingNextPage={isFetchingNextPage}
         hasNextPage={hasNextPage}
         loadingMoreLabel={t("loadingMore")}
+        endOfListLabel={t("endOfList")}
       />
 
     </PageContainer>

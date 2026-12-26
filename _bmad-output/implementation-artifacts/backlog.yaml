@@ -4582,6 +4582,40 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [pkg:domain],
      note: "Deferred from: code review of story-16.4 (2026-12-26). 3 findings."}
+  FIND-261226-2p8:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Story 15.3 web review deferrals: no keepalive on level 1/2, History Next stops at loaded pages, settings cache staleness",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: code review of story-15.3 web batch (2026-12-26). 3 findings."}
+
+  FIND-261226-qdw:
+    {type: finding, status: backlog, created: 2026-12-26, impact: user-visible, effort: xs,
+     title: "Indonesian History page shows the English end-of-list line from EventListView",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: code review of story-15.3 web batch (2026-12-26). The EventListView string predates 15.3."}
+
+  FIND-261226-niy:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Story 15.3 web review 2 deferrals: stale list after failed clear refetch, Back leaving the site, settings cache race, midnight regroup, late recording start, missing browser matrices",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: code review round 2 of story-15.3 web batch (2026-12-26). 6 findings."}
+
+  FIND-261226-pbe:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Slice C15 review 1 deferrals: History card labels built a seventh time, Clear all shown while stalled, switch default while unknown, e2e history spec waits",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: slice review 1 of slice C15 (2026-12-26). 4 findings."}
+
+  FIND-261226-mos:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Slice C15 review 2 deferrals: recording hook re-runs and bfcache, History order store outlives the page, Next stops at loaded pages vs project rule, dialog busy guard, settings cache write",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: slice review 2 of slice C15 (2026-12-26). 9 bullets."}
 
   BUG-261225-j6f:
     {type: bug, status: backlog, created: 2026-12-25, impact: user-visible, effort: s,
@@ -4617,3 +4651,9 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: code review of story-16.5 (2026-12-26). 5 findings."}
+  FIND-261226-31a:
+    {type: finding, status: backlog, created: 2026-12-26, impact: user-visible, effort: s,
+     title: "Event detail opened from History: Next and Previous must load the next history page instead of stopping at the loaded ones",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Owner, 2026-12-26: the project UI rule (fetch the next page) wins over discovery-shared-contracts section 4.2. Found by the slice review of C15."}
