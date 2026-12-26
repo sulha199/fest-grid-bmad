@@ -3983,5 +3983,47 @@ describe("EventDetailWrapper", () => {
     })
   })
 
+  // Story 15.3 (AC 12, 13): the opening is recorded for the viewed-history page.
+  describe("recording the opening (Story 15.3)", () => {
+    const recordedLevels: Array<{ eventId: string; level: number }> = []
+    const useSettings = (keepViewHistory: boolean) => {
+      recordedLevels.length = 0
+      server.use(
+        api.query("getMySettings", () =>
+          HttpResponse.json({ data: { mySettings: { id: "s_1", hidePastEventsAfterDays: null, pushNotificationsEnabled: true, keepViewHistory, createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" } } }),
+        ),
+        api.mutation("recordEventView", ({ variables }) => {
+          recordedLevels.push(variables as { eventId: string; level: number })
+          return HttpResponse.json({ data: { recordEventView: true } })
+        }),
+      )
+    }
 
+    it("a signed-in user with the keep switch on sends level 0 for the opened event", async () => {
+      useSettings(true)
+      renderComponent()
+      await waitFor(() => expect(recordedLevels).toHaveLength(1))
+      expect(recordedLevels[0]).toEqual({ eventId: currentMockEvent.id, level: 0 })
+    })
+
+    it("sends nothing while the keep switch is off", async () => {
+      useSettings(false)
+      renderComponent()
+      expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      expect(recordedLevels).toHaveLength(0)
+    })
+
+    it("sends nothing, and asks for no settings, when signed out", async () => {
+      useSettings(true)
+      let settingsReads = 0
+      server.use(api.query("getMySettings", () => { settingsReads += 1; return HttpResponse.json({ data: { mySettings: null } }) }))
+      mockSession = null
+      renderComponent()
+      expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      expect(recordedLevels).toHaveLength(0)
+      expect(settingsReads).toBe(0)
+    })
+  })
 })

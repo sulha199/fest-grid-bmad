@@ -12,7 +12,8 @@
     "apiKeysTabLabel": "API Keys",
     "subscribedAccountsTabLabel": "Subscribed Accounts",
     "postsTabLabel": "Posts",
-    "notificationsTabLabel": "Notifications"
+    "notificationsTabLabel": "Notifications",
+    "privacyTabLabel": "Privacy"
   },
   "Metadata": {
     "defaultTitle": "FestDaily",
@@ -70,7 +71,9 @@
     "termsTitle": "Terms of Service | FestDaily",
     "termsDescription": "The terms for using FestDaily.",
     "privacyTitle": "Privacy Policy | FestDaily",
-    "privacyDescription": "What data FestDaily collects and how it is used."
+    "privacyDescription": "What data FestDaily collects and how it is used.",
+    "historyTitle": "Viewed history | FestDaily",
+    "historyDescription": "The events you opened in the last 90 days."
   },
   "ModeratorToolsPage": {
     "actorRunsTabLabel": "Actor Runs",
@@ -1694,5 +1697,51 @@
   },
   "Legal": {
     "lastUpdated": "Last updated: {date}"
+  },
+  "HistoryPage": {
+    "title": "Viewed history",
+    "menuLabel": "Viewed history",
+    "back": "Back",
+    "groupToday": "Today",
+    "groupThisWeek": "This week",
+    "ended": "Already ended",
+    "retention": "History is kept for 90 days.",
+    "clearAll": "Clear all",
+    "clearConfirmTitle": "Clear all viewed history?",
+    "clearConfirmBody": "Every event in your viewed history will be deleted. This cannot be undone.",
+    "clearConfirmAction": "Delete all",
+    "clearCancel": "Cancel",
+    "cleared": "Viewed history cleared",
+    "clearFailed": "Could not clear the history. Try again.",
+    "empty": "Events you open will appear here",
+    "offNoticeTitle": "Viewed history is off",
+    "offNoticeBody": "New events you open are not saved. The entries below are kept until they are 90 days old or you clear them.",
+    "turnOn": "Turn on history",
+    "turnOnFailed": "Could not turn history on. Try again.",
+    "offEmpty": "Viewed history is off. When it is on, we record the events you open so you can find them again, for 90 days. Only you can see it.",
+    "loadError": "Could not load your viewed history.",
+    "retry": "Try again",
+    "loadingMore": "Loading more events...",
+    "listLabel": "Viewed events",
+    "itemLoadingLabel": "Loading viewed history",
+    "priceFrom": "From"
+  },
+  "PrivacySettings": {
+    "title": "Privacy",
+    "historyPanelTitle": "History",
+    "keepHistoryLabel": "Keep viewing history",
+    "keepHistoryHelp": "Kept for 90 days. Only you can see it.",
+    "historyLink": "View history",
+    "historyTextLead": "Viewed history:",
+    "historyText": "we record the events you open and roughly how long you read them, so you can find them again. It is kept for 90 days and only you can see it. You can turn it off or delete it at any time.",
+    "turnOffDialogTitle": "Also delete the saved history?",
+    "turnOffDialogBody": "Turning history off stops saving the events you open.",
+    "turnOffAndDelete": "Turn off and delete",
+    "turnOffKeep": "Turn off, keep history",
+    "turnOffCancel": "Cancel",
+    "loadError": "Could not load your privacy settings.",
+    "retry": "Try again",
+    "saveError": "Could not save the change. Try again.",
+    "historyDeleted": "Viewed history deleted"
   }
 }

@@ -14,6 +14,8 @@ import { useViewerTimezoneState } from "./use-viewer-timezone"
 import { getRegisterButtonLabelKey, pickDirectionsPlace, resolveEventActions } from "@festgrid/domain/events"
 import { buildLocationMapUrl, buildLocationSearchQuery } from "@festgrid/domain/geolocation"
 import { useListNavigationForEvent } from "./navigation-hook"
+import { useKeepViewHistory } from "@/features/history/use-keep-view-history"
+import { useRecordEventView } from "@/features/history/use-record-event-view"
 import { useRouter } from "@/i18n/navigation"
 import { useSearchParams } from "next/navigation"
 import { useTranslations, useLocale } from "next-intl"
@@ -614,6 +616,10 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
 
   const eventId = data?.eventBySlug?.id || ""
   const nav = useListNavigationForEvent(eventId, isModal)
+
+  // Story 15.3 (AC 12, 13): record the opening for the viewed-history page. Nothing is sent signed out or until the keep switch is known to be on.
+  const keepViewHistory = useKeepViewHistory()
+  useRecordEventView({ eventId, enabled: !!session && keepViewHistory === true })
 
   // Story 3.7i (AC1, AC3, AC4) -- merge the two/three-hook embed result into the one
   // resolved shape mapGraphQLEventToDetailViewProps needs. A network error on either embed

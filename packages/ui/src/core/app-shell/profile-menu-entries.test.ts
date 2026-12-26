@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ListChecks } from 'lucide-react';
+import { History, ListChecks } from 'lucide-react';
 import { profileMenuEntries } from './profile-menu-entries';
 import { navEntries } from './nav-entries';
 
@@ -21,5 +21,18 @@ describe('profileMenuEntries: Jobs (Story 10.4)', () => {
 describe('profileMenuEntries: AI filters (Story 11.28)', () => {
   it('keeps the AI filters entry pointing at the settings page (the page shows the coming-soon note; the entry is not removed)', () => {
     expect(profileMenuEntries.find((e) => e.id === 'ai-filters')).toMatchObject({ labelKey: 'aiFilters', href: '/settings/ai-filters' });
+  });
+});
+
+describe('profileMenuEntries: viewed history (Story 15.3)', () => {
+  it('has a History entry for every signed-in user, pointing at /history, with no moderator or API key gate', () => {
+    const entry = profileMenuEntries.find((e) => e.id === 'history');
+    expect(entry).toMatchObject({ labelKey: 'history', href: '/history', icon: History });
+    expect(entry?.requiresModerator).toBeUndefined();
+    expect(entry?.requiresApiKey).toBeUndefined();
+  });
+
+  it('adds nothing to the main navigation', () => {
+    expect(navEntries.some((e) => 'href' in e && String(e.href).includes('/history'))).toBe(false);
   });
 });

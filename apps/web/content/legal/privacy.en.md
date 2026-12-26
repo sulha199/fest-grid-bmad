@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-lastUpdated: 2026-12-25
+lastUpdated: 2026-12-26
 ---
 
 This policy explains what personal data FestDaily ("we", "us") collects, why, who receives it and what choices you have. It is written with Indonesia's Law No. 27 of 2022 on Personal Data Protection in mind. Our [Terms of Service](/terms) apply to your use of FestDaily.
@@ -9,6 +9,7 @@ This policy explains what personal data FestDaily ("we", "us") collects, why, wh
 
 - **Account.** When you sign in with Google we receive your name, email address and profile picture link. We never receive your Google password.
 - **Your choices and activity.** Favorites, events added to your calendar, followed accounts, account votes, saved locations (name, coordinates and radius), reports, corrections, links to posts you send us for AI-assisted correction, widgets and their domains, settings, and AI filters you saved earlier, including the text you typed (creating new ones is paused).
+- **Viewed history.** While "Keep viewing history" is on (it is on by default), we record which events you open and roughly how long you read each one (a level of up to 10 seconds, never the exact time), so you can find them again on the Viewed history page. Only you can see it. You can turn it off in Settings, under Privacy, and delete it there or on the Viewed history page.
 - **Time zone.** Taken from your browser when you are signed in.
 - **Gemini API key.** Stored encrypted. We show you only its last four characters.
 
@@ -31,7 +32,7 @@ If your post, number, name or image appears and you want it removed, write to <f
 
 ## 4. Why we use data
 
-- To provide the Service you ask for: sign-in, your lists and settings, showing and filtering events.
+- To provide the Service you ask for: sign-in, your lists and settings, showing and filtering events, and your viewed history.
 - To send push notifications about new events from accounts you follow and about extraction jobs you started, and emails about your API key quota.
 - To keep the Service secure and prevent abuse.
 - To understand how the Service is used and improve it.
@@ -71,6 +72,7 @@ You can block or delete these in your browser. Sign-in may then stop working.
 
 - Account data is kept while you have an account.
 - Items you remove, such as a favorite, a followed account, a saved location or an API key, are deactivated and may remain in our database until you ask us to delete them.
+- Viewed history entries are deleted 90 days after you last opened the event, together with their reading level. "Clear all" deletes them at once, and turning the history off stops new entries. This does not depend on any other setting.
 - Registration contact entries are deleted one day after the event ends.
 - Stored text of posts linked to events is deleted 30 days after the last of those events ends. Section 3 names the text that has no automatic deletion period.
 - Database backups are deleted after 30 days.
@@ -86,7 +88,7 @@ Our providers process data outside Indonesia, including in the United States.
 
 ## 10. Your rights
 
-You may ask to access, correct, delete or receive a copy of your personal data, to restrict or object to its processing, and to withdraw consent. There is no self-service account deletion or data export yet, so send your request to <festdailyapps@gmail.com> from your account's email address. We will answer within the time the law requires.
+You may ask to access, correct, delete or receive a copy of your personal data, to restrict or object to its processing, and to withdraw consent. You can delete your viewed history yourself at any time (Settings, Privacy, or the Viewed history page). There is no self-service account deletion or data export yet, so send your request to <festdailyapps@gmail.com> from your account's email address. We will answer within the time the law requires.
 
 You may also complain to the competent data protection authority. Other laws that apply to you, such as the GDPR, may give you further rights.
 

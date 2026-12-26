@@ -1,4 +1,4 @@
-import { LucideIcon, User, MapPin, Radio, FileText, ShieldAlert, Archive, Sparkles, Activity, Puzzle, ListChecks, ScrollText, ShieldCheck } from 'lucide-react';
+import { LucideIcon, User, MapPin, Radio, FileText, ShieldAlert, Archive, Sparkles, Activity, Puzzle, ListChecks, ScrollText, ShieldCheck, History } from 'lucide-react';
 
 export interface ProfileMenuEntry {
   id: string;
@@ -59,6 +59,13 @@ export const profileMenuEntries: ProfileMenuEntry[] = [
     labelKey: 'archive',
     href: '/archive',
     icon: Archive,
+  },
+  {
+    // Story 15.3: the viewed-history page. Signed-in only like every entry here (a signed-out visitor sees no profile entries).
+    id: 'history',
+    labelKey: 'history',
+    href: '/history',
+    icon: History,
   },
   {
     id: 'widgets',

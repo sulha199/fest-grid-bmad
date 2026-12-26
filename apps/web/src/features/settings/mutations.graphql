@@ -3,6 +3,7 @@ mutation updateUserSettings($input: UpdateUserSettingsInput!) {
     id
     hidePastEventsAfterDays
     pushNotificationsEnabled
+    keepViewHistory
     updatedAt
   }
 }

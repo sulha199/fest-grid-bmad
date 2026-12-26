@@ -600,4 +600,31 @@ describe('EventListView', () => {
       expect(grid).not.toHaveClass('gap-2');
     });
   });
+
+  // Story 15.3: the History page stacks one list per day and keeps the footer (sentinel, spinner, end line) under the last list only.
+  describe('showListFooter (Story 15.3)', () => {
+    const props = {
+      status: 'success' as const,
+      events: mockEvents,
+      emptyState: <div>Empty</div>,
+      getCardProps: () => ({}),
+      isFetchingNextPage: false,
+      loadingMoreLabel: 'Loading more...',
+    };
+
+    it('renders the sentinel and the end-of-list line by default', () => {
+      const sentinelRef = vi.fn();
+      render(<EventListView {...props} sentinelRef={sentinelRef} hasNextPage={false} />);
+      expect(screen.getByText(/reached the end of the list/)).toBeInTheDocument();
+      expect(sentinelRef).toHaveBeenCalledWith(expect.any(Element));
+    });
+
+    it('leaves the sentinel, the spinner and the end line out when showListFooter is false', () => {
+      const sentinelRef = vi.fn();
+      render(<EventListView {...props} sentinelRef={sentinelRef} isFetchingNextPage hasNextPage showListFooter={false} />);
+      expect(screen.queryByText(/reached the end of the list/)).toBeNull();
+      expect(screen.queryByText('Loading more...')).toBeNull();
+      expect(sentinelRef).not.toHaveBeenCalledWith(expect.any(Element));
+    });
+  });
 });

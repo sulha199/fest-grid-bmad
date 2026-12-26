@@ -7,6 +7,7 @@ import { graphqlClient } from '@/lib/graphql-client';
 import { useMeQuery, useUpdateUserTimezoneMutation } from '@/generated/graphql';
 import { Session, User, AuthChangeEvent } from '@supabase/supabase-js';
 import { usePostHog } from '@festgrid/analytics';
+import { useHistoryOrderStore } from '@/features/history/history-order-store';
 
 interface AuthSessionContextType {
   session: Session | null;
@@ -34,6 +35,8 @@ interface AuthSessionContextType {
  */
 function discardCache(queryClient: QueryClient): void {
   void queryClient.cancelQueries();
+  // Story 15.3: the frozen History order is the previous user's too.
+  useHistoryOrderStore.getState().clear();
   queryClient.getMutationCache().clear();
   // No observer at all: nobody holds it. (`type: 'inactive'` would also match a query whose observer is merely disabled, e.g. a protected page.)
   queryClient.removeQueries({ predicate: (query) => query.getObserversCount() === 0 });

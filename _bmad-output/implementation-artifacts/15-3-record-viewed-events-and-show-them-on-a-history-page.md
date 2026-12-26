@@ -5,9 +5,9 @@
 - Epic: 15 (Personalized Discovery)
 - Story ID: 15.3
 - Story key: `15-3-record-viewed-events-and-show-them-on-a-history-page`
-- Status: in-progress (API batch `s-C15-api` built 2026-12-25; the web tasks W1 to W5 stay open for `s-C15-web`)
+- Status: review (API batch `s-C15-api` built 2026-12-25; web batch `s-C15-web` built 2026-12-26: Tasks W1 to W5 done)
 - Process tier: Full
-- Slice: C15 (wave 2, lane A), **two pull requests**: batch `s-C15-api` (this one: the API part, built first) and batch `s-C15-web` (the web part, started only after the API pull request is merged and its `deploy-infrastructure` job is green; spine AD-69 rule 5). The story stays `in-progress` after the API batch (dev and review), because the web tasks stay unchecked until `s-C15-web`.
+- Slice: C15 (wave 2, lane A), **two pull requests**: batch `s-C15-api` (this one: the API part, built first) and batch `s-C15-web` (the web part, started only after the API pull request is merged and its `deploy-infrastructure` job is green; spine AD-69 rule 5). The story stayed `in-progress` after the API batch (dev and review), because the web tasks were unchecked until `s-C15-web`; after the web batch it is `review` (decisions file `s-C15-web`: "Status after dev: review").
 - Depends on: 15.2 (done: tables, `readDiscoverySettings`, the two `user_settings` columns, `idx_event_views_*` indexes), 15.4 (done: the shared list module `lib/events/event-list-conditions.ts` and `MERGE_CHAIN_DEPTH_CAP` and the pipeline in `lib/discovery/read-pipeline.ts`); UX (`ux-designs/ux-festgrid-2026-12-24/`, approved 2026-12-24). The web batch also waits for the web pull request of Story 12.6 (it edits the event page; the board does not check this).
 - Decisions file: `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C15-api.md`, section "Story 15.3" (tracked source)
 - Shared contracts: `_bmad-output/planning-artifacts/discovery-shared-contracts.md` (pull request 468, 2026-12-25), sections 2.5, 2.7, 3, 4.3, 5 and 6.3. This story may add to a shape there; it may not rename, retype or duplicate one. When that file and the spine disagree, the spine wins. This file was aligned with it on 2026-12-25 (change request of the root session, not an owner approval).
@@ -20,7 +20,7 @@ so that I can find one again.
 
 ## Acceptance Criteria
 
-Source: `epics.md`, "Story 15.3" (its four criteria are AC 1 to 4 and 9 to 12 below, split by half), AD-68 rules 1 to 4 and 8, AD-67 rules 6 and 7, AD-66 rule 1, AD-69 rule 5, PRD 3.22 (FR156). **Batch scope:** AC 1 to 8 are the API batch `s-C15-api`; AC 9 to 14 are the web batch `s-C15-web` and stay unchecked here. No web change in the API batch except the regenerated, committed GraphQL types file; no new `.graphql` document in `apps/web`.
+Source: `epics.md`, "Story 15.3" (its four criteria are AC 1 to 4 and 9 to 12 below, split by half), AD-68 rules 1 to 4 and 8, AD-67 rules 6 and 7, AD-66 rule 1, AD-69 rule 5, PRD 3.22 (FR156). **Batch scope:** AC 1 to 8 are the API batch `s-C15-api`; AC 9 to 14 are the web batch `s-C15-web` (built 2026-12-26). No web change in the API batch except the regenerated, committed GraphQL types file; no new `.graphql` document in `apps/web`.
 
 ### API part (batch `s-C15-api`)
 
@@ -41,7 +41,7 @@ Source: `epics.md`, "Story 15.3" (its four criteria are AC 1 to 4 and 9 to 12 be
 7. **Clear all.** `Mutation.clearViewHistory: Boolean!` (requires auth, `requireAuth` in `resolvers.ts`, then a hand-over to a function in `lib/discovery`, contracts section 3) deletes **every** `event_views` row of the caller and, **in the same transaction**, calls `markDiscoveryInputsChanged(tx, userId, now)` (contracts section 2.5), which upserts the `user_discovery_state` row and sets `inputs_changed_at` to the request `now` (AD-67 rule 7: a missing row is inserted; AD-66 rule 1), so a later reader sees it after the bucket's `generated_at`. It works with the switch off (the off notice keeps "Clear all", PRD FR156), is idempotent (an empty history still sets the mark) and returns `true`. Favorites, calendar, Not interested and the bucket are untouched. This story **creates** `apps/backend/src/lib/discovery/user-discovery-state.ts` with `markDiscoveryInputsChanged(executor: Db | Tx, userId: string, at: Date): Promise<void>` (exactly that name and signature; the file is the only writer of `user_discovery_state`, contracts section 2.5), which Stories 15.5 (saved-location writers) and 15.10 (settings and reset) call; `lockUserDiscoveryState` and `claimOnDemandBuild` are added by 15.5, not here.
 8. **90-day delete, independent of the server switch.** The existing daily Notifier sweep (`apps/backend/src/lambdas/notifier.ts`) gets one more step, `deleteExpiredEventViews({ now })`, as the **last key of `deps`** and a **last `try` block** after the existing ones (contracts section 2.7: Story 15.11 adds its branch before the sweeps and its entry as the first key, so the two edits do not touch), that deletes `event_views` rows with `last_viewed_at` older than 90 days (the `idx_event_views_last_viewed_at` index, batches, so each statement is bounded; the loop runs until a short batch), logs the count only (no ids), and **does not read `DISCOVERY_PERSONALIZATION_ENABLED`** (AD-67 rule 6, AD-68 rule 9). A failure marks the run failed like the other sweeps and does not stop them.
 
-### Web part (batch `s-C15-web`; unchecked in the API batch)
+### Web part (batch `s-C15-web`; built 2026-12-26)
 
 9. **History page.** A page `History` reached from the user menu ("Riwayat dilihat" / "Viewed history"), signed-in only, lists the last 90 days through `Query.events(history: true)` with the cursor, latest first, grouped by day ("Hari ini", "Minggu ini", then by date; the pure grouping function is a task of this story in `packages/domain`, Gate 2 decision below), infinite scroll with skeleton loading, ended events marked "Sudah selesai", empty and error states with retry as the UX table says. The page carries `ph-no-capture` (AD-68 rule 8). Next and Previous on the detail page use the order **frozen for the visit** (`fromList=history`), and **no event id appears in any URL**.
 10. **Keep switch and the off notice.** Settings holds the "Keep viewing history" switch (on by default, API field of AC 6); turning it off asks "Matikan dan hapus", "Matikan, simpan riwayat" or "Batal" (the question "Also delete the saved history?"; Cancel leaves it on). With entries kept, the History page shows the off notice above the list and keeps "Hapus semua"; with nothing kept it shows the explanation and "Nyalakan riwayat". "Hapus semua" asks for confirmation and calls `clearViewHistory`.
@@ -72,13 +72,13 @@ Source: `epics.md`, "Story 15.3" (its four criteria are AC 1 to 4 and 9 to 12 be
   - [x] 5.2 `docs/infrastructure/architecture-diagram.md` and `high-level-overview.md`: add the Notifier's new step (the 90-day delete of view history) to the Notifier node and text of `architecture-diagram.md`, in this change (done in `architecture-diagram.md`; `high-level-overview.md` has no Notifier node or text, so nothing was added there, see Completion Notes) (contracts section 5: "C15 (the sweep step)"). No service, queue, Lambda, schedule, scraper, database or library is added, so nothing else changes there. Story 15.5 does not edit these two files
 - [x] Task 6: Verify (the unfiltered full backend run passed in the first run; the later full backend runs hit the 20-minute limit with no result, so the final full-suite state is unproven, only the touched suites were run, see Completion Notes): `pnpm --filter backend test` through the row-count ratchet, `tsc` and lint (with `lint:invariants`) of `apps/backend`, `pnpm --filter web build` (the generated web file changed)
 
-### Web batch `s-C15-web` (stays unchecked until that batch; **not built in `s-C15-api`**)
+### Web batch `s-C15-web` (built 2026-12-26; not built in `s-C15-api`)
 
-- [ ] Task W1: `packages/domain`: the pure day-grouping function (items with `lastViewedAt`, a now and a time zone in; ordered buckets "today", "this week", then per date out; 100% unit tests with the local-day boundary and the week rule). Labels stay in the locale files (AC: #9)
-- [ ] Task W2: History page, its infinite query with the cursor (the `historyCursor` string built from the last item), skeleton, empty, error and off-notice states, `ph-no-capture`, the frozen order for Next and Previous (`fromList=history`: this story adds that branch to `navigation-hook.ts`, contracts section 4.2), the user-menu entry (AC: #9, #10, #13)
-- [ ] Task W3: Settings: the keep switch, the three-button dialog, "Hapus semua" with confirmation, the new tab `privacy` named "Privasi" / "Privacy" (`privacy-content.tsx`, with the history panel and the history paragraph), and the `getMySettings` / `updateUserSettings` documents with `keepViewHistory` (this story creates them, contracts section 4.3; 15.7 and 15.10 extend them) (AC: #10, #11)
-- [ ] Task W4: The recording hook on the detail page (level 0 on open, one further call at 10 s or on leaving after 5 s), nothing when signed out or the switch is off (AC: #12, #13)
-- [ ] Task W5: Locale keys in `en.json` and `id.json`, accessibility and the three suites, tests (integration for the page and hook; one E2E for the critical flow open an event, see it in History, clear all) (AC: #14)
+- [x] Task W1: `packages/domain`: the pure day-grouping function (items with `lastViewedAt`, a now and a time zone in; ordered buckets "today", "this week", then per date out; 100% unit tests with the local-day boundary and the week rule). Labels stay in the locale files (AC: #9)
+- [x] Task W2: History page, its infinite query with the cursor (the `historyCursor` string built from the last item), skeleton, empty, error and off-notice states, `ph-no-capture`, the frozen order for Next and Previous (`fromList=history`: this story adds that branch to `navigation-hook.ts`, contracts section 4.2), the user-menu entry (AC: #9, #10, #13)
+- [x] Task W3: Settings: the keep switch, the three-button dialog, "Hapus semua" with confirmation, the new tab `privacy` named "Privasi" / "Privacy" (`privacy-content.tsx`, with the history panel and the history paragraph), and the `getMySettings` / `updateUserSettings` documents with `keepViewHistory` (this story creates them, contracts section 4.3; 15.7 and 15.10 extend them) (AC: #10, #11)
+- [x] Task W4: The recording hook on the detail page (level 0 on open, one further call at 10 s or on leaving after 5 s), nothing when signed out or the switch is off (AC: #12, #13)
+- [x] Task W5: Locale keys in `en.json` and `id.json`, accessibility and the three suites, tests (integration for the page and hook; one E2E for the critical flow open an event, see it in History, clear all) (AC: #14)
 
 ### Review Findings
 
@@ -320,7 +320,7 @@ State: **approved by the delegate decider on 2026-12-25** (every box below is ti
 - [x] Ratchet tests: `auth-surface.ratchet.test.ts` stays green with the two new mutations; `discovery-switch-single-read.ratchet.test.ts` stays green; `explicit-any.ratchet.test.ts` does not rise.
 - [x] Regression: the existing `events-*.test.ts` family, `resolvers.test.ts`, `events-default-order-tiebreak.test.ts`, `discovery.test.ts`, `codegen-consistency.test.ts` and `schema-consistency.test.ts` unchanged and green.
 - [x] Row-count ratchet: `pnpm --filter backend test` leaves no row; the tests delete the `event_views`, `user_discovery_state`, `user_settings`, event and schedule fixtures they insert.
-- [ ] Web batch (unchecked here): integration tests for the History page, the settings dialog and the recording hook; unit tests for the day grouping in `packages/domain` at 100%; the three accessibility suites; one E2E for the critical flow (open an event, see it in History, clear all).
+- [x] Web batch: integration tests for the History page, the settings dialog and the recording hook; unit tests for the day grouping in `packages/domain` at 100%; the three accessibility suites; one E2E for the critical flow (open an event, see it in History, clear all).
 - [x] E2E in the API batch: none; no user flow exists until the web batch (`testing.md`: "E2E for critical user flows only"). State this in the Completion Notes.
 
 ## Deliverables Checklist
@@ -329,7 +329,7 @@ State: **approved by the delegate decider on 2026-12-25** (every box below is ti
 - [x] The new files of `lib/discovery/` with their tests, `markDiscoveryInputsChanged`, and the Notifier's last step
 - [x] `docs/infrastructure/2-backend.md` updated
 - [x] Completion Notes record: the pre-coding choices as approved, the touched existing tests (if any), the query counts, and the Notifier line added to `architecture-diagram.md` (`high-level-overview.md` has no Notifier text and was not changed)
-- [ ] Web batch deliverables (History page, Settings, privacy text, recording hook, locale keys): **not in `s-C15-api`**
+- [x] Web batch deliverables (History page, Settings, privacy text, recording hook, locale keys, legal documents): built in `s-C15-web`
 
 ## Out of Scope
 
@@ -344,16 +344,16 @@ State: **approved by the delegate decider on 2026-12-25** (every box below is ti
 
 ## Definition of Done
 
-- [x] AC satisfaction (AC 1 to 8 in the API batch; AC 9 to 14 in the web batch)
+- [x] AC satisfaction (AC 1 to 8 in the API batch; AC 9 to 14 in the web batch, 2026-12-26)
 - [x] Required tests passing (backend with the row-count ratchet, the ratchets, the unchanged list tests; the final full backend run is unproven: it hit the 20-minute limit in rounds 2 and 3, only the touched suites were run, 106 of 106 pass)
 - [x] Lint and type checks passing for `apps/backend` (including `lint:invariants`), and `pnpm --filter web build` passing
-- [x] Accessibility: not applicable in the API batch (no UI change); required in the web batch (WCAG 2.2 AA, three suites)
+- [x] Accessibility: not applicable in the API batch (no UI change); web batch: the three suites carry the keep-history switch and dialog, axe also runs on the History page test, `lint:a11y` scope extended
 - [x] `Query.events` list results unchanged (the regression family is green without edits to its expectations)
-- [x] Status after the API batch: `in-progress` (web tasks open)
+- [x] Status after the API batch: `in-progress` (web tasks open); after the web batch: `review`
 
 ## Completion Status
 
-- [x] Story file created 2026-12-25. Pre-Coding Approval Gate approved 2026-12-25 (delegate decider). API batch `s-C15-api` implemented 2026-12-25; status stays `in-progress` because the web tasks W1 to W5 (AC 9 to 14) are open for batch `s-C15-web` (owner decision: status after dev and after review is `in-progress`).
+- [x] Story file created 2026-12-25. Pre-Coding Approval Gate approved 2026-12-25 (delegate decider). API batch `s-C15-api` implemented 2026-12-25 (status stayed `in-progress`). Web batch `s-C15-web` implemented 2026-12-26 (Tasks W1 to W5, AC 9 to 14); status `review` (decisions file: "Status after dev: review").
 
 Ultimate context engine analysis completed - comprehensive developer guide created.
 
@@ -392,6 +392,18 @@ Story created by claude-sonnet-5-5 (bmad-create-story, 2026-12-25).
   - **Status:** kept `in-progress`, not `review`: the batch decision file (`s-C15-api.md`, Story 15.3) says status after dev and after review is `in-progress` because the web tasks W1 to W5 are open. The task text asked for `review`; the recorded owner decision was followed and the difference is reported.
   - **Checks:** `lint` and `build` pass (unfiltered); the unfiltered `run-check` test pass listed no failure outside `apps/infrastructure` (a later backend-only rerun hit the 20-minute tool timeout on slow network-bound profile-scraper tests in this sandbox, no failure seen); the five files this round touches or guards (`view-history.test.ts`, `delete-expired-event-views.test.ts`, `notifier.test.ts`, `auth-surface.ratchet.test.ts`, `explicit-any.ratchet.test.ts`) pass 76 of 76 with the row-count ratchet on the final code; the 37 `apps/infrastructure` failures are the same CDK asset-bundling/stale-expectation ones recorded below, in a package this round does not touch.
 
+- **Web batch `s-C15-web` (2026-12-26), Tasks W1 to W5, AC 9 to 14:**
+  - **W1:** `packages/domain/src/events/group-history-by-day.ts` (`groupHistoryByDay`, `localDayOf`), 13 `node:test` cases, 100% coverage. Week rule decided here: "this week" is the six local days before today (rolling, not Monday-start); older items are one group per local date; a view after the viewer's today counts as today; an item with no valid time is left out.
+  - **W2:** `apps/web/src/app/[locale]/history/` (page and `history-content.tsx`); `features/history/` holds `history.graphql`, `history-cursor.ts`, `history-order-store.ts` (zustand, keyed by user id, cleared by `discardCache` on sign-out), `use-keep-view-history.ts`; `navigation-hook.ts` has the `fromList=history` branch over the store (no request, no id in a URL); user-menu entry `history` in `profile-menu-entries.ts`. `EventListView` got the optional prop `showListFooter` (default true) so the day groups do not repeat the sentinel and end line. Ended events show "Sudah selesai" / "Already ended" through the page's own `statusEnded` label (the card's own word elsewhere is "Berakhir").
+  - **W3:** `settings/account/privacy-content.tsx`, `keep-history-off-dialog.tsx`, tab `privacy` ("Privasi" / "Privacy"); `keepViewHistory` added to the `getMySettings` and `updateUserSettings` documents (generated types regenerated). "Matikan dan hapus" saves the switch first, then calls `clearViewHistory`.
+  - **W4:** `use-record-event-view.ts` (level 0 on open, level 2 at 10 foreground seconds, level 1 on leaving after 5 s or on `pagehide`, a hidden tab does not count) called from `EventDetailWrapper.tsx` with `enabled = signed in and keepViewHistory === true`.
+  - **W5:** locale namespaces `HistoryPage` and `PrivacySettings`, `AccountSettings.privacyTabLabel`, `Metadata.historyTitle/historyDescription` in `en.json` and `id.json`; `locales.test.ts` green.
+  - **Tests added:** `history-content.test.tsx`, `privacy-content.test.tsx`, `use-record-event-view.test.ts`, `history-cursor.test.ts`, `history-order-store.test.ts`, history cases in `navigation-hook.test.ts` and `EventDetailWrapper.test.tsx`, `EventListView.test.tsx`, `profile-menu-entries.test.ts`, the keep-history dialog in the three accessibility suites (`keep-history-wcag-automated.test.tsx`, `wcag-keyboard`, `wcag-screen-reader`), `e2e/history.spec.ts` (written, not run here: needs a signed-in session and a server). `event-list-view-viewer-timezone.ratchet.test.ts` lists the new page; `eslint-a11y-scope.mjs` covers the three new files.
+  - **Owner decisions applied:** tab name "Privasi" / "Privacy"; the legal documents changed in this pull request.
+  - **Deferred entries read (code reviews of 15.3 and C15):** the page does not read `totalCount` (it is 0 by contract); the client sends the id of the event page it shows, so the `recordEventView(loserId)` case does not arise from the web; **still open, not decided here:** clear history and a switch turned off do not stop the stored bucket and older rows from feeding ranking until the next rebuild (needs an owner decision; deferred-work "code review of slice C15").
+  - **Legal docs updated** (CLAUDE.md section 8, triggers: new personal data, retention and deletion, a feature going live): `terms` and `privacy`, English and Indonesian, `lastUpdated` 2026-12-26; described: the history itself, the keep switch, clear all, the 90-day delete. Personalization is not described.
+  - **Verification:** `lint` 8 of 8 and `build` 8 of 8 pass (unfiltered); `lint:a11y` clean; full `run-check --kind test` failed only on two web tests that pinned the privacy date (fixed in `privacy/page.test.tsx`); the web package then passed alone (`--filter web`, all tests). A one-off failure of `EventDetailWrapper.test.tsx` "one request per event and locale is shared" under parallel load passed alone and in two full-file reruns (flaky). A single clean unfiltered full run after the date fix was not repeated. The E2E was not run. Verification Plan commands of the web batch: web build, lint, and the three accessibility suites inside the web test run.
+  - **Reconciled:** Status, task boxes, deliverables, DoD and Completion Status updated; AC text unchanged (wording "Hari ini" and "Minggu ini" come from the locale files; English reads "Today" and "This week").
 - **Pre-coding choices as approved (gate of 2026-12-25):** cursor string `<lastViewedAt>|<eventId>` at millisecond precision; level 0 on a repeat keeps `read_level` (a row older than 90 days restarts at 0); reported events out of History; argument conflicts and limit above 50 are `BAD_USER_INPUT`; `keepViewHistory` alone sets no `inputs_changed_at`; new files in `lib/discovery/`, `read-pipeline.ts` untouched; recording and history ignore the server switch; the delete runs in batches and logs a count only.
 - **AC 1 to 8 are implemented and tested** (`schema/view-history.test.ts`, `lib/discovery/delete-expired-event-views.test.ts`, `lambdas/notifier.test.ts`). AC 9 to 14 are the web batch and stay open (Tasks W1 to W5 unchecked).
 - **Query counts (pinned by tests):** `recordEventView` 2 statements at every level (settings read + one write); `clearViewHistory` one transaction of 2; the History page at most 4 in series (measured with schedules and highlight requested), no count and no settings or timezone read; the 90-day delete one `DELETE` per batch.
@@ -400,7 +412,7 @@ Story created by claude-sonnet-5-5 (bmad-create-story, 2026-12-25).
 - **E2E:** none in the API batch; no user flow exists until the web batch (`testing.md`).
 - **Verification Plan run (unfiltered, via `run-check.ts`, the first run only; the later rounds could not finish a full backend run, so the final full-suite state is unproven, see the round 2 and round 3 notes):** `lint` passed (8 of 8, includes `lint:invariants`); `build` passed (8 of 8, includes `pnpm --filter web build` with the regenerated web types); `test`: backend (with the row-count ratchet), web and every other package passed; **the only failures are 37 tests in `apps/infrastructure`** (`festgrid-backend-stack.test.ts`, `invariant-sweep.test.ts`), a package this story does not touch. Run alone they fail on stale expectations and missing prod env variables (for example `Expected 12 but received "12"`, a Lambda timeout `Expected 300 but received 28`, `Missing required environment variables for prod deploy`), none of which this change can influence. Flagged to the owner as pre-existing/out of scope.
 - **Legal docs: no change in this API pull request** (CLAUDE.md section 8, checked against the diff of the API batch `s-C15-api`). This part ships recording of viewed events (`event_views`), the 90-day delete in the Notifier and clear history, so the triggers "new kind of personal data", "retention or deletion" and "feature going live that the documents do not mention (view history)" apply to the feature. No legal file changes here only because nothing in the web calls these yet, so no user can reach the feature before the web batch. **The web batch (`s-C15-web`) must update the four files** (`apps/web/content/legal/{terms,privacy}.{en,id}.md`, both languages, `lastUpdated` set in all four): view history is recorded, kept 90 days, can be turned off (`keepViewHistory`) and cleared.
-- **Not committed to the sprint file:** status stays `in-progress` after dev, as the batch decision says; no `review` move.
+- **Sprint file:** status stayed `in-progress` after the API batch; the web batch moves it to `review` (2026-12-26).
 
 ### File List
 
@@ -431,6 +443,24 @@ Modified:
 - `apps/backend/src/lib/discovery/delete-expired-event-views.ts` and `apps/backend/src/schema/view-history.graphql` (round 3: docstring and comment)
 - `_bmad-output/implementation-artifacts/15-3-record-viewed-events-and-show-them-on-a-history-page.md`
 
+Web batch `s-C15-web` (new):
+- `packages/domain/src/events/group-history-by-day.ts`, `group-history-by-day.test.ts`
+- `apps/web/src/features/history/{history.graphql,history-cursor.ts,history-cursor.test.ts,history-order-store.ts,history-order-store.test.ts,use-keep-view-history.ts,use-record-event-view.ts,use-record-event-view.test.ts}`
+- `apps/web/src/app/[locale]/history/{page.tsx,history-content.tsx,history-content.test.tsx}`
+- `apps/web/src/app/[locale]/settings/account/{privacy-content.tsx,privacy-content.test.tsx,keep-history-off-dialog.tsx}`
+- `apps/web/src/a11y/{keep-history-support.tsx,keep-history-wcag-automated.test.tsx}`, `apps/web/e2e/history.spec.ts`
+
+Web batch `s-C15-web` (modified):
+- `packages/domain/src/events/index.ts`; `packages/ui/src/core/app-shell/{profile-menu-entries.ts,profile-menu-entries.test.ts}`; `packages/ui/src/features/events/{EventListView.tsx,EventListView.types.ts,EventListView.test.tsx}`
+- `apps/web/src/generated/graphql.ts`, `apps/web/src/features/settings/{queries,mutations}.graphql`
+- `apps/web/src/features/events/{EventDetailWrapper.tsx,EventDetailWrapper.test.tsx,navigation-hook.ts,navigation-hook.test.ts}`
+- `apps/web/src/components/layout/AppShellWrapper.tsx`, `apps/web/src/components/providers/auth-session-provider.tsx`
+- `apps/web/src/app/[locale]/settings/account/{account-settings-content.tsx,account-settings-content.test.tsx}`
+- `apps/web/src/a11y/{wcag-keyboard.test.tsx,wcag-screen-reader.test.tsx}`, `apps/web/src/event-list-view-viewer-timezone.ratchet.test.ts`, `apps/web/eslint-a11y-scope.mjs`
+- `apps/web/locales/{en,id}.json`
+- `apps/web/content/legal/{terms,privacy}.{en,id}.md`, `apps/web/src/app/[locale]/privacy/page.test.tsx`
+- this story file and `_bmad-output/implementation-artifacts/sprint-status.yaml`
+
 ## Change Log
 
 - 2026-12-25: Story 15.3 created (ready-for-dev), for the API batch `s-C15-api` (AC 1 to 8) and the web batch `s-C15-web` (AC 9 to 14). Gate 2 gap (day-grouping function) kept in the story by the root session.
@@ -438,3 +468,4 @@ Modified:
 - 2026-12-25: API batch `s-C15-api` implemented (AC 1 to 8, Tasks 1 to 6): `recordEventView`, `Query.events(history: true)` with `lastViewedAt` and the string cursor, `keepViewHistory`, `clearViewHistory` with `markDiscoveryInputsChanged`, the 90-day delete as the last Notifier step, docs, regenerated types. Status stays `in-progress` (web tasks W1 to W5 open for `s-C15-web`). Gate recorded as approved by the delegate decider.
 - 2026-12-25: Follow-up round after the code review: the 7 `[Review][Patch]` items resolved (7 items; delete cutoff repeated in the outer DELETE and batch size clamped, level 1/2 update only when it raises the level inside the 90 days, hydrate select skips soft-deleted events, tests for argument conflicts, atomic clear, own-row delete assertions). Status stays `in-progress` (web tasks W1 to W5 open; batch decision "status after dev and after review: in-progress").
 - 2026-12-25: Extra follow-up round: the 5 `[Review][Patch]` items of round 2 resolved (5 items): level 0 expiry reset, deleted-event filter on levels 1 and 2, `hasMore` false on an emptied page, text reconciled (AC 1, 2, 4, 8, gate, lists, docs), nine tests added. AC 4 default `limit` worded as 50 (owner decision). Status stays `in-progress`.
+- 2026-12-26: Web batch `s-C15-web` implemented (AC 9 to 14, Tasks W1 to W5): day grouping in `packages/domain`, the History page with the frozen order for Next and Previous, the Settings `privacy` tab with the keep switch and three-button dialog, the recording hook on the detail page, the user-menu entry, locale keys, legal documents (both languages), tests and accessibility cases. Status `review`.

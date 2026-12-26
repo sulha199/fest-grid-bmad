@@ -44,6 +44,7 @@ export function AppShellWrapper({ children }: { children: ReactNode }) {
   const locale = useLocale();
   const t = useTranslations('Nav');
   const tUserMenu = useTranslations('UserMenu');
+  const tHistory = useTranslations('HistoryPage');
   const tAmbientLocationBanner = useTranslations('AmbientLocationBanner');
   const tPwaInstallPrompt = useTranslations('PwaInstallPrompt');
   const posthog = usePostHog();
@@ -235,6 +236,8 @@ export function AppShellWrapper({ children }: { children: ReactNode }) {
     manualPostSelection: tUserMenu('manualPostSelection'),
     reports: tUserMenu('reports'),
     archive: tUserMenu('archive'),
+    // Story 15.3: the entry text lives in the HistoryPage namespace (one owner for the history strings).
+    history: tHistory('menuLabel'),
     moderatorItems: tUserMenu('moderatorItems'),
     moderatorTools: tUserMenu('moderatorTools'),
     widgets: tUserMenu('widgets'),

@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-25T14:24:07Z
+last_updated: 2026-12-26T00:31:25Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2661,7 +2661,7 @@ development_status:
   epic-15: in-progress
   15-1-rank-and-merge-discovery-buckets-in-one-pure-module: done
   15-2-add-the-discovery-tables-settings-and-the-server-switch: done
-  15-3-record-viewed-events-and-show-them-on-a-history-page: in-progress
+  15-3-record-viewed-events-and-show-them-on-a-history-page: review
   15-4-read-discovery-through-the-discovery-query: done
   15-5-build-and-refresh-a-personal-bucket-within-limits: done
   15-6-give-signed-out-visitors-a-shared-fresh-order: done

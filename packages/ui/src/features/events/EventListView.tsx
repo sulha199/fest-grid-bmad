@@ -28,6 +28,7 @@ export function EventListView<TEvent extends EventListViewItem>({
   skeletonCount = 6,
   className,
   viewerTimezone,
+  showListFooter = true,
 }: EventListViewProps<TEvent>) {
   // The header's column toggle (owner prototype 2026-12-22): "wide" is one column on a phone or tablet and two wide columns from `lg` up,
   // the other mode is the multi-column masonry that adds a column per breakpoint.
@@ -143,37 +144,41 @@ export function EventListView<TEvent extends EventListViewItem>({
           })}
         </GridContainer>
 
-        {/*
-          Infinite scroll sentinel: kept at consistent height to prevent scroll-anchoring jumps.
-          BUG-031 fix: the sentinel's height must not change between loading/loaded states,
-          otherwise the browser's scroll-anchoring algorithm can jump when the element shrinks.
-          Using min-h-16 ensures the sentinel is tall enough for either the spinner or the
-          end-of-list message, preventing height collapse on page load.
+        {showListFooter && (
+          <>
+            {/*
+              Infinite scroll sentinel: kept at consistent height to prevent scroll-anchoring jumps.
+              BUG-031 fix: the sentinel's height must not change between loading/loaded states,
+              otherwise the browser's scroll-anchoring algorithm can jump when the element shrinks.
+              Using min-h-16 ensures the sentinel is tall enough for either the spinner or the
+              end-of-list message, preventing height collapse on page load.
 
-          BUG-038 fix: even with a stable sentinel height, the browser's native CSS
-          scroll-anchoring can still anchor to this bottom-of-DOM sentinel and, when a new
-          page's cards are inserted above it, pull the viewport down to the new bottom of the
-          list on every page load. See the `overflow-anchor: none` wrapper above (also
-          covers the cards, since an anchored last-card can cause the same jump) — the class
-          here is a belt-and-suspenders duplicate directly on the node most likely to be
-          picked as the anchor. Validated live against production (see BUG-038 backlog note).
-        */}
-        <div
-          ref={sentinelRef}
-          className="min-h-16 py-4 flex justify-center items-center [overflow-anchor:none]"
-        >
-          {isFetchingNextPage && (
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <span className="animate-spin inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full" />
-              <span>{loadingMoreLabel}</span>
+              BUG-038 fix: even with a stable sentinel height, the browser's native CSS
+              scroll-anchoring can still anchor to this bottom-of-DOM sentinel and, when a new
+              page's cards are inserted above it, pull the viewport down to the new bottom of the
+              list on every page load. See the `overflow-anchor: none` wrapper above (also
+              covers the cards, since an anchored last-card can cause the same jump) — the class
+              here is a belt-and-suspenders duplicate directly on the node most likely to be
+              picked as the anchor. Validated live against production (see BUG-038 backlog note).
+            */}
+            <div
+              ref={sentinelRef}
+              className="min-h-16 py-4 flex justify-center items-center [overflow-anchor:none]"
+            >
+              {isFetchingNextPage && (
+                <div className="flex items-center gap-2 text-muted-foreground">
+                  <span className="animate-spin inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full" />
+                  <span>{loadingMoreLabel}</span>
+                </div>
+              )}
+              {!isFetchingNextPage && !hasNextPage && (
+                <div className="text-sm text-muted-foreground">
+                  You&apos;ve reached the end of the list.
+                </div>
+              )}
             </div>
-          )}
-          {!isFetchingNextPage && !hasNextPage && (
-            <div className="text-sm text-muted-foreground">
-              You&apos;ve reached the end of the list.
-            </div>
-          )}
-        </div>
+          </>
+        )}
       </div>
     );
   }

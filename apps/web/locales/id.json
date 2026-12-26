@@ -12,7 +12,8 @@
     "apiKeysTabLabel": "Kunci API",
     "subscribedAccountsTabLabel": "Akun Berlangganan",
     "postsTabLabel": "Postingan",
-    "notificationsTabLabel": "Notifikasi"
+    "notificationsTabLabel": "Notifikasi",
+    "privacyTabLabel": "Privasi"
   },
   "Metadata": {
     "defaultTitle": "FestDaily",
@@ -70,7 +71,9 @@
     "termsTitle": "Syarat Layanan | FestDaily",
     "termsDescription": "Syarat penggunaan FestDaily.",
     "privacyTitle": "Kebijakan Privasi | FestDaily",
-    "privacyDescription": "Data yang dikumpulkan FestDaily dan cara penggunaannya."
+    "privacyDescription": "Data yang dikumpulkan FestDaily dan cara penggunaannya.",
+    "historyTitle": "Riwayat dilihat | FestDaily",
+    "historyDescription": "Acara yang Anda buka dalam 90 hari terakhir."
   },
   "ModeratorToolsPage": {
     "actorRunsTabLabel": "Jalankan Scraper",
@@ -1694,5 +1697,51 @@
   },
   "Legal": {
     "lastUpdated": "Terakhir diperbarui: {date}"
+  },
+  "HistoryPage": {
+    "title": "Riwayat dilihat",
+    "menuLabel": "Riwayat dilihat",
+    "back": "Kembali",
+    "groupToday": "Hari ini",
+    "groupThisWeek": "Minggu ini",
+    "ended": "Sudah selesai",
+    "retention": "Riwayat disimpan 90 hari.",
+    "clearAll": "Hapus semua",
+    "clearConfirmTitle": "Hapus seluruh riwayat dilihat?",
+    "clearConfirmBody": "Semua acara di riwayat dilihat Anda akan dihapus. Tindakan ini tidak bisa dibatalkan.",
+    "clearConfirmAction": "Hapus semua",
+    "clearCancel": "Batal",
+    "cleared": "Riwayat dilihat dihapus",
+    "clearFailed": "Riwayat gagal dihapus. Coba lagi.",
+    "empty": "Acara yang Anda buka akan muncul di sini",
+    "offNoticeTitle": "Riwayat dilihat mati",
+    "offNoticeBody": "Acara baru yang Anda buka tidak disimpan. Entri di bawah tetap ada sampai berumur 90 hari atau sampai Anda menghapusnya.",
+    "turnOn": "Nyalakan riwayat",
+    "turnOnFailed": "Riwayat gagal dinyalakan. Coba lagi.",
+    "offEmpty": "Riwayat dilihat mati. Saat menyala, kami mencatat acara yang Anda buka supaya Anda bisa menemukannya lagi, selama 90 hari. Hanya Anda yang bisa melihatnya.",
+    "loadError": "Riwayat dilihat gagal dimuat.",
+    "retry": "Coba lagi",
+    "loadingMore": "Memuat acara lainnya...",
+    "listLabel": "Acara yang dilihat",
+    "itemLoadingLabel": "Memuat riwayat dilihat",
+    "priceFrom": "Mulai"
+  },
+  "PrivacySettings": {
+    "title": "Privasi",
+    "historyPanelTitle": "Riwayat",
+    "keepHistoryLabel": "Simpan riwayat dilihat",
+    "keepHistoryHelp": "Disimpan 90 hari. Hanya Anda yang bisa melihatnya.",
+    "historyLink": "Lihat riwayat",
+    "historyTextLead": "Riwayat dilihat:",
+    "historyText": "kami mencatat acara yang Anda buka dan kira-kira lamanya dibaca, supaya Anda bisa menemukannya lagi. Disimpan 90 hari, hanya Anda yang bisa melihatnya. Anda bisa mematikannya atau menghapusnya kapan saja.",
+    "turnOffDialogTitle": "Hapus juga riwayat yang tersimpan?",
+    "turnOffDialogBody": "Mematikan riwayat menghentikan penyimpanan acara yang Anda buka.",
+    "turnOffAndDelete": "Matikan dan hapus",
+    "turnOffKeep": "Matikan, simpan riwayat",
+    "turnOffCancel": "Batal",
+    "loadError": "Pengaturan privasi gagal dimuat.",
+    "retry": "Coba lagi",
+    "saveError": "Perubahan gagal disimpan. Coba lagi.",
+    "historyDeleted": "Riwayat dilihat dihapus"
   }
 }
