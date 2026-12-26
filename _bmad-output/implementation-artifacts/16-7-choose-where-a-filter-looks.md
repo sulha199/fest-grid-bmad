@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.7
 - Story key: `16-7-choose-where-a-filter-looks`
-- Status: review
+- Status: in-progress
 - Process tier: Light (web only, no new API field, no database change)
 - Slice: C20 part A (batch `s-C20-parta`, third of three stories: 16.4, then the API half of 16.5, then this one). Web only: this story is **one** pull request with the rest of part A; it needs no deployed API of its own (it calls only `getMyLocations`, `addressAutocomplete` and `previewLocation`, which exist). (Source: `decisions/s-C20-parta.md`, "For every story in this batch" and "Story 16.7".)
 - Depends on: 16.1 (done: `ScoutFilterLocation` and the other shared types exist in `packages/shared-types/src/scout.ts`). Waits for nothing else.
