@@ -6,7 +6,6 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NextIntlClientProvider } from 'next-intl';
-import { ScopedLocaleProvider } from '@festgrid/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import enMessages from '../../../locales/en.json';
 import idMessages from '../../../locales/id.json';
@@ -15,6 +14,17 @@ import { HomeContent, parseNearbyBadgeThreshold } from './home-content';
 import { openFilterDrawer } from '@/test-utils/filter-drawer';
 const mockRouterPush = vi.fn();
 const mockPosthogCapture = vi.fn();
+
+// Story 16.2: the card's row is picked in the VIEWER's zone (`viewerTimezone`), no longer in a scoped provider's zone. A test sets the zone here;
+// unset, the real hook answers (the runner's zone).
+const viewerZone = vi.hoisted(() => ({ value: undefined as string | undefined }));
+vi.mock('@/features/events/use-viewer-timezone', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/events/use-viewer-timezone')>();
+  return {
+    ...actual,
+    useViewerTimezoneState: () => (viewerZone.value ? { timezone: viewerZone.value, settled: true } : actual.useViewerTimezoneState()),
+  };
+});
 
 vi.mock('@/i18n/navigation', () => ({
   useRouter: () => ({
@@ -220,7 +230,8 @@ afterEach(() => {
 
 let lastQueryClient: QueryClient | undefined;
 
-function renderWithProviders(locale: 'en' | 'id' = 'en', cardTimezone?: string) {
+function renderWithProviders(locale: 'en' | 'id' = 'en', viewerTimezone?: string) {
+  viewerZone.value = viewerTimezone;
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
@@ -242,7 +253,7 @@ function renderWithProviders(locale: 'en' | 'id' = 'en', cardTimezone?: string) 
       </QueryClientProvider>
     </NextIntlClientProvider>
   );
-  return render(cardTimezone ? <ScopedLocaleProvider locale="en-US" timezone={cardTimezone}>{page}</ScopedLocaleProvider> : page);
+  return render(page);
 }
 
 describe('HomeContent', () => {
@@ -669,11 +680,11 @@ describe('HomeContent - Story 11.14 (distance from the displayed row)', () => {
     ];
   }
 
-  async function metaLineAt(instant: string, timezoneStatus: 'RESOLVED' | 'NEEDS_CLARIFICATION', cardTimezone?: string) {
+  async function metaLineAt(instant: string, timezoneStatus: 'RESOLVED' | 'NEEDS_CLARIFICATION', viewerTimezone?: string) {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(instant));
     mockFlaggedEvent(timezoneStatus);
-    const { container } = renderWithProviders('en', cardTimezone);
+    const { container } = renderWithProviders('en', viewerTimezone);
     await waitFor(() => {
       expect(screen.getByText('Flagged Event')).toBeInTheDocument();
     });
@@ -688,8 +699,9 @@ describe('HomeContent - Story 11.14 (distance from the displayed row)', () => {
     expect(await metaLineAt(instant, 'RESOLVED')).toBe(line);
   });
 
-  it('a row without a resolved zone is picked in the card zone, as the list picks it', async () => {
-    // Nov 7 in the card zone (UTC+14), still Nov 6 in the zone of the test runner.
+  it('a row without a resolved zone is picked in the viewer zone, as the list picks it', async () => {
+    // Story 16.2: this case used a scoped provider's zone; the list now takes the viewer's zone (`viewerTimezone`) from the page.
+    // Nov 7 in the viewer zone (UTC+14), still Nov 6 in the zone of the test runner.
     expect(await metaLineAt('2026-11-06T12:00:00Z', 'NEEDS_CLARIFICATION', 'Pacific/Kiritimati')).toBe('Nov 20 • 11 km');
   });
 });

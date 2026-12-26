@@ -166,13 +166,56 @@ test('Story 11.33 part B review: a mixed list, a month row beside a day row of t
   // Rule 0 (part A) hides a month row that a day row of the month supersedes (`isDisplay: false`): the day row keeps the card, in either order.
   assert.strictEqual(selectCardDisplaySchedule([day, { ...month, isDisplay: false }], now, 'UTC')?.id, 'd');
   assert.strictEqual(selectCardDisplaySchedule([{ ...month, isDisplay: false }, day], now, 'UTC')?.id, 'd');
-  // A month row that stays displayed (a stage rule 0 does not supersede) competes like any displayed row, by the earliest start (the shared
-  // `selectDisplaySchedule` rule and the backend sort key): the first of its month is earlier than day 20, whatever the list order.
-  assert.strictEqual(selectCardDisplaySchedule([day, month], now, 'UTC')?.id, 'm');
-  assert.strictEqual(selectCardDisplaySchedule([month, day], now, 'UTC')?.id, 'm');
+  // A month row that stays displayed (a stage rule 0 does not supersede) competes by its LAST day (Story 16.2, AD-70 rule 1: a month row
+  // sorts after the dated rows of its month, as the SQL key does), so the day row of 2027-05-20 wins over a month that ends 2027-05-31,
+  // whatever the list order. Before Story 16.2 this case expected the month row, which was sorted by its first day.
+  assert.strictEqual(selectCardDisplaySchedule([day, month], now, 'UTC')?.id, 'd');
+  assert.strictEqual(selectCardDisplaySchedule([month, day], now, 'UTC')?.id, 'd');
   // A day row that starts before the month wins; so does the day row once the month row is over.
   const early = { ...day, id: 'e', eventStartDate: '2027-04-20', eventEndDate: '2027-04-20' };
   assert.strictEqual(selectCardDisplaySchedule([month, early], new Date('2027-04-10T00:00:00Z'), 'UTC')?.id, 'e');
   const laterDay = { ...day, id: 'l', eventStartDate: '2027-06-10', eventEndDate: '2027-06-10' };
   assert.strictEqual(selectCardDisplaySchedule([month, laterDay], new Date('2027-06-02T00:00:00Z'), 'UTC')?.id, 'l');
+});
+
+test('Story 16.2: the viewer zone given as the third argument is the day the chooser and the correction both count', () => {
+  const ended = { id: 'ended', isMainSchedule: false, isDisplay: true, eventStartDate: '2026-06-01', eventEndDate: '2026-06-01', displayStartDate: '2026-06-01', displayEndDate: '2026-06-01' };
+  const next = { id: 'next', isMainSchedule: false, isDisplay: true, eventStartDate: '2026-06-02', eventEndDate: '2026-06-02', displayStartDate: '2026-06-02', displayEndDate: '2026-06-02' };
+  // east of UTC (Jakarta, UTC+7): at 17:00:00Z the viewer's day is already 06-02, the UTC day is still 06-01
+  const eastNow = new Date('2026-06-01T17:00:00Z');
+  assert.strictEqual(selectCardDisplaySchedule([ended, next], eastNow, 'Asia/Jakarta')?.id, 'next');
+  assert.strictEqual(selectCardDisplaySchedule([ended, next], eastNow)?.id, 'ended');
+  assert.strictEqual(selectCardDisplaySchedule([ended, next], new Date('2026-06-01T16:59:59Z'), 'Asia/Jakarta')?.id, 'ended');
+  // west of UTC (Honolulu, UTC-10): at 09:59:59Z on 06-02 the viewer's day is still 06-01
+  assert.strictEqual(selectCardDisplaySchedule([ended, next], new Date('2026-06-02T09:59:59Z'), 'Pacific/Honolulu')?.id, 'ended');
+  assert.strictEqual(selectCardDisplaySchedule([ended, next], new Date('2026-06-02T10:00:00Z'), 'Pacific/Honolulu')?.id, 'next');
+  // an invalid instant falls back to the base choice, still given the zone
+  assert.strictEqual(selectCardDisplaySchedule([ended, next], new Date('nope'), 'Asia/Jakarta')?.id, 'ended');
+});
+
+test('Story 16.2: a label row that ends on the viewer day stays chosen when the UTC day has already turned (west of UTC)', () => {
+  // Registration label row ending 06-05 in Honolulu (UTC-10); the event row is on 06-20. At 2026-06-06T05:00Z the UTC day is 06-06 but the
+  // Honolulu viewer's day is 06-05: the chooser and the correction both count 06-05, so the label row (still running) keeps the card.
+  const reg = flagged('r', 'registration', '2026-06-01', '2026-06-05', { timezone: 'Pacific/Honolulu' });
+  const ev = flagged('e', 'event', '2026-06-20', '2026-06-20', { isMainSchedule: true, timezone: 'Pacific/Honolulu' });
+  assert.strictEqual(selectCardDisplaySchedule([reg, ev], new Date('2026-06-06T05:00:00Z'), 'Pacific/Honolulu')?.id, 'r');
+});
+
+test('Story 16.2: a month row beside a day row, with a zone, sorts by its last day', () => {
+  const month = { id: 'm', isMainSchedule: false, isDisplay: true, eventStartDate: '2026-07-01', eventEndDate: '2026-07-31', displayStartDate: '2026-07-01', displayEndDate: '2026-07-31', datePrecision: 'month' };
+  const day = { id: 'd', isMainSchedule: true, isDisplay: true, eventStartDate: '2026-07-15', eventEndDate: '2026-07-15', displayStartDate: '2026-07-15', displayEndDate: '2026-07-15', datePrecision: 'day' };
+  assert.strictEqual(selectCardDisplaySchedule([month, day], new Date('2026-07-01T00:00:00Z'), 'Asia/Jakarta')?.id, 'd');
+});
+
+test('Story 16.2: the base chooser gets the zone only when there is one (a caller\'s spy sees the same two-argument call as before)', () => {
+  const calls: unknown[][] = [];
+  const spy = ((...args: unknown[]) => {
+    calls.push(args);
+    return null;
+  }) as never;
+  const now = new Date('2026-06-01T12:00:00Z');
+  selectCardDisplaySchedule([{ id: 'a', isMainSchedule: true, eventStartDate: '2026-06-02' }], now, undefined, spy);
+  selectCardDisplaySchedule([{ id: 'a', isMainSchedule: true, eventStartDate: '2026-06-02' }], now, 'Asia/Jakarta', spy);
+  assert.deepStrictEqual(calls.map((c) => c.length), [2, 3]);
+  assert.strictEqual(calls[1][2], 'Asia/Jakarta');
 });

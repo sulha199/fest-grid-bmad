@@ -4465,6 +4465,20 @@ items:
      touches: [pkg:shared-types],
      note: "value: the owner dropped it on 2026-12-25 (\"public service saja\"). It would be an audience category (AD-44 keeps categories audience-neutral), overlaps EDUCATION and CAREER, needs the main prompt and the replay gate, and a 26th category worsens IDEA-261221-sqm."}
 
+  FIND-261225-pw2:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Story 15.3 history: no per-user row cap, delete loop has no time budget",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-15.3 (2026-12-25). 2 findings."}
+
+  FIND-261225-q7v:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Scout filter pointing at a soft-deleted saved location",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-16-1 (2026-12-25). 1 finding."}
+
   BUG-261225-kcu:
     {type: bug, status: backlog, created: 2026-12-25,
      impact: compliance, effort: m,
@@ -4480,6 +4494,59 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [pkg:ui],
      note: "Deferred from: quick-dev review of user-menu-legal-pages (2026-12-25). 1 finding, the fifth of that section."}
+
+  FIND-261225-2pa:
+    {type: finding, status: backlog, created: 2026-12-25,
+     impact: internal, effort: s,
+     title: "Story 15.5 review deferrals: unindexed staleness scan, uncapped build inputs, repeated settings read, measurement script, loosened test assertion",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-15.5 (2026-12-25). 5 findings."}
+
+  FIND-261225-tk5:
+    {type: finding, status: backlog, created: 2026-12-25,
+     impact: internal, effort: s,
+     title: "Story 15.5 round 2 deferrals: client-zone exemption of the 30 minutes, location-mark versus generated_at window, test hygiene, stale loader comments",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review round 2 of story-15.5 (2026-12-25). 4 findings."}
+
+  FIND-261225-3ol:
+    {type: finding, status: backlog, created: 2026-12-25,
+     impact: internal, effort: s,
+     title: "Slice C15 review deferrals: view-history signals after clear or switch-off, history totalCount, refresh error handling, test hygiene",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of slice C15 (2026-12-25). 6 findings."}
+
+  FIND-261225-pl0:
+    {type: finding, status: backlog, created: 2026-12-25,
+     impact: internal, effort: s,
+     title: "Slice C15 review round 2 deferrals: merged loser opened after merge, Not interested counted per mark, refresh statement cost, wording",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review round 2 of slice C15 (2026-12-25). 6 findings."}
+
+  FIND-261225-odh:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Sort key edge cases left by Story 16.2: rescue sort, midnight rollover, missing datePrecision, time 24:00:00",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:domain, pkg:ui],
+     note: "Deferred from: code review of story-16-2 (2026-12-25). 4 findings."}
+
+  FIND-261225-j3f:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: m,
+     title: "Slice C19 review: scout_filters indexes and CHECK gaps, Discovery loader order, sort-key parity coverage, viewerTimezone fallbacks",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:database, pkg:domain, pkg:ui],
+     note: "Deferred from: code review of slice C19 (2026-12-25). 8 findings."}
+
+  FIND-261225-b56:
+    {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,
+     title: "Slice C19 review round 2: archive and post-events zone not settled, feature_interests cap, Scout label vs card row, ratchet checks presence only",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events, pkg:database, pkg:domain, pkg:ui],
+     note: "Deferred from: code review of slice C19, round 2 (2026-12-25). 4 findings."}
 
   FIND-261225-c4m:
     {type: finding, status: backlog, created: 2026-12-25, impact: internal, effort: s,

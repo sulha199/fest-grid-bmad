@@ -176,7 +176,7 @@ async function resolveStoredBucket(args: DiscoveryReadArgs): Promise<StoredDisco
   const settings = await readDiscoverySettings(args.userId);
   if (!settings.personalizationEnabled) return null;
   try {
-    return await readOwnBucket(args.userId, args.input.list);
+    return await readOwnBucket(args.userId, args.input.list, { now: args.now, timezone: args.timezone, location: args.location ?? null, allowBuild: true });
   } catch (error) {
     // AD-66 rule 2 spirit: a failed bucket read serves the date order, never an error. Counts only in the log, no id.
     console.error(JSON.stringify({ event: 'discovery_read_bucket_failed', source: 'OWN', list: args.input.list, message: error instanceof Error ? error.name : 'error' }));
@@ -203,6 +203,7 @@ export async function readDiscoveryPage(args: DiscoveryReadArgs): Promise<Discov
   let storedSurvivors: string[] = [];
   let pageItems: EventParent[];
   let hasMore = false;
+  let stale = false;
   let totalCount = 0;
 
   async function loadByIds(pageIds: string[]): Promise<EventParent[]> {
@@ -238,6 +239,8 @@ export async function readDiscoveryPage(args: DiscoveryReadArgs): Promise<Discov
     await loadDatePage(exclusion);
   } else {
     const bucket = await resolveStoredBucket(args);
+    // Story 15.5: the flag survives the `DATE` fallback below, so the client still asks for a rebuild (contracts 2.3).
+    stale = bucket?.stale ?? false;
     if (bucket) {
       storedSurvivors = await survivingIds(bucket.ids.slice(0, DISCOVERY_STORED_LIST_MAX), conditions);
     }
@@ -277,5 +280,5 @@ export async function readDiscoveryPage(args: DiscoveryReadArgs): Promise<Discov
     durationMs: Date.now() - startedAt,
   }));
 
-  return { items: pageItems, hasMore, totalCount, discovery: { ids: storedSurvivors, generatedAt, stale: false, source } };
+  return { items: pageItems, hasMore, totalCount, discovery: { ids: storedSurvivors, generatedAt, stale, source } };
 }

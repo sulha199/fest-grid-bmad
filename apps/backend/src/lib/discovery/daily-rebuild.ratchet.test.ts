@@ -17,9 +17,9 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-/** Files that hand a `dailyRunAt` to a write (`dailyRunAt:` or shorthand), other than the store itself and the daily run. */
+/** Files that hand a `dailyRunAt` to a write (`dailyRunAt:` or shorthand), other than the two stores themselves and the daily run. */
 export function dailyRunWriterProblems(files: { path: string; source: string }[]): string[] {
-  const allowed = new Set(['lib/discovery/daily-rebuild.ts', 'lib/discovery/anonymous-bucket-store.ts']);
+  const allowed = new Set(['lib/discovery/daily-rebuild.ts', 'lib/discovery/anonymous-bucket-store.ts', 'lib/discovery/user-bucket-store.ts']);
   return files
     .filter((f) => !allowed.has(f.path) && /\bdailyRunAt\b\s*[:,}]/.test(stripComments(f.source)) && /writeAnonymousBucket|writeUserBucket/.test(stripComments(f.source)))
     .map((f) => `${f.path} passes dailyRunAt to a write`);

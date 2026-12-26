@@ -342,6 +342,7 @@ export function FeedContent() {
             content: (
               <EventListView
                 status={listStatus === "pending" ? "loading" : listStatus}
+                viewerTimezone={timezone}
                 events={events}
                 errorMessage={t("errorState")}
                 errorDetail={error?.message || "Unknown error"}
