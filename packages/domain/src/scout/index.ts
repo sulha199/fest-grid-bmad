@@ -1,0 +1,8 @@
+// `@festgrid/domain/scout` (Story 16.4): a sub-path export only, like `discovery`, `geolocation` and `shared`;
+// it is not re-exported from the package root.
+export * from './config.js';
+export * from './scout-filter-input.js';
+export * from './scout-filter-cap.js';
+export { buildScoutCondition, findScoutFilterProblem, SCOUT_CONDITION_FIELDS } from './build-scout-condition.js';
+export type { ScoutPlaces, ScoutFilterProblem } from './build-scout-condition.js';
+export { buildScoutListKey, hasDeviceMoved } from './scout-list-key.js';

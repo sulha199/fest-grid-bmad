@@ -81,6 +81,10 @@
     "./discovery": {
       "types": "./dist/discovery/index.d.ts",
       "default": "./dist/discovery/index.js"
+    },
+    "./scout": {
+      "types": "./dist/scout/index.d.ts",
+      "default": "./dist/scout/index.js"
     }
   },
   "scripts": {

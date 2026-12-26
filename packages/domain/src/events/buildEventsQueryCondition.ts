@@ -261,6 +261,17 @@ export function getDays(fromStr: string, toStr: string, dow: DayOfWeek[]): strin
   return res;
 }
 /**
+ * Story 16.4 (G3-5): the one `notEnded` leaf (the viewer's wall clock and day in `timezone`),
+ * shared by `buildTemporalCondition` (`TODAY`, `NEXT_7_DAYS`) and the Scout builder.
+ */
+export function buildNotEndedCondition(now: Date, timezone?: string | null): QueryCondition {
+  return {
+    field: 'scheduleEndedBoundary',
+    operator: 'notEnded',
+    value: { now: resolveZonedNowISO(now, timezone), today: resolveTodayISO(now, timezone) },
+  };
+}
+/**
  * AD-20 Rules 2-3: translates the temporal filter's committed value into a `QueryCondition`.
  * `UPCOMING` reuses the existing, unmodified `scheduleDateRange`/`overlaps` mechanism (zero new
  * SQL). `TODAY` ANDs that same `overlaps` condition with exactly one new `scheduleEndedBoundary`/
@@ -289,7 +300,7 @@ function buildTemporalCondition(
       operator: 'and',
       conditions: [
         { field: 'scheduleDateRange', operator: 'overlaps', value: { from: todayISO, to: todayISO } },
-        { field: 'scheduleEndedBoundary', operator: 'notEnded', value: { now: resolveZonedNowISO(now, timezone), today: todayISO } },
+        buildNotEndedCondition(now, timezone),
       ],
     };
   }
@@ -300,7 +311,7 @@ function buildTemporalCondition(
       operator: 'and',
       conditions: [
         { field: 'scheduleDateRange', operator: 'overlaps', value: { from: todayISO, to: lastDayISO } },
-        { field: 'scheduleEndedBoundary', operator: 'notEnded', value: { now: resolveZonedNowISO(now, timezone), today: todayISO } },
+        buildNotEndedCondition(now, timezone),
       ],
     };
   }

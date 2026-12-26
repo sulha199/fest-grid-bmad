@@ -135,13 +135,22 @@ const LEAF_BUILDER_IDENTIFIERS = [
 
 const LEAF_BUILDER_DEFINITION_FILE = resolve(DOMAIN_SRC_ROOT, 'events', 'buildEventsQueryCondition.ts');
 const COMPILE_FILTER_NODE_FILE = resolve(DOMAIN_SRC_ROOT, 'ai-event-filters', 'compile-filter-node.ts');
-const CHECK1_ALLOWED_FILES = new Set([LEAF_BUILDER_DEFINITION_FILE, COMPILE_FILTER_NODE_FILE]);
+// Story 16.4: the Scout builder is the third sanctioned caller. It reuses the leaf builders (one definition
+// per field, no second copy); `scout-time-window.ts` calls `buildTemporalCondition` for `TODAY` and `NEXT_7_DAYS`.
+const SCOUT_BUILDER_FILE = resolve(DOMAIN_SRC_ROOT, 'scout', 'build-scout-condition.ts');
+const SCOUT_TIME_WINDOW_FILE = resolve(DOMAIN_SRC_ROOT, 'scout', 'scout-time-window.ts');
+const CHECK1_ALLOWED_FILES = new Set([
+  LEAF_BUILDER_DEFINITION_FILE,
+  COMPILE_FILTER_NODE_FILE,
+  SCOUT_BUILDER_FILE,
+  SCOUT_TIME_WINDOW_FILE,
+]);
 
 function identifierPattern(identifier: string): RegExp {
   return new RegExp(`\\b${identifier}\\b`);
 }
 
-test('Check 1: leaf-builder identifiers are confined to buildEventsQueryCondition.ts and compile-filter-node.ts', () => {
+test('Check 1: leaf-builder identifiers are confined to buildEventsQueryCondition.ts, compile-filter-node.ts and the two Scout builder files', () => {
   const files = collectAllFiles();
   const allOffenders: string[] = [];
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -30,3 +30,24 @@ for (const barrel of barrels) {
     assert.equal(typeof loaded, 'object');
   });
 }
+
+test('./scout is declared in package.json exports, points at dist/scout/index.js and exposes the Story 16.4 surface', async () => {
+  const pkg = JSON.parse(readFileSync(join(srcDir, '..', 'package.json'), 'utf8')) as {
+    exports: Record<string, { types: string; default: string }>;
+  };
+  assert.deepEqual(pkg.exports['./scout'], { types: './dist/scout/index.d.ts', default: './dist/scout/index.js' });
+  const scout = await import(pathToFileURL(join(srcDir, 'scout', 'index.ts')).href);
+  for (const name of [
+    'normalizeScoutFilterParts', 'validateScoutFilterParts', 'keywordHasLetterOrDigit', 'evaluateScoutFilterCap',
+    'buildScoutCondition', 'findScoutFilterProblem', 'buildScoutListKey', 'hasDeviceMoved',
+  ]) {
+    assert.equal(typeof scout[name], 'function', name);
+  }
+  assert.equal(typeof scout.ScoutFilterCapReachedError, 'function');
+  assert.equal(scout.SCOUT_KEYWORD_MAX_LENGTH, 100);
+  assert.equal(scout.SCOUT_MOVE_MIN_METERS, 500);
+  assert.equal(scout.SCOUT_CONDITION_FIELDS.length, 9);
+  // Sub-path only: the package root does not carry it.
+  const root = await import(pathToFileURL(join(srcDir, 'index.ts')).href);
+  assert.equal(root.buildScoutCondition, undefined);
+});
