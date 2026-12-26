@@ -55,6 +55,7 @@ Start condition checked by the root on 2026-12-26: slices C15 and C16 are merged
 
 - This batch builds the API part only: `nextDiscoveryBatch`, the record of `discovered_ids` inside `recordDiscoveryRead`, and the ranking use of it on the next build. The client batch calls are batch `s-C17-web`. (root, applying the split above)
 - The label of a signed-in `ids` call is `DATE` when personalization is off, with the access check on every call. This settles the open entry of `deferred-work.md` about `source: OWN` for `ids` calls. (`discovery-shared-contracts.md`, section 2.3)
+- The duplicate user-settings read is folded this way: `readDiscoveryPage` returns whether personalization is on for the caller, and `Query.discovery` passes it as one added property in the same `recordDiscoveryRead` call. This changes the line that `discovery-shared-contracts.md` 2.6 says does not change; the contract text is updated to match in the same story. (owner, 2026-12-26, question of the root session)
 
 ## Story 15.10
 
