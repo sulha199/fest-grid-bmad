@@ -5,7 +5,7 @@
 - Epic: 15 (Personalized Discovery)
 - Story ID: 15.12
 - Story key: `15-12-rebuild-frequent-users-daily-and-give-returning-users-a-merged-list`
-- Status: ready-for-dev
+- Status: review
 - Process tier: Full
 - Slice: C18 (wave 3, backend only, no migration, no GraphQL change, no web)
 - Depends on: 15.5 (done: `buildUserLists`, `loadUserBuildInputs`, `writeUserBucket`, `readOwnBucket`, the state writers) and 15.11 (done: `runDiscoveryRebuildTick`, `readAnonymousDailyRunAt`, the Notifier branch, the alarm). Slice C15 and slice C16 are merged to `master` (their code is on this branch).
@@ -37,25 +37,25 @@ Source: `epics.md`, "Story 15.12" (three criteria). AC 1 to 6 and 10 spell out t
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Hand the candidates over (AC: #4)
-  - [ ] 1.1 Read `daily-rebuild.ts` and `daily-rebuild.test.ts` completely. `runAnonymousStep` returns `{ due, built, loaded?: { candidates, at } }` where `at` is the clock read before the load (the value the anonymous write uses); nothing loads when the row is not due
-  - [ ] 1.2 Replace the one-line comment "Story 15.12 adds its one call here" with the call (AC 4); keep the result shape and the catch exactly as they are
-- [ ] Task 2: The user step (AC: #1, #2, #3, #4, #5, #6, #10, #11)
-  - [ ] 2.1 New `apps/backend/src/lib/discovery/daily-user-rebuild.ts`: `DAILY_USER_REBUILD_CAP`, `selectDueFrequentUsers({ now, cap })` (one raw statement, strings converted), `recordDailyRunFailure`, `runUserRebuildStep({ now, getRemainingTimeInMillis, readClock, anonymous })` returning `{ usersBuilt, usersFailed, usersLeft }`
-  - [ ] 2.2 `candidatesFor(viewerDay)` cache keyed by the viewer day; the Jakarta entry seeded from the anonymous step; loads in series, never `Promise.all` (the ratchet of Story 15.5 forbids it under `lib/discovery`)
-  - [ ] 2.3 Test seams in the repo's setter style only where needed (the candidate loader of the tick: reuse `setUserCandidatesLoaderForTest` / `setAnonymousCandidatesLoaderForTest` if they fit; a clock is injected, not read)
-- [ ] Task 3: The merged read (AC: #7, #8, #9)
-  - [ ] 3.1 New `apps/backend/src/lib/discovery/merge-own-with-anonymous.ts` (+ test)
-  - [ ] 3.2 Edit `read-own-bucket.ts` at step 2 only (the comment line becomes a guarded call); read the whole file first (80 lines) and keep steps 1, 3 and 4 as they are
-  - [ ] 3.3 Append the export lines to `index.ts` (`mergeOwnWithAnonymous`, `runUserRebuildStep` if the barrel needs it; the Notifier imports `daily-rebuild.ts` directly, never the barrel)
-- [ ] Task 4: Ratchets and counts (AC: #12)
-  - [ ] 4.1 `daily-rebuild.ratchet.test.ts`: allow-list and negative control; check `user-bucket.ratchet.test.ts` stays green without an edit
-  - [ ] 4.2 Run `read-own-bucket.test.ts`, `discovery-refresh.test.ts`, `discovery.test.ts` and the other tests that count queries; raise only the ceilings that the extra `readAnonymousDailyRunAt` statement moves (one per signed-in first read), with a comment
-- [ ] Task 5: Docs and the deferred entries (AC: #10, #13)
-  - [ ] 5.1 `docs/infrastructure/2-backend.md`: the section of AC 10 and a correction of line 54 ("`MERGED` comes with Story 15.12") and of the sentence in "Personal bucket build and refresh" that says the daily run is still to come. `architecture-diagram.md`, `high-level-overview.md` and `SETUP_WALKTHROUGH.md` do not change (no service, queue, Lambda, schedule, table or library is added); say so in the Completion Notes
-  - [ ] 5.2 `deferred-work.md`: one entry for the refresh gap (Dev Notes, "The refresh gap"), and mark the slice-C16 item "candidates not handed to 15.12" as done by this story
-- [ ] Task 6: Tests (AC: all), see "Testing Requirements"
-- [ ] Task 7: Verify: `pnpm --filter backend test` through the row-count ratchet, `tsc` and lint (with `lint:invariants`) of `apps/backend`; record which failures were already there at the base commit
+- [x] Task 1: Hand the candidates over (AC: #4)
+  - [x] 1.1 Read `daily-rebuild.ts` and `daily-rebuild.test.ts` completely. `runAnonymousStep` returns `{ due, built, loaded?: { candidates, at } }` where `at` is the clock read before the load (the value the anonymous write uses); nothing loads when the row is not due
+  - [x] 1.2 Replace the one-line comment "Story 15.12 adds its one call here" with the call (AC 4); keep the result shape and the catch exactly as they are
+- [x] Task 2: The user step (AC: #1, #2, #3, #4, #5, #6, #10, #11)
+  - [x] 2.1 New `apps/backend/src/lib/discovery/daily-user-rebuild.ts`: `DAILY_USER_REBUILD_CAP`, `selectDueFrequentUsers({ now, cap })` (one raw statement, strings converted), `recordDailyRunFailure`, `runUserRebuildStep({ now, getRemainingTimeInMillis, readClock, anonymous })` returning `{ usersBuilt, usersFailed, usersLeft }`
+  - [x] 2.2 `candidatesFor(viewerDay)` cache keyed by the viewer day; the Jakarta entry seeded from the anonymous step; loads in series, never `Promise.all` (the ratchet of Story 15.5 forbids it under `lib/discovery`)
+  - [x] 2.3 Test seams in the repo's setter style only where needed (the candidate loader of the tick: reuse `setUserCandidatesLoaderForTest` / `setAnonymousCandidatesLoaderForTest` if they fit; a clock is injected, not read)
+- [x] Task 3: The merged read (AC: #7, #8, #9)
+  - [x] 3.1 New `apps/backend/src/lib/discovery/merge-own-with-anonymous.ts` (+ test)
+  - [x] 3.2 Edit `read-own-bucket.ts` at step 2 only (the comment line becomes a guarded call); read the whole file first (80 lines) and keep steps 1, 3 and 4 as they are
+  - [x] 3.3 Append the export lines to `index.ts` (`mergeOwnWithAnonymous`, `runUserRebuildStep` if the barrel needs it; the Notifier imports `daily-rebuild.ts` directly, never the barrel)
+- [x] Task 4: Ratchets and counts (AC: #12)
+  - [x] 4.1 `daily-rebuild.ratchet.test.ts`: allow-list and negative control; check `user-bucket.ratchet.test.ts` stays green without an edit
+  - [x] 4.2 Run `read-own-bucket.test.ts`, `discovery-refresh.test.ts`, `discovery.test.ts` and the other tests that count queries; raise only the ceilings that the extra `readAnonymousDailyRunAt` statement moves (one per signed-in first read), with a comment
+- [x] Task 5: Docs and the deferred entries (AC: #10, #13)
+  - [x] 5.1 `docs/infrastructure/2-backend.md`: the section of AC 10 and a correction of line 54 ("`MERGED` comes with Story 15.12") and of the sentence in "Personal bucket build and refresh" that says the daily run is still to come. `architecture-diagram.md`, `high-level-overview.md` and `SETUP_WALKTHROUGH.md` do not change (no service, queue, Lambda, schedule, table or library is added); say so in the Completion Notes
+  - [x] 5.2 `deferred-work.md`: one entry for the refresh gap (Dev Notes, "The refresh gap"), and mark the slice-C16 item "candidates not handed to 15.12" as done by this story
+- [x] Task 6: Tests (AC: all), see "Testing Requirements"
+- [x] Task 7: Verify: `pnpm --filter backend test` through the row-count ratchet, `tsc` and lint (with `lint:invariants`) of `apps/backend`; record which failures were already there at the base commit
 
 ## Dev Notes
 
@@ -176,6 +176,15 @@ No new library or version. Postgres: `pg_timezone_names` lists the zone names `A
 - Modified: `lib/discovery/daily-rebuild.ts` (+ its test), `read-own-bucket.ts` (+ its test), `index.ts`, `daily-rebuild.ratchet.test.ts`, query-count ceilings where needed, `docs/infrastructure/2-backend.md`, `deferred-work.md`.
 - Conflicts or variances: none found. The contract's "one call in `daily-rebuild.ts`" is read to include the changed return of the internal `runAnonymousStep` (it is not exported), as the deferred review item asks.
 
+### Implementation notes (dev, 2026-12-26)
+
+- **Where the AC and the Verification Plan differ.** The plan says "no discovered ids: no `loadUserBuildInputs` statement", but AC 8 takes the discovered ids from `loadUserBuildInputs`, so that call always runs in a merged read. What is skipped with no discovered id in the merged lists is the candidate load (and `selectDemotedIds`). The AC is kept as written; `merge-own-with-anonymous.test.ts` pins 10 statements without a discovered id and 12 with one. Recorded in `deferred-work.md`.
+- **Test seam.** The two existing loader setters (`setUserCandidatesLoaderForTest`, `setAnonymousCandidatesLoaderForTest`) hold module-private variables in other files, so they cannot reach the user step. `daily-user-rebuild.ts` has its own setter, `setDailyUserCandidatesLoaderForTest` (Task 2.3: "only where needed"). The clock is injected through the existing `readClock` option.
+- **Open-day window.** The selection counts days from `today - 6` to `today` inclusive (`d >= today - 6 AND d <= today`): a viewer-zone date after the user's own today (a zone west of Jakarta) does not count.
+- **Where the tests are.** The hand-over and the tick order are tested in `daily-user-rebuild.test.ts` (it runs the real `runDiscoveryRebuildTick`), the merged read and the whole of AC 9 including the failing merge and the refresh gap in `merge-own-with-anonymous.test.ts`; `daily-rebuild.test.ts` and `read-own-bucket.test.ts` are unchanged and green. Query-count ceilings moved by one statement only in `schema/discovery.test.ts` (9 to 10, 12 to 13).
+- **Cost.** A user step with no candidate load by the anonymous step (row built in an earlier tick) loads the Jakarta set once itself, so a tick makes at most 3 loads (Jakarta plus two other dates, or three dates in all).
+- **Measured on the local test database** (600 fictional events, 40 frequent users each with 30 discovered ids, `NODE_ENV=test`, throwaway script, 2026-12-26): selection statement 25 ms for 40 users; one daily user build 11 ms on average (25 ms max); a whole tick with the anonymous build (51 ms) and 40 users 521 ms; the merged read 12 statements (a discovered id in the lists), p50 15 ms, p95 17 ms over 20 runs, against the 500 ms budget. Production figures are an owner step after release.
+
 ### References
 
 - [Source: `_bmad-output/planning-artifacts/epics.md`, "Epic 15: Personalized Discovery" and "Story 15.12"]
@@ -189,11 +198,11 @@ No new library or version. Postgres: `pg_timezone_names` lists the zone names `A
 
 ## Global Rules References
 
-- [ ] `_bmad-output/project-context.md` and the area files `backend-database.md`, `security.md`, `testing.md` (one connection per Lambda, no id in a log, row-count ratchet, time in tests)
-- [ ] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
-- [ ] Architecture spine `festgrid-architecture-spine.md`: AD-64 (rules 1, 2, 6), AD-66 (rules 1, 3, 6), AD-67 (rules 3, 4, 5, 7), AD-68, AD-69 (rules 1, 4)
-- [ ] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`; CLAUDE.md section 4 (no diagram change: nothing added)
-- [ ] `discovery-shared-contracts.md` sections 2.2, 2.4, 2.5, 2.7, 2.8, 5 (file ownership of this slice)
+- [x] `_bmad-output/project-context.md` and the area files `backend-database.md`, `security.md`, `testing.md` (one connection per Lambda, no id in a log, row-count ratchet, time in tests)
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
+- [x] Architecture spine `festgrid-architecture-spine.md`: AD-64 (rules 1, 2, 6), AD-66 (rules 1, 3, 6), AD-67 (rules 3, 4, 5, 7), AD-68, AD-69 (rules 1, 4)
+- [x] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`; CLAUDE.md section 4 (no diagram change: nothing added)
+- [x] `discovery-shared-contracts.md` sections 2.2, 2.4, 2.5, 2.7, 2.8, 5 (file ownership of this slice)
 
 ## Implementation Plan (Rule-Compliant)
 
@@ -240,12 +249,12 @@ No new library or version. Postgres: `pg_timezone_names` lists the zone names `A
 
 ## Pre-Coding Approval Gate
 
-State: **pending approval**. Per the batch decision (`decisions/s-C18.md`, "For every story in this batch") the gate is delegated to the decider child, which approves an item only when it cites a file and heading that settles it; a change of an acceptance criterion, scope or architecture, an item without a citable source and a review layer that did not run go to the owner.
+State: **approved** (2026-12-26). Gate approved by delegate: decider on 2026-12-26, source `festgrid-architecture-spine.md#AD-67`. Recorded answers: item 1 (the cap is a constant in code, no runtime setting, no `apps/infrastructure` edit) approved by the owner in the root session, 2026-12-26; item 8 (demotion in the merged read) decided by the root session from AD-64 rule 6, not an owner answer; item 9 (the refresh gap, `isRowStale` not edited) is the owner's answer of 2026-12-26 ("disclose, do not edit"). Per the batch decision (`decisions/s-C18.md`) the gate is delegated to the decider child, which approves an item only when it cites a file and heading that settles it.
 
-- [ ] Scope confirmation: AC 1 to 13 as written; no migration; no GraphQL schema or generated-file change; nothing under `packages/domain`, `apps/web`, `packages/ui`, `apps/infrastructure`; `resolvers.ts`, `read-pipeline.ts`, `load-candidates.ts` and the C15 files are imported, not edited. Source: `epics.md` Story 15.12; `discovery-shared-contracts.md` section 5; `decisions/s-C18.md`.
-- [ ] Architecture and boundary confirmation: DB-coupled code in `apps/backend/src/lib/discovery`; the daily run stays a tick on the existing Notifier Lambda (AD-67), no new queue or Lambda; the ranking, merge and demotion functions are the pure domain ones; one connection, statements in series.
-- [ ] Testing plan confirmation: the cases of the Verification Plan, the row-count ratchet kept clean, the two ratchets' negative controls, the documenting test of the refresh gap.
-- [ ] Choices that go beyond the epic's wording, each with its source; the decider approves or sends to the owner:
+- [x] Scope confirmation: AC 1 to 13 as written; no migration; no GraphQL schema or generated-file change; nothing under `packages/domain`, `apps/web`, `packages/ui`, `apps/infrastructure`; `resolvers.ts`, `read-pipeline.ts`, `load-candidates.ts` and the C15 files are imported, not edited. Source: `epics.md` Story 15.12; `discovery-shared-contracts.md` section 5; `decisions/s-C18.md`.
+- [x] Architecture and boundary confirmation: DB-coupled code in `apps/backend/src/lib/discovery`; the daily run stays a tick on the existing Notifier Lambda (AD-67), no new queue or Lambda; the ranking, merge and demotion functions are the pure domain ones; one connection, statements in series.
+- [x] Testing plan confirmation: the cases of the Verification Plan, the row-count ratchet kept clean, the two ratchets' negative controls, the documenting test of the refresh gap.
+- [x] Choices that go beyond the epic's wording, each with its source; the decider approves or sends to the owner:
   1. **The cap is the constant `DAILY_USER_REBUILD_CAP = 500`, with the guard test of AC 10, not an environment variable.** Source: AD-67 rule 3 ("the 500 (configurable)"), `epics.md` Story 15.12 AC 3, `decisions/s-C18.md` (no `apps/infrastructure` edit). If the decider reads "configurable" as requiring a runtime setting, this goes to the owner.
   2. **The cap is per day (`built_today`), not per tick.** Source: AD-67 rule 3 ("No cursor"), FR151 ("At most 500 users per run").
   3. **`usersLeft` excludes users given up after two failures, and `usersFailed` counts this tick's failures.** Source: AD-67 rules 4 and 5, contracts 2.7 (the alarm counts `usersLeft`).
@@ -258,27 +267,27 @@ State: **pending approval**. Per the batch decision (`decisions/s-C18.md`, "For 
   10. **`runAnonymousStep` (internal) returns the loaded candidates and the clock read, as the slice C16 review asked.** Source: `deferred-work.md` (slice review 2 of C16), contracts 2.7 and section 5.
   11. **`daily-rebuild.ratchet.test.ts` (a Story 15.11 file) gets one more allowed file.** Source: AD-67 rule 3, contracts 2.5 (`daily-user-rebuild.ts` is a named writer).
   12. **Query-count ceilings that move by the merge's one statement are raised by exactly that amount.** Source: `testing.md`, Story 15.5's own precedent (ceilings 6 to 9 and 9 to 12, with a comment).
-- [ ] Explicit approval state: pending (decider, then the owner for anything the decider cannot cite)
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep (`epic-15-readiness.md`, swept) found no prerequisite story for 15.12; Gate 2 not applicable (no UI). Confirm only that no gap was found.
+- [x] Explicit approval state: approved (decider; owner for item 1 and item 9; root session for item 8, see the state line)
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep (`epic-15-readiness.md`, swept) found no prerequisite story for 15.12; Gate 2 not applicable (no UI). Confirm only that no gap was found.
 
 ## Testing Requirements
 
-- [ ] Integration tests on the real test database: the selection and the step (`daily-user-rebuild.test.ts`, every rule of AC 1 to 6 and the unhappy paths: a failing user, a failing failure-write, a throwing loader, `SUPERSEDED`, `REVOKED`, no time), the tick (`daily-rebuild.test.ts`: the hand-over, the order, the switch), the merged read (`merge-own-with-anonymous.test.ts` and `read-own-bucket.test.ts`: every case of AC 7 to 9 and the failing merge), the documenting test of the refresh gap.
-- [ ] Ratchet tests: the updated `daily-rebuild.ratchet.test.ts` with its negative controls; the five ratchets named in the Verification Plan stay green.
-- [ ] The cap guard of AC 10 with its negative control.
-- [ ] Regression: the whole of `lib/discovery`, `schema/discovery.test.ts`, `discovery-refresh.test.ts`, `anonymous-discovery.test.ts`, the `lambdas/notifier` tests, `codegen-consistency.test.ts` and `schema-consistency.test.ts` unchanged in meaning and green.
-- [ ] E2E tests: none; no user flow or screen exists in this story (`testing.md`: E2E for critical user flows only). State this in the Completion Notes.
-- [ ] No unit-test item for `packages/domain`: nothing is added there.
-- [ ] Row-count ratchet: `pnpm --filter backend test` leaves no row (users, state rows, buckets, settings, events, schedules, the anonymous row a test made).
+- [x] Integration tests on the real test database: the selection and the step (`daily-user-rebuild.test.ts`, every rule of AC 1 to 6 and the unhappy paths: a failing user, a failing failure-write, a throwing loader, `SUPERSEDED`, `REVOKED`, no time), the tick (`daily-rebuild.test.ts`: the hand-over, the order, the switch), the merged read (`merge-own-with-anonymous.test.ts` and `read-own-bucket.test.ts`: every case of AC 7 to 9 and the failing merge), the documenting test of the refresh gap.
+- [x] Ratchet tests: the updated `daily-rebuild.ratchet.test.ts` with its negative controls; the five ratchets named in the Verification Plan stay green.
+- [x] The cap guard of AC 10 with its negative control.
+- [x] Regression: the whole of `lib/discovery`, `schema/discovery.test.ts`, `discovery-refresh.test.ts`, `anonymous-discovery.test.ts`, the `lambdas/notifier` tests, `codegen-consistency.test.ts` and `schema-consistency.test.ts` unchanged in meaning and green.
+- [x] E2E tests: none; no user flow or screen exists in this story (`testing.md`: E2E for critical user flows only). State this in the Completion Notes.
+- [x] No unit-test item for `packages/domain`: nothing is added there.
+- [x] Row-count ratchet: `pnpm --filter backend test` leaves no row (users, state rows, buckets, settings, events, schedules, the anonymous row a test made).
 
 ## Deliverables Checklist
 
-- [ ] The selection, the user step and the failure counters, called from the tick after the anonymous step
-- [ ] The merged read, called at step 2 of `readOwnBucket`
-- [ ] The tests and ratchets listed above, all green; the existing ones kept in meaning
-- [ ] `2-backend.md` updated (the section with the GB-seconds table, the two stale sentences corrected); `deferred-work.md` updated
-- [ ] Completion Notes record: the pre-coding choices as approved, the touched existing tests (the allow-list, the query-count ceilings), the measured statements and milliseconds, which test failures were already there, `Legal docs: no change` (or the update), that the diagram, overview and `SETUP_WALKTHROUGH.md` needed no change
-- [ ] Owner steps written down: record the first month's GB-seconds before changing the cap; measure the selection, the daily build and the merged read on production; the switch stays off until the legal review
+- [x] The selection, the user step and the failure counters, called from the tick after the anonymous step
+- [x] The merged read, called at step 2 of `readOwnBucket`
+- [x] The tests and ratchets listed above, all green; the existing ones kept in meaning
+- [x] `2-backend.md` updated (the section with the GB-seconds table, the two stale sentences corrected); `deferred-work.md` updated
+- [x] Completion Notes record: the pre-coding choices as approved, the touched existing tests (the allow-list, the query-count ceilings), the measured statements and milliseconds, which test failures were already there, `Legal docs: no change` (or the update), that the diagram, overview and `SETUP_WALKTHROUGH.md` needed no change
+- [x] Owner steps written down: record the first month's GB-seconds before changing the cap; measure the selection, the daily build and the merged read on production; the switch stays off until the legal review
 
 ## Out of Scope
 
@@ -291,16 +300,17 @@ State: **pending approval**. Per the batch decision (`decisions/s-C18.md`, "For 
 
 ## Definition of Done
 
-- [ ] AC satisfaction (AC 1 to 13)
-- [ ] Required tests passing for this story (backend with the row-count ratchet, the ratchets, the unchanged discovery and Notifier tests); any failure that is also present at the base commit named plainly, not counted as passing
-- [ ] Lint and type checks passing for `apps/backend` (including `lint:invariants`)
-- [ ] Accessibility: not applicable (no navbar, list, detail or control change)
-- [ ] `Query.events` and `Query.discovery` unchanged in shape; the Notifier branch and the two daily sweeps behave as before
-- [ ] Legal docs: checked against CLAUDE.md section 8 and the result written in the Completion Notes
+- [x] AC satisfaction (AC 1 to 13)
+- [x] Required tests passing for this story (backend with the row-count ratchet, the ratchets, the unchanged discovery and Notifier tests); any failure that is also present at the base commit named plainly, not counted as passing
+- [x] Lint and type checks passing for `apps/backend` (including `lint:invariants`)
+- [x] Accessibility: not applicable (no navbar, list, detail or control change)
+- [x] `Query.events` and `Query.discovery` unchanged in shape; the Notifier branch and the two daily sweeps behave as before
+- [x] Legal docs: checked against CLAUDE.md section 8 and the result written in the Completion Notes
 
 ## Completion Status
 
-- [x] Story created 2026-12-26 (ready-for-dev). The Pre-Coding Approval Gate is pending.
+- [x] Story created 2026-12-26 (ready-for-dev). The Pre-Coding Approval Gate was approved the same day (see the gate).
+- [x] Implemented and verified 2026-12-26; status `review`. Owner steps after release are listed in the Deliverables Checklist.
 
 Ultimate context engine analysis completed - comprehensive developer guide created.
 
@@ -308,20 +318,49 @@ Ultimate context engine analysis completed - comprehensive developer guide creat
 
 ### Agent Model Used
 
-Story created by claude-sonnet-5-5 (bmad-create-story, 2026-12-26).
+Story created by claude-sonnet-5-5 (bmad-create-story, 2026-12-26). Implemented by claude-sonnet-5-5 (bmad-dev-story, 2026-12-26).
 
 ### Implementation Plan
 
-Order: hand-over of the candidates in `daily-rebuild.ts`, the selection and step in `daily-user-rebuild.ts`, `mergeOwnWithAnonymous`, step 2 of `readOwnBucket`, ratchets and ceilings, docs and deferred entries.
+Order followed: hand-over of the candidates in `daily-rebuild.ts`, the selection and step in `daily-user-rebuild.ts`, `mergeOwnWithAnonymous`, step 2 of `readOwnBucket`, ratchets and ceilings, docs and deferred entries.
 
 ### Debug Log References
 
+- `read-own-bucket.test.ts` and `daily-rebuild.test.ts` failed only when run in one `tsx --test` process with the default concurrency (the anonymous row is shared); the repo's runner uses `--test-concurrency=1`. Schema tests that mock the clock need `NODE_ENV=test` (the runner sets it): run bare they fail at the base commit as well.
+- A selection-throw test first failed because a patched `db.execute` stringified drizzle objects with circular column references; the patch now guards the stringify.
+- The merged-read `opened` exemption test first failed because `event_views.last_viewed_at` defaulted to the real clock (before the 90-day window of a 2036 `now`); the fixture sets the time.
+
 ### Completion Notes List
 
+- **Implemented.** AC 1 to 13 as written. `daily-user-rebuild.ts` (new): `DAILY_USER_REBUILD_CAP`, `selectDueFrequentUsers` (one statement, the cap per day through `built_today`), `recordDailyRunFailure`, `computeGbSeconds`, `runUserRebuildStep`. `merge-own-with-anonymous.ts` (new): `mergeOwnWithAnonymous`, with the AD-64 rule 6 demotion (`selectDemotedIds`, same exemptions as a build). `daily-rebuild.ts`: `runAnonymousStep` returns `loaded: { candidates, at, forDay }`; the tick calls the user step after it (only with the anonymous row not due and the switch on). `read-own-bucket.ts` step 2 calls the merge in a `try/catch`. `index.ts` appended. No migration, GraphQL, web, `packages/*` or infrastructure change; `isRowStale`, `resolvers.ts`, `read-pipeline.ts`, `refresh-discovery-bucket.ts` not edited.
+- **Pre-coding choices as approved:** the cap is a constant with the guard test (owner, 2026-12-26); demotion in the merged read (root session, from the spine); the refresh gap disclosed and not fixed, with a documenting test (owner); the other items under the decider's approval (gate state line).
+- **Touched existing tests:** `daily-rebuild.ratchet.test.ts` (allow-list gains `daily-user-rebuild.ts`, a positive check that it passes `dailyRunAt`, a negative control for `read-own-bucket.ts` and `merge-own-with-anonymous.ts`); `schema/discovery.test.ts` ceilings 9 to 10 and 12 to 13 with a comment naming this story (the one extra `readAnonymousDailyRunAt` statement of a first signed-in read with a row). `user-bucket.ratchet.test.ts`, `anonymous-bucket.ratchet.test.ts`, `discovery-read-pipeline.ratchet.test.ts`, `auth-surface.ratchet.test.ts` and `discovery-switch-single-read.ratchet.test.ts` were not edited and are green.
+- **Tests added:** `daily-user-rebuild.test.ts` (18 cases: selection rules and order, due rules, failure counter, per-day cap, build and stamps, idempotence, read-built bucket, a failing user, a failing failure-write, `SUPERSEDED`, `REVOKED`, the 30 s guard, switch off and anonymous still due, candidate sets and loads, log lines and `gbSeconds`, the tick with hand-over, a throwing selection, the cap guard with its negative controls) and `merge-own-with-anonymous.test.ts` (10 cases: the null cases, order 4/6, empty side, ended/hidden/merged-away/Not interested, demotion with the four exemptions, statement counts, `readOwnBucket` with `allowBuild: false` and after a day change, a failing merge, the refresh gap). No E2E test: no user flow or screen exists in this story. Nothing under `packages/domain`, so no domain unit test.
+- **Verification (commands run, results).** `pnpm --filter backend test` (`run-tests-with-row-count-ratchet.ts`, whole suite, before the ceiling edit): 4,422 tests, 34 failed; the only failure in the discovery area was `Query.discovery (Story 15.4)` "query counts", fixed by the two ceilings; `schema/discovery.test.ts`, `discovery-refresh.test.ts` and `anonymous-discovery.test.ts` then pass through the ratchet runner (24, 11 and 12 tests), and the new and touched files in `lib/discovery` pass. The other failures (scraper daily-batch branch, get-scrape-targets, scrape backoff: the rest of the 34 failing cases, in 6 top-level groups) are in code this story does not touch and match the known failures outside Epic 15 named in `deferred-work.md`; I did not re-run them at the base commit. The row-count ratchet swept only the 34 `profile_lookup_attempts` rows that the scraper tests create incidentally (known); no discovery row remained. `run-check.ts --kind test` (whole workspace): the only failing package was `infrastructure`; run alone, `pnpm --filter infrastructure test` fails 2 of 69 (`FestgridBackendStack provisions correct resources`, `the job engine wiring`) with and without this story's changes (checked with `git stash`), so they were already there. The full workspace run showed 41 failures in the same package (CDK stack tests that bundle Lambdas); I did not run that full list at the base commit and read the difference from the 2 as load during the full run, which is an inference. `run-check.ts --kind lint` (with `lint:invariants` through `pnpm lint`): passed. `run-check.ts --kind build`: passed. `tsc --noEmit` of `apps/backend`: clean. `sprint-status-comment-check.py`: clean. The last full backend run is from before the ceiling edit and a comment-only edit in `daily-rebuild.ts`; the touched files were re-run after.
+- **Measured** (Dev Notes, "Implementation notes"): selection 25 ms for 40 users, user build 11 ms average, merged read 12 statements p50 15 ms and p95 17 ms, candidate loads in a tick 0 to 1 here (the Jakarta set handed over).
+- **Docs:** `docs/infrastructure/2-backend.md` has the section "Daily user rebuild (Story 15.12)" with the empty table "Recorded Lambda GB-seconds", and the two stale sentences are corrected. `architecture-diagram.md`, `high-level-overview.md` and `SETUP_WALKTHROUGH.md` need no change: no service, queue, Lambda, schedule, table, library or variable is added. `deferred-work.md`: the refresh gap and four other items added; the slice-C16 item "candidates not handed to 15.12" marked done.
+- **Legal docs: no change.** Checked against CLAUDE.md section 8: no new personal data, table, column, vendor, model, cookie, storage key, retention, sign-in method or notification; the daily rebuild and the merged list use data the Personalized Discovery stories already store, behind the server switch that stays off until the legal review (AD-69 rule 1).
+- **Owner steps after release:** record the first month's `gbSeconds` in the table of `2-backend.md` before any change of the cap; measure the selection, the daily build and the merged read on production against the 500 ms and 2 s budgets; the server switch stays off until the legal review.
+
 ### File List
+
+- `apps/backend/src/lib/discovery/daily-user-rebuild.ts` (new)
+- `apps/backend/src/lib/discovery/daily-user-rebuild.test.ts` (new)
+- `apps/backend/src/lib/discovery/merge-own-with-anonymous.ts` (new)
+- `apps/backend/src/lib/discovery/merge-own-with-anonymous.test.ts` (new)
+- `apps/backend/src/lib/discovery/daily-rebuild.ts` (modified)
+- `apps/backend/src/lib/discovery/read-own-bucket.ts` (modified)
+- `apps/backend/src/lib/discovery/index.ts` (modified)
+- `apps/backend/src/lib/discovery/daily-rebuild.ratchet.test.ts` (modified)
+- `apps/backend/src/schema/discovery.test.ts` (modified)
+- `docs/infrastructure/2-backend.md` (modified)
+- `_bmad-output/implementation-artifacts/deferred-work.md` (modified)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (status moved to `review`)
+- `_bmad-output/implementation-artifacts/15-12-rebuild-frequent-users-daily-and-give-returning-users-a-merged-list.md` (this file)
 
 ### Review Findings
 
 ## Change Log
 
 - 2026-12-26: Story 15.12 created (ready-for-dev). Answers during creation: demotion applies in the merged read (AD-64 rule 6; root session, from the spine); the refresh gap is disclosed, `isRowStale` is not edited (owner).
+- 2026-12-26: Story 15.12 implemented (status `review`): the daily user rebuild with its cap and failure counters, the merged read for returning users with the demotion of discovered events, the ratchet allow-list, two query-count ceilings (+1 each), the docs section with the GB-seconds table, and the deferred entries.

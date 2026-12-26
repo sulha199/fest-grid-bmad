@@ -49,7 +49,8 @@ async function runAnonymousStep(now: Date, getRemainingTimeInMillis: () => numbe
 
 /**
  * Story 15.11 (AD-67 rules 2 to 5, shared contracts 2.7): one tick of the daily discovery rebuild, called by the Notifier for
- * `{ jobType: 'discovery-rebuild' }`. Before 05:30 UTC it waits while the day's scrape is unsettled; then it builds the anonymous row when due.
+ * `{ jobType: 'discovery-rebuild' }`. Before 05:30 UTC it waits while the day's scrape is unsettled; then it builds the anonymous row when due and,
+ * once that row is done, rebuilds the frequent users (Story 15.12, `runUserRebuildStep`, server switch on).
  * Never throws: an error is logged by name only and the next 5-minute tick retries (the row stays due). Logs counts and durations only.
  */
 export async function runDiscoveryRebuildTick({ now, getRemainingTimeInMillis, readClock = () => new Date() }: {
