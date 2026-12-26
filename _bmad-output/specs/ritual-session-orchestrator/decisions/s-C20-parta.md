@@ -26,6 +26,10 @@ Batch `s-C20-parta` runs slice C20 (`epic-11-12-execution-slices.md`, Epic 16 wa
 
 - Also read: `scout-shared-contracts.md`, headings "4. Shared types", "5. Domain" and "6. Query condition"
 
+### Gate approval 2026-12-26
+
+- Pre-Coding Approval Gate: approved by the owner on 2026-12-26.
+
 ## Story 16.5
 
 - Also read: `scout-shared-contracts.md`, headings "3. Database", "4. Shared types", "7. API", "8. Web", "9. Analytics" and "10. Translations"
