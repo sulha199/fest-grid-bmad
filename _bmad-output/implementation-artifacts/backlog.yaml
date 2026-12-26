@@ -4589,3 +4589,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:events],
      note: "Deferred from: code review of story-15.3 web batch (2026-12-26). The EventListView string predates 15.3."}
+
+  FIND-261226-niy:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Story 15.3 web review 2 deferrals: stale list after failed clear refetch, Back leaving the site, settings cache race, midnight regroup, late recording start, missing browser matrices",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: code review round 2 of story-15.3 web batch (2026-12-26). 6 findings."}

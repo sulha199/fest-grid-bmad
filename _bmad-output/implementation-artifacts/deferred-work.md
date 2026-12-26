@@ -1621,3 +1621,12 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `use-record-event-view.ts`: levels 1 and 2 go through a plain fetch without `keepalive`, so a tab close can drop them; `left` is not re-armed after a bfcache restore. Best-effort by design; sending on `visibilitychange` to hidden needs a product decision.
 - History Next and Previous stop at the loaded pages (`hasNextPage` false in the `fromList=history` branch), per contracts section 4.2; revisit with the owner.
 - Low: `['getMySettings', {}]` 5-minute staleness across accounts or tabs, a divergent `['getMySettings']` key in `onboarding-notification-step.tsx`, `e2e/history.spec.ts` never run, a failed level 0 still followed by the further call.
+
+## Deferred from: code review round 2 of story-15.3 web batch (2026-12-26)
+
+- `use-keep-view-history.ts` / `history-content.tsx`: a failed refetch after "Hapus semua" leaves the deleted entries on screen with the success toast (`isError` needs `!data`); the in-memory order is already empty.
+- `history-content.tsx` Back: `window.history.length > 1` is also true for an external or new-tab entry, so `router.back()` can leave the site.
+- `use-keep-view-history.ts`: `setQueryData` on `['getMySettings', {}]` without `cancelQueries`, so an in-flight read can overwrite the saved switch.
+- `history-content.tsx`: `new Date()` in a memo keyed on `items`; after local midnight a page append moves "Hari ini" entries to "Minggu ini".
+- `use-record-event-view.ts`: recording starts only after `getMySettings` resolves (a cold direct open credits the 10 s clock late); three `staleTime` values (5 min, 60 s, default) share one settings key.
+- No Playwright cases for `/en/history`, `/en/settings/account?tab=privacy` and the two dialogs in `responsive-overflow.spec.ts`, `responsive-popups.spec.ts` and `a11y.spec.ts`.
