@@ -184,6 +184,8 @@ test('Not interested API (Story 15.8)', async (t) => {
     assert.deepStrictEqual(await db.select().from(discoveryBuckets).where(eq(discoveryBuckets.userId, me)), bucketsBefore);
   });
 
+  // Note: the API's `db` is one connection, so these calls run one after the other; the cross-connection race is covered by the writer's
+  // statement shape (the answer is "the event is live", not a count of stored marks), not by this case.
   await t.test('two simultaneous true calls leave one row and no error', async () => {
     const results = await Promise.all([mark(c), mark(c)]);
     for (const r of results) { assert.ok(!r.errors, JSON.stringify(r.errors)); assert.strictEqual(r.data.setNotInterested, true); }

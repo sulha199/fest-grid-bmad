@@ -7,7 +7,8 @@ import { db } from '../../db/client.js';
  * One statement per call; the id is stored as given, never resolved to its merge winner.
  * - `value: true`: inserts `(user_id, event_id, created_at = now)` for an event that exists and is not soft-deleted. An existing mark keeps
  *   its `created_at` (the "3 marks in 7 days" rule reads it; a repeat call must not renew it) and the table is never updated. Returns `true` when
- *   the mark exists afterwards (inserted now or already there); `false`, writing nothing, when the event does not exist or is soft-deleted.
+ *   the event is live (the mark exists afterwards: inserted now or already there, also when a concurrent call inserted it); `false`, writing
+ *   nothing, when the event does not exist or is soft-deleted (a stale mark on a deleted event is not reported).
  * - `value: false` (Undo): deletes the caller's mark; always `true` (the mark is gone, also when there was none or the event is deleted).
  */
 export async function setNotInterested(args: { userId: string; eventId: string; value: boolean; now: Date }): Promise<boolean> {
@@ -16,19 +17,18 @@ export async function setNotInterested(args: { userId: string; eventId: string; 
     return true;
   }
   const nowIso = args.now.toISOString();
+  // The answer is "the event is live", read in the same statement as the insert: a conflict means the mark is already there (also when a
+  // concurrent call inserted it a moment ago, which this statement's snapshot cannot see), so counting the stored mark would answer `false` in that race.
   const rows = (await db.execute(sql`
-    WITH ins AS (
+    WITH ev AS (
+      SELECT e.id FROM events e WHERE e.id = ${args.eventId}::uuid AND e.deleted_at IS NULL
+    ), ins AS (
       INSERT INTO event_not_interested (user_id, event_id, created_at)
-      SELECT ${args.userId}::uuid, e.id, ${nowIso}::timestamptz
-      FROM events e WHERE e.id = ${args.eventId}::uuid AND e.deleted_at IS NULL
+      SELECT ${args.userId}::uuid, ev.id, ${nowIso}::timestamptz FROM ev
       ON CONFLICT (user_id, event_id) DO NOTHING
       RETURNING 1
     )
-    SELECT (SELECT count(*) FROM ins) + (
-      SELECT count(*) FROM event_not_interested n
-      JOIN events e ON e.id = n.event_id AND e.deleted_at IS NULL
-      WHERE n.user_id = ${args.userId}::uuid AND n.event_id = ${args.eventId}::uuid
-    ) AS marked
+    SELECT (SELECT count(*) FROM ev) AS marked
   `)) as unknown as Array<{ marked: string | number }>;
   return Number(rows[0]?.marked ?? 0) > 0;
 }

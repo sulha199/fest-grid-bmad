@@ -15,6 +15,7 @@ Start condition checked by the root on 2026-12-26: slices C15 and C16 are merged
 - A conflict listed in table 6.3 of `discovery-shared-contracts.md` is resolved without asking; a conflict that is not in the table goes to the owner. (owner, 2026-12-25, section 7)
 - The repository is public: no real post URLs, captions, account or event names, keys, tokens or database URLs in any committed file or pull request text. (`CLAUDE.md` section 5)
 - The root merges the code pull request of each batch (API first, then web) once every required check is green and no review item is open. A merge to `master` deploys to production. A child never merges, and the script runs without `--merge`. (owner, 2026-12-26, question of the root session)
+- A code review that asks how to handle its `patch` findings is answered "Leave as action items": the reviewer never applies patches, the author lane fixes them in the follow-up round. (owner, 2026-12-04, `root-consultant-spec.md` section 11.1; applied by the root)
 - Status after dev: in-progress
 - Status after review: in-progress
 
@@ -35,6 +36,20 @@ Start condition checked by the root on 2026-12-26: slices C15 and C16 are merged
 ### Gate approval 2026-12-26
 
 - Pre-Coding Approval Gate: approved by the owner on 2026-12-26, as written, with the four points the decider could not cite: the return semantics of the mutation, a repeat mark keeps its `created_at`, no per-user cap on marks, and a marked merge loser and its winner counting twice stays open. (owner, 2026-12-26, question of the root session)
+
+### Relayed answer 2026-12-26 (delegate: decider)
+
+- Question: Story 15.8 API review: the pull request changes apps/web/src/features/events/EventDetailWrapper.test.tsx (the contact-options test handler becomes async with a 300 ms delay, a flake fix unrelated to Not interested). The batch decisions say no web change except the generated types file. What should happen to it?
+- Answer: Move it out
+- Source: _bmad-output/specs/ritual-session-orchestrator/decisions/s-C17-api.md#For every story in this batch
+- Request: 45664bd1-d863-40fb-a3d3-d2c4934a8aea
+
+### Relayed answer 2026-12-26 (delegate: decider)
+
+- Question: How would you like to handle the 3 patch findings for Story 15.8? (1) the race in setNotInterested(true) that can return false for an existing mark: rewrite the CTE to return whether the live event exists; (2) revert the EventDetailWrapper.test.tsx edit (your answer above); (3) keep the story's File List in step.
+- Answer: Apply every patch
+- Source: _bmad-output/specs/ritual-session-orchestrator/decisions/s-C17-api.md#For every story in this batch
+- Request: 427a54a3-fd2e-4f11-81b7-ee6765f96191
 
 ## Story 15.9
 
