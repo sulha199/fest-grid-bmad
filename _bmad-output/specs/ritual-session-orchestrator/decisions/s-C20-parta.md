@@ -65,3 +65,8 @@ Batch `s-C20-parta` runs slice C20 (`epic-11-12-execution-slices.md`, Epic 16 wa
 
 - The shared hook (address search, point preview, map state) and the `showCurrentLocation` prop stay **inside Story 16.7**, as its acceptance criteria are written; no new Story 16.7a. The hook extraction is the first task, committed on its own, guarded by the existing tests of the two dialogs with no assertion edits. (owner, 2026-12-26, question of the root session)
 
+### Relayed answer 2026-12-26 (owner)
+
+- Question: Story 16.7 as written in epics.md includes extracting one shared hook (address search, preview, map state) from the two existing dialogs `location-form-dialog.tsx` and `set-default-location-dialog.tsx`, plus `map-picker-sheet.tsx`, with both dialogs behaving as before. Gate 2 says that refactor of two shipped dialogs should be its own prerequisite story (for example 16.7a: hook, the two refactored dialogs, and the `showCurrentLocation` prop on `LocationPickerField`), with 16.7 keeping only the new Scout dialog. The epic readiness report already made 16.7 a split off the editor for this same reason (finding G3-3), and slice C20 lists only 16.4, 16.5 and 16.7. What should I do?
+- Answer: Keep it in 16.7 (Recommended)
+- Request: 753bb8b6-e047-495b-8950-3349a193b590
