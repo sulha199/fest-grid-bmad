@@ -14,6 +14,7 @@ Start condition checked by the root on 2026-12-26: slices C15 and C16 are merged
 - `discovery-shared-contracts.md` holds the shared types, signatures, names, file owners and merge notes. Read it before a story file is written and before code. A story may add to a shape there; it may not rename, retype or duplicate one. When it and the spine disagree, the spine wins. (that document, introduction)
 - A conflict listed in table 6.3 of `discovery-shared-contracts.md` is resolved without asking; a conflict that is not in the table goes to the owner. (owner, 2026-12-25, section 7)
 - The repository is public: no real post URLs, captions, account or event names, keys, tokens or database URLs in any committed file or pull request text. (`CLAUDE.md` section 5)
+- The root merges the code pull request of each batch (API first, then web) once every required check is green and no review item is open. A merge to `master` deploys to production. A child never merges, and the script runs without `--merge`. (owner, 2026-12-26, question of the root session)
 - Status after dev: in-progress
 - Status after review: in-progress
 
@@ -30,6 +31,10 @@ Start condition checked by the root on 2026-12-26: slices C15 and C16 are merged
 ## Story 15.8
 
 - This batch builds the API part only: `setNotInterested(eventId, value)` and what every Discovery read needs so that a marked event stays out, the control arm included. The menu, Undo, the prototype and `frontend-ui.md` are batch `s-C17-web`. (root, applying the split above)
+
+### Gate approval 2026-12-26
+
+- Pre-Coding Approval Gate: approved by the owner on 2026-12-26, as written, with the four points the decider could not cite: the return semantics of the mutation, a repeat mark keeps its `created_at`, no per-user cap on marks, and a marked merge loser and its winner counting twice stays open. (owner, 2026-12-26, question of the root session)
 
 ## Story 15.9
 
