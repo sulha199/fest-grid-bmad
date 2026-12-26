@@ -30,10 +30,11 @@ Batch `s-C20-parta` runs slice C20 (`epic-11-12-execution-slices.md`, Epic 16 wa
 
 - Pre-Coding Approval Gate: approved by the owner on 2026-12-26.
 
-### Relayed answer 2026-12-26 (owner)
+### Relayed answer 2026-12-26 (root, from the recorded owner rule of 2026-12-04)
 
 - Question: Code review of Story 16.4 (domain package, range e5fddcc..1cf382b) is complete: 0 decision-needed, 2 patch, 3 deferred (FIND-261226-yux), 9 dismissed. The 2 patches are test-only: (1) `public-api.test.ts` should assert the barrel re-exports all 9 constants, not 2; (2) `scout-list-key.test.ts` needs an equal-is-not-moved case at the 500 m floor. How should I handle them?
 - Answer: Leave as action items
+- Source: _bmad-output/specs/ritual-session-orchestrator/root-consultant-spec.md#11.1 Follow-up round (the reviewer never applies patches)
 - Request: 99a27009-3386-4864-8464-03838ddd29dd
 
 ## Story 16.5
