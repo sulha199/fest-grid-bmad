@@ -109,3 +109,20 @@ Batch `s-C20-parta` runs slice C20 (`epic-11-12-execution-slices.md`, Epic 16 wa
 
 - Leave the patches as action items; the follow-up step fixes them. (`root-consultant-spec.md` section 11.1)
 
+### Relayed answer 2026-12-26 (owner)
+
+- Question: Story 16.7 review, decision 1 of 2 (Scout location dialog, ScoutLocationDialog.tsx): a saved radius is rounded to whole km and clamped to 1-50 km. If the user does not touch the slider, an old radius of 500 m is confirmed as 1000 m, and 80000 m as 50000 m. What should confirm do?
+- Answer: Keep stored radius if untouched (Recommended)
+- Request: 391645f9-e273-4b2c-8b53-4db6d936f1b2#1
+
+### Relayed answer 2026-12-26 (owner)
+
+- Question: Story 16.7 review, decision 2 of 2 (ScoutLocationDialog.tsx RadioGroup): pressing an arrow key onto the row "My location now" selects it, so merely arrowing past it asks the browser for the device position (prompt, and the position is written to the viewer-location store). A test pins this as 'asks once per choosing, by keyboard'. What should happen?
+- Answer: Ask only on activation (Recommended)
+- Request: 391645f9-e273-4b2c-8b53-4db6d936f1b2#2
+
+### Relayed answer 2026-12-26 (owner)
+
+- Question: Story 16.7 review: the review wrote 1 decision pair above plus 13 patch findings to the story file (field stuck on 'Resolving address...', 'No addresses found' dropdown on open, '' location id, wrong 'answer is not kept' comment, refetch flicker, white-on-coral close hover, duplicate retry names, dead key mapHint, contracts 8.4, commit-1 not pure, map sheet focus restore, weak tests, overclaimed DoD). How do you want the patches handled?
+- Answer: Leave as action items
+- Request: 391645f9-e273-4b2c-8b53-4db6d936f1b2#3

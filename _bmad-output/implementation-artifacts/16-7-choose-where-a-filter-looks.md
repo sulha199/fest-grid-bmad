@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.7
 - Story key: `16-7-choose-where-a-filter-looks`
-- Status: review
+- Status: in-progress
 - Process tier: Light (web only, no new API field, no database change)
 - Slice: C20 part A (batch `s-C20-parta`, third of three stories: 16.4, then the API half of 16.5, then this one). Web only: this story is **one** pull request with the rest of part A; it needs no deployed API of its own (it calls only `getMyLocations`, `addressAutocomplete` and `previewLocation`, which exist). (Source: `decisions/s-C20-parta.md`, "For every story in this batch" and "Story 16.7".)
 - Depends on: 16.1 (done: `ScoutFilterLocation` and the other shared types exist in `packages/shared-types/src/scout.ts`). Waits for nothing else.
@@ -425,8 +425,8 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), bmad-dev-story, 2026-12-26.
 
 Code review 2026-12-26 (range `caceac1..HEAD`; Blind Hunter, Edge Case Hunter, Acceptance Auditor). Rules read: session read project-context, frontend-ui, testing, security. Blind Hunter and Acceptance Auditor reported all four; Edge Case Hunter reported frontend-ui lines 0-30 only (the Acceptance Auditor too, first 30 lines).
 
-- [ ] [Review][Decision] Untouched radius is rounded and clamped to whole km on confirm (500 m becomes 1000 m, 80000 m becomes 50000 m) — keep the stored radius when the slider was not touched, or accept the rounding? [packages/ui/src/features/scout/ScoutLocationDialog.tsx:25-33,170]
-- [ ] [Review][Decision] Arrow-keying past "My location now" in the radio group calls `onRequestDevicePosition` (browser prompt, position written to the viewer store), and a test pins it — AC 7 says "on choosing"; accept, or ask only on activation (click, Space, Enter)? [packages/ui/src/features/scout/ScoutLocationDialog.tsx:156-166]
+- [ ] [Review][Patch] (owner decision 2026-12-26: keep the stored radius) Untouched radius is rounded and clamped to whole km on confirm (500 m becomes 1000 m, 80000 m becomes 50000 m); re-emit the original `radiusMeters` when the slider was not touched and the place is the same [packages/ui/src/features/scout/ScoutLocationDialog.tsx:25-33,170]
+- [ ] [Review][Patch] (owner decision 2026-12-26: ask only on activation) Arrow-keying past "My location now" in the radio group calls `onRequestDevicePosition` (browser prompt, position written to the viewer store), and a test pins it — AC 7 says "on choosing"; accept, or ask only on activation (click, Space, Enter)? [packages/ui/src/features/scout/ScoutLocationDialog.tsx:156-166]
 - [ ] [Review][Patch] Preview done with `previewLocation: null` and no error leaves the field on "Resolving address..." for good (and an empty `formattedAddress` blanks it); add the missing branch (fall back to the coordinates label) [apps/web/src/features/locations/use-place-picker.ts:98-107]
 - [ ] [Review][Patch] Opening on a `PICKED_PLACE` value opens the "No addresses found" dropdown over the seeded label (autocomplete is off, `resolvedPreview` null, text 3+ characters); keep the dropdown closed for a seeded or picked point, add a Connected test with the real field [packages/ui/src/features/locations/LocationPickerField.tsx:46-58]
 - [ ] [Review][Patch] `locationPreferenceId` can be emitted as `''` (null id while the list loads or fails); a saved value is confirmable while the list is unverified, but never emit `''` (keep the value's id or null) [packages/ui/src/features/scout/ScoutLocationDialog.tsx:126-147,170]
