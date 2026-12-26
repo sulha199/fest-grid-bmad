@@ -844,12 +844,22 @@ describe('screen reader: the price section (Story 12.6 Part B)', () => {
       expect(button).toBeDisabled();
       expect(button).toHaveAccessibleDescription('Waiting for your position.');
     });
-    it('speaks the saved-places error as an alert and the gone saved place note', async () => {
-      render(<ScoutLocationDialog {...baseProps} savedLocations={[]} savedLocationsStatus="error" />);
+    it('speaks the saved-places error as an alert, with its own retry button', async () => {
+      render(<ScoutLocationDialog {...baseProps} savedLocations={[]} savedLocationsStatus="error" onRetrySavedLocations={vi.fn()} />);
       const dialog = await screen.findByRole('dialog');
-      const log = await spoken(dialog, 120);
+      const log = await spoken(dialog, 160);
       expect(has(log, 'alert')).toBe(true);
       expect(has(log, 'Your saved places could not be loaded.')).toBe(true);
+      expect(has(log, 'button, Reload saved places')).toBe(true);
+    });
+    it('speaks the note of a saved place that was deleted', async () => {
+      render(
+        <ScoutLocationDialog {...baseProps} value={{ kind: 'SAVED_LOCATION', locationPreferenceId: 'gone', radiusMeters: 3000 }} />
+      );
+      const dialog = await screen.findByRole('dialog');
+      const log = await spoken(dialog, 160);
+      expect(has(log, 'The saved place of this filter was deleted. Choose another place.')).toBe(true);
+      expect(within(dialog).getByRole('button', { name: 'Use this place' })).toBeDisabled();
     });
   });
 });

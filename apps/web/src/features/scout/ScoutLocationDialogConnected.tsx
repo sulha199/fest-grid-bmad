@@ -30,8 +30,9 @@ const coordinatesLabel = (c: Coordinates) => `${c.latitude.toFixed(4)}, ${c.long
 
 /**
  * Wires `ScoutLocationDialog` to the app (Story 16.7, AD-73 rules 9 and 10): saved locations through `getMyLocations`,
- * the device position through `useViewerLocation().captureExplicit` (asked only when the user chooses that row; the
- * answer is never kept or passed on), and the address search, point preview and map through `usePlacePicker`.
+ * the device position through `useViewerLocation().captureExplicit` (asked only when the user activates that row; this
+ * file keeps no copy of the answer and passes it nowhere, but the hook itself writes it to the device-state store and
+ * that request runs on after the dialog closes), and the address search, point preview and map through `usePlacePicker`.
  * It saves nothing: no mutation, no storage, no URL, no analytics. A place half-picked is dropped when the dialog closes.
  */
 export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConfirm }: ScoutLocationDialogConnectedProps) {
@@ -58,6 +59,14 @@ export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConf
   const closeMap = picker.map.close
   const [deviceStatus, setDeviceStatus] = useState<ScoutDevicePositionStatus>("ready")
   const deviceRequest = useRef(0)
+  // The "Pick on map" button, read when the map opens (before anything is disabled): focus goes back to it when the sheet closes.
+  const mapOpenerRef = useRef<HTMLElement | null>(null)
+  const pickerRootRef = useRef<HTMLDivElement>(null)
+  const { open: openMap } = picker.map
+  const openMapFromPicker = useCallback(() => {
+    mapOpenerRef.current = pickerRootRef.current?.querySelector<HTMLElement>("#pick-on-map") ?? null
+    openMap()
+  }, [openMap])
   useEffect(() => {
     const current = valueRef.current
     const seed: PlacePickerInitial | undefined =
@@ -78,7 +87,8 @@ export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConf
     }
     setDeviceStatus("capturing")
     try {
-      // The answer is not kept: the position is device state (the store written by the hook), never part of the filter.
+      // This file keeps no copy of the answer. `captureExplicit` itself writes the position to the viewer-location store (device
+      // state, not user data) and keeps running if the dialog closes meanwhile; it is never part of the filter or the picker.
       await captureExplicit()
       if (request === deviceRequest.current) setDeviceStatus("ready")
     } catch (err) {
@@ -170,7 +180,7 @@ export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConf
         pickedPlaceStatus={pickedPlaceStatus}
         labels={labels}
         placePicker={
-          <div className="ph-no-capture">
+          <div ref={pickerRootRef} className="ph-no-capture">
             <LocationPickerField
               showCurrentLocation={false}
               value={picker.text}
@@ -178,9 +188,8 @@ export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConf
               isSuggestionsLoading={picker.isSuggestionsLoading}
               onSearchInputChange={picker.onSearchInputChange}
               onSelectSuggestion={picker.onSelectSuggestion}
-              onPickOnMap={picker.map.open}
+              onPickOnMap={openMapFromPicker}
               resolvedPreview={resolvedPreview}
-              isPickOnMapDisabled={picker.map.isOpen}
               labels={{
                 addressLabel: t("addressLabel"),
                 addressPlaceholder: t("addressPlaceholder"),
@@ -197,7 +206,7 @@ export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConf
       <PlacePickerMapSheet
         {...picker.map.sheetProps}
         className="ph-no-capture"
-        restoreFocus
+        restoreFocusTo={mapOpenerRef}
         labels={{
           title: t("mapSheetTitle"),
           mapSearchPlaceholder: t("mapSearchPlaceholder"),

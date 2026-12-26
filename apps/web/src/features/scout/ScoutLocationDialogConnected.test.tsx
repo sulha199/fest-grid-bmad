@@ -20,6 +20,17 @@ vi.mock('@/lib/graphql-client', async () => {
   return { graphqlClient: new GraphQLClient('http://localhost:4000/graphql') }
 })
 
+// Nothing in the dialog's tree may send an analytics event: any call to these fails the privacy test below.
+const analyticsSpy = vi.hoisted(() => ({ capture: vi.fn(), usePostHog: vi.fn() }))
+vi.mock('@festgrid/analytics', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  capturePostHogEvent: analyticsSpy.capture,
+  usePostHog: () => {
+    analyticsSpy.usePostHog()
+    return { capture: analyticsSpy.capture }
+  },
+}))
+
 const mockCapture = vi.fn()
 let mockAvailable = true
 vi.mock('@/lib/hooks/useViewerLocation', () => ({
@@ -144,8 +155,12 @@ function renderConnected(props: Partial<React.ComponentProps<typeof Harness>> = 
       </NextIntlClientProvider>
     </QueryClientProvider>
   )
-  return { onConfirmSpy, ...view }
+  return { onConfirmSpy, queryClient, ...view }
 }
+
+/** The queries of one operation that were ever run (an observer that is disabled leaves an idle, never-fetched entry). */
+const fetchedQueries = (queryClient: QueryClient, operation: string) =>
+  queryClient.getQueryCache().findAll({ queryKey: [operation] }).filter((q) => q.state.dataUpdateCount > 0 || q.state.fetchStatus !== 'idle' || q.state.status !== 'pending')
 
 const choosePlace = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await screen.findByRole('radio', { name: /^Pick another place/ }))
@@ -155,16 +170,23 @@ const confirm = () => screen.getByRole('button', { name: 'Use this place' })
 
 describe('ScoutLocationDialogConnected: saved locations', () => {
   it('reads getMyLocations only while open and signed in', async () => {
-    const { rerender } = renderConnected({ initialOpen: false })
-    await new Promise((r) => setTimeout(r, 100))
-    expect(requests.filter((r) => r.operation === 'getMyLocations')).toHaveLength(0)
+    const user = userEvent.setup()
+    const closed = renderConnected({ initialOpen: false })
+    expect(requests).toEqual([])
+    expect(fetchedQueries(closed.queryClient, 'getMyLocations')).toHaveLength(0)
+    // The same page, opened: now it reads (so the closed state above proves "not while closed", not a dead mock).
+    await user.click(screen.getByRole('button', { name: 'Location row' }))
+    await screen.findByRole('radio', { name: 'Home, 8 km' })
+    expect(requests.filter((r) => r.operation === 'getMyLocations')).toHaveLength(1)
     cleanup()
+
+    requests = []
     mockSession = null
-    renderConnected()
+    const signedOut = renderConnected()
     await screen.findByRole('dialog')
-    await new Promise((r) => setTimeout(r, 100))
-    expect(requests.filter((r) => r.operation === 'getMyLocations')).toHaveLength(0)
-    void rerender
+    expect(screen.getAllByRole('radio')).toHaveLength(3)
+    expect(requests).toEqual([])
+    expect(fetchedQueries(signedOut.queryClient, 'getMyLocations')).toHaveLength(0)
   })
 
   it('shows a saved row with its radius and confirms it with its id', async () => {
@@ -175,13 +197,13 @@ describe('ScoutLocationDialogConnected: saved locations', () => {
     expect(onConfirmSpy).toHaveBeenCalledWith({ kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 8000 })
   })
 
-  it('an error shows the alert and Try again reads it again', async () => {
+  it('an error shows the alert and Reload saved places reads it again', async () => {
     const user = userEvent.setup()
     savedMode = 'fail'
     renderConnected()
     expect(await screen.findByText('Your saved places could not be loaded.')).toBeInTheDocument()
     savedMode = 'ok'
-    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    await user.click(screen.getByRole('button', { name: 'Reload saved places' }))
     expect(await screen.findByRole('radio', { name: 'Home, 8 km' })).toBeInTheDocument()
   })
 })
@@ -266,13 +288,18 @@ describe('ScoutLocationDialogConnected: another place', () => {
   it('opened on a picked place it shows its label and keeps it without a preview request', async () => {
     const user = userEvent.setup()
     const value: ScoutFilterLocation = { kind: 'PICKED_PLACE', label: 'Stored Hall', coordinates: { latitude: -6.4, longitude: 107 }, radiusMeters: 7000 }
-    const { onConfirmSpy } = renderConnected({ initial: value })
+    const { onConfirmSpy, queryClient } = renderConnected({ initial: value })
     expect(await screen.findByDisplayValue('Stored Hall')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /^Pick another place/ })).toBeChecked()
     expect(screen.getByRole('slider')).toHaveValue('7')
+    // The seeded label is not a search: the real field opens no "No results found" list over it, and no autocomplete runs.
+    expect(screen.queryByText('No results found')).toBeNull()
+    expect(screen.queryByText('Searching...')).toBeNull()
     await user.click(confirm())
     expect(onConfirmSpy).toHaveBeenCalledWith(value)
-    expect(requests.filter((r) => r.operation === 'previewLocation')).toHaveLength(0)
+    expect(fetchedQueries(queryClient, 'previewLocation')).toHaveLength(0)
+    expect(fetchedQueries(queryClient, 'addressAutocomplete')).toHaveLength(0)
+    expect(requests.filter((r) => r.operation === 'previewLocation' || r.operation === 'addressAutocomplete')).toEqual([])
   })
 
   it('offers no "use my current location" button anywhere, and sets no marker or centre from a held device position', async () => {
@@ -297,6 +324,8 @@ describe('ScoutLocationDialogConnected: another place', () => {
     const pickOnMap = screen.getByRole('button', { name: 'Pick on map' })
     await user.click(pickOnMap)
     expect(await screen.findByText('Select a place on the map')).toBeInTheDocument()
+    // The opener is not disabled while the sheet is open: a disabled button loses focus in a browser and the sheet could not give it back.
+    expect(pickOnMap).toBeEnabled()
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByText('Select a place on the map')).toBeNull())
     expect(screen.getByRole('dialog', { name: 'Choose event location' })).toBeInTheDocument()
@@ -350,9 +379,22 @@ describe('ScoutLocationDialogConnected: device position', () => {
     await waitFor(() => expect(confirm()).toBeEnabled())
     await user.click(confirm())
     const result = onConfirmSpy.mock.calls[0][0]
-    // switching rows without touching the slider starts at 5 km (the value's own radius is for its own row)
-    expect(result).toEqual({ kind: 'CURRENT_POSITION', radiusMeters: 5000 })
+    // back on the row the dialog opened on, with the slider untouched: the stored radius (owner, 2026-12-26)
+    expect(result).toEqual({ kind: 'CURRENT_POSITION', radiusMeters: 3000 })
     expect(JSON.stringify(result)).not.toContain('-1')
+  })
+
+  it('an arrow key onto the row selects it without asking the browser; Space asks (owner, 2026-12-26)', async () => {
+    const user = userEvent.setup()
+    renderConnected()
+    const everywhere = await screen.findByRole('radio', { name: /^Everywhere/ })
+    await waitFor(() => expect(everywhere).toHaveFocus())
+    await user.keyboard('{ArrowDown>}')
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^My location now/ })).toBeChecked())
+    await user.keyboard('{/ArrowDown}')
+    expect(mockCapture).not.toHaveBeenCalled()
+    await user.keyboard(' ')
+    expect(mockCapture).toHaveBeenCalledTimes(1)
   })
 
   it('shows capturing while it runs', async () => {
@@ -376,7 +418,7 @@ describe('ScoutLocationDialogConnected: device position', () => {
     expect(screen.getByRole('radio', { name: /^My location now/ })).toBeChecked()
     expect(confirm()).toBeDisabled()
     mockCapture.mockRejectedValueOnce(new Error('timeout'))
-    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    await user.click(screen.getByRole('button', { name: 'Try finding my position again' }))
     expect(await screen.findByText('Your device cannot give its position now.')).toBeInTheDocument()
     expect(mockCapture).toHaveBeenCalledTimes(2)
   })
@@ -397,13 +439,47 @@ describe('ScoutLocationDialogConnected: privacy and translations', () => {
   )
   const dialogSource = readFileSync(join(__dirname, '../../../../../packages/ui/src/features/scout/ScoutLocationDialog.tsx'), 'utf8')
 
-  it('no file of the story imports analytics, a URL state, a router or a browser store', () => {
-    for (const source of [...sources, dialogSource]) {
+  const stripComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+
+  it('no file of the story imports analytics, a URL state, a router or a browser store (comments left out)', () => {
+    for (const source of [...sources, dialogSource].map(stripComments)) {
       expect(source).not.toMatch(/@festgrid\/analytics|usePostHog|capturePostHogEvent|posthog/i)
       expect(source).not.toMatch(/from ["']nuqs["']|next\/navigation|useRouter/)
       expect(source).not.toMatch(/localStorage|sessionStorage/)
       expect(source).not.toMatch(/console\.(log|error|info|debug)/)
     }
+  })
+
+  it('a whole flow (search, map, device, confirm) sends no analytics, writes no storage, no URL and no console line', async () => {
+    const user = userEvent.setup()
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+    const push = vi.spyOn(window.history, 'pushState')
+    const replace = vi.spyOn(window.history, 'replaceState')
+    const consoleSpies = (['log', 'info', 'debug', 'error', 'warn'] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}))
+    const href = window.location.href
+    const { onConfirmSpy } = renderConnected()
+    await choosePlace(user)
+    fireEvent.change(address(), { target: { value: 'Exam' } })
+    await user.click(await screen.findByRole('button', { name: 'Example Hall, Exampletown' }))
+    await waitFor(() => expect(confirm()).toBeEnabled())
+    await user.click(screen.getByRole('button', { name: 'Pick on map' }))
+    await user.click(await screen.findByTestId('mock-map-click'))
+    await user.click(screen.getByRole('button', { name: 'Confirm point' }))
+    await waitFor(() => expect(confirm()).toBeEnabled())
+    await user.click(screen.getByRole('radio', { name: /^My location now/ }))
+    await waitFor(() => expect(mockCapture).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(confirm()).toBeEnabled())
+    await user.click(confirm())
+    expect(onConfirmSpy).toHaveBeenCalledTimes(1)
+
+    expect(analyticsSpy.capture).not.toHaveBeenCalled()
+    expect(analyticsSpy.usePostHog).not.toHaveBeenCalled()
+    expect(setItem).not.toHaveBeenCalled()
+    expect(push).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
+    expect(window.location.href).toBe(href)
+    for (const spy of consoleSpies) expect(spy.mock.calls.flat().join(' ')).not.toMatch(/Example|Resolved|-6\.|106\./)
+    vi.restoreAllMocks()
   })
 
   it('the hook and the wrapper never put the device position anywhere but the hook of the app', () => {

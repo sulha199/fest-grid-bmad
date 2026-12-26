@@ -73,6 +73,15 @@ const PAIRS: Pair[] = [
   { fg: 'muted-foreground', bg: 'card', min: TEXT, what: 'About text, schedule details and source dates on a card (Story 11.25); the rows, badge, chips and captions of the price section (Story 12.6 Part B)' },
   { fg: 'primary', bg: 'card', min: TEXT, what: 'source-post links as text on a card (Story 11.25)' },
   { fg: 'destructive', bg: 'card', min: TEXT, what: 'destructive text on a card or menu (light only: the dark theme uses text-red-400)', only: 'light' },
+  // Story 16.7 (`ScoutLocationDialog`): the hint line of the chosen row is `brand-foreground` on the yellow fill (muted grey there is 1.5:1 in the
+  // dark theme, so the dialog does not use it), its check mark is a
+  // destructive icon on it, an error line is destructive text on the dialog body (`background`, light only like the pair above),
+  // and "Use this place" is yellow text on ink (light) or on the dark background (`dark:bg-background`). The close button's hover
+  // is `secondary-foreground` on `secondary` (a pair above), not white.
+  { fg: 'destructive', bg: 'brand', min: UI, what: 'the check mark of the chosen row of the Scout location dialog (Story 16.7)' },
+  { fg: 'destructive', bg: 'background', min: TEXT, what: 'error and refusal lines in the body of the Scout location dialog (Story 16.7; light only, the dark theme uses text-red-400)', only: 'light' },
+  { fg: 'brand', bg: 'ink', min: TEXT, what: '"Use this place" of the Scout location dialog (Story 16.7)', only: 'light' },
+  { fg: 'brand', bg: 'background', min: TEXT, what: '"Use this place" of the Scout location dialog in the dark theme (Story 16.7)', only: 'dark' },
 ];
 
 /**

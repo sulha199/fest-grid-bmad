@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest';
 import { virtual } from '@guidepup/virtual-screen-reader';
 import { renderScoutDialog, scoutServer } from './scout-location-support';
-import { scoutApi } from './scout-location-mocks';
+import { scoutApi, resetScoutApi } from './scout-location-mocks';
 
 vi.mock("@/lib/graphql-client", async () => (await import("./scout-location-mocks")).scoutGraphqlClientMock());
 vi.mock("@/lib/hooks/useViewerLocation", async () => (await import("./scout-location-mocks")).scoutViewerLocationMock());
@@ -19,8 +19,7 @@ beforeAll(() => scoutServer.listen({ onUnhandledRequest: 'bypass' }));
 afterAll(() => scoutServer.close());
 afterEach(() => {
   cleanup();
-  scoutApi.saved = 'ok';
-  scoutApi.deviceError = null;
+  resetScoutApi();
 });
 
 async function spoken(container: HTMLElement, steps = 120): Promise<string[]> {

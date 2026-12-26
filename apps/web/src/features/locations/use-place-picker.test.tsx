@@ -16,6 +16,8 @@ vi.mock("@/lib/graphql-client", async () => {
 let autocompleteInputs: string[] = []
 let previewVariables: Array<Record<string, unknown>> = []
 let failPreview = false
+let emptyPreview: "null" | "blank" | null = null
+let previewDelayMs = 0
 
 const server = setupServer(
   graphql.query("addressAutocomplete", ({ variables }) => {
@@ -24,8 +26,15 @@ const server = setupServer(
       data: { addressAutocomplete: [{ placeId: "place-1", description: "1 Example Street" }] },
     })
   }),
-  graphql.query("previewLocation", ({ variables }) => {
+  graphql.query("previewLocation", async ({ variables }) => {
     previewVariables.push(variables)
+    if (previewDelayMs) await new Promise((r) => setTimeout(r, previewDelayMs))
+    if (emptyPreview === "null") return HttpResponse.json({ data: { previewLocation: null } })
+    if (emptyPreview === "blank") {
+      return HttpResponse.json({
+        data: { previewLocation: { formattedAddress: "  ", placeName: null, coordinates: { lat: 1, lng: 2 }, provider: "GEOAPIFY" } },
+      })
+    }
     if (failPreview) return HttpResponse.json({ errors: [{ message: "boom" }] })
     const lat = (variables.latitude as number | undefined) ?? -6.1
     const lng = (variables.longitude as number | undefined) ?? 106.7
@@ -52,6 +61,8 @@ beforeEach(() => {
   autocompleteInputs = []
   previewVariables = []
   failPreview = false
+  emptyPreview = null
+  previewDelayMs = 0
 })
 
 const labels = {
@@ -65,7 +76,7 @@ function setup() {
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   )
-  return renderHook(() => usePlacePicker({ enabled: true, labels }), { wrapper })
+  return { queryClient, ...renderHook(() => usePlacePicker({ enabled: true, labels }), { wrapper }) }
 }
 
 describe("usePlacePicker", () => {
@@ -125,6 +136,53 @@ describe("usePlacePicker", () => {
     act(() => result.current.applyPoint({ latitude: -6.2, longitude: 106.8 }))
     await waitFor(() => expect(result.current.preview?.status).toBe("error"))
     expect(result.current.text).toBe("-6.2000, 106.8000")
+  })
+
+  it("falls back to the coordinates when the preview answers with no place, or with a blank address (never stays on \"resolving\")", async () => {
+    for (const mode of ["null", "blank"] as const) {
+      emptyPreview = mode
+      const { result, unmount } = setup()
+      act(() => result.current.applyPoint({ latitude: -6.2, longitude: 106.8 }))
+      await waitFor(() => expect(result.current.text).toBe("-6.2000, 106.8000"))
+      expect(result.current.preview?.status).toBe("resolved")
+      unmount()
+    }
+  })
+
+  it("a background refetch of a resolved point neither shows \"resolving\" again nor reports loading", async () => {
+    const { result, queryClient } = setup()
+    act(() => result.current.applyPoint({ latitude: -6.2, longitude: 106.8 }))
+    await waitFor(() => expect(result.current.text).toBe("Resolved -6.2, 106.8"))
+    previewDelayMs = 150
+    const before = previewVariables.length
+    let refetch!: Promise<void>
+    act(() => {
+      refetch = queryClient.invalidateQueries({ queryKey: ["previewLocation"] })
+    })
+    await waitFor(() => expect(previewVariables.length).toBe(before + 1))
+    expect(result.current.isPreviewLoading).toBe(false)
+    expect(result.current.preview?.status).toBe("resolved")
+    expect(result.current.text).toBe("Resolved -6.2, 106.8")
+    await act(async () => {
+      await refetch
+    })
+    expect(result.current.text).toBe("Resolved -6.2, 106.8")
+  })
+
+  it("an explicit re-pick of the point the dialog opened with is previewed (second visible change of the refactor, Story 16.7)", async () => {
+    const { result } = setup()
+    const opening = { latitude: -6.3, longitude: 106.9 }
+    act(() => result.current.reset({ text: "Stored address", description: "Stored address", coordinates: opening }))
+    await new Promise((r) => setTimeout(r, 100))
+    expect(previewVariables).toEqual([])
+    act(() => result.current.applyPoint(opening))
+    expect(result.current.isOpeningPoint).toBe(false)
+    await waitFor(() => expect(result.current.text).toBe("Resolved -6.3, 106.9"))
+    expect(previewVariables).toHaveLength(1)
+    // the same through a confirmed map point
+    act(() => result.current.reset({ text: "Stored address", description: "Stored address", coordinates: { latitude: -6.5, longitude: 107 } }))
+    act(() => result.current.map.sheetProps.onConfirm({ latitude: -6.5, longitude: 107 }))
+    await waitFor(() => expect(result.current.text).toBe("Resolved -6.5, 107"))
   })
 
   it("typing clears the choice, the point and the geolocation error", async () => {

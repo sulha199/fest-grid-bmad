@@ -62,6 +62,17 @@ describe('ScoutLocationDialog rows', () => {
     }
   });
 
+  it('uses ink, not muted grey, for the hint of the chosen yellow row, and no white on the coral close hover', () => {
+    setup({ value: { kind: 'CURRENT_POSITION', radiusMeters: 3000 } });
+    const chosenHint = screen.getByText('Uses your device position');
+    expect(chosenHint).toHaveClass('text-brand-foreground');
+    expect(chosenHint).not.toHaveClass('text-muted-foreground');
+    expect(screen.getByText('No distance limit')).toHaveClass('text-muted-foreground');
+    const close = screen.getByRole('button', { name: 'Close' });
+    expect(close.className).toContain('hover:text-secondary-foreground');
+    expect(close.className).not.toContain('text-white');
+  });
+
   it('gives the selected row the initial focus', () => {
     setup({ value: { kind: 'CURRENT_POSITION', radiusMeters: 3000 } });
     expect(radioNamed(/^My location now/)).toHaveFocus();
@@ -212,6 +223,75 @@ describe('ScoutLocationDialog radius', () => {
     expect(screen.getByRole('slider')).toHaveValue('5');
   });
 
+  it('sends the stored radius as it is when the slider was not touched and the place is the same (owner, 2026-12-26)', async () => {
+    const user = userEvent.setup();
+    const cases: Array<[ScoutFilterLocation, string | RegExp]> = [
+      [{ kind: 'CURRENT_POSITION', radiusMeters: 500 }, /^My location now/],
+      [{ kind: 'CURRENT_POSITION', radiusMeters: 80000 }, /^My location now/],
+      [{ kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 8400 }, 'Home, 8 km'],
+      [{ kind: 'PICKED_PLACE', label: 'Stored Hall', coordinates: picked.coordinates, radiusMeters: 1500 }, /^Pick another place/],
+    ];
+    for (const [value] of cases) {
+      const { props, unmount } = setup({ value, pickedPlace: { label: 'Stored Hall', coordinates: picked.coordinates } });
+      await user.click(confirmButton());
+      expect(props.onConfirm).toHaveBeenCalledWith(value);
+      unmount();
+    }
+  });
+
+  it('shows the rounded km but still sends the stored radius, and sends the slider number once it is touched or the place changes', async () => {
+    const user = userEvent.setup();
+    const value: ScoutFilterLocation = { kind: 'CURRENT_POSITION', radiusMeters: 500 };
+    const first = setup({ value });
+    expect(screen.getByRole('slider')).toHaveValue('1');
+    // Away and back with the slider untouched: the stored radius again.
+    await user.click(radioNamed(/^Everywhere/));
+    await user.click(radioNamed(/^My location now/));
+    expect(screen.getByRole('slider')).toHaveValue('1');
+    await user.click(confirmButton());
+    expect(first.props.onConfirm).toHaveBeenCalledWith(value);
+    first.unmount();
+
+    const touched = setup({ value });
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '3' } });
+    await user.click(confirmButton());
+    expect(touched.props.onConfirm).toHaveBeenCalledWith({ kind: 'CURRENT_POSITION', radiusMeters: 3000 });
+    touched.unmount();
+
+    const otherRow = setup({ value: { kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 8400 } });
+    await user.click(radioNamed(/^My location now/));
+    await user.click(confirmButton());
+    expect(otherRow.props.onConfirm).toHaveBeenCalledWith({ kind: 'CURRENT_POSITION', radiusMeters: 5000 });
+    otherRow.unmount();
+
+    const otherPlace = setup({
+      value: { kind: 'PICKED_PLACE', label: 'Stored Hall', coordinates: picked.coordinates, radiusMeters: 1500 },
+      pickedPlace: { label: 'Another Hall', coordinates: { latitude: -7, longitude: 110 } },
+    });
+    await user.click(confirmButton());
+    expect(otherPlace.props.onConfirm).toHaveBeenCalledWith({
+      kind: 'PICKED_PLACE',
+      label: 'Another Hall',
+      coordinates: { latitude: -7, longitude: 110 },
+      radiusMeters: 2000,
+    });
+  });
+
+  it('never sends an empty location id: a saved value without an id keeps null while the list is not verified', async () => {
+    const user = userEvent.setup();
+    for (const status of ['loading', 'error'] as const) {
+      const { props, unmount } = setup({
+        value: { kind: 'SAVED_LOCATION', locationPreferenceId: null, radiusMeters: 3000 },
+        savedLocations: [],
+        savedLocationsStatus: status,
+      });
+      expect(confirmButton()).toBeEnabled();
+      await user.click(confirmButton());
+      expect(props.onConfirm).toHaveBeenCalledWith({ kind: 'SAVED_LOCATION', locationPreferenceId: null, radiusMeters: 3000 });
+      unmount();
+    }
+  });
+
   it('keeps a number the user set by hand when the row changes', async () => {
     const user = userEvent.setup();
     setup();
@@ -230,16 +310,55 @@ describe('ScoutLocationDialog device position', () => {
     expect(props.onRequestDevicePosition).not.toHaveBeenCalled();
   });
 
-  it('asks once per choosing, by tap and by keyboard', async () => {
+  it('asks once per choosing, by tap and by Space or Enter', async () => {
     const user = userEvent.setup();
     const { props } = setup();
     await user.click(radioNamed(/^My location now/));
     expect(props.onRequestDevicePosition).toHaveBeenCalledTimes(1);
+    // The same choosing does not ask again.
+    await user.click(radioNamed(/^My location now/));
+    expect(props.onRequestDevicePosition).toHaveBeenCalledTimes(1);
     await user.click(radioNamed(/^Everywhere/));
+    radioNamed(/^My location now/).focus();
+    await user.keyboard(' ');
+    expect(props.onRequestDevicePosition).toHaveBeenCalledTimes(2);
+    expect(radioNamed(/^My location now/)).toBeChecked();
+    await user.click(radioNamed(/^Everywhere/));
+    radioNamed(/^My location now/).focus();
+    await user.keyboard('{Enter}');
+    expect(props.onRequestDevicePosition).toHaveBeenCalledTimes(3);
+    expect(radioNamed(/^My location now/)).toBeChecked();
+  });
+
+  it('an arrow key onto the device row selects it but does not ask; Space on it then asks (owner, 2026-12-26)', async () => {
+    const user = userEvent.setup();
+    const { props } = setup();
     radioNamed(/^Everywhere/).focus();
     await user.keyboard('{ArrowDown>}');
-    await waitFor(() => expect(props.onRequestDevicePosition).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(radioNamed(/^My location now/)).toBeChecked());
     await user.keyboard('{/ArrowDown}');
+    expect(props.onRequestDevicePosition).not.toHaveBeenCalled();
+    // Arrowing on past the row does not ask either.
+    await user.keyboard('{ArrowDown>}');
+    await user.keyboard('{/ArrowDown}');
+    expect(props.onRequestDevicePosition).not.toHaveBeenCalled();
+    await user.keyboard('{ArrowUp>}');
+    await user.keyboard('{/ArrowUp}');
+    expect(radioNamed(/^My location now/)).toBeChecked();
+    expect(props.onRequestDevicePosition).not.toHaveBeenCalled();
+    await user.keyboard(' ');
+    expect(props.onRequestDevicePosition).toHaveBeenCalledTimes(1);
+  });
+
+  it('the refusal text sits in a status region that is in the DOM before the text, and the device and saved retries have distinct names', async () => {
+    const { rerender, props } = setup({ value: { kind: 'CURRENT_POSITION', radiusMeters: 3000 } });
+    const regionsBefore = screen.getAllByRole('status').length;
+    rerender(<ScoutLocationDialog {...props} devicePositionStatus="denied" savedLocationsStatus="error" onRetrySavedLocations={vi.fn()} />);
+    expect(screen.getAllByRole('status').length).toBe(regionsBefore);
+    const denied = screen.getByText(/Your position was refused/);
+    expect(denied.closest('[role="status"]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Try finding my position again' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reload saved places' })).toBeInTheDocument();
   });
 
   it('capturing: a text status, busy row, and Use this place disabled with its reason', async () => {
@@ -256,14 +375,14 @@ describe('ScoutLocationDialog device position', () => {
   it.each([
     ['denied', 'Your position was refused. Allow location for this site in your browser settings, then try again.'],
     ['unavailable', 'Your device cannot give its position now.'],
-  ] as const)('%s: sentence, Try again, row stays chosen, button disabled with a reason', async (status, sentence) => {
+  ] as const)('%s: sentence, retry button, row stays chosen, button disabled with a reason', async (status, sentence) => {
     const user = userEvent.setup();
     const { props } = setup({ value: { kind: 'CURRENT_POSITION', radiusMeters: 3000 }, devicePositionStatus: status });
     expect(screen.getByText(sentence)).toBeInTheDocument();
     expect(radioNamed(/^My location now/)).toBeChecked();
     expect(confirmButton()).toBeDisabled();
     expect(screen.getByText('Your position is not available. Choose another place.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await user.click(screen.getByRole('button', { name: 'Try finding my position again' }));
     expect(props.onRequestDevicePosition).toHaveBeenCalledTimes(1);
   });
 });
@@ -340,7 +459,7 @@ describe('ScoutLocationDialog saved places', () => {
     const onRetry = vi.fn();
     setup({ savedLocations: [], savedLocationsStatus: 'error', onRetrySavedLocations: onRetry });
     expect(screen.getByRole('alert')).toHaveTextContent('Your saved places could not be loaded.');
-    await user.click(screen.getByRole('button', { name: 'Try saved places again' }));
+    await user.click(screen.getByRole('button', { name: 'Reload saved places' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
     await user.click(radioNamed(/^Everywhere/));
     expect(confirmButton()).toBeEnabled();
@@ -348,7 +467,7 @@ describe('ScoutLocationDialog saved places', () => {
 
   it('error: no retry button without the callback', () => {
     setup({ savedLocations: [], savedLocationsStatus: 'error' });
-    expect(screen.queryByRole('button', { name: 'Try saved places again' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reload saved places' })).toBeNull();
   });
 
   it('ready and empty: no saved rows and no orphan heading', () => {

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, type RefObject } from "react"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { LocationPickerMapPanel, useDebounce } from "@festgrid/ui"
 import { useAddressAutocompleteQuery, usePreviewLocationQuery } from "@/generated/graphql"
@@ -22,8 +22,12 @@ export interface PlacePickerMapSheetProps {
   labels: PlacePickerMapSheetLabels
   /** Only the Scout wrapper passes this (`ph-no-capture`); the other dialogs render as before. */
   className?: string
-  /** Only the Scout wrapper: give focus back to the control that was focused when the sheet opened (the sheet has no Radix trigger). */
-  restoreFocus?: boolean
+  /**
+   * Only the Scout wrapper: the control that gets focus back when the sheet closes (the sheet has no Radix trigger). The
+   * caller sets it when it opens the sheet, before anything is disabled, so it is never read from `document.activeElement`
+   * after the opener was disabled (a browser then moves focus to `<body>`).
+   */
+  restoreFocusTo?: RefObject<HTMLElement | null>
   isOpen: boolean
   onClose: () => void
   onConfirm: (coordinates: Coordinates) => void
@@ -37,7 +41,7 @@ export interface PlacePickerMapSheetProps {
 export function PlacePickerMapSheet({
   labels,
   className,
-  restoreFocus = false,
+  restoreFocusTo,
   isOpen,
   onClose,
   onConfirm,
@@ -48,8 +52,6 @@ export function PlacePickerMapSheet({
   onMarkerChange,
 }: PlacePickerMapSheetProps) {
   const apiKey = process.env.NEXT_PUBLIC_GEOAPIFY_MAPS_API_KEY || ""
-
-  const openerRef = useRef<HTMLElement | null>(null)
 
   // In-sheet search state
   const [mapSearch, setMapSearch] = useState("")
@@ -86,8 +88,9 @@ export function PlacePickerMapSheet({
         center: newCoords,
         zoom: 15,
       })
-      setSearchPlaceId(null)
     }
+    // Answered, with or without a point: the request is done (a null place must not leave it pending for ever).
+    if (searchPreviewData) setSearchPlaceId(null)
   }, [searchPreviewData, onMarkerChange, onViewStateChange])
 
   const suggestions = autocompleteData?.addressAutocomplete || []
@@ -120,8 +123,7 @@ export function PlacePickerMapSheet({
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         side="bottom"
-        onOpenAutoFocus={restoreFocus ? () => { openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null } : undefined}
-        onCloseAutoFocus={restoreFocus ? (event) => { event.preventDefault(); openerRef.current?.focus() } : undefined}
+        onCloseAutoFocus={restoreFocusTo ? (event) => { event.preventDefault(); restoreFocusTo.current?.focus() } : undefined}
         className={["h-[90vh] flex flex-col p-0 gap-0 sm:max-w-none", className].filter(Boolean).join(" ")}
       >
         <SheetHeader className="px-6 py-4 border-b flex-shrink-0">

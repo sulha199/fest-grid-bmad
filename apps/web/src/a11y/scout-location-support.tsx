@@ -17,7 +17,7 @@ import { ScoutLocationDialogConnected } from '../features/scout/ScoutLocationDia
 export const scoutServer = setupServer(
   graphql.query('getMyLocations', async () => {
     if (scoutApi.saved === 'fail') return HttpResponse.json({ errors: [{ message: 'nope' }] });
-    if (scoutApi.saved === 'slow') await new Promise((r) => setTimeout(r, 1200));
+    if (scoutApi.saved === 'slow') await scoutApi.savedGate;
     return HttpResponse.json({
       data: {
         myLocations:

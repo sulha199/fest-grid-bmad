@@ -87,8 +87,10 @@ export function usePlacePicker({ enabled, labels }: UsePlacePickerOptions) {
 
   const {
     data: previewData,
-    isFetching: isPreviewLoading,
+    // First fetch only: a background refetch of a point already resolved must not blank the text or disable Save.
+    isLoading: isPreviewLoading,
     isError: isPreviewError,
+    isSuccess: isPreviewDone,
   } = usePreviewLocationQuery(graphqlClient, coordinates ?? { latitude: 0, longitude: 0 }, {
     enabled: enabled && !!coordinates && !isOpeningPoint,
     retry: false,
@@ -99,12 +101,12 @@ export function usePlacePicker({ enabled, labels }: UsePlacePickerOptions) {
     if (!coordinates || isOpeningPoint) return
     if (isPreviewLoading) {
       setText(labelsRef.current.resolving)
-    } else if (previewData?.previewLocation) {
-      setText(previewData.previewLocation.formattedAddress || "")
-    } else if (isPreviewError) {
-      setText(labelsRef.current.previewFallback(coordinates))
+    } else if (isPreviewError || isPreviewDone) {
+      // An answer with no address (a null place, a blank text) falls back to the coordinates, never stays on "resolving".
+      const address = previewData?.previewLocation?.formattedAddress?.trim()
+      setText(address || labelsRef.current.previewFallback(coordinates))
     }
-  }, [coordinates, isOpeningPoint, previewData, isPreviewLoading, isPreviewError])
+  }, [coordinates, isOpeningPoint, previewData, isPreviewLoading, isPreviewError, isPreviewDone])
 
   const reset = useCallback((initial?: PlacePickerInitial) => {
     suggestionRequest.current += 1

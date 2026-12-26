@@ -24,6 +24,9 @@ export function LocationPickerField({
   const [addressSearch, setAddressSearch] = useState(value ?? '');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
+  // What the user typed last. The suggestion list opens only for typed text: a text the parent put there (a stored or
+  // picked place, "resolving...") is not a search, so it must not open "No addresses found" over it.
+  const [typedText, setTypedText] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
   // Sync with value prop
@@ -49,17 +52,20 @@ export function LocationPickerField({
     if (
       !isDismissed &&
       !resolvedPreview &&
+      typedText !== null &&
+      typedText === addressSearch &&
       addressSearch.length >= 3
     ) {
       setIsDropdownOpen(true);
     } else {
       setIsDropdownOpen(false);
     }
-  }, [addressSearch, resolvedPreview, isDismissed]);
+  }, [addressSearch, resolvedPreview, isDismissed, typedText]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setIsDismissed(false);
+    setTypedText(val);
     setAddressSearch(val);
     onSearchInputChange(val);
   };

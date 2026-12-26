@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest';
 import { describeViolations, wcagViolations } from './axe-helper';
 import { renderScoutDialog, scoutServer } from './scout-location-support';
-import { scoutApi } from './scout-location-mocks';
+import { scoutApi, resetScoutApi, holdSavedLocations } from './scout-location-mocks';
 
 vi.mock("@/lib/graphql-client", async () => (await import("./scout-location-mocks")).scoutGraphqlClientMock());
 vi.mock("@/lib/hooks/useViewerLocation", async () => (await import("./scout-location-mocks")).scoutViewerLocationMock());
@@ -19,8 +19,7 @@ beforeAll(() => scoutServer.listen({ onUnhandledRequest: 'bypass' }));
 afterAll(() => scoutServer.close());
 afterEach(() => {
   cleanup();
-  scoutApi.saved = 'ok';
-  scoutApi.deviceError = null;
+  resetScoutApi();
 });
 
 async function expectNoViolations() {
@@ -35,10 +34,12 @@ describe('Scout location dialog (connected): axe, every state', () => {
     await expectNoViolations();
   });
   it('saved places loading', async () => {
-    scoutApi.saved = 'slow';
+    holdSavedLocations();
     renderScoutDialog();
     await screen.findByText('Loading saved places...');
     await expectNoViolations();
+    scoutApi.releaseSaved();
+    await screen.findByRole('radio', { name: 'Home, 8 km' });
   });
   it('saved places error', async () => {
     scoutApi.saved = 'fail';
@@ -50,6 +51,9 @@ describe('Scout location dialog (connected): axe, every state', () => {
     scoutApi.saved = 'empty';
     renderScoutDialog();
     await waitFor(() => expect(screen.queryByText('Loading saved places...')).toBeNull());
+    // Loaded and empty: the three fixed rows stay and there is no orphan "Saved places" heading.
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    expect(screen.queryByText('Saved places')).toBeNull();
     await expectNoViolations();
   });
   it('saved place gone', async () => {
@@ -57,7 +61,16 @@ describe('Scout location dialog (connected): axe, every state', () => {
     await screen.findByText('The saved place of this filter was deleted. Choose another place.');
     await expectNoViolations();
   });
-  it('device capturing, denied and unavailable', async () => {
+  it('device capturing', async () => {
+    const user = userEvent.setup();
+    scoutApi.devicePending = true;
+    renderScoutDialog();
+    await user.click(await screen.findByRole('radio', { name: /^My location now/ }));
+    await screen.findByText('Finding your position...');
+    expect(screen.getByRole('radio', { name: /^My location now/ })).toHaveAttribute('aria-busy', 'true');
+    await expectNoViolations();
+  });
+  it('device denied, then unavailable after the retry', async () => {
     const user = userEvent.setup();
     scoutApi.deviceError = 'permission-denied';
     renderScoutDialog();
@@ -65,7 +78,7 @@ describe('Scout location dialog (connected): axe, every state', () => {
     await screen.findByText(/Your position was refused/);
     await expectNoViolations();
     scoutApi.deviceError = 'timeout';
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await user.click(screen.getByRole('button', { name: 'Try finding my position again' }));
     await screen.findByText('Your device cannot give its position now.');
     await expectNoViolations();
   });

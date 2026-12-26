@@ -37,6 +37,10 @@ const ROW_CLASS = (chosen: boolean) =>
     chosen ? 'bg-brand text-brand-foreground' : 'bg-card text-foreground hover:bg-brand/40'
   }`;
 
+/** The hint line: muted on an unchosen row, ink on the yellow fill of the chosen one (muted grey on yellow fails in the dark theme). */
+const HINT_CLASS = (chosen: boolean) =>
+  `block font-mono text-[11px] ${chosen ? 'text-brand-foreground' : 'text-muted-foreground'}`;
+
 function RowMark({ chosen }: { chosen: boolean }) {
   return chosen ? (
     <SolidIcon aria-hidden="true" icon={CIRCLE_CHECK_ICON} className="shrink-0 text-sm text-destructive" />
@@ -87,7 +91,7 @@ export function ScoutLocationDialog(props: ScoutLocationDialogProps) {
             </Dialog.Title>
             <Dialog.Close
               aria-label={labels.close}
-              className="relative flex size-7 items-center justify-center rounded-md border-2 border-ink bg-card text-xs font-bold text-foreground transition-colors hover:bg-secondary hover:text-white after:absolute after:-inset-2 after:content-[''] motion-reduce:transition-none"
+              className="relative flex size-7 items-center justify-center rounded-md border-2 border-ink bg-card text-xs font-bold text-foreground transition-colors hover:bg-secondary hover:text-secondary-foreground after:absolute after:-inset-2 after:content-[''] motion-reduce:transition-none"
             >
               <SolidIcon aria-hidden="true" icon={XMARK_ICON} />
             </Dialog.Close>
@@ -116,6 +120,11 @@ function ScoutLocationDialogBody({
 }: ScoutLocationDialogProps) {
   const [draft, setDraft] = React.useState(() => draftFromValue(value));
   const [radiusTouched, setRadiusTouched] = React.useState(false);
+  // The row the dialog opened on: while the slider is untouched, that row keeps the stored radius as it is.
+  const [openingChoice] = React.useState(() => draftFromValue(value).choice);
+  // The device row asks the browser once per choosing, and only on activation (click, Space, Enter), never on an arrow key.
+  const deviceAskedRef = React.useRef(false);
+  const arrowKeyRef = React.useRef(false);
   const radiusId = React.useId();
   const reasonId = React.useId();
   const { choice, radiusKm } = draft;
@@ -155,22 +164,42 @@ function ScoutLocationDialogBody({
 
   const choose = (domValue: string) => {
     const savedIndex = domValue.startsWith('saved-') ? Number(domValue.slice('saved-'.length)) : -1;
-    const next = savedIndex >= 0 ? `${SAVED_PREFIX}${savedLocations[savedIndex]?.id ?? ''}` : domValue;
+    const savedOption = savedIndex >= 0 ? savedLocations[savedIndex] : undefined;
+    // A saved row that is not in the list any more cannot be chosen (never an empty id).
+    if (savedIndex >= 0 && !savedOption) return;
+    const next = savedOption ? `${SAVED_PREFIX}${savedOption.id}` : domValue;
     let nextKm = radiusKm;
     if (!radiusTouched) {
-      const saved = next.startsWith(SAVED_PREFIX) ? savedLocations.find((l) => l.id === next.slice(SAVED_PREFIX.length)) : undefined;
-      nextKm = saved ? clampKm(saved.radiusMeters) : DEFAULT_KM;
+      if (next === openingChoice && value) nextKm = clampKm(value.radiusMeters);
+      else nextKm = savedOption ? clampKm(savedOption.radiusMeters) : DEFAULT_KM;
     }
+    if (next !== DEVICE) deviceAskedRef.current = false;
     setDraft({ choice: next, radiusKm: nextKm });
-    if (next === DEVICE) onRequestDevicePosition();
+  };
+
+  /** Click, Space or Enter on the device row: ask the browser once per choosing. An arrow key only selects the row. */
+  const activateDevice = () => {
+    if (deviceAskedRef.current) return;
+    deviceAskedRef.current = true;
+    setDraft((d) => (d.choice === DEVICE ? d : { choice: DEVICE, radiusKm: radiusTouched ? d.radiusKm : DEFAULT_KM }));
+    onRequestDevicePosition();
   };
 
   const confirm = () => {
     if (reason !== null) return;
-    const radiusMeters = radiusKm * 1000;
+    // The slider shows whole kilometres, but a radius the user did not touch, on the same place, is sent as stored.
+    const keepsStoredRadius =
+      !radiusTouched &&
+      value !== null &&
+      choice === openingChoice &&
+      (value.kind !== 'PICKED_PLACE' ||
+        (pickedPlace !== null &&
+          pickedPlace.coordinates.latitude === value.coordinates.latitude &&
+          pickedPlace.coordinates.longitude === value.coordinates.longitude));
+    const radiusMeters = keepsStoredRadius ? value.radiusMeters : radiusKm * 1000;
     let result: ScoutFilterLocation | null = null;
     if (kind === 'device') result = { kind: 'CURRENT_POSITION', radiusMeters };
-    else if (kind === 'saved') result = { kind: 'SAVED_LOCATION', locationPreferenceId: savedId, radiusMeters };
+    else if (kind === 'saved') result = { kind: 'SAVED_LOCATION', locationPreferenceId: savedId || null, radiusMeters };
     else if (kind === 'picked' && pickedPlace) {
       result = { kind: 'PICKED_PLACE', label: pickedPlace.label, coordinates: pickedPlace.coordinates, radiusMeters };
     }
@@ -186,6 +215,12 @@ function ScoutLocationDialogBody({
         <RadioGroup
           value={selectedValue}
           onValueChange={choose}
+          onKeyDownCapture={(e) => {
+            if (e.key.startsWith('Arrow')) arrowKeyRef.current = true;
+          }}
+          onKeyUp={() => {
+            arrowKeyRef.current = false;
+          }}
           aria-label={labels.title}
           aria-busy={savedLocationsStatus === 'loading' ? true : undefined}
           className="space-y-2"
@@ -193,7 +228,7 @@ function ScoutLocationDialogBody({
           <RadioGroupItem value={EVERYWHERE} className={ROW_CLASS(selectedValue === EVERYWHERE)}>
             <span className="min-w-0">
               <span className="block text-xs font-bold">{labels.everywhereLabel}</span>
-              <span className="block font-mono text-[11px] text-muted-foreground">{labels.everywhereHint}</span>
+              <span className={HINT_CLASS(selectedValue === EVERYWHERE)}>{labels.everywhereHint}</span>
             </span>
             <RowMark chosen={selectedValue === EVERYWHERE} />
           </RadioGroupItem>
@@ -201,11 +236,20 @@ function ScoutLocationDialogBody({
           <RadioGroupItem
             value={DEVICE}
             aria-busy={devicePositionStatus === 'capturing' ? true : undefined}
+            onClick={(e) => {
+              // Radix clicks the row it arrows onto (detail 0 and an arrow key held): that only selects it.
+              if (arrowKeyRef.current && e.detail === 0) return;
+              activateDevice();
+            }}
+            onKeyDown={(e) => {
+              // Radix keeps Enter from selecting a radio; here Enter activates the row like Space does.
+              if (e.key === 'Enter') activateDevice();
+            }}
             className={ROW_CLASS(selectedValue === DEVICE)}
           >
             <span className="min-w-0">
               <span className="block text-xs font-bold">{labels.deviceLabel}</span>
-              <span className="block font-mono text-[11px] text-muted-foreground">{labels.deviceHint}</span>
+              <span className={HINT_CLASS(selectedValue === DEVICE)}>{labels.deviceHint}</span>
             </span>
             <RowMark chosen={selectedValue === DEVICE} />
           </RadioGroupItem>
@@ -225,7 +269,7 @@ function ScoutLocationDialogBody({
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-xs font-bold">{location.name}</span>
-                  <span className="block font-mono text-[11px] text-muted-foreground">{labels.savedRowHint(km)}</span>
+                  <span className={HINT_CLASS(selectedValue === value)}>{labels.savedRowHint(km)}</span>
                 </span>
                 <RowMark chosen={selectedValue === value} />
               </RadioGroupItem>
@@ -235,28 +279,31 @@ function ScoutLocationDialogBody({
           <RadioGroupItem value={PICKED} className={ROW_CLASS(selectedValue === PICKED)}>
             <span className="min-w-0">
               <span className="block text-xs font-bold">{labels.pickedLabel}</span>
-              <span className="block font-mono text-[11px] text-muted-foreground">{labels.pickedHint}</span>
+              <span className={HINT_CLASS(selectedValue === PICKED)}>{labels.pickedHint}</span>
             </span>
             <RowMark chosen={selectedValue === PICKED} />
           </RadioGroupItem>
         </RadioGroup>
 
-        {/* Live regions exist before their text changes, so a change is announced. */}
+        {/* One live region, in the DOM before its text changes, so a change (capturing, refused, loading) is announced. */}
         <div role="status" className="text-xs text-muted-foreground">
           {devicePositionStatus === 'capturing' && labels.deviceCapturing}
+          {kind === 'device' && devicePositionStatus === 'denied' && (
+            <span className="text-destructive dark:text-red-400">{labels.deviceDenied}</span>
+          )}
+          {kind === 'device' && devicePositionStatus === 'unavailable' && (
+            <span className="text-destructive dark:text-red-400">{labels.deviceUnavailable}</span>
+          )}
           {savedLocationsStatus === 'loading' && <p className="animate-pulse motion-reduce:animate-none">{labels.savedLoading}</p>}
         </div>
         {kind === 'device' && (devicePositionStatus === 'denied' || devicePositionStatus === 'unavailable') && (
-          <div className="flex flex-col items-start gap-2 text-xs text-destructive dark:text-red-400">
-            <p role="status">{devicePositionStatus === 'denied' ? labels.deviceDenied : labels.deviceUnavailable}</p>
-            <button
-              type="button"
-              onClick={onRequestDevicePosition}
-              className="min-h-11 rounded-md border-2 border-ink bg-card px-3 py-1.5 text-xs font-bold text-foreground"
-            >
-              {labels.deviceRetry}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onRequestDevicePosition}
+            className="min-h-11 rounded-md border-2 border-ink bg-card px-3 py-1.5 text-xs font-bold text-foreground"
+          >
+            {labels.deviceRetry}
+          </button>
         )}
         {savedLocationsStatus === 'error' && (
           <div className="flex flex-col items-start gap-2 text-xs text-destructive dark:text-red-400">

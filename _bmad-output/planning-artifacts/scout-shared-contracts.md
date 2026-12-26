@@ -534,11 +534,16 @@ interface ScoutLocationDialogProps {
   value: ScoutFilterLocation | null;
   onConfirm(next: ScoutFilterLocation | null): void;
   savedLocations: { id: string; name: string; radiusMeters: number }[]; savedLocationsStatus: 'loading' | 'error' | 'ready';
-  devicePositionStatus: 'ready' | 'capturing' | 'denied' | 'unavailable'; onRequestDevicePosition(): void;
+  onRetrySavedLocations?(): void;            // added by 16.7: the "Reload saved places" button of the error state; absent = no button
+  devicePositionStatus: 'ready' | 'capturing' | 'denied' | 'unavailable';
+  onRequestDevicePosition(): void;           // once per choosing of the device row, on click, Space or Enter (never on an arrow key), and by its retry button
   placePicker: React.ReactNode;              // LocationPickerField (showCurrentLocation={false}) and LocationPickerMapPanel, wired by the web
   pickedPlace: { label: string; coordinates: Coordinates } | null;
+  pickedPlaceStatus?: 'none' | 'resolving' | 'failed';   // added by 16.7: why pickedPlace is null (default 'none')
+  className?: string;                        // added by 16.7: extra classes of the dialog content (the wrapper passes `ph-no-capture`)
   labels: ScoutLocationDialogLabels;
 }
+// The radius of a row the user did not touch is sent as stored (not rounded to whole km) while the place is the same (16.7, owner 2026-12-26).
 // ScoutFilterEditor.tsx (16.8)
 interface ScoutFilterEditorProps {
   open: boolean; onOpenChange(open: boolean): void;

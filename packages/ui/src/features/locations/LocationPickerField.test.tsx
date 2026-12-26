@@ -234,4 +234,19 @@ describe('LocationPickerField Component', () => {
     rerender(<LocationPickerField {...defaultProps} showCurrentLocation />);
     expect(screen.getByRole('button', { name: 'Use my current location' })).toBeInTheDocument();
   });
+
+  it('does not open the suggestion list over a text the parent put in the field (a stored or picked place)', () => {
+    const { rerender } = render(<LocationPickerField {...defaultProps} value="" />);
+    rerender(<LocationPickerField {...defaultProps} value="Stored Hall, Exampletown" />);
+    expect(screen.getByDisplayValue('Stored Hall, Exampletown')).toBeInTheDocument();
+    expect(screen.queryByText('No addresses found.')).toBeNull();
+    // The same field opens it as soon as the user types.
+    fireEvent.change(screen.getByDisplayValue('Stored Hall, Exampletown'), { target: { value: 'Stored Hal' } });
+    expect(screen.getByText('No addresses found.')).toBeInTheDocument();
+  });
+
+  it('a text set on mount is not a search either', () => {
+    render(<LocationPickerField {...defaultProps} value="Stored Hall, Exampletown" />);
+    expect(screen.queryByText('No addresses found.')).toBeNull();
+  });
 });
