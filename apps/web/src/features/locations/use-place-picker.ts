@@ -46,8 +46,10 @@ export interface PlacePickerMapView {
 }
 
 export interface UsePlacePickerOptions {
-  /** Gates every query: the dialog is open. */
+  /** Gates every query: the dialog is open (and, for a caller that needs one, there is a session). */
   enabled: boolean
+  /** The gate is about to open (the session is still hydrating): a search then reads as pending, not as "cannot run". */
+  enablePending?: boolean
   labels: PlacePickerLabels
 }
 
@@ -58,7 +60,7 @@ const sameCoordinates = (a: Coordinates | null, b: Coordinates | null) =>
  * Address search, point preview and map state shared by the place-picking dialogs.
  * It never reads the device position: a caller captures it and passes the answer to `applyPoint`.
  */
-export function usePlacePicker({ enabled, labels }: UsePlacePickerOptions) {
+export function usePlacePicker({ enabled, enablePending = false, labels }: UsePlacePickerOptions) {
   const [text, setText] = useState("")
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null)
   const [selectedDescription, setSelectedDescription] = useState<string | null>(null)
@@ -96,6 +98,11 @@ export function usePlacePicker({ enabled, labels }: UsePlacePickerOptions) {
     }
   )
 
+  // A search for the text now in the field: it can run (or will, once the gate opens) and is not the text of a chosen place.
+  const isSearchable = (enabled || enablePending) && text.trim().length >= 3 && !selectedDescription && !coordinates
+  // Pending: the debounce still lags behind the text (or is stale), the gate is not open yet, or the query is loading.
+  const isSearchPending = isSearchable && (!enabled || isDebounceStale || debouncedText !== text || isSuggestionsLoading)
+
   const isOpeningPoint = sameCoordinates(coordinates, openingCoordinates)
 
   const {
@@ -118,12 +125,13 @@ export function usePlacePicker({ enabled, labels }: UsePlacePickerOptions) {
     if (!coordinates || isOpeningPoint) return
     if (isPreviewLoading) {
       setText(labelsRef.current.resolving)
-    } else if (isPreviewError || isPreviewDone) {
+    } else if (isPreviewError || isPreviewDone || !enabled) {
       // An answer with no address (a null place, a blank text) falls back to the coordinates, never stays on "resolving".
+      // So does a query that cannot run (no session): a disabled query is never loading, errored or done, and would leave "resolving".
       const address = previewData?.previewLocation?.formattedAddress?.trim()
       setText(address || labelsRef.current.previewFallback(coordinates))
     }
-  }, [coordinates, isOpeningPoint, previewData, isPreviewLoading, isPreviewError, isPreviewDone])
+  }, [coordinates, isOpeningPoint, enabled, previewData, isPreviewLoading, isPreviewError, isPreviewDone])
 
   const reset = useCallback((initial?: PlacePickerInitial) => {
     suggestionRequest.current += 1
@@ -233,7 +241,10 @@ export function usePlacePicker({ enabled, labels }: UsePlacePickerOptions) {
   return {
     text,
     suggestions: isDebounceStale ? [] : autocompleteData?.addressAutocomplete || [],
-    isSuggestionsLoading,
+    /** The search for the text now in the field has not settled (debounce lagging or stale, gate not open yet, or loading). */
+    isSuggestionsLoading: isSearchPending,
+    /** The text could be searched but the search cannot run (the gate is closed and not about to open): neither "Searching" nor "No results". */
+    isSearchDisabled: !enabled && !enablePending,
     selectedPlaceId,
     coordinates,
     /** The pending point is the one the dialog opened with (an edit that was not touched). */

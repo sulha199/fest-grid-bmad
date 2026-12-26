@@ -9,6 +9,7 @@ export function LocationPickerField({
   value,
   suggestions,
   isSuggestionsLoading,
+  isSearchDisabled = false,
   onSearchInputChange,
   onSelectSuggestion,
   onUseCurrentLocation,
@@ -166,7 +167,7 @@ export function LocationPickerField({
               {addressSearching}
             </div>
           )}
-          {isDropdownOpen && !isSuggestionsLoading && suggestions.length === 0 && (
+          {isDropdownOpen && !isSuggestionsLoading && !isSearchDisabled && suggestions.length === 0 && (
             <div className="px-4 py-2 text-sm text-muted-foreground">{addressNoResults}</div>
           )}
         </div>

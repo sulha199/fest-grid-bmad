@@ -17,7 +17,10 @@ export interface LocationPickerFieldLabels {
 export interface LocationPickerFieldBaseProps {
   value?: string;
   suggestions: LocationSuggestion[];
+  /** The search for the text now in the field has not settled (debounce, query): "Searching..." is shown, never "No results". */
   isSuggestionsLoading: boolean;
+  /** Optional: the search cannot run at all (no session). Neither "Searching..." nor "No results" is then announced. */
+  isSearchDisabled?: boolean;
   onSearchInputChange: (value: string) => void;
   onSelectSuggestion: (placeId: string, description: string) => void;
   onPickOnMap: () => void;
@@ -30,12 +33,12 @@ export interface LocationPickerFieldBaseProps {
   isCurrentLocationDisabled?: boolean;
   isPickOnMapDisabled?: boolean;
   isGeoCapturing?: boolean;
+  /** Optional: the "Pick on map" button, so a caller can return focus to it without searching the DOM for its id. */
+  pickOnMapRef?: React.Ref<HTMLButtonElement>;
   /**
    * `'floating'` (default): the list is absolutely positioned over what follows. `'inline'`: the list is part of the
    * flow, so a scrolling parent (the Scout dialog's body) can never clip it; the content below moves down instead.
    */
-  /** Optional: the "Pick on map" button, so a caller can return focus to it without searching the DOM for its id. */
-  pickOnMapRef?: React.Ref<HTMLButtonElement>;
   suggestionsLayout?: 'floating' | 'inline';
 }
 

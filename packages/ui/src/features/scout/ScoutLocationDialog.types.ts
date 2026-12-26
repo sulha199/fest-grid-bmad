@@ -67,6 +67,8 @@ export interface ScoutLocationDialogProps {
   devicePositionStatus: ScoutDevicePositionStatus;
   /** Called once per activation (click, Space, Enter) of the device row, and by its "Try again" button. Never at opening. */
   onRequestDevicePosition: () => void;
+  /** Optional addition (Story 16.7): the user chose another row after the device row; the caller drops the status and any late answer. */
+  onLeaveDeviceRow?: () => void;
   /** The address search and map button of the "another place" row, wired by the web (`showCurrentLocation={false}`). */
   placePicker: React.ReactNode;
   pickedPlace: { label: string; coordinates: Coordinates } | null;
@@ -75,6 +77,6 @@ export interface ScoutLocationDialogProps {
   labels: ScoutLocationDialogLabels;
   /** Optional: the control that gets focus back when the dialog closes (the editor's "Location" row). Falls back to the element focused at opening. */
   restoreFocusTo?: React.RefObject<HTMLElement | null>;
-  /** Optional addition (Story 16.7): extra classes of the dialog content (the wrapper passes `ph-no-capture`). */
+  /** Optional addition (Story 16.7): extra classes of the dialog content (the dialog hard-codes `ph-no-capture`; the wrapper passes none). */
   className?: string;
 }

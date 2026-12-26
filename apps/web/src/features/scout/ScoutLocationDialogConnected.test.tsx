@@ -44,8 +44,9 @@ vi.mock('@/lib/hooks/useViewerLocation', () => ({
 }))
 
 let mockSession: object | null = { user: { id: 'user-1' } }
+let mockAuthLoading = false
 vi.mock('@/components/providers/auth-session-provider', () => ({
-  useAuthSession: () => ({ session: mockSession, isLoading: false }),
+  useAuthSession: () => ({ session: mockSession, isLoading: mockAuthLoading }),
 }))
 
 // The map itself needs WebGL: a stand-in with the same props.
@@ -53,8 +54,21 @@ vi.mock('@festgrid/ui', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@festgrid/ui')>()
   return {
     ...actual,
-    LocationPickerMapPanel: (props: any) => (
-      <div data-testid="mock-map" data-center={JSON.stringify(props.center)} data-marker={JSON.stringify(props.marker)}>
+    LocationPickerMapPanel: (props: any) => {
+      // The real map reports its view once it has loaded (a mount): the sheet must not take that for the user moving the map.
+      React.useEffect(() => {
+        props.onViewStateChange?.({ center: props.center, zoom: props.zoom })
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [])
+      return (
+      <div data-testid="mock-map" data-center={JSON.stringify(props.center)} data-zoom={props.zoom} data-marker={JSON.stringify(props.marker)}>
+        <input aria-label="In-sheet search" value={props.searchValue} onChange={(e) => props.onSearchInputChange(e.target.value)} />
+        <ul data-testid="mock-map-suggestions">
+          {props.suggestions.map((x: { placeId: string; description: string }) => <li key={x.placeId}>{x.description}</li>)}
+        </ul>
+        <button type="button" data-testid="mock-map-pan" onClick={() => props.onViewStateChange({ center: { latitude: -7, longitude: 108 }, zoom: 11 })}>
+          Pan
+        </button>
         <button type="button" data-testid="mock-map-click" onClick={() => props.onMarkerChange({ latitude: -6.3, longitude: 106.9 })}>
           Click Map
         </button>
@@ -67,7 +81,8 @@ vi.mock('@festgrid/ui', async (importOriginal) => {
         <button type="button" onClick={props.onCancel}>Cancel map</button>
         <button type="button" disabled={props.isConfirmDisabled} onClick={props.onConfirm}>Confirm point</button>
       </div>
-    ),
+      )
+    },
   }
 })
 
@@ -76,6 +91,8 @@ import { ScoutLocationDialogConnected } from './ScoutLocationDialogConnected'
 let requests: Array<{ operation: string; type: 'query' | 'mutation'; variables: Record<string, unknown> }> = []
 let previewMode: 'ok' | 'fail' = 'ok'
 let savedMode: 'ok' | 'fail' = 'ok'
+// A held answer for a suggestion's point (a test releases it; no sleeping).
+let placeGate: Promise<void> | null = null
 
 const server = setupServer(
   graphql.query('getMyLocations', ({ variables }) => {
@@ -93,8 +110,9 @@ const server = setupServer(
     requests.push({ operation: 'addressAutocomplete', type: 'query', variables })
     return HttpResponse.json({ data: { addressAutocomplete: [{ placeId: 'place-1', description: 'Example Hall, Exampletown' }] } })
   }),
-  graphql.query('previewLocation', ({ variables }) => {
+  graphql.query('previewLocation', async ({ variables }) => {
     requests.push({ operation: 'previewLocation', type: 'query', variables })
+    if (variables.placeId && placeGate) await placeGate
     if (previewMode === 'fail') return HttpResponse.json({ errors: [{ message: 'preview failed' }] })
     const lat = (variables.latitude as number | undefined) ?? -6.25
     const lng = (variables.longitude as number | undefined) ?? 106.85
@@ -120,8 +138,10 @@ beforeEach(() => {
   requests = []
   previewMode = 'ok'
   savedMode = 'ok'
+  placeGate = null
   mockAvailable = true
   mockSession = { user: { id: 'user-1' } }
+  mockAuthLoading = false
   mockCapture.mockResolvedValue({ latitude: -1, longitude: 1 })
   useViewerLocationStore.setState({ coordinate: null, capturedAt: null })
 })
@@ -129,6 +149,8 @@ afterEach(() => {
   server.resetHandlers()
   cleanup()
   vi.clearAllMocks()
+  // Spies a test made (storage, history, console) are always given back, also when one of its assertions failed.
+  vi.restoreAllMocks()
 })
 afterAll(() => server.close())
 
@@ -213,6 +235,28 @@ describe('ScoutLocationDialogConnected: saved locations', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('while the auth session hydrates the saved list is "loading" (no alert, no unverifiable stored place) and a search is "Searching..."', async () => {
+    mockSession = null
+    mockAuthLoading = true
+    const { queryClient } = renderConnected({ initial: { kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 8000 } })
+    expect(await screen.findByText('Loading saved places...')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reload saved places' })).toBeNull()
+    expect(fetchedQueries(queryClient, 'getMyLocations')).toHaveLength(0)
+    expect(confirm()).toBeDisabled()
+    cleanup()
+
+    // The picker keeps its "searching" state while it waits for the session, instead of a false "No results".
+    renderConnected()
+    fireEvent.click(await screen.findByRole('radio', { name: /^Pick another place/ }))
+    fireEvent.change(address(), { target: { value: 'Example' } })
+    const region = screen.getByTestId('location-suggestions').querySelector('[role="status"]') as HTMLElement
+    expect(region).toHaveTextContent(/^Searching\.\.\.$/)
+    await new Promise((r) => setTimeout(r, 450))
+    expect(region).toHaveTextContent(/^Searching\.\.\.$/)
+    expect(requests).toEqual([])
   })
 
   it('a stored saved place is "not verifiable", never "deleted", for a visitor with no session; no useless retry', async () => {
@@ -337,6 +381,47 @@ describe('ScoutLocationDialogConnected: another place', () => {
     })
   })
 
+  it('with no session a confirmed map point shows and confirms the coordinates label, never "resolving address..."', async () => {
+    const user = userEvent.setup()
+    mockSession = null
+    const { onConfirmSpy } = renderConnected()
+    await choosePlace(user)
+    await user.click(screen.getByRole('button', { name: 'Pick on map' }))
+    await user.click(await screen.findByTestId('mock-map-click'))
+    await user.click(screen.getByRole('button', { name: 'Confirm point' }))
+    await waitFor(() => expect(address().value).toBe('-6.3000, 106.9000'))
+    expect(screen.queryByDisplayValue('resolving address...')).toBeNull()
+    expect(confirm()).toBeEnabled()
+    await user.click(confirm())
+    expect(onConfirmSpy).toHaveBeenCalledWith({
+      kind: 'PICKED_PLACE',
+      label: '-6.3000, 106.9000',
+      coordinates: { latitude: -6.3, longitude: 106.9 },
+      radiusMeters: 5000,
+    })
+    expect(requests).toEqual([])
+  })
+
+  it('the address list says "Searching..." while a search is pending and "No results" only once it settled with none; with no session, neither', async () => {
+    const user = userEvent.setup()
+    renderConnected()
+    await choosePlace(user)
+    const region = () => screen.getByTestId('location-suggestions').querySelector('[role="status"]') as HTMLElement
+    fireEvent.change(address(), { target: { value: 'Exam' } })
+    expect(region()).toHaveTextContent(/^Searching\.\.\.$/)
+    await screen.findByRole('button', { name: 'Example Hall, Exampletown' })
+    expect(region()).toBeEmptyDOMElement()
+    cleanup()
+
+    mockSession = null
+    renderConnected()
+    await choosePlace(user)
+    fireEvent.change(address(), { target: { value: 'Exam' } })
+    await new Promise((r) => setTimeout(r, 450))
+    expect(region()).toBeEmptyDOMElement()
+    expect(screen.queryByText('No results found')).toBeNull()
+  })
+
   it('map path: when the preview fails the label is the coordinates', async () => {
     const user = userEvent.setup()
     previewMode = 'fail'
@@ -382,6 +467,69 @@ describe('ScoutLocationDialogConnected: another place', () => {
     const map = await screen.findByTestId('mock-map')
     expect(JSON.parse(map.getAttribute('data-marker') as string)).toBeNull()
     expect(JSON.parse(map.getAttribute('data-center') as string)).toEqual(DEFAULT_CENTER)
+  })
+
+  it('the picker wrapper and the map sheet carry ph-no-capture', async () => {
+    const user = userEvent.setup()
+    renderConnected()
+    await choosePlace(user)
+    expect(address().closest('.ph-no-capture')).not.toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Pick on map' }))
+    const sheet = (await screen.findByText('Select a place on the map')).closest('[role="dialog"]')
+    expect(sheet).toHaveClass('ph-no-capture')
+    expect(screen.getByTestId('mock-map').closest('.ph-no-capture')).not.toBeNull()
+  })
+
+  it('a reopened map sheet starts with an empty in-sheet search; choosing a suggestion there leaves no stale list under the cleared input', async () => {
+    const user = userEvent.setup()
+    renderConnected()
+    await choosePlace(user)
+    await user.click(screen.getByRole('button', { name: 'Pick on map' }))
+    const search = await screen.findByLabelText('In-sheet search')
+    fireEvent.change(search, { target: { value: 'Exam' } })
+    await waitFor(() => expect(screen.getByTestId('mock-map-suggestions')).toHaveTextContent('Example Hall, Exampletown'))
+    // Choosing clears the input; the old list must go at once, not after the 300 ms debounce.
+    await user.click(screen.getByTestId('mock-map-select'))
+    expect(search).toHaveValue('')
+    expect(screen.getByTestId('mock-map-suggestions')).toBeEmptyDOMElement()
+    fireEvent.change(search, { target: { value: 'Exa' } })
+    await user.click(screen.getByRole('button', { name: 'Cancel map' }))
+    await waitFor(() => expect(screen.queryByTestId('mock-map')).toBeNull())
+    await user.click(screen.getByRole('button', { name: 'Pick on map' }))
+    expect(await screen.findByLabelText('In-sheet search')).toHaveValue('')
+    expect(screen.getByTestId('mock-map-suggestions')).toBeEmptyDOMElement()
+  })
+
+  it('the map reporting its own view on mount does not stop the sheet following a suggestion that resolves after it opened', async () => {
+    const user = userEvent.setup()
+    let release!: () => void
+    placeGate = new Promise<void>((r) => { release = r })
+    renderConnected()
+    await choosePlace(user)
+    fireEvent.change(address(), { target: { value: 'Exam' } })
+    await user.click(await screen.findByRole('button', { name: 'Example Hall, Exampletown' }))
+    await user.click(screen.getByRole('button', { name: 'Pick on map' }))
+    const map = await screen.findByTestId('mock-map')
+    expect(JSON.parse(map.getAttribute('data-marker') as string)).toBeNull()
+    release()
+    await waitFor(() => expect(JSON.parse(screen.getByTestId('mock-map').getAttribute('data-marker') as string)).toEqual({ latitude: -6.25, longitude: 106.85 }))
+    expect(JSON.parse(screen.getByTestId('mock-map').getAttribute('data-center') as string)).toEqual({ latitude: -6.25, longitude: 106.85 })
+  })
+
+  it('on Confirm the view the user panned to is kept, not overwritten by the marker (only the point is committed)', async () => {
+    const user = userEvent.setup()
+    renderConnected()
+    await choosePlace(user)
+    await user.click(screen.getByRole('button', { name: 'Pick on map' }))
+    await user.click(await screen.findByTestId('mock-map-click'))
+    await user.click(screen.getByTestId('mock-map-pan'))
+    await user.click(screen.getByRole('button', { name: 'Confirm point' }))
+    await waitFor(() => expect(screen.queryByTestId('mock-map')).toBeNull())
+    await user.click(screen.getByRole('button', { name: 'Pick on map' }))
+    const map = await screen.findByTestId('mock-map')
+    expect(JSON.parse(map.getAttribute('data-marker') as string)).toEqual({ latitude: -6.3, longitude: 106.9 })
+    expect(JSON.parse(map.getAttribute('data-center') as string)).toEqual({ latitude: -7, longitude: 108 })
+    expect(map.getAttribute('data-zoom')).toBe('11')
   })
 
   it('Escape in the map sheet closes only the sheet; the dialog and its draft stay and focus returns to "Pick on map"', async () => {
@@ -525,6 +673,24 @@ describe('ScoutLocationDialogConnected: device position', () => {
     await waitFor(() => expect(confirm()).toBeEnabled())
   })
 
+  it('a held device position reaches neither the result nor the map: the result has only kind and radius, and the sheet opens on no marker and the default centre', async () => {
+    const user = userEvent.setup()
+    useViewerLocationStore.setState({ coordinate: { latitude: -7.5, longitude: 110.5 }, capturedAt: 1 })
+    const { onConfirmSpy } = renderConnected()
+    await user.click(await screen.findByRole('radio', { name: /^My location now/ }))
+    await waitFor(() => expect(confirm()).toBeEnabled())
+    await user.click(confirm())
+    const result = onConfirmSpy.mock.calls[0][0]
+    expect(Object.keys(result).sort()).toEqual(['kind', 'radiusMeters'])
+    expect(JSON.stringify(result)).not.toMatch(/-7\.5|110\.5|-1\b/)
+    await user.click(screen.getByRole('button', { name: 'Location row' }))
+    await choosePlace(user)
+    await user.click(screen.getByRole('button', { name: 'Pick on map' }))
+    const map = await screen.findByTestId('mock-map')
+    expect(JSON.parse(map.getAttribute('data-marker') as string)).toBeNull()
+    expect(JSON.parse(map.getAttribute('data-center') as string)).toEqual(DEFAULT_CENTER)
+  })
+
   it('shows capturing while it runs', async () => {
     const user = userEvent.setup()
     let resolve!: (c: { latitude: number; longitude: number }) => void
@@ -549,6 +715,58 @@ describe('ScoutLocationDialogConnected: device position', () => {
     await user.click(screen.getByRole('button', { name: 'Try finding my position again' }))
     expect(await screen.findByText('Your device cannot give its position now.')).toBeInTheDocument()
     expect(mockCapture).toHaveBeenCalledTimes(2)
+  })
+
+  it('a refusal belongs to the device row: leaving it clears the status, and arrowing back shows "not asked", not the old refusal', async () => {
+    const user = userEvent.setup()
+    mockCapture.mockRejectedValueOnce(new Error('permission-denied'))
+    renderConnected()
+    await user.click(await screen.findByRole('radio', { name: /^My location now/ }))
+    expect(await screen.findByText(/Your position was refused/)).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /^Everywhere/ }))
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^Everywhere/ })).toHaveFocus())
+    await user.keyboard('{ArrowDown>}')
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^My location now/ })).toBeChecked())
+    await user.keyboard('{/ArrowDown}')
+    expect(screen.queryByText(/Your position was refused/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Try finding my position again' })).toBeNull()
+    expect(screen.getByText('Press the row, or Enter, to find your position.')).toBeInTheDocument()
+    expect(mockCapture).toHaveBeenCalledTimes(1)
+  })
+
+  it('a late answer of a request is dropped once the user left the device row', async () => {
+    const user = userEvent.setup()
+    let reject!: (e: Error) => void
+    mockCapture.mockReturnValue(new Promise((_, r) => { reject = r }))
+    renderConnected()
+    await user.click(await screen.findByRole('radio', { name: /^My location now/ }))
+    await user.click(screen.getByRole('radio', { name: /^Everywhere/ }))
+    await act(async () => reject(new Error('permission-denied')))
+    // Back on the device row by an arrow key (not asked again): the dropped answer shows nowhere.
+    await user.click(screen.getByRole('radio', { name: /^Everywhere/ }))
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^Everywhere/ })).toHaveFocus())
+    await user.keyboard('{ArrowDown>}')
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^My location now/ })).toBeChecked())
+    await user.keyboard('{/ArrowDown}')
+    expect(screen.queryByText(/Your position was refused/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Try finding my position again' })).toBeNull()
+  })
+
+  it('a retry on a device that cannot answer shows its busy state first, then the answer (feedback for a screen reader)', async () => {
+    const user = userEvent.setup()
+    mockAvailable = false
+    renderConnected()
+    await user.click(await screen.findByRole('radio', { name: /^My location now/ }))
+    const retry = await screen.findByRole('button', { name: 'Try finding my position again' })
+    const seen: string[] = []
+    const region = document.querySelector('[role="status"]') as HTMLElement
+    const observer = new MutationObserver(() => seen.push(region.textContent ?? ''))
+    observer.observe(region, { childList: true, subtree: true, characterData: true })
+    await user.click(retry)
+    await waitFor(() => expect(seen.some((t) => t.includes('Finding your position...'))).toBe(true))
+    await waitFor(() => expect(region).toHaveTextContent('Your device cannot give its position now.'))
+    observer.disconnect()
+    expect(mockCapture).not.toHaveBeenCalled()
   })
 
   it('reports unavailable without asking when the device cannot give a position', async () => {
@@ -594,7 +812,6 @@ describe('ScoutLocationDialogConnected: privacy and translations', () => {
     expect(replace).not.toHaveBeenCalled()
     expect(window.location.href).toBe(href)
     for (const spy of consoleSpies) expect(spy.mock.calls.flat().join(' ')).not.toMatch(/Example|Resolved|-6\.|106\./)
-    vi.restoreAllMocks()
   })
 
   it('ScoutLocation has the same keys in English and Indonesian, and every label the wrapper reads', () => {

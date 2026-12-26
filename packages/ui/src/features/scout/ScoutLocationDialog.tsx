@@ -13,8 +13,6 @@ import { getScoutLocationConfirmReason, type ScoutLocationChoice } from './scout
 const MIN_KM = 1;
 const MAX_KM = 50;
 const DEFAULT_KM = 5;
-/** How long an arrow key may precede the synthetic click Radix makes on the row it moved to. */
-const ARROW_CLICK_WINDOW_MS = 400;
 const EVERYWHERE = 'everywhere';
 const DEVICE = 'device';
 const PICKED = 'picked';
@@ -119,6 +117,7 @@ function ScoutLocationDialogBody({
   onRetrySavedLocations,
   devicePositionStatus,
   onRequestDevicePosition,
+  onLeaveDeviceRow,
   placePicker,
   pickedPlace,
   pickedPlaceStatus = 'none',
@@ -137,31 +136,36 @@ function ScoutLocationDialogBody({
   const [deviceRetrying, setDeviceRetrying] = React.useState(false);
   const [savedRetrying, setSavedRetrying] = React.useState(false);
   const bodyRef = React.useRef<HTMLDivElement>(null);
-  // Radix clicks the row it arrows onto (detail 0), in a later frame than the key. The flag lives until that click was seen,
-  // another key or a pointer press came, or a short time passed: it must not end with `keyup`, which comes first on a quick tap.
-  const arrowKeyRef = React.useRef(false);
-  const arrowTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const setArrowFlag = (on: boolean) => {
-    arrowKeyRef.current = on;
-    if (arrowTimerRef.current) clearTimeout(arrowTimerRef.current);
-    arrowTimerRef.current = on
-      ? setTimeout(() => {
-          arrowKeyRef.current = false;
-        }, ARROW_CLICK_WINDOW_MS)
-      : null;
-  };
-  React.useEffect(
-    () => () => {
-      if (arrowTimerRef.current) clearTimeout(arrowTimerRef.current);
-    },
-    []
-  );
+  // Radix clicks the row it arrows onto (detail 0) only while an arrow key is held (its own flag: set on keydown, cleared on keyup,
+  // read in the row's focus handler). This mirrors that flag, so the row sees the same answer as Radix, with no timer: a click
+  // with detail 0 while an arrow key is held only selects the row. Another key, a pointer press or a lost window focus end it.
+  const arrowHeldRef = React.useRef(false);
+  React.useEffect(() => {
+    const down = (event: KeyboardEvent) => {
+      arrowHeldRef.current = event.key.startsWith('Arrow');
+    };
+    const release = () => {
+      arrowHeldRef.current = false;
+    };
+    document.addEventListener('keydown', down);
+    document.addEventListener('keyup', release);
+    window.addEventListener('blur', release);
+    return () => {
+      document.removeEventListener('keydown', down);
+      document.removeEventListener('keyup', release);
+      window.removeEventListener('blur', release);
+    };
+  }, []);
   const radiusId = React.useId();
   const reasonId = React.useId();
-  const { choice, radiusKm } = draft;
+  const { choice } = draft;
 
   const savedId = choice.startsWith(SAVED_PREFIX) ? choice.slice(SAVED_PREFIX.length) : null;
   const savedRow = savedId ? savedLocations.find((l) => l.id === savedId) : undefined;
+  // A saved row other than the one the dialog opened on, with the slider untouched, shows the radius the list holds now (a refetch
+  // while the dialog is open can change it); the opening row keeps the stored radius of `value` (owner, 2026-12-26).
+  const radiusKm =
+    !radiusTouched && savedRow && choice !== openingChoice ? clampKm(savedRow.radiusMeters) : draft.radiusKm;
   // A saved place that is gone: knowable once the list has been read (AD-73 rule 6), and at once for a null id (gone by definition).
   const isSavedMissing = savedId !== null && !savedRow && (savedId === '' || savedLocationsStatus === 'ready');
   // A saved place that is not in the list while the list is loading or failed cannot be verified: held as chosen, not confirmable.
@@ -213,6 +217,9 @@ function ScoutLocationDialogBody({
     if (next !== DEVICE) {
       deviceActivatedRef.current = false;
       setDeviceAsked(false);
+      setDeviceRetrying(false);
+      // The status of the device request belongs to the device row: the caller drops it (and a late answer) when the user leaves it.
+      if (choice === DEVICE) onLeaveDeviceRow?.();
     }
     setDraft({ choice: next, radiusKm: nextKm });
   };
@@ -222,12 +229,14 @@ function ScoutLocationDialogBody({
     if (deviceActivatedRef.current) return;
     deviceActivatedRef.current = true;
     setDeviceAsked(true);
+    setDeviceRetrying(false);
     setDraft((d) => (d.choice === DEVICE ? d : { choice: DEVICE, radiusKm: radiusTouched ? d.radiusKm : DEFAULT_KM }));
     onRequestDevicePosition();
   };
 
   const retryDevice = () => {
     if (devicePositionStatus === 'capturing') return;
+    retryFromRef.current.device = devicePositionStatus;
     setDeviceRetrying(true);
     setDeviceAsked(true);
     onRequestDevicePosition();
@@ -235,6 +244,7 @@ function ScoutLocationDialogBody({
 
   const retrySaved = () => {
     if (savedLocationsStatus === 'loading') return;
+    retryFromRef.current.saved = savedLocationsStatus;
     setSavedRetrying(true);
     onRetrySavedLocations?.();
   };
@@ -246,12 +256,15 @@ function ScoutLocationDialogBody({
 
   // A retry finished (its request was seen running, then stopped): the button goes away (a success) or stays (a new failure).
   // Focus must never be left on a removed button, so it goes back to the chosen row.
+  // A retry is also finished when the status moved to a value other than the one it started from without ever showing busy.
+  // A retry whose status never changes cannot latch into a later request: a new ask (`activateDevice`, `choose`) clears it.
   const retrySeenBusyRef = React.useRef({ device: false, saved: false });
+  const retryFromRef = React.useRef<{ device: string; saved: string }>({ device: '', saved: '' });
   React.useEffect(() => {
     let finished = false;
     if (deviceRetrying) {
       if (devicePositionStatus === 'capturing') retrySeenBusyRef.current.device = true;
-      else if (retrySeenBusyRef.current.device) {
+      else if (retrySeenBusyRef.current.device || devicePositionStatus !== retryFromRef.current.device) {
         retrySeenBusyRef.current.device = false;
         setDeviceRetrying(false);
         finished = true;
@@ -259,7 +272,7 @@ function ScoutLocationDialogBody({
     }
     if (savedRetrying) {
       if (savedLocationsStatus === 'loading') retrySeenBusyRef.current.saved = true;
-      else if (retrySeenBusyRef.current.saved) {
+      else if (retrySeenBusyRef.current.saved || savedLocationsStatus !== retryFromRef.current.saved) {
         retrySeenBusyRef.current.saved = false;
         setSavedRetrying(false);
         finished = true;
@@ -305,8 +318,9 @@ function ScoutLocationDialogBody({
         <RadioGroup
           value={selectedValue}
           onValueChange={choose}
-          onKeyDownCapture={(e) => setArrowFlag(e.key.startsWith('Arrow'))}
-          onPointerDownCapture={() => setArrowFlag(false)}
+          onPointerDownCapture={() => {
+            arrowHeldRef.current = false;
+          }}
           aria-label={labels.choiceGroupLabel}
           aria-busy={savedLocationsStatus === 'loading' ? true : undefined}
           className="space-y-2"
@@ -324,10 +338,7 @@ function ScoutLocationDialogBody({
             aria-busy={devicePositionStatus === 'capturing' ? true : undefined}
             onClick={(e) => {
               // Radix clicks the row it arrows onto (detail 0 and an arrow key held): that only selects it.
-              if (arrowKeyRef.current && e.detail === 0) {
-                setArrowFlag(false);
-                return;
-              }
+              if (arrowHeldRef.current && e.detail === 0) return;
               activateDevice();
             }}
             onKeyDown={(e) => {
@@ -343,6 +354,8 @@ function ScoutLocationDialogBody({
             <RowMark chosen={selectedValue === DEVICE} />
           </RadioGroupItem>
 
+          {/* The heading stays inside the one radio group on purpose: the rows are one single choice (one group, one Tab stop, arrow
+              keys run through all of them), which two groups would break. The dialog title (Radix: an h2) is the level above it. */}
           {savedLocations.length > 0 && (
             <h3 className="pt-1 font-mono text-xs font-bold uppercase text-muted-foreground">{labels.savedHeading}</h3>
           )}

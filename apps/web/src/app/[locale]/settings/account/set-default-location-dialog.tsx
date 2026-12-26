@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { BlockingLoader, type GeolocationCaptureError, LocationPickerField } from "@festgrid/ui"
@@ -80,7 +80,11 @@ export function SetDefaultLocationDialog({ accountId, isOpen, onClose, mode = "s
 
   // Reset state when opening
   const { reset: resetPicker } = picker
+  // "Use my current location" answers late: an answer is dropped when the dialog was reset (closed, reopened), the address was edited
+  // or the map was opened meanwhile (the same guard as the Scout dialog's `deviceRequest`).
+  const geoRequest = useRef(0)
   useEffect(() => {
+    geoRequest.current += 1
     if (isOpen) {
       if (mode === "edit" && initialLocation) {
         resetPicker({
@@ -98,10 +102,13 @@ export function SetDefaultLocationDialog({ accountId, isOpen, onClose, mode = "s
 
   const handleUseCurrentLocation = async () => {
     picker.setGeoError(null)
+    const request = ++geoRequest.current
     try {
       const coords = await captureGeo()
+      if (request !== geoRequest.current) return
       picker.applyPoint(coords)
     } catch (err: any) {
+      if (request !== geoRequest.current) return
       console.error("Geolocation capture failed:", err)
       const errType = err.message as GeolocationCaptureError
       if (errType === "permission-denied") {
@@ -190,10 +197,16 @@ export function SetDefaultLocationDialog({ accountId, isOpen, onClose, mode = "s
               value={picker.text}
               suggestions={picker.suggestions}
               isSuggestionsLoading={picker.isSuggestionsLoading}
-              onSearchInputChange={picker.onSearchInputChange}
+              onSearchInputChange={(value) => {
+                geoRequest.current += 1
+                picker.onSearchInputChange(value)
+              }}
               onSelectSuggestion={picker.onSelectSuggestion}
               onUseCurrentLocation={handleUseCurrentLocation}
-              onPickOnMap={picker.map.open}
+              onPickOnMap={() => {
+                geoRequest.current += 1
+                picker.map.open()
+              }}
               resolvedPreview={picker.preview}
               error={picker.geoError}
               isCurrentLocationDisabled={isCurrentLocationDisabled}

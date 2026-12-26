@@ -50,6 +50,11 @@ export interface PlacePickerMapSheetProps {
   onMarkerChange: (coords: Coordinates) => void
 }
 
+const sameView = (a: { center: Coordinates; zoom: number }, b: { center: Coordinates; zoom: number }) =>
+  Math.abs(a.center.latitude - b.center.latitude) < 1e-5 &&
+  Math.abs(a.center.longitude - b.center.longitude) < 1e-5 &&
+  Math.abs(a.zoom - b.zoom) < 0.01
+
 export function PlacePickerMapSheet({
   labels,
   className,
@@ -76,21 +81,20 @@ export function PlacePickerMapSheet({
           <SheetTitle>{labels.title}</SheetTitle>
         </SheetHeader>
 
-        {/* Mounted only while the sheet is open: its draft (marker, view, in-sheet search) starts from the committed values each time. */}
-        {isOpen && (
-          <PlacePickerMapSheetBody
-            labels={labels}
-            queriesEnabled={queriesEnabled}
-            draftUntilConfirm={draftUntilConfirm}
-            onClose={onClose}
-            onConfirm={onConfirm}
-            onViewStateChange={onViewStateChange}
-            onMarkerChange={onMarkerChange}
-            center={center}
-            zoom={zoom}
-            marker={marker}
-          />
-        )}
+        {/* Radix mounts the content only while the sheet is open and keeps it through the exit animation, so the draft (marker, view,
+            in-sheet search) starts from the committed values at each opening and the closing sheet never shows an empty body. */}
+        <PlacePickerMapSheetBody
+          labels={labels}
+          queriesEnabled={queriesEnabled}
+          draftUntilConfirm={draftUntilConfirm}
+          onClose={onClose}
+          onConfirm={onConfirm}
+          onViewStateChange={onViewStateChange}
+          onMarkerChange={onMarkerChange}
+          center={center}
+          zoom={zoom}
+          marker={marker}
+        />
       </SheetContent>
     </Sheet>
   )
@@ -127,6 +131,10 @@ function PlacePickerMapSheetBody({
   // user touches the map the draft follows the committed values (a suggestion of the field can resolve after the sheet opened).
   const [draft, setDraft] = useState({ center, zoom, marker })
   const touchedRef = useRef(false)
+  const draftRef = useRef(draft)
+  useEffect(() => {
+    draftRef.current = draft
+  }, [draft])
   useEffect(() => {
     if (draftUntilConfirm && !touchedRef.current) setDraft({ center, zoom, marker })
   }, [draftUntilConfirm, center, zoom, marker])
@@ -135,6 +143,10 @@ function PlacePickerMapSheetBody({
   const setView = useCallback(
     (next: { center: Coordinates; zoom: number }) => {
       if (!draftUntilConfirm) return onViewStateChange(next)
+      // The map also reports the moves the draft itself caused (a mount, a recentring on a suggestion): only a different view is the
+      // user's, so only that one stops the draft from following the committed values.
+      const current = draftRef.current
+      if (sameView(current, next)) return
       touchedRef.current = true
       setDraft((d) => ({ ...d, ...next }))
     },
@@ -159,7 +171,7 @@ function PlacePickerMapSheetBody({
     graphqlClient,
     { input: debouncedMapSearch },
     {
-      enabled: queriesEnabled && debouncedMapSearch.trim().length >= 3,
+      enabled: queriesEnabled && mapSearch.trim().length >= 3 && debouncedMapSearch.trim().length >= 3,
     }
   )
 
@@ -186,12 +198,14 @@ function PlacePickerMapSheetBody({
     if (searchPreviewData || isSearchPreviewError) setSearchPlaceId(null)
   }, [searchPreviewData, isSearchPreviewError, setMarker, setView])
 
-  const suggestions = autocompleteData?.addressAutocomplete || []
+  // No list under an empty or short input: the debounced text lags the field by up to 300 ms (after a pick clears it).
+  const suggestions = mapSearch.trim().length >= 3 ? autocompleteData?.addressAutocomplete || [] : []
 
   const handleConfirm = () => {
     if (currentMarker) {
-      if (draftUntilConfirm) onViewStateChange(view)
+      // The point first, then the view: the sheet's panned centre must win over the point's own centring in `onConfirm`.
       onConfirm(currentMarker)
+      if (draftUntilConfirm) onViewStateChange(view)
       onClose()
     }
   }

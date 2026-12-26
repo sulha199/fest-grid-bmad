@@ -120,7 +120,11 @@ describe('Scout location dialog (connected): keyboard', () => {
     const region = list.querySelector('[role="status"]') as HTMLElement;
     expect(region).toBeEmptyDOMElement();
     fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'Exa' } });
-    await vi.waitFor(() => expect(region).toHaveTextContent(/Searching\.\.\.|No results found/));
+    // Exact text per state: while the debounce has not run the search is pending, so "Searching..." and never a false "No results".
+    expect(region).toHaveTextContent(/^Searching\.\.\.$/);
+    expect(region).not.toHaveTextContent('No results found');
+    // Settled with no answer (this suite's API returns none): now, and only now, "No results".
+    await vi.waitFor(() => expect(region).toHaveTextContent(/^No results found$/));
     expect(dialog).toContainElement(region);
     expect(region.isConnected).toBe(true);
   });

@@ -537,6 +537,7 @@ interface ScoutLocationDialogProps {
   onRetrySavedLocations?(): void;            // added by 16.7: the "Reload saved places" button of the error state; absent = no button
   devicePositionStatus: 'ready' | 'capturing' | 'denied' | 'unavailable';
   onRequestDevicePosition(): void;           // once per choosing of the device row, on click, Space or Enter (never on an arrow key), and by its retry button
+  onLeaveDeviceRow?(): void;                 // added by 16.7: the user chose another row after the device row; the caller drops the device status and any late answer
   placePicker: React.ReactNode;              // LocationPickerField (showCurrentLocation={false}, suggestionsLayout="inline"), wired by the web; the "Pick on map" button is part of it; the map sheet (PlacePickerMapSheet) is a sibling of the dialog outside placePicker
   pickedPlace: { label: string; coordinates: Coordinates } | null;
   pickedPlaceStatus?: 'none' | 'resolving' | 'failed';   // added by 16.7: why pickedPlace is null (default 'none')

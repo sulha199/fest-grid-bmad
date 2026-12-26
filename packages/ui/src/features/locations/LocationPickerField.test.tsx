@@ -264,6 +264,19 @@ describe('LocationPickerField Component', () => {
       expect(regionBefore).toHaveTextContent('No addresses found.');
     });
 
+    it('exact text per state: pending says only "Searching...", settled and empty says only "No results", a search that cannot run says nothing', () => {
+      const { rerender } = render(<LocationPickerField {...defaultProps} isSuggestionsLoading />);
+      fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'Exa' } });
+      expect(screen.getByRole('status')).toHaveTextContent(/^Searching\.\.\.$/);
+      rerender(<LocationPickerField {...defaultProps} isSuggestionsLoading={false} />);
+      expect(screen.getByRole('status')).toHaveTextContent(/^No addresses found\.$/);
+      // No session: the query never runs, so neither "Searching..." nor a false "No results" (the old text stayed for good).
+      rerender(<LocationPickerField {...defaultProps} isSuggestionsLoading={false} isSearchDisabled />);
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
+      rerender(<LocationPickerField {...defaultProps} isSuggestionsLoading isSearchDisabled />);
+      expect(screen.getByRole('status')).toHaveTextContent(/^Searching\.\.\.$/);
+    });
+
     it('text of 3 or more spaces is not a search: no false "No results"', () => {
       render(<LocationPickerField {...defaultProps} />);
       fireEvent.change(screen.getByLabelText('Address'), { target: { value: '    ' } });

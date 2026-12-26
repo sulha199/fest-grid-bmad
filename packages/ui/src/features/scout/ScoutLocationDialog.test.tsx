@@ -94,6 +94,19 @@ describe('ScoutLocationDialog rows', () => {
     expect(screen.getByText(long)).toHaveClass('truncate');
   });
 
+  it('carries ph-no-capture on the picker wrapper too (the place the user types is never recorded)', () => {
+    setup({ value: { kind: 'PICKED_PLACE', label: 'Example Hall', coordinates: { latitude: -6.25, longitude: 106.85 }, radiusMeters: 5000 }, pickedPlace: picked });
+    expect(screen.getByTestId('place-picker').closest('.ph-no-capture')).not.toBeNull();
+    expect(screen.getByTestId('place-picker').parentElement).toHaveClass('ph-no-capture');
+  });
+
+  it('keeps the saved-places heading (h3) under the dialog title (h2), inside the one radio group', () => {
+    setup();
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Choose event location');
+    const heading = screen.getByRole('heading', { level: 3 });
+    expect(heading.closest('[role="radiogroup"]')).toBe(screen.getByRole('radiogroup'));
+  });
+
   it('carries ph-no-capture on the overlay and the content', () => {
     setup();
     expect(screen.getByTestId('scout-location-dialog')).toHaveClass('ph-no-capture');
@@ -179,6 +192,28 @@ describe('ScoutLocationDialog result', () => {
 });
 
 describe('ScoutLocationDialog radius', () => {
+  it('a saved row chosen with the slider untouched follows the radius of the list while the dialog is open', async () => {
+    const user = userEvent.setup();
+    const { props, rerender } = setup();
+    await user.click(radioNamed('Home, 8 km'));
+    expect(screen.getByRole('slider')).toHaveValue('8');
+    const changed = exampleSaved.map((l) => (l.id === 'loc-home' ? { ...l, radiusMeters: 12000 } : l));
+    rerender(<ScoutLocationDialog {...props} savedLocations={changed} />);
+    expect(screen.getByRole('slider')).toHaveValue('12');
+    await user.click(confirmButton());
+    expect(props.onConfirm).toHaveBeenCalledWith({ kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 12000 });
+  });
+
+  it('a touched slider is not moved by a refetch of the list', async () => {
+    const user = userEvent.setup();
+    const { props, rerender } = setup();
+    await user.click(radioNamed('Home, 8 km'));
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '20' } });
+    const changed = exampleSaved.map((l) => (l.id === 'loc-home' ? { ...l, radiusMeters: 12000 } : l));
+    rerender(<ScoutLocationDialog {...props} savedLocations={changed} />);
+    expect(screen.getByRole('slider')).toHaveValue('20');
+  });
+
   it('opens with the radius of the value, rounded and clamped to 1 to 50', () => {
     const cases: Array<[number, string]> = [[8400, '8'], [500, '1'], [80000, '50'], [49600, '50']];
     for (const [meters, expected] of cases) {
@@ -390,40 +425,71 @@ describe('ScoutLocationDialog device position', () => {
     expect(props.onRequestDevicePosition).not.toHaveBeenCalled();
   });
 
-  describe('the arrow-key guard (Radix clicks the row it moved to, in a later frame than the key)', () => {
-    afterEach(() => vi.useRealTimers());
-
-    it('a quick tap (keydown, keyup, then the click with detail 0) asks nothing; a later keyboard click asks', () => {
+  describe('the arrow-key guard (Radix clicks the row it moved to only while an arrow key is held)', () => {
+    it('a detail-0 click while an arrow key is held only selects the row; with the key up it is a real activation, at once and with no timer', () => {
       vi.useFakeTimers();
-      const { props } = setup();
-      const group = screen.getByRole('radiogroup');
-      const device = radioNamed(/^My location now/);
-      fireEvent.keyDown(group, { key: 'ArrowDown' });
-      fireEvent.keyUp(group, { key: 'ArrowDown' });
-      fireEvent.click(device, { detail: 0 });
-      expect(props.onRequestDevicePosition).not.toHaveBeenCalled();
-      // The flag ends when the click was seen: the next detail-0 click (Space on a button) is a real activation.
-      fireEvent.click(device, { detail: 0 });
-      expect(props.onRequestDevicePosition).toHaveBeenCalledTimes(1);
+      try {
+        const { props } = setup();
+        const group = screen.getByRole('radiogroup');
+        const device = radioNamed(/^My location now/);
+        fireEvent.keyDown(group, { key: 'ArrowDown' });
+        // Held for a long time: still only selects (Radix's own flag does not expire either).
+        vi.advanceTimersByTime(5000);
+        fireEvent.click(device, { detail: 0 });
+        expect(props.onRequestDevicePosition).not.toHaveBeenCalled();
+        fireEvent.keyUp(group, { key: 'ArrowDown' });
+        // A screen-reader activation right after the arrow key was released is not swallowed.
+        fireEvent.click(device, { detail: 0 });
+        expect(props.onRequestDevicePosition).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
-    it('the flag also ends after a short time, and on another key', () => {
-      vi.useFakeTimers();
+    it('another key, a pointer press and a lost window focus end the held state', () => {
       const { props } = setup();
       const group = screen.getByRole('radiogroup');
       const device = radioNamed(/^My location now/);
       fireEvent.keyDown(group, { key: 'ArrowDown' });
-      fireEvent.keyUp(group, { key: 'ArrowDown' });
-      vi.advanceTimersByTime(1000);
+      fireEvent.keyDown(group, { key: ' ' });
       fireEvent.click(device, { detail: 0 });
       expect(props.onRequestDevicePosition).toHaveBeenCalledTimes(1);
       cleanup();
       const second = setup();
       fireEvent.keyDown(screen.getByRole('radiogroup'), { key: 'ArrowDown' });
-      fireEvent.keyDown(screen.getByRole('radiogroup'), { key: ' ' });
+      fireEvent.pointerDown(screen.getByRole('radiogroup'));
       fireEvent.click(radioNamed(/^My location now/), { detail: 0 });
       expect(second.props.onRequestDevicePosition).toHaveBeenCalledTimes(1);
+      cleanup();
+      const third = setup();
+      fireEvent.keyDown(screen.getByRole('radiogroup'), { key: 'ArrowDown' });
+      fireEvent(window, new Event('blur'));
+      fireEvent.click(radioNamed(/^My location now/), { detail: 0 });
+      expect(third.props.onRequestDevicePosition).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('leaving the device row tells the caller (so a refusal or a late answer is dropped); leaving any other row does not', async () => {
+    const user = userEvent.setup();
+    const onLeaveDeviceRow = vi.fn();
+    setup({ value: { kind: 'CURRENT_POSITION', radiusMeters: 3000 }, devicePositionStatus: 'denied', onLeaveDeviceRow });
+    await user.click(radioNamed(/^Everywhere/));
+    expect(onLeaveDeviceRow).toHaveBeenCalledTimes(1);
+    await user.click(radioNamed('Home, 8 km'));
+    expect(onLeaveDeviceRow).toHaveBeenCalledTimes(1);
+  });
+
+  it('a retry whose status never changes does not latch: a later request shows no busy retry button', async () => {
+    const user = userEvent.setup();
+    const value: ScoutFilterLocation = { kind: 'CURRENT_POSITION', radiusMeters: 3000 };
+    const { props, rerender } = setup({ value, devicePositionStatus: 'unavailable' });
+    await user.click(screen.getByRole('button', { name: 'Try finding my position again' }));
+    expect(props.onRequestDevicePosition).toHaveBeenCalledTimes(1);
+    // The status stayed 'unavailable'. The user leaves the row and chooses it again: a fresh request, not a retry.
+    await user.click(radioNamed(/^Everywhere/));
+    await user.click(radioNamed(/^My location now/));
+    rerender(<ScoutLocationDialog {...props} devicePositionStatus="capturing" />);
+    expect(screen.queryByRole('button', { name: 'Try finding my position again' })).toBeNull();
   });
 
   it('the refusal text sits in a status region that is in the DOM before the text, and the device and saved retries have distinct names', async () => {

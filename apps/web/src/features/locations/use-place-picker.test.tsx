@@ -75,12 +75,12 @@ const labels = {
     `${c.latitude.toFixed(4)}, ${c.longitude.toFixed(4)}`,
 }
 
-function setup(enabled = true) {
+function setup(enabled = true, enablePending = false) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   )
-  return { queryClient, ...renderHook((props: { enabled: boolean }) => usePlacePicker({ enabled: props.enabled, labels }), { wrapper, initialProps: { enabled } }) }
+  return { queryClient, ...renderHook((props: { enabled: boolean; enablePending?: boolean }) => usePlacePicker({ enabled: props.enabled, enablePending: props.enablePending, labels }), { wrapper, initialProps: { enabled, enablePending } }) }
 }
 
 /** Lets the fake clock run (the 300 ms debounce) and the pending requests settle. */
@@ -111,6 +111,44 @@ describe("usePlacePicker", () => {
     await advance(1000)
     expect(autocompleteInputs).toEqual([])
     expect(previewVariables).toEqual([])
+  })
+
+  it("without a session a point that was applied shows the coordinates, never stays on \"resolving address...\" (and sends no preview)", async () => {
+    const { result } = setup(false)
+    act(() => result.current.applyPoint({ latitude: -6.2, longitude: 106.8 }))
+    await advance(50)
+    expect(result.current.text).toBe("-6.2000, 106.8000")
+    expect(result.current.preview?.status).toBe("resolved")
+    expect(previewVariables).toEqual([])
+  })
+
+  it("isSuggestionsLoading is true from the first keystroke until the search for that text settled; a search that cannot run is not pending", async () => {
+    const { result, rerender } = setup()
+    expect(result.current.isSuggestionsLoading).toBe(false)
+    act(() => result.current.onSearchInputChange("abc"))
+    // The debounce has not run: pending, so the field says "Searching..." and never "No results".
+    expect(result.current.isSuggestionsLoading).toBe(true)
+    await advance(350)
+    await waitFor(() => expect(result.current.suggestions).toHaveLength(1))
+    expect(result.current.isSuggestionsLoading).toBe(false)
+    expect(result.current.isSearchDisabled).toBe(false)
+    // Text the code put there is no search.
+    act(() => result.current.applyPoint({ latitude: -6.2, longitude: 106.8 }))
+    expect(result.current.isSuggestionsLoading).toBe(false)
+
+    // No session: nothing pending and the search is reported as disabled (the field then shows neither text).
+    rerender({ enabled: false })
+    act(() => result.current.reset())
+    act(() => result.current.onSearchInputChange("abcd"))
+    expect(result.current.isSuggestionsLoading).toBe(false)
+    expect(result.current.isSearchDisabled).toBe(true)
+  })
+
+  it("while the gate is about to open (a session still hydrating) a search reads as pending, not as disabled", () => {
+    const { result } = setup(false, true)
+    act(() => result.current.onSearchInputChange("abcd"))
+    expect(result.current.isSuggestionsLoading).toBe(true)
+    expect(result.current.isSearchDisabled).toBe(false)
   })
 
   it("a reopening does not search or show the previous session's text (the debounced copy is stale until it catches up)", async () => {

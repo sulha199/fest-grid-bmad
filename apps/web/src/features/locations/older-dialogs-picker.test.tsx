@@ -25,6 +25,12 @@ vi.mock('@/lib/hooks/useViewerLocation', () => ({
   useViewerLocation: () => ({ isAvailable: true, isCapturing: false, captureExplicit: mockCaptureGeo }),
 }))
 
+// The map itself needs WebGL: a stand-in (the late-answer cases below open the sheet).
+vi.mock('@festgrid/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@festgrid/ui')>()),
+  LocationPickerMapPanel: () => <div data-testid="mock-map" />,
+}))
+
 import { LocationFormDialog } from '@/app/[locale]/settings/locations/location-form-dialog'
 import { SetDefaultLocationDialog } from '@/app/[locale]/settings/account/set-default-location-dialog'
 
@@ -175,5 +181,59 @@ describe.each(Object.entries(dialogs))('the %s, behaviour of the shared picker',
     fireEvent.click(currentLocation())
     await waitFor(() => expect(field()).toHaveValue('Current location (-6.2500, 106.8500)'))
     expect(currentLocation()).toBeEnabled()
+  })
+})
+
+
+// Story 16.7 (round 3): "Use my current location" answers late. The Scout dialog guards this with `deviceRequest`; so do these two.
+describe.each(Object.entries(dialogs))('the %s, a late "Use my current location" answer', (_name, variants) => {
+  const lateAnswer = () => {
+    let release!: (c: { latitude: number; longitude: number }) => void
+    mockCaptureGeo.mockReturnValue(new Promise((resolve) => { release = resolve }))
+    return (c = { latitude: -6.25, longitude: 106.85 }) => release(c)
+  }
+
+  it('is dropped when the address was edited meanwhile: the typed text stays', async () => {
+    const release = lateAnswer()
+    renderDialog(variants.add)
+    fireEvent.click(currentLocation())
+    fireEvent.change(field(), { target: { value: 'My own text' } })
+    await act(async () => release())
+    await waitFor(() => expect(mockCaptureGeo).toHaveBeenCalledTimes(1))
+    expect(field().value).toBe('My own text')
+  })
+
+  it('is dropped when the map was opened meanwhile, and when the dialog was closed and opened again', async () => {
+    const release = lateAnswer()
+    const first = renderDialog(variants.add)
+    fireEvent.click(currentLocation())
+    fireEvent.click(pickOnMap())
+    await act(async () => release())
+    expect(field().value).toBe('')
+    first.unmount()
+
+    const releaseSecond = lateAnswer()
+    const second = renderDialog(variants.add)
+    fireEvent.click(currentLocation())
+    // Closed and reopened: the same dialog element, a new draft.
+    const closed = React.cloneElement(variants.add, { isOpen: false })
+    second.rerender(
+      <QueryClientProvider client={second.queryClient}>
+        <NextIntlClientProvider locale="en" messages={enMessages}>{closed}</NextIntlClientProvider>
+      </QueryClientProvider>
+    )
+    second.rerender(
+      <QueryClientProvider client={second.queryClient}>
+        <NextIntlClientProvider locale="en" messages={enMessages}>{variants.add}</NextIntlClientProvider>
+      </QueryClientProvider>
+    )
+    await act(async () => releaseSecond())
+    expect(field().value).toBe('')
+  })
+
+  it('still applies when nothing changed meanwhile (the guard is not a dead switch)', async () => {
+    renderDialog(variants.add)
+    fireEvent.click(currentLocation())
+    await waitFor(() => expect(field().value).toBe('Example Avenue 7, Exampletown'))
   })
 })

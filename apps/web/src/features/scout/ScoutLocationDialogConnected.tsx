@@ -41,21 +41,24 @@ const coordinatesLabel = (c: Coordinates) => buildPickedPlaceLabel({ coordinates
  */
 export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConfirm, restoreFocusTo }: ScoutLocationDialogConnectedProps) {
   const t = useTranslations("ScoutLocation")
-  const { session } = useAuthSession()
+  const { session, isLoading: isSessionLoading } = useAuthSession()
   const { isAvailable, captureExplicit } = useViewerLocation()
 
   // Every query of this dialog needs a session (the resolvers call `requireAuth`): none is sent without one.
   const hasSession = !!session
+  // While the auth provider hydrates there is no session yet but one may come: that is "loading", not "could not be loaded".
+  const isSessionPending = isSessionLoading && !hasSession
   const savedQuery = useGetMyLocationsQuery(graphqlClient, {}, { enabled: open && hasSession })
   const savedLocations = useMemo(
     () => (savedQuery.data?.myLocations ?? []).map((l) => ({ id: l.id, name: l.name, radiusMeters: l.radius })),
     [savedQuery.data]
   )
   // 'ready' needs data. A failed refetch with data in the cache keeps the working list; a retry shows 'loading' (not a stale
-  // 'error'); a visitor with no session cannot read the list, so a stored saved place is "not verifiable" (never "deleted").
+  // 'error'); a session still hydrating is 'loading'; a visitor with no session cannot read the list, so a stored saved place
+  // is "not verifiable" (never "deleted").
   const savedLocationsStatus: ScoutSavedLocationsStatus = savedQuery.data
     ? "ready"
-    : savedQuery.isFetching
+    : isSessionPending || savedQuery.isFetching
       ? "loading"
       : savedQuery.isError || !hasSession
         ? "error"
@@ -63,12 +66,16 @@ export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConf
 
   const picker = usePlacePicker({
     enabled: open && hasSession,
+    enablePending: open && isSessionPending,
     labels: { resolving: t("resolvingAddress"), previewFallback: coordinatesLabel },
   })
 
   // Every opening (and every close) starts again from `value`: a half-picked place is dropped.
   const valueRef = useRef(value)
-  valueRef.current = value
+  // In an effect declared before the reset effect (so it runs first in the same commit), never during render.
+  useEffect(() => {
+    valueRef.current = value
+  }, [value])
   const { reset: resetPicker } = picker
   const closeMap = picker.map.close
   const [deviceStatus, setDeviceStatus] = useState<ScoutDevicePositionStatus>("ready")
@@ -89,11 +96,14 @@ export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConf
 
   const requestDevicePosition = useCallback(async () => {
     const request = ++deviceRequest.current
+    // "Capturing" first, also when the device cannot answer: a retry then shows its busy state and announces the new answer, instead of
+    // setting the value it already has and giving a screen-reader user nothing.
+    setDeviceStatus("capturing")
     if (!isAvailable) {
-      setDeviceStatus("unavailable")
+      await Promise.resolve()
+      if (request === deviceRequest.current) setDeviceStatus("unavailable")
       return
     }
-    setDeviceStatus("capturing")
     try {
       // This file keeps no copy of the answer. `captureExplicit` itself writes the position to the viewer-location store (device
       // state, not user data) and keeps running if the dialog closes meanwhile; it is never part of the filter or the picker.
@@ -104,6 +114,12 @@ export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConf
       setDeviceStatus((err as Error)?.message === "permission-denied" ? "denied" : "unavailable")
     }
   }, [isAvailable, captureExplicit])
+
+  // The user left the device row: its answer (or refusal) is no longer shown and a late one is dropped.
+  const leaveDeviceRow = useCallback(() => {
+    deviceRequest.current += 1
+    setDeviceStatus("ready")
+  }, [])
 
   // The place the user picked by hand, and why there is none yet.
   let pickedPlace: { label: string; coordinates: Coordinates } | null = null
@@ -188,6 +204,7 @@ export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConf
         restoreFocusTo={restoreFocusTo}
         devicePositionStatus={deviceStatus}
         onRequestDevicePosition={requestDevicePosition}
+        onLeaveDeviceRow={leaveDeviceRow}
         pickedPlace={pickedPlace}
         pickedPlaceStatus={pickedPlaceStatus}
         labels={labels}
@@ -198,6 +215,7 @@ export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConf
               value={picker.text}
               suggestions={picker.suggestions}
               isSuggestionsLoading={picker.isSuggestionsLoading}
+              isSearchDisabled={picker.isSearchDisabled}
               onSearchInputChange={picker.onSearchInputChange}
               onSelectSuggestion={picker.onSelectSuggestion}
               onPickOnMap={picker.map.open}
