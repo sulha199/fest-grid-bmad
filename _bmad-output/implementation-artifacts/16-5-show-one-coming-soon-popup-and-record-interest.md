@@ -1,0 +1,336 @@
+# Story 16.5: Show one coming-soon popup and record interest
+
+## Story Details
+
+- Epic: 16 (Scout)
+- Story ID: 16.5
+- Story key: `16-5-show-one-coming-soon-popup-and-record-interest`
+- Status: ready-for-dev
+- Process tier: Full (database write, GraphQL schema)
+- Slice: C20. **Two pull requests, API first** (contracts 12). **Part A** (batch `s-C20-parta`, second of three stories: 16.4, then the API half of this story, then 16.7) builds Tasks 1 to 6. **Part B** (a later batch, started only after the part A pull request is merged and its `deploy-infrastructure` job is green) builds Tasks 7 to 12. In part A the status after dev and after review is `in-progress`, because Tasks 7 to 12 stay unchecked; the story reaches `review` and `done` only with part B. (Source: `decisions/s-C20-parta.md`, section "Story 16.5".)
+- Depends on: 16.1 (done: table `feature_interests`, row level security, `COMING_SOON_FEATURES`, `FeatureInterestChange` and friends exist). Waits for nothing else.
+- Used by: 16.6 (its `ScoutFilterChange.interestChange` uses the enum `FeatureInterestChange` this story puts in the GraphQL schema, so this API merges first), 16.8 (the popup for `scout_extra_filter` when the cap refuses), 16.10 (the popup for the add button), 16.11 (the bell hands its own `interest` to the web wrapper and calls `setFeatureInterestRow` from `syncScoutNotificationInterest`).
+
+## Story
+
+As a user,
+I want to say that I want an announced feature,
+so that I am told when it is ready.
+
+## Acceptance Criteria
+
+Source: `epics.md`, "Story 16.5" (AC 1 to 5, kept in meaning); `scout-shared-contracts.md` 3.2, 4.2, 7 (7.1, 7.2), 8.1, 8.4, 9 and 10; AD-74 rules 1 to 6. Where this file and the contracts differ, the contracts win; a change to a shape is made in the contracts first, in the same pull request. AC 1 to 5 are **part A** (API), AC 6 to 10 are **part B** (web).
+
+### Part A: the API
+
+1. **Schema.** A new file `apps/backend/src/schema/feature-interests.graphql` holds exactly the block of contracts 7.1: `enum FeatureInterestChange { CREATED REMOVED UNCHANGED }`, `type FeatureInterestResult { featureId: String! interested: Boolean! change: FeatureInterestChange! }`, `extend type Query { myFeatureInterests: [String!]! }` and `extend type Mutation { setFeatureInterest(featureId: String!, interested: Boolean!): FeatureInterestResult! }`. `featureId` is a `String`, not an enum, so an old client and a new list never break each other (contracts 7.1). No field takes a user id.
+2. **`setFeatureInterest`, signed in.** Turning on twice gives `CREATED`, then `UNCHANGED`; turning off when the row exists deletes the row **for real** (a hard `DELETE`, no `deleted_at`, outside AD-8) and gives `REMOVED`; turning off when there is no row gives `UNCHANGED`. The result is `{ featureId, interested, change }`, where `interested` is the value now stored (equal to the argument) and `change` is what happened to the **stored entry**, not to the tap (AD-74 rule 3). The write is one statement (`INSERT ... ON CONFLICT DO NOTHING RETURNING`, or `DELETE ... RETURNING`), so two requests of one user at the same moment cannot double-create or error; no `lockUserRow` and no transaction are needed here.
+3. **Refusals.** `requireAuth` is the **first statement** of both resolvers (code `UNAUTHENTICATED` when signed out; the auth-surface ratchet checks this). After it, in this order: an `featureId` that is not `isComingSoonFeatureId` (empty, longer than 64, `toString`, `__proto__`, anything unknown) gives `BAD_USER_INPUT`; the id `scout_filter_notification` gives `BAD_USER_INPUT` too, for `interested` true **and** false, because the bells alone own that entry (AD-74 rule 5; the sync is Story 16.11's). Nothing is written in either refusal. A refusal message is a fixed sentence and never repeats the client's string.
+4. **`myFeatureInterests`, signed in.** Returns the caller's entries as a list of feature ids, **only known ids** (`isComingSoonFeatureId`; a stored id a newer or older version does not know is skipped), in a fixed order (`created_at`, then `feature_id`), in one `SELECT`. It includes `scout_filter_notification` when the bell entry exists (the later stories read it). **No user sees another user's entry:** the user id comes only from the session, never from an argument, and a test proves it with two users who hold the same feature id.
+5. **No new open endpoint, no data in logs.** Neither field is on `PUBLIC_ROOT_FIELDS` or `OPTIONAL_AUTH_ROOT_FIELDS` (the auth-surface ratchet passes with no change to its lists). The row level security of `feature_interests` (on, no policy) is unchanged and its test row is already there. No log line holds a user id with a feature id. `setFeatureInterestRow(executor, { userId, featureId, interested })` in `apps/backend/src/lib/feature-interests/feature-interest-store.ts` is the **only** writer of the table in this story and the one Story 16.11 reuses inside its own transaction (the executor is `typeof db` or a `DbTransaction`).
+6. **Legal documents.** The API records, from the moment it is deployed, a new kind of data about a user (which announced feature they asked to hear about, and when). `CLAUDE.md` section 8 therefore applies in this pull request: both documents, both languages, the same sections, `lastUpdated` set in all four files (see Dev Notes, "Legal documents"). The text describes only what is stored: the entry, its purpose (to tell the user when the feature is ready), that turning the switch off deletes it, and that deleting the account removes it.
+
+### Part B: the web (a later batch, after the part A pull request is merged and deployed)
+
+7. **`ComingSoonDialog`** in `packages/ui/src/core/coming-soon-dialog.tsx` (+ `coming-soon-dialog.types.ts`, exported from the `packages/ui` index) takes the props of contracts 8.4. **It cannot be used without `featureId`**: leaving it out is a type error, proved by a `// @ts-expect-error` line in its test. It is presentational: labels, state and callbacks come in as props; no data access, no analytics, no `next-intl`. It shows the title, the description, the PRO badge only when `showProBadge` is true, **one switch** that shows the server's state (`interested`), the line `hintOn` or `hintOff`, and a Close button. A failed save (`interestStatus: 'error'`) leaves the switch on the server value and shows `labels.error` in a live region.
+8. **Dialog behaviour of the project** (the pattern of `ConfirmActionDialog`, built on `@radix-ui/react-dialog`): focus moves into the dialog on open (the switch, or the Close button while `interestStatus` is `loading`), Tab stays inside, Escape and a click on the overlay close it (`onOpenChange(false)`), focus returns to the element that had it before the dialog opened (and, when that element is gone, to `document.body` without an error), the overlay and the content use `OVERLAY_MODAL_Z` (AD-33), the title is `Dialog.Title` and the description `Dialog.Description`. Switch semantics: Radix `role="switch"` with `aria-checked`, the visible label tied to it, the hint in `aria-describedby`, the "On/Off" word is not read twice. While `loading` the switch is disabled with `aria-busy` and shows no guessed value; while `saving` it is disabled and keeps showing the server value (no optimistic flip); 44 px touch height for the row; text 4.5:1 also when disabled; the dialog and the switch honour `prefers-reduced-motion`.
+9. **The web wrapper** `<ComingSoon featureId surface open onOpenChange title description showProBadge interest? />` in `apps/web/src/features/coming-soon/`: **without `interest`** it reads `getMyFeatureInterests` (key `['feature-interests']`, `enabled` only with a session) and writes `setFeatureInterest`; **with `interest`** (`{ interested, status, set(next): Promise<FeatureInterestChange> }`, used by the bell in Story 16.11) the switch shows that source and the wrapper does not touch the network. The wrapper alone sends the three events of contracts 9, each with **exactly** `{ featureId, surface, interestScore }` and no other property, the scores from `COMING_SOON_INTEREST_SCORES`: `coming_soon_opened` once per opening (not per re-render and not per status change), `coming_soon_subscribed` only when the answer is `CREATED`, `coming_soon_unsubscribed` only when it is `REMOVED`. An `UNCHANGED` answer, a failed request and a repeated tap send nothing. A save that is still in flight when the dialog closes finishes, updates the cache and shows no error to a dialog nobody looks at. A signed-out caller of the wrapper gets the sign-in popup through `useRequireSession`/`requestLogin` (the project's one gate) and nothing is sent.
+10. **The `Switch` moves** from `apps/web/src/components/ui/switch.tsx` to `packages/ui/src/core/ui/switch.tsx` (exported from the `packages/ui` index), because a core component cannot import from the app. The old path becomes a one-line re-export, and its three users (`notifications-content.tsx`, `votes/page.tsx`, `onboarding-notification-step.tsx`) **do not change**; their existing tests stay green without an edit. `@radix-ui/react-switch` becomes a dependency of `packages/ui` and `pnpm-lock.yaml` is updated; `overlay-single-copy.ratchet.test.ts` (one installed copy of each overlay module) stays green. **No existing coming-soon message moves to the popup in this story** (AD-74 rule 6): the paused AI filter note and the subscription cap `UpgradeCta` stay as they are, and a source-scan test or the review checks that no file of theirs is edited. The `ComingSoon` namespace exists in `en.json` and `id.json` with the keys of "Translations" below; the two files hold the same keys.
+
+## Tasks / Subtasks
+
+### Part A (API, batch `s-C20-parta`)
+
+- [ ] **Task 1: Start from a current master** (AC 1 to 6)
+  - [ ] `git fetch origin master` and merge `origin/master` into the working branch (merge, never rebase). Read `apps/backend/src/schema/resolvers.ts` around the `Mutation:` and `Query:` objects and `apps/backend/src/lib/auth/context.ts` before editing. Story 16.3 and 15.x also own lines of `resolvers.ts`: add only your own lines (contracts 11).
+  - [ ] Note the baseline of `pnpm --filter backend test` for the files you touch (the full backend suite has known unrelated failures; record which ones, do not fix them).
+- [ ] **Task 2: The schema** (AC 1)
+  - [ ] Create `apps/backend/src/schema/feature-interests.graphql` (the block of AC 1, with a header comment naming Story 16.5, AD-74, and "hard delete, outside AD-8").
+  - [ ] Run `pnpm --filter backend codegen` and `pnpm --filter web codegen`; commit `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts` as generated (never edited by hand; on a merge conflict take either side and run codegen again). The web file gains the types only: **no `.graphql` document and no client call in `apps/web`** in part A.
+  - [ ] Check that `schema-consistency` and `codegen-consistency` tests pass.
+- [ ] **Task 3: The store** (AC 2, 5)
+  - [ ] `apps/backend/src/lib/feature-interests/feature-interest-store.ts`: `setFeatureInterestRow(executor, { userId, featureId, interested }): Promise<FeatureInterestChange>` (INSERT ... ON CONFLICT DO NOTHING RETURNING -> `CREATED` when a row came back, else `UNCHANGED`; DELETE ... RETURNING -> `REMOVED` when a row came back, else `UNCHANGED`), and `listFeatureInterestIds(executor, userId): Promise<ComingSoonFeatureId[]>` (one SELECT, ordered, known ids only). Import `DbTransaction` from `../subscriptions/subscription-cap.js` (import it, do not move it). The store does not check the id (the resolver does, with `isComingSoonFeatureId`); a comment says so, and that the bell id is refused by the resolver, not here, because Story 16.11 calls the store with it.
+  - [ ] `feature-interest-store.test.ts` against the real database (Task 5).
+- [ ] **Task 4: The resolvers** (AC 2 to 5)
+  - [ ] In `resolvers.ts` add `Query.myFeatureInterests` and `Mutation.setFeatureInterest`, each only a few lines: `requireAuth(context)` first, then the checks of AC 3, then the store call. A small pure helper `assertSettableFeatureId(featureId)` (in `lib/feature-interests/`, throws `GraphQLError` `BAD_USER_INPUT`) keeps the two refusals testable on their own. Use `authUser.userId`; no argument names a user.
+- [ ] **Task 5: Tests** (AC 2 to 5; see "Testing Requirements")
+  - [ ] `lib/feature-interests/feature-interest-store.test.ts` and `schema/feature-interests.test.ts` (yoga plus real database, the pattern of `account-votes.test.ts`), written so the backend row-count ratchet stays green (they delete the users they create; the interest rows go with them by `ON DELETE CASCADE`).
+- [ ] **Task 6: Legal documents and infrastructure documentation** (AC 6)
+  - [ ] Update `apps/web/content/legal/{terms,privacy}.{en,id}.md` as in Dev Notes "Legal documents", `lastUpdated` in all four files.
+  - [ ] Add one own section "Feature interests API (Story 16.5)" to `docs/infrastructure/2-backend.md` (the two fields, the one-statement write, the refused ids, `setFeatureInterestRow` as the single writer, no lock) and extend the `feature_interests` line of `docs/infrastructure/3-database.md` ("Written by Story 16.5 through `setFeatureInterestRow`"); fix its sentence "no GraphQL field ... ships with them" only if it is now wrong. The architecture diagram and `high-level-overview.md` need no change (no service, queue, Lambda or library is added); state that in the Completion Notes.
+  - [ ] Verify: `pnpm --filter backend lint`, `pnpm --filter backend build` (`tsc`) and the named tests; `git diff --stat origin/master` lists only this story's files.
+
+### Part B (web, a later batch; unchecked until then)
+
+- [ ] **Task 7: Start from a deployed API** (AC 7 to 10)
+  - [ ] Merge `origin/master`; confirm the part A pull request is merged and its `deploy-infrastructure` job is green before any call to the fields.
+- [ ] **Task 8: Move the `Switch`** (AC 10)
+  - [ ] Create `packages/ui/src/core/ui/switch.tsx` (same classes, `cn` from `../../lib/utils`), export it from `packages/ui/src/index.ts`, add `@radix-ui/react-switch` (the version `apps/web` uses) to `packages/ui/package.json`, run `pnpm install`, commit the lock file; make `apps/web/src/components/ui/switch.tsx` a re-export. Run the tests of the three users unchanged and `overlay-single-copy.ratchet.test.ts`.
+- [ ] **Task 9: `ComingSoonDialog`** (AC 7, 8)
+  - [ ] `packages/ui/src/core/coming-soon-dialog.tsx` and `.types.ts` (props of contracts 8.4, plus `className?`), export both from the index; add it to the three accessibility suites (`wcag-automated`, `wcag-keyboard`, `wcag-screen-reader` under `packages/ui/src/a11y`) the way the other dialogs are; `ph-no-capture` on the content.
+- [ ] **Task 10: Documents and the wrapper** (AC 9)
+  - [ ] `apps/web/src/features/coming-soon/feature-interests.graphql` (`getMyFeatureInterests`, `setFeatureInterest`), codegen, the wrapper component, a hook for the two calls, the analytics function file (one place that calls `capturePostHogEvent`), the `['feature-interests']` query key, the `interest?` override type.
+- [ ] **Task 11: Translations** (AC 10)
+  - [ ] `ComingSoon` in `en.json` and `id.json` (see "Translations").
+- [ ] **Task 12: Verify** (AC 7 to 10)
+  - [ ] `pnpm --filter @festgrid/ui test` and `lint`, `pnpm --filter web test`, `lint` and `build`. No `-preview` branch is needed (CLAUDE.md section 7): no page mounts the popup yet, so there is nothing to look at on a Vercel preview; the unit and accessibility tests are the check. Say so in the Completion Notes.
+
+## Dev Notes
+
+### Planned-changes block and read-before-edit list
+
+- Read before editing: `_bmad-output/project-context.md`, `_bmad-output/project-rules/backend-database.md` and `security.md` (part A: `apps/backend`, `packages/database`), `frontend-ui.md` (part B: `apps/web`, `packages/ui`, `packages/analytics`) and `testing.md`.
+- The Epic 11 and 12 block is **not** in play: this story touches none of extraction, schedules, the list query, the event card, registration, outbound links or geocoding. `resolvers.ts` is shared: add only the two new resolvers.
+- PRD: Section 3.23 (FR164, FR165: "Shared Coming-Soon Popup and Two-Stage Tracking") and 4.26 (`FeatureInterest`). Spine: AD-74 rules 1 to 6, AD-33 (overlay tiers), AD-5 (analytics), AD-6 (i18n). UX: `_bmad-output/planning-artifacts/ux-designs/ux-festgrid-2026-12-25/EXPERIENCE.md`, "Shared coming-soon component", and the mockup `mockups/03-menu-desktop-coming-soon.png` (right frame: PRO badge top left, close X top right, title, one sentence, a bordered row "label ... Mati [switch]", one hint line, a full-width "Tutup" button). That EXPERIENCE.md is a proposal; the PRD and contracts are the rule.
+- Decisions (owner, 2026-12-25 and 2026-12-26, `decisions/s-C20-parta.md`): the contracts' conventions come first; the defaults of contracts 13 are accepted; the repository is public (no real post URLs, names, keys or database URLs in any committed file or pull request text; fixtures are fictional). **This batch builds the API half only**: `ComingSoonDialog`, the web wrapper and its analytics events, the `Switch` move, translations and any client call or new `.graphql` document in `apps/web` stay unchecked tasks for part B; the regenerated committed types file is allowed.
+
+### Current code state, what this story changes, what must be preserved
+
+- `packages/database/schema.ts`, `featureInterests` (READ ONLY, Story 16.1): `user_id uuid` (FK `users`, cascade), `feature_id text` (CHECK length 1 to 64), `created_at timestamptz default now()`, primary key `(user_id, feature_id)`; row level security on, no policy, in migration `0115_good_masked_marvel`. **No migration in this story**; a story that thinks it must stops and asks (contracts 3).
+- `packages/shared-types/src/coming-soon.ts` (READ ONLY, 16.1): `COMING_SOON_FEATURES`, `isComingSoonFeatureId` (a Set lookup, so `toString` is not an id), `COMING_SOON_SURFACES`, `COMING_SOON_INTEREST_SCORES`, `FEATURE_INTEREST_CHANGES`, `FeatureInterestChange`. Import them; write no second list.
+- `apps/backend/src/schema/resolvers.ts` (UPDATE, shared): `Mutation:` starts near line 524 and `Query:` near 3151 (line numbers drift: search for the object). Resolvers use `requireAuth(context)` which returns `{ userId, role }`, throw `GraphQLError` with `extensions.code`, and are checked by `auth-surface.ratchet.test.ts` (guard first, before any `await`, no argument that names the user). **Changes:** two resolvers. **Preserve:** every other resolver and the ratchet's lists.
+- `apps/backend/src/lib/subscriptions/subscription-cap.ts` (READ ONLY): exports `DbTransaction`, `lockUserRow`. Not used for locking here; only the type is imported.
+- `apps/backend/src/db/row-level-security.test.ts` (READ ONLY): already lists `feature_interests` with a seeded row.
+- `apps/backend/src/generated/resolvers-types.ts`, `apps/web/src/generated/graphql.ts` (UPDATE by codegen only).
+- `apps/web/content/legal/*.md` (UPDATE), `docs/infrastructure/2-backend.md` and `3-database.md` (UPDATE).
+- Part B files (READ at that time): `packages/ui/src/core/confirm-action-dialog.tsx` (the dialog pattern: capture the opener's focus, restore it in `onCloseAutoFocus`, `OVERLAY_MODAL_Z`), `upgrade-cta.tsx` (callbacks, no analytics inside), `apps/web/src/features/subscriptions/SubscriptionCapNoticeConnected.tsx` and `subscription-cap-analytics.ts` (the connected-wrapper and one-file-for-`capturePostHogEvent` pattern), `apps/web/src/components/ui/switch.tsx` and its three users.
+
+### The store, step by step
+
+1. `setFeatureInterestRow`, `interested: true`: `executor.insert(featureInterests).values({ userId, featureId }).onConflictDoNothing().returning({ featureId })`. `returning()` is empty on a conflict, which is exactly the `UNCHANGED` case (unlike `getOrCreateUserSettings`, which needs a no-op update to get a row back; do not copy that here).
+2. `interested: false`: `executor.delete(featureInterests).where(and(eq(userId), eq(featureId))).returning({ featureId })`; a row back is `REMOVED`, none is `UNCHANGED`.
+3. `listFeatureInterestIds`: `select featureId ... where userId = ? order by createdAt, featureId`, then `.filter(isComingSoonFeatureId)`. One statement (the project allows at most three queries in flight on `db`; here it is one).
+4. The resolver result: `{ featureId, interested, change }`. No re-read after the write.
+
+### Deferred finding this story answers (cap and retention of `feature_interests`)
+
+`deferred-work.md` (review of slice C19, round 2; backlog `FIND-261225-b56`) asked the writer story to decide a database cap on rows per user and a retention rule. **Decision proposed here (approve at the gate):** no database cap and no sweep. Every writer checks the closed list, so a user holds at most one row per id of `COMING_SOON_FEATURES` (two today); an entry is kept until the user turns the switch off (hard delete) or the account is deleted (`ON DELETE CASCADE`); this is what the privacy text says. The row is **not promoted** by this story (it also names items of other stories); the Completion Notes say that this item is answered.
+
+### Architecture & UX Gate Findings
+
+- **Source of the gates:** `epic-readiness/epic-16-readiness.md` exists and is `swept: true` (2026-12-25), so Gate 1 and Gate 3 were not re-run. This story is the answer to **G1-2** (two pull requests, API first, because a push to `master` deploys the web before the API) and **G3-2** (the popup belongs in `packages/ui/src/core`, the only `Switch` lives in `apps/web`: AC 10 moves it). No prerequisite story was listed for 16.5.
+- **Lightweight guard (anything outside the sweep?):** the story adds no external service, queue, Lambda, schedule, library other than `@radix-ui/react-switch` in `packages/ui` (already installed for `apps/web`, so no new package version enters the lock file), table, environment variable or infrastructure. It does not touch the three-queue pipeline or the AI Gateway. **No gap found.**
+- **Gate 2 (UI complexity and reusability), run 2026-12-26** by Freya's lens on the web half (items: dialog, `Switch` move, wrapper, translations): **GATE 2: NO GAP.** The dialog is one presentational component that copies `ConfirmActionDialog`; the `Switch` move is a 30-line pure move done as the first task of part B; the wrapper is small (two documents, one query key, three events), and its `interest?` override is a plain typed prop that Story 16.11 reuses, not a separate hook story. Its five accessibility points are written into AC 8 and AC 9 (switch semantics, loading and saving states, a persistent live region for the error, focus in and out including a vanished opener, reduced motion and event exactness, including a save still in flight when the dialog closes).
+- **No new prerequisite story, no `sprint-status.yaml` entry and no `epics.md` section was added.**
+- **Infrastructure shard check** (`docs/infrastructure/index.md`): `2-backend.md` and `3-database.md` get a section line each (Task 6); no queue, Lambda, EventBridge or API Gateway change; `architecture-diagram.md` and `high-level-overview.md` are unchanged. **Cloud or external service setup:** none, `SETUP_WALKTHROUGH.md` is not touched.
+- **Merge order:** part A before Story 16.6 (it uses `FeatureInterestChange`, contracts 7.1) and before part B; part B before 16.8, 16.10, 16.11 use the popup.
+
+### Data Type Compatibility & Migration Requirements
+
+- **Compatibility finding: no mismatch, no migration.** Alignment points the code must keep:
+
+| Thing | Database | TypeScript | GraphQL |
+|---|---|---|---|
+| feature id | `text`, CHECK length 1 to 64 | `ComingSoonFeatureId` (closed list) | `String` (checked by the resolver with `isComingSoonFeatureId`, so an old client and a new list do not break each other) |
+| change | none (derived from `RETURNING`) | `FeatureInterestChange` (`'CREATED' \| 'REMOVED' \| 'UNCHANGED'`) | enum `FeatureInterestChange`, the same three strings; generated as a string union in the backend and a TypeScript enum in the web (not assignable to the union; part B maps it in one place) |
+| interested | row exists or not | `boolean` | `Boolean!` |
+| created_at | `timestamptz` | `Date` (not returned) | not exposed |
+
+- **Required DB migration changes:** none (the table, its CHECK and its RLS are Story 16.1's). **Required TypeScript changes:** the new store and resolvers, the regenerated types. **Backward compatibility and rollout:** purely additive; no existing field changes; the new fields exist before any client calls them, which is why the API merges first. A later version that adds a feature id to `COMING_SOON_FEATURES` needs no migration and no schema change.
+- **Verification checks:** the real-database tests of Task 5; `codegen-consistency` and `schema-consistency`; the unchanged row level security test.
+
+### State management and async loaders (part B)
+
+- **State categories:** the stored interest is **Server State (React Query)** (`['feature-interests']`, `enabled: !!session`, updated from the mutation answer; no optimistic flip). Whether the popup is open is local component state of the caller (like the other dialogs). **No URL State (nuqs)** and **no Client Global State (zustand)**: nothing about the popup goes into the URL (AD-73 rule 10 forbids filter content there, and the popup has none to put).
+- **Loader category: Non-Blocking.** Reading the stored state shows the dialog with a disabled, `aria-busy` switch and no guessed value; saving disables the switch and keeps the server value until the answer arrives. No full-screen overlay: this is not a critical mutation.
+- Part A has no state and no loader (a server API).
+
+### Analytics (AD-5), part B only
+
+Three events, sent only by the web wrapper, each with exactly these three properties and nothing else (never a keyword, a filter's contents, a place, a position or a user id in the payload):
+
+| Event | Properties | When |
+|---|---|---|
+| `coming_soon_opened` | `{ featureId, surface, interestScore: 1 }` | once per opening |
+| `coming_soon_subscribed` | `{ featureId, surface, interestScore: 5 }` | the mutation answered `CREATED` |
+| `coming_soon_unsubscribed` | `{ featureId, surface, interestScore: -5 }` | the mutation answered `REMOVED` |
+
+`surface` is one of `COMING_SOON_SURFACES` (`scout_add_filter`, `scout_filter_row`, `scout_filter_editor`). Scores come from `COMING_SOON_INTEREST_SCORES`, never a literal. A bell caller (16.11) sends `unsubscribed` also for a delete of a filter that answers `REMOVED` and `subscribed` for a restore that answers `CREATED`, through the same wrapper function; this story builds the function, not those callers.
+
+### Translations (AD-6), part B only
+
+Namespace `ComingSoon` in `apps/web/locales/en.json` **and** `id.json` (always both, same keys): `proBadge`, `switchLabel`, `switchOn`, `switchOff`, `hintOn`, `hintOff`, `error`, `close`, and per feature `features.scout_extra_filter.title`, `features.scout_extra_filter.description`, `features.scout_filter_notification.title`, `features.scout_filter_notification.description`. A test lists `COMING_SOON_FEATURES` and fails when a feature has no title and description in both files (a new feature id must bring its text). Indonesian values taken from the approved mockup where it shows them: switch label "Kabari saya kalau sudah jadi", off word "Mati", hint "Nyalakan kalau kamu mau dikabari.", close "Tutup", PRO "PRO", title for the bell "Notifikasi filter segera hadir", description "Kamu bisa diberi tahu saat ada acara baru yang cocok dengan filtermu." The English text says "Tell me when it is ready" for the switch. The `scout_extra_filter` text is written by the developer in the same register and flagged in the Completion Notes for the owner to review (nothing mounts it until Story 16.8).
+
+### Legal documents (`CLAUDE.md` section 8)
+
+- **Trigger that applies:** a new table holding data about users (`feature_interests`, written from the deploy of this pull request) and a new use of user data (telling the user when a feature is ready). The context file for this batch names the legal documents as part of the API half.
+- **What to change:** in `privacy.{en,id}.md`, section 1 ("Data you give us", the bullet "Your choices and activity"): add that when you ask to be told when an announced feature is ready, we store which feature and when; section 4 ("Why we use data"): to tell you when that feature is ready; section 7 ("How long we keep data"): kept until you turn the switch off (then it is deleted) or your account is deleted. In `terms.{en,id}.md` change nothing unless a rule there needs it (the switch is not a promise that the feature will be built; add that sentence only if the Terms already speak about announced features, otherwise leave it out and say so). Same sections in both languages, `lastUpdated` set to the date of the change in all four files, the Indonesian text prevails.
+- **Describe only what is built:** the text says "asks to be told"; it does not mention notifications being sent (none exist), the Scout page, filters or the bell (not built). Part B re-checks the documents: analytics events that carry only a feature id, a surface and a score need no new text if the existing PostHog wording covers "actions"; record the result either way.
+- **Completion Notes** state what was changed, or why a document was left alone.
+
+### Package boundaries
+
+- **Reusable component:** `ComingSoonDialog` and the moved `Switch` are created in **`packages/ui`** (`core`, presentational, no `next-intl`, no analytics, no data access). The web wrapper, queries, analytics and translations are `apps/web`.
+- **Reusable function or mechanism:** the closed list, the type guard and the scores are already in `packages/shared-types` (16.1). The store is database-coupled (Drizzle), so it lives in **`apps/backend`**, not `packages/domain`: `packages/domain` stays free of ORM and Node-only code (the store is not a pure mechanism, and only the backend writes the table). No Gate 3 "backend-only domain" note is needed.
+- **Dependency rules:** react-query only in `apps/web` (the wrapper); `zod` and `ajv`, Firebase, Playwright, zustand, nuqs are not touched; `@radix-ui/react-switch` is a UI primitive and may live in `packages/ui` and `apps/web` (the old file re-exports from `@festgrid/ui`, so `apps/web` keeps its dependency until a later cleanup removes it).
+- **Schema changes:** none (so the "Drizzle-kit generated migration" rule does not apply; if a migration seems needed, stop and ask).
+- **Query DSL rule (AD-1, AD-2):** this story retrieves no event collection, so no condition is built and no endpoint is added; `myFeatureInterests` returns ids of a user's own entries, not events.
+
+### Previous story intelligence
+
+- **Story 16.1 (done)** created the table, the shared types and the closed lists; its Completion Notes say the legal documents change "when data is first stored", which is this story. Its review rounds were mostly about tests that checked one side of a comparison: here compare both directions (a refused call writes nothing **and** a row-count read proves it; a known id is returned **and** an unknown stored id is skipped).
+- **Story 16.4 (done, same batch)** is the style reference of this file and shows the pipeline's records (decisions file, `sprint-status.yaml`, `deferred-work.md`). It touched only `packages/domain` and one `ai-event-filters` ratchet; nothing in it overlaps this story's files.
+- **Story 16.2 (done)** and the Epic 15 API stories show the backend test style for a user-owned write: yoga with a mocked `context.user`, real database, `enableQueryDebug`/`getExecutedQueryCount` for a query-count assertion (`event-merges.test.ts`).
+- Test style: backend `node:test` with `tsx`, files next to the code; web and `packages/ui` Vitest with Testing Library and `msw`; fixtures use fictional names only.
+
+### Git intelligence
+
+`origin/master` is at `3cee083` (merge of PR 488, the status checkpoint of Story 16.4) when this story was created; the branch head is `9995add` (Story 16.4 done). The recent commits touch `packages/domain/src/scout` and the pipeline records only; `resolvers.ts` and `apps/web` were last changed by the Epic 15 and slice C15/C19 merges, so merge `origin/master` first (Task 1).
+
+### Latest technical information
+
+No new library or version in part A. Drizzle's `onConflictDoNothing().returning()` returns an empty array on a conflict (documented behaviour; the user-settings file's comment says the same). Part B uses `@radix-ui/react-dialog` (already a dependency of `packages/ui`) and `@radix-ui/react-switch` at the version `apps/web` already has (`^1.3.7`), so the lock file gets one new importer entry and no new package version; check `overlay-single-copy.ratchet.test.ts` after `pnpm install`. Radix `Switch` renders a `button role="switch"` with `aria-checked`; a controlled `checked` plus `disabled` while saving gives the "no optimistic flip" behaviour without extra code.
+
+### Project Structure Notes
+
+- New (part A): `apps/backend/src/schema/feature-interests.graphql`, `apps/backend/src/lib/feature-interests/{feature-interest-store,assert-settable-feature-id}.ts` with `*.test.ts`, `apps/backend/src/schema/feature-interests.test.ts`. Names kebab-case (contracts 1).
+- New (part B): `packages/ui/src/core/coming-soon-dialog.tsx`, `coming-soon-dialog.types.ts`, `coming-soon-dialog.test.tsx`, `packages/ui/src/core/ui/switch.tsx` (+ test), `apps/web/src/features/coming-soon/{feature-interests.graphql, ComingSoon.tsx, use-feature-interest.ts, coming-soon-analytics.ts}` with tests.
+- Updated: `apps/backend/src/schema/resolvers.ts` (two resolvers), the two generated files, four legal files, two infrastructure docs; part B: `packages/ui/src/index.ts`, `packages/ui/package.json`, `pnpm-lock.yaml`, `apps/web/src/components/ui/switch.tsx`, `en.json`, `id.json`, the three `a11y` suites.
+- Conflicts or variances: none. The contracts place the documents in `features/coming-soon/` (8.1), not `features/scout/`.
+
+### References
+
+- [Source: `_bmad-output/planning-artifacts/epics.md`, "Epic 16 (Scout)" and "Story 16.5"; "Story 16.6", "16.8", "16.10", "16.11" (callers)]
+- [Source: `_bmad-output/planning-artifacts/scout-shared-contracts.md`, sections 1, 2, 3.2, 4.2, 7.1, 7.2, 8.1, 8.4, 9, 10, 11, 12, 13]
+- [Source: `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, AD-74 (rules 1 to 6), AD-33, AD-5, AD-6, AD-7 (auth surface)]
+- [Source: `_bmad-output/planning-artifacts/epic-readiness/epic-16-readiness.md`, G1-2, G1-3, G3-2]
+- [Source: PRD `prd.md`, 3.23 (FR164, FR165), 4.26]
+- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-festgrid-2026-12-25/EXPERIENCE.md` and `mockups/03-menu-desktop-coming-soon.png`]
+- [Source: `_bmad-output/project-context.md`; `_bmad-output/project-rules/backend-database.md`, `security.md`, `frontend-ui.md`, `testing.md`]
+- [Source: `apps/backend/src/schema/auth-surface.ratchet.test.ts`; `apps/backend/src/lib/subscriptions/subscription-cap.ts`; `packages/ui/src/core/confirm-action-dialog.tsx`; `apps/web/src/features/subscriptions/`]
+- [Source: `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C20-parta.md` (owner, 2026-12-26)]
+- [Source: `_bmad-output/implementation-artifacts/16-1-fix-the-scout-data-structure-tables-and-shared-types.md`, `16-4-turn-saved-filters-into-one-safe-condition.md`]
+
+## Global Rules References
+
+- [ ] `_bmad-output/project-context.md` and the area files `project-rules/backend-database.md`, `security.md` (part A), `frontend-ui.md` (part B), `testing.md`
+- [ ] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
+- [ ] Architecture spine `festgrid-architecture-spine.md`: AD-74, AD-7, AD-33, AD-5, AD-6; AD-3 (no schema change)
+- [ ] `_bmad-output/planning-artifacts/scout-shared-contracts.md` sections 1, 2, 3.2, 4.2, 7, 8.1, 8.4, 9, 10, 11, 12
+- [ ] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`, `3-database.md`
+
+## Implementation Plan (Rule-Compliant)
+
+### File Change Plan
+
+Part A:
+- `apps/backend/src/schema/feature-interests.graphql` (new)
+- `apps/backend/src/lib/feature-interests/feature-interest-store.ts`, `assert-settable-feature-id.ts` and tests (new)
+- `apps/backend/src/schema/feature-interests.test.ts` (new)
+- `apps/backend/src/schema/resolvers.ts` (two resolvers)
+- `apps/backend/src/generated/resolvers-types.ts`, `apps/web/src/generated/graphql.ts` (codegen)
+- `apps/web/content/legal/terms.{en,id}.md`, `privacy.{en,id}.md` (as Dev Notes decide)
+- `docs/infrastructure/2-backend.md`, `3-database.md`
+- Not touched: `packages/database` (no migration), `packages/shared-types`, `packages/domain`, `packages/ui`, `apps/web/src` apart from the generated file, locale files, `ci.yml`, `apps/infrastructure`, the contracts, `epics.md`.
+
+Part B (later):
+- `packages/ui/src/core/coming-soon-dialog.tsx`, `.types.ts`, `.test.tsx`; `packages/ui/src/core/ui/switch.tsx` and test; `packages/ui/src/index.ts`; `packages/ui/package.json`; `pnpm-lock.yaml`; the three `a11y` suites
+- `apps/web/src/components/ui/switch.tsx` (re-export); `apps/web/src/features/coming-soon/*`; `apps/web/locales/en.json`, `id.json`; regenerated `apps/web/src/generated/graphql.ts`
+
+### Rule Mapping
+
+- AD-74 rule 1 (closed list, required `featureId`, server refuses unknown) -> AC 3, AC 7; `isComingSoonFeatureId`.
+- AD-74 rule 2 (presentational dialog, one switch showing the server state, AD-33 tier) -> AC 7, 8.
+- AD-74 rule 3 (tracking follows the stored entry; `CREATED`/`REMOVED`/`UNCHANGED`) -> AC 2, AC 9.
+- AD-74 rule 4 (hard delete, RLS on with no policy, `requireAuth` on every field) -> AC 2, 3, 5.
+- AD-74 rule 5 (the bells own `scout_filter_notification`; the general mutation refuses it) -> AC 3; the sync itself is Story 16.11.
+- AD-74 rule 6 (existing messages move only in their own story) -> AC 10.
+- AD-7 (auth surface: guard first, no user argument) -> AC 3, 4, 5.
+- Contracts 7.2 (`setFeatureInterestRow` signature) -> Task 3. Contracts 9 -> AC 9. Contracts 10 -> AC 10.
+- Backend rule "one connection, never four queries in flight" -> every path here is one statement.
+- Persistent rules: reusable UI in `packages/ui`; analytics events listed; locale keys listed; state and loader categories stated; no schema change; docs updated.
+
+### Verification Plan
+
+- Part A, from the repository root: `pnpm --filter backend codegen` and `pnpm --filter web codegen` (no diff after a second run), `pnpm --filter backend test` for the new files, then `pnpm --filter backend test` as a whole (record failures that are not yours), the row-count ratchet on a seeded database for the two new test files (`npx tsx scripts/run-tests-with-row-count-ratchet.ts <file>` from `apps/backend`), `pnpm --filter backend lint`, `pnpm --filter backend build`, `pnpm --filter web build` (the generated file is type-checked there).
+- Boundary proof: `git diff --stat origin/master` lists only the files of the File List.
+- Part B: `pnpm --filter @festgrid/ui test` and `lint`, `pnpm --filter web test`, `lint` and `build`, the three `a11y` suites, the ratchet `overlay-single-copy.ratchet.test.ts`, and the unchanged tests of the three `Switch` users.
+
+## Pre-Coding Approval Gate
+
+State: **pending approval** (no approval for this story is recorded yet; the owner's decisions file for this batch names none for 16.5).
+
+- [ ] Scope confirmation: part A = AC 1 to 6 (schema, store, two resolvers, tests, legal documents, infrastructure docs, regenerated types); part B = AC 7 to 10 (later batch). No migration, no `packages/domain` change, no client call in `apps/web` in part A.
+- [ ] Architecture and boundary confirmation: names and signatures exactly as contracts 7.1 and 7.2; `featureId` a `String` checked by the resolver; one-statement write, no lock; the store in `apps/backend`; dialog and `Switch` in `packages/ui`; wrapper, queries, analytics and translations in `apps/web`.
+- [ ] Testing plan confirmation: the real-database tests of "Testing Requirements", the auth-surface ratchet unchanged, the row-count ratchet green, the part B component, accessibility and analytics-exactness tests.
+- [ ] Choices that go beyond the epic's wording, each with its source:
+  1. **`interested` in the result is the stored value** (equal to the argument), and `change` describes the entry. Source: contracts 7.1 (`FeatureInterestResult`), AD-74 rule 3.
+  2. **Refusal order: sign-in, then unknown id, then the bell id; a refusal repeats no client text and writes nothing.** Source: contracts 7.1 error table; AD-74 rule 5; the "no data in messages" rule of the contracts.
+  3. **`myFeatureInterests` skips stored ids it does not know and is ordered** (`created_at`, `feature_id`). Source: contracts 7.1 ("returns only known ids"); the order is added for stable tests and stable UI.
+  4. **No lock and no transaction for `setFeatureInterest`** (one atomic statement); the lock of AD-73 rule 7 belongs to the bell sync (Story 16.11). Source: contracts 7.2.
+  5. **The legal documents are updated in part A**, because the API records the data from its deploy, although no screen calls it until part B. Source: the batch decisions file ("whatever the legal documents need once the API records data"), `CLAUDE.md` section 8; the text says "asks to be told" only. If the owner prefers the documents to change with the screen, only Task 6's first line moves to part B.
+  6. **The regenerated `apps/web/src/generated/graphql.ts` is committed in part A** (new types only, no document). Source: the batch decisions file.
+  7. **The `Switch` move needs `@radix-ui/react-switch` in `packages/ui`** and a lock file change; the old file stays as a re-export. Source: epics AC 4, readiness G3-2.
+  8. **A save still in flight when the dialog closes completes silently.** Source: Gate 2 finding.
+  9. **No database cap and no sweep for `feature_interests`**; retention is "until switched off or the account is deleted". Source: the deferred finding above; the closed list bounds the rows.
+- [ ] Explicit approval state: pending
+- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep (`epic-16-readiness.md`, swept) found no prerequisite story for 16.5 (it answers G1-2 and G3-2); Gate 2 ran for the web half and found no gap. Confirm only that no gap was found.
+
+## Testing Requirements
+
+- [ ] Backend tests, real database (the project's testing trophy; the 100% rule is for `packages/domain` only, and this story changes none):
+  - Store: `true` twice gives `CREATED` then `UNCHANGED`; `false` gives `REMOVED` then `UNCHANGED`; the row is really gone (a `SELECT` finds nothing); two users with the same feature id do not touch each other; works with `db` and inside `db.transaction`; `listFeatureInterestIds` is ordered, known-only (insert a raw row with an unknown id, it is skipped) and returns the bell id when present.
+  - Resolvers (yoga, the pattern of `account-votes.test.ts`): signed out gives `UNAUTHENTICATED` for both fields and writes nothing; unknown ids (`''`, 65 characters, `toString`, `__proto__`, `unknown_feature`) give `BAD_USER_INPUT` and write nothing (row count unchanged); `scout_filter_notification` gives `BAD_USER_INPUT` for `true` and `false`, writes nothing and removes nothing (seed the row directly, call with `false`, the row is still there); the refusal message does not contain the sent string; two users each see only their own list; the schema holds no argument that names a user (introspect `setFeatureInterest` args are exactly `featureId` and `interested`); a call with `interested: true` for each id of `COMING_SOON_FEATURES` that is allowed works.
+  - Query count: `setFeatureInterest` and `myFeatureInterests` each run one statement (`enableQueryDebug`, `getExecutedQueryCount`).
+  - Two simultaneous `setFeatureInterest(true)` calls of one user give exactly one `CREATED` and one `UNCHANGED`, no error.
+  - Unchanged and green: `auth-surface.ratchet.test.ts` (no allowlist edit), `row-level-security.test.ts`, `schema-consistency`, `codegen-consistency`, the row-count ratchet (tests delete the users they create).
+- [ ] Part B tests: `ComingSoonDialog` (type error without `featureId`; renders title, description, PRO badge only when asked; one `role="switch"` with `aria-checked` equal to `interested`; disabled and `aria-busy` while `loading`; disabled with the server value while `saving`; error text in a live region that exists before the text; focus in, trapped, Escape, overlay click, focus back to the opener and to `body` when it vanished; the three `a11y` suites); the wrapper with `msw` (opened once per opening across re-renders and status changes; `subscribed` only on `CREATED`; `unsubscribed` only on `REMOVED`; nothing on `UNCHANGED`, on a failed request or on a repeated tap; payload keys exactly `featureId`, `surface`, `interestScore`; the `interest` override does no network call; a failed save puts the switch back and shows the error; a save in flight at close completes silently; signed-out goes to the sign-in popup and sends nothing); the translations test (both files, every feature, same keys); the three `Switch` users' tests unchanged.
+- [ ] E2E (Playwright): none in part A (no screen). Part B: none required; the first end-to-end path that opens the popup is Story 16.8 or 16.10. Say so in the Completion Notes.
+- [ ] Time in tests: no test reads the real clock for an exact value (`created_at` is never asserted to a value).
+
+## Deliverables Checklist
+
+- [ ] Part A: `feature-interests.graphql`, store, two resolvers, tests, regenerated types, legal documents (or `Legal docs: no change` with the reason), infrastructure docs
+- [ ] Part A: `pnpm --filter backend lint`, `build` and the named tests pass; the row-count ratchet is green for the new files; codegen leaves no diff
+- [ ] Part B: `ComingSoonDialog`, the moved `Switch`, the wrapper with its three events, translations, tests, accessibility suites
+- [ ] Completion Notes record: the pre-coding choices as approved, the commands run with results (failures that are not this story's named), the legal documents decision, that the architecture diagram needed no change, and that no E2E applies yet
+
+## Out of Scope
+
+- The bell, `syncScoutNotificationInterest`, `ScoutFilterChange.interestChange` other than `UNCHANGED` and any `scout_filter_notification` write: Stories 16.6 and 16.11. This story only refuses that id in the general mutation.
+- The surfaces that open the popup (the add button, the cap refusal, the bell): Stories 16.8, 16.10, 16.11.
+- Moving the paused AI filter note or the subscription cap `UpgradeCta` to the popup (AD-74 rule 6): their own stories; the cap's event names stay.
+- Any notification, email or push sent to an interested user; an export or admin view of the entries ("analytics is not a contact list" is satisfied by storing them; reading them is a later need).
+- A migration, a new table or column, an environment variable, CDK or `ci.yml` change.
+- No gate found a deferred item, so there is no prerequisite story key.
+
+## Definition of Done
+
+- [ ] AC satisfaction (part A: AC 1 to 6 in the first batch; AC 7 to 10 with part B)
+- [ ] Required tests passing (backend files named above; part B suites)
+- [ ] Lint and type checks passing for the touched packages
+- [ ] Accessibility: part B, WCAG 2.2 AA suites of `packages/ui` include the dialog (focus, switch semantics, live region, contrast, reduced motion); part A: not applicable
+- [ ] Legal docs: checked against `CLAUDE.md` section 8; part A expected to update the four files (Dev Notes); part B re-checked
+- [ ] Architecture diagram: `Architecture diagram: no change` stated (no service, queue, Lambda, scraper, database, host or major library added)
+
+## Completion Status
+
+- [ ] Implementation complete. Status after part A dev and review: `in-progress` (part B remains); `review` and `done` with part B. The Pre-Coding Approval Gate is pending.
+
+Ultimate context engine analysis completed - comprehensive developer guide created.
+
+## Dev Agent Record
+
+### Agent Model Used
+
+_To be filled by the dev agent._
+
+### Implementation Plan
+
+_To be filled by the dev agent._
+
+### Debug Log References
+
+_None yet._
+
+### Completion Notes List
+
+_None yet._
+
+### File List
+
+_To be filled by the dev agent._
+
+## Change Log
+
+- 2026-12-26: Story created (`bmad-create-story`, slice C20 part A). Epic readiness report used for Gate 1 and Gate 3; Gate 2 run for the web half (no gap).
