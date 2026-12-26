@@ -245,8 +245,8 @@ test('the daily user rebuild (Story 15.12)', async (t) => {
   });
 
   await t.test('AC 4: a failed candidate load is remembered for the tick: the next user of that zone and day fails fast, the load is not repeated, the attempt is counted', async () => {
-    await frequent('lf-pago-1', { timezone: PAGO, openDays: ['2036-03-03', '2036-03-04', '2036-03-09'], lastOpenedAt: '2036-03-10T04:30:00Z' });
-    await frequent('lf-pago-2', { timezone: PAGO, openDays: ['2036-03-03', '2036-03-04', '2036-03-09'], lastOpenedAt: '2036-03-10T04:20:00Z' });
+    const own = await frequent('lf-pago-1', { timezone: PAGO, openDays: ['2036-03-03', '2036-03-04', '2036-03-09'], lastOpenedAt: '2036-03-10T04:30:00Z' });
+    const fastFail = await frequent('lf-pago-2', { timezone: PAGO, openDays: ['2036-03-03', '2036-03-04', '2036-03-09'], lastOpenedAt: '2036-03-10T04:20:00Z' });
     const fine = await frequent('lf-fine', { lastOpenedAt: '2036-03-10T04:00:00Z' });
     setDailyUserCandidatesLoaderForTest(async (args) => {
       loaderCalls.push(args.timezone);
@@ -258,6 +258,16 @@ test('the daily user rebuild (Story 15.12)', async (t) => {
     assert.deepStrictEqual(loaderCalls, [PAGO, 'Asia/Jakarta'], 'the failing load ran once');
     assert.strictEqual(logs().find((l) => l.event === 'discovery_user_rebuild_run')!.candidateLoads, 2, 'the failed attempt counts');
     assert.ok(await bucket(fine));
+    // Count once per key (owner, 2026-12-26): only the user whose own attempt hit the load error is charged; the fast failure writes nothing.
+    assert.strictEqual((await state(own)).dailyRunFailureCount, 1);
+    assert.strictEqual((await state(fastFail)).dailyRunFailureCount, 0, 'no failure written to the fast-failing user');
+    assert.strictEqual((await state(fastFail)).dailyRunFailureDay, null);
+    assert.ok((await selectedAmong([fastFail])).includes(fastFail), 'it stays due for the next tick');
+    // A second tick with the load still failing: the first user is given up (2 failures), the other is still not charged and not given up.
+    assert.deepStrictEqual(await run(), { usersBuilt: 0, usersFailed: 2, usersLeft: 1 });
+    assert.strictEqual((await state(own)).dailyRunFailureCount, 2);
+    assert.strictEqual((await state(fastFail)).dailyRunFailureCount, 0);
+    assert.ok((await selectedAmong([fastFail])).includes(fastFail));
   });
 
   await t.test('AC 3: a failing failure-write is logged by name and never stops the tick', async () => {

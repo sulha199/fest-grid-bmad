@@ -11,7 +11,7 @@ import { readUserBucketRow, type UserBucketRow } from './user-bucket-store.js';
 
 export type { DiscoveryListName, StoredDiscoveryBucket } from './bucket-types.js';
 
-/** What a read knows about the request (contracts 2.2). `allowBuild: false` skips the inline builds (the refresh mutation, when it answers). */
+/** What a read knows about the request (contracts 2.2). `allowBuild: false` skips the inline builds (the refresh mutation, when it answers), not the merge of step 2 (it builds nothing). */
 export type OwnBucketContext = {
   now: Date;
   timezone: string;
@@ -81,7 +81,8 @@ export function setOwnBucketQueryForTest(fn: typeof queryOwnBucket | null): void
 
 /**
  * The signed-in user's stored list (Stories 15.4 and 15.5): the user's `discovery_buckets` row, built inline when there is none (or after a
- * day change for `TODAY` and `NEXT_7_DAYS`), with `stale` from `isStale`. `null` means "no bucket": the pipeline serves the date order.
+ * day change for `TODAY` and `NEXT_7_DAYS`), with `stale` from `isStale`. A row older than the anonymous daily run is first served merged with the
+ * anonymous list (Story 15.12, step 2: `source: MERGED`, `stale: true`, no build). `null` means "no bucket": the pipeline serves the date order.
  */
 export function readOwnBucket(userId: string, list: DiscoveryListName, context: OwnBucketContext): Promise<StoredDiscoveryBucket | null> {
   return ownBucketQuery(userId, list, context);

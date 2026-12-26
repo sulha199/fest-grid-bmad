@@ -102,6 +102,14 @@ function readMemoryMb(): number | null {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
+/** Thrown to the later users of a zone and date whose shared candidate load already failed this tick: no build of theirs ran, so no failure is charged to their state row. */
+class RememberedLoadFailure extends Error {
+  constructor(cause: unknown) {
+    super('candidate load failed earlier in this tick');
+    this.name = cause instanceof Error ? cause.name : 'error';
+  }
+}
+
 const errorName = (error: unknown) => (error instanceof Error ? error.name : 'error');
 
 const sizes = (lists: DiscoveryLists<unknown[]>) => ({ anytime: lists.anytime.length, today: lists.today.length, next7: lists.next7.length });
@@ -136,8 +144,8 @@ export async function runUserRebuildStep({ now, getRemainingTimeInMillis, readCl
 
   // The candidate sets of this tick, by zone and viewer day: the load depends on the zone (the list windows and the ended cutoff), so a date
   // alone is not a key. The Jakarta set of the anonymous step is reused for every user in Asia/Jakarta on its day; another zone or date costs
-  // one load (AD-67 rule 4, contracts 2.7). A failed load is remembered for the tick, so the next user of that key fails fast and the slow
-  // load is not repeated (AC 4). Loads run in series, never `Promise.all` (one connection per Lambda).
+  // one load (AD-67 rule 4, contracts 2.7). A failed load is remembered for the tick, so the next user of that key fails fast (counted in `usersFailed`
+  // and `usersLeft`, no failure written to its state row) and the slow load is not repeated (AC 4). Loads run in series, never `Promise.all` (one connection per Lambda).
   const sets = new Map<string, LoadedCandidates>();
   const failedLoads = new Map<string, unknown>();
   if (anonymous) sets.set(`${ANONYMOUS_ZONE}|${anonymous.forDay}`, anonymous);
@@ -145,7 +153,7 @@ export async function runUserRebuildStep({ now, getRemainingTimeInMillis, readCl
     const key = `${timezone}|${day}`;
     const held = sets.get(key);
     if (held) return held;
-    if (failedLoads.has(key)) throw failedLoads.get(key);
+    if (failedLoads.has(key)) throw new RememberedLoadFailure(failedLoads.get(key));
     const at = readClock();
     candidateLoads += 1;
     try {
@@ -185,6 +193,11 @@ export async function runUserRebuildStep({ now, getRemainingTimeInMillis, readCl
     } catch (error) {
       failed += 1;
       console.error(JSON.stringify({ event: 'discovery_user_build', builtBy: 'DAILY', outcome: 'FAILED', message: errorName(error), durationMs: Date.now() - userStartedAt }));
+      if (error instanceof RememberedLoadFailure) {
+        // Count once per key (owner, 2026-12-26): the user whose own attempt hit the load error was charged; this one fails fast, writes nothing and stays due.
+        retryLeft += 1;
+        continue;
+      }
       try {
         // Below the limit the user stays due and is retried by a later tick; at the limit it is given up for the day.
         if ((await recordDailyRunFailure({ userId: user.userId, now })) < MAX_FAILURES_PER_DAY) retryLeft += 1;
