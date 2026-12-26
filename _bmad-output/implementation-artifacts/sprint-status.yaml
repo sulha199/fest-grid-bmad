@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-26T06:04:22Z
+last_updated: 2026-12-26T09:47:56Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2667,7 +2667,7 @@ development_status:
   15-6-give-signed-out-visitors-a-shared-fresh-order: done
   15-7-show-the-personal-order-on-the-discovery-page: backlog
   15-8-dismiss-events-with-not-interested: in-progress
-  15-9-move-discovered-events-down-and-add-the-next-batch: backlog
+  15-9-move-discovered-events-down-and-add-the-next-batch: ready-for-dev
   15-10-control-personalization-in-settings: backlog
   15-11-run-the-daily-rebuild: done
   15-12-rebuild-frequent-users-daily-and-give-returning-users-a-merged-list: backlog
