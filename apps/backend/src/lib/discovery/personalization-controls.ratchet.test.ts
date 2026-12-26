@@ -74,7 +74,18 @@ export function settingsBranchProblems(body: string | null): string[] {
   const auth = body.indexOf('requireAuth(context)');
   const branch = body.indexOf('updateSettingsWithPersonalization(');
   if (auth < 0 || branch < 0 || auth > branch) problems.push('requireAuth does not come before the personalization branch');
-  const branchText = branch < 0 ? '' : body.slice(branch, body.indexOf('}),', branch) + 3);
+  // The branch is the call `updateSettingsWithPersonalization( ... )`: its end is the closing parenthesis that balances the opening one. No end found
+  // means the check would slice nothing and pass: that is a problem, not a pass.
+  let end = -1;
+  if (branch >= 0) {
+    let depth = 0;
+    for (let i = body.indexOf('(', branch); i >= 0 && i < body.length; i++) {
+      if (body[i] === '(') depth++;
+      else if (body[i] === ')' && --depth === 0) { end = i; break; }
+    }
+    if (end < 0) problems.push('the end of the personalization branch is not found, so it cannot be checked');
+  }
+  const branchText = branch < 0 || end < 0 ? '' : body.slice(branch, end + 1);
   if (/\bsql`|\.execute\(|\bdb\.(update|insert|delete|transaction)/.test(branchText)) problems.push('the personalization branch runs a raw statement');
   return problems;
 }
@@ -114,4 +125,10 @@ test('the settings resolver checks the session before the personalization branch
   assert.strictEqual(settingsBranchProblems(resolverBody(early, 'updateUserSettings')).length, 1);
   const raw = '    updateUserSettings: async () => {\n      const authUser = requireAuth(context);\n      await updateSettingsWithPersonalization({ a: db.update(x) }),\n    },\n    other: async () => {},';
   assert.strictEqual(settingsBranchProblems(resolverBody(raw, 'updateUserSettings')).length, 1);
+  // Negative control: the call's parenthesis is never closed (the end cannot be found) must fail, not slice an empty text and pass.
+  const noEnd = '    updateUserSettings: async () => {\n      const authUser = requireAuth(context);\n      await updateSettingsWithPersonalization({ a: db.update(x) }\n    },\n    other: async () => {},';
+  assert.strictEqual(settingsBranchProblems(resolverBody(noEnd, 'updateUserSettings')).length, 1, 'no end of the branch');
+  // Negative control: the branch never hands over to the function.
+  const noHandOver = '    updateUserSettings: async () => {\n      const authUser = requireAuth(context);\n      return 1;\n    },\n    other: async () => {},';
+  assert.strictEqual(settingsBranchProblems(resolverBody(noHandOver, 'updateUserSettings')).length, 1, 'no hand over');
 });

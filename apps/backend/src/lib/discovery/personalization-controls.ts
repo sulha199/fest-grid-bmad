@@ -46,6 +46,8 @@ export async function updateSettingsWithPersonalization(args: { userId: string; 
     if (fields.pushNotificationsEnabled !== undefined && fields.pushNotificationsEnabled !== null) updateData.pushNotificationsEnabled = fields.pushNotificationsEnabled;
     if (fields.keepViewHistory !== undefined && fields.keepViewHistory !== null) updateData.keepViewHistory = fields.keepViewHistory;
     const [row] = await tx.update(userSettings).set(updateData).where(eq(userSettings.userId, userId)).returning();
+    // No settings row to update: throw here so the transaction rolls back (nothing deleted, nothing marked) instead of committing and returning nothing.
+    if (!row) throw new Error('personalization: the settings row does not exist');
     if (!fields.personalizationEnabled) await deleteUserBucket(tx, userId);
     const changed = before.personalizationEnabled !== fields.personalizationEnabled;
     if (changed) await markDiscoveryInputsChanged(tx, userId, now);

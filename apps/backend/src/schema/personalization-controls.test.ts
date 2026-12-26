@@ -3,12 +3,13 @@ import * as assert from 'node:assert';
 import { createSchema, createYoga } from 'graphql-yoga';
 import * as fs from 'fs';
 import * as path from 'path';
-import { eq, inArray } from 'drizzle-orm';
-import { users, events, schedules, discoveryBuckets, eventNotInterested, userDiscoveryState, userSettings, eventViews } from '@festgrid/database';
+import { eq, inArray, isNull, and } from 'drizzle-orm';
+import { users, events, schedules, discoveryBuckets, eventNotInterested, userDiscoveryState, userSettings, eventViews, favorites, calendarAdditions } from '@festgrid/database';
+import { activeOnly } from '@festgrid/graphql-select';
 import { resolvers } from './resolvers.js';
 import { db, enableQueryDebug, resetExecutedQueryCount, getExecutedQueryCount } from '../db/client.js';
 import { snapshotUserSettingsUserIds, deleteUserSettingsCreatedSince } from '../lib/test-support/user-settings-cleanup.js';
-import { setOwnBucketQueryForTest, setAnonymousBucketQueryForTest, setPersonalizationFailureForTest, claimOnDemandBuild, writeUserBucket } from '../lib/discovery/index.js';
+import { setOwnBucketQueryForTest, setAnonymousBucketQueryForTest, setPersonalizationFailureForTest, claimOnDemandBuild, writeUserBucket, updateSettingsWithPersonalization } from '../lib/discovery/index.js';
 import { isRowStale } from '../lib/discovery/read-own-bucket.js';
 import { readUserBucketRow } from '../lib/discovery/user-bucket-store.js';
 
@@ -60,6 +61,7 @@ test('Personalization switch and reset API (Story 15.10)', async (t) => {
     return user.id;
   }
   const me = await makeUser('me');
+  let anonymousCreatedId: string | null = null;
   const other = await makeUser('other');
 
   setOwnBucketQueryForTest(async (userId, list, ctx) => {
@@ -81,6 +83,7 @@ test('Personalization switch and reset API (Story 15.10)', async (t) => {
     await db.delete(eventViews).where(inArray(eventViews.userId, createdUserIds));
     await db.delete(discoveryBuckets).where(inArray(discoveryBuckets.userId, createdUserIds));
     await db.delete(userDiscoveryState).where(inArray(userDiscoveryState.userId, createdUserIds));
+    if (anonymousCreatedId) await db.delete(discoveryBuckets).where(eq(discoveryBuckets.id, anonymousCreatedId));
     await db.delete(events).where(inArray(events.id, mine));
     await deleteUserSettingsCreatedSince(settingsBefore);
     await db.delete(users).where(inArray(users.id, createdUserIds));
@@ -96,11 +99,38 @@ test('Personalization switch and reset API (Story 15.10)', async (t) => {
     await db.delete(discoveryBuckets).where(eq(discoveryBuckets.userId, userId));
     await db.insert(discoveryBuckets).values({ userId, anytimeIds: [eventA.id], todayIds: [], next7Ids: [], forDay: '2036-05-10', generatedAt: BUILT, builtBy: 'ON_DEMAND', algoVersion: 1 });
   };
+  const [scheduleA] = await db.select().from(schedules).where(eq(schedules.eventId, eventA.id));
+  // What a switch or a reset must leave alone besides the user's own bucket: the anonymous bucket (the one row with a NULL user id; a row that was
+  // already there is only observed, never deleted), a favorite and a calendar addition (AC 3, AC 5).
+  const ensureAnonymous = async () => {
+    const [existing] = await db.select().from(discoveryBuckets).where(isNull(discoveryBuckets.userId));
+    if (existing) return existing;
+    const [row] = await db.insert(discoveryBuckets).values({ userId: null, anytimeIds: [eventB.id], todayIds: [], next7Ids: [], forDay: '2036-05-10', generatedAt: BUILT, dailyRunAt: BUILT, builtBy: 'DAILY', algoVersion: 1 }).returning();
+    anonymousCreatedId = row.id;
+    return row;
+  };
+  const seedKept = async (userId: string) => {
+    await db.delete(favorites).where(eq(favorites.userId, userId));
+    await db.delete(calendarAdditions).where(eq(calendarAdditions.userId, userId));
+    await db.insert(favorites).values({ userId, eventId: eventA.id });
+    await db.insert(calendarAdditions).values({ userId, eventId: eventA.id, scheduleId: scheduleA.id });
+  };
+  const assertKept = async (userId: string, anonymous: Awaited<ReturnType<typeof ensureAnonymous>>, when: string) => {
+    const [anonymousNow] = await db.select().from(discoveryBuckets).where(isNull(discoveryBuckets.userId));
+    assert.ok(anonymousNow, `the anonymous bucket stays ${when}`);
+    assert.strictEqual(anonymousNow.id, anonymous.id);
+    assert.deepStrictEqual(anonymousNow.anytimeIds, anonymous.anytimeIds, `the anonymous bucket is not rewritten ${when}`);
+    assert.strictEqual(anonymousNow.updatedAt.getTime(), anonymous.updatedAt.getTime());
+    assert.strictEqual((await db.select().from(favorites).where(and(eq(favorites.userId, userId), activeOnly(favorites)))).length, 1, `the favorite stays ${when}`);
+    assert.strictEqual((await db.select().from(calendarAdditions).where(and(eq(calendarAdditions.userId, userId), activeOnly(calendarAdditions)))).length, 1, `the calendar addition stays ${when}`);
+  };
   const clearAll = async (userId: string) => {
     await db.delete(eventNotInterested).where(eq(eventNotInterested.userId, userId));
     await db.delete(eventViews).where(eq(eventViews.userId, userId));
     await db.delete(discoveryBuckets).where(eq(discoveryBuckets.userId, userId));
     await db.delete(userDiscoveryState).where(eq(userDiscoveryState.userId, userId));
+    await db.delete(favorites).where(eq(favorites.userId, userId));
+    await db.delete(calendarAdditions).where(eq(calendarAdditions.userId, userId));
     await db.update(userSettings).set({ personalizationEnabled: true }).where(eq(userSettings.userId, userId));
   };
 
@@ -122,9 +152,12 @@ test('Personalization switch and reset API (Story 15.10)', async (t) => {
     await db.insert(eventNotInterested).values({ userId: me, eventId: eventA.id });
     await db.insert(userDiscoveryState).values({ userId: me, discoveredIds: [eventB.id] }).onConflictDoUpdate({ target: userDiscoveryState.userId, set: { discoveredIds: [eventB.id] } });
     await db.insert(eventViews).values({ userId: me, eventId: eventB.id, lastViewedAt: BUILT });
+    await seedKept(me);
+    const anonymous = await ensureAnonymous();
     const result = await gql(SET, { input: { personalizationEnabled: false } });
     assert.strictEqual(result.data.updateUserSettings.personalizationEnabled, false);
     assert.strictEqual(await bucketOf(me), undefined, 'the bucket row is gone');
+    await assertKept(me, anonymous, 'after off');
     const state = await stateOf(me);
     assert.strictEqual(state.inputsChangedAt?.toISOString(), NOW.toISOString());
     assert.deepStrictEqual(state.discoveredIds, [eventB.id], 'the discovered record is not touched by off');
@@ -154,6 +187,11 @@ test('Personalization switch and reset API (Story 15.10)', async (t) => {
     await gql(SET, { input: { personalizationEnabled: true } });
     assert.strictEqual((await stateOf(me)).inputsChangedAt?.getTime(), afterOn, 'a repeat of on sets nothing');
     assert.strictEqual(await bucketOf(me), undefined, 'on builds nothing');
+    // A change with an earlier `now` never moves inputs_changed_at back (AC 4).
+    mockNow = new Date(NOW.getTime() - 3_600_000);
+    await gql(SET, { input: { personalizationEnabled: false } });
+    assert.strictEqual((await settingOf(me)).personalizationEnabled, false, 'the change itself was applied');
+    assert.strictEqual((await stateOf(me)).inputsChangedAt?.getTime(), afterOn, 'inputs_changed_at never goes backwards');
     mockNow = NOW;
     await clearAll(me);
   });
@@ -224,6 +262,73 @@ test('Personalization switch and reset API (Story 15.10)', async (t) => {
     await clearAll(me);
   });
 
+  await t.test('atomicity: a failure on the unchanged path (off to off, a stray bucket) changes nothing either', async () => {
+    await db.update(userSettings).set({ personalizationEnabled: false }).where(eq(userSettings.userId, me));
+    await giveBucket(me);
+    setPersonalizationFailureForTest('SETTINGS_AFTER_MARK');
+    const failed = await gql(SET, { input: { personalizationEnabled: false, keepViewHistory: false } });
+    setPersonalizationFailureForTest(null);
+    assert.ok(failed.errors);
+    assert.strictEqual((await settingOf(me)).keepViewHistory, true, 'the other field is not saved');
+    assert.ok(await bucketOf(me), 'the stray bucket is not deleted');
+    await clearAll(me);
+  });
+
+  await t.test('a settings row that does not exist throws inside the transaction: nothing is deleted or marked, the call does not return nothing', async () => {
+    const bare = await makeUser('bare');
+    await db.insert(discoveryBuckets).values({ userId: bare, anytimeIds: [eventA.id], todayIds: [], next7Ids: [], forDay: '2036-05-10', generatedAt: BUILT, builtBy: 'ON_DEMAND', algoVersion: 1 });
+    assert.strictEqual((await settingOf(bare)), undefined, 'the user has no settings row');
+    await assert.rejects(updateSettingsWithPersonalization({ userId: bare, now: NOW, fields: { personalizationEnabled: false } }), /settings row/);
+    assert.ok(await bucketOf(bare), 'the bucket is not deleted');
+    assert.strictEqual((await stateOf(bare))?.inputsChangedAt ?? null, null, 'nothing is marked');
+  });
+
+  await t.test('the next first read after turning on, and after a reset, builds inline and skips the 30 minutes; the daily cap still stands', async () => {
+    setOwnBucketQueryForTest(null);
+    try {
+      const sixMinutes = 6 * 60_000;
+      // After turning on: a build 6 minutes ago would hold the next one for 30 minutes; the change skips that.
+      await clearAll(me);
+      assert.strictEqual(await claimOnDemandBuild({ userId: me, now: new Date(NOW.getTime() - sixMinutes), exemption: 'ALLOWED' }), true);
+      mockNow = new Date(NOW.getTime() + 1000);
+      await gql(SET, { input: { personalizationEnabled: false } });
+      mockNow = new Date(NOW.getTime() + 2000);
+      await gql(SET, { input: { personalizationEnabled: true } });
+      assert.strictEqual(await bucketOf(me), undefined);
+      mockNow = new Date(NOW.getTime() + 3000);
+      const afterOn = await gql(DISCOVER, { input: { list: 'ANYTIME' } });
+      assert.ok(!afterOn.errors, JSON.stringify(afterOn.errors));
+      assert.strictEqual(afterOn.data.discovery.discovery.source, 'OWN', 'the first read after on builds inline');
+      assert.strictEqual((await bucketOf(me))?.builtBy, 'INLINE');
+      // After a reset: the same, and with the daily cap reached the read serves DATE and builds nothing.
+      await clearAll(me);
+      assert.strictEqual(await claimOnDemandBuild({ userId: me, now: new Date(NOW.getTime() - sixMinutes), exemption: 'ALLOWED' }), true);
+      mockNow = new Date(NOW.getTime() + 1000);
+      await gql(RESET);
+      mockNow = new Date(NOW.getTime() + 3000);
+      const afterReset = await gql(DISCOVER, { input: { list: 'ANYTIME' } });
+      assert.ok(!afterReset.errors, JSON.stringify(afterReset.errors));
+      assert.strictEqual(afterReset.data.discovery.discovery.source, 'OWN', 'the first read after a reset builds inline');
+      assert.strictEqual((await bucketOf(me))?.builtBy, 'INLINE');
+      await clearAll(me);
+      assert.strictEqual(await claimOnDemandBuild({ userId: me, now: new Date(NOW.getTime() - sixMinutes), exemption: 'ALLOWED' }), true);
+      await db.update(userDiscoveryState).set({ onDemandCount: 6 }).where(eq(userDiscoveryState.userId, me));
+      mockNow = new Date(NOW.getTime() + 1000);
+      await gql(RESET);
+      mockNow = new Date(NOW.getTime() + 3000);
+      const capped = await gql(DISCOVER, { input: { list: 'ANYTIME' } });
+      assert.strictEqual(capped.data.discovery.discovery.source, 'DATE', 'the cap stands after a reset');
+      assert.strictEqual(await bucketOf(me), undefined, 'no build over the cap');
+    } finally {
+      setOwnBucketQueryForTest(async (userId, list, ctx) => {
+        const row = await readUserBucketRow(userId, list);
+        return row ? { ids: row.ids, generatedAt: new Date(row.meta.generatedAt), source: 'OWN', stale: await isRowStale(row, ctx) } : null;
+      });
+      mockNow = NOW;
+      await clearAll(me);
+    }
+  });
+
   await t.test('reset: deletes own marks, bucket and record, sets reset_at and inputs_changed_at; keeps history, budget, setting, other users and the anonymous bucket', async () => {
     await giveBucket(me);
     await giveBucket(other);
@@ -232,8 +337,9 @@ test('Personalization switch and reset API (Story 15.10)', async (t) => {
     await db.insert(userDiscoveryState).values({ userId: me, discoveredIds: [eventA.id], onDemandCount: 2, onDemandDay: '2036-05-10', lastOnDemandBuildAt: BUILT, lastOpenedAt: BUILT, openDays: ['2036-05-10'] })
       .onConflictDoUpdate({ target: userDiscoveryState.userId, set: { discoveredIds: [eventA.id], onDemandCount: 2, onDemandDay: '2036-05-10', lastOnDemandBuildAt: BUILT, lastOpenedAt: BUILT, openDays: ['2036-05-10'] } });
     await db.update(userSettings).set({ personalizationEnabled: false }).where(eq(userSettings.userId, me));
+    await seedKept(me);
+    const anonymous = await ensureAnonymous();
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'false';
-    const anonymousBefore = (await db.select().from(discoveryBuckets).where(eq(discoveryBuckets.userId, other))).length;
     const result = await gql(RESET);
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
     assert.deepStrictEqual(result.data, { resetPersonalization: true }, 'works with the server switch and the user setting off');
@@ -241,7 +347,7 @@ test('Personalization switch and reset API (Story 15.10)', async (t) => {
     assert.strictEqual((await marksOf(me)).length, 0);
     assert.strictEqual((await marksOf(other)).length, 1, 'another user\'s marks stay');
     assert.ok(await bucketOf(other), 'another user\'s bucket stays');
-    assert.strictEqual(anonymousBefore, 1);
+    await assertKept(me, anonymous, 'after a reset');
     const state = await stateOf(me);
     assert.deepStrictEqual(state.discoveredIds, []);
     assert.strictEqual(state.resetAt?.toISOString(), NOW.toISOString());
@@ -267,7 +373,10 @@ test('Personalization switch and reset API (Story 15.10)', async (t) => {
   });
 
   await t.test('reset: a build that read before it is REVOKED, one at reset_at is written; the statement count is seven', async () => {
-    await giveBucket(me);
+    // AC 9, build then reset: a bucket written through the real writer is deleted by the reset.
+    const built = { anytime: [eventA.id], today: [], next7: [] };
+    assert.strictEqual(await writeUserBucket({ userId: me, lists: built, forDay: '2036-05-10', generatedAt: new Date(NOW.getTime() - 1000), builtBy: 'INLINE' }), 'WRITTEN');
+    assert.ok(await bucketOf(me), 'the writer made a row');
     enableQueryDebug(true);
     resetExecutedQueryCount();
     await gql(RESET);
