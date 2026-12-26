@@ -74,7 +74,7 @@ Order of the steps in `readOwnBucket` (AD-66 rules 2 and 3):
 | the `readAnonymousBucket` call, the location reorder, the signed-out `ids` label | 15.6 only |
 | the `readOwnBucket` call; `stale: bucket.stale ?? false` in the returned `discovery` (kept when the row has no surviving id and the page falls back to `DATE`, so the client still asks for a rebuild) | 15.5 only |
 | the signed-in `ids` label: `DATE` when personalization is off (AD-65 rule 7) | 15.9, with its access check on every call |
-| `DiscoveryPage.personalizationOn: boolean`: "is personalization on for this caller" decided at most once per call, lazily, through `isPersonalizationOnFor` (no statement for a signed-out caller or with the switch off); `resolveStoredBucket` and the `ids` label use it, and `readDiscoveryPage` no longer reads the user's setting itself | 15.9 (owner, 2026-12-26) |
+| `DiscoveryPage.personalizationOn: boolean`: "is personalization on for this caller" decided at most once per call, lazily, through `isPersonalizationOnFor` (no statement for a signed-out caller or with the switch off); `resolveStoredBucket` and the `ids` label use it, and `readDiscoveryPage` no longer reads the user's setting itself; a failed settings read is caught inside the check and counts as off, so it never fails the list | 15.9 (owner, 2026-12-26) |
 | anything else | nobody; **C18 does not edit this file** |
 
 ### 2.4 Building and writing

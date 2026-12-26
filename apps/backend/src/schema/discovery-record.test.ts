@@ -16,7 +16,8 @@ const schemaDir = path.resolve(process.cwd(), 'src/schema');
 const typeDefs = fs.readdirSync(schemaDir).filter((f) => f.endsWith('.graphql')).map((f) => fs.readFileSync(path.join(schemaDir, f), 'utf8')).join('\n');
 const schema = createSchema({ typeDefs: `${typeDefs}\ntype Query { health: Boolean }`, resolvers: resolvers as any });
 let mockUser: { userId: string; role: string } | null = null;
-const yoga = createYoga({ schema, context: () => ({ user: mockUser, now: FIXTURE_NOW, clientIp: { address: null, source: 'none' } }) as any });
+let clock = FIXTURE_NOW;
+const yoga = createYoga({ schema, context: () => ({ user: mockUser, now: clock, clientIp: { address: null, source: 'none' } }) as any });
 async function gql(query: string, variables: Record<string, unknown> = {}) {
   const response = await yoga.fetch('http://yoga/graphql', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, variables }) });
   return response.json() as Promise<any>;
@@ -36,6 +37,7 @@ test('the discovered record, the ids label and the ranking of the next build (St
   const soon = await fixtures.event('rec-soon', '2036-03-12');
   t.after(async () => {
     mockUser = null;
+    clock = FIXTURE_NOW;
     if (envBefore === undefined) delete process.env.DISCOVERY_PERSONALIZATION_ENABLED;
     else process.env.DISCOVERY_PERSONALIZATION_ENABLED = envBefore;
     enableQueryDebug(false);
@@ -85,10 +87,51 @@ test('the discovered record, the ids label and the ranking of the next build (St
     await gql(QUERY, { input: { list: 'ANYTIME', ids: [a] }, tz: 'Asia/Jakarta' });
     assert.strictEqual(await state(off), undefined, 'the setting off writes nothing');
     mockUser = null;
-    await gql(QUERY, { input: { list: 'ANYTIME', ids: [a] }, tz: 'Asia/Jakarta' });
+    const signedOutBefore = await db.select().from(userDiscoveryState);
+    const signedOut = await gql(QUERY, { input: { list: 'ANYTIME', ids: [a] }, tz: 'Asia/Jakarta' });
+    assert.ok(!signedOut.errors, JSON.stringify(signedOut.errors));
+    assert.deepStrictEqual(await db.select().from(userDiscoveryState), signedOutBefore, 'a signed-out call writes no state row');
   });
 
-  await t.test('one settings read per call: a first OWN call stays within 9 statements, an ids call within 5', async () => {
+  await t.test('a failed settings read never fails the list: ids, continuation and first calls are served, labelled DATE, and nothing is recorded', async () => {
+    // Review round 15.9: before this story only a first call read the setting; now every signed-in call asks once, and a settings error must not fail the list.
+    const userId = await asUser('setfail');
+    const mutableDb = db as unknown as { select: (...args: unknown[]) => any };
+    const realSelect = mutableDb.select;
+    mutableDb.select = (...args: unknown[]) => {
+      const builder = realSelect.apply(db, args);
+      const realFrom = builder.from.bind(builder);
+      builder.from = (table: unknown) => {
+        if (table === userSettings) throw new TypeError('forced settings failure');
+        return realFrom(table);
+      };
+      return builder;
+    };
+    const originalError = console.error;
+    const lines: string[] = [];
+    console.error = (...args: unknown[]) => { lines.push(args.map(String).join(' ')); };
+    let results: any[];
+    try {
+      results = [
+        await gql(QUERY, { input: { list: 'ANYTIME', ids: [a] }, tz: 'Asia/Jakarta' }),
+        await gql(QUERY, { input: { list: 'ANYTIME', excludeIds: [b] }, tz: 'Asia/Jakarta', limit: 5 }),
+        await gql(QUERY, { input: { list: 'ANYTIME' }, tz: 'Asia/Jakarta', limit: 5 }),
+      ];
+    } finally {
+      mutableDb.select = realSelect;
+      console.error = originalError;
+    }
+    for (const result of results) {
+      assert.ok(!result.errors, JSON.stringify(result.errors));
+      assert.ok(result.data.discovery.items.length > 0, 'the list is still served');
+      assert.strictEqual(result.data.discovery.discovery.source, 'DATE');
+    }
+    assert.ok(lines.some((l) => l.includes('discovery_personalization_check_failed') && l.includes('TypeError')));
+    assert.ok(lines.every((l) => !l.includes(a) && !l.includes('forced settings failure')), 'error name only');
+    assert.strictEqual(await state(userId), undefined, 'nothing is recorded');
+  });
+
+  await t.test('one settings read per call: an ids call stays within 5 statements (the first OWN call, 9, is pinned in discovery.test.ts)', async () => {
     await asUser('count');
     enableQueryDebug(true);
     resetExecutedQueryCount();
@@ -110,5 +153,16 @@ test('the discovered record, the ids label and the ranking of the next build (St
     assert.ok(ids.indexOf(c) < ids.indexOf(a) && ids.indexOf(c) < ids.indexOf(b), 'undiscovered c before discovered a and b');
     assert.ok(ids.indexOf(d) < ids.indexOf(a) && ids.indexOf(d) < ids.indexOf(b), 'undiscovered d before discovered a and b');
     assert.ok(ids.indexOf(soon) < ids.indexOf(c), 'an event starting within 3 days is not demoted');
+
+    // A second build, after the budget interval and with no reset in between, keeps the discovered events at the bottom. `c` is read after the first
+    // build: the build accumulates over the previous list (`accumulateBucket`, AD-65), so where `c` sits is the accumulation's, not asserted here.
+    await gql(QUERY, { input: { list: 'ANYTIME', ids: [c] }, tz: 'Asia/Jakarta' });
+    assert.deepStrictEqual((await state(userId)).discoveredIds, [a, b, soon, c]);
+    clock = new Date(FIXTURE_NOW.getTime() + 31 * 60_000);
+    const second = await gql(REFRESH);
+    assert.ok(!second.errors, JSON.stringify(second.errors));
+    const again = (second.data.refreshDiscoveryBucket.bucket.ids as string[]).filter((id) => fixtures.eventIds.includes(id));
+    for (const discovered of [a, b]) assert.ok(again.indexOf(d) < again.indexOf(discovered) && again.indexOf(c) < again.indexOf(discovered), 'the events discovered before the first build stay below the undiscovered ones after the second build');
+    assert.ok(again.indexOf(soon) < again.indexOf(a), 'the exception still holds in the second build');
   });
 });

@@ -3,13 +3,14 @@ import * as assert from 'node:assert';
 import * as fs from 'fs';
 import * as path from 'path';
 import { createSchema, createYoga } from 'graphql-yoga';
-import { eq } from 'drizzle-orm';
-import { userDiscoveryState, userSettings, eventNotInterested, favorites, events, discoveryBuckets, schedules } from '@festgrid/database';
+import { eq, inArray } from 'drizzle-orm';
+import { userDiscoveryState, userSettings, eventNotInterested, favorites, events, discoveryBuckets, schedules, calendarAdditions, eventViews, posts, socialMediaAccountProfiles } from '@festgrid/database';
 import { resolvers } from './resolvers.js';
 import { db, enableQueryDebug, resetExecutedQueryCount, getExecutedQueryCount } from '../db/client.js';
 import { snapshotUserSettingsUserIds, deleteUserSettingsCreatedSince } from '../lib/test-support/user-settings-cleanup.js';
 import { DiscoveryFixtures, FIXTURE_NOW } from '../lib/test-support/discovery-fixtures.js';
 import { setBatchCandidatesLoaderForTest } from '../lib/discovery/index.js';
+import { loadDiscoveryCandidates } from '../lib/discovery/load-candidates.js';
 import { readUserBucketRow, writeUserBucket } from '../lib/discovery/user-bucket-store.js';
 
 // Story 15.9 AC 1 to 8 and 14: `Mutation.nextDiscoveryBatch` through the real Yoga harness on the real test database. `context.now` is pinned
@@ -62,6 +63,8 @@ test('Mutation.nextDiscoveryBatch (Story 15.9)', async (t) => {
     else process.env.DISCOVERY_PERSONALIZATION_ENABLED = envBefore;
     enableQueryDebug(false);
     await fixtures.cleanup();
+    if (capPostIds.length) await db.delete(posts).where(inArray(posts.id, capPostIds));
+    if (capProfileIds.length) await db.delete(socialMediaAccountProfiles).where(inArray(socialMediaAccountProfiles.id, capProfileIds));
     await deleteUserSettingsCreatedSince(settingsBefore);
   });
   const state = async (userId: string) => (await db.select().from(userDiscoveryState).where(eq(userDiscoveryState.userId, userId)))[0];
@@ -179,25 +182,61 @@ test('Mutation.nextDiscoveryBatch (Story 15.9)', async (t) => {
     assert.ok(!(await gql(BATCH, { list: 'ANYTIME', tz: 'Asia/Jakarta' })).data.nextDiscoveryBatch.includes(tomorrow), 'a deleted event');
   });
 
-  await t.test('content: discovered events come after undiscovered ones, except one that starts within 3 days and one the user favorited', async () => {
+  await t.test('content: discovered events come after undiscovered ones, except one that starts within 3 days and one the user favorited, added to the calendar or opened', async () => {
     const userId = await asUser('nb-disc');
     const soon = await fixtures.event('d-soon', date(2));
     const liked = await fixtures.event('d-liked', date(40));
+    const calendared = await fixtures.event('d-cal', date(43));
+    const opened = await fixtures.event('d-opened', date(44));
     const later = await fixtures.event('d-later', date(41));
     const fresh = await fixtures.event('d-fresh', date(42));
     // A month-only event is never "starting soon" (AD-64 rule 9): discovered, it stays demoted although its month starts within 3 days.
     const monthOnly = await fixtures.event('d-month', date(2));
     await db.update(schedules).set({ datePrecision: 'month' }).where(eq(schedules.eventId, monthOnly));
     await db.insert(favorites).values({ userId, eventId: liked });
-    await db.insert(userDiscoveryState).values({ userId, discoveredIds: [soon, liked, later, monthOnly] });
-    // Keep only these events in the candidate set: everything else of ours is excluded.
-    const ex = fixtures.eventIds.filter((id) => ![soon, liked, later, fresh, monthOnly].includes(id));
-    const answer = mine((await gql(BATCH, { list: 'ANYTIME', tz: 'Asia/Jakarta', ex: ex.slice(0, 1000) })).data.nextDiscoveryBatch as string[]);
-    assert.ok(answer.length >= 5 || ex.length > 1000);
-    if (ex.length <= 1000) {
-      assert.ok(answer.indexOf(later) > answer.indexOf(fresh), 'a discovered event sits below an undiscovered one');
-      assert.ok(answer.indexOf(soon) >= 0 && answer.indexOf(liked) >= 0);
-      assert.ok(answer.indexOf(monthOnly) > answer.indexOf(fresh), 'a discovered month-only event is not exempt');
+    const [calendarSchedule] = await db.select({ id: schedules.id }).from(schedules).where(eq(schedules.eventId, calendared));
+    await db.insert(calendarAdditions).values({ userId, eventId: calendared, scheduleId: calendarSchedule.id });
+    await db.insert(eventViews).values({ userId, eventId: opened, lastViewedAt: FIXTURE_NOW });
+    await db.insert(userDiscoveryState).values({ userId, discoveredIds: [soon, liked, calendared, opened, later, monthOnly] });
+    const keep = [soon, liked, calendared, opened, later, fresh, monthOnly];
+    // Keep only these events in the candidate set: everything else of ours is excluded. The precondition is asserted, never skipped.
+    const ex = fixtures.eventIds.filter((id) => !keep.includes(id));
+    assert.ok(ex.length <= 1000, `precondition: ${ex.length} excluded ids fit the 1,000 limit`);
+    const answer = mine((await gql(BATCH, { list: 'ANYTIME', tz: 'Asia/Jakarta', ex })).data.nextDiscoveryBatch as string[]);
+    assert.deepStrictEqual([...answer].sort(), [...keep].sort(), 'exactly the kept events are answered');
+    const position = (id: string) => answer.indexOf(id);
+    for (const demoted of [later, monthOnly]) {
+      assert.ok(position(demoted) > position(fresh), 'a discovered event sits below an undiscovered one');
+      for (const exempt of [soon, liked, calendared, opened]) {
+        assert.ok(position(exempt) < position(demoted), 'an exempt discovered event is not demoted below a demoted one');
+      }
+    }
+  });
+
+  await t.test('content: the account cap and the religion and holiday cap hold as buildBucket gives them', async () => {
+    await asUser('nb-caps');
+    const [profile] = await db.insert(socialMediaAccountProfiles).values({ accountId: `nb-cap-${Math.random()}`, platform: 'instagram', username: `nbcap${Math.floor(Math.random() * 1e9)}`, displayName: 'Cap' }).returning();
+    const [post] = await db.insert(posts).values({ accountId: profile.id, platform: 'instagram', postUrl: `https://example.com/p/${Math.random()}`, publishedAt: new Date('2036-02-20T13:45:10.123Z') }).returning();
+    capPostIds.push(post.id);
+    capProfileIds.push(profile.id);
+    const sameAccount: string[] = [];
+    const neutral: string[] = [];
+    const plain: string[] = [];
+    for (let i = 0; i < 5; i++) sameAccount.push(await fixtures.event(`cap-acc${i}`, date(1 + i)));
+    for (let i = 0; i < 4; i++) neutral.push(await fixtures.event(`cap-neu${i}`, date(6 + i), { categories: i % 2 === 0 ? ['HOLIDAY'] : ['RELIGION_AND_SPIRITUALITY'] }));
+    for (let i = 0; i < 20; i++) plain.push(await fixtures.event(`cap-plain${i}`, date(10 + i)));
+    for (const [ordinal, id] of sameAccount.entries()) await db.update(events).set({ postId: post.id, extractionOrdinal: ordinal }).where(eq(events.id, id));
+    const keep = [...sameAccount, ...neutral, ...plain];
+    const ex = fixtures.eventIds.filter((id) => !keep.includes(id));
+    assert.ok(ex.length <= 1000, 'precondition: the excluded ids fit the 1,000 limit');
+    const answer = (await gql(BATCH, { list: 'ANYTIME', tz: 'Asia/Jakarta', ex })).data.nextDiscoveryBatch as string[];
+    for (const id of keep) assert.ok(answer.includes(id), 'the cap delays an event, it does not drop it');
+    // Any 10 consecutive cards of the raw answer (other events of the database only add cards): at most 2 of the one account and 2 neutral ones.
+    // By date alone the five events of the account would be the first five cards, so the cap is what moves them.
+    for (let from = 0; from + 10 <= answer.length; from++) {
+      const window = answer.slice(from, from + 10);
+      assert.ok(window.filter((id) => sameAccount.includes(id)).length <= 2, `account cap in the window at ${from}`);
+      assert.ok(window.filter((id) => neutral.includes(id)).length <= 2, `religion and holiday cap in the window at ${from}`);
     }
   });
 
@@ -218,6 +257,35 @@ test('Mutation.nextDiscoveryBatch (Story 15.9)', async (t) => {
     assert.strictEqual(onDemandCount, 1);
     const rows = await db.select().from(discoveryBuckets).where(eq(discoveryBuckets.userId, userId));
     assert.strictEqual(rows.length, 1, 'no row is added by the batch');
+    // AC 5: the stored row was not stale before and a batch does not make it stale: the next first read says so.
+    const read = await gql(`query { discovery(input: { list: ANYTIME }, limit: 5, timezone: "Asia/Jakarta") { discovery { stale source } } }`);
+    assert.ok(!read.errors, JSON.stringify(read.errors));
+    assert.strictEqual(read.data.discovery.discovery.stale, false, 'the next first read says stale: false');
+    assert.strictEqual(read.data.discovery.discovery.source, 'OWN');
+  });
+
+  await t.test('an empty answer spends the slot (AC 4): no candidate, or all of them excluded', async () => {
+    const userId = await asUser('nb-empty');
+    setBatchCandidatesLoaderForTest(async () => []);
+    const { result, lines } = await captureLogs(() => gql(BATCH, { list: 'ANYTIME', tz: 'Asia/Jakarta' }));
+    setBatchCandidatesLoaderForTest(null);
+    assert.deepStrictEqual(result.data.nextDiscoveryBatch, []);
+    const spent = await state(userId);
+    assert.strictEqual(spent.onDemandCount, 1, 'the daily count moved');
+    assert.ok(spent.lastOnDemandBuildAt, 'the last claim moved');
+    assert.ok(lines.some((l) => l.includes('"event":"discovery_next_batch"') && l.includes('"outcome":"EMPTY"')));
+    // The slot is spent, so the next call within 30 minutes is refused even though the catalogue is not empty.
+    clock = at(10);
+    assert.deepStrictEqual((await gql(BATCH, { list: 'ANYTIME', tz: 'Asia/Jakarta' })).data.nextDiscoveryBatch, []);
+    assert.strictEqual((await state(userId)).onDemandCount, 1);
+    // All candidates excluded: the real loader, every event of ours and of the database that can show is sent back as excluded where it is ours.
+    const other = await asUser('nb-empty-ex');
+    const all = await fixtures.event('empty-only', date(3));
+    const loaded = await loadDiscoveryCandidates({ userId: other, now: FIXTURE_NOW, timezone: 'Asia/Jakarta', list: 'ANYTIME' });
+    const ex = loaded.map((c) => c.id);
+    assert.ok(ex.includes(all) && ex.length <= 1000, 'precondition: every candidate fits the exclusion limit');
+    assert.deepStrictEqual((await gql(BATCH, { list: 'ANYTIME', tz: 'Asia/Jakarta', ex })).data.nextDiscoveryBatch, []);
+    assert.strictEqual((await state(other)).onDemandCount, 1, 'an answer emptied by the exclusion spent the slot');
   });
 
   await t.test('a failure is an empty list and no error; the slot stays spent; the log holds the error name only', async () => {
@@ -249,3 +317,5 @@ test('Mutation.nextDiscoveryBatch (Story 15.9)', async (t) => {
 });
 
 const EXPECTED_BATCH_QUERIES = 10;
+const capPostIds: string[] = [];
+const capProfileIds: string[] = [];

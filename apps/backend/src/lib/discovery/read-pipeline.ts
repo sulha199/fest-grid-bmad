@@ -210,7 +210,12 @@ export async function readDiscoveryPage(args: DiscoveryReadArgs): Promise<Discov
   let personalizationAnswer: Promise<boolean> | null = null;
   const personalizationOn = (): Promise<boolean> => {
     if (!args.userId) return Promise.resolve(false);
-    personalizationAnswer ??= isPersonalizationOnFor(args.userId);
+    // A failed settings read never fails the list (AD-66 rule 2 spirit; a record problem never fails it): the answer is `false` (date order, label
+    // `DATE`, nothing recorded). The catch is inside the cached promise, so every later `await` gets `false`, never a re-thrown rejection. Error name only.
+    personalizationAnswer ??= isPersonalizationOnFor(args.userId).catch((error: unknown) => {
+      console.error(JSON.stringify({ event: 'discovery_personalization_check_failed', list: args.input.list, message: error instanceof Error ? error.name : 'error' }));
+      return false;
+    });
     return personalizationAnswer;
   };
 
