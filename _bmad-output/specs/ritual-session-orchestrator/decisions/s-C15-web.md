@@ -45,3 +45,7 @@ The API half (batch `s-C15-api`, pull request 485) is merged. Its decisions are 
 ## HOLD 2026-12-26: row of Story 16.4
 
 - The dev step of Story 15.3 was held because the row of Story 16.4 went `backlog` to `in-progress`. Checked: it is the claim of another session on `origin/master` (pull request 488), brought in by the merge of master; the row equals `origin/master` and this batch did not edit it. Accepted with `--accept-held 16.4` under the owner's rule of 2026-12-24 (`decisions/s-C6-partb-api.md`; applied by the root).
+
+## Story 15.3 (web): after the second review, 2026-12-26 (owner)
+
+- Fix the nine open items of "Review Findings (round 2, web batch `s-C15-web`)" in one small session, with no third review, and set Story 15.3 to `done` in the story file and in `sprint-status.yaml`. The end-of-slice review and CI check the result. (owner, 2026-12-26, question of the root session)
