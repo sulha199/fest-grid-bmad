@@ -63,6 +63,10 @@ Start condition checked by the root on 2026-12-26: slices C15 and C16 are merged
 - Answer: Pass the result (Recommended)
 - Request: d5f03ce7-7f80-4eb4-8cbb-85412f0f0652
 
+### Gate approval 2026-12-26
+
+- Pre-Coding Approval Gate: approved by delegate: decider on 2026-12-26. Source: _bmad-output/specs/ritual-session-orchestrator/decisions/s-C17-api.md#Story 15.9
+
 ## Story 15.10
 
 - This batch builds the API part only: the `personalizationEnabled` field on the settings query and input, the delete of the bucket in the same change, `inputs_changed_at`, and `resetPersonalization`. The panel, the translations, the analytics event and the legal and privacy text are batch `s-C17-web`. (root, applying the split above)
