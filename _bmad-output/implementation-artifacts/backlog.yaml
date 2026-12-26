@@ -4659,3 +4659,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: root check of slice C18 (2026-12-26). 1 finding, seen at base 9fff4b7 too."}
+
+  FIND-261226-0zg:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Slice C18 review 1 deferrals: zone rule differs between selection and build, guard bounds only the start, test isolation, GB-seconds header",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: slice review 1 of C18 (story 15.12) (2026-12-26). 6 bullets."}
