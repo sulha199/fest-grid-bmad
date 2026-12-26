@@ -4664,3 +4664,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:locations],
      note: "Deferred from: code review of story-16.7 (2026-12-26). 3 findings."}
+
+  FIND-261226-gas:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Slice C20 review 1 deferrals: Scout validator closed lists and timezone, device position checks, list key and cap edges, legal docs window, place picker and dialog small gaps",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:domain, web:locations, app:backend],
+     note: "Deferred from: slice review 1 of C20 (stories 16.4, 16.5 part A and 16.7) (2026-12-26). 13 findings."}

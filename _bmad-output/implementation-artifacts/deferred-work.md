@@ -1687,3 +1687,19 @@ Not implemented here per this investigation's explicit scope (investigation only
 - A failed `addressAutocomplete` shows "No addresses found" (`isError` is never read in the place-picker hook) and a failed suggestion resolve has no retry; the same behaviour existed in both dialogs before the hook.
 - The `apps/web` Scout keyboard and screen-reader suites have no case for "saved place gone" or the disabled-reason line (the `packages/ui` suites do).
 - Pre-existing: `set-default-location-dialog.tsx` carries a dead `|| "Resolving address..."` fallback (next-intl never returns a falsy value); `LocationPickerField` hard-codes the ids `location-address` and `pick-on-map`, so two mounted instances duplicate them.
+
+## Deferred from: slice review 1 of C20 (stories 16.4, 16.5 part A and 16.7) (2026-12-26)
+
+- `validateScoutFilterParts` (`scout-filter-input.ts`) does not check `time`, `types` and `categories` against their closed lists, and `timezone` is never validated (`build-scout-condition.ts`, `resolveZonedNowISO` falls back to a different format). Story 16.6 must validate them at the GraphQL boundary (enums) or add issue codes; a saved filter with an unknown value is silently dead.
+- `buildScoutCondition` uses `devicePosition` as given (no finite or range check); a NaN position gives a `withinRadius` leaf with NaN. Story 16.9 must validate the position it passes.
+- `scout-list-key.ts`: equivalent filter sets give different keys (duplicates, keyword case); `evaluateScoutFilterCap` accepts a negative or fractional `activeCount` and cap. Story 16.9 and 16.6 decide.
+- `picked-place-label.ts`: a NaN coordinate gives the label "NaN, NaN"; a cut can split a ZWJ sequence.
+- Legal docs: `Mutation.setFeatureInterest` writes the new `feature_interests` table as soon as part A deploys, while the documents are updated only in part B (owner 2026-12-26, AC 6). Part B must carry the update; if it slips, record a dated pointer in the 16.5 Completion Notes. Re-check the privacy text when 16.6 stores picked places.
+- `FORBIDDEN_LOCATION_FIELDS` restates the `scout_filters_location_check` CASE with no test comparing the two.
+- `ScoutLocationDialog` (`ph-no-capture`) and `ScoutLocationDialogConnected` wrap the picker in a second `ph-no-capture` div; keep one.
+- `use-place-picker.ts`: the autocomplete request sends untrimmed text; the text-reset effect depends on `enabled`; edit mode with no stored coordinates can search the stored address text on open (not measured); a failed `previewLocation` leaves the status `failed` with no retry except retyping.
+- `LocationPickerField`: `typedText` is never cleared when the parent changes `value`; with no session, typing 3 or more characters shows an empty bordered box.
+- `ScoutLocationDialogConnected`: denial is matched by the string `permission-denied`, a timeout becomes "unavailable"; no session shows "could not be loaded" with no retry; the first render of an opening can show `NO_PLACE` before the picker is seeded (not measured).
+- The "Pick on map" `geoRequest` guard in both older dialogs is unreachable (the button is disabled while capturing) and its test passes only because the mock hard-codes `isCapturing: false`.
+- `setFeatureInterest` is last-write-wins by arrival order and returns the argument, not the stored state; a deleted users row surfaces as a raw foreign-key error.
+- `ScoutLocationDialogConnected.test.tsx` waits 450 ms on the real clock for the debounce (testing.md, "Time in Tests"); `ScoutLocation.resolvingAddress` is lowercase in both locales and now frozen by a test.
