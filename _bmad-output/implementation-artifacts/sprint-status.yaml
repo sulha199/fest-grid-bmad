@@ -2670,7 +2670,7 @@ development_status:
   15-9-move-discovered-events-down-and-add-the-next-batch: backlog
   15-10-control-personalization-in-settings: backlog
   15-11-run-the-daily-rebuild: done
-  15-12-rebuild-frequent-users-daily-and-give-returning-users-a-merged-list: ready-for-dev
+  15-12-rebuild-frequent-users-daily-and-give-returning-users-a-merged-list: in-progress
   epic-15-retrospective: optional
   # Added 2026-12-25: Scout (PRD 3.23, FR157 to FR166; spine AD-70 to AD-75; planning-artifacts/scout-shared-contracts.md).
   epic-16: backlog
