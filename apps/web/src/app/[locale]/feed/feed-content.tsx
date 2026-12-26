@@ -282,23 +282,26 @@ export function FeedContent() {
 
   return (
     <PageContainer>
-      <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">{t("title")}</h1>
-      </div>
-
-      {showSubscriptionPicker && subData?.mySubscriptions && (
-        <div className="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200/60 dark:border-slate-800">
-          <SubscriptionPicker
-            facetLabel={t("subscriptionFilterLabel")}
-            subscriptions={subData.mySubscriptions as any}
-            value={subscriptionsQuery}
-            onChange={setSubscriptionsQuery}
-            labels={{ clearLabel: tFilterHub("clearLabel") }}
-          />
-        </div>
-      )}
-
       <EventDiscoveryPanel
+        pageHeading={
+          <div className="space-y-4">
+            <div className="flex justify-between items-center">
+              <h1 className="text-3xl font-bold">{t("title")}</h1>
+            </div>
+
+            {showSubscriptionPicker && subData?.mySubscriptions && (
+              <div className="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200/60 dark:border-slate-800">
+                <SubscriptionPicker
+                  facetLabel={t("subscriptionFilterLabel")}
+                  subscriptions={subData.mySubscriptions as any}
+                  value={subscriptionsQuery}
+                  onChange={setSubscriptionsQuery}
+                  labels={{ clearLabel: tFilterHub("clearLabel") }}
+                />
+              </div>
+            )}
+          </div>
+        }
         {...temporalFilterPanelProps}
         query={q}
         onSearchSubmit={handleSearchSubmit}

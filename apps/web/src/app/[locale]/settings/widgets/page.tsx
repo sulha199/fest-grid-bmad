@@ -7,7 +7,7 @@ import { toast } from "sonner"
 import { useQueryClient } from "@tanstack/react-query"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { BlockingLoader, PageContainer, PageHeader } from "@festgrid/ui"
+import { AppHeader, BlockingLoader, PageContainer, PageHeader } from "@festgrid/ui"
 import { useTranslations } from "next-intl"
 import { Plus } from "lucide-react"
 import { EmbedDomainsDialog } from "@/components/widgets/EmbedDomainsDialog"
@@ -119,7 +119,7 @@ export default function WidgetsPage() {
 
   return (
     <PageContainer fullWidth={false}>
-      <BlockingLoader active={isCreating || isUpdating || isDeleting} label="Saving..." />
+      <AppHeader />
 
       <PageHeader title={t("title")} description={t("description")} action={{ label: t("createButtonLabel"), icon: <Plus className="h-4 w-4" />, onClick: handleOpenCreate }} />
 
@@ -283,6 +283,7 @@ export default function WidgetsPage() {
           </form>
         </DialogContent>
       </Dialog>
+      <BlockingLoader active={isCreating || isUpdating || isDeleting} label="Saving..." />
     </PageContainer>
   )
 }

@@ -6,6 +6,7 @@ import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/r
 import { ArrowLeft } from "lucide-react"
 import { toast } from "sonner"
 import {
+  AppHeader,
   BUTTON_PRESS_CLASS,
   BlockingLoader,
   ConfirmActionDialog,
@@ -345,6 +346,7 @@ export function HistoryContent() {
 
   return (
     <PageContainer className="ph-no-capture">
+      <AppHeader />
       <header className="mb-4 flex items-center gap-3 rounded-lg border-2 border-ink bg-card p-3 shadow">
         <button
           type="button"

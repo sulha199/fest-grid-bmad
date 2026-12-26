@@ -8,6 +8,7 @@ import { graphqlClient } from "@/lib/graphql-client"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import type { Coordinates } from "@festgrid/shared-types"
+import { AppHeader } from '@festgrid/ui'
 
 export default function VotesPage() {
   const [isVoteFormOpen, setIsVoteFormOpen] = useState(false)
@@ -26,7 +27,8 @@ export default function VotesPage() {
   }, [nearMe, locations, selectedLocationId])
 
   return (
-    <div className="max-w-4xl mx-auto py-10 px-4 space-y-8">
+    <div className="w-full max-w-4xl mx-auto pt-4 pb-10 px-4 sm:pt-8 lg:pt-10 space-y-8">
+      <AppHeader />
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight text-foreground">Community Account Votes</h1>

@@ -24,31 +24,8 @@ const EXCLUDED: Record<string, string> = {
 };
 
 /** Pages that existed before the rule and do not show the header yet. The list only shrinks: never add a route. */
-const PENDING = [
-  'archive',
-  'history',
-  'jobs',
-  'jobs/[jobId]',
-  'link-call',
-  'link-rate-limited',
-  'link-unavailable',
-  'link-warning/[id]',
-  'moderator/items',
-  'moderator/tools',
-  'my-calendar',
-  'posts/[platformSlug]/[postType]/[platformPostId]/events',
-  'posts/select',
-  'privacy',
-  'reports',
-  'settings/account',
-  'settings/ai-filters',
-  'settings/locations',
-  'settings/privacy',
-  'settings/widgets',
-  'terms',
-  'votes',
-];
-const PENDING_CEILING = 22;
+const PENDING: string[] = [];
+const PENDING_CEILING = 0;
 
 function pageFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
