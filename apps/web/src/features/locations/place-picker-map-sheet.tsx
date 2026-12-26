@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { LocationPickerMapPanel, useDebounce } from "@festgrid/ui"
 import { useAddressAutocompleteQuery, usePreviewLocationQuery } from "@/generated/graphql"
@@ -22,6 +22,8 @@ export interface PlacePickerMapSheetProps {
   labels: PlacePickerMapSheetLabels
   /** Only the Scout wrapper passes this (`ph-no-capture`); the other dialogs render as before. */
   className?: string
+  /** Only the Scout wrapper: give focus back to the control that was focused when the sheet opened (the sheet has no Radix trigger). */
+  restoreFocus?: boolean
   isOpen: boolean
   onClose: () => void
   onConfirm: (coordinates: Coordinates) => void
@@ -35,6 +37,7 @@ export interface PlacePickerMapSheetProps {
 export function PlacePickerMapSheet({
   labels,
   className,
+  restoreFocus = false,
   isOpen,
   onClose,
   onConfirm,
@@ -45,6 +48,8 @@ export function PlacePickerMapSheet({
   onMarkerChange,
 }: PlacePickerMapSheetProps) {
   const apiKey = process.env.NEXT_PUBLIC_GEOAPIFY_MAPS_API_KEY || ""
+
+  const openerRef = useRef<HTMLElement | null>(null)
 
   // In-sheet search state
   const [mapSearch, setMapSearch] = useState("")
@@ -115,6 +120,8 @@ export function PlacePickerMapSheet({
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         side="bottom"
+        onOpenAutoFocus={restoreFocus ? () => { openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null } : undefined}
+        onCloseAutoFocus={restoreFocus ? (event) => { event.preventDefault(); openerRef.current?.focus() } : undefined}
         className={["h-[90vh] flex flex-col p-0 gap-0 sm:max-w-none", className].filter(Boolean).join(" ")}
       >
         <SheetHeader className="px-6 py-4 border-b flex-shrink-0">

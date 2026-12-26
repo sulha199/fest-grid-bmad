@@ -215,6 +215,10 @@ export function usePlacePicker({ enabled, labels }: UsePlacePickerOptions) {
     isOpeningPoint,
     suggestionPoint,
     preview,
+    /** The place the point preview answered with (address and name), for a caller that builds its own label. */
+    pointPlace: previewData?.previewLocation
+      ? { formattedAddress: previewData.previewLocation.formattedAddress, placeName: previewData.previewLocation.placeName }
+      : null,
     isPreviewLoading,
     geoError,
     setGeoError,

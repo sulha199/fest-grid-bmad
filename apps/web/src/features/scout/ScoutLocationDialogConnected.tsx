@@ -1,0 +1,214 @@
+"use client"
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useTranslations } from "next-intl"
+import {
+  LocationPickerField,
+  ScoutLocationDialog,
+  type ScoutDevicePositionStatus,
+  type ScoutLocationDialogLabels,
+  type ScoutPickedPlaceStatus,
+} from "@festgrid/ui"
+import { buildPickedPlaceLabel } from "@festgrid/domain/scout"
+import type { Coordinates, ScoutFilterLocation } from "@festgrid/shared-types"
+import { useAuthSession } from "@/components/providers/auth-session-provider"
+import { graphqlClient } from "@/lib/graphql-client"
+import { useViewerLocation } from "@/lib/hooks/useViewerLocation"
+import { useGetMyLocationsQuery } from "@/generated/graphql"
+import { usePlacePicker, type PlacePickerInitial } from "@/features/locations/use-place-picker"
+import { PlacePickerMapSheet } from "@/features/locations/place-picker-map-sheet"
+
+interface ScoutLocationDialogConnectedProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** What the filter holds now; `null` is Everywhere. */
+  value: ScoutFilterLocation | null
+  onConfirm: (next: ScoutFilterLocation | null) => void
+}
+
+const coordinatesLabel = (c: Coordinates) => `${c.latitude.toFixed(4)}, ${c.longitude.toFixed(4)}`
+
+/**
+ * Wires `ScoutLocationDialog` to the app (Story 16.7, AD-73 rules 9 and 10): saved locations through `getMyLocations`,
+ * the device position through `useViewerLocation().captureExplicit` (asked only when the user chooses that row; the
+ * answer is never kept or passed on), and the address search, point preview and map through `usePlacePicker`.
+ * It saves nothing: no mutation, no storage, no URL, no analytics. A place half-picked is dropped when the dialog closes.
+ */
+export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConfirm }: ScoutLocationDialogConnectedProps) {
+  const t = useTranslations("ScoutLocation")
+  const { session } = useAuthSession()
+  const { isAvailable, captureExplicit } = useViewerLocation()
+
+  const savedQuery = useGetMyLocationsQuery(graphqlClient, {}, { enabled: open && !!session })
+  const savedLocations = useMemo(
+    () => (savedQuery.data?.myLocations ?? []).map((l) => ({ id: l.id, name: l.name, radiusMeters: l.radius })),
+    [savedQuery.data]
+  )
+  const savedLocationsStatus = savedQuery.isError ? "error" : savedQuery.isLoading ? "loading" : "ready"
+
+  const picker = usePlacePicker({
+    enabled: open,
+    labels: { resolving: t("resolvingAddress"), previewFallback: coordinatesLabel },
+  })
+
+  // Every opening (and every close) starts again from `value`: a half-picked place is dropped.
+  const valueRef = useRef(value)
+  valueRef.current = value
+  const { reset: resetPicker } = picker
+  const closeMap = picker.map.close
+  const [deviceStatus, setDeviceStatus] = useState<ScoutDevicePositionStatus>("ready")
+  const deviceRequest = useRef(0)
+  useEffect(() => {
+    const current = valueRef.current
+    const seed: PlacePickerInitial | undefined =
+      open && current?.kind === "PICKED_PLACE"
+        ? { text: current.label, description: current.label, coordinates: current.coordinates }
+        : undefined
+    resetPicker(seed)
+    closeMap()
+    deviceRequest.current += 1
+    setDeviceStatus("ready")
+  }, [open, resetPicker, closeMap])
+
+  const requestDevicePosition = useCallback(async () => {
+    const request = ++deviceRequest.current
+    if (!isAvailable) {
+      setDeviceStatus("unavailable")
+      return
+    }
+    setDeviceStatus("capturing")
+    try {
+      // The answer is not kept: the position is device state (the store written by the hook), never part of the filter.
+      await captureExplicit()
+      if (request === deviceRequest.current) setDeviceStatus("ready")
+    } catch (err) {
+      if (request !== deviceRequest.current) return
+      setDeviceStatus((err as Error)?.message === "permission-denied" ? "denied" : "unavailable")
+    }
+  }, [isAvailable, captureExplicit])
+
+  // The place the user picked by hand, and why there is none yet.
+  let pickedPlace: { label: string; coordinates: Coordinates } | null = null
+  let pickedPlaceStatus: ScoutPickedPlaceStatus = "none"
+  if (picker.coordinates) {
+    if (picker.isOpeningPoint && value?.kind === "PICKED_PLACE") {
+      pickedPlace = { label: value.label, coordinates: value.coordinates }
+    } else if (picker.preview?.status === "loading") {
+      pickedPlaceStatus = "resolving"
+    } else {
+      // Resolved, or the preview failed and the label is the coordinates.
+      pickedPlace = {
+        label: buildPickedPlaceLabel({ ...picker.pointPlace, coordinates: picker.coordinates }),
+        coordinates: picker.coordinates,
+      }
+    }
+  } else if (picker.selectedPlaceId) {
+    const point = picker.suggestionPoint
+    if (point.status === "loading") pickedPlaceStatus = "resolving"
+    else if (point.status === "error") pickedPlaceStatus = "failed"
+    else if (point.status === "resolved" && point.coordinates) {
+      pickedPlace = {
+        label: buildPickedPlaceLabel({ formattedAddress: point.formattedAddress, placeName: point.placeName, coordinates: point.coordinates }),
+        coordinates: point.coordinates,
+      }
+    }
+  }
+
+  const resolvedPreview =
+    picker.coordinates && !picker.isOpeningPoint
+      ? picker.preview
+      : picker.suggestionPoint.status === "loading"
+        ? { status: "loading" as const, text: t("resolvingAddress") }
+        : null
+
+  const labels: ScoutLocationDialogLabels = {
+    title: t("title"),
+    close: t("close"),
+    everywhereLabel: t("everywhereLabel"),
+    everywhereHint: t("everywhereHint"),
+    deviceLabel: t("deviceLabel"),
+    deviceHint: t("deviceHint"),
+    deviceCapturing: t("deviceCapturing"),
+    deviceDenied: t("deviceDenied"),
+    deviceUnavailable: t("deviceUnavailable"),
+    deviceRetry: t("deviceRetry"),
+    savedHeading: t("savedHeading"),
+    savedRowName: (name, km) => t("savedRowName", { name, count: km }),
+    savedRowHint: (km) => t("savedRowHint", { count: km }),
+    savedLoading: t("savedLoading"),
+    savedError: t("savedError"),
+    savedRetry: t("savedRetry"),
+    savedMissing: t("savedMissing"),
+    pickedLabel: t("pickedLabel"),
+    pickedHint: t("pickedHint"),
+    pickedOptionalMap: t("pickedOptionalMap"),
+    pickedFailed: t("pickedFailed"),
+    radiusLabel: t("radiusLabel"),
+    radiusValue: (km) => t("radiusValue", { count: km }),
+    cancel: t("cancel"),
+    confirm: t("confirm"),
+    reasonNoChoice: t("reasonNoChoice"),
+    reasonDeviceWaiting: t("reasonDeviceWaiting"),
+    reasonDeviceFailed: t("reasonDeviceFailed"),
+    reasonNoPlace: t("reasonNoPlace"),
+    reasonResolving: t("reasonResolving"),
+  }
+
+  return (
+    <>
+      <ScoutLocationDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        value={value}
+        onConfirm={onConfirm}
+        savedLocations={savedLocations}
+        savedLocationsStatus={savedLocationsStatus}
+        onRetrySavedLocations={() => void savedQuery.refetch()}
+        devicePositionStatus={deviceStatus}
+        onRequestDevicePosition={requestDevicePosition}
+        pickedPlace={pickedPlace}
+        pickedPlaceStatus={pickedPlaceStatus}
+        labels={labels}
+        placePicker={
+          <div className="ph-no-capture">
+            <LocationPickerField
+              showCurrentLocation={false}
+              value={picker.text}
+              suggestions={picker.suggestions}
+              isSuggestionsLoading={picker.isSuggestionsLoading}
+              onSearchInputChange={picker.onSearchInputChange}
+              onSelectSuggestion={picker.onSelectSuggestion}
+              onPickOnMap={picker.map.open}
+              resolvedPreview={resolvedPreview}
+              isPickOnMapDisabled={picker.map.isOpen}
+              labels={{
+                addressLabel: t("addressLabel"),
+                addressPlaceholder: t("addressPlaceholder"),
+                addressSearching: t("addressSearching"),
+                addressNoResults: t("addressNoResults"),
+                pickOnMapLabel: t("pickOnMapLabel"),
+              }}
+            />
+          </div>
+        }
+      />
+
+      {/* A sibling of the dialog, not a child: it opens over it and Escape closes only the sheet. */}
+      <PlacePickerMapSheet
+        {...picker.map.sheetProps}
+        className="ph-no-capture"
+        restoreFocus
+        labels={{
+          title: t("mapSheetTitle"),
+          mapSearchPlaceholder: t("mapSearchPlaceholder"),
+          mapSearchSearching: t("mapSearchSearching"),
+          mapSearchNoResults: t("mapSearchNoResults"),
+          resolvingAddressLabel: t("resolvingAddress"),
+          mapErrorLabel: t("mapErrorLabel"),
+          mapCancelLabel: t("mapCancelLabel"),
+          mapConfirmLabel: t("mapConfirmLabel"),
+        }}
+      />
+    </>
+  )
+}

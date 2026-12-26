@@ -1,0 +1,83 @@
+/// <reference types="@testing-library/jest-dom" />
+/**
+ * Automated WCAG 2.2 A/AA ratchet (axe-core, jsdom) for the connected Scout location dialog (Story 16.7), one case per
+ * state of AC 14. No rule is switched off beyond what `axe-helper` documents.
+ */
+import React from 'react';
+import { screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest';
+import { describeViolations, wcagViolations } from './axe-helper';
+import { renderScoutDialog, scoutServer } from './scout-location-support';
+import { scoutApi } from './scout-location-mocks';
+
+vi.mock("@/lib/graphql-client", async () => (await import("./scout-location-mocks")).scoutGraphqlClientMock());
+vi.mock("@/lib/hooks/useViewerLocation", async () => (await import("./scout-location-mocks")).scoutViewerLocationMock());
+vi.mock("@/components/providers/auth-session-provider", async () => (await import("./scout-location-mocks")).scoutAuthMock);
+
+beforeAll(() => scoutServer.listen({ onUnhandledRequest: 'bypass' }));
+afterAll(() => scoutServer.close());
+afterEach(() => {
+  cleanup();
+  scoutApi.saved = 'ok';
+  scoutApi.deviceError = null;
+});
+
+async function expectNoViolations() {
+  const violations = await wcagViolations(document.body);
+  expect(violations, describeViolations(violations)).toEqual([]);
+}
+
+describe('Scout location dialog (connected): axe, every state', () => {
+  it('ready, with the saved places', async () => {
+    renderScoutDialog();
+    await screen.findByRole('radio', { name: 'Home, 8 km' });
+    await expectNoViolations();
+  });
+  it('saved places loading', async () => {
+    scoutApi.saved = 'slow';
+    renderScoutDialog();
+    await screen.findByText('Loading saved places...');
+    await expectNoViolations();
+  });
+  it('saved places error', async () => {
+    scoutApi.saved = 'fail';
+    renderScoutDialog();
+    await screen.findByRole('alert');
+    await expectNoViolations();
+  });
+  it('saved places empty', async () => {
+    scoutApi.saved = 'empty';
+    renderScoutDialog();
+    await waitFor(() => expect(screen.queryByText('Loading saved places...')).toBeNull());
+    await expectNoViolations();
+  });
+  it('saved place gone', async () => {
+    renderScoutDialog({ initial: { kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-gone', radiusMeters: 3000 } });
+    await screen.findByText('The saved place of this filter was deleted. Choose another place.');
+    await expectNoViolations();
+  });
+  it('device capturing, denied and unavailable', async () => {
+    const user = userEvent.setup();
+    scoutApi.deviceError = 'permission-denied';
+    renderScoutDialog();
+    await user.click(await screen.findByRole('radio', { name: /^My location now/ }));
+    await screen.findByText(/Your position was refused/);
+    await expectNoViolations();
+    scoutApi.deviceError = 'timeout';
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await screen.findByText('Your device cannot give its position now.');
+    await expectNoViolations();
+  });
+  it('picked place, with its address field, and the disabled reason', async () => {
+    const user = userEvent.setup();
+    renderScoutDialog({ initial: { kind: 'PICKED_PLACE', label: 'Example Hall', coordinates: { latitude: -6.2, longitude: 106.8 }, radiusMeters: 3000 } });
+    await screen.findByDisplayValue('Example Hall');
+    await expectNoViolations();
+    await user.click(screen.getByRole('radio', { name: /^Everywhere/ }));
+    await user.click(screen.getByRole('radio', { name: /^Pick another place/ }));
+    fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'ab' } });
+    await screen.findByText('Search an address or pick a point on the map.');
+    await expectNoViolations();
+  });
+});
