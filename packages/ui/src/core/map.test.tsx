@@ -180,7 +180,7 @@ describe('MapView Component', () => {
     // Simulate map click
     act(() => {
       triggerEvent('click', {
-        lngLat: { lat: -6.2100, lng: 106.8100 },
+        lngLat: { lat: -6.2100, lng: 106.8100, wrap() { return this; } },
       });
     });
 
@@ -188,6 +188,18 @@ describe('MapView Component', () => {
       latitude: -6.2100,
       longitude: 106.8100,
     });
+  });
+
+  it('emits the wrapped longitude when the click lies beyond the antimeridian (review patch 1)', () => {
+    const onCoordinatesChange = vi.fn();
+    render(<MapView {...defaultProps} onCoordinatesChange={onCoordinatesChange} />);
+
+    act(() => {
+      const raw = { lat: 10, lng: 190, wrap: () => ({ lat: 10, lng: -170 }) };
+      triggerEvent('click', { lngLat: raw });
+    });
+
+    expect(onCoordinatesChange).toHaveBeenCalledWith({ latitude: 10, longitude: -170 });
   });
 
   it('creates, repositions, and removes Marker when marker prop changes', () => {

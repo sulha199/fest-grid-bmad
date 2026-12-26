@@ -248,15 +248,15 @@ describe('ScoutLocationDialog radius', () => {
     expect(screen.getByRole('slider')).toHaveValue('5');
   });
 
-  it('sends the stored radius as it is when the slider was not touched and the place is the same (owner, 2026-12-26)', async () => {
+  it('sends the stored radius as it is when the slider was not touched, the place is the same and the radius is a whole km inside the range (owner, 2026-12-26)', async () => {
     const user = userEvent.setup();
-    const cases: Array<[ScoutFilterLocation, string | RegExp]> = [
-      [{ kind: 'CURRENT_POSITION', radiusMeters: 500 }, /^My location now/],
-      [{ kind: 'CURRENT_POSITION', radiusMeters: 80000 }, /^My location now/],
-      [{ kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 8400 }, 'Home, 8 km'],
-      [{ kind: 'PICKED_PLACE', label: 'Stored Hall', coordinates: picked.coordinates, radiusMeters: 1500 }, /^Pick another place/],
+    const cases: ScoutFilterLocation[] = [
+      { kind: 'CURRENT_POSITION', radiusMeters: 1000 },
+      { kind: 'CURRENT_POSITION', radiusMeters: 50000 },
+      { kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 8000 },
+      { kind: 'PICKED_PLACE', label: 'Stored Hall', coordinates: picked.coordinates, radiusMeters: 12000 },
     ];
-    for (const [value] of cases) {
+    for (const value of cases) {
       const { props, unmount } = setup({ value, pickedPlace: { label: 'Stored Hall', coordinates: picked.coordinates } });
       await user.click(confirmButton());
       expect(props.onConfirm).toHaveBeenCalledWith(value);
@@ -264,15 +264,48 @@ describe('ScoutLocationDialog radius', () => {
     }
   });
 
-  it('shows the rounded km but still sends the stored radius, and sends the slider number once it is touched or the place changes', async () => {
+  it('sends the clamped slider value when the stored radius is not a whole km inside 1000 to 50000 metres (review patch 2)', async () => {
     const user = userEvent.setup();
-    const value: ScoutFilterLocation = { kind: 'CURRENT_POSITION', radiusMeters: 500 };
+    const cases: Array<[number, number]> = [
+      [500, 1000],
+      [80000, 50000],
+      [1500.5, 2000],
+      [8400, 8000],
+      [Number.NaN, 5000],
+    ];
+    for (const [stored, sent] of cases) {
+      const { props, unmount } = setup({ value: { kind: 'CURRENT_POSITION', radiusMeters: stored } });
+      await user.click(confirmButton());
+      expect(props.onConfirm).toHaveBeenCalledWith({ kind: 'CURRENT_POSITION', radiusMeters: sent });
+      unmount();
+    }
+  });
+
+  it('gives the same radius for a click and for Enter on the device row opened on (review patch 4)', async () => {
+    const user = userEvent.setup();
+    const value: ScoutFilterLocation = { kind: 'CURRENT_POSITION', radiusMeters: 8000 };
+    const clicked = setup({ value });
+    await user.click(radioNamed(/^My location now/));
+    expect(screen.getByRole('slider')).toHaveValue('8');
+    clicked.unmount();
+    // Away from the row and back with Enter: the stored radius comes back through the same path.
+    const entered = setup({ value });
+    await user.click(radioNamed(/^Everywhere/));
+    radioNamed(/^My location now/).focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('slider')).toHaveValue('8');
+    entered.unmount();
+  });
+
+  it('shows the stored km and sends it as stored, and sends the slider number once it is touched or the place changes', async () => {
+    const user = userEvent.setup();
+    const value: ScoutFilterLocation = { kind: 'CURRENT_POSITION', radiusMeters: 4000 };
     const first = setup({ value });
-    expect(screen.getByRole('slider')).toHaveValue('1');
+    expect(screen.getByRole('slider')).toHaveValue('4');
     // Away and back with the slider untouched: the stored radius again.
     await user.click(radioNamed(/^Everywhere/));
     await user.click(radioNamed(/^My location now/));
-    expect(screen.getByRole('slider')).toHaveValue('1');
+    expect(screen.getByRole('slider')).toHaveValue('4');
     await user.click(confirmButton());
     expect(first.props.onConfirm).toHaveBeenCalledWith(value);
     first.unmount();

@@ -22,7 +22,8 @@ const SAVED_PREFIX = 'saved:';
 const savedDomValue = (index: number) => `saved-${index}`;
 
 /** Whole kilometres, 1 to 50 (a saved radius is in metres). */
-const clampKm = (meters: number) => Math.min(MAX_KM, Math.max(MIN_KM, Math.round(meters / 1000)));
+const clampKm = (meters: number) =>
+  Number.isFinite(meters) ? Math.min(MAX_KM, Math.max(MIN_KM, Math.round(meters / 1000))) : DEFAULT_KM;
 
 function draftFromValue(value: ScoutFilterLocation | null): { choice: string; radiusKm: number } {
   if (!value) return { choice: EVERYWHERE, radiusKm: DEFAULT_KM };
@@ -230,7 +231,9 @@ function ScoutLocationDialogBody({
     deviceActivatedRef.current = true;
     setDeviceAsked(true);
     setDeviceRetrying(false);
-    setDraft((d) => (d.choice === DEVICE ? d : { choice: DEVICE, radiusKm: radiusTouched ? d.radiusKm : DEFAULT_KM }));
+    // Same radius as `choose` gives (click and Enter must agree): the stored one when the device row is the opening choice.
+    const untouchedKm = openingChoice === DEVICE && value ? clampKm(value.radiusMeters) : DEFAULT_KM;
+    setDraft((d) => (d.choice === DEVICE ? d : { choice: DEVICE, radiusKm: radiusTouched ? d.radiusKm : untouchedKm }));
     onRequestDevicePosition();
   };
 
@@ -299,7 +302,14 @@ function ScoutLocationDialogBody({
         (pickedPlace !== null &&
           pickedPlace.coordinates.latitude === value.coordinates.latitude &&
           pickedPlace.coordinates.longitude === value.coordinates.longitude));
-    const radiusMeters = keepsStoredRadius ? value.radiusMeters : radiusKm * 1000;
+    // Only a whole-km radius inside the contract's range is sent as stored; anything else goes as the clamped slider value.
+    const storedIsUsable =
+      keepsStoredRadius &&
+      Number.isInteger(value.radiusMeters) &&
+      value.radiusMeters % 1000 === 0 &&
+      value.radiusMeters >= MIN_KM * 1000 &&
+      value.radiusMeters <= MAX_KM * 1000;
+    const radiusMeters = storedIsUsable ? value.radiusMeters : radiusKm * 1000;
     let result: ScoutFilterLocation | null = null;
     if (kind === 'device') result = { kind: 'CURRENT_POSITION', radiusMeters };
     else if (kind === 'saved' && savedId) result = { kind: 'SAVED_LOCATION', locationPreferenceId: savedId, radiusMeters };

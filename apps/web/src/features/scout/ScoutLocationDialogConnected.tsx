@@ -10,7 +10,7 @@ import {
   type ScoutPickedPlaceStatus,
   type ScoutSavedLocationsStatus,
 } from "@festgrid/ui"
-import { buildPickedPlaceLabel } from "@festgrid/domain/scout"
+import { buildPickedPlaceLabel, validateScoutFilterParts } from "@festgrid/domain/scout"
 import type { Coordinates, ScoutFilterLocation } from "@festgrid/shared-types"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { graphqlClient } from "@/lib/graphql-client"
@@ -146,6 +146,20 @@ export function ScoutLocationDialogConnected({ open, onOpenChange, value, onConf
         coordinates: point.coordinates,
       }
     }
+  }
+
+  // A point the one validator (Story 16.4) refuses is no place: "Use this place" stays disabled for it (AC 11).
+  if (
+    pickedPlace &&
+    validateScoutFilterParts({
+      types: [],
+      categories: [],
+      keyword: null,
+      time: null,
+      location: { kind: "PICKED_PLACE", label: pickedPlace.label, coordinates: pickedPlace.coordinates, radiusMeters: 1000 },
+    }).includes("PLACE_INVALID")
+  ) {
+    pickedPlace = null
   }
 
   const resolvedPreview =

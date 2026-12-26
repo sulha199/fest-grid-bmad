@@ -176,7 +176,11 @@ function PlacePickerMapSheetBody({
   )
 
   // Preview query to resolve selected in-sheet suggestion to coordinates
-  const { data: searchPreviewData, isError: isSearchPreviewError } = usePreviewLocationQuery(
+  const {
+    data: searchPreviewData,
+    isError: isSearchPreviewQueryError,
+    isFetching: isSearchPreviewFetching,
+  } = usePreviewLocationQuery(
     graphqlClient,
     { placeId: searchPlaceId || undefined },
     {
@@ -184,6 +188,10 @@ function PlacePickerMapSheetBody({
       retry: false,
     }
   )
+
+  // A failure counts only once its fetch has ended: picking a suggestion whose earlier failure is still cached shows that
+  // error at once, while the new request is running, and must not clear the id before the retry has answered.
+  const isSearchPreviewError = isSearchPreviewQueryError && !isSearchPreviewFetching
 
   // Handle resolving selected address suggestion
   useEffect(() => {
