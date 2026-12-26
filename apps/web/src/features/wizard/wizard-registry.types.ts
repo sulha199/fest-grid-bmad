@@ -9,5 +9,7 @@ export interface WizardStepDefinition {
 export interface WizardDefinition {
   key: string;
   defaultExitPath: string;
+  /** The whole wizard is for moderators: its page is wrapped in `ModeratorGate`. */
+  requiresModerator?: boolean;
   steps: WizardStepDefinition[];
 }

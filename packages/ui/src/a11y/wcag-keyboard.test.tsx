@@ -694,6 +694,26 @@ describe('keyboard: event detail', () => {
     expect(linkAt).toBeGreaterThan(posterAt);
   });
 
+  it('co-author rows for a viewer who may not follow: no Follow button, and unfollowing with Enter moves focus to the account, not to the body', async () => {
+    const user = userEvent.setup();
+    const onUnsubscribe = vi.fn();
+    const props = {
+      ...detailProps,
+      coauthors: [
+        { accountId: 'a1', platform: 'instagram', username: 'followed', displayName: 'Followed Co', accountHref: '/ig/followed', isSubscribed: true },
+        { accountId: 'a2', platform: 'instagram', username: 'other', displayName: 'Other Co', accountHref: '/ig/other', isSubscribed: false },
+      ],
+      onUnsubscribeFromCoauthor: onUnsubscribe,
+    } as unknown as DetailProps;
+    render(<EventDetailView {...props} />);
+    const toggles = screen.getAllByTestId('subscribe-toggle');
+    expect(toggles).toHaveLength(1);
+    toggles[0].focus();
+    await user.keyboard('{Enter}');
+    expect(onUnsubscribe).toHaveBeenCalledWith('a1');
+    expect(screen.getByRole('link', { name: /Followed Co/ })).toHaveFocus();
+  });
+
   it('an online-only location is not a tab stop', async () => {
     const user = userEvent.setup();
     const props = { ...detailProps, schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z', location: 'Online' }] } as unknown as DetailProps;

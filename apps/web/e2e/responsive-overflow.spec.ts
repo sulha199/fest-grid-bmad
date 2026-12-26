@@ -63,8 +63,6 @@ test.describe('signed in', () => {
     '/en/favorites',
     '/en/reports',
     '/en/votes',
-    '/en/posts/select',
-    '/en/settings/account',
     '/en/settings/locations',
     '/en/settings/widgets',
     '/en/settings/ai-filters',
@@ -99,10 +97,33 @@ test.describe('signed in', () => {
     await expectHealthyPage(page, pageErrors);
     expect(failures, 'overflowing widths').toEqual([]);
   });
+});
+
+test.describe('moderator', () => {
+  test.skip(!moderatorState, 'Set E2E_FAKE_AUTH=1 (or E2E_AUTH_MODERATOR_STORAGE_STATE) to run moderator routes.');
+  if (moderatorState) test.use({ storageState: moderatorState });
+
+  // Story 10.6a (show the Re-extract progress, the missing-images banner and Retry): the moderator event pages whose source-post row is a chip (a finished
+  // preview, an over-the-cap carousel, a cooldown and a running job) and a Re-extract job's own page with "Open the preview". The Re-extract tab of Moderator Tools is measured by the every-tab test below.
+  describeRoutes(
+    'moderator',
+    [
+      '/en/moderator/items',
+      '/en/posts/select',
+      '/en/settings/account',
+      EVENT_ROUTE,
+      '/en/jobs',
+      '/en/events/cancellation-threshold-test-fixed',
+      '/en/events/upcoming-family-workshop-2027-fixed',
+      '/en/events/past-jazz-night-2025-fixed',
+      `/en/jobs/${FIXTURE_JOB_IDS.moderatorPreviewLimits}`,
+    ],
+    { signedIn: true }
+  );
 
   // Story 10.3a (show the subscription cap refusal and the upgrade call to action): the Subscribe dialog open on Account Settings with the cap
   // notice shown. The refusal is routed (a real fifth subscribe would start a scrape, a vendor call), so nothing reaches the server.
-  test('user: /en/settings/account with the Subscribe dialog refused by the cap has no page-level horizontal overflow', async ({ page }) => {
+  test('moderator: /en/settings/account with the Subscribe dialog refused by the cap has no page-level horizontal overflow', async ({ page }) => {
     const pageErrors = trackPageErrors(page);
     await page.route('**/api/graphql', async (route) => {
       const post = route.request().postDataJSON() as { operationName?: string } | null;
@@ -129,27 +150,6 @@ test.describe('signed in', () => {
     await expectHealthyPage(page, pageErrors);
     expect(failures, 'overflowing widths').toEqual([]);
   });
-});
-
-test.describe('moderator', () => {
-  test.skip(!moderatorState, 'Set E2E_FAKE_AUTH=1 (or E2E_AUTH_MODERATOR_STORAGE_STATE) to run moderator routes.');
-  if (moderatorState) test.use({ storageState: moderatorState });
-
-  // Story 10.6a (show the Re-extract progress, the missing-images banner and Retry): the moderator event pages whose source-post row is a chip (a finished
-  // preview, an over-the-cap carousel, a cooldown and a running job) and a Re-extract job's own page with "Open the preview". The Re-extract tab of Moderator Tools is measured by the every-tab test below.
-  describeRoutes(
-    'moderator',
-    [
-      '/en/moderator/items',
-      EVENT_ROUTE,
-      '/en/jobs',
-      '/en/events/cancellation-threshold-test-fixed',
-      '/en/events/upcoming-family-workshop-2027-fixed',
-      '/en/events/past-jazz-night-2025-fixed',
-      `/en/jobs/${FIXTURE_JOB_IDS.moderatorPreviewLimits}`,
-    ],
-    { signedIn: true }
-  );
 
   test('moderator: a job detail with its technical details open has no page-level horizontal overflow', async ({ page }) => {
     const pageErrors = trackPageErrors(page);

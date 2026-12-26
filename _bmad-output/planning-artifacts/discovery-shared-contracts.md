@@ -249,12 +249,12 @@ selectCardContext(state, eventId): { position: number; source: DiscoverySource }
 
 | Shared thing | Created by | Extended by |
 |---|---|---|
-| Settings tab `privacy` (`?tab=privacy`), `settings/account/privacy-content.tsx` | 15.3, with the history panel and history text | 15.10 adds `personalization-panel.tsx` as the first child |
+| Privacy settings page `/settings/privacy` (`app/[locale]/settings/privacy/page.tsx` and `privacy-content.tsx`), open to every signed-in user; user-menu entry after `ai-filters`, "Privacy settings" / "Pengaturan privasi" ("Privacy Policy" is the legal page). **Changed 2026-12-26 (owner):** it was a tab of Account Settings, which is now moderator-only | 15.3, with the history panel and history text | 15.10 adds `personalization-panel.tsx` as the first child |
 | `getMySettings` / `updateUserSettings` documents | 15.3 (`keepViewHistory`) | 15.7 (`personalizationAvailable`), 15.10 (`personalizationEnabled`) |
 | the event detail kebab (`EventActionsMenu` items) | exists | 15.8 |
 | `DiscoveryTitleRow` actions slot, for "Segarkan" | 15.7 | nobody |
 
-Translation namespaces, one owner each, always in `en.json` and `id.json`: `HistoryPage` and `PrivacySettings` (15.3, also `AccountSettings.privacyTabLabel`), `DiscoveryRefresh` (15.7), `NotInterested` (15.8), `PersonalizationSettings` (15.10).
+Translation namespaces, one owner each, always in `en.json` and `id.json`: `HistoryPage` and `PrivacySettings` (15.3, also `UserMenu.privacySettings`), `DiscoveryRefresh` (15.7), `NotInterested` (15.8), `PersonalizationSettings` (15.10).
 
 ### 4.4 Flag and analytics
 
@@ -331,4 +331,4 @@ C16's branch does not hold this file. Its root reads it with `git show origin/ma
 1. **Merge order of wave 2:** whichever is ready first; C16 may go first (6.1).
 2. **Conflicts:** the root session applies table 6.3 without asking, and asks only for a conflict that is not in it.
 3. **Comparison flag:** signed-in users only; a visitor always gets the anonymous order and waits for no flag.
-4. **Settings tab name:** "Privasi" ("Privacy") while `personalizationAvailable` is false, "Privasi dan personalisasi" once it is true.
+4. **Settings page title** (a page of its own since 2026-12-26, not a tab of Account Settings): "Privasi" ("Privacy") while `personalizationAvailable` is false, "Privasi dan personalisasi" once it is true.

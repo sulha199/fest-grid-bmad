@@ -3,6 +3,7 @@ import { RouteLoader } from '@festgrid/ui';
 import { getTranslations } from 'next-intl/server';
 import { buildPageMetadata } from '@/lib/metadata';
 import { PostsSelectContent } from './posts-select-content';
+import { ModeratorGate } from '@/features/auth/moderator-gate';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,9 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default function PostsSelectPage() {
   return (
     <Suspense fallback={<RouteLoader />}>
-      <PostsSelectContent />
+      <ModeratorGate>
+        <PostsSelectContent />
+      </ModeratorGate>
     </Suspense>
   );
 }

@@ -3247,6 +3247,26 @@ describe("EventDetailWrapper", () => {
       profileImageUrl: null,
     }
 
+    // Only moderators follow accounts.
+    beforeEach(() => {
+      currentMockMeRole = "moderator"
+    })
+
+    it("a regular user gets no follow button, and keeps the unfollow button of an account they still follow", async () => {
+      currentMockMeRole = "user"
+      currentMockEvent.coauthors = [coauthorA, coauthorB]
+      currentMockSubscriptions = [{ id: "sub_coauthor-b", account: { accountId: "coauthor-b" } }]
+
+      renderComponent()
+
+      const list = await screen.findByRole("list", { name: "EventDetailsPage.coauthorsListAriaLabel" })
+      const items = within(list).getAllByRole("listitem")
+      await waitFor(() => {
+        expect(within(items[1]).getByTestId("subscribe-toggle")).toHaveAttribute("aria-pressed", "true")
+      })
+      expect(within(items[0]).queryByTestId("subscribe-toggle")).not.toBeInTheDocument()
+    })
+
     it("renders two coauthors as two SubscribedAccountCards", async () => {
       currentMockEvent.coauthors = [coauthorA, coauthorB]
 

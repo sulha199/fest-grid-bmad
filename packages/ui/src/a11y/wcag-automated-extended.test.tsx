@@ -197,10 +197,13 @@ describe('WCAG automated ratchet, shared components', () => {
       render(<UserMenu {...(menuProps as unknown as React.ComponentProps<typeof UserMenu>)} />);
       // Story 15.3: the History entry is named "History" (not the raw key) and links to the page.
       expect(screen.getByRole('link', { name: 'History' })).toHaveAttribute('href', '/history');
+      // Account Settings is for moderators only.
+      expect(screen.queryByText('Account Settings')).toBeNull();
       await expectNoViolations(document.body);
     });
     it('moderator with pending items and a jobs badge', async () => {
       render(<UserMenu {...({ ...menuProps, role: 'moderator', moderatorPendingItemCount: 5, jobsBadgeCount: 2, jobsBadgeLabel: '2 jobs finished' } as unknown as React.ComponentProps<typeof UserMenu>)} />);
+      expect(screen.getByText('Account Settings')).toBeInTheDocument();
       await expectNoViolations(document.body);
     });
   });

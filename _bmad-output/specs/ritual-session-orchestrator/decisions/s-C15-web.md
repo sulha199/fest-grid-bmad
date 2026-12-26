@@ -49,3 +49,9 @@ The API half (batch `s-C15-api`, pull request 485) is merged. Its decisions are 
 ## Story 15.3 (web): after the second review, 2026-12-26 (owner)
 
 - Fix the nine open items of "Review Findings (round 2, web batch `s-C15-web`)" in one small session, with no third review, and set Story 15.3 to `done` in the story file and in `sprint-status.yaml`. The end-of-slice review and CI check the result. (owner, 2026-12-26, question of the root session)
+
+## After the slice review, 2026-12-26 (owner)
+
+- Fix the five patches of `slice-ledgers/C15-review-2.md` in one small session, with no further review, then open the pull request; the root merges it when CI is green. (owner, 2026-12-26, question of the root session)
+- History Next and Previous must later load the next page instead of stopping (FIND-261226-31a); not built in this pull request. (owner, 2026-12-26)
+- The privacy controls move from the Account Settings tab to the page `/settings/privacy` with its user-menu entry, in this pull request, as AC 11 of Story 15.3 and contracts section 4 on `master` say (pull request 487). The merge conflicts of that master are resolved by combining both sides: the moderator-only rules of master and the viewed-history text of this branch. (owner, 2026-12-26, question of the root session)

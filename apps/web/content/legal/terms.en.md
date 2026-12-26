@@ -19,26 +19,29 @@ Registration links and WhatsApp or phone contacts lead to third parties that we 
 
 ## 3. Your account
 
-- You can browse without an account. Favorites, calendar, viewed history, followed accounts, saved locations and similar features require signing in with Google.
+- You can browse without an account. Favorites, calendar, viewed history, saved locations and similar features require signing in with Google.
+- Following social media accounts, adding a Google Gemini API key, push notifications and choosing posts by hand are for our moderators only.
 - Keep your Google account secure. You are responsible for what happens under your account.
 - If you are under 18, use the Service only with the permission of a parent or guardian.
 - To have your account deleted, write to <festdailyapps@gmail.com> from your account's email address.
 
-## 4. Your Google Gemini API key
+## 4. Google Gemini API keys
 
-Some features ask you to add your own Google Gemini API key.
+Only moderators can add a Google Gemini API key. If you are a moderator, this section applies to your key.
 
 - The key must be your own. Google's terms apply to it, including any charges and quota limits.
 - You allow us to use it to extract events from public posts of accounts you follow or whose post links you send us, to check what kind of account a followed account is and where it usually posts from, and for other AI features that you start.
 - Events extracted with your key are shown to all users of the Service, not only to you.
-- We store the key encrypted. You can remove it in Settings at any time.
+- We store the key encrypted. You can remove it in Account Settings at any time.
 - On an unpaid Gemini plan, Google may use the content sent with your key to improve its products.
 
 ## 5. Following social media accounts
 
+Only moderators can follow social media accounts.
+
 - Follow only public accounts. Do not use the Service to monitor private individuals.
-- We collect the public posts of followed accounts, and single posts whose links you send us, through third-party scraping services.
-- We may limit how many accounts you can follow, and we may decline to collect posts from an account, for example a personal account.
+- We collect the public posts of followed accounts, and single posts whose links moderators send us, through third-party scraping services.
+- We may limit how many accounts can be followed, and we may decline to collect posts from an account, for example a personal account.
 
 ## 6. What you submit
 
