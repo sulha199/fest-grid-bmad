@@ -1668,3 +1668,9 @@ Not implemented here per this investigation's explicit scope (investigation only
 ## Owner decision: History Next and Previous (2026-12-26)
 
 - The event page opened from History must load the next history page at the end of the loaded list; it must not stop there. To be built later, not in the slice C15 pull request (FIND-261226-31a). This settles the conflict between discovery-shared-contracts section 4.2 and frontend-ui.md, Context-Aware Detail Views. (owner, 2026-12-26)
+
+## Deferred from: Story 15.8 (2026-12-26)
+
+- No per-user cap on `event_not_interested` rows; the read pipeline walks all of a user's marks in one `NOT IN (WITH RECURSIVE ...)` set per statement. Decide from production figures.
+- A mark made while a build runs is not seen by that build's ranking (it is dropped at read time and by the next build); acceptable, noted.
+- `setNotInterested(value: false)` is not blocked by the switch and has no `NOT_FOUND`; a client cannot tell "no mark existed" from "removed".

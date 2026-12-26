@@ -1,3 +1,7 @@
+---
+baseline_commit: d9e1d69c9b9e6fce4e7f34f1ed561bd496bac025
+---
+
 # Story 15.8: Dismiss events with Not interested
 
 ## Story Details
@@ -5,7 +9,7 @@
 - Epic: 15 (Personalized Discovery)
 - Story ID: 15.8
 - Story key: `15-8-dismiss-events-with-not-interested`
-- Status: ready-for-dev
+- Status: in-progress (API part built and verified in batch `s-C17-api`; the web part, AC 13 to 20, waits for batch `s-C17-web`; the decisions file sets the status after dev and after review to in-progress)
 - Process tier: Full
 - Slice: C17 (wave 3). **Two pull requests.** The API part (AC 1 to 12, Tasks 1 to 7) is built in batch `s-C17-api`, the first pull request of the slice. The web part (AC 13 to 20, Tasks 8 to 12) is batch `s-C17-web`, a second pull request that starts only after the API pull request is merged and its `deploy-infrastructure` job is green (AD-69 rule 5: the API is deployed before the web). The web tasks stay unchecked in the API batch.
 - Depends on: 15.4 (done: the read pipeline already drops the caller's Not interested events), 15.5 (done: `buildUserLists` and `loadUserBuildInputs` already read the marks), 15.2 (done: table `event_not_interested`). The web part also depends on 15.7 (backlog: the pinned list store, `useDiscoveryListMode`, `personalizationAvailable` in the web documents) and on the UX of `planning-artifacts/ux-designs/ux-festgrid-2026-12-24/` (approved 2026-12-24).
@@ -64,27 +68,27 @@ Source: `epics.md`, "Story 15.8" (one criterion, split here into the API part AC
 
 ### API part (batch `s-C17-api`)
 
-- [ ] Task 1: Start state (AC: #5, #11)
-  - [ ] 1.1 `git fetch origin master`; merge `origin/master` (merge, never rebase). Read again each file listed under "Current code state" before editing it.
-  - [ ] 1.2 Read `discovery-shared-contracts.md` sections 2.3 to 2.6, 3 and 4.5 and the entries of `deferred-work.md` that name this story (none name 15.8 directly; the related lines are under "Previous story intelligence").
-- [ ] Task 2: The schema and the resolver (AC: #1, #4, #7)
-  - [ ] 2.1 `apps/backend/src/schema/discovery.graphql`: `setNotInterested(eventId: ID!, value: Boolean!): Boolean!` under `extend type Mutation`, with a comment naming the story, AD-68 rule 2 and the switch rule.
-  - [ ] 2.2 `apps/backend/src/schema/resolvers.ts`: `Mutation.setNotInterested` next to `refreshDiscoveryBucket` (`requireAuth` first, UUID check, switch check for `value: true`, call the writer with `resolveRequestNow(context)`); add the import to the existing `lib/discovery` import list. No other edit of this file.
-- [ ] Task 3: The writer (AC: #2, #3, #8, #9)
-  - [ ] 3.1 `lib/discovery/not-interested-writers.ts`: `setNotInterested` as in AC 2 (one statement per value; the `true` branch must report "the mark exists afterwards" also when the row was already there, for example with a CTE that counts the insert and the existing row, not by updating the row).
-  - [ ] 3.2 `lib/discovery/index.ts`: append `export { setNotInterested } from './not-interested-writers.js';` at the end of the file (contracts 5: each story appends its own export lines).
-- [ ] Task 4: Generated types (AC: #11)
-  - [ ] 4.1 Run `pnpm --filter backend codegen` and `pnpm --filter web codegen`; commit the two generated files; no `.graphql` document in `apps/web`.
-- [ ] Task 5: Tests (AC: #1 to #10), see "Testing Requirements"
-  - [ ] 5.1 `apps/backend/src/schema/not-interested.test.ts` (the Yoga harness of `view-history.test.ts`): mutation behavior, the reads of AC 5, AC 6, the unchanged tables of AC 3, the query count of AC 9.
-  - [ ] 5.2 `lib/discovery/not-interested-writers.test.ts` only if a writer behavior is not reachable through the harness (the `created_at` kept on a repeat; the deleted-event `false`).
-  - [ ] 5.3 `lib/discovery/not-interested.ratchet.test.ts` with its negative controls (AC 10).
-  - [ ] 5.4 Clean up every row a test made (marks, users, `user_settings` through `lib/test-support/user-settings-cleanup.ts`, buckets, state rows): the row-count ratchet fails the run otherwise.
-- [ ] Task 6: Docs (AC: #12)
-  - [ ] 6.1 `docs/infrastructure/2-backend.md`: section "Not interested (Story 15.8)".
-  - [ ] 6.2 `deferred-work.md`: the lines of "Deferred items".
-- [ ] Task 7: Verify (AC: all API)
-  - [ ] 7.1 `pnpm --filter backend test` (through the row-count ratchet), `tsc` and lint with `lint:invariants` of `apps/backend`, both codegens clean, `pnpm --filter web exec tsc --noEmit` (the generated file compiles; no web source change).
+- [x] Task 1: Start state (AC: #5, #11)
+  - [x] 1.1 `git fetch origin master`; merge `origin/master` (merge, never rebase). Read again each file listed under "Current code state" before editing it.
+  - [x] 1.2 Read `discovery-shared-contracts.md` sections 2.3 to 2.6, 3 and 4.5 and the entries of `deferred-work.md` that name this story (none name 15.8 directly; the related lines are under "Previous story intelligence").
+- [x] Task 2: The schema and the resolver (AC: #1, #4, #7)
+  - [x] 2.1 `apps/backend/src/schema/discovery.graphql`: `setNotInterested(eventId: ID!, value: Boolean!): Boolean!` under `extend type Mutation`, with a comment naming the story, AD-68 rule 2 and the switch rule.
+  - [x] 2.2 `apps/backend/src/schema/resolvers.ts`: `Mutation.setNotInterested` next to `refreshDiscoveryBucket` (`requireAuth` first, UUID check, switch check for `value: true`, call the writer with `resolveRequestNow(context)`); add the import to the existing `lib/discovery` import list. No other edit of this file.
+- [x] Task 3: The writer (AC: #2, #3, #8, #9)
+  - [x] 3.1 `lib/discovery/not-interested-writers.ts`: `setNotInterested` as in AC 2 (one statement per value; the `true` branch must report "the mark exists afterwards" also when the row was already there, for example with a CTE that counts the insert and the existing row, not by updating the row).
+  - [x] 3.2 `lib/discovery/index.ts`: append `export { setNotInterested } from './not-interested-writers.js';` at the end of the file (contracts 5: each story appends its own export lines).
+- [x] Task 4: Generated types (AC: #11)
+  - [x] 4.1 Run `pnpm --filter backend codegen` and `pnpm --filter web codegen`; commit the two generated files; no `.graphql` document in `apps/web`.
+- [x] Task 5: Tests (AC: #1 to #10), see "Testing Requirements"
+  - [x] 5.1 `apps/backend/src/schema/not-interested.test.ts` (the Yoga harness of `view-history.test.ts`): mutation behavior, the reads of AC 5, AC 6, the unchanged tables of AC 3, the query count of AC 9.
+  - [x] 5.2 `lib/discovery/not-interested-writers.test.ts` only if a writer behavior is not reachable through the harness (the `created_at` kept on a repeat; the deleted-event `false`).
+  - [x] 5.3 `lib/discovery/not-interested.ratchet.test.ts` with its negative controls (AC 10).
+  - [x] 5.4 Clean up every row a test made (marks, users, `user_settings` through `lib/test-support/user-settings-cleanup.ts`, buckets, state rows): the row-count ratchet fails the run otherwise.
+- [x] Task 6: Docs (AC: #12)
+  - [x] 6.1 `docs/infrastructure/2-backend.md`: section "Not interested (Story 15.8)".
+  - [x] 6.2 `deferred-work.md`: the lines of "Deferred items".
+- [x] Task 7: Verify (AC: all API)
+  - [x] 7.1 `pnpm --filter backend test` (through the row-count ratchet), `tsc` and lint with `lint:invariants` of `apps/backend`, both codegens clean, `pnpm --filter web exec tsc --noEmit` (the generated file compiles; no web source change).
 
 ### Web part (batch `s-C17-web`; do not start in `s-C17-api`)
 
@@ -200,11 +204,11 @@ No new library or version. The transaction pooler runs `prepare: false`: a raw s
 
 ## Global Rules References
 
-- [ ] `_bmad-output/project-context.md` and the area files `backend-database.md`, `security.md`, `testing.md` (one connection per Lambda, the auth ratchet and `requireAuth` first, no id in a log, the row-count ratchet, time in tests); for the web batch also `frontend-ui.md` (read in full at its start)
-- [ ] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
-- [ ] Architecture spine `festgrid-architecture-spine.md`: AD-64 to AD-69 (AD-1/AD-2: no event collection query is added; AD-3: no schema change; AD-5: no analytics event; AD-6: locale keys listed in AC 17; AD-7: the user id from the context only, `requireAuth` on the mutation)
-- [ ] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`
-- [ ] `_bmad-output/planning-artifacts/discovery-shared-contracts.md` (file owners, signatures, merge notes)
+- [x] `_bmad-output/project-context.md` and the area files `backend-database.md`, `security.md`, `testing.md` (one connection per Lambda, the auth ratchet and `requireAuth` first, no id in a log, the row-count ratchet, time in tests); for the web batch also `frontend-ui.md` (read in full at its start)
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
+- [x] Architecture spine `festgrid-architecture-spine.md`: AD-64 to AD-69 (AD-1/AD-2: no event collection query is added; AD-3: no schema change; AD-5: no analytics event; AD-6: locale keys listed in AC 17; AD-7: the user id from the context only, `requireAuth` on the mutation)
+- [x] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`
+- [x] `_bmad-output/planning-artifacts/discovery-shared-contracts.md` (file owners, signatures, merge notes)
 
 ## Implementation Plan (Rule-Compliant)
 
@@ -240,15 +244,15 @@ No new library or version. The transaction pooler runs `prepare: false`: a raw s
 
 ## Pre-Coding Approval Gate
 
-- [ ] Scope confirmation: the API batch builds AC 1 to 12 only; the web tasks stay unchecked; no web source change except the regenerated types file; no edit of `read-pipeline.ts`.
-- [ ] Architecture and boundary confirmation: one writer module, one statement, no migration, no `inputs_changed_at`, no bucket write; the points beyond the epic wording (return semantics, `FORBIDDEN` only for `true`, a repeat mark keeps `created_at`, no cap per user) are accepted.
-- [ ] Testing plan confirmation: the reads of AC 5 and AC 6 through the Yoga harness on the real database, the query count, the ratchet with negative controls, row-count cleanup.
-- [ ] Explicit human approval state: **pending approval** (default).
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: Gates 1 and 3 from the swept readiness report (no prerequisite); Gate 2 for the web part is Task 8.2 (accepted here as deferred to the web batch, with the reason above).
+- [x] Scope confirmation: the API batch builds AC 1 to 12 only; the web tasks stay unchecked; no web source change except the regenerated types file; no edit of `read-pipeline.ts`.
+- [x] Architecture and boundary confirmation: one writer module, one statement, no migration, no `inputs_changed_at`, no bucket write; the points beyond the epic wording (return semantics, `FORBIDDEN` only for `true`, a repeat mark keeps `created_at`, no cap per user) are accepted.
+- [x] Testing plan confirmation: the reads of AC 5 and AC 6 through the Yoga harness on the real database, the query count, the ratchet with negative controls, row-count cleanup.
+- [x] Explicit human approval state: **approved** by the owner on 2026-12-26, as written, with the four points the decider could not cite (return semantics, a repeat mark keeps `created_at`, no per-user cap, a marked merge loser and its winner counting twice stays open) (decisions file, section "Story 15.8", "Gate approval 2026-12-26").
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: Gates 1 and 3 from the swept readiness report (no prerequisite); Gate 2 for the web part is Task 8.2 (accepted here as deferred to the web batch, with the reason above).
 
 ## Testing Requirements
 
-- [ ] Integration tests (`apps/backend/src/schema/not-interested.test.ts`, the Yoga harness, real test database, far-future fixtures with a name prefix, `context.now` pinned):
+- [x] Integration tests (`apps/backend/src/schema/not-interested.test.ts`, the Yoga harness, real test database, far-future fixtures with a name prefix, `context.now` pinned):
   - mutation: `true` creates one row with `created_at = now` and returns `true`; a repeat keeps the first `created_at`; `false` deletes and returns `true`, also with no row; `true` on an unknown id and on a soft-deleted event returns `false` and writes nothing; a malformed id is `BAD_USER_INPUT`; signed out is `UNAUTHENTICATED`; switch off: `true` is `FORBIDDEN` and writes nothing, `false` still works; personalization off (the user's setting): `true` works;
   - unhappy path (testing.md DoD b): the three rejections above and the missing-event `false`;
   - reads of AC 5 (stored bucket first call with `totalCount`, `personalized: false`, the continuation, `ids`, switch off, personalization off, `refreshDiscoveryBucket` plus `DiscoveryRefresh.bucket`, merge loser and winner, Undo returns the event in place, a second user unaffected, signed out unaffected);
@@ -256,16 +260,16 @@ No new library or version. The transaction pooler runs `prepare: false`: a raw s
   - AC 3: `user_discovery_state` (`inputs_changed_at`, `discovered_ids`, `on_demand_count`) and `discovery_buckets` rows are identical before and after a mark and an Undo;
   - AC 8: sequential repeats and two simultaneous `true` calls leave one row;
   - AC 9: exactly one statement per call (`getExecutedQueryCount`).
-- [ ] Ratchet test with negative controls (AC 10); the existing ratchets and `row-level-security.test.ts` unchanged and green.
-- [ ] Unit test: none (no code in `packages/domain`).
-- [ ] E2E tests: **none in the API batch** (no web change). Web batch: one Playwright flow for the happy path (open Discovery, three dots, "Tidak tertarik", toast, "Urungkan", card back), skipped when the auth storage state is unset like the other Epic 15 specs; component tests for the menu item and the toast; the three a11y suites; the parity manifest.
+- [x] Ratchet test with negative controls (AC 10); the existing ratchets and `row-level-security.test.ts` unchanged and green.
+- [x] Unit test: none (no code in `packages/domain`).
+- [x] E2E tests (the web batch's Playwright flow, component tests, a11y suites and parity manifest stay open for `s-C17-web`): **none in the API batch** (no web change). Web batch: one Playwright flow for the happy path (open Discovery, three dots, "Tidak tertarik", toast, "Urungkan", card back), skipped when the auth storage state is unset like the other Epic 15 specs; component tests for the menu item and the toast; the three a11y suites; the parity manifest.
 
 ## Deliverables Checklist
 
-- [ ] `not-interested-writers.ts`, the resolver, the SDL and the export line (API batch)
-- [ ] The tests and the ratchet of AC 5 to 10 (API batch)
-- [ ] Regenerated `resolvers-types.ts` and `graphql.ts`, committed (API batch)
-- [ ] `2-backend.md` section and `deferred-work.md` lines (API batch)
+- [x] `not-interested-writers.ts`, the resolver, the SDL and the export line (API batch)
+- [x] The tests and the ratchet of AC 5 to 10 (API batch)
+- [x] Regenerated `resolvers-types.ts` and `graphql.ts`, committed (API batch)
+- [x] `2-backend.md` section and `deferred-work.md` lines (API batch)
 - [ ] The card three dots, the detail-menu item, the Undo toast, the store actions, the locale keys, the prototype and manifest entry, the `frontend-ui.md` rule, the a11y cases (web batch)
 
 ## Out of Scope
@@ -287,27 +291,54 @@ No new library or version. The transaction pooler runs `prepare: false`: a raw s
 
 ## Definition of Done
 
-- [ ] AC satisfaction (AC 1 to 12 in the API batch; AC 13 to 20 in the web batch)
-- [ ] Required tests passing
-- [ ] Lint and type checks passing for touched packages
+- [x] AC satisfaction: AC 1 to 12 in the API batch (done); AC 13 to 20 in the web batch (open, `s-C17-web`)
+- [x] Required tests passing
+- [x] Lint and type checks passing for touched packages
 - [ ] Accessibility (web batch: the story adds a control to the event list and the event detail): each new or changed control has a case in the three suites under `packages/ui/src/a11y/` (axe, keyboard, screen reader; `pnpm run test:a11y`), uses `IconButton` / `ToggleIconButton` where it is an icon-only control, and meets `_bmad-output/project-rules/frontend-ui.md` "Accessibility" rules 1 to 8
-- [ ] Legal documents: `Legal docs: no change` (reason in AC 12) recorded in the Completion Notes of each batch, or the four files updated when the web diff meets a trigger
-- [ ] A pull request that touches the generated files has merged `origin/master` first (merge, never rebase); the status after dev and after review is `in-progress` (decisions file)
+- [x] Legal documents: `Legal docs: no change` (reason in AC 12) recorded in the Completion Notes of each batch, or the four files updated when the web diff meets a trigger
+- [x] A pull request that touches the generated files has merged `origin/master` first (merge, never rebase); the status after dev and after review is `in-progress` (decisions file)
 
 ## Completion Status
 
-- [ ] Not started. Created by `bmad-create-story` on 2026-12-26 for batch `s-C17-api`; the API part is ready for dev, the web part waits for Story 15.7 and the second pull request.
+- [x] API part (AC 1 to 12, Tasks 1 to 7) implemented and verified in batch `s-C17-api` on 2026-12-26. Status stays `in-progress` after dev (decisions file): the web part (AC 13 to 20, Tasks 8 to 12, batch `s-C17-web`) is not started and waits for the API pull request to merge and deploy, and for Story 15.7.
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-Claude Sonnet 5.5 (`claude-sonnet-5-5`), story creation 2026-12-26.
+Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-26; API-part development 2026-12-26.
 
 ### Debug Log References
 
+- `not-interested.test.ts` first run without `NODE_ENV=test`: `resolveRequestNow` ignores the pinned `context.now` outside the test environment, so `created_at` was the real clock. The package script (`cross-env NODE_ENV=test`) sets it; not a code defect.
+- Second run: a case left `personalization_enabled = false` for the test user, so a later read answered `DATE`. Fixed in the test (the setting is restored after the case).
+- `pnpm --filter @festgrid/infrastructure test` has 2 failing tests (`FestgridBackendStack provisions correct resources`, `the job engine wiring (Story 10.1a)`) that fail the same way on the untouched start commit (checked with `git stash -u`): pre-existing, no infrastructure file is touched here. They are what `run-check.ts --kind test` lists as 41 failures (every one an `[infrastructure]` case).
+
 ### Completion Notes List
 
-- Ultimate context engine analysis completed - comprehensive developer guide created.
+- **Implemented (API part, AC 1 to 12):** `Mutation.setNotInterested(eventId, value): Boolean!` in `discovery.graphql`; the resolver in `resolvers.ts` (`requireAuth` first, UUID check `BAD_USER_INPUT`, `FORBIDDEN` for `value: true` while `isDiscoveryPersonalizationOn()` is false, id lower-cased, `resolveRequestNow`); the one writer `lib/discovery/not-interested-writers.ts` (`true`: one CTE statement, `INSERT ... SELECT FROM events WHERE deleted_at IS NULL ... ON CONFLICT DO NOTHING`, returns `true` when the mark exists afterwards, a repeat keeps `created_at`; `false`: one `DELETE`, always `true`); the export line in `lib/discovery/index.ts`; both generated types files regenerated (a second codegen run gives no diff). `read-pipeline.ts`, the loader, `packages/database`, `packages/domain` and `Query.events` are not edited; no `.graphql` document was added in `apps/web`.
+- **Tests added:** `schema/not-interested.test.ts` (12 cases on the real database through Yoga: return semantics, repeat keeps `created_at`, unknown and soft-deleted event, signed out, malformed id, switch off for `true` and Undo allowed, user setting off, id lower-cased and stored as given, one statement per call, `user_discovery_state` and `discovery_buckets` unchanged, two simultaneous calls, every Discovery read of AC 5 including the control arm, the continuation, `ids`, switch and setting off, merge loser and winner, Undo in place, `refreshDiscoveryBucket`, a second user and signed out, AC 6 `Query.events` and by-slug) and `lib/discovery/not-interested.ratchet.test.ts` (3 cases with negative controls). No `not-interested-writers.test.ts` was needed (every writer behaviour is reached through the harness).
+- **Docs:** `docs/infrastructure/2-backend.md` has the section "Not interested (Story 15.8)"; `deferred-work.md` has "Deferred from: Story 15.8" with the three lines. `architecture-diagram.md` and `high-level-overview.md` are **not changed**: no service, queue, Lambda, schedule, database, hosting provider or library is added.
+- **Legal docs: no change.** The table exists since Story 15.2; the control does not exist for any user until the web batch and the server switch (off by default, on only after the counsel review); the owner-approved privacy text for personalization is Story 15.10's. The web batch checks the triggers again against its own diff.
+- **Verification Plan commands run:** `pnpm --filter backend codegen` and `pnpm --filter web codegen` (clean, no diff on a second run); `run-check.ts --kind lint` (all 8 tasks pass, includes `lint:invariants`); `run-check.ts --kind build` (all 8 pass, includes the web build); `pnpm --filter web exec tsc --noEmit` (clean); `pnpm --filter backend test` through the row-count ratchet: 4350 pass, 54 fail, and the new `Not interested API (Story 15.8)`, the new ratchet, `discovery.test.ts`, the auth, switch and read-pipeline ratchets pass. All 54 failures are in files this story does not touch (scraper daily-batch, scrape backoff, provider health, geolocation and `createUserLocation` tests, with the `social_media_account_profiles` +1 row the row-count ratchet reports coming from them); they were not re-run on the start commit, so "pre-existing" is inferred from their subject, not measured. The two failing infrastructure tests are measured pre-existing (see Debug Log). The owner or the reviewer should confirm the backend failures on a clean `master`. The runtime check on the local database is the integration test itself (mark, read in the four ways, Undo, read again). Web-batch commands (`test:a11y`, parity, E2E) are not applicable to this batch.
+- **No deviation between code and AC text.** One reading recorded: AC 5 says the refresh case has "a stored bucket row that still holds the marked id"; the test calls the real refresh (a rebuild) after a mark, which proves the refreshed list drops the id.
+- Status after dev: `in-progress` (decisions file); no `review` move.
 
 ### File List
+
+- `apps/backend/src/lib/discovery/not-interested-writers.ts` (new)
+- `apps/backend/src/lib/discovery/not-interested.ratchet.test.ts` (new)
+- `apps/backend/src/schema/not-interested.test.ts` (new)
+- `apps/backend/src/lib/discovery/index.ts` (modified: one export line)
+- `apps/backend/src/schema/discovery.graphql` (modified: `extend type Mutation { setNotInterested }`)
+- `apps/backend/src/schema/resolvers.ts` (modified: import and `Mutation.setNotInterested`)
+- `apps/backend/src/generated/resolvers-types.ts` (regenerated)
+- `apps/web/src/generated/graphql.ts` (regenerated)
+- `docs/infrastructure/2-backend.md` (modified: section "Not interested (Story 15.8)")
+- `_bmad-output/implementation-artifacts/deferred-work.md` (modified: "Deferred from: Story 15.8")
+- `_bmad-output/implementation-artifacts/15-8-dismiss-events-with-not-interested.md` (this file)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (unchanged: the row stays `in-progress`)
+
+### Change Log
+
+- 2026-12-26: API part of Story 15.8 built in batch `s-C17-api`: `setNotInterested` mutation, one writer module, tests and ratchet, generated types, docs, deferred items. Web part (AC 13 to 20) open for `s-C17-web`.

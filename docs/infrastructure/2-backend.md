@@ -100,6 +100,16 @@ The viewed-events history of a signed-in user (AD-68). Tables `event_views` and 
 *   **90-day delete:** the daily Notifier sweep has one more step, `deleteExpiredEventViews` (the last key of its `deps` and the last `try` block), deleting rows with `last_viewed_at` older than `EVENT_VIEW_RETENTION_DAYS` (90) in batches of 5,000 through the `idx_event_views_last_viewed_at` index (the cutoff is repeated in the outer `DELETE`, so a row viewed again meanwhile is kept). It runs whatever `DISCOVERY_PERSONALIZATION_ENABLED` says and logs `event_views_expired_deleted` with the count and duration only, never an id. A failure fails the run after every step ran.
 *   **Not logged anywhere:** no event id, user id or id list in any log line, error message or analytics property (FR153). The History page, the Settings switch and the recording call are the web batch of the story.
 
+## Not interested (Story 15.8)
+
+The API part of dismissing an event from Discovery (AD-68 rule 2, AD-69 rule 1). Table `event_not_interested` exists since Story 15.2 (migration 0114); this story adds no table, migration, queue, Lambda, schedule or library. The menu, Undo toast and pinned list store are the web batch of the story.
+
+*   **`Mutation.setNotInterested(eventId, value): Boolean!`** (`requireAuth` first, user id from the context only). Order of checks, all before any query: auth, `eventId` is a UUID (`BAD_USER_INPUT`), then for `value: true` the server switch (`isDiscoveryPersonalizationOn()`, `FORBIDDEN` when off; the user's own `personalization_enabled` is not read). `value: false` (Undo) is never blocked by the switch.
+*   **Writer:** `lib/discovery/not-interested-writers.ts` is the only file that inserts into or deletes from `event_not_interested` (Story 15.10's reset adds its delete there). One statement per call. `true` inserts `(user_id, event_id, created_at = now)` for a live event with `ON CONFLICT DO NOTHING` (a repeat mark keeps its first `created_at`, the "3 marks in 7 days" rule reads it) and returns `true` when the mark exists afterwards, `false` (nothing written) for an unknown or soft-deleted event. `false` deletes the caller's row and always returns `true`. The id is stored as given, never moved to its merge winner (AD-68 rule 5). `not-interested.ratchet.test.ts` pins the single writer.
+*   **What a mark does not touch:** `inputs_changed_at`, `discovery_buckets`, `user_discovery_state` (`discovered_ids`, `open_days`, the on-demand budget). No stored bucket becomes stale because of a mark.
+*   **Where the reads drop it:** `notInterestedCondition` in `read-pipeline.ts` (Story 15.4) applies to every Discovery read, the control arm (`personalized: false`), the date continuation, the switch-off and personalization-off paths and `DiscoveryRefresh.bucket` included, in both directions of a merge chain. `Query.events`, the by-slug read, favorites, calendar and History do not use it, so a marked event stays reachable there. The next build (`loadUserBuildInputs`, `buildUserLists`) drops it from candidates and the previous list.
+*   **Not logged, not counted:** no id in any log line or analytics property, no analytics event, no cap on marks per user (listed in `deferred-work.md`).
+
 ## API request log lines
 
 The API Lambda writes one JSON object per line. The field names are stable; a change to them updates this section.

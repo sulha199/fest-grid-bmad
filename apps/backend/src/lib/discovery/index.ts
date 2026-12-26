@@ -27,3 +27,4 @@ export { setLocationCandidatesLoaderForTest } from './order-anonymous-by-locatio
 export { readAnonymousDailyRunAt } from './anonymous-bucket-store.js';
 export { runDiscoveryRebuildTick } from './daily-rebuild.js';
 export type { DiscoveryRebuildTickResult } from './daily-rebuild.js';
+export { setNotInterested } from './not-interested-writers.js';

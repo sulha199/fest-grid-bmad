@@ -77,7 +77,7 @@ import { sendTemplatedEmail } from '../lib/email/adapter.js';
 import { loadBackendEnv, isDiscoveryPersonalizationOn } from '../env.js';
 import {
   readDiscoveryPage, readViewHistoryPage, parseViewHistoryCursor, recordEventView, clearViewHistory, markDiscoveryInputsChanged,
-  classifyDiscoveryCall, recordDiscoveryRead, assertViewerInputs, viewerLocation, lookupViewerTimezone, refreshDiscoveryBucket, readDiscoveryInfo,
+  classifyDiscoveryCall, recordDiscoveryRead, assertViewerInputs, viewerLocation, lookupViewerTimezone, refreshDiscoveryBucket, readDiscoveryInfo, setNotInterested,
 } from '../lib/discovery/index.js';
 import { readDiscoverySettings } from '../lib/user-settings/read-discovery-settings.js';
 import { sendDangerousReportModeratorAlerts } from '../lib/notifications/send-dangerous-report-moderator-alerts.js';
@@ -1545,6 +1545,18 @@ export const resolvers: Resolvers = {
       assertViewerInputs({ timezone: timezoneArg, latitude, longitude });
       const timezone = await lookupViewerTimezone({ userId: authUser.userId, requested: timezoneArg });
       return refreshDiscoveryBucket({ userId: authUser.userId, now: resolveRequestNow(context), timezone, location: viewerLocation({ latitude, longitude }) });
+    },
+    // Story 15.8 (AD-68 rule 2, AD-69 rule 1): Not interested. Auth first; the user id comes only from the context; the id is checked before any database
+    // read; `true` is refused while the server switch is off (the user's own setting is not read); Undo is never blocked.
+    setNotInterested: async (_, { eventId, value }, context) => {
+      const authUser = requireAuth(context);
+      if (!UUID_PATTERN.test(eventId)) {
+        throw new GraphQLError('eventId must be a UUID.', { extensions: { code: 'BAD_USER_INPUT' } });
+      }
+      if (value && !isDiscoveryPersonalizationOn()) {
+        throw new GraphQLError('Not available.', { extensions: { code: 'FORBIDDEN' } });
+      }
+      return setNotInterested({ userId: authUser.userId, eventId: eventId.toLowerCase(), value, now: resolveRequestNow(context) });
     },
     toggleCalendarAddition: async (_, { eventId, scheduleId }, context) => {
       const authUser = requireAuth(context);

@@ -1006,6 +1006,7 @@ export type Mutation = {
    */
   setCalendarAdditions: Array<ToggleCalendarAdditionResult>;
   setImageStorageOptIn: SocialMediaAccountProfile;
+  setNotInterested: Scalars['Boolean']['output'];
   submitCorrection: Correction;
   submitReport: Report;
   subscribeToAccount: SubscribeToAccountResult;
@@ -1273,6 +1274,12 @@ export type MutationSetCalendarAdditionsArgs = {
 export type MutationSetImageStorageOptInArgs = {
   accountId: Scalars['ID']['input'];
   optedIn: Scalars['Boolean']['input'];
+};
+
+
+export type MutationSetNotInterestedArgs = {
+  eventId: Scalars['ID']['input'];
+  value: Scalars['Boolean']['input'];
 };
 
 
@@ -3290,6 +3297,7 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   setAccountDefaultLocation?: Resolver<ResolversTypes['SocialMediaAccountProfile'], ParentType, ContextType, RequireFields<MutationSetAccountDefaultLocationArgs, 'accountId' | 'input'>>;
   setCalendarAdditions?: Resolver<Array<ResolversTypes['ToggleCalendarAdditionResult']>, ParentType, ContextType, RequireFields<MutationSetCalendarAdditionsArgs, 'changes' | 'eventId'>>;
   setImageStorageOptIn?: Resolver<ResolversTypes['SocialMediaAccountProfile'], ParentType, ContextType, RequireFields<MutationSetImageStorageOptInArgs, 'accountId' | 'optedIn'>>;
+  setNotInterested?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationSetNotInterestedArgs, 'eventId' | 'value'>>;
   submitCorrection?: Resolver<ResolversTypes['Correction'], ParentType, ContextType, RequireFields<MutationSubmitCorrectionArgs, 'eventId' | 'proposedData' | 'source'>>;
   submitReport?: Resolver<ResolversTypes['Report'], ParentType, ContextType, RequireFields<MutationSubmitReportArgs, 'eventId' | 'reason'>>;
   subscribeToAccount?: Resolver<ResolversTypes['SubscribeToAccountResult'], ParentType, ContextType, RequireFields<MutationSubscribeToAccountArgs, 'input'>>;

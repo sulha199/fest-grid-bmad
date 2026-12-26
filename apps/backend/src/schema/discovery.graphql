@@ -49,3 +49,10 @@ type DiscoveryRefresh {
 extend type Mutation {
   refreshDiscoveryBucket(timezone: String, latitude: Float, longitude: Float): DiscoveryRefresh!
 }
+
+# Story 15.8 (AD-68 rule 2, AD-69 rule 1, contracts section 3): mark or unmark an event as Not interested for the signed-in caller. `true` means the
+# stored state now equals the request; `false` only for `value: true` on an event that does not exist or is deleted. `value: true` is FORBIDDEN while
+# the server switch is off; `value: false` (Undo) is never blocked. A mark touches no bucket, no `inputs_changed_at`, no `discovered_ids`.
+extend type Mutation {
+  setNotInterested(eventId: ID!, value: Boolean!): Boolean!
+}

@@ -1043,6 +1043,7 @@ export type Mutation = {
    */
   setCalendarAdditions: Array<ToggleCalendarAdditionResult>;
   setImageStorageOptIn: SocialMediaAccountProfile;
+  setNotInterested: Scalars['Boolean']['output'];
   submitCorrection: Correction;
   submitReport: Report;
   subscribeToAccount: SubscribeToAccountResult;
@@ -1310,6 +1311,12 @@ export type MutationSetCalendarAdditionsArgs = {
 export type MutationSetImageStorageOptInArgs = {
   accountId: Scalars['ID']['input'];
   optedIn: Scalars['Boolean']['input'];
+};
+
+
+export type MutationSetNotInterestedArgs = {
+  eventId: Scalars['ID']['input'];
+  value: Scalars['Boolean']['input'];
 };
 
 
