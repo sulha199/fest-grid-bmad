@@ -2,7 +2,8 @@
 title: 'Shared app header with a children slot on every active page'
 type: 'feature'
 created: '2026-12-26'
-status: 'draft'
+status: 'in-progress'
+baseline_commit: '003fde270363e09ddfa0ff0bac0b242fb34fd2a6'
 review_loop_iteration: 0
 context:
   - '{project-root}/_bmad-output/project-rules/frontend-ui.md'
@@ -50,17 +51,23 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `packages/ui/src/core/app-header.tsx` (+ test, export in `index.ts`) -- new `AppHeader`: brand card, `children`, nudge with a `disabled` flag, hidden from `lg` without children.
-- [ ] `packages/ui/src/features/events/EventDiscoveryPanel.tsx` -- render its card through `AppHeader`, same markup.
+- [x] `packages/ui/src/core/app-header.tsx` (+ test, export in `index.ts`) -- new `AppHeader`: brand card, `children`, nudge with a `disabled` flag, hidden from `lg` without children.
+- [x] `packages/ui/src/features/events/EventDiscoveryPanel.tsx` -- render its card through `AppHeader`, same markup.
 - [ ] `feed/feed-content.tsx`, `[platformSlug]/[username]/account-content.tsx` -- header first; title, picker and profile card move below it (`pageHeading`).
 - [ ] Add `<AppHeader />` as first child in: `my-calendar`, `archive`, `history` (its back/title row stays below), `reports`, `jobs`, `jobs/[jobId]`, `moderator/items`, `moderator/tools`, `posts/select`, `posts/.../events`, `settings/{account,ai-filters,locations,privacy,widgets}`, `votes`, the `link-*` pages and their `features/go` contents, `features/legal/legal-document-view.tsx` (terms, privacy).
-- [ ] `apps/web/src/components/layout/app-header.ratchet.test.ts` -- every `app/[locale]/**/page.tsx` renders the header or is in a reasoned exclusion list.
-- [ ] `_bmad-output/project-rules/frontend-ui.md` -- new "App header" bullet (the page rule, exclusions, children slot).
-- [ ] `packages/ui/src/a11y/` suites -- cases for the header.
+- [x] `apps/web/src/components/layout/app-header.ratchet.test.ts` -- every `app/[locale]/**/page.tsx` renders the header or is in a reasoned exclusion list.
+- [x] `_bmad-output/project-rules/frontend-ui.md` -- new "App header" bullet (the page rule, exclusions, children slot).
+- [x] `packages/ui/src/a11y/` suites -- cases for the header.
 
 **Acceptance Criteria:**
 - Given any active page on a phone, when the user scrolls down, then the header behaves as on Discovery today.
 - Given a new route without the header and not excluded, when tests run, then the ratchet fails and names it.
+
+## Spec Change Log
+
+- 2026-12-26, owner at approval: deliver in two pull requests. PR 1 = `AppHeader`, the discovery panel built on it, the page rule, the ratchet (with a shrinking pending list) and a11y cases, merged to `master` first so other work can adopt the header. PR 2 = the header on the pages that do not conflict with running work.
+
+- 2026-12-26, PR 1 review (two reviewers): rule wording made exact (session-gated pages and route loaders have no header; the widget keeps the card), ratchet ignores line-start comments and pins the pending count, `app-header.tsx` added to the parity CSS sources. Open for PR 2: Feed and account put the header first; `/my-calendar` sticky day headers must clear the header; check the header-only gap in a real browser.
 
 ## Design Notes
 
