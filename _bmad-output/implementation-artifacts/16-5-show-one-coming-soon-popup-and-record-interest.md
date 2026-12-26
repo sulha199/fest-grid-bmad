@@ -19,7 +19,7 @@ so that I am told when it is ready.
 
 ## Acceptance Criteria
 
-Source: `epics.md`, "Story 16.5" (AC 1 to 5, kept in meaning); `scout-shared-contracts.md` 3.2, 4.2, 7 (7.1, 7.2), 8.1, 8.4, 9 and 10; AD-74 rules 1 to 6. Where this file and the contracts differ, the contracts win; a change to a shape is made in the contracts first, in the same pull request. AC 1 to 5 are **part A** (API), AC 6 to 10 are **part B** (web).
+Source: `epics.md`, "Story 16.5" (AC 1 to 5, kept in meaning); `scout-shared-contracts.md` 3.2, 4.2, 7 (7.1, 7.2), 8.1, 8.4, 9 and 10; AD-74 rules 1 to 6. Where this file and the contracts differ, the contracts win; a change to a shape is made in the contracts first, in the same pull request. AC 1 to 5 are **part A** (API), AC 6 to 10 are **part B** (web; the owner moved the legal documents, AC 6, to part B at the gate on 2026-12-26).
 
 ### Part A: the API
 
@@ -28,7 +28,7 @@ Source: `epics.md`, "Story 16.5" (AC 1 to 5, kept in meaning); `scout-shared-con
 3. **Refusals.** `requireAuth` is the **first statement** of both resolvers (code `UNAUTHENTICATED` when signed out; the auth-surface ratchet checks this). After it, in this order: an `featureId` that is not `isComingSoonFeatureId` (empty, longer than 64, `toString`, `__proto__`, anything unknown) gives `BAD_USER_INPUT`; the id `scout_filter_notification` gives `BAD_USER_INPUT` too, for `interested` true **and** false, because the bells alone own that entry (AD-74 rule 5; the sync is Story 16.11's). Nothing is written in either refusal. A refusal message is a fixed sentence and never repeats the client's string.
 4. **`myFeatureInterests`, signed in.** Returns the caller's entries as a list of feature ids, **only known ids** (`isComingSoonFeatureId`; a stored id a newer or older version does not know is skipped), in a fixed order (`created_at`, then `feature_id`), in one `SELECT`. It includes `scout_filter_notification` when the bell entry exists (the later stories read it). **No user sees another user's entry:** the user id comes only from the session, never from an argument, and a test proves it with two users who hold the same feature id.
 5. **No new open endpoint, no data in logs.** Neither field is on `PUBLIC_ROOT_FIELDS` or `OPTIONAL_AUTH_ROOT_FIELDS` (the auth-surface ratchet passes with no change to its lists). The row level security of `feature_interests` (on, no policy) is unchanged and its test row is already there. No log line holds a user id with a feature id. `setFeatureInterestRow(executor, { userId, featureId, interested })` in `apps/backend/src/lib/feature-interests/feature-interest-store.ts` is the **only** writer of the table in this story and the one Story 16.11 reuses inside its own transaction (the executor is `typeof db` or a `DbTransaction`).
-6. **Legal documents.** The API records, from the moment it is deployed, a new kind of data about a user (which announced feature they asked to hear about, and when). `CLAUDE.md` section 8 therefore applies in this pull request: both documents, both languages, the same sections, `lastUpdated` set in all four files (see Dev Notes, "Legal documents"). The text describes only what is stored: the entry, its purpose (to tell the user when the feature is ready), that turning the switch off deletes it, and that deleting the account removes it.
+6. **Legal documents (part B, with the switch; owner, 2026-12-26).** The app records a new kind of data about a user (which announced feature they asked to hear about, and when). `CLAUDE.md` section 8 therefore applies in the part B pull request, which puts the switch on screen: both documents, both languages, the same sections, `lastUpdated` set in all four files (see Dev Notes, "Legal documents"). The text describes only what is stored: the entry, its purpose (to tell the user when the feature is ready), that turning the switch off deletes it, and that deleting the account removes it.
 
 ### Part B: the web (a later batch, after the part A pull request is merged and deployed)
 
@@ -41,7 +41,7 @@ Source: `epics.md`, "Story 16.5" (AC 1 to 5, kept in meaning); `scout-shared-con
 
 ### Part A (API, batch `s-C20-parta`)
 
-- [ ] **Task 1: Start from a current master** (AC 1 to 6)
+- [ ] **Task 1: Start from a current master** (AC 1 to 5)
   - [ ] `git fetch origin master` and merge `origin/master` into the working branch (merge, never rebase). Read `apps/backend/src/schema/resolvers.ts` around the `Mutation:` and `Query:` objects and `apps/backend/src/lib/auth/context.ts` before editing. Story 16.3 and 15.x also own lines of `resolvers.ts`: add only your own lines (contracts 11).
   - [ ] Note the baseline of `pnpm --filter backend test` for the files you touch (the full backend suite has known unrelated failures; record which ones, do not fix them).
 - [ ] **Task 2: The schema** (AC 1)
@@ -55,14 +55,15 @@ Source: `epics.md`, "Story 16.5" (AC 1 to 5, kept in meaning); `scout-shared-con
   - [ ] In `resolvers.ts` add `Query.myFeatureInterests` and `Mutation.setFeatureInterest`, each only a few lines: `requireAuth(context)` first, then the checks of AC 3, then the store call. A small pure helper `assertSettableFeatureId(featureId)` (in `lib/feature-interests/`, throws `GraphQLError` `BAD_USER_INPUT`) keeps the two refusals testable on their own. Use `authUser.userId`; no argument names a user.
 - [ ] **Task 5: Tests** (AC 2 to 5; see "Testing Requirements")
   - [ ] `lib/feature-interests/feature-interest-store.test.ts` and `schema/feature-interests.test.ts` (yoga plus real database, the pattern of `account-votes.test.ts`), written so the backend row-count ratchet stays green (they delete the users they create; the interest rows go with them by `ON DELETE CASCADE`).
-- [ ] **Task 6: Legal documents and infrastructure documentation** (AC 6)
-  - [ ] Update `apps/web/content/legal/{terms,privacy}.{en,id}.md` as in Dev Notes "Legal documents", `lastUpdated` in all four files.
+- [ ] **Task 6: Infrastructure documentation** (part A; the legal documents moved to part B, Task 7)
+  - [ ] Leave `apps/web/content/legal/` unchanged in part A; write `Legal docs: no change in part A (owner, 2026-12-26: they change in part B, with the switch)` in the Completion Notes.
   - [ ] Add one own section "Feature interests API (Story 16.5)" to `docs/infrastructure/2-backend.md` (the two fields, the one-statement write, the refused ids, `setFeatureInterestRow` as the single writer, no lock) and extend the `feature_interests` line of `docs/infrastructure/3-database.md` ("Written by Story 16.5 through `setFeatureInterestRow`"); fix its sentence "no GraphQL field ... ships with them" only if it is now wrong. The architecture diagram and `high-level-overview.md` need no change (no service, queue, Lambda or library is added); state that in the Completion Notes.
   - [ ] Verify: `pnpm --filter backend lint`, `pnpm --filter backend build` (`tsc`) and the named tests; `git diff --stat origin/master` lists only this story's files.
 
 ### Part B (web, a later batch; unchecked until then)
 
-- [ ] **Task 7: Start from a deployed API** (AC 7 to 10)
+- [ ] **Task 7: Start from a deployed API** (AC 6 to 10)
+  - [ ] Legal documents (AC 6): update `apps/web/content/legal/{terms,privacy}.{en,id}.md` as in Dev Notes "Legal documents", `lastUpdated` in all four files, in the part B pull request.
   - [ ] Merge `origin/master`; confirm the part A pull request is merged and its `deploy-infrastructure` job is green before any call to the fields.
 - [ ] **Task 8: Move the `Switch`** (AC 10)
   - [ ] Create `packages/ui/src/core/ui/switch.tsx` (same classes, `cn` from `../../lib/utils`), export it from `packages/ui/src/index.ts`, add `@radix-ui/react-switch` (the version `apps/web` uses) to `packages/ui/package.json`, run `pnpm install`, commit the lock file; make `apps/web/src/components/ui/switch.tsx` a re-export. Run the tests of the three users unchanged and `overlay-single-copy.ratchet.test.ts`.
@@ -153,7 +154,7 @@ Namespace `ComingSoon` in `apps/web/locales/en.json` **and** `id.json` (always b
 
 ### Legal documents (`CLAUDE.md` section 8)
 
-- **Trigger that applies:** a new table holding data about users (`feature_interests`, written from the deploy of this pull request) and a new use of user data (telling the user when a feature is ready). The context file for this batch names the legal documents as part of the API half.
+- **Trigger that applies:** a new table holding data about users (`feature_interests`, written once the switch of part B is on screen) and a new use of user data (telling the user when a feature is ready). The owner decided on 2026-12-26 that the documents change in part B, with the switch.
 - **What to change:** in `privacy.{en,id}.md`, section 1 ("Data you give us", the bullet "Your choices and activity"): add that when you ask to be told when an announced feature is ready, we store which feature and when; section 4 ("Why we use data"): to tell you when that feature is ready; section 7 ("How long we keep data"): kept until you turn the switch off (then it is deleted) or your account is deleted. In `terms.{en,id}.md` change nothing unless a rule there needs it (the switch is not a promise that the feature will be built; add that sentence only if the Terms already speak about announced features, otherwise leave it out and say so). Same sections in both languages, `lastUpdated` set to the date of the change in all four files, the Indonesian text prevails.
 - **Describe only what is built:** the text says "asks to be told"; it does not mention notifications being sent (none exist), the Scout page, filters or the bell (not built). Part B re-checks the documents: analytics events that carry only a feature id, a surface and a score need no new text if the existing PostHog wording covers "actions"; record the result either way.
 - **Completion Notes** state what was changed, or why a document was left alone.
@@ -185,7 +186,7 @@ No new library or version in part A. Drizzle's `onConflictDoNothing().returning(
 
 - New (part A): `apps/backend/src/schema/feature-interests.graphql`, `apps/backend/src/lib/feature-interests/{feature-interest-store,assert-settable-feature-id}.ts` with `*.test.ts`, `apps/backend/src/schema/feature-interests.test.ts`. Names kebab-case (contracts 1).
 - New (part B): `packages/ui/src/core/coming-soon-dialog.tsx`, `coming-soon-dialog.types.ts`, `coming-soon-dialog.test.tsx`, `packages/ui/src/core/ui/switch.tsx` (+ test), `apps/web/src/features/coming-soon/{feature-interests.graphql, ComingSoon.tsx, use-feature-interest.ts, coming-soon-analytics.ts}` with tests.
-- Updated: `apps/backend/src/schema/resolvers.ts` (two resolvers), the two generated files, four legal files, two infrastructure docs; part B: `packages/ui/src/index.ts`, `packages/ui/package.json`, `pnpm-lock.yaml`, `apps/web/src/components/ui/switch.tsx`, `en.json`, `id.json`, the three `a11y` suites.
+- Updated: `apps/backend/src/schema/resolvers.ts` (two resolvers), the two generated files, two infrastructure docs; part B: four legal files, `packages/ui/src/index.ts`, `packages/ui/package.json`, `pnpm-lock.yaml`, `apps/web/src/components/ui/switch.tsx`, `en.json`, `id.json`, the three `a11y` suites.
 - Conflicts or variances: none. The contracts place the documents in `features/coming-soon/` (8.1), not `features/scout/`.
 
 ### References
@@ -219,7 +220,7 @@ Part A:
 - `apps/backend/src/schema/feature-interests.test.ts` (new)
 - `apps/backend/src/schema/resolvers.ts` (two resolvers)
 - `apps/backend/src/generated/resolvers-types.ts`, `apps/web/src/generated/graphql.ts` (codegen)
-- `apps/web/content/legal/terms.{en,id}.md`, `privacy.{en,id}.md` (as Dev Notes decide)
+- `apps/web/content/legal/terms.{en,id}.md`, `privacy.{en,id}.md` (part B, as Dev Notes decide)
 - `docs/infrastructure/2-backend.md`, `3-database.md`
 - Not touched: `packages/database` (no migration), `packages/shared-types`, `packages/domain`, `packages/ui`, `apps/web/src` apart from the generated file, locale files, `ci.yml`, `apps/infrastructure`, the contracts, `epics.md`.
 
@@ -250,7 +251,7 @@ Part B (later):
 
 State: **pending approval** (no approval for this story is recorded yet; the owner's decisions file for this batch names none for 16.5).
 
-- [ ] Scope confirmation: part A = AC 1 to 6 (schema, store, two resolvers, tests, legal documents, infrastructure docs, regenerated types); part B = AC 7 to 10 (later batch). No migration, no `packages/domain` change, no client call in `apps/web` in part A.
+- [ ] Scope confirmation: part A = AC 1 to 5 (schema, store, two resolvers, tests, infrastructure docs, regenerated types); part B = AC 6 to 10 (later batch, legal documents included). No migration, no `packages/domain` change, no client call in `apps/web` in part A.
 - [ ] Architecture and boundary confirmation: names and signatures exactly as contracts 7.1 and 7.2; `featureId` a `String` checked by the resolver; one-statement write, no lock; the store in `apps/backend`; dialog and `Switch` in `packages/ui`; wrapper, queries, analytics and translations in `apps/web`.
 - [ ] Testing plan confirmation: the real-database tests of "Testing Requirements", the auth-surface ratchet unchanged, the row-count ratchet green, the part B component, accessibility and analytics-exactness tests.
 - [ ] Choices that go beyond the epic's wording, each with its source:
@@ -258,7 +259,7 @@ State: **pending approval** (no approval for this story is recorded yet; the own
   2. **Refusal order: sign-in, then unknown id, then the bell id; a refusal repeats no client text and writes nothing.** Source: contracts 7.1 error table; AD-74 rule 5; the "no data in messages" rule of the contracts.
   3. **`myFeatureInterests` skips stored ids it does not know and is ordered** (`created_at`, `feature_id`). Source: contracts 7.1 ("returns only known ids"); the order is added for stable tests and stable UI.
   4. **No lock and no transaction for `setFeatureInterest`** (one atomic statement); the lock of AD-73 rule 7 belongs to the bell sync (Story 16.11). Source: contracts 7.2.
-  5. **The legal documents are updated in part A**, because the API records the data from its deploy, although no screen calls it until part B. Source: the batch decisions file ("whatever the legal documents need once the API records data"), `CLAUDE.md` section 8; the text says "asks to be told" only. If the owner prefers the documents to change with the screen, only Task 6's first line moves to part B.
+  5. **The legal documents are updated in part B**, with the switch, because they never describe a control the app does not offer. Source: owner, 2026-12-26 (gate question of the root session). Part A changes no legal file.
   6. **The regenerated `apps/web/src/generated/graphql.ts` is committed in part A** (new types only, no document). Source: the batch decisions file.
   7. **The `Switch` move needs `@radix-ui/react-switch` in `packages/ui`** and a lock file change; the old file stays as a re-export. Source: epics AC 4, readiness G3-2.
   8. **A save still in flight when the dialog closes completes silently.** Source: Gate 2 finding.
@@ -280,7 +281,7 @@ State: **pending approval** (no approval for this story is recorded yet; the own
 
 ## Deliverables Checklist
 
-- [ ] Part A: `feature-interests.graphql`, store, two resolvers, tests, regenerated types, legal documents (or `Legal docs: no change` with the reason), infrastructure docs
+- [ ] Part A: `feature-interests.graphql`, store, two resolvers, tests, regenerated types, `Legal docs: no change in part A` with the reason, infrastructure docs
 - [ ] Part A: `pnpm --filter backend lint`, `build` and the named tests pass; the row-count ratchet is green for the new files; codegen leaves no diff
 - [ ] Part B: `ComingSoonDialog`, the moved `Switch`, the wrapper with its three events, translations, tests, accessibility suites
 - [ ] Completion Notes record: the pre-coding choices as approved, the commands run with results (failures that are not this story's named), the legal documents decision, that the architecture diagram needed no change, and that no E2E applies yet
@@ -300,7 +301,7 @@ State: **pending approval** (no approval for this story is recorded yet; the own
 - [ ] Required tests passing (backend files named above; part B suites)
 - [ ] Lint and type checks passing for the touched packages
 - [ ] Accessibility: part B, WCAG 2.2 AA suites of `packages/ui` include the dialog (focus, switch semantics, live region, contrast, reduced motion); part A: not applicable
-- [ ] Legal docs: checked against `CLAUDE.md` section 8; part A expected to update the four files (Dev Notes); part B re-checked
+- [ ] Legal docs: checked against `CLAUDE.md` section 8; part A changes no legal file (owner, 2026-12-26); part B updates the four files (Dev Notes)
 - [ ] Architecture diagram: `Architecture diagram: no change` stated (no service, queue, Lambda, scraper, database, host or major library added)
 
 ## Completion Status

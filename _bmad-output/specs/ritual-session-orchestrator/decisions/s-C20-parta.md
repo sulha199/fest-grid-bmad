@@ -44,9 +44,14 @@ Batch `s-C20-parta` runs slice C20 (`epic-11-12-execution-slices.md`, Epic 16 wa
 ## Story 16.5
 
 - Also read: `scout-shared-contracts.md`, headings "3. Database", "4. Shared types", "7. API", "8. Web", "9. Analytics" and "10. Translations"
-- This batch builds the API half only: `myFeatureInterests`, `setFeatureInterest` and their store and tests (and whatever the legal documents need once the API records data, `CLAUDE.md` section 8). NOT in this batch: `ComingSoonDialog`, the web wrapper and its analytics events, the `Switch` move, translations and any client call or new `.graphql` document in `apps/web` (the regenerated, committed types file is allowed). They stay unchecked tasks of the story file for part B. (root, applying the split above)
+- This batch builds the API half only: `myFeatureInterests`, `setFeatureInterest` and their store and tests. NOT in this batch: `ComingSoonDialog`, the web wrapper and its analytics events, the `Switch` move, translations and any client call or new `.graphql` document in `apps/web` (the regenerated, committed types file is allowed). They stay unchecked tasks of the story file for part B. (root, applying the split above)
 - Status after dev: in-progress
 - Status after review: in-progress
+
+### Gate questions 2026-12-26 (owner)
+
+- `feature_interests` gets no database cap and no sweep; an entry is kept until the user switches it off or the account is deleted (choice 9 of the gate, answer to the part of `FIND-261225-b56` about this table). The gate is approved. (owner, 2026-12-26, question of the root session)
+- The Terms and Privacy documents change in **part B**, in the same pull request as the switch, not in part A. Part A edits no file under `apps/web/content/legal/`. (owner, 2026-12-26, question of the root session)
 
 ## Story 16.7
 
