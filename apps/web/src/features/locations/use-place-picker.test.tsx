@@ -60,12 +60,12 @@ const labels = {
     `${c.latitude.toFixed(4)}, ${c.longitude.toFixed(4)}`,
 }
 
-function setup(options: { previewGate?: "after-map-confirm" } = {}) {
+function setup() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   )
-  return renderHook(() => usePlacePicker({ enabled: true, labels, ...options }), { wrapper })
+  return renderHook(() => usePlacePicker({ enabled: true, labels }), { wrapper })
 }
 
 describe("usePlacePicker", () => {
@@ -196,15 +196,5 @@ describe("usePlacePicker", () => {
     const source = readFileSync(join(__dirname, "use-place-picker.ts"), "utf8")
     expect(source).not.toContain("useViewerLocation")
     expect(source).not.toContain("navigator.geolocation")
-  })
-
-  it("temporary gate: previews a point only after a map confirm", async () => {
-    const { result } = setup({ previewGate: "after-map-confirm" })
-    act(() => result.current.applyPoint({ latitude: -6.2, longitude: 106.8 }))
-    await new Promise((r) => setTimeout(r, 300))
-    expect(previewVariables).toEqual([])
-    expect(result.current.text).toBe("resolving address...")
-    act(() => result.current.map.sheetProps.onConfirm({ latitude: -6.2, longitude: 106.8 }))
-    await waitFor(() => expect(result.current.text).toBe("Resolved -6.2, 106.8"))
   })
 })

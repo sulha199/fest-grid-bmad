@@ -57,14 +57,11 @@ export function SetDefaultLocationDialog({ accountId, isOpen, onClose, mode = "s
 
   const picker = usePlacePicker({
     enabled: isOpen,
-    // removed in the next commit: the preview of a point waits for a map confirm
-    previewGate: "after-map-confirm",
     labels: {
       resolving: t("resolvingAddressLabel") || "Resolving address...",
+      // The message is an ICU string: next-intl needs the values (a bare t() returned the key path here).
       previewFallback: (c) =>
-        (t("addressPreviewErrorFallback") || "Coordinates: {lat}, {lng}")
-          .replace("{lat}", c.latitude.toFixed(4))
-          .replace("{lng}", c.longitude.toFixed(4)),
+        t("addressPreviewErrorFallback", { lat: c.latitude.toFixed(4), lng: c.longitude.toFixed(4) }),
     },
   })
   const pendingCoords = picker.coordinates

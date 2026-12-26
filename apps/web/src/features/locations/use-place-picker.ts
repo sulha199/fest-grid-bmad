@@ -49,11 +49,6 @@ export interface UsePlacePickerOptions {
   /** Gates every query: the dialog is open. */
   enabled: boolean
   labels: PlacePickerLabels
-  /**
-   * TEMPORARY, removed in the next commit (16.7 commit 2): the set-default dialog only previews a point after the
-   * user confirmed one on the map.
-   */
-  previewGate?: "after-map-confirm"
 }
 
 const sameCoordinates = (a: Coordinates | null, b: Coordinates | null) =>
@@ -63,7 +58,7 @@ const sameCoordinates = (a: Coordinates | null, b: Coordinates | null) =>
  * Address search, point preview and map state shared by the place-picking dialogs.
  * It never reads the device position: a caller captures it and passes the answer to `applyPoint`.
  */
-export function usePlacePicker({ enabled, labels, previewGate }: UsePlacePickerOptions) {
+export function usePlacePicker({ enabled, labels }: UsePlacePickerOptions) {
   const [text, setText] = useState("")
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null)
   const [selectedDescription, setSelectedDescription] = useState<string | null>(null)
@@ -72,7 +67,6 @@ export function usePlacePicker({ enabled, labels, previewGate }: UsePlacePickerO
   const [geoError, setGeoError] = useState<string | null>(null)
   const [isMapOpen, setIsMapOpen] = useState(false)
   const [mapView, setMapView] = useState<PlacePickerMapView | null>(null)
-  const [isMapConfirmed, setIsMapConfirmed] = useState(false)
   const [suggestionPoint, setSuggestionPoint] = useState<PlacePickerSuggestionPoint>({ status: "idle" })
 
   const labelsRef = useRef(labels)
@@ -90,14 +84,13 @@ export function usePlacePicker({ enabled, labels, previewGate }: UsePlacePickerO
   )
 
   const isOpeningPoint = sameCoordinates(coordinates, openingCoordinates)
-  const isPreviewAllowed = previewGate === "after-map-confirm" ? isMapConfirmed : !isOpeningPoint
 
   const {
     data: previewData,
     isFetching: isPreviewLoading,
     isError: isPreviewError,
   } = usePreviewLocationQuery(graphqlClient, coordinates ?? { latitude: 0, longitude: 0 }, {
-    enabled: enabled && !!coordinates && isPreviewAllowed,
+    enabled: enabled && !!coordinates && !isOpeningPoint,
     retry: false,
   })
 
@@ -117,7 +110,6 @@ export function usePlacePicker({ enabled, labels, previewGate }: UsePlacePickerO
     suggestionRequest.current += 1
     setSuggestionPoint({ status: "idle" })
     setGeoError(null)
-    setIsMapConfirmed(false)
     setText(initial?.text ?? "")
     setSelectedPlaceId(initial?.placeId ?? null)
     setSelectedDescription(initial?.description ?? null)
@@ -189,7 +181,6 @@ export function usePlacePicker({ enabled, labels, previewGate }: UsePlacePickerO
     setGeoError(null)
     setSelectedPlaceId(null)
     setSelectedDescription(null)
-    setIsMapConfirmed(true)
     setCoordinates(point)
     setOpeningCoordinates(null)
     setText(labelsRef.current.resolving)
