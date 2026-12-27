@@ -32,7 +32,7 @@ for (const barrel of barrels) {
 }
 
 test('./scout is declared in package.json exports, points at dist/scout/index.js and exposes the Story 16.4 surface', async () => {
-  const pkg = JSON.parse(readFileSync(join(srcDir, '..', 'package.json'), 'utf8')) as {
+  const pkg = JSON.parse(readFileSync(join(dirname(srcDir), 'package.json'), 'utf8')) as {
     exports: Record<string, { types: string; default: string }>;
   };
   assert.deepEqual(pkg.exports['./scout'], { types: './dist/scout/index.d.ts', default: './dist/scout/index.js' });
