@@ -47,3 +47,9 @@ The API half (batch `s-C17-api`, pull request 508) is merged and deployed (2026-
 ## Story 15.7: code review decision, 2026-12-27 (owner)
 
 - Question: the first Discovery list request of a signed-in viewer waits for the `getMySettings` answer, although AC 12 says the first request is not delayed while the personalization switch is off. Answer: keep the code and reword AC 12 ("Accept the wait"). AC 12 then says: for a signed-in viewer the first list request waits for the settings answer (needed to know whether a control arm exists); a signed-out visitor is not delayed; no viewer waits for the flag, and none reads it, while `personalizationAvailable` is false. (owner, 2026-12-27: "Keep code, reword AC 12")
+
+### Relayed answer 2026-12-27 (owner)
+
+- Question: Code review of Story 15.7 found one decision. For every signed-in user the first Discovery list request waits for the `getMySettings` answer (to know whether a control arm exists), even though the personalization server switch is off today. AC 12 says the first request is not delayed when the switch is off; the story file records the wait as a deviation. How should it be handled?
+- Answer: Accept the wait
+- Request: 1339fb77-1409-4906-855e-ef58467f28d5
