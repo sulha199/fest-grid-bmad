@@ -53,6 +53,7 @@ test('moderation bridge contract', async (t) => {
       ['default-locations', decisions({ action: 'set', fromScheduleId: 'x', latitude: 1 })],
       ['reports', JSON.stringify({ decisions: [] })],
       ['reports', 'not json'],
+      ['ghost-posts', decisions({ action: 'delete' })],
     ];
     for (const [queue, json] of bad) assert.throws(() => parseDecisions(queue, json), ModerationBridgeInputError, json);
     assert.throws(() => parseSkipIds('nope'), ModerationBridgeInputError);
@@ -269,6 +270,30 @@ test('moderation bridge queues and apply', async (t) => {
     assert.strictEqual(profile.accountType, 'ORGANIZER_VENUE_EVENT');
     assert.strictEqual(profile.accountTypeStatus, 'CONFIRMED');
     assert.strictEqual(profile.scrapeTriggeredAt, null);
+  });
+
+  await t.test('ghost-posts lists only posts that hold nothing, profile pages first, with no action', async () => {
+    const base = { accountId: account.id, platform: 'instagram', content: '', publishedAt: new Date('2026-01-02') };
+    const rows = await db
+      .insert(posts)
+      .values([
+        { ...base, postUrl: `https://www.instagram.com/p/${suffix}-empty/` },
+        { ...base, postUrl: `https://www.instagram.com/${suffix}_profile`, publishedAt: new Date('2026-01-03') },
+        { ...base, postUrl: `https://www.instagram.com/${suffix}_flyer`, imageUrl: 'https://example.com/f.jpg' },
+        { ...base, postUrl: `https://www.instagram.com/${suffix}_cleared`, content: null },
+      ])
+      .returning();
+    postIds.push(...rows.map((r) => r.id));
+
+    const items = await listModerationItems(db, 'ghost-posts', { ids: rows.map((r) => r.id), limit: 10 });
+
+    assert.deepStrictEqual(
+      items.map((i) => [i.id, i.evidence.kind, i.evidence.events, i.allowedActions.length]),
+      [
+        [rows[1].id, 'profile-page', 0, 0],
+        [rows[0].id, 'empty-permalink', 0, 0],
+      ]
+    );
   });
 
   await t.test('delete soft-deletes a payload, and the run cap holds', async () => {

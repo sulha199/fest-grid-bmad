@@ -36,7 +36,7 @@ on:
         description: The moderation queue
         required: true
         type: choice
-        options: [reports, default-locations, account-types, unprocessed-payloads]
+        options: [reports, default-locations, account-types, unprocessed-payloads, ghost-posts]
       run_tag:
         description: Unique tag of this run (letters, digits, hyphens)
         required: true

@@ -146,6 +146,15 @@ The API part of "turn personalization off or reset it" (AD-68 rule 2, FR153). No
 *   **The discovered write respects the reset.** The upsert of `record-discovery-read.ts` updates only when `reset_at` is null or not later than the read's `now`, in the same statement (no lock), so a read whose request time is before `reset_at` cannot refill the cleared record (a read that starts after the reset's request time but before its commit can still write; open, backlog `FIND-261226-da0`).
 *   **Logs:** `discovery_personalization_changed` (`action` `OFF`, `ON`, `UNCHANGED`) and `discovery_personalization_reset`, each with `durationMs` only: no user id, no event id, no count. `personalization-controls.ratchet.test.ts` pins the rules.
 
+## Feature interests API (Story 16.5)
+
+The "coming soon" entries of a signed-in user (AD-74). Table `feature_interests` exists since Story 16.1; this story adds no table, queue, Lambda, schedule or library. Schema `apps/backend/src/schema/feature-interests.graphql`, code in `apps/backend/src/lib/feature-interests/`.
+
+*   **`Mutation.setFeatureInterest(featureId, interested)`** (`requireAuth` first, user id from the session only) returns `{ featureId, interested, change }`, where `change` (`CREATED`, `REMOVED`, `UNCHANGED`) is what happened to the stored entry. One atomic statement, no lock and no transaction: `INSERT ... ON CONFLICT DO NOTHING RETURNING` or a hard `DELETE ... RETURNING` (no `deleted_at`, outside AD-8). Two simultaneous calls of one user give one `CREATED` and one `UNCHANGED`.
+*   **Refusals** (`assertSettableFeatureId`, `BAD_USER_INPUT`, fixed sentence that never repeats the client's string, nothing written): an id that is not on `COMING_SOON_FEATURES`, and `scout_filter_notification` for `true` and `false`, because the bells alone own that entry (Story 16.11).
+*   **`Query.myFeatureInterests`** (`requireAuth`): the caller's feature ids, known ids only, ordered by `created_at` then `feature_id`, one `SELECT`. Neither field is public or optional-auth.
+*   **`setFeatureInterestRow(executor, { userId, featureId, interested })`** (`feature-interest-store.ts`) is the only writer of the table. It does not check the id (the resolver does, because Story 16.11 calls it with the bell id inside its own transaction). No cap and no sweep: an entry stays until the user turns it off or the account is deleted (`ON DELETE CASCADE`).
+
 ## API request log lines
 
 The API Lambda writes one JSON object per line. The field names are stable; a change to them updates this section.

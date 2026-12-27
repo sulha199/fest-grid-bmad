@@ -1631,6 +1631,19 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `anonymous-bucket.ratchet.test.ts` and `daily-rebuild.ratchet.test.ts`: an `indexOf` of -1 in a `slice`, a `dailyRunAt)` shape the regex misses, `read-pipeline.ts` not in the scanned list, and `notifierBranchProblems` accepting a `return;` inside the catch. Joins the 15.6 "ratchet regex weakness" item.
 - `loadDiscoveryCandidates({ ids })` and `writeAnonymousBucket` do not validate that ids are UUIDs (comma-joined text); exported from `index.ts`. Joins the existing comma-join item.
 
+## Deferred from: code review of story-16.4 (2026-12-26)
+
+- `scout-list-key.ts` `hasDeviceMoved`: takes the radius of every `CURRENT_POSITION` filter, including filters `buildScoutCondition` leaves out, so a broken filter with a small radius can cause a needless re-query; a NaN radius makes the threshold NaN (never moved). The spec text says "among the `CURRENT_POSITION` filters", so the code follows it. Story 16.9 decides whether only usable filters count.
+- `scout-list-key.ts` `buildScoutListKey`: holds the symbolic `time` value, so the key of `TODAY`, `THIS_WEEKEND` and `THIS_MONTH` does not change across local midnight. Story 16.9 must not use the key alone to skip a refresh.
+- `build-scout-condition.ts` keyword compile: `a%` or `_a` passes the letter-or-digit rule and the existing `contains` leaf treats `%` and `_` as ILIKE wildcards. Narrower than the lone `%` closed by this story; fix belongs to the leaf builder.
+
+## Deferred from: code review of story-16.5 (2026-12-26)
+
+- `feature-interest-store.ts` / `resolvers.ts` `setFeatureInterest`: the id check runs before the `interested` branch, so once an id leaves `COMING_SOON_FEATURES` a stored row for it can never be switched off and `myFeatureInterests` hides it; it stays until account deletion. Contracts 7.1 and the approved choice 9 (no cap, no sweep) lead here; decide a cleanup when the first id is retired.
+- `setFeatureInterestRow` is documented as the only writer of `feature_interests`, but no source-scan ratchet enforces it (the resolver, not the store, refuses the bell id). Add a small ratchet (no other `.insert(featureInterests)` or `.delete(featureInterests)` outside `lib/feature-interests/`) when Story 16.11 adds its caller.
+- `setFeatureInterest` has no per-user throttle. Rows are bounded by the closed list, so nothing grows; but each toggle returns `CREATED` or `REMOVED`, so Story 16.11 and the part B analytics (scores +5 and -5) can be inflated by toggling. Decide in part B whether to accept it.
+- `feature-interests.test.ts` "two simultaneous true calls": `db` has `max: 1`, so the two requests are serialized at the connection and the real `ON CONFLICT` race is not exercised; the guarantee rests on the single SQL statement. The query-count test mocks `context.user`, so "besides the auth lookup" is only what the title says.
+- A valid session whose `users` row is gone makes the insert fail on the foreign key and surfaces as a generic internal error, not `UNAUTHENTICATED`. Same shape as the other user-owned writes; narrow window after account deletion.
 ## Deferred from: code review of story-15.3 web batch (2026-12-26)
 
 - `EventListView.tsx:176`: the hard-coded English "You've reached the end of the list." shows under the last group of the Indonesian History page (string predates the story).
@@ -1693,6 +1706,43 @@ Not implemented here per this investigation's explicit scope (investigation only
 ## Owner decision: History Next and Previous (2026-12-26)
 
 - The event page opened from History must load the next history page at the end of the loaded list; it must not stop there. To be built later, not in the slice C15 pull request (FIND-261226-31a). This settles the conflict between discovery-shared-contracts section 4.2 and frontend-ui.md, Context-Aware Detail Views. (owner, 2026-12-26)
+
+## Deferred from: code review of story-16.7 (2026-12-26)
+
+- A failed `addressAutocomplete` shows "No addresses found" (`isError` is never read in the place-picker hook) and a failed suggestion resolve has no retry; the same behaviour existed in both dialogs before the hook.
+- The `apps/web` Scout keyboard and screen-reader suites have no case for "saved place gone" or the disabled-reason line (the `packages/ui` suites do).
+- Pre-existing: `set-default-location-dialog.tsx` carries a dead `|| "Resolving address..."` fallback (next-intl never returns a falsy value); `LocationPickerField` hard-codes the ids `location-address` and `pick-on-map`, so two mounted instances duplicate them.
+
+## Deferred from: slice review 1 of C20 (stories 16.4, 16.5 part A and 16.7) (2026-12-26)
+
+- `validateScoutFilterParts` (`scout-filter-input.ts`) does not check `time`, `types` and `categories` against their closed lists, and `timezone` is never validated (`build-scout-condition.ts`, `resolveZonedNowISO` falls back to a different format). Story 16.6 must validate them at the GraphQL boundary (enums) or add issue codes; a saved filter with an unknown value is silently dead.
+- `buildScoutCondition` uses `devicePosition` as given (no finite or range check); a NaN position gives a `withinRadius` leaf with NaN. Story 16.9 must validate the position it passes.
+- `scout-list-key.ts`: equivalent filter sets give different keys (duplicates, keyword case); `evaluateScoutFilterCap` accepts a negative or fractional `activeCount` and cap. Story 16.9 and 16.6 decide.
+- `picked-place-label.ts`: a NaN coordinate gives the label "NaN, NaN"; a cut can split a ZWJ sequence.
+- Legal docs: `Mutation.setFeatureInterest` writes the new `feature_interests` table as soon as part A deploys, while the documents are updated only in part B (owner 2026-12-26, AC 6). Part B must carry the update; if it slips, record a dated pointer in the 16.5 Completion Notes. Re-check the privacy text when 16.6 stores picked places.
+- `FORBIDDEN_LOCATION_FIELDS` restates the `scout_filters_location_check` CASE with no test comparing the two.
+- `ScoutLocationDialog` (`ph-no-capture`) and `ScoutLocationDialogConnected` wrap the picker in a second `ph-no-capture` div; keep one.
+- `use-place-picker.ts`: the autocomplete request sends untrimmed text; the text-reset effect depends on `enabled`; edit mode with no stored coordinates can search the stored address text on open (not measured); a failed `previewLocation` leaves the status `failed` with no retry except retyping.
+- `LocationPickerField`: `typedText` is never cleared when the parent changes `value`; with no session, typing 3 or more characters shows an empty bordered box.
+- `ScoutLocationDialogConnected`: denial is matched by the string `permission-denied`, a timeout becomes "unavailable"; no session shows "could not be loaded" with no retry; the first render of an opening can show `NO_PLACE` before the picker is seeded (not measured).
+- The "Pick on map" `geoRequest` guard in both older dialogs is unreachable (the button is disabled while capturing) and its test passes only because the mock hard-codes `isCapturing: false`.
+- `setFeatureInterest` is last-write-wins by arrival order and returns the argument, not the stored state; a deleted users row surfaces as a raw foreign-key error.
+- `ScoutLocationDialogConnected.test.tsx` waits 450 ms on the real clock for the debounce (testing.md, "Time in Tests"); `ScoutLocation.resolvingAddress` is lowercase in both locales and now frozen by a test.
+
+## Deferred from: slice review 2 of C20 (stories 16.4, 16.5 part A and 16.7) (2026-12-26)
+
+- `build-scout-condition.ts` `resolvePoint`: a saved-location point (and a non-finite device point, already noted in review 1) is not range-checked; NaN or latitude 100 compiles and `withinRadius` returns nothing or fails in SQL. Treat as missing at 16.8/16.9.
+- `packages/graphql-select/drizzle-where.ts` `withinRadius`: the bounding box does not wrap at the antimeridian and `lngDelta` grows near the poles (pre-existing, now reachable from Scout).
+- Keyword with a backslash: `\` is ILIKE's escape, so `foo\` matches "foo%" only and `a\b` matches `%ab%`. Same mechanism as the open `%`/`_` deferral of 16.4; one fix (escape in `contains`) closes both.
+- `scout-list-key.ts`: keyword case and a leading `#` give different keys for the same condition (spurious refresh).
+- `use-place-picker.ts`: a failed preview is not retried when the same point is applied twice in a row (same query key). Coordinates label remains usable.
+- `ScoutLocationDialogConnected.tsx`: saved-location status is `ready` from stale cache while a refetch runs (a new place can show "deleted" until it lands).
+- `ScoutLocationDialog.tsx`: `retrySeenBusyRef` is reset only inside its effect, so a retry ended by `choose` or unmount leaves a stale `true`; an `<h3>` inside `role="radiogroup"`.
+- `LocationPickerField.tsx`: the always-mounted `role="status"` regions now sit in both older dialogs; check their screen-reader suites.
+- `feature-interests.test.ts` concurrency case runs on the single `db` connection, so it proves little (known `max: 1` item; needs a second connection).
+- Legal docs: part B must carry `feature_interests`; re-check at 16.6 (stored picked places, name Scout filters in privacy line 20) and 16.9 (device position sent on list read).
+- Story 16.8 must make the user re-pick a place whose saved-location id is `null` (contract 4.1 allows it, the validator returns `LOCATION_SHAPE_INVALID`), or Save always fails.
+- Test gap: nothing feeds `buildScoutCondition` output through the backend's real reader (`buildDrizzleWhere`, `buildEventFieldMap`); 16.4 uses test-local copies. Story 16.3's column test or 16.6 should own it.
 
 ## Deferred from: root check of slice C18 (2026-12-26)
 

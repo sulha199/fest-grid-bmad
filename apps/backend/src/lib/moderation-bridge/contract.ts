@@ -7,7 +7,7 @@
  */
 import { createHash } from 'node:crypto';
 
-export const MODERATION_QUEUES = ['reports', 'default-locations', 'account-types', 'unprocessed-payloads'] as const;
+export const MODERATION_QUEUES = ['reports', 'default-locations', 'account-types', 'unprocessed-payloads', 'ghost-posts'] as const;
 export type ModerationQueue = (typeof MODERATION_QUEUES)[number];
 
 export const MODERATION_ACTIONS = {
@@ -15,6 +15,8 @@ export const MODERATION_ACTIONS = {
   'default-locations': ['accept', 'revert', 'approve', 'reject', 'correct', 'set'],
   'account-types': ['classify'],
   'unprocessed-payloads': ['delete'],
+  // A check, not a queue to work: export only.
+  'ghost-posts': [],
 } as const satisfies Record<ModerationQueue, readonly string[]>;
 export type ModerationAction = (typeof MODERATION_ACTIONS)[ModerationQueue][number];
 
@@ -90,6 +92,7 @@ export function isModerationApplyEnabled(disabledVariable: string | undefined): 
 }
 
 export function parseDecisions(queue: ModerationQueue, json: string | undefined): ModerationDecision[] {
+  if (MODERATION_ACTIONS[queue].length === 0) throw new ModerationBridgeInputError(`${queue} is export only`);
   if (!json || Buffer.byteLength(json) > MODERATION_MAX_DECISIONS_BYTES) {
     throw new ModerationBridgeInputError('decisions is missing or too large');
   }
