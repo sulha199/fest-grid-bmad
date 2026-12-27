@@ -106,8 +106,9 @@ export function ComingSoonDialog({
               <Switch
                 ref={switchRef}
                 id={switchId}
-                // An invisible 44 px tall hit area around the 24 px track, so the whole row height toggles.
-                className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-['']"
+                // An invisible 44 px tall hit area, so the whole row height toggles. An absolute `::after` is measured from the
+                // padding box of the Switch: h-6 (24 px) minus border-2 (2 x 2 px) = 20 px, plus 2 x 12 px (-inset-y-3) = 44 px.
+                className="relative after:absolute after:inset-x-0 after:-inset-y-3 after:content-['']"
                 checked={isUnknown ? false : interested}
                 disabled={isUnknown || isSaving}
                 aria-busy={isLoading || isSaving ? true : undefined}

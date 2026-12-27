@@ -155,9 +155,19 @@ describe('ComingSoonDialog (Story 16.5)', () => {
     const label = screen.getByText('Tell me when it is ready');
     expect(label.tagName).toBe('LABEL');
     for (const cls of ['min-h-11', 'flex-1']) expect(label.className).toContain(cls);
-    // 24 px track (h-6) + 2 x 10 px = 44 px
-    const toggleClass = screen.getByRole('switch').className;
-    for (const cls of ['h-6', 'after:absolute', 'after:-inset-y-2.5', 'after:inset-x-0']) expect(toggleClass).toContain(cls);
+    // Arithmetic: an absolutely placed `::after` is measured from the PADDING box of the Switch, not the border box.
+    // Switch = h-6 (24 px border box) with border-2 (2 px per side): padding box = 24 - 2 x 2 = 20 px.
+    // Target = 20 + 2 x (inset in px) must be 44 px, so the inset is 12 px = Tailwind step 3 (`-inset-y-3`, 4 px per step).
+    // The old `-inset-y-2.5` gave 20 + 2 x 10 = 40 px and must fail here.
+    const toggleClass = screen.getByRole('switch').className.split(/\s+/);
+    for (const cls of ['after:absolute', 'after:inset-x-0']) expect(toggleClass).toContain(cls);
+    const heightStep = Number(/^h-(\d+(?:\.\d+)?)$/.exec(toggleClass.find((c) => /^h-\d/.test(c)) ?? '')?.[1]);
+    const borderPx = Number(/^border-(\d+)$/.exec(toggleClass.find((c) => /^border-\d+$/.test(c)) ?? '')?.[1]);
+    const insetStep = Number(/^after:-inset-y-(\d+(?:\.\d+)?)$/.exec(toggleClass.find((c) => c.startsWith('after:-inset-y-')) ?? '')?.[1]);
+    expect([heightStep, borderPx, insetStep].every(Number.isFinite)).toBe(true);
+    const paddingBoxPx = heightStep * 4 - 2 * borderPx;
+    expect(paddingBoxPx).toBe(20);
+    expect(paddingBoxPx + 2 * insetStep * 4).toBe(44);
     await user.click(label);
     expect(onInterestedChange).toHaveBeenCalledExactlyOnceWith(true);
   });
