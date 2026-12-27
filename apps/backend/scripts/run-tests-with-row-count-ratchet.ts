@@ -14,6 +14,7 @@ import { gte, inArray, sql } from 'drizzle-orm';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { getTablesInDeleteOrder, profileLookupAttempts, vendorCallLocks } from '@festgrid/database';
 import { db } from '../src/db/client.js';
+import { compactCatalogueChanges } from '../src/lib/events/catalogue-version.js';
 import { globSync } from 'node:fs';
 import { filesForShard, parseShardSpec } from './shard-plan.js';
 
@@ -101,12 +102,17 @@ function runRealTests(): Promise<number> {
 }
 
 async function main() {
+  // Story 16.3 (G1-4): every test that commits an event write adds a row to `event_catalogue_changes` (the triggers of migration 0116).
+  // The 5-minute sweep folds those rows in production; here the harness folds them before each snapshot, so the table stays at its base
+  // row (1 -> 1). A fold that fails throws and fails the wrapper loudly: it must never hide a leak.
+  await compactCatalogueChanges();
   const before = await snapshotCounts();
   const leaseKeysBefore = await snapshotLeaseKeys();
   const runStartedAt = new Date();
   const testExitCode = await runRealTests();
   await sweepLeasesCreatedSince(leaseKeysBefore);
   await sweepProfileLookupAttemptsCreatedSince(runStartedAt);
+  await compactCatalogueChanges();
   const after = await snapshotCounts();
 
   const leaks: Array<{ table: string; before: number; after: number }> = [];
