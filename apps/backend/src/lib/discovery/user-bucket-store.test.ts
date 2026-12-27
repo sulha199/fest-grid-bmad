@@ -122,7 +122,7 @@ test('writeUserBucket and the store readers (Story 15.5, AC 6 and 17)', async (t
     await db.transaction(async (tx) => { await deleteUserBucket(tx, mine); });
   });
 
-  await t.test('Story 15.10 AC 9: a build that read before the reset or the switch off is REVOKED (both orders); one at reset_at is written', async () => {
+  await t.test('Story 15.10 AC 9: a write whose generatedAt is before reset_at, or after the switch off, is REVOKED; one at reset_at is written', async () => {
     const userId = await fixtures.user('store-ord');
     const lists = { anytime: [a], today: [], next7: [] };
     // Build, then reset: the row is deleted by the reset; a build whose inputs were read before it, writing after, is REVOKED.

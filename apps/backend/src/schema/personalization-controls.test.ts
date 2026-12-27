@@ -262,15 +262,19 @@ test('Personalization switch and reset API (Story 15.10)', async (t) => {
 
   await t.test('atomicity: a failure on the last statement of the settings transaction changes nothing', async () => {
     await giveBucket(me);
+    const settingBefore = await settingOf(me);
+    const stateBefore = await stateOf(me);
+    const bucketBefore = await bucketOf(me);
     setPersonalizationFailureForTest('SETTINGS_AFTER_MARK');
     const failed = await gql(SET, { input: { personalizationEnabled: false, keepViewHistory: false } });
     setPersonalizationFailureForTest(null);
     assert.ok(failed.errors);
-    const setting = await settingOf(me);
-    assert.strictEqual(setting.personalizationEnabled, true);
-    assert.strictEqual(setting.keepViewHistory, true);
-    assert.ok(await bucketOf(me), 'the bucket remains');
-    assert.strictEqual((await stateOf(me))?.inputsChangedAt ?? null, null);
+    // The whole settings row (updated_at, personalizationEnabled and every other field), the state row (inputs_changed_at and the rest) and the bucket.
+    assert.deepStrictEqual(await settingOf(me), settingBefore, 'the settings row is unchanged as a whole');
+    assert.strictEqual((await settingOf(me)).personalizationEnabled, true);
+    assert.strictEqual((await settingOf(me)).keepViewHistory, true);
+    assert.deepStrictEqual(await stateOf(me), stateBefore, 'the state row (inputs_changed_at included) is unchanged as a whole');
+    assert.deepStrictEqual(await bucketOf(me), bucketBefore, 'the bucket remains as it was');
     await clearAll(me);
   });
 
@@ -406,13 +410,24 @@ test('Personalization switch and reset API (Story 15.10)', async (t) => {
   await t.test('atomicity: a failure on the last statement of the reset changes nothing', async () => {
     await giveBucket(me);
     await db.insert(eventNotInterested).values({ userId: me, eventId: eventA.id });
+    // A discovered record and times that a reset would clear or move; a rolled-back reset must leave every one of them.
+    const seeded = { discoveredIds: [eventA.id, eventB.id], onDemandCount: 2, onDemandDay: '2036-05-10', lastOnDemandBuildAt: BUILT, lastOpenedAt: BUILT, openDays: ['2036-05-10'], inputsChangedAt: BUILT, resetAt: BUILT };
+    await db.insert(userDiscoveryState).values({ userId: me, ...seeded }).onConflictDoUpdate({ target: userDiscoveryState.userId, set: seeded });
+    const stateBefore = await stateOf(me);
+    const marksBefore = await marksOf(me);
+    const bucketBefore = await bucketOf(me);
+    assert.deepStrictEqual(stateBefore.discoveredIds, [eventA.id, eventB.id], 'the record is seeded');
     setPersonalizationFailureForTest('RESET_AFTER_STATE');
     const failed = await gql(RESET);
     setPersonalizationFailureForTest(null);
     assert.ok(failed.errors);
-    assert.ok(await bucketOf(me));
-    assert.strictEqual((await marksOf(me)).length, 1);
-    assert.strictEqual((await stateOf(me))?.resetAt ?? null, null);
+    assert.deepStrictEqual(await bucketOf(me), bucketBefore, 'the bucket remains');
+    assert.deepStrictEqual(await marksOf(me), marksBefore, 'the mark remains');
+    const stateAfter = await stateOf(me);
+    assert.deepStrictEqual(stateAfter, stateBefore, 'the state row (record, reset_at, inputs_changed_at, budget, times) is unchanged as a whole');
+    assert.deepStrictEqual(stateAfter.discoveredIds, [eventA.id, eventB.id]);
+    assert.strictEqual(stateAfter.resetAt?.toISOString(), BUILT.toISOString());
+    assert.strictEqual(stateAfter.inputsChangedAt?.toISOString(), BUILT.toISOString());
     await clearAll(me);
   });
 
