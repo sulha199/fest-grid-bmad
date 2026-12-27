@@ -29,3 +29,13 @@ The API half (batch `s-C17-api`, pull request 508) is merged and deployed (2026-
 - `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, headings "AD-68" and "AD-69"
 - `_bmad-output/planning-artifacts/ux-designs/ux-festgrid-2026-12-24/`
 - `_bmad-output/project-context.md` and the area rule files `_bmad-output/project-rules/frontend-ui.md` and `testing.md`
+
+## Story 15.7: gate questions, 2026-12-27 (root, under the owner's delegation)
+
+- A small, reversible UI detail that no document settles (for example the message for a failed action the user started) is decided by the root and reported to the owner; it is not an important decision in the owner's sense. (root, applying the owner's delegation of 2026-12-27; this narrows the gate rule above)
+- A failed refresh that the user started (pull or "Segarkan") shows the error toast `refreshFailed` as AC 6 says. The automatic refresh of a stale list stays silent. The UX row "Build failed" still holds: the old list or the date order stays, with no error page. (root, 2026-12-27; the same pattern as the UX row "Tidak tertarik failed to save: error toast")
+- The other `[ASSUMPTION]` points are used as written: the pull numbers come from the UX, the impression event and its two properties from contracts 4.4. (`discovery-shared-contracts.md`, section 4)
+
+### Gate approval 2026-12-27
+
+- Pre-Coding Approval Gate: approved by the owner on 2026-12-27.
