@@ -4760,6 +4760,54 @@ items:
      touches: [app:backend],
      note: "Deferred from: slice review of C17, round 2 (2026-12-27). 4 findings."}
 
+  FIND-261227-emq:
+    {type: finding, status: backlog, created: 2026-12-27, impact: compliance, effort: s,
+     parent: BUG-261225-kcu,
+     title: "Raw copies of collection runs keep post captions that the clearing rules remove from posts, with no deletion period",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Seen in Story 11.38 (2026-12-26). The clearing rules need a deletion period for the raw copies too, or they do not take effect."}
+
+  FIND-261227-h3j:
+    {type: finding, status: done, created: 2026-12-27, fixed: 2026-12-27, impact: user-visible, effort: s,
+     title: "Infinite scroll can stall when the sentinel stays in range after a load, because the observer only reports changes",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui, web:events],
+     note: "Deferred from: quick-dev of fix-infinite-scroll-observer-entries (2026-12-27). 1 finding."}
+
+  CC-261227-6ji:
+    {type: proposal, status: triaged, created: 2026-12-27, impact: compliance, effort: l,
+     title: "Public launch readiness: consent screen, opt-in personalization, sign-out reset, hardening",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     touches: [web:auth, web:settings, app:backend, pkg:database, pkg:analytics, cross:prd, cross:architecture]}
+
+  FIND-261227-skw:
+    {type: finding, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: m,
+     title: "Counsel review and data protection impact assessment of personalization are not done at launch",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     touches: [cross:process],
+     note: "Owner decision 2026-12-27: launch with opt-in first. PP 33/2026 sanctions from 2027-01-16."}
+
+  FIND-261227-9k2:
+    {type: finding, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: m,
+     title: "Analytics and session replay run for signed-out visitors without consent",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     touches: [pkg:analytics, app:backend]}
+
+  IDEA-261227-pej:
+    {type: idea, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: l,
+     title: "Self-service account deletion and data export",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     touches: [web:settings, app:backend],
+     note: "Until then requests arrive by email."}
+
+  IDEA-261227-lqy:
+    {type: idea, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: internal, effort: xs,
+     title: "Bring back the Discovery comparison group once there are enough users",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     touches: [pkg:analytics],
+     note: "PostHog flag discovery-personalization is test 100% since 2026-12-27."}
+
   FIND-261227-4lt:
     {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
      title: "Catalogue version: column test scope beyond the field map, no guard on the rules-version bump, client contract of a null or per-page version, unbounded sum if the sweep stalls",

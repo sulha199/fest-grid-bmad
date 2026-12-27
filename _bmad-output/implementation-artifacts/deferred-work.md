@@ -1799,6 +1799,12 @@ Not implemented here per this investigation's explicit scope (investigation only
 - The control arm (`personalized: false`) and date continuations also record `discovered_ids`, so the next build demotes events the user saw only there. Documented as deliberate in Story 15.9; revisit if the control arm is used to measure ranking.
 - `Mutation.setNotInterested(true)` answers `false` and stores nothing for a soft-deleted event, while the reads resolve a merge loser to its winner; a client that holds a loser id must not treat `false` as success. Web batch: handle `false` as "not stored".
 
+## Deferred from: quick-dev of fix-infinite-scroll-observer-entries (2026-12-27)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-infinite-scroll-observer-entries.md`
+  summary: `useInfiniteScroll` loads again only when the observer reports a change, so a list can stall while its sentinel stays in range after a load (or after an intersection ignored mid-fetch).
+  evidence: By code reading, not reproduced. The callback drops an intersection while `isFetchingNextPage` is true and the effect does not depend on it; `loadMoreBands` and `loadMoreMobileDay` in `WeeklyCalendarView.tsx` can reveal only local rows that do not push the sentinel out of range. Adding `isFetchingNextPage` to the dependencies alone would retry in a loop after a fetch error.
+
 ## Deferred from: code review of story-16-3-tell-clients-when-the-event-catalogue-has-changed (2026-12-27)
 
 - The column test (`catalogue-version.columns.test.ts`) covers only the Scout fields, the default visibility leaves and the default order (readiness G1-5); visibility outside the field map (a post or account status, `posts.deleted_at`, a schedule-level soft delete) is not introspected, and the default-order check reads rendered SQL by regex. Whether AD-71 rule 5 needs more columns is a spine question for the owner.

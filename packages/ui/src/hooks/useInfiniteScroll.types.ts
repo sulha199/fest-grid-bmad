@@ -18,6 +18,12 @@ export interface UseInfiniteScrollOptions {
   isFetchingNextPage: boolean;
 
   /**
+   * A value that changes when a load put something new in the list, such as the number of items loaded or revealed.
+   * It must not change after a failed or empty load: each change lets a sentinel that is still in range load again.
+   */
+  progressKey: number | string;
+
+  /**
    * Margin around the root. Same as IntersectionObserver `rootMargin`.
    * Defaults to '200px' to fetch before the sentinel is fully visible.
    */
