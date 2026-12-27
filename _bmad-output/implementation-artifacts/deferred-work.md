@@ -1843,3 +1843,12 @@ Not implemented here per this investigation's explicit scope (investigation only
 
 - A `--resume` that only repeats incomplete second calls rebuilds each post (image server, fetch, blur) although the second call needs the caption only (`extraction-replay-gate-run.ts`). Operator time only.
 - The second-call `release` id is the main prompt hash plus 8-hex prefixes of `secondS` and `secondX`, and the `freezeId` duplicate guard does not refuse two candidates released on one day on different sets (`extraction-replay-gate-commands.ts`). The prefixes differ in practice.
+
+## Deferred from: quick-dev of dedup-review-active-events-only (2026-12-27)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-dedup-review-active-events-only.md`
+  summary: A suggestion whose two events are both over stays `pending`: moderators still see it in their queue, and an open escalation issue for it stays open and holds a `skip_ids` slot.
+  evidence: The AI review now leaves such pairs alone but writes nothing for them. Only `expire-stale-match-suggestions.ts` closes them and nothing runs it on a schedule. On 2026-12-27 the export of the oldest 10 pairs held 9 finished ones.
+- source_spec: `_bmad-output/implementation-artifacts/spec-dedup-review-active-events-only.md`
+  summary: A shadow escalation issue of a finished pair is not closed by live runs, even after the suggestion expires.
+  evidence: A live run leaves shadow ids out of `skip_ids` and the export no longer returns a finished pair, so `settle` never sees its expiry. A run without `--exclude-shadow` closes it. Fixing it needs expired ids in the export report.

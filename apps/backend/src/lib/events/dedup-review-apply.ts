@@ -27,6 +27,7 @@ import {
 } from './dedup-review-errors.js';
 import { assertRoleBypassesRls, buildDedupReviewPair, runInReadOnlyTransaction, runInWriteTransaction } from './dedup-review-export.js';
 import { evaluateBacklogRow } from './drain-match-backlog.js';
+import { matchSuggestionBothOver } from './match-suggestion-both-over.js';
 import { EventMergeInvalidStateError } from './merge-events.js';
 import { resolveSuggestedMatch, SuggestedMatchNotFoundError, SuggestedMatchNotPendingError } from './resolve-suggested-match.js';
 import type { DbExecutor } from './set-event-primary-post.js';
@@ -107,8 +108,8 @@ export async function countAiRejectsLast24h(executor: DbExecutor): Promise<numbe
   return Number(rejections);
 }
 
-/** The pair behind one suggestion as the export would print it now, or why there is none. */
-export async function lookupFreshPair(executor: DbExecutor, suggestionId: string): Promise<DedupReviewFreshLookup> {
+/** The pair behind one suggestion as the export would print it now, or why there is none. `today` decides which pairs are over. */
+export async function lookupFreshPair(executor: DbExecutor, suggestionId: string, today: string): Promise<DedupReviewFreshLookup> {
   const [row] = await executor
     .select({
       id: eventMatchCandidates.id,
@@ -125,6 +126,13 @@ export async function lookupFreshPair(executor: DbExecutor, suggestionId: string
   if (row.status !== 'pending') return { kind: 'not-pending' };
   const evaluated = await evaluateBacklogRow(executor, row);
   if (evaluated.kind === 'stale') return { kind: 'stale-pair' };
+  // The export never offers a finished pair; this covers one that finished after its export, and a hand-written decision.
+  const [finished] = await executor
+    .select({ id: eventMatchCandidates.id })
+    .from(eventMatchCandidates)
+    .where(and(eq(eventMatchCandidates.id, suggestionId), matchSuggestionBothOver(today)))
+    .limit(1);
+  if (finished) return { kind: 'both-over' };
   return { kind: 'pair', ...(await buildDedupReviewPair(executor, evaluated)) };
 }
 
@@ -146,6 +154,8 @@ export interface DedupReviewApplyInput {
   /** The caps for this run (the CLI resolves the owner's variables); any left out default to the domain constants. */
   caps?: Partial<DedupReviewCaps>;
   now?: Date;
+  /** Tests only: the run's date (`YYYY-MM-DD`) that decides which pairs are over; default the UTC date of `now`. */
+  today?: string;
 }
 
 type WriteTx = Parameters<Parameters<typeof appDb.transaction>[0]>[0];
@@ -205,7 +215,8 @@ async function decideUnderLocks(
   decision: DedupReviewDecision,
   state: DedupReviewRunState,
   caps: DedupReviewCaps,
-  moderatorId: string
+  moderatorId: string,
+  today: string
 ): Promise<Decided> {
   try {
     return await tx.transaction(async (sp) => {
@@ -225,7 +236,7 @@ async function decideUnderLocks(
           .for('update');
       }
 
-      const fresh = await lookupFreshPair(sp, decision.suggestionId);
+      const fresh = await lookupFreshPair(sp, decision.suggestionId, today);
       if (judgeDedupReviewDecision({ decision, fresh, state, caps }).outcome !== 'eligible') {
         throw new DecisionAborted('concurrent-change');
       }
@@ -255,6 +266,7 @@ async function processDecisions(
   input: DedupReviewApplyInput,
   caps: DedupReviewCaps,
   used: { last24h: number; rejectsLast24h: number },
+  today: string,
   decide: ((decision: DedupReviewDecision, state: DedupReviewRunState) => Promise<Decided>) | null
 ): Promise<DedupReviewApplyResult[]> {
   const claimedEventIds = new Set<string>();
@@ -266,7 +278,7 @@ async function processDecisions(
   for (const decision of input.decisions) {
     const { suggestionId, action } = decision;
     const state: DedupReviewRunState = { claimedEventIds, eligibleInRun, overridesInRun, rejectsInRun, usedLast24h: used.last24h, usedRejectsLast24h: used.rejectsLast24h };
-    const fresh = await lookupFreshPair(executor, suggestionId);
+    const fresh = await lookupFreshPair(executor, suggestionId, today);
     const verdict = judgeDedupReviewDecision({ decision, fresh, state, caps });
     if (verdict.outcome === 'skipped') {
       results.push({ suggestionId, action, outcome: 'skipped', reason: verdict.reason });
@@ -317,6 +329,7 @@ export async function runDedupReviewApply(database: Pick<typeof appDb, 'transact
   // The ceilings are the code's, whoever built the caps (the CLI resolves the owner's variables, a test injects its own).
   assertDedupReviewCapsWithinCeilings(caps);
   const generatedAt = (input.now ?? new Date()).toISOString();
+  const today = input.today ?? generatedAt.slice(0, 10);
   const mode = input.mode === 'validate' ? 'validate' : input.live ? 'live' : 'dry-run';
 
   let usedLast24h = 0;
@@ -329,7 +342,7 @@ export async function runDedupReviewApply(database: Pick<typeof appDb, 'transact
       await resolveInvokerUserId(tx, input.invokerHash);
       usedLast24h = await countAiActionsLast24h(tx);
       usedRejectsLast24h = await countAiRejectsLast24h(tx);
-      return processDecisions(tx, input, caps, { last24h: usedLast24h, rejectsLast24h: usedRejectsLast24h }, null);
+      return processDecisions(tx, input, caps, { last24h: usedLast24h, rejectsLast24h: usedRejectsLast24h }, today, null);
     });
   } else {
     try {
@@ -340,8 +353,8 @@ export async function runDedupReviewApply(database: Pick<typeof appDb, 'transact
         const moderatorId = await resolveInvokerUserId(tx, input.invokerHash);
         usedLast24h = await countAiActionsLast24h(tx);
         usedRejectsLast24h = await countAiRejectsLast24h(tx);
-        const done = await processDecisions(tx, input, caps, { last24h: usedLast24h, rejectsLast24h: usedRejectsLast24h }, (decision, state) =>
-          decideUnderLocks(tx, decision, state, caps, moderatorId)
+        const done = await processDecisions(tx, input, caps, { last24h: usedLast24h, rejectsLast24h: usedRejectsLast24h }, today, (decision, state) =>
+          decideUnderLocks(tx, decision, state, caps, moderatorId, today)
         );
         // The only way out of a run that is not live is this throw, which rolls the whole transaction back.
         if (!input.live) throw new DryRunRollback(done);
