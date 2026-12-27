@@ -28,3 +28,7 @@ Batch `s-C20-partb` runs the rest of slice C20 (`epic-11-12-execution-slices.md`
 - No `-preview` branch: no page mounts the popup yet. (story file, Task 12)
 - `feature_interests` gets no database cap and no sweep. (owner, 2026-12-26, `decisions/s-C20-parta.md`)
 - The Terms and Privacy documents change **now, in part B**, as the story's Dev Notes "Legal documents" says. The owner was told that no page opens the popup until a later story (16.8 or after), so the switch is not on screen when this merges, and chose to change the documents now anyway. Do not ask about this again. (owner, 2026-12-27, question of the root session)
+
+### HOLD after dev, 2026-12-27 (root, from the recorded owner rule of 2026-12-26)
+
+- Rows 1.5, 1.6, 11.38, 15.7 and 16.3 of `sprint-status.yaml` are accepted: each is identical to `origin/master` (checked by the root) and arrived with the dev step's merge of `master`. Resume with `--accept-held 1.5,1.6,11.38,15.7,16.3`.
