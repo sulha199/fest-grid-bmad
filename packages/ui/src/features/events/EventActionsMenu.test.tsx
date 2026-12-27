@@ -199,6 +199,14 @@ describe('EventActionsMenu', () => {
     for (const c of ['border-2', 'border-ink', 'bg-brand', 'rounded-md']) expect(item.className).toContain(c);
   });
 
+  it('a brand item\'s hover fill carries the highlight text token, a pair that token-contrast.test.ts checks (review round 2)', () => {
+    render(<EventActionsMenu items={[{ label: 'Refresh', onClick: () => undefined, brand: true }]} triggerLabel="List options" />);
+    fireEvent.click(screen.getByRole('button', { name: 'List options' }));
+    const item = screen.getByRole('menuitem', { name: 'Refresh' });
+    expect(item.className).toContain('hover:bg-highlight');
+    expect(item.className).toContain('hover:text-highlight-foreground');
+  });
+
   it('tells its owner it closed when it unmounts while open (a filter turns the list mode off)', () => {
     const onOpenChange = vi.fn();
     const { unmount } = render(<EventActionsMenu items={twoItems()} triggerLabel="More actions" onOpenChange={onOpenChange} />);

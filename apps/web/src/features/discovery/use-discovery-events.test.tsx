@@ -5,7 +5,7 @@ import { setupServer } from 'msw/node'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { DiscoveryList, DiscoverySource } from '@/generated/graphql'
-import { useDiscoveryListStore, selectShownIds } from '@/lib/state/discovery-list-store'
+import { useDiscoveryListStore, selectShownIds, bumpListEpoch } from '@/lib/state/discovery-list-store'
 import { useViewerLocationStore } from '@/lib/state/viewer-location-store'
 import { resetDiscoveryVisitForTests, useDiscoveryEvents } from './use-discovery-events'
 
@@ -48,6 +48,8 @@ const api = {
   failFirst: false,
   refreshDelayMs: 0,
   idsDelayMs: 0,
+  todayDelayMs: 0,
+  settingsDelayMs: 0,
 }
 
 const server = setupServer(
@@ -55,6 +57,7 @@ const server = setupServer(
     const operation = /(query|mutation)\s+(\w+)/.exec(query)![2]!
     requests.push({ operation, variables })
     if (operation === 'getMySettings') {
+      if (api.settingsDelayMs) await delay(api.settingsDelayMs)
       return HttpResponse.json({ data: { mySettings: { id: 's', hidePastEventsAfterDays: 0, pushNotificationsEnabled: false, keepViewHistory: true, personalizationAvailable: api.personalizationAvailable, createdAt: 'x', updatedAt: 'x' } } })
     }
     if (operation === 'me') {
@@ -72,6 +75,7 @@ const server = setupServer(
         return HttpResponse.json({ errors: [{ message: 'boom' }], data: null })
       }
       const { input, limit, offset } = variables
+      if (api.todayDelayMs && input.list === 'TODAY' && !input.ids && !input.excludeIds) await delay(api.todayDelayMs)
       if (input.ids) {
         if (api.idsDelayMs) await delay(api.idsDelayMs)
         return HttpResponse.json({ data: { events: { items: input.ids.map(item), hasMore: false, totalCount: 99, discovery: { ids: [], generatedAt: null, stale: false, source: api.source } } } })
@@ -108,7 +112,7 @@ beforeEach(() => {
   flagCalls.length = 0
   flagResult = { settled: true, variant: 'test' }
   mockSession = { user: { id: 'u1' } }
-  Object.assign(api, { bucket: range('b', 12), source: 'OWN', stale: false, dateOrder: range('d', 25), personalizationAvailable: true, refreshBucket: null, refreshFails: false, failFirst: false, refreshDelayMs: 0, idsDelayMs: 0 })
+  Object.assign(api, { bucket: range('b', 12), source: 'OWN', stale: false, dateOrder: range('d', 25), personalizationAvailable: true, refreshBucket: null, refreshFails: false, failFirst: false, refreshDelayMs: 0, idsDelayMs: 0, todayDelayMs: 0, settingsDelayMs: 0 })
   tzState = { timezone: 'Asia/Jakarta', settled: true }
   useDiscoveryListStore.getState().clear()
   useViewerLocationStore.setState({ coordinate: null, permissionStatus: 'prompt' })
@@ -544,5 +548,140 @@ describe('the source of the pinned entries', () => {
     const { result } = mount()
     await waitFor(() => expect(result.current.status).toBe('success'))
     expect(useDiscoveryListStore.getState().lists.ANYTIME!.entries[0]!.source).toBe('MERGED')
+  })
+})
+
+describe('review round 2: the context of a refresh and the visit', () => {
+  const firstCalls = () => discoveryCalls().filter((c) => !c.input.ids && !c.input.excludeIds)
+
+  it('a refresh keeps its own list and key when the time filter changes while the mutation runs', async () => {
+    api.refreshDelayMs = 250
+    const { result, rerender } = renderHook(({ list }) => useDiscoveryEvents({ list }), {
+      wrapper,
+      initialProps: { list: DiscoveryList.Anytime },
+    })
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    let refreshed: Promise<string> | undefined
+    act(() => { refreshed = result.current.refreshDiscovery() })
+    rerender({ list: DiscoveryList.Today })
+    let outcome: string | undefined
+    await act(async () => { outcome = await refreshed })
+    // The refresh asked again for ANYTIME (not for TODAY, the list the page shows now) and says nothing about it to the page.
+    expect(outcome).toBe('abandoned')
+    expect(firstCalls().map((c) => c.input.list)).toEqual(['ANYTIME', 'TODAY', 'ANYTIME'])
+    const keys = queryClient.getQueriesData<any>({ queryKey: ['discovery'] }).map(([key]) => (key[1] as any).list)
+    expect(keys.sort()).toEqual(['ANYTIME', 'TODAY'])
+  })
+
+  it('a sign-out during a refresh does not pin or cache the old viewer\'s list again', async () => {
+    api.refreshDelayMs = 250
+    const { result, rerender } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    let refreshed: Promise<string> | undefined
+    act(() => { refreshed = result.current.refreshDiscovery() })
+    mockSession = null
+    api.source = 'ANONYMOUS'
+    act(() => { // what `discardCache` does
+      useDiscoveryListStore.getState().clear()
+      queryClient.removeQueries({ queryKey: ['discovery'] })
+    })
+    rerender()
+    let outcome: string | undefined
+    await act(async () => { outcome = await refreshed })
+    expect(outcome).toBe('abandoned')
+    await waitFor(() => expect(useDiscoveryListStore.getState().viewer).toBe('anonymous'))
+    expect(queryClient.getQueriesData<any>({ queryKey: ['discovery'] }).map(([key]) => (key[1] as any).viewer)).not.toContain('u1')
+  })
+
+  it('a refresh of one list does not stale another list\'s first request that is in flight (the epoch is per list)', async () => {
+    api.todayDelayMs = 300
+    const anytime = mount()
+    await waitFor(() => expect(anytime.result.current.status).toBe('success'))
+    const today = renderHook(() => useDiscoveryEvents({ list: DiscoveryList.Today }), { wrapper })
+    await act(async () => { await anytime.result.current.refreshDiscovery() })
+    await waitFor(() => expect(today.result.current.status).toBe('success'))
+    const pinned = useDiscoveryListStore.getState().lists.TODAY
+    expect(pinned?.entries).toHaveLength(12) // its pin was not skipped
+    expect(today.result.current.hasNextPage).toBe(true) // so its scroll goes on
+  })
+
+  it('the rebuild answer is not applied once the store belongs to another viewer or visit', async () => {
+    api.stale = true
+    api.refreshDelayMs = 250
+    api.refreshBucket = { ids: ['n1', 'n2', 'b1', 'n3'], source: 'OWN', stale: false }
+    const { result } = mount()
+    await waitFor(() => expect(result.current.isBuilding).toBe(true))
+    act(() => {
+      useDiscoveryListStore.getState().clear()
+      useDiscoveryListStore.getState().pin('ANYTIME', { ids: ['x1', 'x2'], source: DiscoverySource.Own, generatedAt: null }, { viewer: 'other', day: '2026-01-01' })
+    })
+    await waitFor(() => expect(result.current.isBuilding).toBe(false))
+    expect(useDiscoveryListStore.getState().lists.ANYTIME!.entries.map((e) => e.id)).toEqual(['x1', 'x2'])
+  })
+
+  it('the rebuild answer is not applied to a list a user refresh re-pinned meanwhile', async () => {
+    api.stale = true
+    api.refreshDelayMs = 250
+    api.refreshBucket = { ids: ['n1', 'n2', 'b1', 'n3'], source: 'OWN', stale: false }
+    const { result } = mount()
+    await waitFor(() => expect(result.current.isBuilding).toBe(true))
+    act(() => { bumpListEpoch('u1', DiscoveryList.Anytime) }) // a user refresh pinned a newer order of this list
+    await waitFor(() => expect(result.current.isBuilding).toBe(false))
+    expect(useDiscoveryListStore.getState().lists.ANYTIME!.entries).toHaveLength(12) // not 13: nothing was replaced
+  })
+
+  it('a slice in flight when the rebuild replaced the upcoming ids counts nothing; the next page follows the new order', async () => {
+    api.stale = true
+    api.refreshDelayMs = 100
+    api.idsDelayMs = 500
+    api.refreshBucket = { ids: ['n1', 'n2', 'b1', 'n3'], source: 'OWN', stale: false }
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    let late: Promise<unknown> | undefined
+    act(() => { late = result.current.fetchNextPage() }) // sends b11 and b12
+    await act(async () => { await late })
+    expect(useDiscoveryListStore.getState().lists.ANYTIME!.requestedCount).toBe(10)
+    expect(result.current.items).toHaveLength(10)
+    expect(result.current.hasNextPage).toBe(true)
+    api.idsDelayMs = 0
+    await act(async () => { await result.current.fetchNextPage() })
+    expect(discoveryCalls().at(-1)!.input.ids).toEqual(['n1', 'n2', 'n3'])
+    expect(result.current.items.map((e) => e.id)).toEqual([...range('b', 10), 'n1', 'n2', 'n3'])
+  })
+
+  it('the control arm is frozen for the visit, also when the page is left and entered again', async () => {
+    flagResult = { settled: true, variant: 'control' }
+    const first = mount()
+    await waitFor(() => expect(first.result.current.status).toBe('success'))
+    first.unmount()
+    flagResult = { settled: true, variant: 'test' }
+    const second = mount()
+    await waitFor(() => expect(second.result.current.status).toBe('success'))
+    expect(discoveryCalls()).toHaveLength(1)
+    expect(second.result.current.queryKey[1]).toMatchObject({ personalized: false })
+  })
+
+  it('a new visit (clear, as on sign-out and sign-in or a reset) asks for the rebuild again and takes the day of its own zone', async () => {
+    api.stale = true
+    tzState = { timezone: 'Etc/GMT+12', settled: true }
+    const first = mount()
+    await waitFor(() => expect(count('refreshDiscoveryBucket')).toBe(1))
+    await waitFor(() => expect(first.result.current.isBuilding).toBe(false))
+    first.unmount()
+    act(() => { useDiscoveryListStore.getState().clear() })
+    queryClient.clear()
+    tzState = { timezone: 'Etc/GMT-14', settled: true }
+    const second = mount()
+    await waitFor(() => expect(count('refreshDiscoveryBucket')).toBe(2))
+    expect(useDiscoveryListStore.getState().day).toBe(new Intl.DateTimeFormat('en-CA', { timeZone: 'Etc/GMT-14' }).format(new Date()))
+    await waitFor(() => expect(second.result.current.isBuilding).toBe(false))
+  })
+
+  it('the first request does not wait for ever when getMySettings stays pending (offline, paused)', async () => {
+    api.settingsDelayMs = 4000
+    const { result } = mount({ settingsTimeoutMs: 100 })
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    expect(discoveryCalls()[0].input.personalized).toBe(true) // treated as "not available": no control arm, no flag
+    expect(flagCalls.every((c) => c.options.enabled === false)).toBe(true)
   })
 })

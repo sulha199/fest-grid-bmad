@@ -42,7 +42,7 @@ const PAIRS: Pair[] = [
   { fg: 'muted-foreground', bg: 'background', min: TEXT, what: 'muted text on the page; the status lines, the "Saved places" heading, the radius value and the optional-map sentence of the Scout location dialog body (Story 16.7)' },
   // Neobrutalist theme (2026-12-20): the yellow call-to-action, its hover, and the pastel category pills all carry ink text.
   { fg: 'brand-foreground', bg: 'brand', min: TEXT, what: 'Button default (yellow) text, the contact sheet and message preview headers, the "Main" mark and the bracket placeholders (Story 12.6 Part C); the rows, badge, chips and captions of the price section (Story 12.6 Part B)' },
-  { fg: 'highlight-foreground', bg: 'highlight', min: TEXT, what: 'hover of the yellow button, star and climax pills' },
+  { fg: 'highlight-foreground', bg: 'highlight', min: TEXT, what: 'hover of the yellow button, star and climax pills, the hover of the list menu\'s "Segarkan" brand row (Story 15.7)' },
   { fg: 'cta-bar-foreground', bg: 'cta-bar', min: TEXT, what: 'text on the event action bar (phone, detail page, modal): the 12 px registration caption and status, the host line, the caution text and the low-confidence line (Story 12.5a)' },
   // Story 12.6 Part A: the sheet of registration options adds no new colour pair. A closed row's chip is `bg-muted text-muted-foreground`
   // (the `muted-foreground` on `muted` pair above), the chip of an open row is `bg-background` with `text-foreground` (`foreground` on

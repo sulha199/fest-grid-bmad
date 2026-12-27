@@ -15,10 +15,12 @@ export interface FeatureFlagVariantResult {
  * gives `timeoutMs`: with no answer by then it gets `{ settled: true, variant: null }` and goes on.
  *
  * `enabled: false` (an addition to the contract's options) never subscribes and answers `{ settled: true, variant: null }` at once: a caller that
- * must not read the flag (a signed-out visitor, the server switch off) does not wait for it.
+ * must not read the flag (a signed-out visitor, the server switch off) does not wait for it. (The Discovery page still makes a signed-in viewer's
+ * first request wait for the `getMySettings` answer, which says whether the switch is on; owner, 2026-12-27, AC 12 amended. That wait is the
+ * page's, not this hook's.)
  *
- * The answer is frozen for the page's visit once `settled`: a later flag load (after the timeout) never changes it, so a list that was
- * already requested is not requested again with another variant.
+ * The answer is frozen for this hook instance once `settled`: a later flag load (after the timeout) never changes it. Freezing it for the
+ * whole visit, across leaving and entering the page, is the Discovery page's job (the pinned store's visit state), not this hook's.
  */
 export function useFeatureFlagVariant(key: string, options: { timeoutMs: number; enabled?: boolean }): FeatureFlagVariantResult {
   const { timeoutMs, enabled = true } = options;

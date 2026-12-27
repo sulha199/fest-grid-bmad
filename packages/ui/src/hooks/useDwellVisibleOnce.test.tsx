@@ -23,7 +23,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function Probe({ onDwell, enabled = true }: { onDwell: () => void; enabled?: boolean }) {
+function Probe({ onDwell, enabled = true }: { onDwell: () => void | boolean; enabled?: boolean }) {
   const ref = useDwellVisibleOnce(onDwell, { enabled });
   return <div ref={ref} />;
 }
@@ -131,5 +131,47 @@ describe('useDwellVisibleOnce (Story 15.7 AC 11)', () => {
     act(() => vi.advanceTimersByTime(1));
     expect(onDwell).toHaveBeenCalledTimes(1);
     state.mockRestore();
+  });
+
+  it('a callback that returns false did not count the element: it stays armed and is asked again after another dwell (review round 2)', () => {
+    const onDwell = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+    render(<Probe onDwell={onDwell} />);
+    ratio(0.8);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(onDwell).toHaveBeenCalledTimes(1);
+    expect(observers.at(-1)!.disconnect).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(onDwell).toHaveBeenCalledTimes(2);
+    act(() => vi.advanceTimersByTime(5000));
+    expect(onDwell).toHaveBeenCalledTimes(2);
+  });
+
+  it('judges a tall card against its height now: a window resize re-observes with a new threshold (review round 2)', () => {
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ height: 100 } as DOMRect);
+    const onDwell = vi.fn();
+    render(<Probe onDwell={onDwell} />);
+    expect(observers.at(-1)!.options.threshold).toEqual([0.6]);
+    const before = observers.length;
+    // The card grows (an image loaded): twice the viewport tall.
+    rect.mockReturnValue({ height: 2 * window.innerHeight } as DOMRect);
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(observers.length).toBe(before + 1);
+    expect(observers.at(-1)!.options.threshold).toEqual([0.3, 0.6]);
+    expect(observers[before - 1]!.disconnect).toHaveBeenCalled();
+    ratio(0.3);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(onDwell).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+
+  it('a resize that changes nothing does not re-observe', () => {
+    render(<Probe onDwell={vi.fn()} />);
+    const before = observers.length;
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(observers.length).toBe(before);
   });
 });

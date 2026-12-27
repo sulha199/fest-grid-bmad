@@ -178,6 +178,22 @@ describe('HomeContent: the Discovery list (Story 15.7)', () => {
     expect(document.documentElement.style.overscrollBehaviorY).toBe('')
   })
 
+  it('?nearby=current with no coordinate known filters nothing, so the page stays on the Discovery list (review round 2)', async () => {
+    urlState.values.nearby = 'current'
+    renderPage()
+    await screen.findByText('Event a1')
+    expect(ops('getDiscovery')).toHaveLength(1)
+    expect(ops('getEvents')).toHaveLength(0)
+  })
+
+  it('a bare ?nearby= is sent to the events query as a location id, so the page leaves the Discovery list (review round 2)', async () => {
+    urlState.values.nearby = ''
+    renderPage()
+    await screen.findByText('Event f1')
+    expect(ops('getDiscovery')).toHaveLength(0)
+    expect(ops('getEvents')).toHaveLength(1)
+  })
+
   it('a card opens with fromList=discovery and nothing else', async () => {
     renderPage()
     fireEvent.click(await screen.findByText('Event a2'))
@@ -220,6 +236,35 @@ describe('HomeContent: the Discovery list (Story 15.7)', () => {
     await openMenuAndRefresh()
     await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('Could not refresh. Try again.'))
     expect(screen.getByText('Event a1')).toBeInTheDocument()
+  })
+
+  it('"Segarkan" while a refresh runs says so through the toast instead of doing nothing (review round 2)', async () => {
+    renderPage()
+    await screen.findByText('Event a1')
+    let mutations = 0
+    server.use(
+      graphql.mutation('refreshDiscoveryBucket', async () => {
+        mutations += 1
+        await delay(300)
+        const one = { ids: bucket, generatedAt: 'g', stale: false, source: 'OWN' }
+        return HttpResponse.json({ data: { refreshDiscoveryBucket: { anytime: one, today: one, next7: one } } })
+      }),
+    )
+    await openMenuAndRefresh()
+    await waitFor(() => expect(screen.getByTestId('pull-to-refresh-indicator')).toHaveAttribute('data-phase', 'building'))
+    await openMenuAndRefresh()
+    await waitFor(() => expect(toastMock).toHaveBeenCalledWith('Building your list…'))
+    await waitFor(() => expect(toastMock).toHaveBeenCalledWith('Nothing new yet'))
+    expect(mutations).toBe(1)
+  })
+
+  it('a favorite never cancels the Discovery queries (a cancelled next page would lose its cards but count them)', async () => {
+    const { queryClient } = renderPage()
+    await screen.findByText('Event a1')
+    const cancel = vi.spyOn(queryClient, 'cancelQueries')
+    fireEvent.click((await screen.findAllByRole('button', { name: /favorite/i }))[0]!)
+    await waitFor(() => expect(cancel).toHaveBeenCalled())
+    expect(cancel.mock.calls.some(([filters]) => JSON.stringify((filters as any)?.queryKey) === JSON.stringify(['discovery']))).toBe(false)
   })
 
   it('a signed-out visitor has the menu too and refreshes the shared list without the mutation', async () => {

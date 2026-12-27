@@ -31,9 +31,10 @@ export interface EventActionsMenuProps {
 // Prototype `neobrutalism/event-detail-timeline.html`: bold 12 px rows, a yellow hover, a thin rule between rows, an icon before the label.
 const ITEM_CLASS =
   'flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-popover-foreground transition-colors hover:bg-brand hover:text-brand-foreground focus-visible:bg-brand focus-visible:text-brand-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&:not(:last-child)]:border-b [&:not(:last-child)]:border-ink/15 [&_svg]:size-4 [&_svg]:shrink-0';
-// The list menu's one item (UX mockup 03 "Segarkan"): a bordered brand row inset in the panel, ink border, brand fill, ink text.
+// The list menu's one item (UX mockup 03 "Segarkan"): a bordered brand row inset in the panel, ink border, brand fill, ink text; on hover the highlight fill takes the highlight's own text
+// token (the pair `highlight-foreground` on `highlight` is in `token-contrast.test.ts`; `brand-foreground` on `highlight` is not).
 const ITEM_BRAND_CLASS =
-  'mx-1.5 flex w-[calc(100%-0.75rem)] items-center gap-2.5 rounded-md border-2 border-ink bg-brand px-3 py-2.5 text-left text-xs font-bold text-brand-foreground transition-colors hover:bg-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0';
+  'mx-1.5 flex w-[calc(100%-0.75rem)] items-center gap-2.5 rounded-md border-2 border-ink bg-brand px-3 py-2.5 text-left text-xs font-bold text-brand-foreground transition-colors hover:bg-highlight hover:text-highlight-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0';
 const ITEM_DESTRUCTIVE_CLASS = 'text-red-700 dark:text-red-300';
 
 /**

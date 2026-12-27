@@ -87,14 +87,20 @@ export function createPullGesture(options: PullToRefreshOptions = {}) {
       }
       const dy = point.y - origin.y;
       const dx = point.x - origin.x;
+      if (dy < 0) {
+        // The finger went back above where it came down (AC 7 rule 3, the cancel): the gesture is over for this touch and no longer owns the
+        // movement, so the page scrolls again and the indicator goes.
+        this.reset();
+        return false;
+      }
       if (view.phase === 'idle') {
-        if (dy < 0 || (Math.max(Math.abs(dx), Math.abs(dy)) >= verticalSlopPx && Math.abs(dx) > Math.abs(dy))) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) >= verticalSlopPx && Math.abs(dx) > Math.abs(dy)) {
           tracking = false;
           return false;
         }
         if (dy < startDistancePx) return false;
       }
-      const travel = Math.max(0, dy);
+      const travel = dy;
       const armed = travel >= armDistancePx;
       setView({
         phase: armed ? 'armed' : 'pulling',

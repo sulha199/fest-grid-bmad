@@ -25,11 +25,13 @@ export function resetDiscoveryImpressionsForTests(): void {
 export function DiscoveryImpressionCard({ eventId, children }: { eventId: string; children: ReactNode }) {
   const { session } = useAuthSession()
   const ref = useDwellVisibleOnce(() => {
-    if (hasCountedImpression(eventId)) return
+    if (hasCountedImpression(eventId)) return true
     const context = selectCardContext(useDiscoveryListStore.getState(), eventId, discoveryViewerKey(session))
-    if (!context) return
+    // `false`: not counted (no pinned context yet), so the hook stays armed and asks again after the next dwell, not "done for the visit".
+    if (!context) return false
     markImpressionCounted(eventId)
     capturePostHogEvent("discovery_card_impression", { position: context.position, source: context.source })
+    return true
   })
   // `h-full min-w-0`: the wrapper is the grid item now, so it must keep the equal row height and the shrink the card had as the item.
   return (

@@ -84,6 +84,67 @@ export function markImpressionCounted(eventId: string): void {
   countedImpressions.add(eventId)
 }
 
+/**
+ * The rest of the visit's state that is not React state (Story 15.7 review round 2). Everything here is emptied by `clear()` together with the
+ * store: sign-in, sign-out, an account switch and Story 15.10's reset all start a new visit.
+ */
+const visit = {
+  /** Bumped by every `clear()`: a request that began in an earlier visit never writes into this one. */
+  generation: 0,
+  /** The viewer day of the visit (part of the cache key), frozen from the first settled zone. */
+  day: null as string | null,
+  /** The viewer the automatic stale rebuild was already asked for: once per visit and viewer, one mutation for all three lists. */
+  rebuildAskedFor: null as string | null,
+  /** The `personalized` the control arm settled on (frozen for the visit, also when the page is left and entered again). */
+  frozenPersonalized: null as { viewer: string; value: boolean } | null,
+  /** Per `viewer + list`: bumped when a user refresh pins a new order or a rebuild replaces the upcoming ids. */
+  epochs: new Map<string, number>(),
+}
+
+export function visitGeneration(): number {
+  return visit.generation
+}
+
+/** The viewer day of the visit, computed once from the zone given the first time (the caller passes it only once the zone has settled). */
+export function getVisitDay(timezone: string): string {
+  if (!visit.day) {
+    try {
+      visit.day = new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date())
+    } catch {
+      visit.day = new Date().toISOString().slice(0, 10)
+    }
+  }
+  return visit.day
+}
+
+/** True the first time it is asked for this viewer in this visit (the once-per-visit rebuild guard; per visit and viewer, not per list). */
+export function claimRebuildAsk(viewer: string): boolean {
+  if (visit.rebuildAskedFor === viewer) return false
+  visit.rebuildAskedFor = viewer
+  return true
+}
+
+export function getFrozenPersonalized(viewer: string): boolean | undefined {
+  return visit.frozenPersonalized?.viewer === viewer ? visit.frozenPersonalized.value : undefined
+}
+
+export function freezePersonalized(viewer: string, value: boolean): void {
+  visit.frozenPersonalized = { viewer, value }
+}
+
+const epochKey = (viewer: string, list: DiscoveryList) => `${viewer}:${list}`
+
+/** The order epoch of one list of one viewer. A request that started at an earlier epoch must not write its counts onto the newer order. */
+export function listEpoch(viewer: string, list: DiscoveryList): number {
+  return visit.epochs.get(epochKey(viewer, list)) ?? 0
+}
+
+export function bumpListEpoch(viewer: string, list: DiscoveryList): number {
+  const next = listEpoch(viewer, list) + 1
+  visit.epochs.set(epochKey(viewer, list), next)
+  return next
+}
+
 const EMPTY_STATE: DiscoveryListState = { viewer: null, day: null, personalized: null, timezone: null, currentList: null, lists: {} }
 
 function toEntries(ids: string[], source: DiscoverySource, skip: Set<string> = new Set()): PinnedDiscoveryEntry[] {
@@ -168,6 +229,11 @@ export const useDiscoveryListStore = create<DiscoveryListState & DiscoveryListAc
   setCurrentList: (list) => set({ currentList: list }),
   clear: () => {
     countedImpressions.clear()
+    visit.generation += 1
+    visit.day = null
+    visit.rebuildAskedFor = null
+    visit.frozenPersonalized = null
+    visit.epochs.clear()
     set({ ...EMPTY_STATE })
   },
 }))

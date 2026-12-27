@@ -47,6 +47,19 @@ describe('createPullGesture (Story 15.7 AC 7: the state machine)', () => {
     expect(g.end()).toBe(false);
   });
 
+  it('a finger that goes back above the start line cancels the pull and stops owning the movement (review round 2)', () => {
+    const g = createPullGesture();
+    g.start(at(0, 100), 0);
+    expect(g.move(at(0, 160), 0)).toBe(true);
+    expect(g.getView().phase).toBe('pulling');
+    // Back above where it went down: the pull is cancelled, the browser scroll is not blocked, the indicator is gone.
+    expect(g.move(at(0, 90), 0)).toBe(false);
+    expect(g.getView()).toMatchObject({ phase: 'idle', offsetPx: 0, progress: 0 });
+    // And it never restarts within the same touch, even when the finger comes down again.
+    expect(g.move(at(0, 400), 0)).toBe(false);
+    expect(g.end()).toBe(false);
+  });
+
   it('a touch cancel never refreshes, even when armed', () => {
     const g = createPullGesture();
     g.start(at(0, 0), 0);

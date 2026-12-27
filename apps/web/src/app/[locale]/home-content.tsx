@@ -113,7 +113,8 @@ export function HomeContent() {
   const { mutate: toggleFavorite } = useToggleFavoriteMutation(graphqlClient, {
     onMutate: async (variables) => {
       await queryClient.cancelQueries({ queryKey: ['events'] })
-      await queryClient.cancelQueries({ queryKey: ['discovery'] })
+      // `['discovery']` is not cancelled: a cancelled `fetchNextPage` loses its page while its `queryFn` has already advanced `requestedCount`
+      // (the pinned list would then skip that page). The optimistic patch below needs no cancel; a page that lands later is fresh server data.
       // Snapshot every matched cache entry (not just the main list's) so `onError` can roll
       // back CalendarView's own query too — `['events']` matches both. Story 15.7: the pinned Discovery list's cards (`['discovery']`) too.
       const previousQueries = [
@@ -331,7 +332,11 @@ export function HomeContent() {
   const { refreshDiscovery } = discovery
   const handleRefresh = useCallback(async () => {
     const outcome = await refreshDiscovery()
-    if (outcome === 'unchanged' || outcome === 'unchangedCollapsed') {
+    if (outcome === 'skipped') {
+      // It could not start (a refresh or the rebuild runs, or the first load is not done): say so, as the pull indicator does ("Menyusun daftar
+      // Anda…"), through the toast live region; the menu is the only non-touch way to refresh and every action has feedback.
+      toast(tRefresh('building'))
+    } else if (outcome === 'unchanged' || outcome === 'unchangedCollapsed') {
       toast(tRefresh('nothingNew'))
       // The loaded pages shrank to the first one: bring the viewer back to the top of what is left.
       if (outcome === 'unchangedCollapsed') window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' })

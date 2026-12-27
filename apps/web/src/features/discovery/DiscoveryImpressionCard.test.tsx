@@ -59,6 +59,18 @@ describe('DiscoveryImpressionCard (Story 15.7 AC 11)', () => {
     expect(capture).not.toHaveBeenCalled()
   })
 
+  it('a card without a pinned context is not lost for the visit: it is counted at the next dwell once the context exists (review round 2)', () => {
+    render(<DiscoveryImpressionCard eventId="late"><p>card</p></DiscoveryImpressionCard>)
+    dwell()
+    expect(capture).not.toHaveBeenCalled()
+    act(() => {
+      useDiscoveryListStore.getState().appendContinuation(DiscoveryList.Anytime, ['late'])
+    })
+    act(() => vi.advanceTimersByTime(1000))
+    expect(capture).toHaveBeenCalledTimes(1)
+    expect(capture).toHaveBeenCalledWith('discovery_card_impression', { position: 3, source: 'DATE' })
+  })
+
   it('works for a signed-out visitor (source ANONYMOUS)', () => {
     mockSession = null
     const store = useDiscoveryListStore.getState()

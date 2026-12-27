@@ -2,7 +2,7 @@ import { DiscoveryList } from '@/generated/graphql'
 import { describe, expect, it } from 'vitest'
 import { discoveryListForTemporalFilter, resolveDiscoveryListMode, type DiscoveryModeInputs } from './use-discovery-list-mode'
 
-const none: DiscoveryModeInputs = { q: '', types: [], categories: [], nearby: null, aiFilter: null, aiExpression: null, temporal: null }
+const none: DiscoveryModeInputs = { q: '', types: [], categories: [], locationFilterActive: false, aiFilter: null, aiExpression: null, temporal: null }
 
 describe('resolveDiscoveryListMode (Story 15.7 AC 4)', () => {
   it.each([
@@ -14,9 +14,7 @@ describe('resolveDiscoveryListMode (Story 15.7 AC 4)', () => {
     ['search text', { q: 'jazz' }, false, DiscoveryList.Anytime],
     ['a type', { types: ['FESTIVAL'] }, false, DiscoveryList.Anytime],
     ['a category', { categories: ['MUSIC'] }, false, DiscoveryList.Anytime],
-    ['a location filter', { nearby: 'current' }, false, DiscoveryList.Anytime],
-    ['a saved location filter', { nearby: 'loc-1' }, false, DiscoveryList.Anytime],
-    ['nearby=off (everywhere) is no filter', { nearby: 'off' }, true, DiscoveryList.Anytime],
+    ['an active location filter', { locationFilterActive: true }, false, DiscoveryList.Anytime],
     ['an AI filter', { aiFilter: '{}' }, false, DiscoveryList.Anytime],
     ['an AI expression', { aiExpression: '{}' }, false, DiscoveryList.Anytime],
     ['a filter and a time filter', { q: 'x', temporal: DiscoveryList.Today }, false, DiscoveryList.Today],
@@ -32,3 +30,7 @@ describe('discoveryListForTemporalFilter', () => {
     expect(discoveryListForTemporalFilter(DiscoveryList.Next_7Days)).toBe(DiscoveryList.Next_7Days)
   })
 })
+
+// The hook feeds `locationFilterActive` from `isNearbyFilterActive`, the predicate `resolvedFilter` uses too (its own table is in
+// `features/events/nearby-filter-active.test.ts`): `?nearby=off`, a signed-out visitor and `?nearby=current` with no coordinate are no filter,
+// a bare `?nearby=` and a saved id are one.
