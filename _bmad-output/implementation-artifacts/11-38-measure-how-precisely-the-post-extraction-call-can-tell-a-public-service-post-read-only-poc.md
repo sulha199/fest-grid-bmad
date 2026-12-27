@@ -8,7 +8,7 @@ baseline_commit: 018fb7b94c61808fe020ea643b88daa39cecb5b9
 
 - **Epic:** 11 (Extraction and honest dates)
 - **Story ID:** 11.38 (sprint-status key `11-38-measure-how-precisely-the-post-extraction-call-can-tell-a-public-service-post-read-only-poc`)
-- **Status:** review (the build, Tasks 1 to 8, is done; the owner steps O1 to O6 are done, 2026-12-26, verdict A)
+- **Status:** done (the build, Tasks 1 to 8, is done; the owner steps O1 to O6 are done, 2026-12-26, verdict A; set done on the owner's instruction, 2026-12-27)
 - **Process tier:** Small (a read-only script and its test; no database write, no schema, no production prompt, no fingerprint). **Where:** local, slice L15 (the production reads and the model run are done by the owner's local session, one step at a time, each with the owner's go-ahead; the pipeline session never connects to production and never makes a model call). **Depends on:** nothing.
 - **Created:** 2026-12-25 (bmad-create-story, `claude-sonnet-5-5`). Decisions file (tracked source): `_bmad-output/specs/ritual-session-orchestrator/decisions/p-11-38.md` (sections "For every story in this batch", "Shared references", "Story 11.38").
 - **Source documents:** `epics.md` "Story 11.38" (the acceptance criteria are the contract), "Story 11.39" (the reader of the verdict), "Story 11.29" group G4 (the reader of the cue list); `sprint-change-proposal-2026-12-25-public-service-event-type.md` (backlog `CC-261225-sda`) Sections 2, 3 and 6 (OPEN Q-a, the thresholds); `apps/backend/scripts/measure-month-dates.ts` and `measure-core-name-dedup.ts` (the patterns, Stories 11.36 and 11.32). Read only, never edited here: the post-extraction prompts, schemas and call (`post-extraction-prompts.ts`, `post-extraction-call.ts`), `extraction-fingerprints.ts`, the main prompt, AD-44, AD-60, AD-61, the PRD.
@@ -265,7 +265,7 @@ This gate belongs to the owner and is **not delegated**; a message from a peer s
 
 ## Completion Status
 
-- Status: **review** (2026-12-25). The build (Tasks 1 to 8) is done and verified offline; the owner steps O1 to O6 and the Production run record are done (2026-12-26, verdict A); the story stays in `review` for the owner. The story is never set to `done` by an agent.
+- Status: **done** (2026-12-27). The build (Tasks 1 to 8) is done and verified offline; the owner steps O1 to O6 and the Production run record are done (2026-12-26, verdict A). Set `done` by the root session on the owner's explicit instruction of 2026-12-27 ("set done untuk story yang kamu pikir layak done"); the review round 1 findings (5) are all closed.
 - Prerequisites: none. Stories waiting on this one: 11.39 (a qualifying verdict), 11.29 (the G4 cue list and size, through 11.39).
 
 ## Dev Agent Record
@@ -374,3 +374,4 @@ Reviewer: `claude-sonnet-5-5`, run outside the pipeline with the owner's approva
 | 2026-12-25 | Review round 1 answers applied (R1 to R5): malformed answer on a NOT post is a false positive; 5 hard negatives minimum; fewer-events line; answers file tied to the inputs file; 120 s request limit. One test each; `epics.md` Story 11.38 decision-rule clause updated. |
 | 2026-12-25 | Review round 1 (three layers, reproduced): 5 open items (R1 to R3 decisions, R4 and R5 patches) written into "Review Findings"; no code changed. |
 | 2026-12-25 | Built the read-only POC script and its tests (Tasks 1 to 8): cue lists, draws, in-memory wordings, files and strict parsers, the run loop, the decision rule, the five modes. Owner steps O1 to O6 left to the owner. Status `ready-for-dev` to `review`. |
+| 2026-12-27 | Status `review` to `done` on the owner's instruction: review round 1 closed (5 of 5), owner steps O1 to O6 done, verdict A recorded. No code change. |

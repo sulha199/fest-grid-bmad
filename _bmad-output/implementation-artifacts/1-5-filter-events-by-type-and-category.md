@@ -7,7 +7,7 @@ baseline_commit: 84109e352e220085c42c5edb8d219db1627c2165
 
 - Epic: 1 - Core App and Event Discovery
 - Story ID: 1.5
-- Status: review (AC9-10 implemented and verified; Story 0.28 remains in review, per user-approved exception)
+- Status: done (AC9-10 implemented and verified; set done on the owner's instruction, 2026-12-27; Story 0.28 remained in review at the time, per user-approved exception)
 
 ## Story
 
@@ -311,3 +311,4 @@ As of this story's creation (2026-08-01), Stories 1.3, 1.3a, 1.3b, 1.3c, and 1.4
 - **2026-08-15**: Reopened via `bmad-create-story` to add AC9 (compact dropdown presentation) and AC10 (per-facet clear + row layout), per `sprint-change-proposal-2026-08-13-discovery-detail-calendar-ux.md` Section 4.1. Confirmed via `git show --stat` that no prior partial attempt touched `FilterHub.tsx` — genuine clean slate. Scoped Tasks 7-9, blocked on Story 0.28 (shared shadcn/Radix setup gap, not re-split here) plus this story's own `badge` addition.
 - **2026-08-15**: Implemented AC9/AC10 presentation changes and focused tests after explicit approval to proceed while Story 0.28 remains in review. Story remains `in-progress` because the required full E2E regression gate has six failures.
 - **2026-08-16**: Completed the Verification Plan. Fixed a real regression `page.test.tsx`'s filter-integration tests missed when the popover wrap landed, and a Windows-specific crash in `global-setup.ts`. All Tasks/Subtasks 1-9 verified and checked complete. Status moved to `review`. Two pre-existing, out-of-scope E2E failures (`account-page.spec.ts`, `search.spec.ts`) and one pre-existing, out-of-scope build failure (Story 6.7's `widget/[id]/page.tsx`) flagged to the user — see Debug Log.
+- **2026-12-27**: Status `review` to `done` on the owner's instruction. No formal `bmad-code-review` after the AC9/AC10 reopening was run: the filter surface has since been changed by later stories (and the three recorded review patches were already closed), so a review of the 2026-08 code would not describe today's behaviour. AC1-10 were verified at completion (2026-08-16); master CI is green. No code change in this commit.

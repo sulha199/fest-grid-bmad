@@ -800,7 +800,7 @@ development_status:
   # Story 0.28 (packages/ui shadcn/Radix setup, shared with Story 1.3g's WeekPicker,
   # not re-split here) plus this story's own shadcn badge addition (single-consumer,
   # added directly in this story rather than expanding 0.28's shared scope).
-  1-5-filter-events-by-type-and-category: review
+  1-5-filter-events-by-type-and-category: done
   # Reopened 2026-08-25 via bmad-correct-course: EventDetailViewProps gains
   # videoUrl/videoAlt; EventImage gains a video-capable sibling/variant
   # (<video autoPlay muted loop playsInline>) rendered in place of the image
@@ -956,7 +956,7 @@ development_status:
   # epics.md section added (Story 1.6g), positioned as the next lettered
   # suffix in the 1.6 family, immediately before Story 1.6.
   1-6g-event-detail-hashtags: review
-  1-6-view-event-details: review
+  1-6-view-event-details: done
   1-7a-build-the-reusable-blockingloader-component: review
   1-7-user-signup-and-login-with-google: review
   1-8-setup-posthog-analytics: review
@@ -2619,7 +2619,7 @@ development_status:
   11-36-measure-month-range-rows-invented-first-of-month-days-and-roundup-name-quality-read-only: done
   11-37-label-a-sample-of-month-rule-pairs-before-reading-the-log-decide-the-switch-scan-stored-pairs: backlog
   # Added 2026-12-25 (CC-261225-sda, sprint-change-proposal-2026-12-25-public-service-event-type.md): the Public Service type, set from the post-extraction call.
-  11-38-measure-how-precisely-the-post-extraction-call-can-tell-a-public-service-post-read-only-poc: review
+  11-38-measure-how-precisely-the-post-extraction-call-can-tell-a-public-service-post-read-only-poc: done
   11-39-add-the-public-service-type-set-from-the-post-extraction-call-through-the-replay-gate: backlog
   11-40-offer-the-public-service-type-in-the-web-filters-and-the-correction-form: backlog
   epic-11-retrospective: optional
