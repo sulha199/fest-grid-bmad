@@ -4659,3 +4659,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: code review of story-15-10-control-personalization-in-settings, round 2 (2026-12-26). 3 findings."}
+
+  FIND-261227-p1c:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Personalization API seams across Stories 15.8 to 15.10: a mark can survive a reset, two settings maps, raw-Tx deleters exported, thin cross-story tests",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: slice review of C17, round 1 (2026-12-27). 5 findings."}
