@@ -6,7 +6,7 @@ Ditulis 2026-12-27. Untuk sesi Claude Code di mesin pemilik. Isi file ini adalah
 
 Kamu menjalankan semua pengukuran dan pengecekan lokal Epic 13 **satu per satu, sesuai urutan di bawah**. Jangan mulai langkah berikutnya sebelum hasil langkah sebelumnya ditunjukkan kepada pemilik dan dicatat. Bicara dengan pemilik dalam bahasa Indonesia.
 
-Sesi ini bisa dijalankan ulang kapan saja: baca `_bmad-output/poc/event-groups/findings.md`, lewati langkah yang sudah selesai, lanjutkan dari langkah pertama yang belum. Kalau syarat sebuah langkah belum terpenuhi (tanggal atau dependensi), tulis "menunggu: <syarat>" di findings, laporkan, lalu berhenti. Jangan melompatinya tanpa izin pemilik.
+Sesi ini bisa dijalankan ulang kapan saja: baca `_bmad-output/poc/event-groups/findings.md` (ada di branch `claude/e13-poc`), lewati langkah yang sudah selesai, lanjutkan dari langkah pertama yang belum. Kalau syarat sebuah langkah belum terpenuhi (tanggal atau dependensi), tulis "menunggu: <syarat>" di findings, laporkan, lalu berhenti. Jangan melompatinya tanpa izin pemilik.
 
 ## Baca dulu
 
@@ -30,7 +30,7 @@ Sesi ini bisa dijalankan ulang kapan saja: baca `_bmad-output/poc/event-groups/f
 
 ## Langkah 0: persiapan
 
-- Buat branch `claude/e13-poc` dari `origin/master`. Kalau keputusan 2026-12-27 belum ada di `master` (cek AD-63), buat dari `origin/claude/youthful-einstein-6y0hkt`.
+- Kalau branch `claude/e13-poc` sudah ada (sesi ulang), pakai itu dan gabungkan `origin/master` (merge, bukan rebase). Kalau belum, buat dari `origin/master`; kalau keputusan 2026-12-27 belum ada di `master` (cek AD-63), buat dari `origin/claude/youthful-einstein-6y0hkt`.
 - Pastikan file privat POC 12.16 ada di `_bmad-output/poc/registration-extraction/private/`: `core-name-group-set.jsonl`, `group-core-runs.jsonl`, `core-name-group-gold.mjs`, `core-name-group-pairs.json`.
 - Pastikan pemilik punya URL `backup_ro` (`docs/infrastructure/3-database.md`) dan login AWS untuk langkah 9.
 
