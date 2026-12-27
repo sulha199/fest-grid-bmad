@@ -92,3 +92,7 @@ The API half (batch `s-C17-api`, pull request 508) is merged and deployed (2026-
 
 - The development session merged `origin/master` into the branch and resolved the conflicts itself (merge commit `3deff30`). The root checked the result: no line added by either side is missing, except one in `home-content.tsx` where this branch's name for the value replaces master's (`listHasNextPage`). Lint and build passed after the merge; a full test run is still owed before the pull request. (root, applying the owner's delegation of 2026-12-27; reported to the owner)
 - The script held the step for the rows of Stories 16.3, 16.5, 17.1, 17.1a, 17.2, 17.3 and 17.4. All seven equal `origin/master`, so they are other sessions' moves and are accepted (`--accept-held`, the owner's standing rule of 2026-12-24). (root)
+
+## Story 15.9: next-batch limit, 2026-12-27 (root, under the owner's delegation)
+
+- "At most twice per visit" stands as AC 18, AD-66 rule 8 and contracts 4.2 write it. A refresh does not reset the call counter; the code is what has to change. A sign-out or account switch (`clear()`) still resets it, and the give-up and crossing flags may reset on a new pin. The other choice (2 calls per pinned list) would change an acceptance criterion and an architecture rule, so it is not the root's to make. (root, applying the owner's delegation of 2026-12-27; reported to the owner)
