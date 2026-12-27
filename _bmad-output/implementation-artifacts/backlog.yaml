@@ -4780,3 +4780,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:system],
      note: "Deferred from: slice review of C20 (Story 16.5 part B), round 1 (2026-12-27). 6 findings."}
+
+  FIND-261227-2zz:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Coming-soon popup: stale error for one render at reopen, silent failure after close, no retry on loadError, no-op focus leaves tabindex, a11y labels differ from shipped words",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: slice review of C20 (Story 16.5 part B), round 2 (2026-12-27). 7 findings."}

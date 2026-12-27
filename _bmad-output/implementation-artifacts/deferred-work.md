@@ -1816,3 +1816,13 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `toChange` maps an unknown `change` value to `UNCHANGED` silently (analytics stop on schema drift) and no test covers that branch; the `loadError` text can be present at mount, where a polite live region may not announce it.
 - No browser-level a11y or popup scenario for the new dialog (`apps/web/e2e/a11y.spec.ts`, `responsive-popups.spec.ts`), no `token-contrast.test.ts` pair for the switch track (`bg-input`, unchecked) and no `apps/web/src/a11y` case for the wrapper's sign-in then dialog then focus-back path. Nothing mounts the popup until Story 16.8, so add them with its first caller.
 - Privacy section 2 (usage analytics) does not name the three `coming_soon_*` events (feature id, surface, score, linked to the user by PostHog). Re-check the legal text when the first surface mounts the popup (Story 16.8).
+
+## Deferred from: slice review of C20 (Story 16.5 part B), round 2 (2026-12-27)
+
+- `use-feature-interest.ts` (`saveFailed` reset in an effect): on reopening after a failed save, the first commit still carries `status 'error'`, so the old error text is in the live region for one render; reset it at close or derive it from the opening.
+- `use-feature-interest.ts` (catch, `enabledRef.current` false): a save that fails after the user closed the popup is swallowed with no sign to the user; decide whether a toast is wanted (also: the test "a save that fails after the dialog closed" cannot tell the two mechanisms apart because the reopen resets `saveFailed` anyway).
+- `ComingSoon.tsx` (`idsRef` read after the await) and the `loadError` state with no retry control (the user must close and reopen; query retries keep `loading` for seconds first): small UX points for Story 16.8's first mount.
+- `coming-soon-dialog.tsx` (`onCloseAutoFocus`): a `tabindex=-1` added to `main` stays if `main.focus()` is a no-op (no blur ever fires); the test covers only the success path.
+- `packages/ui/src/a11y/coming-soon-support.tsx` writes its own label strings (`hintOff`, `loadError`) that differ from `apps/web/locales/en.json`; the a11y suites do not test the shipped words.
+- `ComingSoon.tsx` (sign-out while `open` stays true in the parent): if the parent ignores `onOpenChange(false)` and another account signs in, the popup reopens with a second `coming_soon_opened`; the parent contract should say it must close.
+- Privacy text: the retention line says the entry goes with "your account is deleted", but section 8 says there is no self-service account deletion; re-check the wording with the first surface (Story 16.8).
