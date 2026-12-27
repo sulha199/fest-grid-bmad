@@ -151,3 +151,7 @@ Batch `s-C20-parta` runs slice C20 (`epic-11-12-execution-slices.md`, Epic 16 wa
 
 - Fix all 9 open items of "Review Findings (round 3)" in one fix session, with **no further review**, then mark Story 16.7 `done` in the story file and `sprint-status.yaml`. The end-of-slice review and CI check the result. (owner, 2026-12-26, question of the root session)
 
+### End-of-slice review 2 of C20, 2026-12-27 (owner)
+
+- Fix all 4 patches of `slice-ledgers/C20-review-2.md` in one fix session, with **no further review**; then the pipeline finishes part A. (owner, question of the root session)
+
