@@ -110,3 +110,7 @@ Start condition checked by the root on 2026-12-26: slices C15 and C16 are merged
 ## Story 15.10: after the third review, 2026-12-27 (owner)
 
 - Fix the three open items of "Review Findings (round 3)" in one small session, with no further review. The end-of-slice review and CI check the result. Story 15.10 stays `in-progress` (its web part is batch `s-C17-web`). (owner, 2026-12-27, question of the root session)
+
+## Slice C17: after the second slice review, 2026-12-27 (owner)
+
+- Add the two missing tests of `slice-ledgers/C17-review-2.md` (Patches 1 and 2) in one small session, with no further review, then open the API pull request. CI checks the result. (owner, 2026-12-27, question of the root session: "do it")
