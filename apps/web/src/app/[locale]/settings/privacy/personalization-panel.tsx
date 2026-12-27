@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { BlockingLoader, ConfirmActionDialog } from "@festgrid/ui"
+import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { useResetPersonalization, useSetPersonalizationEnabled } from "@/features/settings/use-personalization-controls"
 
@@ -30,6 +31,9 @@ export function PersonalizationPanel({ enabled }: PersonalizationPanelProps) {
   const resetButtonRef = useRef<HTMLButtonElement>(null)
   const restoreFocusTo = useRef<"switch" | "reset" | null>(null)
 
+  // One piece of work at a time: the switch and the reset button block each other, so the two clears never race.
+  const isBusy = isSaving || isResetting
+
   useEffect(() => {
     if (!isSaving && !isResetting && restoreFocusTo.current) {
       const target = restoreFocusTo.current === "switch" ? switchRef.current : resetButtonRef.current
@@ -39,6 +43,7 @@ export function PersonalizationPanel({ enabled }: PersonalizationPanelProps) {
   }, [isSaving, isResetting])
 
   const handleSwitch = async (checked: boolean) => {
+    if (isBusy) return
     restoreFocusTo.current = "switch"
     setIsSaving(true)
     try {
@@ -51,6 +56,7 @@ export function PersonalizationPanel({ enabled }: PersonalizationPanelProps) {
   }
 
   const handleConfirmReset = async () => {
+    if (isBusy) return
     // Close first so the blocking loader is the only layer; the focus goes back to the button when the work ends.
     restoreFocusTo.current = "reset"
     setIsDialogOpen(false)
@@ -79,24 +85,29 @@ export function PersonalizationPanel({ enabled }: PersonalizationPanelProps) {
         <Switch
           checked={enabled}
           ref={switchRef}
-          disabled={isSaving}
+          disabled={isBusy}
           onCheckedChange={(checked) => void handleSwitch(checked)}
           aria-labelledby="personalization-label"
           aria-describedby="personalization-help"
         />
       </div>
+      {/* Polite live region, always in the DOM so the text is announced when it appears. */}
+      <p role="status" aria-live="polite" className="mt-2 min-h-5 text-sm text-muted-foreground">
+        {isSaving ? t("saving") : null}
+      </p>
       <p className="mt-4 text-sm text-muted-foreground">
         <strong>{t("usedLead")}</strong> {t("usedText")}
       </p>
-      <button
+      <Button
         type="button"
+        variant="outline"
         ref={resetButtonRef}
         onClick={() => setIsDialogOpen(true)}
-        disabled={isResetting}
-        className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60"
+        disabled={isBusy}
+        className="mt-4 min-h-11"
       >
         {t("resetButton")}
-      </button>
+      </Button>
       <ConfirmActionDialog
         open={isDialogOpen}
         title={t("resetDialogTitle")}
@@ -107,7 +118,7 @@ export function PersonalizationPanel({ enabled }: PersonalizationPanelProps) {
         onConfirm={handleConfirmReset}
         onCancel={() => setIsDialogOpen(false)}
       />
-      <BlockingLoader active={isResetting} />
+      <BlockingLoader active={isResetting} label={t("resetting")} />
     </section>
   )
 }

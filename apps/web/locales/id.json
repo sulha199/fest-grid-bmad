@@ -1860,6 +1860,8 @@
     "resetCancel": "Batal",
     "resetDone": "Personalisasi diatur ulang",
     "resetError": "Gagal menyimpan. Coba lagi.",
-    "saveError": "Gagal menyimpan. Coba lagi."
+    "saveError": "Gagal menyimpan. Coba lagi.",
+    "saving": "Menyimpan…",
+    "resetting": "Mengatur ulang personalisasi…"
   }
 }

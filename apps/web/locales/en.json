@@ -1860,6 +1860,8 @@
     "resetCancel": "Cancel",
     "resetDone": "Personalization was reset",
     "resetError": "Could not save. Try again.",
-    "saveError": "Could not save. Try again."
+    "saveError": "Could not save. Try again.",
+    "saving": "Saving…",
+    "resetting": "Resetting personalization…"
   }
 }

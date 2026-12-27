@@ -32,7 +32,7 @@ vi.mock('@/lib/graphql-client', async () => {
   return { graphqlClient: new GraphQLClient('http://localhost:4000/graphql') };
 });
 
-const api = { available: true, enabled: true, failUpdate: false, failReset: false, resetAnswer: true, resetDelayMs: 0 };
+const api = { available: true, enabled: true, failUpdate: false, failReset: false, resetAnswer: true, resetDelayMs: 0, updateDelayMs: 0 };
 const calls: string[] = [];
 
 const server = setupServer(
@@ -47,8 +47,9 @@ const server = setupServer(
       },
     });
   }),
-  graphql.mutation('updateUserSettings', ({ variables }) => {
+  graphql.mutation('updateUserSettings', async ({ variables }) => {
     calls.push(`updateUserSettings:${JSON.stringify(variables.input)}`);
+    if (api.updateDelayMs) await delay(api.updateDelayMs);
     if (api.failUpdate) return HttpResponse.json({ errors: [{ message: 'boom' }] });
     api.enabled = variables.input.personalizationEnabled;
     return HttpResponse.json({
@@ -74,7 +75,7 @@ afterEach(() => {
   cleanup();
   calls.length = 0;
   capture.mockClear();
-  Object.assign(api, { available: true, enabled: true, failUpdate: false, failReset: false, resetAnswer: true, resetDelayMs: 0 });
+  Object.assign(api, { available: true, enabled: true, failUpdate: false, failReset: false, resetAnswer: true, resetDelayMs: 0, updateDelayMs: 0 });
   useDiscoveryListStore.getState().clear();
 });
 afterAll(() => server.close());
@@ -198,6 +199,76 @@ describe('the switch (AC 15, 19, 20)', () => {
   });
 });
 
+describe('saving state and blocking each other (AC 20, 21)', () => {
+  it('while saving: the switch and the reset button are disabled and a polite status says "Saving…"; afterwards both are back', async () => {
+    const user = userEvent.setup();
+    api.updateDelayMs = 100;
+    renderPage();
+    const sw = await personalSwitch();
+    await user.click(sw);
+    const status = await screen.findByText('Saving…');
+    expect(status).toHaveAttribute('role', 'status');
+    expect(status).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reset personalization' })).toBeDisabled();
+    await waitFor(() => expect(screen.queryByText('Saving…')).toBeNull());
+    expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Reset personalization' })).toBeEnabled();
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).toHaveFocus());
+  });
+
+  it('while a reset runs, the switch is disabled', async () => {
+    const user = userEvent.setup();
+    api.resetDelayMs = 150;
+    renderPage();
+    await user.click(await resetButton());
+    await user.click(await screen.findByRole('button', { name: 'Reset' }));
+    await screen.findByText('Resetting personalization…');
+    expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).toBeDisabled();
+    expect(await screen.findByText('Personalization was reset')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).toBeEnabled();
+  });
+
+  it('a client step that throws after a stored save does not show "Could not save", and the analytics call still runs', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const sw = await personalSwitch();
+    seedDiscoveryState();
+    const spy = vi.spyOn(queryClient, 'removeQueries').mockImplementation(() => {
+      throw new Error('cache failure');
+    });
+    await user.click(sw);
+    await waitFor(() => expect(capture).toHaveBeenCalledWith('personalization_turned_off'));
+    expect(screen.queryByText('Could not save. Try again.')).toBeNull();
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).not.toBeChecked());
+    spy.mockRestore();
+  });
+
+  it('an analytics call that throws does not fail a stored save', async () => {
+    const user = userEvent.setup();
+    capture.mockImplementationOnce(() => {
+      throw new Error('posthog down');
+    });
+    renderPage();
+    await user.click(await personalSwitch());
+    await waitFor(() => expect(capture).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('Could not save. Try again.')).toBeNull();
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).not.toBeChecked());
+  });
+
+  it('a client step that throws after a stored reset still ends in the "reset" toast, not the error', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await resetButton());
+    vi.spyOn(queryClient, 'removeQueries').mockImplementation(() => {
+      throw new Error('cache failure');
+    });
+    await user.click(await screen.findByRole('button', { name: 'Reset' }));
+    expect(await screen.findByText('Personalization was reset')).toBeInTheDocument();
+    expect(screen.queryByText('Could not save. Try again.')).toBeNull();
+  });
+});
+
 describe('the reset (AC 17, 20)', () => {
   it('opens the confirmation with what is deleted and what stays; Cancel changes nothing and returns focus to the button', async () => {
     const user = userEvent.setup();
@@ -217,11 +288,13 @@ describe('the reset (AC 17, 20)', () => {
   it('Escape behaves as Cancel', async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.click(await resetButton());
+    const button = await resetButton();
+    await user.click(button);
     await screen.findByRole('alertdialog');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(calls).not.toContain('resetPersonalization');
+    await waitFor(() => expect(button).toHaveFocus());
   });
 
   it('Confirm runs the mutation under the blocking loader, shows the toast, forgets the Discovery list, keeps the switch and captures nothing', async () => {
@@ -233,9 +306,9 @@ describe('the reset (AC 17, 20)', () => {
     await user.click(button);
     await user.click(await screen.findByRole('button', { name: 'Reset' }));
     // Blocking: the full-screen loader is up while the mutation runs.
-    await waitFor(() => expect(document.querySelector('.z-overlay-blocking[aria-busy="true"]')).not.toBeNull());
+    await waitFor(() => expect(screen.getByText('Resetting personalization…')).toBeInTheDocument());
     expect(await screen.findByText('Personalization was reset')).toBeInTheDocument();
-    expect(document.querySelector('.z-overlay-blocking')).toBeNull();
+    expect(screen.queryByText('Resetting personalization…')).toBeNull();
     expect(calls).toContain('resetPersonalization');
     expectDiscoveryForgotten();
     expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).toBeChecked();

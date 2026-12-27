@@ -20,27 +20,40 @@ import { resetDiscoveryClientState } from '@/features/discovery/reset-discovery-
  * written into the shared `getMySettings` cache. No id goes into a URL, a property or a log.
  */
 
-/** Saves the switch. Throws when the save fails (nothing is cleared and nothing is captured then). */
+/** Runs a client-side step after the server has stored the change; a throw is swallowed (the stored change stands). */
+function afterStored(step: () => void): void {
+  try {
+    step()
+  } catch {
+    // Silent on purpose: the change is stored; the cache is refreshed by the next read.
+  }
+}
+
+/** Saves the switch. Throws only when the save itself fails (nothing is cleared and nothing is captured then); a failing client step after it is swallowed. */
 export function useSetPersonalizationEnabled(): (enabled: boolean) => Promise<void> {
   const queryClient = useQueryClient()
   const { mutateAsync } = useUpdateUserSettingsMutation(graphqlClient)
   return useCallback(
     async (enabled: boolean) => {
       const result = await mutateAsync({ input: { personalizationEnabled: enabled } })
-      resetDiscoveryClientState(queryClient)
-      queryClient.setQueryData<GetMySettingsQuery>(MY_SETTINGS_QUERY_KEY, (old) =>
-        old
-          ? { ...old, mySettings: { ...old.mySettings, personalizationEnabled: result.updateUserSettings.personalizationEnabled } }
-          : old,
+      // The server has stored the value. A client-side step that throws must never turn this into "Could not save": each step is
+      // guarded on its own, so one failure does not skip the next, and none reaches the caller.
+      afterStored(() => resetDiscoveryClientState(queryClient))
+      afterStored(() =>
+        queryClient.setQueryData<GetMySettingsQuery>(MY_SETTINGS_QUERY_KEY, (old) =>
+          old
+            ? { ...old, mySettings: { ...old.mySettings, personalizationEnabled: result.updateUserSettings.personalizationEnabled } }
+            : old,
+        ),
       )
       // AD-69 rule 3, contracts 4.4: one event, no properties, only after the save of "off" succeeded.
-      if (!enabled) capturePostHogEvent('personalization_turned_off')
+      if (!enabled) afterStored(() => capturePostHogEvent('personalization_turned_off'))
     },
     [mutateAsync, queryClient],
   )
 }
 
-/** Runs `resetPersonalization`. Throws when it fails (the page and the list stay as they were). */
+/** Runs `resetPersonalization`. Throws only when the server call fails or does not answer `true` (the page and the list stay as they were). */
 export function useResetPersonalization(): () => Promise<void> {
   const queryClient = useQueryClient()
   const { mutateAsync } = useResetPersonalizationMutation(graphqlClient)
@@ -48,6 +61,6 @@ export function useResetPersonalization(): () => Promise<void> {
     const answer = await mutateAsync({})
     // The server answers `true` or fails; anything else is not a stored reset.
     if (answer.resetPersonalization !== true) throw new Error('resetPersonalization was not applied')
-    resetDiscoveryClientState(queryClient)
+    afterStored(() => resetDiscoveryClientState(queryClient))
   }, [mutateAsync, queryClient])
 }
