@@ -46,6 +46,9 @@ export function runPublicServiceReport(args: PublicServiceArgs): string[] {
   // `frozen.json` sits in the set folder beside the labels: it gives the gate's own post list and numbering.
   const frozen = loadFrozen(dirname(args.labels));
   if (!frozen) throw new PublicServiceRefusal('no frozen.json beside the public-service labels file: keep the labels file in the frozen set folder');
+  // Story 11.39a: only a recording made with `--second-call-candidate` holds the second call of EVERY run and of both arms (one shared main answer per
+  // post and run). Without it the gate keeps the second call of run 1 only, so the majority rule of the gate would read one run per post.
+  if (!recording.secondCallCandidate) throw new PublicServiceRefusal('this recording was not made with --second-call-candidate: it holds the second call of run 1 only, so the figures would not be the gated ones');
   if (frozen.freezeId !== recording.freezeId) throw new PublicServiceRefusal('the recording was made against another frozen set (its freeze id differs)');
   const cells: PublicServiceCell[] = recording.cells.map((c) => ({
     postId: c.postId,

@@ -16,6 +16,7 @@ function fixtureFolder(): string {
   const recording = {
     version: 1, freezeId: 'f', model: 'm', armAId: 'a', armBId: 'b', promptHashA: 'h1', promptHashB: 'h2', runsPlanned: 1, rehearsal: false, stageWrites: 'off',
     startedAt: 's', recordedAt: 'r', requests: { total: 4, perDay: {} }, secondCallProblems: [],
+    secondCallCandidate: { sharedMain: true, A: { secondS: 'a+a', secondX: 'b+b' }, B: { secondS: 'c+c', secondX: 'd+d' } },
     cells: [
       cell('p-one', 'A', 0, false), cell('p-one', 'B', 0, true), // a positive the candidate finds
       cell('p-two', 'A', 0, false), cell('p-two', 'B', 0, false), // a control left alone
@@ -96,6 +97,18 @@ test('runPublicServiceReport needs the frozen set beside the labels, and the rec
     assert.throws(() => runPublicServiceReport(args), /another frozen set/);
     rmSync(join(dir, 'frozen.json'));
     assert.throws(() => runPublicServiceReport(args), /no frozen.json beside/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('runPublicServiceReport refuses a recording made without --second-call-candidate (Story 11.39a: the second call of run 1 only)', () => {
+  const dir = fixtureFolder();
+  try {
+    const recording = JSON.parse(readFileSync(join(dir, 'gate-recording.json'), 'utf8'));
+    delete recording.secondCallCandidate;
+    writeFileSync(join(dir, 'gate-recording.json'), JSON.stringify(recording));
+    assert.throws(() => runPublicServiceReport({ recording: join(dir, 'gate-recording.json'), labels: join(dir, 'public-service-labels.json') }), /not made with --second-call-candidate/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
