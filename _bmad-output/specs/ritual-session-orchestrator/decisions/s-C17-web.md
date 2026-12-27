@@ -76,3 +76,9 @@ The API half (batch `s-C17-api`, pull request 508) is merged and deployed (2026-
 ## Story 15.8: prototype part of AC 13, 2026-12-27 (root, under the owner's delegation)
 
 - Do not edit `design-artifacts` and do not derive a new frame. The three dots in the card's parity prototype and its visual-audit manifest entry are deferred to a `bmad-ux` run: record it in `deferred-work.md`, on the backlog board and in the Completion Notes as open, with the reason. The existing parity entries stay green. The live card, its tests and a11y cases are built as AC 13 says. (root, applying the owner's delegation of 2026-12-27; nothing a user sees changes; reported to the owner)
+
+### Relayed answer 2026-12-27 (owner)
+
+- Question: Story 15.8 AC 13 says the card's parity prototype and its visual-audit manifest entry "get the three dots". The only design source for the dots is the PNG mockup kartu-titik-tiga.png, option A. The prototype frames under design-artifacts/.../prototypes/neobrutalism/frames are the owner's markup and are generated unchanged by build-frames.mjs. They are checked against their source by compare-frames.mjs, and the prototype-parity skill says never to edit design-artifacts. The live card, tests, a11y suites, locales and rules are done. How should I handle the prototype and manifest part?
+- Answer: Defer to a bmad-ux run (Recommended). Given by the root under the owner's delegation, not by the owner in person (the script words every answer as the owner's).
+- Request: 07480a47-3934-4463-af63-22b65f725ac4
