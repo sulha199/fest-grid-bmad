@@ -6,6 +6,8 @@ type UserSettings {
   personalizationAvailable: Boolean!
   # Story 15.3 (AD-68): keep the viewed-events history. Default true, also with no row.
   keepViewHistory: Boolean!
+  # Story 15.10 (AD-68 rule 2): personalization of the Discovery order. Default true, also with no row. Writable through UpdateUserSettingsInput.
+  personalizationEnabled: Boolean!
   createdAt: String!
   updatedAt: String!
 }
@@ -14,6 +16,8 @@ input UpdateUserSettingsInput {
   hidePastEventsAfterDays: Int
   pushNotificationsEnabled: Boolean
   keepViewHistory: Boolean
+  # Story 15.10: null means no change. Off deletes the stored list in the same transaction; a change sets `inputs_changed_at`.
+  personalizationEnabled: Boolean
 }
 
 extend type Query {

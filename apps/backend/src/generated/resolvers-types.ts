@@ -977,6 +977,7 @@ export type Mutation = {
   ignoreSubsequentReports: Report;
   markJobsOpened: Scalars['Boolean']['output'];
   markSubscriptionViewed: Subscription;
+  nextDiscoveryBatch: Array<Scalars['ID']['output']>;
   previewPostReextraction: StartPostReextractionPreviewResult;
   recordEventView: Scalars['Boolean']['output'];
   refreshDiscoveryBucket: DiscoveryRefresh;
@@ -986,6 +987,7 @@ export type Mutation = {
   replayActorRun: ReplayActorRunResult;
   reportSystemError: Scalars['Boolean']['output'];
   reprocessPayload: ReprocessResult;
+  resetPersonalization: Scalars['Boolean']['output'];
   resolveAccountTypeClassificationReview: AccountTypeClassificationReview;
   resolveDefaultLocationChange: DefaultLocationChangeRequest;
   resolvePromptToEventFilter: ResolvedAiEventFilterResult;
@@ -1019,6 +1021,7 @@ export type Mutation = {
   setCalendarAdditions: Array<ToggleCalendarAdditionResult>;
   setFeatureInterest: FeatureInterestResult;
   setImageStorageOptIn: SocialMediaAccountProfile;
+  setNotInterested: Scalars['Boolean']['output'];
   submitCorrection: Correction;
   submitReport: Report;
   subscribeToAccount: SubscribeToAccountResult;
@@ -1145,6 +1148,15 @@ export type MutationIgnoreSubsequentReportsArgs = {
 
 export type MutationMarkSubscriptionViewedArgs = {
   subscriptionId: Scalars['ID']['input'];
+};
+
+
+export type MutationNextDiscoveryBatchArgs = {
+  excludeIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  latitude?: InputMaybe<Scalars['Float']['input']>;
+  list: DiscoveryList;
+  longitude?: InputMaybe<Scalars['Float']['input']>;
+  timezone?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -1292,6 +1304,12 @@ export type MutationSetFeatureInterestArgs = {
 export type MutationSetImageStorageOptInArgs = {
   accountId: Scalars['ID']['input'];
   optedIn: Scalars['Boolean']['input'];
+};
+
+
+export type MutationSetNotInterestedArgs = {
+  eventId: Scalars['ID']['input'];
+  value: Scalars['Boolean']['input'];
 };
 
 
@@ -2294,6 +2312,7 @@ export type UpdateUserLocationInput = {
 export type UpdateUserSettingsInput = {
   hidePastEventsAfterDays?: InputMaybe<Scalars['Int']['input']>;
   keepViewHistory?: InputMaybe<Scalars['Boolean']['input']>;
+  personalizationEnabled?: InputMaybe<Scalars['Boolean']['input']>;
   pushNotificationsEnabled?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
@@ -2321,6 +2340,7 @@ export type UserSettings = {
   id: Scalars['ID']['output'];
   keepViewHistory: Scalars['Boolean']['output'];
   personalizationAvailable: Scalars['Boolean']['output'];
+  personalizationEnabled: Scalars['Boolean']['output'];
   pushNotificationsEnabled: Scalars['Boolean']['output'];
   updatedAt: Scalars['String']['output'];
 };
@@ -3296,6 +3316,7 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   ignoreSubsequentReports?: Resolver<ResolversTypes['Report'], ParentType, ContextType, RequireFields<MutationIgnoreSubsequentReportsArgs, 'reportId'>>;
   markJobsOpened?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   markSubscriptionViewed?: Resolver<ResolversTypes['Subscription'], ParentType, ContextType, RequireFields<MutationMarkSubscriptionViewedArgs, 'subscriptionId'>>;
+  nextDiscoveryBatch?: Resolver<Array<ResolversTypes['ID']>, ParentType, ContextType, RequireFields<MutationNextDiscoveryBatchArgs, 'list'>>;
   previewPostReextraction?: Resolver<ResolversTypes['StartPostReextractionPreviewResult'], ParentType, ContextType, Partial<MutationPreviewPostReextractionArgs>>;
   recordEventView?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationRecordEventViewArgs, 'eventId' | 'level'>>;
   refreshDiscoveryBucket?: Resolver<ResolversTypes['DiscoveryRefresh'], ParentType, ContextType, Partial<MutationRefreshDiscoveryBucketArgs>>;
@@ -3305,6 +3326,7 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   replayActorRun?: Resolver<ResolversTypes['ReplayActorRunResult'], ParentType, ContextType, RequireFields<MutationReplayActorRunArgs, 'actorRunId'>>;
   reportSystemError?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationReportSystemErrorArgs, 'input'>>;
   reprocessPayload?: Resolver<ResolversTypes['ReprocessResult'], ParentType, ContextType, RequireFields<MutationReprocessPayloadArgs, 'parserVersion' | 'payloadId'>>;
+  resetPersonalization?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   resolveAccountTypeClassificationReview?: Resolver<ResolversTypes['AccountTypeClassificationReview'], ParentType, ContextType, RequireFields<MutationResolveAccountTypeClassificationReviewArgs, 'accountType' | 'id'>>;
   resolveDefaultLocationChange?: Resolver<ResolversTypes['DefaultLocationChangeRequest'], ParentType, ContextType, RequireFields<MutationResolveDefaultLocationChangeArgs, 'action' | 'id'>>;
   resolvePromptToEventFilter?: Resolver<ResolversTypes['ResolvedAIEventFilterResult'], ParentType, ContextType, RequireFields<MutationResolvePromptToEventFilterArgs, 'prompt'>>;
@@ -3321,6 +3343,7 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   setCalendarAdditions?: Resolver<Array<ResolversTypes['ToggleCalendarAdditionResult']>, ParentType, ContextType, RequireFields<MutationSetCalendarAdditionsArgs, 'changes' | 'eventId'>>;
   setFeatureInterest?: Resolver<ResolversTypes['FeatureInterestResult'], ParentType, ContextType, RequireFields<MutationSetFeatureInterestArgs, 'featureId' | 'interested'>>;
   setImageStorageOptIn?: Resolver<ResolversTypes['SocialMediaAccountProfile'], ParentType, ContextType, RequireFields<MutationSetImageStorageOptInArgs, 'accountId' | 'optedIn'>>;
+  setNotInterested?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationSetNotInterestedArgs, 'eventId' | 'value'>>;
   submitCorrection?: Resolver<ResolversTypes['Correction'], ParentType, ContextType, RequireFields<MutationSubmitCorrectionArgs, 'eventId' | 'proposedData' | 'source'>>;
   submitReport?: Resolver<ResolversTypes['Report'], ParentType, ContextType, RequireFields<MutationSubmitReportArgs, 'eventId' | 'reason'>>;
   subscribeToAccount?: Resolver<ResolversTypes['SubscribeToAccountResult'], ParentType, ContextType, RequireFields<MutationSubscribeToAccountArgs, 'input'>>;
@@ -3848,6 +3871,7 @@ export type UserSettingsResolvers<ContextType = GraphQLContext, ParentType exten
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   keepViewHistory?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   personalizationAvailable?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  personalizationEnabled?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   pushNotificationsEnabled?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   updatedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;

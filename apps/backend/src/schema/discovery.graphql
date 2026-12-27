@@ -49,3 +49,24 @@ type DiscoveryRefresh {
 extend type Mutation {
   refreshDiscoveryBucket(timezone: String, latitude: Float, longitude: Float): DiscoveryRefresh!
 }
+
+# Story 15.8 (AD-68 rule 2, AD-69 rule 1, contracts section 3): mark or unmark an event as Not interested for the signed-in caller. `true` means the
+# event is live and marked (for `value: true`) or the mark is gone (for `value: false`); `false` only for `value: true` on an event that does not exist or is deleted. `value: true` is FORBIDDEN while
+# the server switch is off; `value: false` (Undo) is never blocked. A mark touches no bucket, no `inputs_changed_at`, no `discovered_ids`.
+extend type Mutation {
+  setNotInterested(eventId: ID!, value: Boolean!): Boolean!
+}
+
+# Story 15.9 (AD-66 rule 8, contracts section 3): the next batch of one list, for the signed-in caller. Up to 200 further ids, ranked for the user, with
+# `excludeIds` (at most 1,000) and their merge winners left out before ranking; returned, never stored. It takes one slot of the on-demand budget
+# (30 minutes, 6 per day, no exemption). An empty list means refused, used up, failed or not available (switch or personalization off); never an error.
+extend type Mutation {
+  nextDiscoveryBatch(list: DiscoveryList!, timezone: String, excludeIds: [ID!], latitude: Float, longitude: Float): [ID!]!
+}
+
+# Story 15.10 (AD-68 rule 2, FR153, contracts section 3): the reset, for the signed-in caller. In one transaction it deletes the stored list and every
+# Not interested mark, empties the discovered record and sets `reset_at` and `inputs_changed_at`. It keeps history, favorites, the calendar, saved
+# locations, the setting and the on-demand budget. It works whatever the server switch and the user's setting say. Always `true` when signed in.
+extend type Mutation {
+  resetPersonalization: Boolean!
+}

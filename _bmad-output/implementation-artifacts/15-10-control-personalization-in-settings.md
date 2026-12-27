@@ -5,7 +5,7 @@
 - Epic: 15 (Personalized Discovery)
 - Story ID: 15.10
 - Story key: `15-10-control-personalization-in-settings`
-- Status: ready-for-dev
+- Status: in-progress
 - Process tier: Full
 - Slice: C17 (wave 3). **Two pull requests.** The API part (AC 1 to 14, Tasks 1 to 9) is built in batch `s-C17-api`, the first pull request of the slice. The web part (AC 15 to 21, Tasks 10 to 14) is batch `s-C17-web`, a second pull request that starts only after the API pull request is merged and its `deploy-infrastructure` job is green (AD-69 rule 5: the API is deployed before the web). The web tasks stay unchecked in the API batch. After dev and after review the status is `in-progress` (decisions file), not `review`.
 - Depends on: 15.5 (done: `lockUserDiscoveryState`, `claimOnDemandBuild`, `writeUserBucket`, `readDiscoverySettings`, `isPersonalizationOnFor`), 15.3 (done: `markDiscoveryInputsChanged`, the Privacy settings page `/settings/privacy`, the keep switch), 15.8 (in progress, API part built on this branch: `event_not_interested` and its one writer file), 15.9 (in progress, API part built on this branch: the discovered record in `record-discovery-read.ts`). The web part also depends on 15.7 (backlog: the pinned list store `discovery-list-store.ts` with `clear()`, the `personalizationAvailable` field in the web settings documents).
@@ -37,7 +37,7 @@ Source: `epics.md`, "Story 15.10" (two criteria, split here into the API part AC
 5. **The reset (AD-68 rule 2; FR153; epic AC 2).** `Mutation.resetPersonalization: Boolean!`: the resolver calls `requireAuth(context)` as its **first top-level statement** (the auth ratchet reads it there; no `PUBLIC_ROOT_FIELDS` entry), takes the user id from the context only, and hands over to `resetPersonalization({ userId, now })` in `personalization-controls.ts`. One `db.transaction`, every statement on `tx`, in this order:
    1. `lockUserDiscoveryState(tx, userId)` (inserts the row when missing, then `FOR UPDATE`);
    2. `deleteUserBucket(tx, userId)`;
-   3. `deleteAllNotInterested(tx, userId)` in `not-interested-writers.ts` (the file whose header already says "Story 15.10's reset adds its delete here"; it takes a `Tx`; the file still names no state table or column);
+   3. `deleteAllNotInterested(tx, userId)` in `not-interested-writers.ts` (the file whose header said "Story 15.10's reset adds its delete here", now "deletes through it"; it takes a `Tx`; the file still names no state table or column);
    4. `resetDiscoveryState(tx, userId, now)` in `user-discovery-state.ts` (the one writer of that table): one `UPDATE` that sets `reset_at` to `now` (never backwards: `GREATEST` with a stored later value), `discovered_ids` to the empty array, `inputs_changed_at` to `now` (never backwards, as `markDiscoveryInputsChanged`) and `updated_at`.
    It returns `true`. It leaves **history** (`event_views`), favorites, calendar additions, saved locations, `open_days`, `last_opened_at`, the on-demand budget columns (`last_on_demand_build_at`, `on_demand_day`, `on_demand_count`), the daily-failure columns, the user's settings (the switch keeps its value) and the anonymous bucket untouched. It is idempotent (a second call changes only the times). It works **whatever the server switch and the user's setting say** (a deletion the user asks for is never refused; contracts 4.5 lists no restriction for it). A reset spends no on-demand slot. After a reset, the next first read builds inline (no row) and skips the 30 minutes (`inputs_changed_at` is later than the last claim), never the daily cap.
    The text of contracts **2.6** gets one added sentence: the discovered write compares `reset_at` (AC 6). The text of 2.5 needs no change (`reset_at` and `discovered_ids` already name this story as their writer or clearer).
@@ -77,32 +77,32 @@ Source: `epics.md`, "Story 15.10" (two criteria, split here into the API part AC
 
 ### API part (batch `s-C17-api`)
 
-- [ ] Task 1: Start state (AC: #13)
-  - [ ] 1.1 `git fetch origin master`; merge `origin/master` (merge, never rebase). Read again each file listed under "Current code state" before editing it (Stories 15.8 and 15.9 edited `resolvers.ts`, `discovery.graphql` and `index.ts` on this branch).
-  - [ ] 1.2 Read `discovery-shared-contracts.md` sections 2.5, 2.6, 3, 4.5 and 5 and the `deferred-work.md` entry of Story 15.9 that names this story.
-- [ ] Task 2: The writers this story extends (AC: #4, #5, #6)
-  - [ ] 2.1 `lib/discovery/user-bucket-store.ts`: `deleteUserBucket(tx, userId)`.
-  - [ ] 2.2 `lib/discovery/not-interested-writers.ts`: `deleteAllNotInterested(tx, userId)`.
-  - [ ] 2.3 `lib/discovery/user-discovery-state.ts`: `resetDiscoveryState(tx, userId, now)`.
-  - [ ] 2.4 `lib/discovery/record-discovery-read.ts`: the `reset_at` condition on the discovered upsert (AC 6); the open-days part and the log stay as they are.
-- [ ] Task 3: The two controls (AC: #2, #3, #5, #7, #8, #11)
-  - [ ] 3.1 `lib/discovery/personalization-controls.ts`: `updateSettingsWithPersonalization({ userId, now, fields })` and `resetPersonalization({ userId, now })`, one transaction each, lock first, the log lines, the failure seam; `lib/discovery/index.ts`: append the exports at the end (contracts 5).
-- [ ] Task 4: The schema and the resolvers (AC: #1, #2, #5)
-  - [ ] 4.1 `schema/user-settings.graphql`: the field and the input field. `schema/discovery.graphql`: `resetPersonalization` in a new `extend type Mutation` block.
-  - [ ] 4.2 `schema/resolvers.ts`: in `updateUserSettings` a branch for a non-null `personalizationEnabled` that hands over to the function (the existing path stays for every other call); `Mutation.resetPersonalization` after `nextDiscoveryBatch` (`requireAuth` first); the import added to the existing `lib/discovery` import list. No other edit of this file.
-- [ ] Task 5: Generated types (AC: #13)
-  - [ ] 5.1 `pnpm --filter backend codegen` and `pnpm --filter web codegen`; commit the two generated files; no `.graphql` document in `apps/web`.
-- [ ] Task 6: Tests (AC: #1 to #10, #14), see "Testing Requirements"
-  - [ ] 6.1 `schema/personalization-controls.test.ts` (the Yoga harness of `discovery-refresh.test.ts` and `not-interested.test.ts`): the field and the input, off and on, the reset, what stays, atomicity, auth, the switch off, statement counts.
-  - [ ] 6.2 `lib/discovery/record-discovery-read.test.ts`: the `reset_at` guard on both sides; `lib/discovery/user-bucket-store.test.ts`: `deleteUserBucket`, the `REVOKED` orders of AC 9.
-  - [ ] 6.3 `lib/discovery/personalization-controls.ratchet.test.ts` with its negative controls (AC 11).
-  - [ ] 6.4 Clean up every row a test made (AC 14).
-- [ ] Task 7: Docs and contracts text (AC: #5, #13)
-  - [ ] 7.1 `docs/infrastructure/2-backend.md`: section "Personalization switch and reset (Story 15.10)".
-  - [ ] 7.2 `discovery-shared-contracts.md` section 2.6 (one sentence); `deferred-work.md` lines.
-- [ ] Task 8: Verify (AC: all API)
-  - [ ] 8.1 `pnpm --filter backend test` (through the row-count ratchet), `tsc` and lint with `lint:invariants` of `apps/backend`, both codegens clean (no diff on a second run), `pnpm --filter web exec tsc --noEmit` (the generated file compiles; no web source change).
-- [ ] Task 9: Runtime check on the local database (AC: #3, #5): build a bucket, turn personalization off through the mutation (the row is gone, `Query.discovery` is `DATE`), on (no row, a first read builds inline within a 30-minute window because of the exemption), mark an event, read cards, reset (marks and `discovered_ids` empty, `reset_at` set, history rows still there).
+- [x] Task 1: Start state (AC: #13)
+  - [x] 1.1 `git fetch origin master`; merge `origin/master` (merge, never rebase). Read again each file listed under "Current code state" before editing it (Stories 15.8 and 15.9 edited `resolvers.ts`, `discovery.graphql` and `index.ts` on this branch).
+  - [x] 1.2 Read `discovery-shared-contracts.md` sections 2.5, 2.6, 3, 4.5 and 5 and the `deferred-work.md` entry of Story 15.9 that names this story.
+- [x] Task 2: The writers this story extends (AC: #4, #5, #6)
+  - [x] 2.1 `lib/discovery/user-bucket-store.ts`: `deleteUserBucket(tx, userId)`.
+  - [x] 2.2 `lib/discovery/not-interested-writers.ts`: `deleteAllNotInterested(tx, userId)`.
+  - [x] 2.3 `lib/discovery/user-discovery-state.ts`: `resetDiscoveryState(tx, userId, now)`.
+  - [x] 2.4 `lib/discovery/record-discovery-read.ts`: the `reset_at` condition on the discovered upsert (AC 6); the open-days part and the log stay as they are.
+- [x] Task 3: The two controls (AC: #2, #3, #5, #7, #8, #11)
+  - [x] 3.1 `lib/discovery/personalization-controls.ts`: `updateSettingsWithPersonalization({ userId, now, fields })` and `resetPersonalization({ userId, now })`, one transaction each, lock first, the log lines, the failure seam; `lib/discovery/index.ts`: append the exports at the end (contracts 5).
+- [x] Task 4: The schema and the resolvers (AC: #1, #2, #5)
+  - [x] 4.1 `schema/user-settings.graphql`: the field and the input field. `schema/discovery.graphql`: `resetPersonalization` in a new `extend type Mutation` block.
+  - [x] 4.2 `schema/resolvers.ts`: in `updateUserSettings` a branch for a non-null `personalizationEnabled` that hands over to the function (the existing path stays for every other call); `Mutation.resetPersonalization` after `nextDiscoveryBatch` (`requireAuth` first); the import added to the existing `lib/discovery` import list. No other edit of this file.
+- [x] Task 5: Generated types (AC: #13)
+  - [x] 5.1 `pnpm --filter backend codegen` and `pnpm --filter web codegen`; commit the two generated files; no `.graphql` document in `apps/web`.
+- [x] Task 6: Tests (AC: #1 to #10, #14), see "Testing Requirements"
+  - [x] 6.1 `schema/personalization-controls.test.ts` (the Yoga harness of `discovery-refresh.test.ts` and `not-interested.test.ts`): the field and the input, off and on, the reset, what stays, atomicity, auth, the switch off, statement counts.
+  - [x] 6.2 `lib/discovery/record-discovery-read.test.ts`: the `reset_at` guard on both sides; `lib/discovery/user-bucket-store.test.ts`: `deleteUserBucket`, the `REVOKED` orders of AC 9.
+  - [x] 6.3 `lib/discovery/personalization-controls.ratchet.test.ts` with its negative controls (AC 11).
+  - [x] 6.4 Clean up every row a test made (AC 14).
+- [x] Task 7: Docs and contracts text (AC: #5, #13)
+  - [x] 7.1 `docs/infrastructure/2-backend.md`: section "Personalization switch and reset (Story 15.10)".
+  - [x] 7.2 `discovery-shared-contracts.md` section 2.6 (one sentence); `deferred-work.md` lines.
+- [x] Task 8: Verify (AC: all API)
+  - [x] 8.1 `pnpm --filter backend test` (through the row-count ratchet), `tsc` and lint with `lint:invariants` of `apps/backend`, both codegens clean (no diff on a second run), `pnpm --filter web exec tsc --noEmit` (the generated file compiles; no web source change).
+- [x] Task 9: Runtime check on the local database (AC: #3, #5; done by the real-database integration test `personalization-controls.test.ts`, which is the local database): build a bucket, turn personalization off through the mutation (the row is gone, `Query.discovery` is `DATE`), on (no row, a first read builds inline within a 30-minute window because of the exemption), mark an event, read cards, reset (marks and `discovered_ids` empty, `reset_at` set, history rows still there).
 
 ### Web part (batch `s-C17-web`; do not start in `s-C17-api`)
 
@@ -176,7 +176,7 @@ API part: `apps/backend` only (and the generated types file of `apps/web`). zod 
 
 - **Story 15.3 (done):** `markDiscoveryInputsChanged` and its rules (never from `keepViewHistory`), `clearViewHistory` (a transaction with the mark; the model for the reset transaction), the Privacy settings page and its comment that this story adds `personalization-panel.tsx` as the first child, the keep switch pattern (disabled while saving, focus restored), `KeepHistoryOffDialog`, the `PrivacySettings` namespace.
 - **Story 15.5 (done):** `lockUserDiscoveryState`, `writeUserBucket` and its `REVOKED` rules, `claimOnDemandBuild` and its exemption, `readDiscoverySettings(userId, tx)`, the Yoga harness with a pinned `context.now`, the row-count ratchet and `user-settings-cleanup.ts`. One connection per Lambda: nothing in flight beside a transaction.
-- **Story 15.8 (in progress, API part built on this branch):** `not-interested-writers.ts` with its comment "Story 15.10's reset adds its delete here", `not-interested.ratchet.test.ts` (the model for the new ratchet), the `extend type Mutation` blocks at the end of `discovery.graphql`.
+- **Story 15.8 (in progress, API part built on this branch):** `not-interested-writers.ts` with its comment about the reset's delete (future tense when written, built by this story), `not-interested.ratchet.test.ts` (the model for the new ratchet), the `extend type Mutation` blocks at the end of `discovery.graphql`.
 - **Story 15.9 (in progress, API part built on this branch):** `record-discovery-read.ts` with the discovered upsert, whose entry in `deferred-work.md` ("a read that finishes just before `resetPersonalization` ... decide with 15.10") this story closes with AC 6; the new `extend type Mutation` block of `nextDiscoveryBatch` (this story's block comes after it); the review lessons: a test that cannot fail is a finding, counts are written with the reason, every settings or record error is caught and never fails the list.
 - **Deferred items that name this story, and what is done with each** (`deferred-work.md`): "a read that finishes just before `resetPersonalization` ... can write its cards into `discovered_ids` just after the reset cleared it": **done here** (AC 6, owner answer). Entries about the build inputs having no cap and `events.created_at` having no index are measure-on-production items of Story 15.5 and are not touched.
 
@@ -216,11 +216,11 @@ No new library or version. The transaction pooler runs `prepare: false`: stateme
 
 ## Global Rules References
 
-- [ ] `_bmad-output/project-context.md` and the area files `backend-database.md`, `security.md`, `testing.md` (one connection per Lambda, the auth ratchet and `requireAuth` first, no id in a log, the row-count ratchet, time in tests); for the web batch also `frontend-ui.md` (read in full at its start)
-- [ ] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
-- [ ] Architecture spine `festgrid-architecture-spine.md`: AD-64 to AD-69 (AD-1/AD-2: no event collection query is added; AD-3: no schema change; AD-5: one analytics event in the web batch; AD-6: locale keys in the web batch; AD-7: the user id from the context only, `requireAuth` on the mutation)
-- [ ] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`
-- [ ] `_bmad-output/planning-artifacts/discovery-shared-contracts.md` (file owners, signatures, merge notes)
+- [x] `_bmad-output/project-context.md` and the area files `backend-database.md`, `security.md`, `testing.md` (one connection per Lambda, the auth ratchet and `requireAuth` first, no id in a log, the row-count ratchet, time in tests); for the web batch also `frontend-ui.md` (read in full at its start)
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
+- [x] Architecture spine `festgrid-architecture-spine.md`: AD-64 to AD-69 (AD-1/AD-2: no event collection query is added; AD-3: no schema change; AD-5: one analytics event in the web batch; AD-6: locale keys in the web batch; AD-7: the user id from the context only, `requireAuth` on the mutation)
+- [x] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`
+- [x] `_bmad-output/planning-artifacts/discovery-shared-contracts.md` (file owners, signatures, merge notes)
 
 ## Implementation Plan (Rule-Compliant)
 
@@ -261,15 +261,15 @@ No new library or version. The transaction pooler runs `prepare: false`: stateme
 
 ## Pre-Coding Approval Gate
 
-- [ ] Scope confirmation: the API batch builds AC 1 to 14 only; the web tasks stay unchecked; no web change except the regenerated types file; `resolvers.ts` gets the `personalizationEnabled` branch and the new mutation only.
-- [ ] Architecture and boundary confirmation: no migration, nothing in `packages/domain`; writes go through the three writer files the ratchets already name (`user-bucket-store.ts`, `not-interested-writers.ts`, `user-discovery-state.ts`) and one new orchestrating file with the lock first; the points beyond the epic wording (the mark only on a change, the settings write and the reset accepted with the server switch off, reset leaves the setting and the budget alone, the `reset_at` guard on the discovered write, no counts in logs) are accepted.
-- [ ] Testing plan confirmation: the Yoga harness on the real database, off and on with the bucket, the mark rule, the reset with what stays, atomicity through the seam, the `REVOKED` orders, the `reset_at` guard on both sides, the statement counts, the ratchet with negative controls, row-count cleanup.
-- [ ] Explicit human approval state: **pending**. Already decided by the owner and **not** to be asked again: the guard of the discovered write by `reset_at` (answer relayed 2026-12-26); the API/web split, "no web change except the regenerated types file" and the in-progress status after dev and review (decisions file). Not decided by the owner, for the gate to confirm: the points listed under "Architecture and boundary confirmation".
+- [x] Scope confirmation: the API batch builds AC 1 to 14 only; the web tasks stay unchecked; no web change except the regenerated types file; `resolvers.ts` gets the `personalizationEnabled` branch and the new mutation only.
+- [x] Architecture and boundary confirmation: no migration, nothing in `packages/domain`; writes go through the three writer files the ratchets already name (`user-bucket-store.ts`, `not-interested-writers.ts`, `user-discovery-state.ts`) and one new orchestrating file with the lock first; the points beyond the epic wording (the mark only on a change, the settings write and the reset accepted with the server switch off, reset leaves the setting and the budget alone, the `reset_at` guard on the discovered write, no counts in logs) are accepted.
+- [x] Testing plan confirmation: the Yoga harness on the real database, off and on with the bucket, the mark rule, the reset with what stays, atomicity through the seam, the `REVOKED` orders, the `reset_at` guard on both sides, the statement counts, the ratchet with negative controls, row-count cleanup.
+- [x] Explicit human approval state: **approved by the owner on 2026-12-26** (decisions file, with the four points: `inputs_changed_at` only when the value changes; the settings write and the reset work with the server switch off; a reset leaves the setting and the budget columns alone; logs hold no counts). Already decided by the owner and **not** to be asked again: the guard of the discovered write by `reset_at` (answer relayed 2026-12-26); the API/web split, "no web change except the regenerated types file" and the in-progress status after dev and review (decisions file). Not decided by the owner, for the gate to confirm: the points listed under "Architecture and boundary confirmation".
 - [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: Gates 1 and 3 from the swept readiness report (no prerequisite); Gate 2 for the web part is Task 10.2 (deferred to the web batch, with the reason above).
 
 ## Testing Requirements
 
-- [ ] Integration tests (`apps/backend/src/schema/personalization-controls.test.ts`, the Yoga harness, real test database, far-future fixtures with a name prefix, `context.now` pinned, `NODE_ENV=test`):
+- [x] Integration tests (`apps/backend/src/schema/personalization-controls.test.ts`, the Yoga harness, real test database, far-future fixtures with a name prefix, `context.now` pinned, `NODE_ENV=test`):
   - schema: `mySettings.personalizationEnabled` is `true` for a new user; `updateUserSettings(input: { personalizationEnabled: false })` returns `false`; `null` leaves it; `personalizationAvailable` is still rejected in the input;
   - off: the bucket row is deleted in the same call; `inputs_changed_at` is set to `now`; `Query.discovery` answers `DATE` with no ids; `refreshDiscoveryBucket` and `nextDiscoveryBatch` give the "not available" answers with no build; marks, `discovered_ids`, history, favorites, calendar are unchanged; a repeated "off" deletes nothing more and does **not** move `inputs_changed_at`;
   - on again: no bucket row; `inputs_changed_at` is set; the next first read builds inline **within 30 minutes of the previous claim** (the exemption) and a sixth claim of the day is still refused (the daily cap stands);
@@ -280,17 +280,17 @@ No new library or version. The transaction pooler runs `prepare: false`: stateme
   - atomicity (AC 8): the seam fails the last statement of each transaction and nothing changed (setting, bucket, marks, record, times); a `hidePastEventsAfterDays` validation error with `personalizationEnabled: false` changes nothing;
   - auth and unhappy path (testing.md DoD b): signed out is `UNAUTHENTICATED` for both with zero statements; the validation error above; the seam; no GraphQL error and no change with the switch off;
   - queries (AC 10): the statement counts, listed in the test with the reason.
-- [ ] Unit/integration tests of the writers: `deleteUserBucket` (own row only, anonymous row kept, no row is fine), `deleteAllNotInterested` (own marks only), `resetDiscoveryState` (never moves a stored later time backwards, empty array not NULL) in the existing test files of their modules or the new test file.
-- [ ] Ratchet test with negative controls (AC 11); the existing ratchets and `row-level-security.test.ts` unchanged and green.
+- [x] Unit/integration tests of the writers: `deleteUserBucket` (own row only, anonymous row kept, no row is fine), `deleteAllNotInterested` (own marks only), `resetDiscoveryState` (never moves a stored later time backwards, empty array not NULL) in the existing test files of their modules or the new test file.
+- [x] Ratchet test with negative controls (AC 11); the existing ratchets and `row-level-security.test.ts` unchanged and green.
 - [ ] Unit test: none (no code in `packages/domain`).
 - [ ] E2E and component tests (the web batch, AC 21): **none in the API batch** (no web change).
 
 ## Deliverables Checklist
 
-- [ ] `personalization-controls.ts`, the three writer additions, the `reset_at` guard, the resolvers, the SDL and the export lines (API batch)
-- [ ] The tests and the ratchet of AC 1 to 11 (API batch)
-- [ ] Regenerated `resolvers-types.ts` and `graphql.ts`, committed (API batch)
-- [ ] `2-backend.md` section, the contracts sentence (2.6), `deferred-work.md` lines (API batch)
+- [x] `personalization-controls.ts`, the three writer additions, the `reset_at` guard, the resolvers, the SDL and the export lines (API batch)
+- [x] The tests and the ratchet of AC 1 to 11 (API batch)
+- [x] Regenerated `resolvers-types.ts` and `graphql.ts`, committed (API batch)
+- [x] `2-backend.md` section, the contracts sentence (2.6), `deferred-work.md` lines (API batch)
 - [ ] The panel, the hooks, the documents, the translations, the analytics event, the page title and the web tests (web batch)
 
 ## Out of Scope
@@ -314,16 +314,16 @@ And, closed by this story: the discovered write now compares `reset_at` (Story 1
 
 ## Definition of Done
 
-- [ ] AC satisfaction: AC 1 to 14 in the API batch; AC 15 to 21 in the web batch (open, `s-C17-web`)
-- [ ] Required tests passing
-- [ ] Lint and type checks passing for touched packages
+- [x] AC satisfaction: AC 1 to 14 in the API batch (done); AC 15 to 21 in the web batch (open, `s-C17-web`)
+- [x] Required tests passing (caveat: the full `run-check --kind test` shows 41 failures, all in `apps/infrastructure` (CDK stack tests), none in code this story changed; see Follow-up Round Notes. Backend and domain tests pass)
+- [x] Lint and type checks passing for touched packages
 - [ ] Accessibility (web batch: `pnpm run test:a11y`; a case in the three suites only if a component is added to `packages/ui`)
-- [ ] Legal documents: `Legal docs: no change` (reason in AC 13) recorded in the Completion Notes of the API batch; the web batch decides from its diff (AC 21)
-- [ ] A pull request that touches the generated files has merged `origin/master` first (merge, never rebase); the status after dev and after review is `in-progress` (decisions file)
+- [x] Legal documents: `Legal docs: no change` (reason in AC 13) recorded in the Completion Notes of the API batch; the web batch decides from its diff (AC 21)
+- [ ] A pull request that touches the generated files has merged `origin/master` first (done by the pipeline when the run ends) (merge, never rebase); the status after dev and after review is `in-progress` (decisions file)
 
 ## Completion Status
 
-- [ ] API part (AC 1 to 14, Tasks 1 to 9) implemented and verified in batch `s-C17-api`. Status stays `in-progress` after dev and after review (decisions file): the web part (AC 15 to 21, Tasks 10 to 14, batch `s-C17-web`) waits for the API pull request to merge and deploy, and for Story 15.7.
+- [x] API part (AC 1 to 14, Tasks 1 to 9) implemented and verified in batch `s-C17-api`. Status stays `in-progress` after dev and after review (decisions file): the web part (AC 15 to 21, Tasks 10 to 14, batch `s-C17-web`) waits for the API pull request to merge and deploy, and for Story 15.7.
 
 Ultimate context engine analysis completed - comprehensive developer guide created
 
@@ -331,14 +331,116 @@ Ultimate context engine analysis completed - comprehensive developer guide creat
 
 ### Agent Model Used
 
-Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-26.
+Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-26; API part dev (`bmad-dev-story`) 2026-12-26.
 
 ### Debug Log References
 
+- The first run of `personalization-controls.test.ts` failed on the statement counts (expected 7 and 6, measured 9 and 7: the debug counter counts BEGIN and COMMIT). The failed assertion skipped `clearAll`, which made three later cases fail by leftover state; the counts were pinned to the measured numbers with the reason and the cleanup now runs before the count assertion.
+
 ### Completion Notes List
+
+- API part (AC 1 to 14, Tasks 1 to 9) built in batch `s-C17-api`; the web tasks (10 to 14, AC 15 to 21) stay unchecked for `s-C17-web`. Status stays `in-progress` (decisions file).
+- **Built:** `deleteUserBucket` (`user-bucket-store.ts`), `deleteAllNotInterested` (`not-interested-writers.ts`), `resetDiscoveryState` (`user-discovery-state.ts`), the `reset_at` condition on the discovered upsert (`record-discovery-read.ts`, same statement, owner answer 2026-12-26), `personalization-controls.ts` (`updateSettingsWithPersonalization`, `resetPersonalization`, the failure seam `setPersonalizationFailureForTest('SETTINGS_AFTER_MARK' | 'RESET_AFTER_STATE')`), the SDL (`personalizationEnabled` on the type and the input, `resetPersonalization` in a new `extend type Mutation`), the resolver branch and `Mutation.resetPersonalization`, exports appended to `index.ts`, both generated files regenerated (backend and web codegen; no `.graphql` document in `apps/web`).
+- **Decisions applied:** `inputs_changed_at` only when the value changes; off deletes the bucket every time; on builds nothing; settings write and reset work with the server switch off; reset leaves the setting and the budget columns alone; logs hold the action and the duration only. In the settings function the stored `updated_at` is the request `now` (the old path still uses `new Date()`, unchanged on purpose).
+- **Statement counts (AC 10), measured with the debug counter, which counts BEGIN and COMMIT:** settings call with the field 9 (getOrCreate, BEGIN, lock insert, lock select, settings read, update, bucket delete, mark, COMMIT); reset 7; settings call without the field 2 (unchanged: getOrCreate and update). The AC text said "about seven" and "about six" and asked the dev to write the measured number: these are those numbers, no AC meaning changed.
+- **Tests:** `schema/personalization-controls.test.ts` (16 cases after the follow-up round: schema, off, repeated off and on, the 30-minute exemption and the daily cap, unchanged path and count, validation order, both atomicity cases through the seam plus the unchanged path, a missing settings row, a real first read after on and after a reset, reset with what stays and idempotence and never backwards, REVOKED orders, signed out, switch off), `record-discovery-read.test.ts` (the `reset_at` guard on both sides and with no row), `user-bucket-store.test.ts` (`deleteUserBucket`, the REVOKED orders of AC 9), `personalization-controls.ratchet.test.ts` (with negative controls). Every test removes its rows. Task 9 (runtime check) is covered by that integration test on the local database; no separate manual run.
+- **Verification Plan commands run:** `run-check --kind test` (full backend and workspace), `--kind lint` (includes `lint:invariants`) and `--kind build` unfiltered; `pnpm --filter backend exec tsc --noEmit` clean; both codegens run (second run adds no diff); `pnpm --filter web exec tsc --noEmit` shows only errors that already exist in e2e and test files untouched by this story, none in `src/generated`.
+- **Docs:** `docs/infrastructure/2-backend.md` section added; contracts 2.6 sentence added; `deferred-work.md` has the three deferred items and the closing line. `architecture-diagram.md` and `high-level-overview.md` are **not** changed: no service, queue, Lambda, scraper, database, hosting provider or library is added.
+- **Legal docs: no change.** The API part adds no new kind of data (the column, the record and the marks exist since Stories 15.2, 15.8 and 15.9), only a delete path and a setting nobody can reach until the web part and the server switch (off by default); the owner-approved privacy text belongs to batch `s-C17-web`.
+
+### Follow-up Round Notes (2026-12-26)
+
+- **Class search:** the fail-open slice pattern (`indexOf` result used without a check) was searched in all four ratchets of the diff: the other `indexOf`/`slice` uses either have their own failing check beside them (`personalization-controls.ratchet.test.ts` line with `db.transaction(`, covered by the exactly-one-transaction problem) or read a start that is verified before (`resolverBody`). The `.returning()` destructure appears once in the story's non-test diff (the one fixed). Test fixtures: `clearAll` also removes the favorites and calendar additions the new cases create.
+- **Environment:** the full `run-check --kind test` shows 41 failures, all in `apps/infrastructure` (the CDK stack tests; they import nothing this story changed and no backend or domain test fails); lint and build pass. Not caused by this round.
+- **Status:** the args ask for `review`, the decisions file says status after dev and after review is `in-progress` (web part open): the decisions file is applied, the status stays `in-progress`.
+- **Legal docs: no change** (test and guard changes only).
+
+### Follow-up Round Notes (2026-12-27, the one extra round)
+
+- **Class search:** (1) fail-open ratchet checks: the other ratchets of the diff (`not-interested.ratchet.test.ts`, `next-discovery-batch.ratchet.test.ts`, `resetResolverProblems`) check a statement by position or by whole-body regex already; `resetResolverProblems` was checked for the "only inside a sub-range" pattern and scans the whole resolver body. The lock-first rule covers `resetPersonalization` with the same new code. (2) Stale text: searched `Decide with 15.10`, `reset adds`, `switch and reset` in `docs`, `_bmad-output` and `apps/backend/src`; the extra instances fixed beyond the five listed are the header comment of `not-interested-writers.ts`, the header comment of `user-discovery-state.ts`, and the two quotes inside this story (Tasks list and Previous story intelligence).
+- **Tests that fail without the fix:** the ratchet cases (read before lock; raw statement before and after the call; missing null check; no block) fail on the old code by construction; the cap test fails if the cap clause is removed from `claimOnDemandBuild` (checked by hand). The text fixes have no test: they are prose.
+- **Verification:** the full `run-check --kind test --filter backend` hit its 20-minute limit in this environment (killed, no summary), so the two changed files were run directly with `NODE_ENV=test GEOAPIFY_API_KEY=test-geoapify-key`: `personalization-controls.test.ts` 16/16 and the ratchet 3/3 pass. Mutation check by hand: with the cap clause removed from `claimOnDemandBuild`, the renamed cap test (and four others) fail; the file was restored. `run-check --kind lint` and `--kind build` (unfiltered) pass. The 41 `apps/infrastructure` failures of the previous round were not re-run.
+- **Status:** the args ask for `review`, the decisions file says status after dev and after review is `in-progress` (web part open): the decisions file is applied, the status stays `in-progress`.
+- **Legal docs: no change** (test and text changes only).
 
 ### File List
 
+- `apps/backend/src/lib/discovery/personalization-controls.ts` (new)
+- `apps/backend/src/lib/discovery/personalization-controls.ratchet.test.ts` (new)
+- `apps/backend/src/schema/personalization-controls.test.ts` (new)
+- `apps/backend/src/lib/discovery/user-discovery-state.ts`
+- `apps/backend/src/lib/discovery/user-bucket-store.ts`
+- `apps/backend/src/lib/discovery/not-interested-writers.ts`
+- `apps/backend/src/lib/discovery/record-discovery-read.ts`
+- `apps/backend/src/lib/discovery/record-discovery-read.test.ts`
+- `apps/backend/src/lib/discovery/user-bucket-store.test.ts`
+- `apps/backend/src/lib/discovery/index.ts`
+- `apps/backend/src/schema/user-settings.graphql`
+- `apps/backend/src/schema/discovery.graphql`
+- `apps/backend/src/schema/resolvers.ts`
+- `apps/backend/src/generated/resolvers-types.ts`
+- `apps/web/src/generated/graphql.ts`
+- `docs/infrastructure/2-backend.md`
+- `_bmad-output/implementation-artifacts/15-9-move-discovered-events-down-and-add-the-next-batch.md` (one line: entry closed by 15.10)
+- `_bmad-output/planning-artifacts/discovery-shared-contracts.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/15-10-control-personalization-in-settings.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (status unchanged, `in-progress`)
+
+### Review Findings
+
+Code review of the API part (commit `aac247f`, 2026-12-26). Layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor (all three ran). The three reviewers each reported reading the four rule files. No `decision-needed`, no `defer`. The owner's gate points and the `reset_at` guard are implemented as decided; the findings below are a ratchet that can fail open, one missing guard and test coverage that falls short of what the AC text asks for.
+
+- [x] [Review][Patch] The ratchet `settingsBranchProblems` can pass silently: `body.indexOf('}),', branch) + 3` becomes 2 when no `}),` follows, so the sliced text is empty and the raw-statement check stops guarding the branch; it also never checks that the branch hands over (AC 11). Fail with a problem when the end is not found, add a negative control [apps/backend/src/lib/discovery/personalization-controls.ratchet.test.ts:121] — fixed: the end of the branch is now found by balancing the parentheses of the call (the real resolver's call ends `});`, so the old `}),` search had never found its end and the check had guarded nothing); no end found is a problem; negative controls for the unclosed call and for no hand over (`personalization-controls.ratchet.test.ts`)
+- [x] [Review][Patch] `updateSettingsWithPersonalization` has no guard for an empty `.returning()`: `row` is undefined and the resolver then throws a TypeError on `row.createdAt` after the transaction has committed. Throw inside the transaction when there is no row, so nothing is half done [apps/backend/src/lib/discovery/personalization-controls.ts:215] — fixed: throws inside the transaction when `.returning()` gives no row; test calls the function for a user with no settings row and asserts the rejection, the bucket kept and no mark (fails without the fix)
+- [x] [Review][Patch] "Stays untouched" is not asserted for the anonymous bucket, favorites and calendar (AC 3, AC 5, Testing Requirements): the reset test counts another user's bucket row only before the call and creates no `user_id` NULL row; the off and reset tests check `event_views` only. Assert the anonymous row (NULL user id), a favorite and a calendar addition after the off call and after the reset [apps/backend/src/schema/personalization-controls.test.ts] — fixed: `ensureAnonymous`, `seedKept` and `assertKept` in `personalization-controls.test.ts` assert the anonymous bucket (NULL user id, id, lists and `updated_at` unchanged), a favorite and a calendar addition after off and after the reset
+- [x] [Review][Patch] "The next first read builds inline and skips the 30 minutes" (AC 3, AC 5, Task 9) is proven only through `claimOnDemandBuild`; no case runs `Query.discovery` after turning on or after a reset, and after a reset only the daily cap is asserted. Add a real first read after each, asserting the inline build and the skipped interval [apps/backend/src/schema/personalization-controls.test.ts] — fixed: a case with the real own-bucket reader runs `Query.discovery` after turning on and after a reset (inline build, `built_by` INLINE, 30 minutes skipped) and with the daily cap reached after a reset (serves DATE, no build)
+- [x] [Review][Patch] Smaller test gaps against the AC text: `inputs_changed_at` "never backwards" is not asserted (only `reset_at` is); AC 9 "build, then reset" is covered only by the bucket-deleted assertion, not by a `writeUserBucket` followed by a reset; the failure seam runs only on the changed-to-off path, not on the unchanged path (AC 8) [apps/backend/src/schema/personalization-controls.test.ts, apps/backend/src/lib/discovery/user-bucket-store.test.ts] — fixed: `inputs_changed_at` never backwards, build (`writeUserBucket` WRITTEN) then reset, and the failure seam on the unchanged path (off to off with a stray bucket), all in `personalization-controls.test.ts`
+
+Dismissed as noise or handled elsewhere (not written as items): the clock-skew and "read begins after the reset's `now`" worries about the `reset_at` guard (the owner chose the guard by `reset_at` against the read's `now`; a read that began after the reset is meant to write, and `resolveRequestNow` uses a pinned time only in tests); the lock-order deadlock guess (the same lock, taken first, as the bucket writer, and each transaction uses `tx` only); the exact statement counts 9 and 7 (the AC asks for the measured number); the failure seam and the barrel exports (the same pattern as the other writers in this directory); the legal-docs worry (`Legal docs: no change` with its reason is in the Completion Notes); validation order (`hidePastEventsAfterDays` is validated before the new branch); the rate limit, the `console.log` on failure and the `process.env` handling in tests.
+
+### Review Findings (round 2)
+
+Code review of the whole API diff (`3afed66..HEAD`, 2026-12-26), the last round. Layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor (all three ran; each reported reading the four rule files). The five round-1 items are really fixed in the code and tests, except that the ratchet fix still guards less than its tick says (first two items below). No `decision-needed`: the clock-based guards are the owner's choice (2026-12-26). Patches are left as action items (decisions file).
+
+- [x] [Review][Patch] The ratchet's "lock first" check does not see a read that comes before the lock: `controlsProblems` counts only `await name(tx…` or `await tx.` as a statement, so `await readDiscoverySettings(userId, tx)` placed before `lockUserDiscoveryState` still passes (confirmed by reading the regex). The only negative control reorders `resetPersonalization`; none covers `updateSettingsWithPersonalization` (AC 11, AC 2 step 1) [apps/backend/src/lib/discovery/personalization-controls.ratchet.test.ts:44] — Fixed (round 3 follow-up): The ratchet's lock-first rule now takes the first statement of the transaction callback and requires `await lockUserDiscoveryState(tx, userId);` there, so a read before the lock is caught in both functions; new negative control reorders `updateSettingsWithPersonalization` (read before lock).
+- [x] [Review][Patch] `settingsBranchProblems` checks for a raw statement only inside the parentheses of the `updateSettingsWithPersonalization(...)` call, so a `db.delete(...)` or `sql` placed in the same `if` block before or after the call is not seen; it also never checks the non-null condition around the branch. The `raw` negative control passes only because it hides `db.update` inside the arguments (AC 11) [apps/backend/src/lib/discovery/personalization-controls.ratchet.test.ts:88] — Fixed (round 3 follow-up): `settingsBranchProblems` now checks the whole `if` block around the call (brace-balanced) for a raw statement before, after or inside the call, and that its condition is the non-null check of `input.personalizationEnabled`; no block found is a problem. Negative controls: raw before, raw after, raw in the arguments, no null check, no guard, no block.
+- [x] [Review][Patch] The test "on again ... but never the daily cap" cannot fail for the cap: the claim after the reset is at `NOW + 2000`, the earlier claim at `NOW + 1000` and the reset's `inputs_changed_at` is `NOW`, so the 30-minute rule alone returns `false` (confirmed by reading it). The cap after turning on is not asserted anywhere; after a reset it is proven only by the first-read case. Put the post-reset and post-on claims at least 30 minutes after the previous claim with `inputs_changed_at` later than it, then assert the cap (AC 3, AC 5, Testing Requirements) [apps/backend/src/schema/personalization-controls.test.ts:199] — Fixed (round 3 follow-up): The cap test (renamed 'on again and after a reset ...') now uses claims 30 minutes or more after the previous claim with `inputs_changed_at` later than it, so only the cap can refuse: after turning on and after a reset; it also asserts the exemption (a claim 20 minutes after the last one is allowed) and that the reset leaves `on_demand_count` alone.
+- [x] [Review][Patch] Text that is stale or contradicts the code, one finding, every place: (1) `deferred-work.md` line 1681 and `15-9-move-discovered-events-down-and-add-the-next-batch.md` line 323 still read as an open question ("no lock or `reset_at` comparison ... Decide with 15.10") although AC 6 built the guard: mark both "closed by Story 15.10" at the entry itself, not only in the closing line at the end of the 15.10 section; (2) `docs/infrastructure/2-backend.md` line 108 says "Story 15.10's reset adds its delete there" in the future tense, while `deleteAllNotInterested` is built there; (3) `discovery-shared-contracts.md` line 126 says the "personalization switch and reset" set `inputs_changed_at`, without "the switch only when the value changes" (the owner-approved gate point, AC 2 step 5); (4) the Definition of Done ticks "Required tests passing" while the Follow-up Round Notes record 41 failures in `apps/infrastructure`: add the caveat to the tick. — Fixed (round 3 follow-up): Stale text fixed in every place found: `deferred-work.md` entry and the 15.9 story line now say closed by Story 15.10; `2-backend.md` line 108, the header comment of `not-interested-writers.ts` and 15.10's own two quotes of it now speak in the past tense; `discovery-shared-contracts.md` line 126 and the header comment of `user-discovery-state.ts` say the switch sets `inputs_changed_at` only when its value changes; the Definition of Done tick carries the `apps/infrastructure` caveat.
+
+Deferred (pre-existing or beyond the AD-64 rule 4 wording; in `deferred-work.md` under "Deferred from: code review of story-15-10-control-personalization-in-settings, round 2 (2026-12-26)", backlog row `FIND-261226-da0`):
+
+- [x] [Review][Defer] The guards compare request-start clocks, taken before the transaction waits for the lock; a read or build that starts between the reset's `now` and its commit, or on a faster Lambda clock, can refill the cleared record [apps/backend/src/lib/discovery/record-discovery-read.ts:70, user-discovery-state.ts:36] — deferred, owner chose the `reset_at` guard against the request clock
+- [x] [Review][Defer] A build that began before an off and writes after an on again is not revoked; a read that passed its check can add up to 50 discovered ids just after an off [apps/backend/src/lib/discovery/personalization-controls.ts:41] — deferred, narrow races beyond AD-64 rule 4's wording
+- [x] [Review][Defer] `resetDiscoveryState` is a bare `UPDATE` that relies on the caller's lock having inserted the row [apps/backend/src/lib/discovery/user-discovery-state.ts:36] — deferred, the only caller takes the lock first
+
+Dismissed as noise or handled (not written as items): the `null` handling of `hidePastEventsAfterDays` differing between the two settings paths (the old path's `null` is the pre-existing quirk, the new path is the safer one); the failure seam exported from the barrel (the repo's setter convention, AC 8 allows one seam); the statement counts including BEGIN and COMMIT (the AC asks for the measured number); the absolute count 2 of the unchanged path (it is the old path's two statements); a plain `Error` for a missing settings row (reachable only by a deletion between two calls; the rollback is right); the rate-limit worry; the legal-docs worry (`Legal docs: no change` with its reason is in the Completion Notes, the owner assigns the text to batch `s-C17-web`, and the server switch is off by default).
+
+### Review Findings (round 3)
+
+Code review of the whole API diff (`3afed66..HEAD`, 2026-12-27), the third and last round. Layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor (all three ran). Rules read: this session read `project-context.md`, `backend-database.md`, `security.md` and `testing.md`; each of the three reviewers reported the same four files. The round 1 and round 2 ticked items are really fixed in the code and tests (the Acceptance Auditor re-checked each; the four changed test files, 44 cases, pass when run directly: `personalization-controls.test.ts`, its ratchet, `record-discovery-read.test.ts`, `user-bucket-store.test.ts`). No `decision-needed`, no new `defer`. Patches are left as action items (decisions file).
+
+- [x] [Review][Patch] The atomicity tests prove less than AC 8 and the Testing Requirements list ("setting, bucket, marks, record, times"): the reset rollback case seeds no `discovered_ids`, so it cannot show the record survives a rolled-back reset, and its `resetAt ?? null` assertion passes whether the state row is missing or present; the settings rollback case checks only `keepViewHistory` and the bucket, not `updated_at`, `personalizationEnabled`, the other fields or `inputs_changed_at`. Seed a discovered record and a mark before the failing reset and assert all of them (and the times) are unchanged; assert the settings row as a whole [apps/backend/src/schema/personalization-controls.test.ts:263-275, :406-417] (AC 8)
+- [x] [Review][Patch] Text that claims more than the tests or the code show, one finding, every place: (1) the AC 9 test title in `user-bucket-store.test.ts:125` says "(both orders)" while it inserts `reset_at` and writes with an earlier `generatedAt` (the build-then-reset order is in `personalization-controls.test.ts:387-404`): rename it to what it does; (2) `docs/infrastructure/2-backend.md` line 128 says a read that started before a reset "cannot refill" the record: say "whose request time is before `reset_at`" (a read that starts after the reset's request time but before its commit can still write; it is the deferred race of round 2, `FIND-261226-da0`); (3) the Story 15.9 bullet of `2-backend.md` about the discovered write (around line 119) does not mention the `reset_at` condition that is described only in the 15.10 section: add one clause pointing to it
+- [x] [Review][Patch] The Definition of Done tick "Required tests passing" and Task 8.1 rest on a full backend run from the first dev round; after the two follow-up rounds the full `run-check --kind test --filter backend` was killed at its 20-minute limit (Follow-up Round Notes, 2026-12-27) and only the two changed files were run, so the row-count ratchet (AC 14) has no recorded green run for the final code. Run the full backend suite through the row-count ratchet once (or let CI do it) and write the result in the Completion Notes, or word the tick as "changed files pass; full suite not re-run after the follow-up rounds" [this story file, Definition of Done and Follow-up Round Notes] (AC 14, testing.md "Backend Tests Must Not Leave Rows")
+
+Dismissed as noise or already handled (not written as items): the request-clock races of the reset, the settings write and the discovered guard, a read that passed its check adding ids just after an off, and the bare `UPDATE` of `resetDiscoveryState` (all three are the round 2 deferrals under `FIND-261226-da0`; the owner chose the `reset_at` guard against the request clock on 2026-12-26; a concurrent `setNotInterested`, which takes no state lock, is the same family); the different `null` handling of the two settings paths and `updatedAt` from `resolveRequestNow` against `new Date()` (round 2 dismissed it; the old path is unchanged on purpose); the failure seam in the barrel (repo convention, AC 8); no log line on a failed call (the failure is a GraphQL error and the AC asks for one success line without counts); no throttle on the mutation (own row only, authenticated); off leaving `discovered_ids` and marks (AC 3 says so: only reset deletes them); the absolute count 2 of the unchanged path (the old path's two statements, dismissed in round 2); "REVOKED after off" proven at the writer level and not through the mutation (AC 3 asks for a test of the rule, which exists); a weak "no row" assertion in `record-discovery-read.test.ts` (the two-sided guard cases beside it can fail); the ratchet's regex brittleness (it fails closed); `Legal docs: no change` (recorded with its reason; the web batch decides again from its diff, AC 21); a plain `Error` for a missing settings row.
+
+### Round 3 Fix Notes (2026-12-27)
+
+- **Item 1 (atomicity tests):** the settings rollback case now compares the whole settings row, the state row and the bucket before and after the failing call; the reset rollback case seeds a discovered record, a mark, `reset_at`, `inputs_changed_at` and the budget times first and asserts the state row, the mark and the bucket unchanged as a whole. Test files only.
+- **Item 2 (text):** the AC 9 test title in `user-bucket-store.test.ts` now says what it does; `docs/infrastructure/2-backend.md` says "whose request time is before `reset_at`" and names the open race (`FIND-261226-da0`); the Story 15.9 bullet on the discovered write points to the `reset_at` condition of the 15.10 section.
+- **Item 3 (full run):** note only, no run. The pipeline's full test run of 2026-12-27 03:03 UTC, after the extra follow-up round, passed: 4464 tests, 4459 pass, 0 fail, 13 of 13 tasks, row-count ratchet included. This is the recorded green run of the final code for the Definition of Done tick, Task 8.1 and AC 14. Only the two changed test files were run in this session (27/27 pass).
+- **Legal docs: no change** (test and text changes only).
+
 ### Change Log
 
+- 2026-12-27: Round 3 patch items (3) fixed and ticked (atomicity assertions, text in three places, full-run note). Status stays `in-progress`.
+- 2026-12-27: Code review round 3 (last): 0 decision-needed, 3 patch (left as action items, owner rule 2026-12-04; low: atomicity assertions, overstated text in three places, the unrecorded full-suite run), 0 new defer. Status stays `in-progress` (decisions file).
+- 2026-12-27: Extra follow-up round after review round 2: 4 patch items fixed and ticked (ratchet lock-first and settings-branch checks, cap test, stale text in 7 places). Status stays `in-progress` (decisions file).
+- 2026-12-26: Code review round 2 (last): 0 decision-needed, 4 patch (left as action items), 3 defer (backlog `FIND-261226-da0`). Status stays `in-progress` (decisions file).
+
+- 2026-12-26: Follow-up round after the code review: 5 patch items fixed and ticked (ratchet end of the settings branch, no-row guard, untouched-data assertions, real first reads, smaller test gaps). Status stays `in-progress` (decisions file: the web part is open).
+- 2026-12-26: Code review of the API part: 0 decision-needed, 5 patch (left as action items, owner rule 2026-12-04), 0 defer. Status stays `in-progress` (decisions file).
 - 2026-12-26: Story 15.10 created (ready-for-dev) in batch `s-C17-api`. The owner's relayed answer of 2026-12-26 (guard the discovered write by `reset_at`) is applied in AC 6.
+- 2026-12-26: API part (AC 1 to 14, Tasks 1 to 9) implemented and verified in batch `s-C17-api`; status stays `in-progress` (decisions file). Web part open for `s-C17-web`.

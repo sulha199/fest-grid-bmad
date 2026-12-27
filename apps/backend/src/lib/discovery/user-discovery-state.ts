@@ -10,7 +10,7 @@ export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
  * Story 15.3 (AD-66 rule 1, AD-67 rule 7, contracts section 2.5): the one writer of `user_discovery_state` for the "inputs changed" mark.
  * It upserts the row (a missing row is inserted, so a later reader sees the mark after the bucket's `generated_at`) and sets
  * `inputs_changed_at` to `at`, keeping a later stored value. Called by clear history (this story), the saved-location writers (15.5) and
- * the personalization switch and reset (15.10); never by the `keepViewHistory` switch, a favorite, a calendar addition, a read or Not
+ * the personalization switch (15.10, only when its value changes) and the reset (15.10); never by the `keepViewHistory` switch, a favorite, a calendar addition, a read or Not
  * interested. Pass a transaction to make the mark atomic with the change that caused it.
  */
 export async function markDiscoveryInputsChanged(executor: Db | Tx, userId: string, at: Date): Promise<void> {
@@ -21,6 +21,24 @@ export async function markDiscoveryInputsChanged(executor: Db | Tx, userId: stri
     ON CONFLICT (user_id) DO UPDATE SET
       inputs_changed_at = GREATEST(user_discovery_state.inputs_changed_at, excluded.inputs_changed_at),
       updated_at = excluded.updated_at
+  `);
+}
+
+/**
+ * Story 15.10 (AD-68 rule 2, AD-64 rule 4, AD-66 rules 1 and 6): the reset's write on the state row, run on the transaction that holds the lock
+ * (`lockUserDiscoveryState`). One `UPDATE`: `reset_at` and `inputs_changed_at` to `now` (never backwards: a stored later value is kept), the
+ * discovered record to the empty array (never NULL), `updated_at`. It leaves the open days, the on-demand budget and the daily-failure columns alone.
+ * `now` is a parameter, never read here.
+ */
+export async function resetDiscoveryState(tx: Tx, userId: string, now: Date): Promise<void> {
+  const nowIso = now.toISOString();
+  await tx.execute(sql`
+    UPDATE user_discovery_state SET
+      reset_at = GREATEST(COALESCE(reset_at, ${nowIso}::timestamptz), ${nowIso}::timestamptz),
+      inputs_changed_at = GREATEST(COALESCE(inputs_changed_at, ${nowIso}::timestamptz), ${nowIso}::timestamptz),
+      discovered_ids = '{}'::uuid[],
+      updated_at = ${nowIso}::timestamptz
+    WHERE user_id = ${userId}::uuid
   `);
 }
 

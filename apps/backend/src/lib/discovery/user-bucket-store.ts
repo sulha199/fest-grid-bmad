@@ -4,7 +4,7 @@ import { db } from '../../db/client.js';
 import { isDiscoveryPersonalizationOn } from '../../env.js';
 import { readDiscoverySettings } from '../user-settings/read-discovery-settings.js';
 import type { DiscoveryListName } from './bucket-types.js';
-import { lockUserDiscoveryState } from './user-discovery-state.js';
+import { lockUserDiscoveryState, type Tx } from './user-discovery-state.js';
 
 /** AD-65 rule 3: the stored list of one bucket holds at most this many ids (the migration CHECK, `DEFAULT_DISCOVERY_CONFIG.maxListSize`). */
 export const USER_BUCKET_LIST_MAX = DEFAULT_DISCOVERY_CONFIG.maxListSize;
@@ -125,4 +125,12 @@ export async function writeUserBucket(args: {
     `)) as unknown as unknown[];
     return written.length > 0 ? 'WRITTEN' : 'SUPERSEDED';
   });
+}
+
+/**
+ * Story 15.10 (AD-68 rule 2): deletes the user's own `discovery_buckets` row (the anonymous row has `user_id` null and is never matched). Runs on the
+ * transaction of the personalization switch or the reset, after `lockUserDiscoveryState`; no row is fine.
+ */
+export async function deleteUserBucket(tx: Tx, userId: string): Promise<void> {
+  await tx.execute(sql`DELETE FROM discovery_buckets WHERE user_id = ${userId}::uuid`);
 }

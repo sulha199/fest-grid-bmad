@@ -479,7 +479,7 @@ test('Query.discovery (Story 15.4)', async (t) => {
       return n;
     }
     // Story 15.5 (re-measured: 9): settings, bucket row with its state, newest-active-event check, id filter, items, totalCount, stored timezone, then the
-    // record of the read (the personalization check and the one open-days upsert). It was 6 before the row was checked for staleness and the read recorded.
+    // record of the read (the one open-days upsert; Story 15.9: the second settings read goes, the discovered write comes, so still 9). It was 6 before the row was checked for staleness and the read recorded.
     // Story 15.12 (+1: 10): the merged-read check `readAnonymousDailyRunAt` runs on every first read of a signed-in user with a row (null ends it).
     assert.ok((await count({ list: 'ANYTIME' })) <= 10);
     // The event-card selection adds the schedules batch and the highlight attach: at most 12 for a first OWN call (Story 15.5: the three statements above the id-only selection).
@@ -491,10 +491,20 @@ test('Query.discovery (Story 15.4)', async (t) => {
     assert.ok(!card.errors, JSON.stringify(card.errors));
     // Story 15.12 (+1: 13): the same one statement, `readAnonymousDailyRunAt` of the merged-read check.
     assert.ok(cardCount <= 13, `card selection ran ${cardCount} statements`);
-    // DATE first call: settings, page, count, timezone: at most 5.
-    assert.ok((await count({ list: 'ANYTIME', personalized: false })) <= 5);
-    // ids: filter, items, timezone: at most 4.
-    assert.ok((await count({ list: 'ANYTIME', ids: [e1, e2] })) <= 4);
+    // DATE first call: page, count, timezone, then (Story 15.9) the one access read and the discovered write, no longer behind the first-call-only check: at most 6 (was 5).
+    assert.ok((await count({ list: 'ANYTIME', personalized: false })) <= 6);
+    // ids: filter, items, timezone, then (Story 15.9) the access read and the discovered write: at most 5 (was 4).
+    assert.ok((await count({ list: 'ANYTIME', ids: [e1, e2] })) <= 5);
+    // Story 15.9 review round 3: a signed-in date continuation call (measured 5): stored timezone, page, then the access read (settings) and the discovered
+    // upsert, which `readDiscoveryPage` now asks for on every call kind (AC 9: the record needs the answer, so the settings read is no longer first-call-only). With the
+    // server switch off the settings statement and the upsert are both skipped (measured 3): the difference is exactly those two.
+    const continuationOn = await count({ list: 'ANYTIME', excludeIds: [e1] });
+    assert.ok(continuationOn <= 5, `signed-in continuation ran ${continuationOn} statements`);
+    process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'false';
+    const continuationOff = await count({ list: 'ANYTIME', excludeIds: [e1] });
+    process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
+    assert.ok(continuationOff <= 3, `continuation with the switch off ran ${continuationOff} statements`);
+    assert.strictEqual(continuationOn - continuationOff, 2, 'the settings read and the discovered upsert, nothing else');
     mockUser = null;
     // Signed out with no anonymous row (the stub): no settings read and no timezone read. The real reader's counts are pinned in `anonymous-discovery.test.ts` (Story 15.6).
     assert.ok((await count({ list: 'ANYTIME' })) <= 3);

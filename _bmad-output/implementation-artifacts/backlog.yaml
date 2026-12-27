@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-25"
+last_updated: "2026-12-26"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -4731,3 +4731,31 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: slice review 1 of C18 (story 15.12) (2026-12-26). 6 bullets."}
+
+  FIND-261226-rh6:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Flaky backend test: the profile lookup audit row expects budgetMs exactly 25000 and can get 24999",
+     ref: [implementation-artifacts/backlog.yaml],
+     touches: [app:backend],
+     note: "apps/backend/src/lib/scraper/profile-lookup-attempts-store.test.ts, 'a found lookup writes one FOUND row'. The budget comes from the real clock (testing.md, Time in Tests). Seen in the ritual pipeline test check of batch s-C17-api."}
+
+  FIND-261226-da0:
+    {type: finding, status: backlog, created: 2026-12-26, impact: internal, effort: s,
+     title: "Personalization reset and off: request-clock guards leave narrow races that can refill the discovered record or bucket",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-15-10-control-personalization-in-settings, round 2 (2026-12-26). 3 findings."}
+
+  FIND-261227-p1c:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Personalization API seams across Stories 15.8 to 15.10: a mark can survive a reset, two settings maps, raw-Tx deleters exported, thin cross-story tests",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: slice review of C17, round 1 (2026-12-27). 5 findings."}
+
+  FIND-261227-ung:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Shared on-demand budget starved by next batches, discovered write cost per scroll page, control arm recorded, setNotInterested false on a merge loser",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: slice review of C17, round 2 (2026-12-27). 4 findings."}

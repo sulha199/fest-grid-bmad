@@ -79,7 +79,8 @@ import { sendTemplatedEmail } from '../lib/email/adapter.js';
 import { loadBackendEnv, isDiscoveryPersonalizationOn } from '../env.js';
 import {
   readDiscoveryPage, readViewHistoryPage, parseViewHistoryCursor, recordEventView, clearViewHistory, markDiscoveryInputsChanged,
-  classifyDiscoveryCall, recordDiscoveryRead, assertViewerInputs, viewerLocation, lookupViewerTimezone, refreshDiscoveryBucket, readDiscoveryInfo,
+  classifyDiscoveryCall, recordDiscoveryRead, assertViewerInputs, viewerLocation, lookupViewerTimezone, refreshDiscoveryBucket, readDiscoveryInfo, setNotInterested, nextDiscoveryBatch,
+  updateSettingsWithPersonalization, resetPersonalization,
 } from '../lib/discovery/index.js';
 import { readDiscoverySettings } from '../lib/user-settings/read-discovery-settings.js';
 import { sendDangerousReportModeratorAlerts } from '../lib/notifications/send-dangerous-report-moderator-alerts.js';
@@ -1497,6 +1498,22 @@ export const resolvers: Resolvers = {
         // Ensure settings row exists first
         await getOrCreateUserSettings(authUser.userId);
 
+        // Story 15.10 (AD-68 rule 2): a call that carries `personalizationEnabled` is one transaction in `lib/discovery` (lock, update, delete the
+        // bucket on off, mark the change). Any other call keeps the path below unchanged.
+        if (input.personalizationEnabled !== undefined && input.personalizationEnabled !== null) {
+          const row = await updateSettingsWithPersonalization({
+            userId: authUser.userId,
+            now: resolveRequestNow(context),
+            fields: {
+              hidePastEventsAfterDays: input.hidePastEventsAfterDays,
+              pushNotificationsEnabled: input.pushNotificationsEnabled,
+              keepViewHistory: input.keepViewHistory,
+              personalizationEnabled: input.personalizationEnabled,
+            },
+          });
+          return { ...row, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() };
+        }
+
         // Update fields if provided
         const updateData: any = {
           updatedAt: new Date(),
@@ -1554,6 +1571,41 @@ export const resolvers: Resolvers = {
       assertViewerInputs({ timezone: timezoneArg, latitude, longitude });
       const timezone = await lookupViewerTimezone({ userId: authUser.userId, requested: timezoneArg });
       return refreshDiscoveryBucket({ userId: authUser.userId, now: resolveRequestNow(context), timezone, location: viewerLocation({ latitude, longitude }) });
+    },
+    // Story 15.8 (AD-68 rule 2, AD-69 rule 1): Not interested. Auth first; the user id comes only from the context; the id is checked before any database
+    // read; `true` is refused while the server switch is off (the user's own setting is not read); Undo is never blocked.
+    setNotInterested: async (_, { eventId, value }, context) => {
+      const authUser = requireAuth(context);
+      if (!UUID_PATTERN.test(eventId)) {
+        throw new GraphQLError('eventId must be a UUID.', { extensions: { code: 'BAD_USER_INPUT' } });
+      }
+      if (value && !isDiscoveryPersonalizationOn()) {
+        throw new GraphQLError('Not available.', { extensions: { code: 'FORBIDDEN' } });
+      }
+      return setNotInterested({ userId: authUser.userId, eventId: eventId.toLowerCase(), value, now: resolveRequestNow(context) });
+    },
+    // Story 15.9 (AD-66 rule 8): the next batch. Auth first; the user id comes only from the context; every input is checked before any database read;
+    // the function in `lib/discovery` answers `[]` when not available, refused, used up or failed. The ids are lower-cased and de-duplicated here.
+    nextDiscoveryBatch: async (_, { list, timezone: timezoneArg, excludeIds, latitude, longitude }, context) => {
+      const authUser = requireAuth(context);
+      const badInput = (message: string) => new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT' } });
+      if (excludeIds != null && excludeIds.length > DISCOVERY_EXCLUDE_IDS_MAX) throw badInput(`excludeIds holds at most ${DISCOVERY_EXCLUDE_IDS_MAX} ids.`);
+      if ((excludeIds ?? []).some((id) => !UUID_PATTERN.test(id))) throw badInput('excludeIds must be UUIDs.');
+      assertViewerInputs({ timezone: timezoneArg, latitude, longitude });
+      return nextDiscoveryBatch({
+        userId: authUser.userId,
+        list,
+        now: resolveRequestNow(context),
+        requestedTimezone: timezoneArg,
+        excludeIds: [...new Set((excludeIds ?? []).map((id) => id.toLowerCase()))],
+        location: viewerLocation({ latitude, longitude }),
+      });
+    },
+    // Story 15.10 (AD-68 rule 2, FR153): the reset. Auth first; the user id comes only from the context; no argument; the function in `lib/discovery`
+    // runs one transaction. It works whatever the server switch and the user's setting say.
+    resetPersonalization: async (_, __, context) => {
+      const authUser = requireAuth(context);
+      return resetPersonalization({ userId: authUser.userId, now: resolveRequestNow(context) });
     },
     toggleCalendarAddition: async (_, { eventId, scheduleId }, context) => {
       const authUser = requireAuth(context);
@@ -4520,6 +4572,7 @@ export const resolvers: Resolvers = {
           timezone: viewerTimezone,
           callKind: classifyDiscoveryCall({ list: input.list, ids: input.ids, excludeIds: input.excludeIds }, qOffset),
           returnedIds: page.items.map((item) => item.id),
+          personalizationOn: page.personalizationOn,
         });
       }
       return { items: page.items, hasMore: page.hasMore, totalCount: page.totalCount, discovery: page.discovery };

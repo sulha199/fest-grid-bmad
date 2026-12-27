@@ -1756,3 +1756,45 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `daily-user-rebuild.test.ts:454, 486, 522, 544` and `merge-own-with-anonymous.test.ts`: the tests delete the singleton anonymous row and update `daily_run_at` of user rows not limited to their own fixtures, and assert exact global counts (`built === 0`, `usersBuilt: 2`). Fine while the backend tests run in series on one database; scope them to the fixture ids if the runner ever runs files in parallel.
 - `docs/infrastructure/2-backend.md`, table "Recorded Lambda GB-seconds": the column says "Notifier GB-seconds (from the logs)" but `gbSeconds` of the run line covers the user step only (the anonymous step, the gate and the sweeps are not in it). Word the header as "user step GB-seconds", or add the other steps to the figure, before the owner records the first month.
 - `daily-user-rebuild.ts:735-737`: a `SUPERSEDED` user stays due and is rebuilt on each of the 18 ticks (spec: accepted, "a second try is harmless"); it has no per-day attempt limit and keeps its selection slot. Bounded by the winning row, so low.
+
+## Deferred from: Story 15.8 (2026-12-26)
+
+- No per-user cap on `event_not_interested` rows; the read pipeline walks all of a user's marks in one `NOT IN (WITH RECURSIVE ...)` set per statement. Decide from production figures.
+- A mark made while a build runs is not seen by that build's ranking (it is dropped at read time and by the next build); acceptable, noted.
+- `setNotInterested(value: false)` is not blocked by the switch and has no `NOT_FOUND`; a client cannot tell "no mark existed" from "removed".
+
+## Deferred from: Story 15.9 (2026-12-26)
+
+- The second batch of a visit is refused in practice: AD-66 rule 6 puts batches under the 30-minute rule, and the inline build, a refresh or a first batch has just claimed a slot. Decide from production figures whether batches need their own interval or budget (`exemption`, or a separate counter).
+- A read that finishes just before `resetPersonalization` (Story 15.10) can write its cards into `discovered_ids` just after the reset cleared it; at most 50 ids. **Closed by Story 15.10 (AC 6): the discovered write is skipped, in the same statement, when `reset_at` is later than the read's `now`; one statement, no separate lock.** (Two narrower races stay deferred, `FIND-261226-da0`.)
+- `nextDiscoveryBatch` loads one more full candidate list and all build inputs (about ten statements) with no row cap, like the build; measure on production with the other 15.5 items.
+- `recordDiscoveryRead` runs two statements on a first call (open days, discovered); one combined upsert would save one statement if the count matters.
+- Closed by Story 15.9: the duplicate user-settings read of `recordDiscoveryRead` (the result is passed in) and the signed-in `ids` label `source: OWN` without reading the user's setting.
+
+## Deferred from: Story 15.10 (2026-12-26)
+
+- `resetPersonalization` and the personalization switch use the request clock for `reset_at` and `inputs_changed_at`; two API Lambdas with a skew can order a reset and a build wrongly by that skew (a build read just after the reset may be revoked, or a read just before it may write at most 50 ids). Not measured; acceptable at the expected skew of milliseconds.
+- Turning personalization on builds nothing; the first read after it builds inline (one on-demand slot). If production figures show many users flipping the switch, decide whether the settings call should warm the bucket.
+- A reset does not clear `user_discovery_state.open_days`, `last_opened_at` or the daily-failure columns (they are not personal signals of ranking, and the daily run reads them); decide with the counsel review whether FR153's "discovered record" wording must also cover them.
+- Closed by Story 15.10: the discovered write now compares `reset_at` (Story 15.9's entry "a read that finishes just before `resetPersonalization`").
+
+## Deferred from: code review of story-15-10-control-personalization-in-settings, round 2 (2026-12-26)
+
+- `reset_at`, `inputs_changed_at` and the read's `now` are request-start times from Lambda clocks, taken before the transaction waits for the lock. A read or build that starts after the reset's `now` but before the reset commits, or on a Lambda with a faster clock, passes the guards and can refill the cleared discovered record or write a bucket. At most 50 ids per read. The owner chose the guard by `reset_at` against the request clock (2026-12-26); a database-clock or per-user counter comparison would be a new decision.
+- A build that started before an off, and writes after the user turned personalization on again, passes `writeUserBucket` (setting on, `reset_at` null) although `inputs_changed_at` is later than its `generatedAt`. A read that passed its `personalizationOn` check can also add up to 50 ids to `discovered_ids` just after an off. Both are narrow races beyond the AD-64 rule 4 wording (it names the switch and `reset_at` only).
+- `resetDiscoveryState` is a bare `UPDATE ... WHERE user_id` and relies on the caller having taken `lockUserDiscoveryState` (which inserts the row). The only caller does; a future caller that skips the lock would write nothing silently.
+
+## Deferred from: slice review of C17, round 1 (2026-12-27)
+
+- A Not interested mark whose insert is in flight when `resetPersonalization` deletes the marks commits after it and survives the reset (`not-interested-writers.ts` takes no lock and does not read `reset_at`; its `created_at` is the request time and can be earlier than `reset_at`). Same class as `FIND-261226-da0`; decide there whether `setNotInterested(true)` takes `lockUserDiscoveryState`.
+- `updateUserSettings` has two field-to-column maps: the inline path in `resolvers.ts` (writes `null` into NOT NULL columns, `new Date()` for `updatedAt`) and `updateSettingsWithPersonalization` (skips `null`, request `now`). A client sending `hidePastEventsAfterDays: null` with `personalizationEnabled` is accepted, without it fails; the next settings field must be added twice. One shared builder would close it.
+- `deleteUserBucket`, `deleteAllNotInterested` and `resetDiscoveryState` take a raw `Tx` and are safe only after `lockUserDiscoveryState`, but the `lib/discovery/index.ts` barrel exports them and the ratchets check only that the writer files are the writers, not who calls them. Unexport them or add a ratchet that only `personalization-controls.ts` imports them.
+- A signed-in date continuation now spends a settings read and a discovered upsert on every scrolled page (pinned at 5 statements in `discovery.test.ts`, documented in 15.9 AC 14); the cost on the highest-traffic path is accepted but not on the board. Measure with the 15.5 figures.
+- Tests cover one story's view: no test of a mark written after the setting went off or concurrently with a reset, and no `nextDiscoveryBatch` case after a reset or an off then on with the discovered record just cleared (the ranking "discovered below undiscovered" after a reset is covered only in `discovery-record.test.ts`).
+
+## Deferred from: slice review of C17, round 2 (2026-12-27)
+
+- The on-demand budget (30 minutes, 6 per Asia/Jakarta day, no exemption skips the cap) is shared by `nextDiscoveryBatch` with the inline first-read build, the refresh and the build after `resetPersonalization` or after personalization is turned back on. A batch spends its slot also when it returns `[]` or fails, so six batches (or retries of the mutation) in one day make every later build refused and the user gets date order with `stale`. Extends the Story 15.9 entry "second batch refused in practice": decide from production figures whether batches get their own interval or counter.
+- A signed-in date continuation writes the whole `discovered_ids` array (up to 2,000 uuids) through `unnest / GROUP BY / LIMIT` on every scrolled page, even when every id is already in the record. Measure the row write with the 15.5 figures (same path as the round 1 entry on the settings read).
+- The control arm (`personalized: false`) and date continuations also record `discovered_ids`, so the next build demotes events the user saw only there. Documented as deliberate in Story 15.9; revisit if the control arm is used to measure ranking.
+- `Mutation.setNotInterested(true)` answers `false` and stores nothing for a soft-deleted event, while the reads resolve a merge loser to its winner; a client that holds a loser id must not treat `false` as success. Web batch: handle `false` as "not stored".
