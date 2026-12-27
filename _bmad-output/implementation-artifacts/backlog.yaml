@@ -4847,4 +4847,4 @@ items:
      title: "An event correction applies at once, with no per-user limit and no copy of the old values",
      ref: [planning-artifacts/epic-readiness/epic-17-readiness.md],
      touches: [web:events, app:backend],
-     note: "Surfaced by the Epic 17 readiness sweep. Owner to decide on a limit before the announcement."}
+     note: "Owner 2026-12-27: the per-user limit goes into Story 17.3. Keeping the old values stays open."}

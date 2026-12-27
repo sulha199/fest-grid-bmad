@@ -85,6 +85,9 @@ The 17.1 API pull request by itself closes the "on by default" window, whether o
 | D4 | What if 17.1a is not merged on 12-30? | Move the announcement: without it there is no acceptance record |
 | D5 | Extraction cap for non-moderators? | 5 per user per 24 hours (untested start value) |
 | D6 | Widget `frame-ancestors`? | Now: `frame-ancestors 'self'` on every page but the widget. After launch: the per-widget domain list |
+| D7 | Limit event corrections? | 10 per user per 24 hours for non-moderators, in 17.3 (untested start value) |
+| D8 | What if the consent status cannot be loaded? | Do not block; check again on the next page load |
+| D9 | What if the web batch is not merged on 12-29? | Build 17.1a without the Settings confirmation and the flag rule; server switch off; the announcement does not move |
 
 ## Proposed order to 12-31
 

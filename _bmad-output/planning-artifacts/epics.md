@@ -8177,7 +8177,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Capability:** The app can be announced to the public before 2027-01-01: a person accepts the terms and chooses personalization knowingly, signing out leaves no identity behind, and the known weak points are checked.
 **FRs covered:** FR167, FR168, FR169.
-**Order:** 17.1, 17.2 and 17.4 can start now and run beside the web batch of Epic 15 (`s-C17-web`); 17.3 can start too and merges after 17.1 (both edit `resolvers.ts`). 17.1a starts after that batch is merged and the 17.1 API is deployed. **17.1 and 17.1a must be merged before the announcement.** Go or no-go on 2026-12-30 (amended by owner decision of 2026-12-27): if 17.1a is not merged, the announcement moves, because without it there is no acceptance record. If the web batch is not ready, the server switch is turned off and the app launches without personalization.
+**Order:** 17.1, 17.2 and 17.4 can start now and run beside the web batch of Epic 15 (`s-C17-web`); 17.3 can start too and merges after 17.1 (both edit `resolvers.ts`). 17.1a starts after that batch is merged and the 17.1 API is deployed. **17.1 and 17.1a must be merged before the announcement.** Go or no-go on 2026-12-30 (amended by owner decision of 2026-12-27): if 17.1a is not merged, the announcement moves, because without it there is no acceptance record. If the web batch is not ready, the server switch is turned off and the app launches without personalization. If that batch is not merged on 2026-12-29, 17.1a is built without the parts that need it (the Settings confirmation and the flag rule), so that the announcement does not move; those parts follow with the batch.
 
 ### Story 17.1: Require consent on a screen after the first sign-in
 
@@ -8215,6 +8215,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** the screen does not cover `/terms`, `/privacy`, `/login`, the widget, `/go/` or the other link pages.
 *   **And** the same screen has an **optional** checkbox, unchecked and visually separate: "I am 18 or older. Order the Discover list by my activity, including events I save (health events too)". It is shown only while the server switch is on.
 *   **And** the follow-up dialog of the login prompt, the view record and the time zone save wait until the screen is answered.
+*   **And** when the consent status cannot be loaded, the app is not blocked; it is checked again on the next page load (owner, 2026-12-27).
 *   **And** after accepting, the discovery queries, the pinned list and `getMySettings` are reset, so that an opt-in shows without a reload.
 *   **And** in Settings, turning personalization on asks for the same 18+ confirmation.
 *   **And** existing accounts see the screen once, and a new legal version asks for the required box again.
@@ -8223,7 +8224,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** Terms and Privacy (English and Indonesian) describe the opt-in, the consent record, and that the current location is sent with the Discover list request. This story owns the legal text of the launch.
 *   **And** WCAG 2.2 AA with the three suites; English and Indonesian. The optional box is covered by component tests, because CI leaves the server switch unset.
 
-**Depends on:** 17.1 deployed; the web parts of 15.7 to 15.10 merged.
+**Depends on:** 17.1 deployed; the web parts of 15.7 to 15.10 merged (see the order note of this epic for the case that they are late).
 
 **Note:** single-story split from 17.1 (Gate 1 of the Epic 17 readiness sweep, 2026-12-27).
 
@@ -8251,6 +8252,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Given** `BUG-261204-h1g`, **then** every page except the widget sends `frame-ancestors 'self'`, and the existing header of the event route in `next.config.ts` keeps working. The old middleware file is not moved as it is: it would block every embed. The per-widget domain list comes after the launch and stays open on the backlog row.
 *   **And** the first finding of `FIND-261227-p1c`: a "Not interested" mark cannot survive a reset (API only). The other four findings stay on the backlog.
 *   **And** a user who is not a moderator can start at most 5 extraction jobs through `extractEventDataFromUrl` in 24 hours (untested start value; `takeFixedWindowSlot`), tested.
+*   **And** a user who is not a moderator can submit at most 10 event corrections (`submitCorrection`) in 24 hours (untested start value; owner, 2026-12-27; `FIND-261227-3mh`), tested.
 
 **Depends on:** none.
 
