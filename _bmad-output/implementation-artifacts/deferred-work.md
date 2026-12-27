@@ -1798,3 +1798,7 @@ Not implemented here per this investigation's explicit scope (investigation only
 - A signed-in date continuation writes the whole `discovered_ids` array (up to 2,000 uuids) through `unnest / GROUP BY / LIMIT` on every scrolled page, even when every id is already in the record. Measure the row write with the 15.5 figures (same path as the round 1 entry on the settings read).
 - The control arm (`personalized: false`) and date continuations also record `discovered_ids`, so the next build demotes events the user saw only there. Documented as deliberate in Story 15.9; revisit if the control arm is used to measure ranking.
 - `Mutation.setNotInterested(true)` answers `false` and stores nothing for a soft-deleted event, while the reads resolve a merge loser to its winner; a client that holds a loser id must not treat `false` as success. Web batch: handle `false` as "not stored".
+
+## Deferred from: code review of story-16-5-show-one-coming-soon-popup-and-record-interest, part B (2026-12-27)
+
+- A stalled `setFeatureInterest` request leaves the popup switch disabled with no way out but a reload, because `graphqlClient` has no request timeout for any call (`use-feature-interest.ts`, `mutation.isPending`). Pre-existing client behaviour; a timeout belongs on the shared client.

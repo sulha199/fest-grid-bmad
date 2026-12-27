@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.5
 - Story key: `16-5-show-one-coming-soon-popup-and-record-interest`
-- Status: review (part A built and reviewed; part B, Tasks 7 to 12, built in batch `s-C20-partb`)
+- Status: in-progress (part A built and reviewed; part B built in batch `s-C20-partb`, review of 2026-12-27 left 11 patch action items)
 - Process tier: Full (database write, GraphQL schema)
 - Slice: C20. **Two pull requests, API first** (contracts 12). **Part A** (batch `s-C20-parta`, second of three stories: 16.4, then the API half of this story, then 16.7) builds Tasks 1 to 6. **Part B** (a later batch, started only after the part A pull request is merged and its `deploy-infrastructure` job is green) builds Tasks 7 to 12. In part A the status after dev and after review is `in-progress`, because Tasks 7 to 12 stay unchecked; the story reaches `review` and `done` only with part B. (Source: `decisions/s-C20-parta.md`, section "Story 16.5".)
 - Depends on: 16.1 (done: table `feature_interests`, row level security, `COMING_SOON_FEATURES`, `FeatureInterestChange` and friends exist). Waits for nothing else.
@@ -321,6 +321,25 @@ Code review of part A (2026-12-26, commit `7cd50af`; Blind Hunter, Edge Case Hun
 - [x] [Review][Defer] A session for a deleted user gives a generic error on the foreign key [resolvers.ts] — deferred, same as other user-owned writes
 
 Dismissed: legal documents (owner moved them to part B, 2026-12-26), local `BELL_FEATURE_ID` constant, no `LIMIT` on a closed-list read, `interested` echoed from the argument (the contract says so), generated-types and docs remarks, large `resolvers.ts`, test casts. Status stays `in-progress` (owner's batch decision: part B remains).
+
+#### Part B review (2026-12-27, diff `origin/master...HEAD`, 32 files; Blind Hunter, Edge Case Hunter, Acceptance Auditor)
+
+The Acceptance Auditor found no violation of AC 6 to 10. 1 decision-needed, 10 patch, 1 deferred, 13 dismissed.
+
+- [ ] [Review][Patch] (decided by the owner, 2026-12-27: option (a), disable the switch and show a new "could not load" text; never write a partial list into the cache) A failed read of `myFeatureInterests` looks like a failed save and leaves a usable switch showing Off — `use-feature-interest.ts:66` sets status `error` for `query.isError`, so the popup says "Could not save" before any tap, the switch is enabled with an unknown value, and a tap writes `[thisFeature]` into the cache as if it were the whole list (`setQueryData` with `old` undefined). Options: (a) a read failure disables the switch and shows a new "could not load" text with a retry (new `ComingSoon.loadError` key in both files, a new dialog status); (b) keep one error text but disable the switch and do not write a partial list into the cache. Needs the owner's choice because it adds user-facing text or a new status the spec does not name.
+- [ ] [Review][Patch] Focus is lost when the switch disables itself during a save [coming-soon-dialog.tsx:81] — restore focus to the switch when `saving` ends (or keep it focusable with `aria-disabled`), and add a keyboard case that enters `saving`.
+- [ ] [Review][Patch] Error text lacks `dark:text-red-400` (frontend-ui.md: `text-destructive` always travels with it) [coming-soon-dialog.tsx:91]
+- [ ] [Review][Patch] Close button is 40 px, the project standard is 44 px (`min-h-11`) [coming-soon-dialog.tsx:96]
+- [ ] [Review][Patch] The dialog has no `max-h` and no inner scroll, so a long text on a short landscape phone clips the Close button (Responsive Containment); add `max-h-[calc(100dvh-2rem)] overflow-y-auto break-words` [coming-soon-dialog.tsx:59]
+- [ ] [Review][Patch] Focus return: the opener is captured only when `shown` becomes true, after a sign-in; body is not focusable so the fallback `document.body.focus()` does nothing. Capture the opener when `open` becomes true in the wrapper (or fall back to a focusable stable element) [coming-soon-dialog.tsx:41,57; ComingSoon.tsx:39]
+- [ ] [Review][Patch] A session that ends while the popup is open raises the sign-in popup; frontend-ui.md says a session that ends on the page gets no popup. Ask for sign-in only when the popup was opened without a session [ComingSoon.tsx:47-56]
+- [ ] [Review][Patch] A refetch that started before the answer can overwrite it: call `cancelQueries` before `setQueryData` [use-feature-interest.ts:50]
+- [ ] [Review][Patch] A save that resolves after sign-out writes the old user's list into the cleared cache and can still send `coming_soon_subscribed`; ignore the answer when the session user changed [use-feature-interest.ts:47-54]
+- [ ] [Review][Patch] `apps/web/src/features/coming-soon` is not in `apps/web/eslint-a11y-scope.mjs` (new `apps/web` surface with a dialog) [apps/web/eslint-a11y-scope.mjs]
+- [ ] [Review][Patch] Weak or missing tests: "opener gone" asserts nothing about where focus lands; the repeated-tap test passes only because the switch is disabled (the `inFlight` guard and the `interest` override path are untested); no case for `requestLogin` resolving true (dialog shown, `opened` once); `toHaveTextContent('')` is vacuous and the 150 ms real sleep is flaky [coming-soon-dialog.test.tsx, ComingSoon.test.tsx]
+- [x] [Review][Defer] A stalled mutation leaves the switch disabled with no timeout [use-feature-interest.ts:65] — deferred, pre-existing: `graphqlClient` has no request timeout for any call
+
+Dismissed: legal text remarks (the hard delete and cascade are part A's tested behaviour; the purpose wording and the Terms date-only change are what Dev Notes "Legal documents" prescribes; the PostHog wording was checked and recorded), loading state `aria-checked=false` (Radix has no mixed state; recorded in the Completion Notes), informal Indonesian register (taken from the approved mockup), `motion-reduce` on the moved `Switch` (AC 8, recorded), `translate-x-5` RTL (pre-existing class), dead `@radix-ui/react-switch` in `apps/web` (documented), `fix-codegen.js` strip, `toChange` fallback, redundant `role=status` plus `aria-live`, `./switch` subpath next to the index export, stale value for a moment at reopening (covered by the cache refetch and the cancel patch), analytics ids read at resolve time and a doubled `opened` on a session flicker (not reachable with today's callers).
 
 ## Dev Agent Record
 

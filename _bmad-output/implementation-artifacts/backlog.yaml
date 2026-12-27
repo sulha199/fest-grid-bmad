@@ -4759,3 +4759,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: slice review of C17, round 2 (2026-12-27). 4 findings."}
+
+  FIND-261227-ui5:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "A stalled save leaves the coming-soon popup switch disabled: graphqlClient has no request timeout",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: code review of story-16-5-show-one-coming-soon-popup-and-record-interest, part B (2026-12-27). 1 finding."}

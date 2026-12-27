@@ -32,3 +32,15 @@ Batch `s-C20-partb` runs the rest of slice C20 (`epic-11-12-execution-slices.md`
 ### HOLD after dev, 2026-12-27 (root, from the recorded owner rule of 2026-12-26)
 
 - Rows 1.5, 1.6, 11.38, 15.7 and 16.3 of `sprint-status.yaml` are accepted: each is identical to `origin/master` (checked by the root) and arrived with the dev step's merge of `master`. Resume with `--accept-held 1.5,1.6,11.38,15.7,16.3`.
+
+### Relayed answer 2026-12-27 (owner)
+
+- Question: Story 16.5 part B review (diff origin/master...HEAD, popup + web wrapper). Decision needed: when the read of myFeatureInterests fails, today the popup shows 'Could not save' before any tap, leaves the switch enabled showing Off (value unknown), and a tap writes a one-item list into the cache. What should happen?
+- Answer: Disable + load error text
+- Request: 4a66516b-402e-4556-aeb2-316311b55c09#1
+
+### Relayed answer 2026-12-27 (owner)
+
+- Question: 10 patch findings are written to the story file (focus lost while saving, dark-theme error colour, 44 px Close, max-height/scroll, opener focus return, sign-out raising the login popup, cancelQueries before setQueryData, stale save after sign-out, a11y lint scope, weak tests). How should I handle them?
+- Answer: Leave as action items
+- Request: 4a66516b-402e-4556-aeb2-316311b55c09#2
