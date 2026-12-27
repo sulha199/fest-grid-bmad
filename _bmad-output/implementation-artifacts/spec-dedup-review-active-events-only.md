@@ -2,7 +2,7 @@
 title: 'Dedup review scans and merges active pairs only'
 type: 'feature'
 created: '2026-12-27'
-status: 'in-review'
+status: 'done'
 baseline_commit: '49f0d41b1625cfe4693aa8dee1f943d072f43ad7'
 review_loop_iteration: 0
 context: []
@@ -77,3 +77,51 @@ context: []
 - `pnpm --filter backend lint` -- passes.
 
 Legal docs: no change.
+
+## Suggested Review Order
+
+**The rule**
+
+- One SQL definition of "both events are over"; start here.
+  [`match-suggestion-both-over.ts:19`](../../apps/backend/src/lib/events/match-suggestion-both-over.ts#L19)
+
+**Export (scan)**
+
+- Finished rows leave the scan query, so they use no scan cap.
+  [`dedup-review-export.ts:290`](../../apps/backend/src/lib/events/dedup-review-export.ts#L290)
+
+- Two counts keep a finished queue from reading as blocked.
+  [`dedup-review-export.ts:274`](../../apps/backend/src/lib/events/dedup-review-export.ts#L274)
+
+**Apply (merge)**
+
+- Refused after the stale check, before the floor, for every action.
+  [`dedup-review-apply.ts:135`](../../apps/backend/src/lib/events/dedup-review-apply.ts#L135)
+
+- The new reason in the domain union.
+  [`dedup-review-apply.ts:230`](../../packages/domain/src/events/dedup-review-apply.ts#L230)
+
+**Skill**
+
+- What the reviewer is told about active pairs.
+  [`SKILL.md:10`](../../.claude/skills/moderator-dedup-review/SKILL.md#L10)
+
+- When an empty export still counts as blocked.
+  [`dedup_report.py:638`](../../.claude/skills/moderator-dedup-review/dedup_report.py#L638)
+
+- The accounting the reader now enforces.
+  [`dedup_report.py:530`](../../.claude/skills/moderator-dedup-review/dedup_report.py#L530)
+
+**Record and tests**
+
+- Dated amendment of the design rule.
+  [`festgrid-architecture-spine.md:3257`](../planning-artifacts/festgrid-architecture-spine.md#L3257)
+
+- Export matrix cases and SQL against the domain rule.
+  [`dedup-review-export.test.ts:522`](../../apps/backend/src/lib/events/dedup-review-export.test.ts#L522)
+
+- Every action refused, nothing changes.
+  [`dedup-review-apply.test.ts:861`](../../apps/backend/src/lib/events/dedup-review-apply.test.ts#L861)
+
+- Reader: finished pairs are counted and are no block.
+  [`test_dedup_report.py:698`](../../.claude/skills/moderator-dedup-review/test_dedup_report.py#L698)
