@@ -2690,7 +2690,7 @@ development_status:
   epic-16-retrospective: optional
 
   epic-17: in-progress
-  17-1-require-consent-on-a-screen-after-the-first-sign-in: ready-for-dev
+  17-1-require-consent-on-a-screen-after-the-first-sign-in: in-progress
   17-1a-show-the-consent-screen-and-opt-in-on-the-web: backlog
   17-2-reset-analytics-on-sign-out: backlog
   17-3-harden-what-a-technical-audience-will-probe: backlog
