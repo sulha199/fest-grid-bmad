@@ -33,7 +33,7 @@ async function inRolledBackTransaction(work: (tx: Tx) => Promise<void>): Promise
 }
 
 // Story 15.2 (the four discovery tables) and Story 16.1 (`scout_filters`, `feature_interests`): no policy, so no REST role sees a row.
-const SERVER_ONLY_TABLES = ['discovery_buckets', 'user_discovery_state', 'event_views', 'event_not_interested', 'scout_filters', 'feature_interests'];
+const SERVER_ONLY_TABLES = ['discovery_buckets', 'user_discovery_state', 'event_views', 'event_not_interested', 'scout_filters', 'feature_interests', 'event_catalogue_changes'];
 
 async function seedTwoUsersWithFavorites(tx: Tx) {
   const userA = randomUUID();

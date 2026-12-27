@@ -315,6 +315,9 @@ type EventConnection {
   totalCount: Int!
   # Story 15.4: set by Query.discovery only (null for Query.events).
   discovery: DiscoveryInfo
+  # Story 16.3 (AD-71): "<rules version>:<change count>", an opaque string compared only for equality. Read only when asked, in its own
+  # statement before the search; null when the read fails, on Query.discovery and on the history branch of Query.events.
+  catalogueVersion: String
 }
 
 input EventQueryConditionInput {

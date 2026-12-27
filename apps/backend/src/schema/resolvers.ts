@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { refreshEventDerivedFields } from '../lib/events/refresh-event-derived-fields.js';
 import { readHighlightEntriesForEvents } from '../lib/events/read-highlight-items.js';
+import { readCatalogueVersion } from '../lib/events/catalogue-version.js';
 import { alias } from 'drizzle-orm/pg-core';
 import { Resolvers, type EventFilter, type FilterNode, type UnprocessedPayloadSource } from '../generated/resolvers-types.js';
 import { db } from '../db/client.js';
@@ -4144,6 +4145,13 @@ export const resolvers: Resolvers = {
           isAddedToCalendar: fieldMap.isAddedToCalendar,
         },
       });
+      // Story 16.3 (AD-71 rule 7): the catalogue version, read ONLY when asked, as its own awaited statement placed AFTER every argument
+      // check and throw of this resolver (BAD_REQUEST, BAD_USER_INPUT, NOT_FOUND, requireAuth, requireModerator: an invalid request never
+      // spends a statement on the single connection) and BEFORE the first statement that reads events, schedules or posts for the list
+      // (never in a Promise.all: READ COMMITTED, so the search sees at least what the version counted and the error is always a needless
+      // rebuild, never a missed change). A failed read is `null`, the list still returns.
+      const catalogueVersion = getRequestedFieldNames(info).has('catalogueVersion') ? await readCatalogueVersion() : null;
+
       // -----------------------------------------------------------------------------------
       // Story 1.i1h (AC1-AC3, AC5-AC6) — "calendar windowed mode".
       //
@@ -4255,7 +4263,7 @@ export const resolvers: Resolvers = {
           );
 
         if (dayFairRows.length === 0) {
-          return { items: [], hasMore: false, totalCount: 0 };
+          return { items: [], hasMore: false, totalCount: 0, catalogueVersion };
         }
 
         // Stage 2 — the full Event rows, using the exact same projection the flat path's items
@@ -4337,6 +4345,7 @@ export const resolvers: Resolvers = {
           items: windowedItems,
           hasMore: false,
           totalCount: windowedItems.length,
+          catalogueVersion,
         };
       }
 
@@ -4499,7 +4508,8 @@ export const resolvers: Resolvers = {
       return {
         items: items, // Cast since buildOptimizedDrizzleSelect returns partial shapes
         hasMore,
-        totalCount
+        totalCount,
+        catalogueVersion,
       };
     },
     // Story 15.4 (AD-64, AD-65): the Discovery read. Public with an optional session, like `Query.events` (declared in `PUBLIC_ROOT_FIELDS`, AD-65
