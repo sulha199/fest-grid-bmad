@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.5
 - Story key: `16-5-show-one-coming-soon-popup-and-record-interest`
-- Status: review (part A built and reviewed; part B built in batch `s-C20-partb`; the 11 patch items of its review fixed in the follow-up round of 2026-12-27)
+- Status: done (part A built and reviewed; part B built, reviewed twice and fixed in batch `s-C20-partb`; the last fix session of 2026-12-27 was not reviewed again, by the owner's decision)
 - Process tier: Full (database write, GraphQL schema)
 - Slice: C20. **Two pull requests, API first** (contracts 12). **Part A** (batch `s-C20-parta`, second of three stories: 16.4, then the API half of this story, then 16.7) builds Tasks 1 to 6. **Part B** (a later batch, started only after the part A pull request is merged and its `deploy-infrastructure` job is green) builds Tasks 7 to 12. In part A the status after dev and after review is `in-progress`, because Tasks 7 to 12 stay unchecked; the story reaches `review` and `done` only with part B. (Source: `decisions/s-C20-parta.md`, section "Story 16.5".)
 - Depends on: 16.1 (done: table `feature_interests`, row level security, `COMING_SOON_FEATURES`, `FeatureInterestChange` and friends exist). Waits for nothing else.
@@ -306,7 +306,7 @@ State: **approved** (2026-12-26, by delegate: decider; source `decisions/s-C20-p
 
 ## Completion Status
 
-- [x] Implementation complete. Part A (Tasks 1 to 6, AC 1 to 5) and part B (Tasks 7 to 12, AC 6 to 10) are built and verified. The story is in `review`; `done` follows the review of part B. The Pre-Coding Approval Gate is approved.
+- [x] Implementation complete. Part A (Tasks 1 to 6, AC 1 to 5) and part B (Tasks 7 to 12, AC 6 to 10) are built and verified. The story is `done`; the owner closed it after the second review of part B with one last fix session and no further story review. The Pre-Coding Approval Gate is approved.
 
 Ultimate context engine analysis completed - comprehensive developer guide created.
 
@@ -462,6 +462,8 @@ Part B File List:
 - `_bmad-output/implementation-artifacts/16-5-show-one-coming-soon-popup-and-record-interest.md` (this file)
 
 ## Change Log
+
+- 2026-12-27: Marked `done` by the root session on the owner's decision (`decisions/s-C20-partb.md`).
 
 - 2026-12-27: Round 2 fix session (`bmad-dev-story`): 5 patch items (translations key, stronger tests, 44 px row target, temporary `tabindex` on `main`, story text). Status `review`.
 
