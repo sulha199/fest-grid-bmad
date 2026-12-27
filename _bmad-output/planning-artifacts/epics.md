@@ -379,6 +379,9 @@ This document provides the complete epic and story breakdown for festgrid, decom
 - FR164: Epic 16 - Scout (Stories 16.1, 16.11; PRD 3.23, added 2026-12-25, planned)
 - FR165: Epic 16 - Scout (Stories 16.1, 16.5, 16.11; PRD 3.23 and 4.26, added 2026-12-25, planned)
 - FR166: Epic 16 - Scout (Story 16.12; PRD 3.7, 3.11, 3.12 and 3.23, added 2026-12-25, planned)
+- FR167: Epic 17 - Public Launch Readiness (Story 17.1; PRD 3.24, added 2026-12-27, planned)
+- FR168: Epic 17 - Public Launch Readiness (Story 17.1; PRD 3.21 and 3.24, added 2026-12-27, planned)
+- FR169: Epic 17 - Public Launch Readiness (Story 17.2; PRD 3.24, added 2026-12-27, planned)
 
 ## Epic List
 
@@ -7757,6 +7760,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 ### Story 15.2: Add the discovery tables, settings and the server switch
 
+**Amended 2026-12-27 (CC-261227-6ji):** `personalization_enabled` now defaults to **false**; Story 17.1 makes the change.
+
 **As a** user, **I want** my discovery data kept private and removable, **so that** only I can use it.
 
 **Acceptance Criteria:**
@@ -7826,6 +7831,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 ### Story 15.7: Show the personal order on the Discovery page
 
+**Amended 2026-12-27 (CC-261227-6ji):** date order is used only when the flag answers `control`; a flag that does not load leaves an opted-in user on the personal order. Story 17.1 makes the change.
+
 **As a** signed-in user, **I want** my Discovery list in my own order, **so that** interesting events come first.
 
 **Acceptance Criteria:**
@@ -7866,6 +7873,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Depends on:** 15.7.
 
 ### Story 15.10: Control personalization in Settings
+
+**Amended 2026-12-27 (CC-261227-6ji):** turning personalization on also asks for the 18+ confirmation and records consent; Story 17.1 adds it.
 
 **As a** user, **I want** to turn personalization off or reset it, **so that** I decide what is used.
 
@@ -8156,3 +8165,78 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Shared contracts:** sections 10, 11 and 12.1.
 
 **Depends on:** 16.10, 16.11.
+
+## Epic 17 (Public Launch Readiness) — feature epic from an approved sprint change proposal
+
+**Source:** `sprint-change-proposal-2026-12-27-public-launch.md` (CC-261227-6ji, approved by the owner 2026-12-27); PRD 3.21 and 3.24; spine AD-68, AD-69 and AD-76. **Planned, not yet built.**
+
+### Epic 17: Public Launch Readiness
+
+**Capability:** The app can be announced to the public before 2027-01-01: a person accepts the terms and chooses personalization knowingly, signing out leaves no identity behind, and the known weak points are checked.
+**FRs covered:** FR167, FR168, FR169.
+**Order:** 17.1 after the web batch of Epic 15 (`s-C17-web`) is merged; 17.2 to 17.4 can run beside it. **17.1 must be merged before the announcement.** Go or no-go on 2026-12-30: if 17.1 or the web batch is not ready, the server switch is turned off and the app launches without personalization.
+
+### Story 17.1: Require consent on a screen after the first sign-in
+
+**Process tier:** Full.
+
+**As a** user, **I want** to accept the terms and choose personalization, **so that** nothing about me is used without my knowledge.
+
+**Acceptance Criteria:**
+
+*   **Given** a signed-in account with no record of the current legal version, **then** a screen after sign-in blocks the app until it is answered. It has a **required** checkbox, unchecked ("I accept the Terms of Service and have read the Privacy Policy", both linked), with "Continue" disabled until it is ticked, and "Sign out" for a user who does not accept. `/terms` and `/privacy` stay readable.
+*   **And** the same screen has an **optional** checkbox, unchecked and visually separate: "I am 18 or older. Order the Discover list by my activity, including events I save (health events too)". It is shown only while the server switch is on.
+*   **And** continuing writes one `user_consents` row per accepted kind (`TERMS`, `PERSONALIZATION`) with the legal version and time (AD-76). No birth date is stored.
+*   **And** the optional box sets `personalization_enabled`. Unchecked means date order, and no bucket, discovered record or open day is written.
+*   **And** the API, not the web, decides whether the current version is accepted.
+*   **And** in Settings, turning personalization on asks for the same 18+ confirmation and records it; turning it off records the withdrawal.
+*   **And** existing accounts see the screen once; the migration sets their `personalization_enabled` to false.
+*   **And** the sign-in surface links both documents.
+*   **And** a new legal version asks for the required box again and does not change the personalization answer.
+*   **And** date order is used only when the flag `discovery-personalization` answers `control`; a flag that does not load leaves an opted-in user on the personal order (AD-69 rule 2).
+*   **And** Terms and Privacy (English and Indonesian) describe the opt-in, the consent record, and that the current location is sent with the Discover list request.
+*   **And** WCAG 2.2 AA with the three suites; English and Indonesian; row level security on the new table.
+
+**Depends on:** 15.7 to 15.10 (web) merged.
+
+### Story 17.2: Reset analytics on sign-out
+
+**Process tier:** Small.
+
+**As a** user of a shared device, **I want** signing out to end the link to my account, **so that** later activity is not counted as mine.
+
+**Acceptance Criteria:**
+
+*   **Given** a `SIGNED_OUT` event (all three sign-out paths), **then** analytics is reset through a helper of `@festgrid/analytics`; tested.
+*   **And** the Privacy Policy sentence that says the link remains after sign-out is corrected, in English and Indonesian.
+
+**Depends on:** none.
+
+### Story 17.3: Harden what a technical audience will probe
+
+**Process tier:** Light. Existing backlog rows, fixed together.
+
+**As the** owner, **I want** the known weak points closed, **so that** a developer audience cannot misuse them.
+
+**Acceptance Criteria:**
+
+*   **Given** `BUG-261204-h1g`, **then** the widget `frame-ancestors` rule is active.
+*   **And** `FIND-021`: scraped text is escaped in moderator emails.
+*   **And** `FIND-261227-p1c`: a "Not interested" mark cannot survive a reset.
+*   **And** it is checked whether a non-moderator can start an AI extraction job on a stored post through `extractEventDataFromUrl`; if so, it is limited. The result is recorded in the story file.
+
+**Depends on:** 15.8 and 15.10 for the reset item.
+
+### Story 17.4: Check capacity and plan limits
+
+**Process tier:** Small.
+
+**As the** owner, **I want** to know the limits before the announcement, **so that** the app does not stop under the first visitors.
+
+**Acceptance Criteria:**
+
+*   **Given** the production **API** (not the Vercel pages), **then** the Discovery read is load tested at 20 to 50 concurrent requests; p95 and errors are recorded against the 500 ms read and 2 s build budgets, noting the per-IP limiter.
+*   **And** one personal build is measured on production-size data.
+*   **And** the plan limits of Vercel, Supabase, PostHog and Geoapify, current use and the alert path are written down.
+
+**Depends on:** none.
