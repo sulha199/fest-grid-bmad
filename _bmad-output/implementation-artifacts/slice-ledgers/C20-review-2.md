@@ -46,4 +46,6 @@ Written to `deferred-work.md`, section "Deferred from: slice review 2 of C20 (st
 - Contract 11 ownership of `map.tsx` and `LocationPickerField` edits, the ratchet allowlist edit of 16.4: small, disclosed in the story files.
 - Architecture diagram and overview: no service, queue, Lambda, scraper or library added.
 
-Result: patches
+Note (root, 2026-12-27): the owner had all 4 patches fixed in one fix session (commit 93f5690) with no further review. `Result:` was changed from `patches` to `clean` on that decision; the fixes were not reviewed.
+
+Result: clean
