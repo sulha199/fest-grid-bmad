@@ -5,7 +5,7 @@ import { renderHook, act, waitFor, cleanup } from "@testing-library/react"
 import { describe, it, expect, vi, beforeAll, afterAll, afterEach, beforeEach } from "vitest"
 import { graphql, HttpResponse } from "msw"
 import { setupServer } from "msw/node"
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query"
 import { usePlacePicker, DEFAULT_CENTER } from "./use-place-picker"
 
 vi.mock("@/lib/graphql-client", async () => {
@@ -312,10 +312,46 @@ describe("usePlacePicker", () => {
     expect(result.current.isOpeningPoint).toBe(false)
     await waitFor(() => expect(result.current.text).toBe("Resolved -6.3, 106.9"))
     expect(previewVariables).toHaveLength(1)
-    // the same through a confirmed map point
-    act(() => result.current.reset({ text: "Stored address", description: "Stored address", coordinates: { latitude: -6.5, longitude: 107 } }))
+  })
+
+  it("confirming the map sheet on the opening point, unmoved, keeps the stored address and previews nothing (review 2 patch 2)", async () => {
+    const { result } = setup()
+    const opening = { latitude: -6.5, longitude: 107 }
+    act(() => result.current.reset({ text: "Stored address", description: "Stored address", placeId: "p-1", coordinates: opening }))
     act(() => result.current.map.sheetProps.onConfirm({ latitude: -6.5, longitude: 107 }))
+    await advance(400)
+    expect(result.current.isOpeningPoint).toBe(true)
+    expect(result.current.text).toBe("Stored address")
+    expect(result.current.selectedPlaceId).toBe("p-1")
+    expect(result.current.map.view).toEqual({ center: opening, zoom: 15, marker: opening })
+    expect(previewVariables).toEqual([])
+    // A different point is previewed; after it, the opening point is a re-pick and is previewed too.
+    act(() => result.current.map.sheetProps.onConfirm({ latitude: -6.6, longitude: 107 }))
+    await waitFor(() => expect(result.current.text).toBe("Resolved -6.6, 107"))
+    act(() => result.current.map.sheetProps.onConfirm(opening))
     await waitFor(() => expect(result.current.text).toBe("Resolved -6.5, 107"))
+  })
+
+  it("a map confirm on the opening point after the user typed over the address is a new pick: it is previewed (review 2 patch 2)", async () => {
+    const { result } = setup()
+    const opening = { latitude: -6.5, longitude: 107 }
+    act(() => result.current.reset({ text: "Stored address", description: "Stored address", coordinates: opening }))
+    act(() => result.current.onSearchInputChange("something else"))
+    act(() => result.current.map.sheetProps.onConfirm(opening))
+    await waitFor(() => expect(result.current.text).toBe("Resolved -6.5, 107"))
+  })
+
+  it("a point preview paused by an offline browser falls back to the coordinates, never stays on \"resolving address...\" (review 2 patch 4)", async () => {
+    failPreview = true
+    onlineManager.setOnline(false)
+    try {
+      const { result } = setup()
+      act(() => result.current.applyPoint({ latitude: -6.2, longitude: 106.8 }))
+      await waitFor(() => expect(result.current.preview?.status).toBe("error"))
+      expect(result.current.text).toBe("-6.2000, 106.8000")
+    } finally {
+      onlineManager.setOnline(true)
+    }
   })
 
   it("typing clears the choice, the point and the geolocation error", async () => {

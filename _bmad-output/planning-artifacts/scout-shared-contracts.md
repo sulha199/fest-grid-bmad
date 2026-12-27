@@ -545,7 +545,8 @@ interface ScoutLocationDialogProps {
   restoreFocusTo?: React.RefObject<HTMLElement | null>;   // added by 16.7: the control that gets focus back on close (16.8's "Location" row); else the element focused at opening
   labels: ScoutLocationDialogLabels;
 }
-// The radius of a row the user did not touch is sent as stored (not rounded to whole km) while the place is the same (16.7, owner 2026-12-26).
+// The radius of a row the user did not touch is sent as stored (not rounded to whole km) while the place is the same (16.7, owner 2026-12-26):
+// any integer from 1000 to 50000 m; a non-integer, NaN or out-of-range stored value goes as the clamped slider value.
 // "Use this place" is disabled, with a reason, in this order (16.7): nothing chosen or the saved row is gone; the chosen saved row cannot be verified (list loading or failed);
 // the device position is being found; the device row is chosen but the position was not asked for yet (click, Space, Enter or retry; opening on it counts as asked, owner 2026-12-26);
 // it was refused or is unavailable; another place with nothing picked; the picked address still resolving.

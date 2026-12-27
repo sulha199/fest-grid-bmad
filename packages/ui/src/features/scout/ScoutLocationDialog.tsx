@@ -302,11 +302,11 @@ function ScoutLocationDialogBody({
         (pickedPlace !== null &&
           pickedPlace.coordinates.latitude === value.coordinates.latitude &&
           pickedPlace.coordinates.longitude === value.coordinates.longitude));
-    // Only a whole-km radius inside the contract's range is sent as stored; anything else goes as the clamped slider value.
+    // Any integer inside the contract's range (1000 to 50000 m, not only whole km) is sent as stored; a non-integer, NaN or
+    // out-of-range value goes as the clamped slider value.
     const storedIsUsable =
       keepsStoredRadius &&
       Number.isInteger(value.radiusMeters) &&
-      value.radiusMeters % 1000 === 0 &&
       value.radiusMeters >= MIN_KM * 1000 &&
       value.radiusMeters <= MAX_KM * 1000;
     const radiusMeters = storedIsUsable ? value.radiusMeters : radiusKm * 1000;

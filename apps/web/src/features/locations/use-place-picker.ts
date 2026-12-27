@@ -95,6 +95,8 @@ export function usePlacePicker({ enabled, enablePending = false, labels }: UsePl
     { input: debouncedText },
     {
       enabled: enabled && !isDebounceStale && debouncedText.trim().length >= 3 && !selectedDescription && !coordinates,
+      // Never paused by an offline browser: a paused query is neither loading, errored nor done and would leave the field stuck.
+      networkMode: "always",
     }
   )
 
@@ -115,6 +117,8 @@ export function usePlacePicker({ enabled, enablePending = false, labels }: UsePl
   } = usePreviewLocationQuery(graphqlClient, coordinates ?? { latitude: 0, longitude: 0 }, {
     enabled: enabled && !!coordinates && !isOpeningPoint,
     retry: false,
+    // Offline, the request runs and fails (the coordinates fallback) instead of pausing on "resolving address..." for good.
+    networkMode: "always",
   })
 
   // Resolving: the first fetch, or a refetch of a point whose earlier answer failed (the label must not swap silently).
@@ -207,6 +211,11 @@ export function usePlacePicker({ enabled, enablePending = false, labels }: UsePl
   }, [])
 
   const onMapConfirm = useCallback((point: Coordinates) => {
+    // Confirming the point the dialog opened with, untouched, keeps its stored address and label and previews nothing.
+    if (sameCoordinates(point, openingCoordinates) && sameCoordinates(coordinates, openingCoordinates)) {
+      setMapView((prev) => ({ center: point, zoom: prev?.zoom ?? 15, marker: point }))
+      return
+    }
     suggestionRequest.current += 1
     setSuggestionPoint({ status: "idle" })
     setGeoError(null)
@@ -216,7 +225,7 @@ export function usePlacePicker({ enabled, enablePending = false, labels }: UsePl
     setOpeningCoordinates(null)
     setText(labelsRef.current.resolving)
     setMapView((prev) => ({ center: point, zoom: prev?.zoom ?? 15, marker: point }))
-  }, [])
+  }, [openingCoordinates, coordinates])
 
   const openMap = useCallback(() => setIsMapOpen(true), [])
   const closeMap = useCallback(() => setIsMapOpen(false), [])

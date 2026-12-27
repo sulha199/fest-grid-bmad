@@ -28,7 +28,11 @@ vi.mock('@/lib/hooks/useViewerLocation', () => ({
 // The map itself needs WebGL: a stand-in (the late-answer cases below open the sheet).
 vi.mock('@festgrid/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@festgrid/ui')>()),
-  LocationPickerMapPanel: () => <div data-testid="mock-map" />,
+  LocationPickerMapPanel: (props: { onConfirm: () => void }) => (
+    <div data-testid="mock-map">
+      <button type="button" onClick={props.onConfirm}>Confirm point</button>
+    </div>
+  ),
 }))
 
 import { LocationFormDialog } from '@/app/[locale]/settings/locations/location-form-dialog'
@@ -173,6 +177,26 @@ describe.each(Object.entries(dialogs))('the %s, behaviour of the shared picker',
       await refetch
     })
     expect(field()).toHaveValue('Example Avenue 7, Exampletown')
+  })
+
+  it('confirming the map sheet on the stored point at once keeps the stored address and sends no preview (review 2 patch 2)', async () => {
+    let previewCalls = 0
+    server.use(
+      graphql.query('previewLocation', () => {
+        previewCalls += 1
+        return HttpResponse.json({ data: { previewLocation: null } })
+      })
+    )
+    renderDialog(variants.edit)
+    expect(field()).toHaveValue(STORED)
+    fireEvent.click(pickOnMap())
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm point' }))
+    await waitFor(() => expect(screen.queryByTestId('mock-map')).toBeNull())
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    expect(field()).toHaveValue(STORED)
+    expect(previewCalls).toBe(0)
   })
 
   it.each(['null', 'blank'] as const)('a preview with %s address shows the coordinates text, not an empty or "resolving" field', async (mode) => {

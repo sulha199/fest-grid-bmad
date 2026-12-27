@@ -59,7 +59,7 @@ describe('what ScoutLocationDialog confirms passes validateScoutFilterParts', ()
     ['a picked place, cut label', { kind: 'PICKED_PLACE', label: longLabel, coordinates: pickedCoordinates, radiusMeters: 5000 }, longLabel],
     ['a stored radius over the range (clamped)', { kind: 'CURRENT_POSITION', radiusMeters: 80000 }, undefined],
     ['a stored radius under the range (clamped)', { kind: 'CURRENT_POSITION', radiusMeters: 500 }, undefined],
-    ['a stored radius that is not whole km (clamped)', { kind: 'CURRENT_POSITION', radiusMeters: 1500.5 }, undefined],
+    ['a stored radius that is not an integer (clamped)', { kind: 'CURRENT_POSITION', radiusMeters: 1500.5 }, undefined],
     ['a stored radius that is NaN (clamped)', { kind: 'CURRENT_POSITION', radiusMeters: Number.NaN }, undefined],
   ]
 
@@ -74,7 +74,7 @@ describe('what ScoutLocationDialog confirms passes validateScoutFilterParts', ()
     expect(confirmThrough({ kind: 'CURRENT_POSITION', radiusMeters: 500 }, undefined)?.radiusMeters).toBe(1000)
   })
 
-  it('a picked point the validator refuses is flagged by it (the web wrapper keeps confirm disabled for such a point)', () => {
+  it('a picked point the validator refuses is flagged by it (the Connected wrapper test drives the disabled confirm)', () => {
     const outOfRange: ScoutFilterLocation = {
       kind: 'PICKED_PLACE',
       label,

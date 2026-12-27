@@ -172,6 +172,8 @@ function PlacePickerMapSheetBody({
     { input: debouncedMapSearch },
     {
       enabled: queriesEnabled && mapSearch.trim().length >= 3 && debouncedMapSearch.trim().length >= 3,
+      // Not paused by an offline browser: a paused query is never loading, errored or answered (see `usePlacePicker`).
+      networkMode: "always",
     }
   )
 
@@ -186,6 +188,7 @@ function PlacePickerMapSheetBody({
     {
       enabled: queriesEnabled && !!searchPlaceId,
       retry: false,
+      networkMode: "always",
     }
   )
 

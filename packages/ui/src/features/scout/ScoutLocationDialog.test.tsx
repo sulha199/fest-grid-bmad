@@ -248,11 +248,14 @@ describe('ScoutLocationDialog radius', () => {
     expect(screen.getByRole('slider')).toHaveValue('5');
   });
 
-  it('sends the stored radius as it is when the slider was not touched, the place is the same and the radius is a whole km inside the range (owner, 2026-12-26)', async () => {
+  it('sends the stored radius as it is when the slider was not touched, the place is the same and the radius is an integer from 1000 to 50000 m (owner, 2026-12-26)', async () => {
     const user = userEvent.setup();
     const cases: ScoutFilterLocation[] = [
       { kind: 'CURRENT_POSITION', radiusMeters: 1000 },
       { kind: 'CURRENT_POSITION', radiusMeters: 50000 },
+      { kind: 'CURRENT_POSITION', radiusMeters: 8400 },
+      { kind: 'CURRENT_POSITION', radiusMeters: 1500 },
+      { kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 8500 },
       { kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 8000 },
       { kind: 'PICKED_PLACE', label: 'Stored Hall', coordinates: picked.coordinates, radiusMeters: 12000 },
     ];
@@ -264,13 +267,12 @@ describe('ScoutLocationDialog radius', () => {
     }
   });
 
-  it('sends the clamped slider value when the stored radius is not a whole km inside 1000 to 50000 metres (review patch 2)', async () => {
+  it('sends the clamped slider value when the stored radius is a non-integer, NaN or outside 1000 to 50000 metres (review patch 2)', async () => {
     const user = userEvent.setup();
     const cases: Array<[number, number]> = [
       [500, 1000],
       [80000, 50000],
       [1500.5, 2000],
-      [8400, 8000],
       [Number.NaN, 5000],
     ];
     for (const [stored, sent] of cases) {

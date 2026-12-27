@@ -75,6 +75,9 @@ vi.mock('@festgrid/ui', async (importOriginal) => {
         <button type="button" data-testid="mock-map-click-b" onClick={() => props.onMarkerChange({ latitude: -6.4, longitude: 107 })}>
           Click Map B
         </button>
+        <button type="button" data-testid="mock-map-click-bad" onClick={() => props.onMarkerChange({ latitude: 0, longitude: 190 })}>
+          Click outside the world
+        </button>
         <button type="button" data-testid="mock-map-select" onClick={() => props.onSelectSuggestion('place-1')}>
           Select in sheet
         </button>
@@ -420,6 +423,22 @@ describe('ScoutLocationDialogConnected: another place', () => {
     await new Promise((r) => setTimeout(r, 450))
     expect(region()).toBeEmptyDOMElement()
     expect(screen.queryByText('No results found')).toBeNull()
+  })
+
+  it('map path: a point the validator refuses is no place: confirm stays disabled and the reason is the "nothing picked" text (review 2 patch 3)', async () => {
+    const user = userEvent.setup()
+    const { onConfirmSpy } = renderConnected()
+    await choosePlace(user)
+    await user.click(screen.getByRole('button', { name: 'Pick on map' }))
+    await user.click(await screen.findByTestId('mock-map-click-bad'))
+    await user.click(screen.getByRole('button', { name: 'Confirm point' }))
+    await waitFor(() => expect(screen.queryByTestId('mock-map')).toBeNull())
+    // The preview resolves (it is not a failed preview), yet there is no place to confirm.
+    await waitFor(() => expect(address().value).toBe('Resolved Street at 0, 190'))
+    expect(confirm()).toBeDisabled()
+    expect(screen.getByText('Search an address or pick a point on the map.')).toBeInTheDocument()
+    await user.click(confirm())
+    expect(onConfirmSpy).not.toHaveBeenCalled()
   })
 
   it('map path: when the preview fails the label is the coordinates', async () => {
