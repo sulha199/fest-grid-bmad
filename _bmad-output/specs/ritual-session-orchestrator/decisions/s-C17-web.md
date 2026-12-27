@@ -57,3 +57,7 @@ The API half (batch `s-C17-api`, pull request 508) is merged and deployed (2026-
 ## HOLD 2026-12-27: rows of Stories 11.39 and 11.39a
 
 - The follow-up step of Story 15.7 was held because the row of Story 11.39 went `backlog` to `in-progress` and a row for Story 11.39a appeared. Checked: both equal `origin/master`; they are another session's claim and new row, brought in by a merge of master. Accepted with `--accept-held 11.39a,11.39` under the owner's rule of 2026-12-24 (applied by the root).
+
+## Story 15.7: after the second review, 2026-12-27 (root, under the owner's delegation)
+
+- The 14 open `patch` items of "Review Findings (round 2)" get one more follow-up round (`--extra-followup 15.7`). Several are real defects (for example a refresh that can restore a signed-out viewer's list, a page lost while scrolling), and the owner chose one more round each time before (`decisions/s-C17-api.md`). (root, applying the owner's delegation of 2026-12-27; reported to the owner)
