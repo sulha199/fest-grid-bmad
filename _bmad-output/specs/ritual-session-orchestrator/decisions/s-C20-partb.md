@@ -58,3 +58,10 @@ Batch `s-C20-partb` runs the rest of slice C20 (`epic-11-12-execution-slices.md`
 
 - Resolve by keeping both sides: `backlog.yaml` and `deferred-work.md` keep every new entry; `sprint-status.yaml` takes the later `last_updated`. (owner, question of the root session)
 
+
+## Run closed, 2026-12-27 (root)
+- Pipeline reached DONE: Story 16.5 `done`; slice C20 is complete on the branch. Lint and build pass on the tree merged with `master`. Tests on that merged tree were not run locally.
+- Not reviewed: the last 16.5 story fix session (9ab4e69) and the slice review 2 fixes (2eb2966).
+- Open manual checks: no page mounts the popup yet, so it has not been seen in a browser; its tests are the check.
+- For Story 16.8 (first caller): the deferred items in `FIND-261227-ui5`, `FIND-261227-3na` and `FIND-261227-2zz`, among them the privacy retention wording.
+- Usage: see the message of the commit that added this section.
