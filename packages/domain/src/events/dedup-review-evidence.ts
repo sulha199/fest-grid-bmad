@@ -163,6 +163,8 @@ export interface DedupReviewExportReport {
   skipResolved: DedupReviewSkipResolution[];
   /** Pending suggestions left out because both events are over, not counting those in `skip_ids`: queue-wide, and they never use up the scan cap. */
   finishedPendingCount: number;
+  /** How many of `skippedCount` are finished too (both events over), so a queue with nothing left to do is not read as one waiting on people. */
+  finishedSkippedCount: number;
   /** True when rows were left unscanned at the scan cap before the limit was filled. */
   scanLimited: boolean;
   /** The creation time of the oldest pending suggestion in the whole queue, or null when none is pending. */

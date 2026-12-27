@@ -237,6 +237,7 @@ test('formatDedupReviewExport - markers around exactly one JSON line, and a name
     skipIdCount: 1,
     skipResolved: [{ suggestionId: ID_B, status: 'missing', resolvedAt: null, resolvedBy: null }],
     finishedPendingCount: 0,
+    finishedSkippedCount: 0,
     scanLimited: false,
     oldestPendingAt: '2026-10-01T00:00:00.000Z',
     oldestUnskippedPendingAt: null,

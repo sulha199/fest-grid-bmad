@@ -10,6 +10,9 @@ import { eventMatchCandidates, schedules } from '@festgrid/database';
  * The AI dedup review leaves such a pair out of its export and refuses it in apply. It writes nothing:
  * closing the row is the expiry tool's job (`expire-stale-match-suggestions.ts`).
  *
+ * It looks at dates only, not at whether an event was deleted or merged away: apply checks that first
+ * (`stale-pair`), and the export counts such a row with past dates as finished (the expiry tool closes it either way).
+ *
  * Use it in a `WHERE` clause only: Drizzle drops the table name from column references in a selection of a
  * single-table query, which would break the correlation.
  */

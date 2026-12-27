@@ -493,11 +493,11 @@ def validate_skip_resolved(rows, pair_ids):
 
 
 def validate_export(payload, expected_tag):
-    for key in ('skipIdCount', 'skipResolved', 'finishedPendingCount', 'recentlyExpiredCount', 'oldestPendingAt', 'oldestUnskippedPendingAt'):
+    for key in ('skipIdCount', 'skipResolved', 'finishedPendingCount', 'finishedSkippedCount', 'recentlyExpiredCount', 'oldestPendingAt', 'oldestUnskippedPendingAt'):
         need(payload, key)
     require(real_time(payload.get('generatedAt')), 'generatedAt must be an ISO timestamp')
     require(payload.get('runTag') is None or full(RUN_TAG, payload['runTag']), 'runTag must be a run tag or null')
-    for key in ('limit', 'totalPending', 'staleCount', 'skippedCount', 'finishedPendingCount'):
+    for key in ('limit', 'totalPending', 'staleCount', 'skippedCount', 'finishedPendingCount', 'finishedSkippedCount'):
         require(is_int(payload.get(key)) and payload[key] >= 0, '%s must be a non-negative integer' % key)
     for key in ('scanLimited', 'recentlyResolvedTruncated'):
         require(isinstance(payload.get(key), bool), '%s must be a boolean' % key)
@@ -526,6 +526,7 @@ def validate_export(payload, expected_tag):
     validate_skip_resolved(payload['skipResolved'], seen)
     require(payload['skippedCount'] + len(payload['skipResolved']) == payload['skipIdCount'],
             'the accounting is off: skippedCount (%d) + skipResolved (%d) is not skipIdCount (%d)' % (payload['skippedCount'], len(payload['skipResolved']), payload['skipIdCount']))
+    require(payload['finishedSkippedCount'] <= payload['skippedCount'], 'finishedSkippedCount (%d) is more than skippedCount (%d)' % (payload['finishedSkippedCount'], payload['skippedCount']))
     set_aside = payload['skippedCount'] + payload['finishedPendingCount']  # disjoint: a finished pair that was sent counts as skipped only
     require(set_aside + len(pairs) <= payload['totalPending'], 'the pairs (%d), the skipped ids (%d) and the finished pairs (%d) are more than totalPending (%d)' % (len(pairs), payload['skippedCount'], payload['finishedPendingCount'], payload['totalPending']))
     optional_time(payload['oldestPendingAt'], 'oldestPendingAt')
@@ -635,9 +636,10 @@ def pair_index(payload):
 
 
 def only_escalated_left(payload):
-    """Nothing to decide because of escalations: no pair exported, and every pending suggestion that is not finished was
-    sent as a skip id. With nothing sent, a queue of finished pairs only is simply empty of work, not blocked."""
-    return (not payload['pairs'] and payload['skippedCount'] > 0
+    """Nothing to decide because of escalations: no pair exported, every pending suggestion that is not finished was
+    sent as a skip id, and at least one of the sent ones is not finished. A queue of finished pairs only, escalated or
+    not, is empty of work, not blocked."""
+    return (not payload['pairs'] and payload['skippedCount'] > payload['finishedSkippedCount']
             and payload['skippedCount'] + payload['finishedPendingCount'] >= payload['totalPending'])
 
 
@@ -687,7 +689,7 @@ def cmd_export_header(args):
         'generatedAt': payload['generatedAt'], 'runTag': payload['runTag'], 'limit': payload['limit'],
         'totalPending': payload['totalPending'], 'staleCount': payload['staleCount'],
         'skippedCount': payload['skippedCount'], 'skipIdCount': payload['skipIdCount'], 'skipResolvedByStatus': skipped,
-        'finishedPendingCount': payload['finishedPendingCount'],
+        'finishedPendingCount': payload['finishedPendingCount'], 'finishedSkippedCount': payload['finishedSkippedCount'],
         'scanLimited': payload['scanLimited'], 'pairCount': len(pairs), 'tiers': tiers, 'alerts': export_alerts(payload),
         'recentlyResolvedCount': len(resolved), 'recentlyResolvedTruncated': payload['recentlyResolvedTruncated'],
         'recentlyResolvedByStatus': decisions, 'recentlyExpiredCount': payload['recentlyExpiredCount'],
@@ -1404,7 +1406,7 @@ def cmd_triage(args):
 def resolved_comment(status, by):
     if status not in RESOLVED_STATUSES or by not in RESOLVED_BY:
         raise ReportError(EXIT_BAD_INPUT, '--status and --by are required for a resolved comment')
-    who = {'human': 'by a moderator', 'system': 'by the system (an event was deleted or merged away)',
+    who = {'human': 'by a moderator', 'system': 'by the system (an event was deleted or merged away, or both events are over)',
            'reviewer': 'by the reviewer', 'unknown': 'by an unknown actor (before the flag existed)'}[by]
     return 'Resolved: the suggestion was %s %s. Closing this issue.' % (status, who)
 
@@ -1711,8 +1713,8 @@ def cmd_insight_comment(args):
     lines = [
         '### Run `%s`, %s mode, %s' % (data.get('exportTag') or 'untagged', data['mode'], payload['generatedAt']),
         '',
-        '- Pending in the queue: %d. Exported: %d. Skipped (already escalated): %d. Finished, left out: %d. Stale: %d. Scan limit reached: %s.' % (
-            payload['totalPending'], len(payload['pairs']), payload['skippedCount'], payload['finishedPendingCount'], payload['staleCount'], payload['scanLimited']),
+        '- Pending in the queue: %d. Exported: %d. Skipped (already escalated): %d. Finished: %d left out, %d among the skipped. Stale: %d. Scan limit reached: %s.' % (
+            payload['totalPending'], len(payload['pairs']), payload['skippedCount'], payload['finishedPendingCount'], payload['finishedSkippedCount'], payload['staleCount'], payload['scanLimited']),
         '- Shadow-eligible: %(shadow-eligible)d. Escalated: %(escalated)d. Merged: %(merged)d. Rejected: %(rejected)d. Deferred: %(deferred)d. Dropped: %(dropped)d.' % counts,
         '- Workflow runs: validate `%s`, apply `%s`.' % (data.get('validateTag') or 'none', data.get('applyTag') or 'none'),
         '- Issues closed this run: %s.' % (', '.join('#%d' % n for n in data.get('closedIssues', [])) or 'none'),
@@ -1751,8 +1753,9 @@ def cmd_insight_body(args):
         payload = load_export(args)
         stamp, generated = payload['generatedAt'], parse_time(payload['generatedAt'])
         backlog = str(payload['totalPending'])
-        if payload['finishedPendingCount']:
-            backlog += ' (%d of them finished, not reviewed)' % payload['finishedPendingCount']
+        finished = payload['finishedPendingCount'] + payload['finishedSkippedCount']
+        if finished:
+            backlog += ' (%d of them finished, not reviewed)' % finished
 
         def age(value):
             return 'none' if value is None else '%s days (since %s)' % (days_between(generated, parse_time(value)), value)

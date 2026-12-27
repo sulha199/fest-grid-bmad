@@ -1,6 +1,6 @@
 import test from 'node:test';
 import * as assert from 'node:assert';
-import { and, count, eq, gte, inArray, min, notInArray, sql } from 'drizzle-orm';
+import { and, count, eq, gte, inArray, min, not, notInArray, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import {
   socialMediaAccountProfiles,
@@ -428,11 +428,17 @@ test('buildDedupReviewExport (AI dedup review, piece B1)', async (t) => {
   await t.test('the two queue ages are independent minimums: the whole queue, and what nobody has escalated', async () => {
     const ancient = await makePair('Ancient Pending Pair', '2027-01-02');
     await set(ancient.suggestion.id, { createdAt: new Date('2001-01-01T00:00:00.000Z') });
-    const independentMin = async (excluding: string[]) => {
+    const independentMin = async (excluding: string[], activeOnly = false) => {
       const [{ oldest }] = await db
         .select({ oldest: min(eventMatchCandidates.createdAt) })
         .from(eventMatchCandidates)
-        .where(and(eq(eventMatchCandidates.status, 'pending'), excluding.length > 0 ? notInArray(eventMatchCandidates.id, excluding) : undefined));
+        .where(
+          and(
+            eq(eventMatchCandidates.status, 'pending'),
+            excluding.length > 0 ? notInArray(eventMatchCandidates.id, excluding) : undefined,
+            activeOnly ? not(matchSuggestionBothOver(TODAY)) : undefined
+          )
+        );
       return oldest === null ? null : oldest.toISOString();
     };
 
@@ -443,7 +449,7 @@ test('buildDedupReviewExport (AI dedup review, piece B1)', async (t) => {
 
     const withSkip = await buildDedupReviewExport(db, { ...base, skipIds: [ancient.suggestion.id] });
     assert.strictEqual(withSkip.oldestPendingAt, '2001-01-01T00:00:00.000Z', 'the queue-wide age still counts the escalated pair');
-    assert.strictEqual(withSkip.oldestUnskippedPendingAt, await independentMin([ancient.suggestion.id]), 'the signal that the daily review stopped ignores what was escalated');
+    assert.strictEqual(withSkip.oldestUnskippedPendingAt, await independentMin([ancient.suggestion.id], true), 'the signal that the daily review stopped ignores what was escalated');
     // Other pending pairs of this file (high, stranger, undone) are never resolved, so this age is never null here.
     assert.notStrictEqual(withSkip.oldestUnskippedPendingAt, null);
     assert.ok((withSkip.oldestUnskippedPendingAt as string) > '2001-01-01T00:00:00.000Z', 'the escalated ancient pair is no longer the minimum');
@@ -558,10 +564,16 @@ test('buildDedupReviewExport (AI dedup review, piece B1)', async (t) => {
     assert.strictEqual(after.scanLimited, false);
     assert.strictEqual(after.finishedPendingCount, onTheDay.finishedPendingCount + 1);
     assert.strictEqual(after.totalPending, onTheDay.totalPending, 'still part of the pending queue');
+    assert.strictEqual(after.finishedSkippedCount, 0, 'nothing was sent');
+
+    const nothingActive = await buildDedupReviewExport(db, { ...base, onlySuggestionIds: [finished.suggestion.id], today: '2001-03-02' });
+    assert.deepStrictEqual(nothingActive.pairs, []);
+    assert.strictEqual(nothingActive.scanLimited, false, 'a finished row is not a row left unscanned');
 
     const sent = await buildDedupReviewExport(db, { ...scoped, today: '2001-03-02', skipIds: [finished.suggestion.id] });
     assert.strictEqual(sent.skippedCount, 1);
     assert.strictEqual(sent.finishedPendingCount, onTheDay.finishedPendingCount, 'a sent id is counted once, as skipped');
+    assert.strictEqual(sent.finishedSkippedCount, 1, 'and is said to be finished');
 
     const [{ createdAt }] = await db.select({ createdAt: eventMatchCandidates.createdAt }).from(eventMatchCandidates).where(eq(eventMatchCandidates.id, finished.suggestion.id));
     await db.update(eventMatchCandidates).set({ createdAt: new Date('1999-01-01T00:00:00.000Z') }).where(eq(eventMatchCandidates.id, finished.suggestion.id));

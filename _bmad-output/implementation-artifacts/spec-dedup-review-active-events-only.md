@@ -51,7 +51,7 @@ context: []
 
 **Execution:**
 - [x] `apps/backend/src/lib/events/match-suggestion-both-over.ts` -- new SQL condition for "both events over" on a candidate row -- one definition.
-- [x] `apps/backend/src/lib/events/dedup-review-export.ts` -- exclude such rows from the scan and from `oldestUnskippedPendingAt`; report `finishedPendingCount` (pending, not sent, both over); optional `today`.
+- [x] `apps/backend/src/lib/events/dedup-review-export.ts` -- exclude such rows from the scan and from `oldestUnskippedPendingAt`; report `finishedPendingCount` (pending, not sent, both over) and `finishedSkippedCount` (the sent ones that are over, so the reader does not call a finished queue `blocked`); optional `today`.
 - [x] `apps/backend/src/lib/events/dedup-review-apply.ts` -- `lookupFreshPair` returns `both-over` after the stale check; optional `today` on the input.
 - [x] `packages/domain/src/events/{dedup-review-evidence.ts,dedup-review-apply.ts}` -- new field and reason code.
 - [x] `apps/backend/src/lib/events/dedup-review-{export,apply}.test.ts` -- matrix cases; fixed `today` in existing tests; SQL and domain agreement.

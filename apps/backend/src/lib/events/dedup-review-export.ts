@@ -275,6 +275,14 @@ export async function buildDedupReviewExport(executor: DbExecutor, options: Buil
     .select({ finished: count() })
     .from(eventMatchCandidates)
     .where(and(eq(eventMatchCandidates.status, 'pending'), notSent, bothOver));
+  // The finished ones among the sent ids (they count as skipped): without this a queue with nothing left to do reads as one waiting on people.
+  const [{ finishedSent }] =
+    options.skipIds.length === 0
+      ? [{ finishedSent: 0 }]
+      : await executor
+          .select({ finishedSent: count() })
+          .from(eventMatchCandidates)
+          .where(and(eq(eventMatchCandidates.status, 'pending'), inArray(eventMatchCandidates.id, options.skipIds), bothOver));
   const [{ oldestUnskippedPending }] = await executor
     .select({ oldestUnskippedPending: min(eventMatchCandidates.createdAt) })
     .from(eventMatchCandidates)
@@ -358,6 +366,7 @@ export async function buildDedupReviewExport(executor: DbExecutor, options: Buil
     skipIdCount,
     skipResolved,
     finishedPendingCount: Number(finished),
+    finishedSkippedCount: Number(finishedSent),
     scanLimited: pairs.length < options.limit && unscanned,
     oldestPendingAt: toDedupReviewTimestamp(oldestPending),
     oldestUnskippedPendingAt: toDedupReviewTimestamp(oldestUnskippedPending),
