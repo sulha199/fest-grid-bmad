@@ -404,6 +404,7 @@ export async function runReplayGate(options: GateRunOptions): Promise<GateRunRes
     log(`plan: ${mainTodo} of ${steps.length} shared main call(s) to do, ${secondTodo} second call(s) to repeat from a stored answer; ceiling ${plan.ceiling}; ${recording.requests.total} request(s) already recorded; this run may send ${options.maxRequests}`);
 
     /** One arm's second call, on a deep copy of the shared main answer. A thrown 400 is counted and shown to `runPostExtractionCall` as a failed request. */
+    let secondUnavailableStreak = 0;
     const runArmSecond = async (cell: GateCell, post: LabelledPost, postIndex: number): Promise<GateSecondCall> => {
       const parsed = parseLikePipeline(cell.text ?? '', validatorOf(cell.arm));
       const events = structuredClone(parsed?.events ?? []) as unknown as GeminiEventPayload[];
@@ -438,11 +439,17 @@ export async function runReplayGate(options: GateRunOptions): Promise<GateRunRes
           if (sampler) notePeak(post.postId, 'call', sampler.stop());
         }
         if (result.kind === 'answered') {
+          secondUnavailableStreak = 0;
           if (result.finishReason === 'MAX_TOKENS') capHits += 1;
           return { text: result.text };
         }
         incomplete = true;
-        if (result.kind === 'unavailable' && result.dailyQuota) stoppedBy = 'quota';
+        if (result.kind === 'unavailable') {
+          // Its own streak: the shared main call answers every step, so it would reset the main streak while every second call fails.
+          secondUnavailableStreak += 1;
+          if (result.dailyQuota) stoppedBy = 'quota';
+          else if (stoppedBy === 'complete' && secondUnavailableStreak >= UNAVAILABLE_STREAK_LIMIT) stoppedBy = 'unavailable';
+        }
         if (result.kind === 'budget') stoppedBy = 'budget';
         throw new Error(result.kind === 'budget' ? 'request budget reached' : 'unavailable');
       };
@@ -523,24 +530,28 @@ export async function runReplayGate(options: GateRunOptions): Promise<GateRunRes
 
       // The second call of each arm, in the step's alternating order, from the stored main answer (so a resume sends no new main request).
       const toDo = armOrder(step.run, step.postIndex).filter((arm) => needsSecond(cellOf(post.postId, arm, step.run)));
-      if (toDo.length === 0) continue;
       const done = new Map<GateArm, GateSecondCall>();
-      for (const arm of toDo) {
-        if (stoppedBy !== 'complete') break;
-        const result = await runArmSecond(cellOf(post.postId, arm, step.run)!, post, step.postIndex);
-        done.set(arm, result);
-        save();
-        log(`${number(step.postIndex)} run ${step.run + 1} arm ${arm} second call: ${result.requests} request(s), tiers ${result.tiers}${result.incomplete ? ' (incomplete: repeated on --resume)' : ''}`);
-      }
+      // What arm A's second call finished with, whether now or in an earlier session. Judged even when nothing is left to do (`toDo` empty):
+      // a 400 on arm A is stored as a complete cell, so a `--resume` must meet the same hard error, never go on to a verdict.
       const finalOf = (arm: GateArm): GateSecondCall | undefined => done.get(arm) ?? cellOf(post.postId, arm, step.run)?.secondCall;
-      const a = finalOf('A');
-      const b = finalOf('B');
-      // A 400 on arm B counts as a rejection only once arm A's second call of the step finished without one; until then it is repeated on resume.
-      if (b && done.has('B') && (b.rejections ?? 0) > 0 && (a === undefined || a.incomplete) && (a?.rejections ?? 0) === 0) done.set('B', { ...b, incomplete: true });
-      upsertMany(
-        [...done].map(([arm, secondCall]) => ({ ...cellOf(post.postId, arm, step.run)!, secondCall }))
-      );
-      if (a && (a.rejections ?? 0) > 0) throw new Error(`a second-call request of arm A was rejected (400) at ${number(step.postIndex)} run ${step.run + 1}: nothing to compare`);
+      try {
+        for (const arm of toDo) {
+          if (stoppedBy !== 'complete') break;
+          const result = await runArmSecond(cellOf(post.postId, arm, step.run)!, post, step.postIndex);
+          done.set(arm, result);
+          save();
+          log(`${number(step.postIndex)} run ${step.run + 1} arm ${arm} second call: ${result.requests} request(s), tiers ${result.tiers}${result.incomplete ? ' (incomplete: repeated on --resume)' : ''}`);
+        }
+      } finally {
+        // Stored even when a later arm threw (a hard error): arm A's finished second call is never lost and paid for again on resume.
+        const a = finalOf('A');
+        const b = finalOf('B');
+        // A 400 on arm B counts as a rejection only once arm A's second call of the step finished without one; until then it is repeated on resume.
+        if (b && done.has('B') && (b.rejections ?? 0) > 0 && (a === undefined || a.incomplete) && (a?.rejections ?? 0) === 0) done.set('B', { ...b, incomplete: true });
+        if (done.size > 0) upsertMany([...done].map(([arm, secondCall]) => ({ ...cellOf(post.postId, arm, step.run)!, secondCall })));
+      }
+      const armA = finalOf('A');
+      if (armA && (armA.rejections ?? 0) > 0) throw new Error(`a second-call request of arm A was rejected (400) at ${number(step.postIndex)} run ${step.run + 1}: nothing to compare`);
     }
   };
 

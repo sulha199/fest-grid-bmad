@@ -60,6 +60,19 @@ test('parseGateRecording: an old recording parses, a valid candidate record pars
   }
 });
 
+test('parseGateRecording validates the optional capHits and rejections of a second call when present (review patch)', () => {
+  const second = { arm: 'S', requests: 1, locations: 'ok', naming: 'ok', tiers: 'none', incomplete: false, events: [] };
+  const withSecond = (secondCall: unknown) => ({ ...validRecording, cells: [{ ...validRecording.cells[0]!, secondCall }] });
+  // absent, zero and positive counts parse (an old recording has neither field)
+  for (const good of [second, { ...second, capHits: 0, rejections: 0 }, { ...second, capHits: 2, rejections: 1 }]) {
+    assert.doesNotThrow(() => parseGateRecording(withSecond(good), 'r.json'));
+  }
+  for (const bad of [{ capHits: -1 }, { capHits: 1.5 }, { capHits: '1' }, { rejections: -2 }, { rejections: null }, { rejections: 'x' }]) {
+    assert.throws(() => parseGateRecording(withSecond({ ...second, ...bad }), 'r.json'), /cells\[0\]\.secondCall: capHits and rejections must be whole numbers/);
+  }
+  assert.throws(() => parseGateRecording(withSecond('not an object'), 'r.json'), /cells\[0\]\.secondCall: capHits and rejections must be whole numbers/);
+});
+
 const tally = (labelled: number, shown: number, correctShown: number) => ({ labelled, shown, correctShown });
 
 test('composerVersusArmA: arm B not below arm A passes', () => {

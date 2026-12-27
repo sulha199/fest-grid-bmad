@@ -26,7 +26,7 @@ import type { Schema } from 'ajv';
 import { extractedEventSchema } from '../../validation/extracted-event.schema.js';
 import { loadGateSet, loadFrozen, loadHistory, loadRecording, postKeyHashes, hashGateSet, refuseInsideCheckout, RECORDING_FILE, MEMORY_RECORDING_FILE, FROZEN_FILE, saveHistory, writeFrozen } from './gate-files.js';
 import { FINGERPRINTS_FILE, buildBaselineVariant, proveBaselineIsLastGate, readFileAtGitRef, readRecordedMainFingerprint, type BaselineVariant, type ReadAtRef } from './gate-baseline-variant.js';
-import { loadBaselineSecondCall, proveSecondCallBaseline, readRecordedSecondCallFingerprints, workingTreeSecondCall, type SecondCallPrompts } from './gate-second-call-baseline.js';
+import { SecondCallBaselineError, assertArmXNamesReadable, loadBaselineSecondCall, proveSecondCallBaseline, readRecordedSecondCallFingerprints, workingTreeSecondCall, type SecondCallPrompts } from './gate-second-call-baseline.js';
 import { loadCandidateVariant, preflightArms, preflightContext, type ArmsPreflight } from './gate-arms.js';
 import { composerHistoryEntry, scoreRecording, type ScoreResult } from './extraction-replay-gate-score.js';
 import { prepareEvalEnv, readJsonFile, type CallGemini } from './extraction-eval-run.js';
@@ -75,9 +75,9 @@ const USAGE = `usage: run-extraction-replay-gate <${GATE_COMMANDS.join('|')}> --
   freeze          write frozen.json (labels written first; refuses once a recording exists, when a post was used by an earlier release, or when frozen.json exists unless --refreeze)
   plan            print the request ceiling and the pre-flight checks; no key, no call
   run             --max-requests N [--runs 6] [--resume] [--rehearsal] [--candidate-module <file>] [--baseline-ref origin/master] [--memory-label <text>] [--no-model --repeats N]
-  --second-call-candidate   (plan, run, score, release) gate a change to the second call (the working tree) against the second call at --baseline-ref: one shared main answer per post and run, both second calls in every run; not with --candidate-module or --no-model
+  --second-call-candidate   (plan, run, score, release) gate a change to the second call (the working tree) against the second call at --baseline-ref: one shared main answer per post and run, both second calls in every run; not with --candidate-module or --no-model. --baseline-ref must name a TRUSTED ref (the file read there is evaluated in this process, with the Gemini key in reach)
   score           offline: the verdict and the reports, from the recording
-  release         the fingerprint and gate reference line for Story 11.27 (PASS, or OWNER DECISION with --owner-accepted "<reason>"); --record appends to the history
+  release         the fingerprint and gate reference line to paste into extraction-fingerprints.ts (PASS, or OWNER DECISION with --owner-accepted "<reason>"); --record appends to the history
   memory-compare  --without <recording> --with <recording> [--max-ratio 1.10]`;
 
 const wholeNumber = (name: string, raw: string | undefined, fallback: number | undefined, min: number): number => {
@@ -262,6 +262,28 @@ async function secondCallProblems(onlyTier = false): Promise<string[]> {
     .flatMap(([label, actual, recorded]) => (actual === `${recorded.system}+${recorded.schema}` ? [] : [`${label}: ${actual}, recorded ${recorded.system}+${recorded.schema}`]));
 }
 
+/** Output caps are equal when their entries are, whatever the key order of the two objects. */
+const sortedCaps = (caps: Record<string, number>): string => JSON.stringify(Object.entries(caps).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+const sameCaps = (a: Record<string, number>, b: Record<string, number>): boolean => sortedCaps(a) === sortedCaps(b);
+
+/** Which of the four second-call prints (arm A or B, arm S or X) differ between a recording and now, with both values, for a refusal. */
+export function secondCallRecordDifferences(recorded: SecondCallCandidateRecord, now: SecondCallCandidateRecord): string[] {
+  return (['A', 'B'] as const).flatMap((arm) =>
+    (['secondS', 'secondX'] as const).flatMap((name) => (recorded[arm][name] === now[arm][name] ? [] : [`arm ${arm} ${name}: recorded ${recorded[arm][name]}, now ${now[arm][name]}`]))
+  );
+}
+
+/** The refusal text for a second call that is not the one a recording was made with: which print differs, and which side moved. */
+function secondCallEditedMessage(recorded: SecondCallCandidateRecord, now: SecondCallCandidateRecord, baselineRef: string, lead: string): string {
+  const differences = secondCallRecordDifferences(recorded, now);
+  const armAOnly = differences.every((d) => d.startsWith('arm A'));
+  return `${lead}: ${differences.join('; ')}. ${
+    armAOnly
+      ? `Only arm A differs: ${baselineRef} has moved since the run (or another --baseline-ref was passed); pass the ref the run used`
+      : 'Arm B differs: the second call in the working tree was edited since the run'
+  }.`;
+}
+
 /** What a declared second-call candidate was checked against: arm A's prompts at the ref and the four fingerprints of the two arms. */
 interface SecondCallCandidateArms {
   baseline: SecondCallPrompts;
@@ -300,8 +322,16 @@ async function secondCallCandidateChecks(args: GateArgs, deps: GateDeps): Promis
     throw new GateStop(`the tier call is not gated by --second-call-candidate: it is ${tier} in the working tree, recorded there ${text(EXTRACTION_FINGERPRINTS.tier)} and at ${args.baselineRef} ${text(refTier)}. Nothing was called. Stop and ask the owner.`);
   }
   const tree = workingTreeSecondCall();
-  if (JSON.stringify(baseline.outputCaps) !== JSON.stringify(tree.outputCaps)) {
+  if (!sameCaps(baseline.outputCaps, tree.outputCaps)) {
     throw new GateStop(`a change of the post-extraction output caps is outside --second-call-candidate: ${JSON.stringify(tree.outputCaps)} in the working tree, ${JSON.stringify(baseline.outputCaps)} at ${args.baselineRef}. Nothing was called. Stop and ask the owner.`);
+  }
+  // Both arms' arm X builders must list the event names where `armARequest` reads them back (checked before a main request is spent).
+  try {
+    assertArmXNamesReadable(tree, 'the working tree');
+    assertArmXNamesReadable(baseline, `${args.baselineRef}`);
+  } catch (error) {
+    if (!(error instanceof SecondCallBaselineError)) throw error;
+    throw new GateStop(`${error.message}. Nothing was called. Stop and ask the owner.`);
   }
   const record: SecondCallCandidateRecord = {
     sharedMain: true,
@@ -399,7 +429,7 @@ async function run(args: GateArgs, deps: GateDeps): Promise<GateCommandResult> {
     throw new GateRefusal(`--resume refused: the recording was made ${existing.secondCallCandidate ? 'with' : 'without'} --second-call-candidate and this run ${candidate ? 'has' : 'has not'} it (a recording belongs to one mode)`);
   }
   if (existing && candidate && JSON.stringify(existing.secondCallCandidate) !== JSON.stringify(candidate.record)) {
-    throw new GateRefusal('--resume refused: the second-call fingerprints (secondS, secondX of arm A or arm B) differ from the recording: the second call was edited, or --baseline-ref changed, since the run began');
+    throw new GateRefusal(secondCallEditedMessage(existing.secondCallCandidate!, candidate.record, args.baselineRef, '--resume refused: the second-call fingerprints differ from the recording'));
   }
   const gate = planGate(posts.length, args.runs, candidate !== undefined);
   deps.log(`${args.rehearsal ? 'REHEARSAL, not a gate. ' : ''}ceiling ${gate.ceiling} request(s); ${existing?.requests.total ?? 0} already recorded${args.maxRequests === undefined ? '' : `; this run may send ${args.maxRequests}`}`);
@@ -476,7 +506,7 @@ async function scoreFromFiles(args: GateArgs, deps: GateDeps): Promise<{ result:
     // The second call must still be the ones the recording was made with (the candidate was not edited between `run` and `score`).
     const checked = await secondCallCandidateChecks(args, deps);
     if (JSON.stringify(checked.record) !== JSON.stringify(recording.secondCallCandidate)) {
-      throw new GateRefusal('the second call is not the one this recording was made with (secondS or secondX of arm A or arm B differ): pass the same --baseline-ref, and do not edit the second call between the run and the score');
+      throw new GateRefusal(secondCallEditedMessage(recording.secondCallCandidate, checked.record, args.baselineRef, 'the second call is not the one this recording was made with'));
     }
   }
   const validators = { A: extractedEventSchema as Schema, B: armB.validationSchema };
@@ -511,7 +541,22 @@ async function score(args: GateArgs, deps: GateDeps): Promise<GateCommandResult>
   return { exitCode: result.verdict.exitCode };
 }
 
-/** `release`: prints what Story 11.27 pastes; only for a PASS, or an OWNER DECISION the owner accepted. Edits no repository file. */
+/**
+ * The new `EXTRACTION_FINGERPRINT_GATE_REFERENCE` of a second-call release: the current reference's main clause and tier clause stay, the
+ * second-call clause names this gate. A reference of another shape is refused: guessing would print a line that drops the tier part or the
+ * main clause without saying so.
+ */
+export function buildSecondCallReference(current: string, gateText: string): string {
+  const parts = current.split('; ');
+  const rest = parts.slice(1).join('; ');
+  const tierAt = rest.indexOf('tier call');
+  if (!/^main\b/.test(parts[0]!) || tierAt < 0) {
+    throw new GateRefusal('EXTRACTION_FINGERPRINT_GATE_REFERENCE is not in the shape "main ...; second call ..., tier call ...": the tool cannot build the new reference line from it. Nothing was printed; write the line by hand or fix the shape first.');
+  }
+  return `${parts[0]}; second call arms S and X: ${gateText}, ${rest.slice(tierAt)}`;
+}
+
+/** `release`: prints what the owner pastes into extraction-fingerprints.ts; only for a PASS, or an OWNER DECISION the owner accepted. Edits no repository file. */
 async function release(args: GateArgs, deps: GateDeps): Promise<GateCommandResult> {
   const { result, recording, posts, freezeId, arms } = await scoreFromFiles(args, deps);
   const { verdict } = result.verdict;
@@ -544,11 +589,7 @@ async function release(args: GateArgs, deps: GateDeps): Promise<GateCommandResul
   const candidate = recording.secondCallCandidate;
   let reference: string;
   if (candidate) {
-    // The main part and the tier part of the current reference stay; the second-call part names this gate.
-    const parts = EXTRACTION_FINGERPRINT_GATE_REFERENCE.split('; ');
-    const rest = parts.slice(1).join('; ');
-    const tierAt = rest.indexOf('tier call');
-    reference = `${parts[0]}; second call arms S and X: ${gateText}${tierAt >= 0 ? `, ${rest.slice(tierAt)}` : ''}`;
+    reference = buildSecondCallReference(EXTRACTION_FINGERPRINT_GATE_REFERENCE, gateText);
   } else {
     const secondCallPart = EXTRACTION_FINGERPRINT_GATE_REFERENCE.split('; ').slice(1).join('; ');
     reference = `main ${armB.id}: ${gateText}; ${secondCallPart}`;
@@ -558,7 +599,7 @@ async function release(args: GateArgs, deps: GateDeps): Promise<GateCommandResul
     return `{ system: '${secondSystem}', schema: '${secondSchema}' }`;
   };
   deps.log('');
-  deps.log(`Story ${candidate ? '11.39' : '11.27'} pastes these ${candidate ? 'things' : 'two things'} (this tool edits no repository file):`);
+  deps.log(candidate ? 'Paste these things into extraction-fingerprints.ts (this tool edits no repository file):' : 'Story 11.27 pastes these two things (this tool edits no repository file):');
   deps.log(`main: { system: '${system}', schema: '${schema}' },   // ${system}+${schema}; model ${recording.model}; maxOutputTokens ${maxOutputTokens}${candidate ? ' (the main call is unchanged: shared main answer)' : ''}`);
   if (candidate) {
     deps.log(`secondS: ${printPair(candidate.B.secondS)},   // ${candidate.B.secondS} (was ${candidate.A.secondS})`);

@@ -7,6 +7,10 @@
  * read and applied) is the working tree's for both arms: the tool cannot check out another tree (documented in extraction-accuracy-eval.md).
  *
  * Library code: never names the gateway client (AD-32); `git show` is the injected `ReadAtRef`.
+ *
+ * TRUSTED REF ONLY: `node:vm` is NOT a security sandbox. The file read at `--baseline-ref` runs with the permissions of this process, and
+ * code in it can reach the host (`process`, and with it the Gemini key in the environment) through the usual `vm` escapes. `--baseline-ref`
+ * must therefore name a ref the owner trusts (the default `origin/master`); never a ref of an unreviewed branch or fork.
  */
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
@@ -53,6 +57,7 @@ export class SecondCallBaselineError extends Error {}
 /**
  * The ref's `post-extraction-prompts.ts`, transpiled (CommonJS) and evaluated in a fresh context that has an `exports` object and nothing
  * else (no `require`: a future import of the file makes the load throw). Each export is checked for presence and type.
+ * The context is for isolation of names, not for security: `ref` must be a trusted ref (see the note at the top of this file).
  */
 export function loadBaselineSecondCall(readAtRef: ReadAtRef, ref: string): SecondCallPrompts {
   const source = readAtRef(ref, POST_EXTRACTION_PROMPTS_FILE);
@@ -105,7 +110,8 @@ export interface RecordedSecondCallFingerprints {
 /** `secondS`, `secondX` and `tier` as written in `extraction-fingerprints.ts` (the text read at the ref, not the working tree's import). */
 export function readRecordedSecondCallFingerprints(fingerprintsSource: string): RecordedSecondCallFingerprints {
   const read = (name: string): RecordedCallFingerprint => {
-    const match = new RegExp(`${name}:\\s*\\{\\s*system:\\s*'([0-9a-f]+)',\\s*schema:\\s*'([0-9a-f]+)'\\s*\\}`).exec(fingerprintsSource);
+    // Anchored at the start of a line: `subtier: {...}` and a commented-out `// tier: {...}` are not the record.
+    const match = new RegExp(`^[ \\t]*${name}:\\s*\\{\\s*system:\\s*'([0-9a-f]+)',\\s*schema:\\s*'([0-9a-f]+)'\\s*\\}`, 'm').exec(fingerprintsSource);
     if (!match) throw new Error(`extraction-fingerprints.ts: the recorded ${name} fingerprint cannot be read`);
     return { system: match[1]!, schema: match[2]! };
   };
@@ -152,7 +158,7 @@ interface SubstitutableRequest {
 const asRecord = (value: unknown): Record<string, unknown> | null => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null);
 
 /** The event names of an arm X request, read from its own schema (`properties.events.items.properties.event.enum`). */
-function eventNamesOf(schema: unknown): string[] {
+export function eventNamesOf(schema: unknown): string[] {
   const events = asRecord(asRecord(asRecord(schema)?.properties)?.events);
   const names = asRecord(asRecord(asRecord(events?.items)?.properties)?.event)?.enum;
   if (!Array.isArray(names) || names.some((n) => typeof n !== 'string')) throw new SecondCallBaselineError('an arm X request carries no readable list of event names: arm A cannot be built for it');
@@ -171,4 +177,20 @@ export function armARequest<T extends SubstitutableRequest>(request: T, baseline
   if (system === workingTree.systemX) return { ...request, systemInstruction: baseline.systemX, responseSchema: structuredClone(baseline.buildSchemaX(eventNamesOf(request.responseSchema))) };
   if (system === workingTree.systemTier) return { ...request, responseSchema: structuredClone(request.responseSchema) };
   throw new SecondCallBaselineError('a second-call request has a system text the gate does not know (not arm S, arm X or the tier call of the working tree): nothing was sent');
+}
+
+/**
+ * The names a set of prompts' arm X schema builder puts in `properties.events.items.properties.event.enum`: `armARequest` reads them back
+ * from the working tree's request, so a builder that no longer has that path would kill the live run at the first arm A call, after a main
+ * request was spent. `plan` and `run` check it before anything is called; a problem throws a named refusal.
+ */
+export function assertArmXNamesReadable(prompts: SecondCallPrompts, label: string): void {
+  const probe = ['<event name 1>', '<event name 2>'];
+  let read: string[];
+  try {
+    read = eventNamesOf(prompts.buildSchemaX(probe));
+  } catch (error) {
+    throw new SecondCallBaselineError(`${label}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (JSON.stringify(read) !== JSON.stringify(probe)) throw new SecondCallBaselineError(`${label}: the arm X schema does not list the event names it was built over (properties.events.items.properties.event.enum)`);
 }

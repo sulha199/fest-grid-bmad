@@ -7,26 +7,25 @@ import {
   POST_EXTRACTION_PROMPTS_FILE,
   SecondCallBaselineError,
   armARequest,
+  assertArmXNamesReadable,
+  eventNamesOf,
   loadBaselineSecondCall,
   proveSecondCallBaseline,
   readRecordedSecondCallFingerprints,
   secondCallPrintsOf,
   workingTreeSecondCall,
 } from './gate-second-call-baseline.js';
+import { REF_EDITS, withRefEdits } from './gate-second-call.test-support.js';
 import { EXTRACTION_FINGERPRINTS } from '../ai-processor/extraction-fingerprints.js';
 
 // Story 11.39a. No gateway client, no network: the "ref" is the working tree, or a modified copy of its text (fictional wording).
 const read = (repoPath: string): string => readFileSync(resolve(REPO_ROOT, repoPath), 'utf8').replaceAll('\r\n', '\n');
 const fromWorkingTree: ReadAtRef = (_ref, repoPath) => read(repoPath);
 
-const ONE_SENTENCE = 'You read ONE social media post that announces ONE event, and return ONE JSON object with five independent parts.';
-const CHANGED_SENTENCE = 'You read ONE social media post that announces exactly ONE event, and return ONE JSON object with five independent parts.';
 
 /** A fictional ref: arm S's text changed by one sentence, the ref's own fingerprints file recording that change (so the proof passes). */
 function fictionalRef(): { readAtRef: ReadAtRef; fingerprints: string } {
-  const prompts = read(POST_EXTRACTION_PROMPTS_FILE);
-  assert.ok(prompts.includes(ONE_SENTENCE), 'the frozen sentence is where the test expects it');
-  const changed = prompts.replace(ONE_SENTENCE, CHANGED_SENTENCE);
+  const changed = withRefEdits(read(POST_EXTRACTION_PROMPTS_FILE), REF_EDITS.systemS);
   const readAtRef: ReadAtRef = (ref, repoPath) => (repoPath === POST_EXTRACTION_PROMPTS_FILE ? changed : fromWorkingTree(ref, repoPath));
   const prints = secondCallPrintsOf(loadBaselineSecondCall(readAtRef, 'ref'));
   const [system, schema] = prints.secondS.split('+') as [string, string];
@@ -84,8 +83,7 @@ test('the proof fails for a changed text with unchanged fingerprints (one charac
   const text = proveSecondCallBaseline(loadBaselineSecondCall(readAtRef, 'ref'), read(FINGERPRINTS_FILE));
   assert.equal(text.ok, false);
   assert.deepEqual(text.differs, ['secondS']);
-  const schemaChanged = read(POST_EXTRACTION_PROMPTS_FILE).replace("kind: { type: 'STRING', enum: [...TIER_KIND_ENUM] },\n            audience: { type: 'STRING', enum: [...TIER_AUDIENCE_ENUM] },\n            conditions: { type: 'STRING' },\n            price: { type: 'STRING' },\n            opensOn: { type: 'STRING' },\n            closesOn: { type: 'STRING' },\n          },\n          required: ['label', 'kind', 'audience'],", "kind: { type: 'STRING', enum: [...TIER_KIND_ENUM] },\n            audience: { type: 'STRING', enum: [...TIER_AUDIENCE_ENUM] },\n            conditions: { type: 'STRING' },\n            price: { type: 'STRING' },\n            opensOn: { type: 'STRING' },\n            closesOn: { type: 'STRING' },\n            note: { type: 'STRING' },\n          },\n          required: ['label', 'kind', 'audience'],");
-  assert.notEqual(schemaChanged, read(POST_EXTRACTION_PROMPTS_FILE), 'the test edit applied');
+  const schemaChanged = withRefEdits(read(POST_EXTRACTION_PROMPTS_FILE), REF_EDITS.schemaS);
   const proof = proveSecondCallBaseline(loadBaselineSecondCall(() => schemaChanged, 'ref'), read(FINGERPRINTS_FILE));
   assert.equal(proof.ok, false);
   assert.deepEqual(proof.differs, ['secondS']);
@@ -141,4 +139,24 @@ test('the new module does not name the gateway client', () => {
   const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   assert.ok(!code.includes('callGeminiGenerateContent'));
   assert.ok(!/gemini-client/.test(code));
+});
+
+test('the fingerprint reader is anchored at the start of a line: a commented-out record or another key ending in the name is not the record (review patch)', () => {
+  const real = read(FINGERPRINTS_FILE);
+  // A decoy ahead of the real line: with an unanchored pattern it would be read first.
+  const decoy = ["// tier: { system: 'deadbeefdeadbeef', schema: 'deadbeefdeadbeef' },", "  subtier: { system: 'cafecafecafecafe', schema: 'cafecafecafecafe' },", ''].join(String.fromCharCode(10));
+  const read2 = readRecordedSecondCallFingerprints(`${decoy}${real}`);
+  assert.deepEqual(read2.tier, EXTRACTION_FINGERPRINTS.tier);
+  // Only decoys: the record cannot be read, never read from a comment.
+  assert.throws(() => readRecordedSecondCallFingerprints(`${decoy}secondS: { system: 'aa', schema: 'bb' },
+secondX: { system: 'aa', schema: 'bb' },`), /the recorded tier fingerprint cannot be read/);
+});
+
+test('assertArmXNamesReadable accepts the real builders and refuses a builder whose schema has no readable names list (review patch)', () => {
+  assert.doesNotThrow(() => assertArmXNamesReadable(workingTreeSecondCall(), 'the working tree'));
+  assert.equal(eventNamesOf(workingTreeSecondCall().buildSchemaX(['A', 'B'])).join(','), 'A,B');
+  const noPath = { ...workingTreeSecondCall(), buildSchemaX: () => ({ properties: { events: { items: { properties: {} } } } }) };
+  assert.throws(() => assertArmXNamesReadable(noPath, 'the ref'), (error: Error) => error instanceof SecondCallBaselineError && /^the ref: an arm X request carries no readable list/.test(error.message));
+  const other = { ...workingTreeSecondCall(), buildSchemaX: () => ({ properties: { events: { items: { properties: { event: { enum: ['other'] } } } } } }) };
+  assert.throws(() => assertArmXNamesReadable(other, 'the ref'), /does not list the event names it was built over/);
 });

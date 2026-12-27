@@ -1,6 +1,6 @@
 /*
  * Story 11.39a: shared fictional "ref" and stub for the offline tests of a declared second-call candidate. No gateway client, no network:
- * the ref is the working tree's `post-extraction-prompts.ts` with one sentence of arm S and of arm X changed (fictional wording), and the
+ * the ref is the working tree's `post-extraction-prompts.ts` with one fictional line appended to arm S and to arm X, and the
  * ref's `extraction-fingerprints.ts` records that change, so the "last gate" proof of arm A passes.
  */
 import { readFileSync } from 'node:fs';
@@ -18,8 +18,21 @@ import {
 export const readWorkingTree = (repoPath: string): string => readFileSync(resolve(REPO_ROOT, repoPath), 'utf8').replaceAll('\r\n', '\n');
 export const fromWorkingTree: ReadAtRef = (_ref, repoPath) => readWorkingTree(repoPath);
 
-const S_SENTENCE = 'You read ONE social media post that announces ONE event, and return ONE JSON object with five independent parts.';
-const X_SENTENCE = 'You read ONE social media post that announces several events, and return ONE JSON object with two independent parts.';
+/**
+ * Fictional edits of a ref's `post-extraction-prompts.ts`, written as code appended to the file: they assign to `exports` after the
+ * transpiled module has run, so they do not depend on any sentence, number or layout of the live prompts (a next prompt or cap edit
+ * cannot break a test that only needs "the ref differs from the working tree in one place").
+ */
+export const REF_EDITS = {
+  systemS: "exports.POST_CALL_S_SYSTEM = exports.POST_CALL_S_SYSTEM + ' (fictional ref line, arm S)';",
+  systemX: "exports.POST_CALL_X_SYSTEM = exports.POST_CALL_X_SYSTEM + ' (fictional ref line, arm X)';",
+  systemTier: "exports.POST_CALL_TIER_SYSTEM = exports.POST_CALL_TIER_SYSTEM + ' (fictional ref line, tier)';",
+  schemaS: 'exports.buildPostCallSchemaS = ((original) => () => ({ ...original(), fictionalRefKey: true }))(exports.buildPostCallSchemaS);',
+  outputCap: 'exports.POST_CALL_OUTPUT_CAP = { ...exports.POST_CALL_OUTPUT_CAP, perItem: exports.POST_CALL_OUTPUT_CAP.perItem + 1 };',
+} as const;
+
+/** The source with the edits appended (each on its own line). */
+export const withRefEdits = (source: string, ...edits: string[]): string => [source, ...edits].join('\n');
 
 export interface FictionalRef {
   readAtRef: ReadAtRef;
@@ -29,11 +42,9 @@ export interface FictionalRef {
   record: SecondCallCandidateRecord;
 }
 
-/** Arm S and arm X as "released" (one sentence each differs from the working tree); the main and tier calls are the working tree's. */
+/** Arm S and arm X as "released" (one fictional line each differs from the working tree); the main and tier calls are the working tree's. */
 export function fictionalRef(): FictionalRef {
-  const prompts = readWorkingTree(POST_EXTRACTION_PROMPTS_FILE);
-  if (!prompts.includes(S_SENTENCE) || !prompts.includes(X_SENTENCE)) throw new Error('the frozen sentences of the second call moved: update the fictional ref');
-  const changed = prompts.replace(S_SENTENCE, S_SENTENCE.replace('ONE event', 'exactly ONE event')).replace(X_SENTENCE, X_SENTENCE.replace('return ONE', 'return exactly ONE'));
+  const changed = withRefEdits(readWorkingTree(POST_EXTRACTION_PROMPTS_FILE), REF_EDITS.systemS, REF_EDITS.systemX);
   const readAtRef: ReadAtRef = (ref, repoPath) => (repoPath === POST_EXTRACTION_PROMPTS_FILE ? changed : fromWorkingTree(ref, repoPath));
   const baseline = loadBaselineSecondCall(readAtRef, 'ref');
   const prints = secondCallPrintsOf(baseline);

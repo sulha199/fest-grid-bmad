@@ -149,6 +149,14 @@ export function parseGateRecording(raw: unknown, source: string): GateRecording 
       if (!isObject(cell) || typeof cell.postId !== 'string' || (cell.arm !== 'A' && cell.arm !== 'B') || typeof cell.runIndex !== 'number' || !GATE_OUTCOMES.includes(cell.outcome as GateOutcome)) {
         problems.push(`cells[${i}] needs postId, arm, runIndex and a known outcome`);
       }
+      else if (cell.secondCall !== undefined) {
+        // Story 11.39a: `capHits` and `rejections` are optional counts; when present they must be whole numbers of zero or more.
+        const second = cell.secondCall;
+        const bad = (value: unknown): boolean => value !== undefined && (typeof value !== 'number' || !Number.isInteger(value) || value < 0);
+        if (!isObject(second) || bad(second.capHits) || bad(second.rejections)) {
+          problems.push(`cells[${i}].secondCall: capHits and rejections must be whole numbers of zero or more when present`);
+        }
+      }
     });
   }
   if (problems.length > 0) throw new Error(`${source}: invalid gate recording: ${problems.join('; ')}`);

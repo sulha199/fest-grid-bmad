@@ -356,3 +356,54 @@ test('a second-call request the gate cannot classify stops the run instead of be
     assert.ok(!h.calls.some((c) => c.arm === 'A'), 'nothing was sent for arm A');
   });
 });
+
+test('a resume after a 400 on arm A meets the same hard error again and sends nothing (review patch)', async () => {
+  await withDir(async (dir) => {
+    const respond: Respond = (call, nth) => (call.kind === 'S' && call.post === 1 && call.arm === 'A' ? new Error('400 INVALID_ARGUMENT') : defaultRespond(call, nth));
+    const saved = console.error;
+    console.error = () => undefined;
+    try {
+      await assert.rejects(() => runReplayGate(options(dir, harness(respond).callGemini)), /rejected \(400\)/);
+      const kept = read(dir);
+      // arm A's cell is stored complete with its rejection, and arm B's second call of the step is complete too: nothing is "left to do" in that step
+      assert.equal(cellOf(kept, 'synthetic-001', 'A', 0).secondCall!.incomplete, false);
+      const again = harness(respond);
+      await assert.rejects(() => runReplayGate(options(dir, again.callGemini, { resume: kept })), /rejected \(400\)/);
+      assert.equal(again.calls.length, 0, 'the resume stops at the stored 400, it sends no request');
+    } finally {
+      console.error = saved;
+    }
+  });
+});
+
+test('an arm whose second call finished is stored even when the other arm of the step ends in a hard error (review patch)', async () => {
+  await withDir(async (dir) => {
+    // post 2 run 1 goes B first; arm A's X request then cannot be classified (the working tree's X text is another one) and stops the run
+    const wrongTree = { ...workingTreeSecondCall(), systemX: 'not the text the request carries' };
+    const saved = console.error;
+    console.error = () => undefined;
+    try {
+      await assert.rejects(
+        () => runReplayGate(options(dir, harness().callGemini, { secondCallCandidate: { baseline: REF.baseline, workingTree: wrongTree, fingerprints: REF.record } })),
+        /system text the gate does not know/
+      );
+    } finally {
+      console.error = saved;
+    }
+    const kept = read(dir);
+    const b = cellOf(kept, 'synthetic-002', 'B', 0).secondCall;
+    assert.ok(b, 'arm B\'s finished second call is in the recording');
+    assert.equal(b.incomplete, false);
+    assert.ok(b.requests > 0);
+  });
+});
+
+test('second calls that all come back unavailable stop the run on the unavailable streak, not only the main call (review patch)', async () => {
+  await withDir(async (dir) => {
+    const respond: Respond = (call, nth) => (call.kind === 'main' ? defaultRespond(call, nth) : new Error('429 RESOURCE_EXHAUSTED Quota exceeded per minute'));
+    const h = harness(respond);
+    const result = await runReplayGate(options(dir, h.callGemini, { runs: 6 }));
+    assert.equal(result.stoppedBy, 'unavailable');
+    assert.ok(h.calls.filter((c) => c.kind === 'main').length < 18, 'it did not go on through every post and run');
+  });
+});

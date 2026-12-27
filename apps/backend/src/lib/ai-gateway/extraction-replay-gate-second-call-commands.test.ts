@@ -4,9 +4,10 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { FINGERPRINTS_FILE, REPO_ROOT, buildBaselineVariant, proveBaselineIsLastGate, type ReadAtRef } from './gate-baseline-variant.js';
-import { GateRefusal, executeGateCommand, parseGateArgs, type GateArgs, type GateDeps } from './extraction-replay-gate-commands.js';
+import { GateRefusal, buildSecondCallReference, executeGateCommand, parseGateArgs, secondCallRecordDifferences, type GateArgs, type GateDeps } from './extraction-replay-gate-commands.js';
 import { POST_EXTRACTION_PROMPTS_FILE, loadBaselineSecondCall, secondCallPrintsOf } from './gate-second-call-baseline.js';
-import { fictionalRef, fromWorkingTree, readWorkingTree } from './gate-second-call.test-support.js';
+import { REF_EDITS, fictionalRef, fromWorkingTree, readWorkingTree, withRefEdits } from './gate-second-call.test-support.js';
+import { EXTRACTION_FINGERPRINT_GATE_REFERENCE } from '../ai-processor/extraction-fingerprints.js';
 import { POST_CALL_S_SYSTEM, POST_CALL_TIER_SYSTEM, POST_CALL_X_SYSTEM } from '../ai-processor/post-extraction-prompts.js';
 import type { CallGemini } from './extraction-eval-run.js';
 import type { GateCell, GateHistory, GateRecording } from '@festgrid/domain/extraction-eval';
@@ -87,7 +88,10 @@ function refWith(editPrompts: (text: string) => string): ReadAtRef {
   assert.notEqual(prompts, REF.readAtRef('ref', POST_EXTRACTION_PROMPTS_FILE), 'the test edit applied');
   const prints = secondCallPrintsOf(loadBaselineSecondCall((_r, p) => (p === POST_EXTRACTION_PROMPTS_FILE ? prompts : REF.readAtRef('ref', p)), 'ref'));
   const pair = (print: string): string => `{ system: '${print.split('+')[0]}', schema: '${print.split('+')[1]}' }`;
-  const fingerprints = REF.readAtRef('ref', FINGERPRINTS_FILE).replace(/tier:\s*\{[^}]*\}/, `tier: ${pair(prints.tier)}`);
+  const fingerprints = REF.readAtRef('ref', FINGERPRINTS_FILE)
+    .replace(/^( *)secondS:\s*\{[^}]*\}/m, `$1secondS: ${pair(prints.secondS)}`)
+    .replace(/^( *)secondX:\s*\{[^}]*\}/m, `$1secondX: ${pair(prints.secondX)}`)
+    .replace(/^( *)tier:\s*\{[^}]*\}/m, `$1tier: ${pair(prints.tier)}`);
   return (ref, path) => (path === POST_EXTRACTION_PROMPTS_FILE ? prompts : path === FINGERPRINTS_FILE ? fingerprints : REF.readAtRef(ref, path));
 }
 
@@ -111,9 +115,8 @@ test('plan with the option prints the shared-main ceiling and the four fingerpri
     // 3 posts, 6 runs: 18 shared main + at most 4 x 18 second-call requests = 90
     assert.match(output(env), /3 post\(s\), 6 run\(s\), second-call candidate: 18 shared main call\(s\) \(one per post and run\) \+ at most 72 second-call request\(s\) of both arms, every run = a ceiling of 90 request\(s\)/);
     for (const [arm, prints] of [['A', REF.record.A], ['B', REF.record.B]] as const) {
-      assert.ok(output(env).includes(`arm ${arm} secondS ${prints.secondS}, secondX ${prints.secondX}`) || output(env).includes(`arm ${arm} secondS ${prints.secondS}`), `arm ${arm} prints`);
+      assert.ok(output(env).includes(`arm ${arm} secondS ${prints.secondS}, secondX ${prints.secondX}`), `arm ${arm} prints both secondS and secondX`);
     }
-    assert.ok(output(env).includes(REF.record.B.secondX));
     assert.ok(!output(env).includes('identical: an A/A control'));
   });
   await withEnv(async (env) => {
@@ -123,12 +126,14 @@ test('plan with the option prints the shared-main ceiling and the four fingerpri
   });
 });
 
-test('the one released refusal: a second call that differs from the ref (and from the record) does not stop plan; the same difference stops it without the option', async () => {
+test('the one released refusal: a second call that differs from the ref does not stop plan with the option', async () => {
   await withEnv(async (env) => {
-    // Without the option the tool does not gate the second call: the working tree must match ITS OWN record, which it does here, so use the
-    // ref only to show the option compares the two. The ref's second call differs from the working tree's.
+    // The ref's second call differs from the working tree's (the working tree matches its own record), and the option accepts that.
     assert.notEqual(REF.record.A.secondS, REF.record.B.secondS);
-    assert.equal((await run(env, 'plan', [OPTION])).exitCode, 0);
+    assert.notEqual(REF.record.A.secondX, REF.record.B.secondX);
+    const outcome = await run(env, 'plan', [OPTION]);
+    assert.equal(outcome.exitCode, 0, output(env));
+    assert.doesNotMatch(output(env), /STOP AND ASK/);
   });
 });
 
@@ -179,16 +184,27 @@ test('a difference in the main prompt, the tier call or the output caps still st
     assert.match(output(env), /gates the second call only: the main prompt of the working tree/);
   });
   await withEnv(async (env) => {
-    const tierText = 'You are given the list of events of this post.';
-    assert.ok(readWorkingTree(POST_EXTRACTION_PROMPTS_FILE).includes(tierText));
-    const outcome = await executeGateCommand(args(env, 'plan', [OPTION]), deps(env, { readAtRef: refWith((t) => t.replace(tierText, 'You are given the list of the events of this post.')) }));
+    const outcome = await executeGateCommand(args(env, 'plan', [OPTION]), deps(env, { readAtRef: refWith((t) => withRefEdits(t, REF_EDITS.systemTier)) }));
     assert.equal(outcome.exitCode, 5, output(env));
     assert.match(output(env), /the tier call is not gated by --second-call-candidate/);
   });
   await withEnv(async (env) => {
-    const outcome = await executeGateCommand(args(env, 'plan', [OPTION]), deps(env, { readAtRef: refWith((t) => t.replace('perItem: 200,', 'perItem: 201,')) }));
+    const outcome = await executeGateCommand(args(env, 'plan', [OPTION]), deps(env, { readAtRef: refWith((t) => withRefEdits(t, REF_EDITS.outputCap)) }));
     assert.equal(outcome.exitCode, 5, output(env));
     assert.match(output(env), /output caps is outside --second-call-candidate/);
+  });
+  await withEnv(async (env) => {
+    // The same caps with the keys in another order are the same caps (review patch): not a stop.
+    const reordered = 'exports.POST_CALL_OUTPUT_CAP = { tier: exports.POST_CALL_OUTPUT_CAP.tier, ...exports.POST_CALL_OUTPUT_CAP };';
+    const outcome = await executeGateCommand(args(env, 'plan', [OPTION]), deps(env, { readAtRef: refWith((t) => withRefEdits(t, reordered)) }));
+    assert.equal(outcome.exitCode, 0, output(env));
+  });
+  await withEnv(async (env) => {
+    // An arm X schema builder with no readable names list stops plan before any main request is spent (review patch).
+    const blind = 'exports.buildPostCallSchemaX = () => ({ type: "OBJECT" });';
+    const outcome = await executeGateCommand(args(env, 'plan', [OPTION]), deps(env, { readAtRef: refWith((t) => withRefEdits(t, blind)) }));
+    assert.equal(outcome.exitCode, 5, output(env));
+    assert.match(output(env), /no readable list of event names/);
   });
 });
 
@@ -265,8 +281,16 @@ test('score and release of a candidate recording refuse a recording of the other
     placeCandidate(env, (_cells, recording) => void (recording.secondCallCandidate = { ...structuredClone(REF.record), B: { ...REF.record.B, secondS: 'edited+edited' } }));
     assert.equal((await run(env, 'score', [OPTION])).exitCode, 1);
     assert.match(output(env), /second call is not the one this recording was made with/);
+    // it names the print that differs, with both values, and says which side moved (review patch)
+    assert.ok(output(env).includes(`arm B secondS: recorded edited+edited, now ${REF.record.B.secondS}`), output(env));
+    assert.match(output(env), /Arm B differs: the second call in the working tree was edited since the run/);
     env.lines.length = 0;
     assert.equal((await run(env, 'release', [OPTION])).exitCode, 1);
+    env.lines.length = 0;
+    placeCandidate(env, (_cells, recording) => void (recording.secondCallCandidate = { ...structuredClone(REF.record), A: { ...REF.record.A, secondX: 'moved+moved' } }));
+    assert.equal((await run(env, 'score', [OPTION])).exitCode, 1);
+    assert.ok(output(env).includes(`arm A secondX: recorded moved+moved, now ${REF.record.A.secondX}`), output(env));
+    assert.match(output(env), /Only arm A differs: origin\/master has moved since the run/);
   });
 });
 
@@ -319,12 +343,20 @@ test('release of a candidate: prints secondS, secondX, the main line and the ref
     assert.equal(outcome.exitCode, 0, output(env));
     const text = output(env);
     const pair = (print: string) => `{ system: '${print.split('+')[0]}', schema: '${print.split('+')[1]}' }`;
-    assert.match(text, /Story 11\.39 pastes these things/);
+    assert.match(text, /Paste these things into extraction-fingerprints\.ts/);
+    assert.doesNotMatch(text, /Story 11\.\d+ pastes/);
     assert.match(text, /main: \{ system: '[0-9a-f]{16}', schema: '[0-9a-f]{16}' \}/);
     assert.ok(text.includes(`secondS: ${pair(REF.record.B.secondS)},`));
     assert.ok(text.includes(`secondX: ${pair(REF.record.B.secondX)},`));
     assert.ok(text.includes(`(was ${REF.record.A.secondS})`));
-    assert.match(text, /EXTRACTION_FINGERPRINT_GATE_REFERENCE =\n {2}'main production: Story 11\.2 replay gate 2026-12-26, 6 runs of 23 posts, verdict OWNER DECISION \(owner accepted\); second call arms S and X: Story 11\.2 replay gate 2026-12-01, 6 runs of 3 posts, verdict PASS, tier call v3: findings 12\.24/);
+    // The reference line: the live main clause and the live tier clause stay, the second-call clause names this gate (built from the live
+    // reference, so a later main-prompt gate or tier record does not break this test).
+    const [mainClause, ...others] = EXTRACTION_FINGERPRINT_GATE_REFERENCE.split('; ');
+    const tierClause = others.join('; ').slice(others.join('; ').indexOf('tier call'));
+    assert.ok(
+      text.includes(`EXTRACTION_FINGERPRINT_GATE_REFERENCE =\n  '${mainClause}; second call arms S and X: Story 11.2 replay gate 2026-12-01, 6 runs of 3 posts, verdict PASS, ${tierClause}';`),
+      text
+    );
     assert.match(text, /Attach gate-report\.md \(counts only\)/);
     assert.ok(!existsSync(env.history), 'without --record nothing is written');
 
@@ -388,4 +420,24 @@ test('a rehearsal never releases, with or without the option', async () => {
     assert.equal((await run(env, 'release', [OPTION])).exitCode, 1);
     assert.match(output(env), /a rehearsal is not a gate/);
   });
+});
+
+test('buildSecondCallReference keeps the main and tier clauses and refuses a reference of another shape (review patch)', () => {
+  const gate = 'Story 11.2 replay gate 2026-12-01, 6 runs of 3 posts, verdict PASS';
+  assert.equal(
+    buildSecondCallReference('main x: old gate; second call v4 arms S and X, tier call v3: findings', gate),
+    `main x: old gate; second call arms S and X: ${gate}, tier call v3: findings`
+  );
+  // a tier clause that itself holds a "; " stays whole
+  assert.equal(buildSecondCallReference('main x: g; second call v4, tier call v3: a; b', gate), `main x: g; second call arms S and X: ${gate}, tier call v3: a; b`);
+  for (const odd of ['main x: gate; second call v4 arms S and X', 'second call v4, tier call v3: x; main y: z', 'production: gate; second call v4, tier call v3: x', '']) {
+    assert.throws(() => buildSecondCallReference(odd, gate), (error: Error) => error instanceof GateRefusal && /is not in the shape/.test(error.message));
+  }
+});
+
+test('secondCallRecordDifferences names each differing print, arm and call, and nothing when equal (review patch)', () => {
+  const record = { sharedMain: true as const, A: { secondS: 'a1+a2', secondX: 'b1+b2' }, B: { secondS: 'c1+c2', secondX: 'd1+d2' } };
+  assert.deepEqual(secondCallRecordDifferences(record, structuredClone(record)), []);
+  const now = { ...structuredClone(record), A: { secondS: 'a1+zz', secondX: 'b1+b2' }, B: { secondS: 'c1+c2', secondX: 'yy+d2' } };
+  assert.deepEqual(secondCallRecordDifferences(record, now), ['arm A secondS: recorded a1+a2, now a1+zz', 'arm B secondX: recorded d1+d2, now yy+d2']);
 });
