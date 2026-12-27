@@ -498,9 +498,9 @@ function withEnv<T>(vars: Record<string, string>, fn: () => T): T {
 
 type Resource = { Type: string; Properties?: Record<string, unknown> };
 
-function synthResources(id: string): Record<string, Resource> {
+function synthResources(id: string, stageName: 'dev' | 'prod' = 'dev'): Record<string, Resource> {
   const app = new cdk.App();
-  const stack = new FestgridBackendStack(app, id, { stageName: 'dev' });
+  const stack = new FestgridBackendStack(app, id, { stageName });
   return Template.fromStack(stack).toJSON().Resources as Record<string, Resource>;
 }
 
@@ -564,6 +564,97 @@ test('FestgridBackendStack: the send grant covers the sender address as an ident
   const serialized = JSON.stringify(sendStatements);
   assert.ok(serialized.includes('identity/alerts@example.test'), 'the grant must name the sender address identity, not only the sending domain');
   assert.ok(serialized.includes('FestgridEmailIdentity'), 'the sending domain identity stays covered');
+});
+
+// In the SES sandbox a send to a verified recipient is also authorised against the RECIPIENT's identity
+// (production, 2026-12: the Notifier's quota warning was refused on `identity/<recipient>`). Recipients are
+// not known at synth time, so the grant reaches every identity, but only for a send from our address.
+type Statement = Record<string, unknown>;
+
+const asList = (value: unknown): unknown[] => (Array.isArray(value) ? value : [value]);
+
+/** Anything that can grant SES: an `ses:` action, `*`, or `NotAction`. */
+const usesSes = (stmt: Statement) =>
+  'NotAction' in stmt || asList(stmt.Action).some((action) => action === '*' || String(action).toLowerCase().startsWith('ses:'));
+
+/** Any wildcard in the resource counts (`identity/*`, `identity*`, `arn:...:ses:*:*:*`, `*`), and so does `NotResource`. */
+const reachesEveryIdentity = (stmt: Statement) => 'NotResource' in stmt || JSON.stringify(stmt.Resource).includes('*');
+
+/** Every policy statement in the template, wherever it is declared. */
+function allStatements(resources: Record<string, Resource>): Statement[] {
+  return Object.values(resources).flatMap((r) => {
+    if (!r.Type.startsWith('AWS::IAM::')) return [];
+    const inline = (r.Properties?.Policies as Array<{ PolicyDocument?: unknown }> | undefined) ?? [];
+    const documents = [r.Properties?.PolicyDocument, ...inline.map((policy) => policy.PolicyDocument)];
+    return documents.flatMap((doc) => (doc as { Statement?: Statement[] } | undefined)?.Statement ?? []);
+  });
+}
+
+test('FestgridBackendStack: every Lambda that sends mail may reach a verified recipient identity, only from the sender address', () => {
+  const resources = withEnv({ SES_FROM_EMAIL_ADDRESS: 'alerts@example.test' }, () => synthResources('TestStackRecipientIdentity'));
+
+  const checked: string[] = [];
+  for (const [logicalId, r] of Object.entries(resources)) {
+    if (r.Type !== 'AWS::Lambda::Function' || !r.Properties?.Role) continue;
+    const statements = policyStatementsFor(resources, r);
+    if (!sendsMail(statements)) continue;
+    checked.push(logicalId);
+
+    const everyIdentity = statements.filter((stmt) => usesSes(stmt) && reachesEveryIdentity(stmt));
+    assert.strictEqual(everyIdentity.length, 1, `${logicalId} needs one identity/* statement`);
+    const [stmt] = everyIdentity;
+    assert.strictEqual(stmt!.Effect, 'Allow');
+    assert.deepStrictEqual(stmt!.Action, ['ses:SendEmail', 'ses:SendRawEmail', 'ses:SendTemplatedEmail']);
+    assert.deepStrictEqual(stmt!.Condition, { StringEquals: { 'ses:FromAddress': 'alerts@example.test' } });
+    // The stack's own region and account, never `arn:...:ses:*:*`.
+    assert.deepStrictEqual(stmt!.Resource, {
+      'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':ses:', { Ref: 'AWS::Region' }, ':', { Ref: 'AWS::AccountId' }, ':identity/*']],
+    });
+  }
+
+  for (const prefix of ['ApiLambda', 'NotifierLambda', 'ScraperLambda', 'IngestorLambda', 'Webhook', 'ApifyWebhook']) {
+    assert.ok(checked.some((logicalId) => logicalId.startsWith(prefix)), `expected "${prefix}*" among the Lambdas that send mail`);
+  }
+});
+
+test('FestgridBackendStack: no SES statement reaches every identity without the ses:FromAddress condition, in dev or prod', () => {
+  const env = {
+    SES_FROM_EMAIL_ADDRESS: 'alerts@example.test',
+    SUPABASE_URL: 'https://example.supabase.co',
+    FIREBASE_PROJECT_ID: 'test-project',
+    FIREBASE_CLIENT_EMAIL: 'test@example.com',
+    WEB_APP_BASE_URL: 'https://example.com',
+  };
+  for (const stageName of ['dev', 'prod'] as const) {
+    const resources = withEnv(env, () => synthResources(`TestStackIdentityCondition-${stageName}`, stageName));
+    const everyIdentity = allStatements(resources).filter((stmt) => usesSes(stmt) && reachesEveryIdentity(stmt));
+    assert.ok(everyIdentity.length > 0, `${stageName}: expected the walker to find the identity/* statements`);
+    for (const stmt of everyIdentity) {
+      assert.deepStrictEqual(stmt.Condition, { StringEquals: { 'ses:FromAddress': 'alerts@example.test' } }, `${stageName}: ${JSON.stringify(stmt)}`);
+    }
+  }
+});
+
+test('FestgridBackendStack: without a sender address no SES statement reaches every identity', () => {
+  // Deleted for this test: a shell or CI job that has the variable set must not turn it into the other case.
+  const saved = process.env.SES_FROM_EMAIL_ADDRESS;
+  delete process.env.SES_FROM_EMAIL_ADDRESS;
+  try {
+    const resources = synthResources('TestStackNoSender');
+    assert.deepStrictEqual(allStatements(resources).filter((stmt) => usesSes(stmt) && reachesEveryIdentity(stmt)), []);
+
+    const mailing = Object.entries(resources).filter(
+      ([, r]) => r.Type === 'AWS::Lambda::Function' && r.Properties?.Role && sendsMail(policyStatementsFor(resources, r)),
+    );
+    assert.ok(mailing.length >= 6, 'the sending domain grant stays on every Lambda that sends mail');
+    for (const [logicalId, r] of mailing) {
+      const sends = policyStatementsFor(resources, r).filter(usesSes);
+      assert.strictEqual(sends.length, 1, `${logicalId} has the sending domain statement only`);
+      assert.ok(JSON.stringify(sends[0]!.Resource).includes('FestgridEmailIdentity'), `${logicalId} keeps the sending domain identity`);
+    }
+  } finally {
+    if (saved !== undefined) process.env.SES_FROM_EMAIL_ADDRESS = saved;
+  }
 });
 
 test('FestgridBackendStack: the Ingestor and the Scraper can initialise Firebase, the Ingestor reports an alert, and the AI processor holds no Firebase credential (BUG-073, Story 10.13)', () => {
