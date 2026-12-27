@@ -699,6 +699,20 @@ describe('transformGeminiResponseToEventInfo', () => {
       assert.deepStrictEqual(result.schedules[0].applicableDaysOfWeek, ['FRI', 'SAT']);
     });
 
+    it('Story 11.34: copies datePrecision onto the schedule only for a month row (a day, null or absent value leaves the key out)', () => {
+      const schedule = { isMainSchedule: true, eventStartDate: '2027-05-01', eventEndDate: '2027-05-31' };
+      const payload: GeminiEventPayload = {
+        eventName: 'Fictional Fair',
+        types: ['OTHER'],
+        categories: ['OTHER'],
+        schedules: [{ ...schedule, datePrecision: 'month' }, { ...schedule, datePrecision: 'day' }, { ...schedule, datePrecision: null }, { ...schedule }],
+        confidenceScore: 0.9
+      };
+      const result = transformGeminiResponseToEventInfo(payload, dummyContext);
+      assert.strictEqual(result.schedules[0].datePrecision, 'month');
+      for (const index of [1, 2, 3]) assert.ok(!('datePrecision' in result.schedules[index]), `schedule ${index}`);
+    });
+
     it('calling the function twice in sequence with different events never leaks state between calls', () => {
       // Directly answers the wave plan's own pre-flagged concern ("confirm [per-event guards]
       // are not shared mutable state across events") -- process-ai-job.ts's new per-event loop

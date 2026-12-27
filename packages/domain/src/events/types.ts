@@ -35,6 +35,8 @@ export interface GeminiSchedulePayload {
   // specific weekdays within a date span. Reuses the existing DayOfWeek enum values
   // (packages/domain/src/events/buildEventsQueryCondition.ts) as its allowed-values source.
   applicableDaysOfWeek?: string[];
+  /** Story 11.34: `month` when the source gives only a month (the model's optional field; absent, `null` and `day` all mean a day row). `applyMonthPrecision` normalises it. */
+  datePrecision?: DatePrecision | null;
 }
 
 // Story 3.6s — the fields that used to be flat on GeminiExtractionPayload now live on this
@@ -171,6 +173,8 @@ export interface ExtractedScheduleMessage {
   // Story 3.6s (BUG-026) — threaded through from GeminiSchedulePayload. Mapping into
   // ScheduleInsertValues is explicitly Story 3.6t's job, not this story's.
   applicableDaysOfWeek?: string[];
+  /** Story 11.34: present only for a `month` row (an absent key keeps an old-shape message identical, and a day row is never marked). */
+  datePrecision?: DatePrecision;
 }
 
 export interface ExtractedEventMessage {
@@ -276,7 +280,7 @@ export interface ScheduleInsertValues {
   /** Story 11.4: present only when the extraction decided a stage (switch on); omitted so the column defaults (`event`, `default`) fire. */
   stage?: ScheduleStage;
   stageSource?: ExtractionStageSource;
-  /** Story 11.33: omitted so the column defaults to `day`; only a copy of a stored `month` row carries `month` (nothing in extraction sets it before Story 11.34). */
+  /** Story 11.33: omitted so the column defaults to `day`; carries `month` only for a copy of a stored `month` row or a month row of the extraction (Story 11.34, `applyMonthPrecision`). */
   datePrecision?: DatePrecision;
   eventStartDate: string;
   eventEndDate?: string | null;

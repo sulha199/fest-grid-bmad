@@ -76,6 +76,8 @@ export function buildEventInsertValues(
       // Story 11.13 (AD-58 Rule 2): the model's `isMainSchedule` is ignored. `refreshEventDerivedFields` (backend) sets the one main row
       // and `is_display` after the insert, when the schedule ids exist.
       isMainSchedule: false,
+      // Story 11.34: a copy of the message's value, only when present, so the key stays physically absent for a day row and the column default (`day`) fires.
+      ...(s.datePrecision !== undefined ? { datePrecision: s.datePrecision } : {}),
       eventStartDate: s.eventStartDate,
       // An overnight event ("21:00 - 02:00", no end date) is stored with the next day as its end
       // date, the shape the correction validator already requires -- see normalizeOvernightEndDate.
