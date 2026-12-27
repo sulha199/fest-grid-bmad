@@ -279,6 +279,8 @@ Translation namespaces, one owner each, always in `en.json` and `id.json`: `Hist
 | `refreshDiscoveryBucket`, `nextDiscoveryBatch` | no build, empty answer | the same |
 | `setNotInterested(value: true)` | rejected `FORBIDDEN`, control hidden | works (every read drops marked events) |
 | `recordEventView`, history | works | works |
+| `updateUserSettings(personalizationEnabled)` | works (a stored value and an opt-out are never refused; the controls are hidden) | works |
+| `resetPersonalization` | works (deletes the marks and the bucket, clears the discovered record) | works |
 
 ## 5. File ownership inside a wave
 
