@@ -1621,6 +1621,27 @@
       "reconnecting": "Menyambung kembali. Menampilkan kemajuan terakhir yang diketahui."
     }
   },
+  "ComingSoon": {
+    "proBadge": "PRO",
+    "switchLabel": "Kabari saya kalau sudah jadi",
+    "switchOn": "Nyala",
+    "switchOff": "Mati",
+    "hintOn": "Kami akan mengabarimu kalau sudah jadi.",
+    "hintOff": "Nyalakan kalau kamu mau dikabari.",
+    "error": "Gagal menyimpan. Coba lagi.",
+    "loadError": "Gagal memuat pilihanmu. Tutup lalu buka lagi.",
+    "close": "Tutup",
+    "features": {
+      "scout_extra_filter": {
+        "title": "Filter tersimpan tambahan segera hadir",
+        "description": "Kamu akan bisa menyimpan lebih banyak filter. Beri tahu kami kalau kamu mau dikabari saat sudah jadi."
+      },
+      "scout_filter_notification": {
+        "title": "Notifikasi filter segera hadir",
+        "description": "Kamu bisa diberi tahu saat ada acara baru yang cocok dengan filtermu."
+      }
+    }
+  },
   "SubscriptionCap": {
     "title": "Anda telah mencapai batas",
     "body": "{reserved, plural, =0 {Anda memiliki {active} akun yang sudah ditambahkan. Batasnya {cap}.} other {Anda memiliki {active} akun yang sudah ditambahkan dan {reserved} lagi sedang ditambahkan. Batasnya {cap}.}}",

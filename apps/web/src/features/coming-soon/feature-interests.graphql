@@ -1,0 +1,12 @@
+# Story 16.5 (AD-74): the stored "tell me when it is ready" entries of the signed-in user. The query key is ['feature-interests'].
+query getMyFeatureInterests {
+  myFeatureInterests
+}
+
+mutation setFeatureInterest($featureId: String!, $interested: Boolean!) {
+  setFeatureInterest(featureId: $featureId, interested: $interested) {
+    featureId
+    interested
+    change
+  }
+}
