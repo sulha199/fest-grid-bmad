@@ -9,9 +9,9 @@ import { db } from '../../db/client.js';
 import { loadBackendEnv } from '../../env.js';
 import { CATALOGUE_CHANGE_COLUMNS, EVENT_SEARCH_RULES_VERSION, compactCatalogueChanges, readCatalogueVersion } from './catalogue-version.js';
 
-// Story 16.3 (AC 3, 4): `readCatalogueVersion` and `compactCatalogueChanges` on the real test database. Other test files write events at
-// the same time (each commit adds a change row), so the exact-equality cases run in a REPEATABLE READ transaction that is rolled back,
-// and the committed cases assert only what concurrent writers cannot break (our own rows are gone, the sum never fell).
+// Story 16.3 (AC 3, 4): `readCatalogueVersion` and `compactCatalogueChanges` on the real test database. The backend suite runs one file at
+// a time (`--test-concurrency=1`), so nothing else writes an event while a test of this file runs; the cases that change rows nevertheless
+// run in a transaction that is rolled back where they can, and the one committed case (two connections) cleans up its own rows.
 
 class Rollback extends Error {}
 const FAKE_XIDS = [9_000_000_000_001, 9_000_000_000_002, 9_000_000_000_003]; // far above any real transaction id of a test database
@@ -37,13 +37,22 @@ test('readCatalogueVersion returns "<rules>:<sum>", and null with one log line w
   assert.ok(logged[0].includes('ConnectionError') && !logged[0].includes('secret detail'));
 });
 
-test('a missing base row reads as 0 (a seed that emptied the table)', async () => {
+test('a missing base row reads as 0, and the fold always brings the base row back (also when nothing is folded)', async () => {
+  const baseRow = async (tx: typeof db) => ((await tx.execute(sql`select n::text as n from event_catalogue_changes where xact_id = 0`)) as unknown as Array<{ n: string }>).map((r) => r.n);
   try {
     await db.transaction(async (tx) => {
       await tx.execute(sql`delete from event_catalogue_changes`);
       assert.strictEqual(await readCatalogueVersion(tx), `${EVENT_SEARCH_RULES_VERSION}:0`);
-      // the fold recreates the base row
+      // an empty table and nothing to fold: the base row is recreated, with 0
       assert.strictEqual(await compactCatalogueChanges(tx), 0);
+      assert.deepStrictEqual(await baseRow(tx), ['0']);
+      // an emptied table with a change row left: the row is folded into a recreated base row with the right sum
+      await tx.execute(sql`delete from event_catalogue_changes where xact_id = 0`);
+      await tx.insert(eventCatalogueChanges).values({ xactId: FAKE_XIDS[0], n: 5 });
+      assert.strictEqual(await readCatalogueVersion(tx), `${EVENT_SEARCH_RULES_VERSION}:5`);
+      assert.strictEqual(await compactCatalogueChanges(tx), 1);
+      assert.deepStrictEqual(await baseRow(tx), ['5']);
+      assert.strictEqual(await readCatalogueVersion(tx), `${EVENT_SEARCH_RULES_VERSION}:5`);
       throw new Rollback();
     });
   } catch (error) {
@@ -92,8 +101,9 @@ test('two compactions at once over two connections keep the sum', async (t) => {
   const [a, b] = await Promise.all([compactCatalogueChanges(dbA), compactCatalogueChanges(dbB)]);
   const after = await total();
   assert.ok(a + b >= manyXids.length, `every row is folded by exactly one of the two (${a} + ${b})`);
-  // other test files write at the same time, so the sum can only have risen, never fallen: nothing was lost or counted twice by the two folds
-  assert.ok(after >= before, `sum ${before} -> ${after}`);
+  // the suite runs one file at a time, so nothing else writes: the sum must be EXACTLY what it was (a fold counted twice raises it, a fold
+  // that lost rows lowers it), and our rows' n went into the base row once
+  assert.strictEqual(after, before, `sum ${before} -> ${after}`);
   const ours = (await db.execute(sql`select count(*)::int as n from event_catalogue_changes where xact_id = any(${sql.raw(`array[${manyXids.join(',')}]::bigint[]`)})`)) as unknown as Array<{ n: number }>;
   assert.strictEqual(ours[0].n, 0, 'our rows are gone');
 });

@@ -66,15 +66,17 @@ export async function readCatalogueVersion(executor: Pick<DbExecutor, 'execute'>
 
 /**
  * Folds every row except the base row into the base row, in ONE statement; the sum does not change. Returns the number of rows folded
- * (0 writes nothing: `HAVING count(*) > 0`). Safe when two run at once: a row is deleted by one of them only, and the base row is
- * added to through `ON CONFLICT DO UPDATE`. The base row is recreated if a seed emptied the table.
+ * (0 writes nothing, unless the base row is missing). Safe when two run at once: a row is deleted by one of them only, and the base
+ * row is added to through `ON CONFLICT DO UPDATE`. The base row `(0, 0)` is ALWAYS present afterwards: when a seed emptied the table it
+ * is recreated even if nothing was folded (`OR NOT EXISTS`), so the row count of the table is stable (the row-count harness compares it).
  */
 export async function compactCatalogueChanges(executor: Pick<DbExecutor, 'execute'> = db): Promise<number> {
   const rows = (await executor.execute(sql`
     WITH moved AS (DELETE FROM event_catalogue_changes WHERE xact_id <> 0 RETURNING n),
     folded AS (
       INSERT INTO event_catalogue_changes AS c (xact_id, n)
-      SELECT 0, sum(n) FROM moved HAVING count(*) > 0
+      SELECT 0, COALESCE(sum(n), 0) FROM moved
+      HAVING count(*) > 0 OR NOT EXISTS (SELECT 1 FROM event_catalogue_changes WHERE xact_id = 0)
       ON CONFLICT (xact_id) DO UPDATE SET n = c.n + EXCLUDED.n
       RETURNING 1
     )

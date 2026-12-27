@@ -25,7 +25,7 @@ type ColumnRef = { table: string; column: string; source: string };
 type Lists = Record<string, string[]>;
 
 /** The column names read, as `table.column`, that are missing from `list` (after generated columns are replaced by their sources). */
-export function findUncoveredColumns(read: ColumnRef[], list: Lists, generated: Record<string, Record<string, string[]>> = {}): ColumnRef[] {
+function findUncoveredColumns(read: ColumnRef[], list: Lists, generated: Record<string, Record<string, string[]>> = {}): ColumnRef[] {
   const uncovered: ColumnRef[] = [];
   for (const ref of read) {
     const sources = generated[ref.table]?.[ref.column];
@@ -62,10 +62,10 @@ function collectColumns(value: unknown, source: string, out: ColumnRef[]): void 
 const PAST_CUTOFF = { instant: '2037-01-01T00:00:00.000Z', hidePastEventsAfterDays: 3 };
 const fieldMap = buildEventFieldMap({ userId: 'catalogue-column-test', pastCutoff: PAST_CUTOFF }) as Record<string, unknown>;
 
-/** `isReportedByCurrentUser` is the one named exception: the report check runs on every card read, so it is not part of the version. */
 /** Listed on purpose, but read by the list's JOINS (the post of an event, the main-schedule flag, a schedule's event), not by a field this test walks. */
 const JOIN_KEYS = new Set(['events.post_id', 'schedules.event_id', 'schedules.is_main_schedule']);
 
+/** `isReportedByCurrentUser` is the one named exception: the report check runs on every card read, so it is not part of the version. */
 const NAMED_EXCEPTIONS = new Set(['isReportedByCurrentUser']);
 
 function visibilityLeafFields(): string[] {
