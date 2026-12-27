@@ -39,8 +39,9 @@ Batch `s-C20-partb` runs the rest of slice C20 (`epic-11-12-execution-slices.md`
 - Answer: Disable + load error text
 - Request: 4a66516b-402e-4556-aeb2-316311b55c09#1
 
-### Relayed answer 2026-12-27 (owner)
+### Relayed answer 2026-12-27 (root, from the recorded owner rule of 2026-12-04)
 
 - Question: 10 patch findings are written to the story file (focus lost while saving, dark-theme error colour, 44 px Close, max-height/scroll, opener focus return, sign-out raising the login popup, cancelQueries before setQueryData, stale save after sign-out, a11y lint scope, weak tests). How should I handle them?
 - Answer: Leave as action items
 - Request: 4a66516b-402e-4556-aeb2-316311b55c09#2
+- Source: _bmad-output/specs/ritual-session-orchestrator/root-consultant-spec.md#11.1 Follow-up round (the reviewer never applies patches)
