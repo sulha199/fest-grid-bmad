@@ -2,6 +2,8 @@
 // payload (no Gemini call, no change to the frozen extraction prompts). Driven by the LOCAL skill `reextract-event-local` (runs only on the owner's machine).
 //
 //   resolve  read-only: event slug(s) -> the post each belongs to, its linked events, its stored state.
+//   stored   read-only: the caption and slide links already held (the post, then the Apify / Bright Data datasets), to a local
+//            --out file. Run it BEFORE any scrape: a scrape is only for slides this cannot give.
 //   preview  read-only: validates a payload file with the repo's own extraction schema, builds the AD-40 preview
 //            (buildReextractionPreview) and the name-and-date pairing Apply will run. Writes ONLY a local --out file.
 //   apply    check by default (writes ONLY a rollback copy under private/). With --go: inserts ONE manual_extraction_jobs
@@ -11,6 +13,7 @@
 // DATABASE_URL: resolve/preview use the READ-ONLY role (backup_ro); apply --go needs the WRITER url, set for this process
 // only, after the owner's per-session go-ahead. Never print it. Usage (from apps/backend, plain `npx tsx`):
 //   npx tsx scripts/reextract-event.ts resolve --slugs a,b,c
+//   npx tsx scripts/reextract-event.ts stored  --shortcode X --out stored.json
 //   npx tsx scripts/reextract-event.ts preview --shortcode X --payload payload.json --out preview.json [--images-available N] [--images-sent N]
 //   npx tsx scripts/reextract-event.ts apply   --preview preview.json --shortcode X --moderator-id <uuid> [--meta meta.json] [--go]
 // meta.json (optional): [{ "name": "<eventName>", "precision": "month" | "day" }] for month-only items; they are set to
@@ -140,6 +143,43 @@ async function resolve() {
   await close(db);
 }
 
+async function findStored(db: any, post: any) {
+  const { findStoredVendorPost } = await import("../src/lib/extraction/stored-vendor-post.js");
+  return findStoredVendorPost({
+    executor: db,
+    shortcode: post.platformPostId,
+    accountId: post.accountId,
+    linkedRunId: post.scraperActorRunId,
+  });
+}
+
+async function stored() {
+  const shortcode = need("shortcode");
+  const outFile = need("out");
+  banner();
+  const { db } = await import("../src/db/client.js");
+  const { isImageUrlExpired } = await import("@festgrid/domain/posts");
+  const [post] = await db.select().from(posts).where(eq(posts.platformPostId, shortcode)).limit(1);
+  if (!post) throw new Error(`post ${shortcode} not found`);
+  const found = await findStored(db, post);
+  const now = new Date();
+  const describe = (source: string, links: Array<string | null | undefined>) => {
+    const urls = links.filter((u): u is string => Boolean(u));
+    return { source, slides: urls.length, expired: urls.filter((u) => isImageUrlExpired(u, now)).length, urls };
+  };
+  const sets = [
+    describe("post", [post.imageUrl, ...(post.additionalImageUrls ?? [])]),
+    ...found.items.map((i) => describe(i.source, [i.imageUrl, ...i.additionalImageUrls])),
+  ];
+  const caption = (post.content as string | null) ?? found.caption;
+  const captionSource = post.content != null ? "post" : found.captionSource;
+  console.log(`caption: ${captionSource ?? "none"} (${caption?.length ?? 0} chars); unreadable vendor datasets: ${found.unreadableDatasets}`);
+  for (const s of sets) console.log(`slides from ${s.source}: ${s.slides}, expired: ${s.expired}`);
+  fs.writeFileSync(outFile, JSON.stringify({ shortcode, caption, captionSource, sets }, null, 1));
+  console.log(`saved ${outFile}`);
+  await close(db);
+}
+
 async function preview() {
   const shortcode = need("shortcode");
   const payloadFile = need("payload");
@@ -172,10 +212,12 @@ async function preview() {
     .where(eq(posts.platformPostId, shortcode))
     .limit(1);
   if (!post) throw new Error(`post ${shortcode} not found`);
+  // A caption the post does not store is read from the stored datasets, like every other re-extract.
+  const caption = (post.content as string | null) ?? (await findStored(db, post)).caption ?? "";
   const message = {
     postId: post.id,
     accountId: post.accountId,
-    content: (post.content as string | null) ?? "",
+    content: caption,
     imageUrl: post.imageUrl ?? undefined,
     postUrl: post.postUrl,
     publishedAt: post.publishedAt.toISOString(),
@@ -426,13 +468,14 @@ async function apply() {
 
 const commands: Record<string, () => Promise<void>> = {
   resolve,
+  stored,
   preview,
   apply,
 };
 const cmd = process.argv[2];
 if (!cmd || !commands[cmd]) {
   console.error(
-    "usage: reextract-event.ts resolve|preview|apply (see the header)",
+    "usage: reextract-event.ts resolve|stored|preview|apply (see the header)",
   );
   process.exit(1);
 }
