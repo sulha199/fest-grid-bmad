@@ -22,6 +22,16 @@ export interface ArmItems {
   prizeKindsVarying: number;
 }
 
+/** Story 11.39a: what one arm's second calls did (counts and fingerprints only). */
+export interface SecondCallArmReport {
+  /** Second-call requests sent (retries not included), summed over the cells of the arm. */
+  requests: number;
+  capHits: number;
+  rejections: number;
+  secondS: string;
+  secondX: string;
+}
+
 export interface GateReportInput {
   rehearsal: boolean;
   verdict: VerdictResult;
@@ -44,6 +54,8 @@ export interface GateReportInput {
   memory: MemoryComparison | null;
   /** Differences of the production second and tier calls from the record (empty: unchanged). */
   secondCallProblems: string[];
+  /** Only for a declared second-call candidate (the key is absent otherwise, so every other report and the public JSON stay as they were). */
+  secondCall?: { A: SecondCallArmReport; B: SecondCallArmReport };
 }
 
 const pct = (value: number | null): string => (value === null ? 'n/a' : `${(value * 100).toFixed(1)}%`);
@@ -104,6 +116,25 @@ function itemLines(input: GateReportInput): string[] {
   ];
 }
 
+function secondCallLines(input: GateReportInput): string[] {
+  const second = input.secondCall;
+  if (second === undefined) return [];
+  const row = (arm: string, r: SecondCallArmReport): string => `| ${arm} | ${r.requests} | ${r.capHits} | ${r.rejections} | ${r.secondS} | ${r.secondX} |`;
+  return [
+    '## Second call (declared second-call candidate)',
+    '',
+    'One shared main answer per post and run: both arms ran their second call on a copy of it, in every run. The lost runs above are judged on the events after the second call.',
+    '',
+    '| Arm | Second-call requests | Cap hits | Rejections (400) | secondS | secondX |',
+    '| --- | --- | --- | --- | --- | --- |',
+    row('A', second.A),
+    row('B', second.B),
+    '',
+    `Requests in all, main and second calls, retries included: ${input.requests.total}.`,
+    '',
+  ];
+}
+
 function reportLines(input: GateReportInput, postHeading: (index: number) => string): string[] {
   const { score, verdict } = input;
   const stamp = input.rehearsal ? ['> REHEARSAL, not a gate. Nothing here may be used as a release result.', ''] : [];
@@ -146,8 +177,11 @@ function reportLines(input: GateReportInput, postHeading: (index: number) => str
     composerLines('A', input.composer.A),
     composerLines('B', input.composer.B),
     '',
-    `Criterion: ${input.composerState} (previous release precision ${pct(input.previousPrecision)}).`,
+    input.secondCall === undefined
+      ? `Criterion: ${input.composerState} (previous release precision ${pct(input.previousPrecision)}).`
+      : `Criterion: ${input.composerState} (arm A precision ${pct(composerPrecision(input.composer.A))}, the same posts and runs).`,
     '',
+    ...secondCallLines(input),
     ...itemLines(input),
     '',
     '## Requests',
