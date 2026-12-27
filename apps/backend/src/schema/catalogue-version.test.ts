@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 import { createSchema, createYoga } from 'graphql-yoga';
 import * as fs from 'fs';
 import * as path from 'path';
-import { eq, inArray, like } from 'drizzle-orm';
+import { eq, inArray, like, sql } from 'drizzle-orm';
 import { users, events, schedules } from '@festgrid/database';
 import { resolvers } from './resolvers.js';
 import { db, enableQueryDebug, resetExecutedQueryCount, getExecutedQueryCount, setSqlCaptureSink } from '../db/client.js';
@@ -47,6 +47,8 @@ test('Query.events catalogueVersion (Story 16.3)', async (t) => {
     enableQueryDebug(false);
     setSqlCaptureSink(null);
     await db.delete(events).where(inArray(events.id, createdEvents));
+    // A list read with no signed-in user builds the shared anonymous bucket inline; it is a test side effect (row-count ratchet).
+    await db.execute(sql`DELETE FROM discovery_buckets WHERE user_id IS NULL`);
     await deleteUserSettingsCreatedSince(settingsBefore);
     await db.delete(users).where(inArray(users.id, createdUsers));
   });
