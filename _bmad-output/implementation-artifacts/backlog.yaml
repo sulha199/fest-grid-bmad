@@ -4773,3 +4773,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:system],
      note: "Deferred from: code review of story-16-5-show-one-coming-soon-popup-and-record-interest, part B round 2 (2026-12-27). 2 findings."}
+
+  FIND-261227-c8a:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Coming-soon popup: failed save leaves stale switch, focus-restore flag and fallback gaps, unknown change silent, browser a11y cases and analytics wording due with Story 16.8",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: slice review of C20 (Story 16.5 part B), round 1 (2026-12-27). 6 findings."}
