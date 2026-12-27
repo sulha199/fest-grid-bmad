@@ -114,3 +114,7 @@ Start condition checked by the root on 2026-12-26: slices C15 and C16 are merged
 ## Slice C17: after the second slice review, 2026-12-27 (owner)
 
 - Add the two missing tests of `slice-ledgers/C17-review-2.md` (Patches 1 and 2) in one small session, with no further review, then open the API pull request. CI checks the result. (owner, 2026-12-27, question of the root session: "do it")
+
+## Slice C17: merge of master into the API branch, 2026-12-27 (owner)
+
+- Resolve the conflicts by keeping both sides, re-count the pinned statement numbers on the merged code, run the tests, open the API pull request and merge it once the checks are green. (owner, 2026-12-27: "do it. i delegate to you. don't ask me again unless it's important decision")
