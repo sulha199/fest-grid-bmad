@@ -4803,9 +4803,10 @@ items:
      note: "Deferred from: quick-dev of fix-infinite-scroll-observer-entries (2026-12-27). 1 finding."}
 
   CC-261227-6ji:
-    {type: proposal, status: triaged, created: 2026-12-27, impact: compliance, effort: l,
+    {type: proposal, status: promoted, created: 2026-12-27, impact: compliance, effort: l,
      title: "Public launch readiness: consent screen, opt-in personalization, sign-out reset, hardening",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     stories: [17-1-require-consent-on-a-screen-after-the-first-sign-in, 17-1a-show-the-consent-screen-and-opt-in-on-the-web, 17-2-reset-analytics-on-sign-out, 17-3-harden-what-a-technical-audience-will-probe, 17-4-check-capacity-and-plan-limits],
      touches: [web:auth, web:settings, app:backend, pkg:database, pkg:analytics, cross:prd, cross:architecture]}
 
   FIND-261227-skw:
