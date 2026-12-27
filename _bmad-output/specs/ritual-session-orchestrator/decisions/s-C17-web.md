@@ -38,4 +38,4 @@ The API half (batch `s-C17-api`, pull request 508) is merged and deployed (2026-
 
 ### Gate approval 2026-12-27
 
-- Pre-Coding Approval Gate: approved by the owner on 2026-12-27.
+- Pre-Coding Approval Gate: approved by the root under the owner's delegation of 2026-12-27, not by the owner in person (the script words every answer as the owner's).
