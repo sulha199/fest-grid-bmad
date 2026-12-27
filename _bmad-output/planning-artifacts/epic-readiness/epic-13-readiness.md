@@ -164,3 +164,27 @@ Gate 2 (UI) stays per story, in `bmad-create-story`.
 5. The proposal (Part E) says AD-63 carries AD-38 rules 1 to 6, but no Epic 13 story builds the place normaliser or the gazetteer (Q9).
 6. PRD 3.20 says push cannot be sent in production; the BUG-073 code half has been on master since 2026-10-22, and the repo records no production check either way (G3-5).
 7. The 12.16 precision is for model core names; existing events hold code-rule names (G3-4).
+
+## Owner answers (2026-12-27)
+
+Answered in chat; AD-63, PRD 3.20 and `epics.md` carry them. The report above stays as written on 2026-12-23.
+
+| Question | Answer |
+|---|---|
+| Q1 | The main event's ACTIVITY group first; otherwise the first detector, moved later only by a moderator |
+| Q2 | Geocoded country, not from an online or account-default location |
+| Q3 | A group review queue of the moderator skills, not mail (this differs from the recommendation) |
+| Q4 | Discovery list, Discovery search and filters, and Scout |
+| Q5 | Detach |
+| Q6 | No ranked list is needed: the card stands for the nearest upcoming occurrence (this differs from the recommendation); card design "C2" (EXPERIENCE.md) |
+| Q7 | The group name comes from the core name (this differs from the recommendation; AD-60 Rule 5 amended) |
+| Q8 | The sweep gates Story 13.3 only |
+| Q9 | `venueTextsSamePlace` and the geocoded country; no gazetteer |
+
+**Facts newer than the report.** Story 11.32 is done and printed NOT MATERIAL, so the Q1 recommendation stood. Story 11.36
+is done: month-only look-alikes are 7.0% of active events (14.5% with marked rows), above AD-63's 1% note, so the month
+rule's switch decision (Story 11.37) comes before the sweep is measured for Story 13.3. `Query.discovery` (Epic 15) is on master; the web
+uses it for the default list once Stories 15.7 to 15.10 (in progress on 2026-12-27) merge.
+
+**Local measurements and checks:** `_bmad-output/poc/event-groups/local-poc-runbook.md`.
+

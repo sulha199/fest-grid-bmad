@@ -7681,7 +7681,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Capability:** Different events that belong together are linked automatically, with no extra model call: a series (one activity at several places or dates), a programme (different activities under one umbrella) and an activity group (the side activities of one main event). Discovery shows a series once; logistics activities hide behind their main event behind a switch; notifications are sent per group.
 **FRs covered:** FR143, FR144, FR145, FR146.
-**Prerequisites:** Stories 11.11 and 11.15 (core event names filled for active events); the duplicate sweep at about 80% of reachable pairs (PRD 3.20); the ranked list (13.4); BUG-073 (13.5); UX for labels and layout.
+**Prerequisites:** Stories 11.11 and 11.15 (core event names filled for active events); the duplicate sweep at about 80% of reachable pairs (PRD 3.20; Story 13.3 only); BUG-073 (13.5); UX for labels and layout.
+**Owner decisions of 2026-12-27:** AD-63 Q1 to Q9 are answered (AD-63; `epic-readiness/epic-13-readiness.md`, "Owner answers"). The local measurements and checks run in order from `_bmad-output/poc/event-groups/local-poc-runbook.md`.
 **Order:** 13.1 -> 13.2 and 13.3 -> 13.4 -> 13.5. Every story is Process tier Full.
 
 ### Story 13.1: Add event groups with detectors behind switches and moderator review actions
@@ -7690,18 +7691,19 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** a Small local pre-step (read-only, no Gemini), **then** the normalisation function is measured on the 12.16 set, the gaps between editions are measured for the 120/30-day series windows, and the ACTIVITY window (distance between logistics events and their main events) is measured in production; the results set the constants in AD-63 before this story is created.
+*   **Given** a Small local pre-step (read-only, no Gemini), **then** the normalisation function is measured on the 12.16 set, the gaps between editions are measured for the 120/30-day series windows, and the ACTIVITY window (distance between logistics events and their main events) is measured in production; the results set the constants in AD-63 before this story is created. **Added 2026-12-27:** the same pre-step also calibrates the cross-account similarity threshold (0.85), counts the active events with a settled country, checks the detectors and the group names on the stored core names of active events, checks multi-place events and counts the reachable duplicate pairs (the runbook).
 *   **And** tables `event_groups` (kind `SERIES | PROGRAMME | ACTIVITY`, `anchor_event_id`, window dates, confidence, source, status) and `events.group_id`; the ACTIVITY anchor is not a member; one writer, locks, same-country rule, stub rule, per-detector switches, a daily cap and a nightly cross-account list.
 *   **And** detectors: normalised core name, containment link (two or more words), kind by activity type then same date and place, the "Umbrella – Activity" title pattern; groups never merge, same-post siblings and series members are not merged as duplicates.
 *   **And** moderator review actions: detach, rename, change kind, dissolve (dissolving restores every member).
+*   **And** (added 2026-12-27, AD-63 Q3) the nightly cross-account list and the less-certain notice are a group review queue of the moderator skills (the `moderation-bridge` pattern), not a mail; the group name comes from the core name (AD-63 Q7, AD-60 Rule 5 amended).
 
-**Depends on:** AD-63; Stories 11.11 and 11.15; the duplicate sweep. Backlog: IDEA-261019-hnl, IDEA-261019-1pm (rows move from PR 87 with this epic).
+**Depends on:** AD-63; Stories 11.11 and 11.15. Backlog: IDEA-261019-hnl, IDEA-261019-1pm (rows move from PR 87 with this epic).
 
 ### Story 13.2: Hide logistics activities behind their main event in Discovery, behind a switch and a blind check
 
 **Acceptance Criteria:**
 
-*   **Given** `buildDefaultEventVisibilityConditions` (the single choke point), **then** one condition hides only activity types `RACE_PACK_COLLECTION`, `TECHNICAL_MEETING`, `AWARDING`, `REGISTRATION` and `ANNOUNCEMENT` (never `SIDE_ACTIVITY` or `OTHER`) when an active same-account anchor exists and the activity's dates fall within the measured window; with no active anchor the event shows (fail open); computed at read time; Discovery list and search only; moderators see and can override.
+*   **Given** `buildDefaultEventVisibilityConditions` (the single choke point), **then** one condition hides only activity types `RACE_PACK_COLLECTION`, `TECHNICAL_MEETING`, `AWARDING`, `REGISTRATION` and `ANNOUNCEMENT` (never `SIDE_ACTIVITY` or `OTHER`) when an active same-account anchor exists and the activity's dates fall within the measured window; with no active anchor the event shows (fail open); computed at read time; Discovery list, Discovery search and filters, and Scout only (AD-63 Q4); moderators see it and undo it by detaching (Q5).
 *   **And** the switch ships off and turns on only after a blind check shows zero wrongly hidden events.
 
 **Depends on:** Story 13.1.
@@ -7712,15 +7714,16 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** upcoming events whose schedules already carry several places, **then** each is split into one event per place, favorites are copied to each result, no location is inherited from a group (FR139 stays), and the existing events are grouped by the 13.1 detectors; `--dry-run`, `--apply`, rollback copy, owner go-ahead, active events only.
 
-**Depends on:** Story 13.1. Backlog: IDEA-261019-wc7.
+**Depends on:** Story 13.1; the duplicate sweep at about 80% of reachable pairs (AD-63 Q8). "Several places" is decided by `venueTextsSamePlace` and the geocoded country (Q9). Backlog: IDEA-261019-wc7.
 
 ### Story 13.4: Show a series once in Discovery, the "(N locations)" card, the group page and the "part of" label
 
 **Acceptance Criteria:**
 
 *   **Given** the default Discovery list, **then** a series collapses only on an exact normalised core name with link kind series, showing the count and the locations; programmes and activity groups never collapse; every grouped event shows "part of <group>" and a group page lists the active members (PRD 3.20). GraphQL changes follow the deploy order (API first).
+*   **And** (added 2026-12-27, AD-63 Q6) the series card stands for the nearest upcoming matching occurrence, shows at most three occurrences and the count on its image, and keeps the highlight footer (`design-artifacts/UX-festgrid-run-1/EXPERIENCE.md`, "Planned: Epic 13 series card").
 
-**Depends on:** Story 13.1; the ranked list; UX.
+**Depends on:** Story 13.1; UX.
 
 ### Story 13.5: Send one notification per group and source post
 

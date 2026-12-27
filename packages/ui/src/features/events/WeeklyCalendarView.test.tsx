@@ -2138,6 +2138,134 @@ describe('WeeklyCalendarView', () => {
       });
     });
   });
+  describe('Re-check after a load while the sentinel stays in range (FIND-261227-h3j)', () => {
+    let inRange = '';
+
+    beforeAll(() => {
+      // Reports the current state once per `observe`, as the real observer does.
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          private target: Element | null = null;
+          constructor(private cb: IntersectionObserverCallback) {}
+          observe(node: Element) {
+            this.target = node;
+            queueMicrotask(() => {
+              if (this.target !== node) return;
+              const isIntersecting = node.getAttribute('data-testid') === inRange;
+              this.cb([{ isIntersecting } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+            });
+          }
+          unobserve() { this.target = null; }
+          disconnect() { this.target = null; }
+          takeRecords() { return []; }
+        }
+      );
+    });
+
+    afterAll(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const flush = async () => {
+      for (let i = 0; i < 10; i++) await act(async () => {});
+    };
+
+    const onWednesday = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        id: `r-${String(i + 1).padStart(2, '0')}`,
+        eventName: `Recheck ${String(i + 1).padStart(2, '0')}`,
+        isMainSchedule: true,
+        eventStartDate: '2026-08-05',
+        eventStartTime: '10:00:00',
+      }));
+
+    it('reveals every local band without a scroll', async () => {
+      inRange = 'calendar-load-more-sentinel';
+      render(<WeeklyCalendarView {...defaultProps} schedules={onWednesday(20)} locale="en-US" />);
+      await flush();
+
+      expect(rtlScreen.getByTestId('calendar-progress')).toHaveTextContent('All 20 shown');
+    });
+
+    it('reveals every local row of the mobile day without a scroll', async () => {
+      inRange = 'mobile-day-load-more';
+      render(<WeeklyCalendarView {...defaultProps} schedules={onWednesday(35)} locale="en-US" />);
+      await flush();
+
+      expect(within(rtlScreen.getByTestId('mobile-calendar-view')).getByText('Recheck 35')).toBeInTheDocument();
+    });
+
+    const continuationView = (items: ReturnType<typeof onWednesday>, isFetchingNextPage: boolean, fetchNextPage: () => void) => (
+      <WeeklyCalendarView
+        {...defaultProps}
+        schedules={onWednesday(3)}
+        locale="en-US"
+        dayFetchLimit={3}
+        dayContinuations={{ '2026-08-05': { items, fetchNextPage, hasNextPage: true, isFetchingNextPage } }}
+      />
+    );
+
+    it.each(['calendar-load-more-sentinel', 'mobile-day-load-more'])(
+      'does not ask for a failed day continuation again (%s)',
+      async (sentinel) => {
+        inRange = sentinel;
+        const fetchNextPage = vi.fn();
+        // The first request for the day is the caller's `onDayContinuationRequested`; `fetchNextPage` follows it.
+        const { rerender } = render(continuationView([], false, fetchNextPage));
+        await flush();
+
+        rerender(continuationView([], true, fetchNextPage));
+        await flush();
+        rerender(continuationView([], false, fetchNextPage));
+        await flush();
+
+        expect(fetchNextPage).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each(['calendar-load-more-sentinel', 'mobile-day-load-more'])(
+      'asks for the next continuation page once rows have landed (%s)',
+      async (sentinel) => {
+        inRange = sentinel;
+        const fetchNextPage = vi.fn();
+        const { rerender } = render(continuationView([], false, fetchNextPage));
+        await flush();
+
+        rerender(continuationView([], true, fetchNextPage));
+        await flush();
+        const landed = [{ ...onWednesday(1)[0], id: 'srv-1', eventName: 'Server Row' }];
+        rerender(continuationView(landed, false, fetchNextPage));
+        await flush();
+
+        // One page of new rows asks for one more, not for an unbounded run.
+        expect(fetchNextPage).toHaveBeenCalledTimes(1);
+      }
+    );
+
+    it.each(['calendar-load-more-sentinel', 'mobile-day-load-more'])(
+      'asks for the next page when the Starts filter hides every row that landed (%s)',
+      async (sentinel) => {
+        inRange = sentinel;
+        const fetchNextPage = vi.fn();
+        const { rerender } = render(continuationView([], false, fetchNextPage));
+        await flush();
+        fireEvent.click(rtlScreen.getByTestId('calendar-range-filter-start'));
+        await flush();
+
+        rerender(continuationView([], true, fetchNextPage));
+        await flush();
+        const before = fetchNextPage.mock.calls.length;
+        // Started before this week, so "Starts" hides it on both layouts.
+        const hidden = [{ ...onWednesday(1)[0], id: 'srv-old', eventStartDate: '2026-07-01', eventEndDate: '2026-09-01' }];
+        rerender(continuationView(hidden, false, fetchNextPage));
+        await flush();
+
+        expect(fetchNextPage).toHaveBeenCalledTimes(before + 1);
+      }
+    );
+  });
+
   describe('Mobile day tabs', () => {
     beforeAll(() => {
       vi.useFakeTimers();

@@ -785,6 +785,8 @@ export function WeeklyCalendarView<TSchedule extends WeeklyCalendarViewScheduleS
     fetchNextPage: loadMoreBands,
     hasNextPage: canLoadMoreBands,
     isFetchingNextPage: anyContinuationFetching,
+    // Bands shown and rows loaded (before the Starts/Ends filter, which can hide a whole landed page).
+    progressKey: `${resetToken}|${Math.min(revealedBandCount, bandNumbers.length)}|${allSchedules.length}`,
   });
 
   const shownScheduleCount = useMemo(
@@ -873,6 +875,8 @@ export function WeeklyCalendarView<TSchedule extends WeeklyCalendarViewScheduleS
     fetchNextPage: loadMoreMobileDay,
     hasNextPage: mobileCanLoadMore,
     isFetchingNextPage: mobileIsFetchingMore,
+    // Rows shown (not the requested count) and rows loaded: a failed continuation changes neither.
+    progressKey: `${resetToken}|${selectedDayISO}|${Math.min(mobileVisibleCount, mobileDaySegments.length)}|${allSchedules.length}`,
   });
 
   const handleDayTabKeyDown = (e: React.KeyboardEvent, idx: number) => {

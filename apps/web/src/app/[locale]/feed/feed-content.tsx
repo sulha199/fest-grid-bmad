@@ -201,12 +201,6 @@ export function FeedContent() {
     enabled: !!session && !isLoading && timezoneSettled,
   });
 
-  const { sentinelRef } = useInfiniteScroll({
-    hasNextPage: !!hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  });
-
   const { mutate: toggleFavorite } = useToggleFavoriteMutation(graphqlClient, {
     onMutate: async (variables) => {
       await queryClient.cancelQueries({ queryKey: ["events", "feed"] });
@@ -267,6 +261,13 @@ export function FeedContent() {
       })),
     })
   );
+
+  const { sentinelRef } = useInfiniteScroll({
+    hasNextPage: !!hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    progressKey: events.length,
+  });
 
   const handleSearchSubmit = useMemo(
     () => (searchQuery: string) => {

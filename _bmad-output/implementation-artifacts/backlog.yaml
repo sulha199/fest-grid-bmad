@@ -4760,6 +4760,33 @@ items:
      touches: [app:backend],
      note: "Deferred from: slice review of C17, round 2 (2026-12-27). 4 findings."}
 
+  FIND-261227-ui5:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "A stalled save leaves the coming-soon popup switch disabled: graphqlClient has no request timeout",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: code review of story-16-5-show-one-coming-soon-popup-and-record-interest, part B (2026-12-27). 1 finding."}
+
+  FIND-261227-3na:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Coming-soon popup: stale list shown as ready while it revalidates, a tap cancels that refetch, and analytics ids are read after the await",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: code review of story-16-5-show-one-coming-soon-popup-and-record-interest, part B round 2 (2026-12-27). 2 findings."}
+
+  FIND-261227-c8a:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Coming-soon popup: failed save leaves stale switch, focus-restore flag and fallback gaps, unknown change silent, browser a11y cases and analytics wording due with Story 16.8",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: slice review of C20 (Story 16.5 part B), round 1 (2026-12-27). 6 findings."}
+
+  FIND-261227-2zz:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Coming-soon popup: stale error for one render at reopen, silent failure after close, no retry on loadError, no-op focus leaves tabindex, a11y labels differ from shipped words",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: slice review of C20 (Story 16.5 part B), round 2 (2026-12-27). 7 findings."}
   FIND-261227-emq:
     {type: finding, status: backlog, created: 2026-12-27, impact: compliance, effort: s,
      parent: BUG-261225-kcu,
@@ -4769,7 +4796,7 @@ items:
      note: "Seen in Story 11.38 (2026-12-26). The clearing rules need a deletion period for the raw copies too, or they do not take effect."}
 
   FIND-261227-h3j:
-    {type: finding, status: backlog, created: 2026-12-27, impact: user-visible, effort: s,
+    {type: finding, status: done, created: 2026-12-27, fixed: 2026-12-27, impact: user-visible, effort: s,
      title: "Infinite scroll can stall when the sentinel stays in range after a load, because the observer only reports changes",
      ref: [implementation-artifacts/deferred-work.md],
      touches: [pkg:ui, web:events],
