@@ -7,7 +7,7 @@ baseline_commit: d669ab27eb32c0364f9526ab722ab8404aedae71
 
 - Epic: 1 - Core App and Event Discovery
 - Story ID: 1.6
-- Status: review (AC15 implemented and merged 2026-08-27, commit f27ee0e; AC1-14 previously complete and unaffected)
+- Status: done (AC15 implemented and merged 2026-08-27, commit f27ee0e; AC1-14 previously complete and unaffected; set done on the owner's instruction, 2026-12-27)
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -69,7 +69,7 @@ Given the source post behind an event has an associated video (`Post.videoUrl`, 
     - **(Correction, 2026-08-17):** The `router.prefetch()` fix above did not actually stop the beating-logo flash on the modal route — the real fix was removing `@modal/(.)events/[slug]/loading.tsx` entirely. That file could only ever be reached via an in-app client-side transition (interception never applies to a cold/direct-URL open, typed address, or refresh — those always resolve `events/[slug]/page.tsx` instead), so it structurally never served a legitimate cold-open case. Removing it lets Next.js's default behavior (keep the current content mounted and interactive during a dynamic-segment transition, swap in once ready) take over instead of flashing a fallback — exactly matching the requirement that the loader only ever appear for a genuine direct-URL open. See `project-context.md`'s Route-Level Suspense Fallback rule addendum for the corrected pattern.
   - `EventDetailWrapper.test.tsx`, `EventDetailWrapper.swipe-navigation.test.tsx`, and `event-preview-card.test.tsx` cover: button-click and swipe-commit navigation, peek-preview rendering (both real-image and boundary/no-context cases), and the new skeleton shape.
   - `en.json`/`id.json`'s `EventDetailsPage.previous`/`.next` keys unchanged — no locale key changes needed for AC13.
-- [ ] **Task 16 (AC15) — Wire `videoUrl` through the query, codegen, and mapper (`apps/web`):**
+- [x] **Task 16 (AC15) — Wire `videoUrl` through the query, codegen, and mapper (`apps/web`):**
   - Add `videoUrl` to the `getEventBySlug` query in `apps/web/src/features/events/queries.graphql`, directly alongside the existing `imageUrl` selection (same query, same level — no new operation document).
   - Regenerate the web codegen output: `pnpm --filter web codegen` (runs `graphql-codegen --config codegen.ts && node fix-codegen.js` per `apps/web/package.json`). Commit the regenerated `apps/web/src/generated/graphql.ts` — do not hand-edit it, and do not leave it as uncommitted local drift.
   - In `apps/web/src/features/events/mapper.ts`'s `mapGraphQLEventToDetailViewProps`, add `videoUrl: event.videoUrl` and `videoAlt: event.eventName` to the returned prop object, immediately next to the existing `imageUrl: event.imageUrl, imageAlt: event.eventName` lines — `videoAlt` reuses `event.eventName` following the exact same derivation `imageAlt` already uses (no separate video-caption field exists or is needed).
@@ -229,18 +229,18 @@ Unlike Story 1.5 (untouched clean slate) but similar in spirit to the calendar-c
 
 ## Testing Requirements
 
-- [ ] Backend integration tests (`apps/backend/src/schema/resolvers.test.ts`) for `eventBySlug`: found-by-slug, not-found (`null`), field-selection compatibility with `buildOptimizedDrizzleSelect`.
+- [x] Backend integration tests (`apps/backend/src/schema/resolvers.test.ts`) for `eventBySlug`: found-by-slug, not-found (`null`), field-selection compatibility with `buildOptimizedDrizzleSelect`.
 - [ ] **(Amendment)** Backend integration test: `Event.sourcePostUrl`/`Event.originalPostUrl` resolve correctly from the joined `posts` row (including the case where `originalPostUrl` is `null`).
 - [ ] E2E (`apps/web/e2e/event-details.spec.ts`, Playwright): card-click opens modal + URL update (AC1/AC7); direct `/events/[slug]` navigation renders full page with no list-context Next/Previous (AC2/AC5).
 - [ ] Integration test: both routes' `generateMetadata` resolves an event-specific title/description (distinct from the Discovery page's default) for both `en`/`id` locales (AC12), mirroring Story 1.9's `metadata.test.ts`/root-layout `generateMetadata` test pattern.
 - [ ] 100% coverage is not mandated here — that requirement is scoped to `packages/domain` only; this story introduces no `packages/domain` logic.
 - [ ] Use `@festgrid/testing-config` conventions already established by sibling stories (Story 0.10) — no ad hoc test setup.
 - [ ] **(AC13, added 2026-08-15)** Next/Previous under the new `Carousel` chrome still call `handleNext`/`handlePrevious` correctly; disabled/loading states preserved; keyboard operability of the new controls.
-- [ ] **(AC15, added 2026-08-26)** `EventDetailWrapper.test.tsx` covers a video-bearing event rendering the video path; all pre-existing image-only cases still pass unmodified.
+- [x] **(AC15, added 2026-08-26)** `EventDetailWrapper.test.tsx` covers a video-bearing event rendering the video path; all pre-existing image-only cases still pass unmodified.
 
 ## Deliverables Checklist
 
-- [ ] `slug` field and `eventBySlug` query added to the GraphQL schema and resolver, reachable at runtime (schema-wiring fix applied).
+- [x] `slug` field and `eventBySlug` query added to the GraphQL schema and resolver, reachable at runtime (schema-wiring fix applied).
 - [ ] Full-page route (`/events/[slug]`) and intercepted modal route (`@modal/(.)events/[slug]`) both rendering `EventDetailView` with identical mapped data/loading/error handling.
 - [ ] `EventCard` click wiring on the discovery grid uses `onClick`/`router.push`, preserving list context on the outbound URL.
 - [ ] Next/Previous navigation wired via Story 1.6b's hook, with correct route-dependent context availability (modal: live cache; full page: URL-only, else hidden).
@@ -248,10 +248,10 @@ Unlike Story 1.5 (untouched clean slate) but similar in spirit to the calendar-c
 - [ ] `en`/`id` message keys added for all new page-level copy; `EventDetailView`'s `labels` prop populated with translated strings.
 - [ ] Backend integration tests and Playwright E2E tests written and passing.
 - [ ] **(Amendment)** `Event.sourcePostUrl`/`Event.originalPostUrl` resolvers implemented and wired into `EventDetailView`'s attribution-link props.
-- [ ] **(Amendment, 2026-08-01)** Both the full-page route and the intercepted modal route export `generateMetadata` (via `buildPageMetadata`/next-intl `getTranslations()`) with an event-specific title/description, per the `page.tsx` + colocated client-content-file split (AC12).
+- [x] **(Amendment, 2026-08-01)** Both the full-page route and the intercepted modal route export `generateMetadata` (via `buildPageMetadata`/next-intl `getTranslations()`) with an event-specific title/description, per the `page.tsx` + colocated client-content-file split (AC12).
 - [x] **(AC14, added 2026-08-13, already shipped)** Modal-mode close control is icon-only with `aria-label`/`sr-only` text.
 - [x] **(AC13, added 2026-08-13, amended 2026-08-16, corrected 2026-08-17)** Next/Previous presented with shadcn `Carousel` chrome and 3-slide peek previews, wired to the existing async navigation (Task 15); peek shape mirrors `EventDetailView`'s skeleton (including the header-controls row); the modal route's `RouteLoader` no longer flashes on in-app navigation (fixed by removing `@modal/(.)events/[slug]/loading.tsx`, not by prefetching — see Task 15's 2026-08-17 correction note).
-- [ ] **(AC15, added 2026-08-26)** `getEventBySlug` selects `videoUrl`; `mapGraphQLEventToDetailViewProps` maps `videoUrl`/`videoAlt` onto `EventDetailView`; codegen regenerated and committed; test coverage added for the video-bearing path.
+- [x] **(AC15, added 2026-08-26)** `getEventBySlug` selects `videoUrl`; `mapGraphQLEventToDetailViewProps` maps `videoUrl`/`videoAlt` onto `EventDetailView`; codegen regenerated and committed; test coverage added for the video-bearing path.
 
 ### Review Findings
 
@@ -355,3 +355,4 @@ Claude Haiku 4.5 (claude-haiku-4-5-20251001)
 - **2026-08-16**: Task 15 (AC13) implemented — single-slide `Carousel` chrome, then extended at the user's request to a 3-slide peek-preview window with real swipe-gesture navigation (a scope amendment beyond the original single-slide text). Duplicate modal close button found and fixed (removed the redundant custom close button, added `DialogContent`'s `showCloseButton` prop so the shared component still defaults to its own close for every other consumer). `bmad-correct-course` pass same day (`sprint-change-proposal-2026-08-16-detail-carousel-ux-fixes.md`) fixed two UX regressions surfaced during manual testing: `EventPreviewCard`'s skeleton restructured to mirror `EventDetailView`'s own loading-skeleton proportions instead of a generic shape; adjacent-slug routes prefetched via `router.prefetch()`, intended to stop the route-level `RouteLoader` from showing on in-app Next/Previous navigation.
 - **2026-08-17**: Two follow-ups from further manual testing. (1) `EventPreviewCard` was still missing the header-controls (favorite/add-to-calendar/more-actions) placeholder row `EventDetailView` reserves above its image — added a matching 3-icon skeleton row, since `EventDetailView`'s own `loading` branch omits this row too (a pre-existing gap in the reference skeleton, not something this story introduces or fixes generally). (2) The `router.prefetch()` fix from 2026-08-16 turned out not to work: Next.js only prefetches a dynamic route "down to and including `loading.js`," never the content behind that boundary, so `generateMetadata`'s fetch — and therefore the `RouteLoader` flash — was never actually avoided by prefetching. Root-caused and fixed by removing `@modal/(.)events/[slug]/loading.tsx` entirely: that file can only ever be reached via an in-app client-side transition (interception never applies to a cold/direct-URL open), so it never legitimately served the cold-open case it was nominally for; removing it lets Next.js's default old-content-stays-mounted-during-transition behavior take over instead. `router.prefetch()` itself was kept (still genuinely useful for the full-page route, which has no `loading.tsx`).
 - **2026-08-20 (Current Session):** Verification pass completed; all 15 tasks confirmed done; AC1-14 satisfied; test files confirmed present with expected coverage; status updated to `review`.
+- **2026-12-27**: Status `review` to `done` on the owner's instruction. Checked on 2026-12-27 against master: `videoUrl` in `getEventBySlug` and `mapper.ts`, the `EventDetailWrapper.test.tsx` video case, the `eventBySlug` schema field and resolver tests, and `generateMetadata` in both event routes (six boxes ticked). The other boxes that were still open (E2E direct navigation, the `generateMetadata` integration test for the event routes, the Pre-Coding Approval Gate record, lint and build) were not re-verified and stay unticked as bookkeeping; no formal `bmad-code-review` after the AC13/AC15 reopenings was run, because the detail page has since been changed by later stories. No code change in this commit.
