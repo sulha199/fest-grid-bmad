@@ -18,9 +18,9 @@ input UpdateUserSettingsInput {
   keepViewHistory: Boolean
   # Story 15.10: null means no change. Off deletes the stored list in the same transaction; a change sets `inputs_changed_at`.
   personalizationEnabled: Boolean
-  # Story 17.1 (AD-76 rule 3): the 18+ confirmation that goes with `personalizationEnabled: true`. Nullable and optional in the schema (deploy skew);
-  # the resolver enforces it. Turning personalization on needs `true` here or an active PERSONALIZATION consent, else the call is refused with
-  # `extensions.code: 'CONSENT_REQUIRED'` and nothing changes. It is a check at the moment of the call and is never stored on its own.
+  # Story 17.1 (AD-76 rule 3): the 18+ confirmation that goes with personalizationEnabled true. Optional in the schema (deploy skew), enforced in the
+  # resolver: on needs true here or an active PERSONALIZATION consent, else the call fails with the code CONSENT_REQUIRED and nothing changes.
+  # A check at the moment of the call, never stored on its own.
   adultConfirmed: Boolean
 }
 

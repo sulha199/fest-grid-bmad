@@ -2553,13 +2553,6 @@ export enum WidgetTheme {
 
 
 
-export type UpdateUserSettingsInput = {
-  adultConfirmed?: boolean | null | undefined;
-  hidePastEventsAfterDays?: number | null | undefined;
-  keepViewHistory?: boolean | null | undefined;
-  personalizationEnabled?: boolean | null | undefined;
-  pushNotificationsEnabled?: boolean | null | undefined;
-};
 
 
 
