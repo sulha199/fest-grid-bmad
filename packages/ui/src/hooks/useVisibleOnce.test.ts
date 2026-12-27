@@ -209,4 +209,25 @@ describe('useVisibleOnce (Story 3.6u)', () => {
       threshold: 0.5,
     });
   });
+
+  it.each([
+    { batch: [false, true] },
+    { batch: [true, false] },
+  ])('counts a batched callback $batch as seen', ({ batch }) => {
+    const { result } = setup();
+
+    act(() => {
+      result.current.sentinelRef(document.createElement('div'));
+    });
+
+    act(() => {
+      mockObserverInstance?.callback(
+        batch.map((isIntersecting) => ({ isIntersecting }) as IntersectionObserverEntry),
+        mockObserverInstance as unknown as IntersectionObserver
+      );
+    });
+
+    expect(result.current.isVisible).toBe(true);
+    expect(mockObserverInstance?.disconnect).toHaveBeenCalledTimes(1);
+  });
 });
