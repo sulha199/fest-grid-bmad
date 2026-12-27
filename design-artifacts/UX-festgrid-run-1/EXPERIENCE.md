@@ -635,6 +635,42 @@ project-wide rules are in `_bmad-output/project-context.md`, "Accessibility (WCA
 - **Unchanged:** the highlight footer stays the highlight. The card stays one link; the rows are text, never controls
   (A-5). A long place name is cut with an ellipsis, and the row's full text stays available to a screen reader.
 
+### Planned: Epic 13 event detail in a group [PLANNED: Story 13.4; not yet built]
+
+*Added 2026-12-27: the owner asked to record the design shown in chat. Reference screenshots with fictional data:
+`prototypes/neobrutalism/event-detail-group-series-and-programme.png` and `event-detail-group-activity.png` (the real
+detail page with the group parts drawn on it; layout only, not a parity contract; the tokens and the rules above win).*
+
+The detail page (page and modal) of an event in a group, or of the main event of an activity group, gains a **group box**
+and a **member list**. Nothing else on the page changes.
+
+**Group box:** directly under the title. The whole box is one link: group icon, small label, name, one line, chevron.
+
+| Page | Label (ID / EN) | Name | Line | Opens |
+|---|---|---|---|---|
+| Series member | "Bagian dari seri" / "Part of the series" | Group name | "N lokasi" (or "N jadwal" at one place) and the month | Group page |
+| Programme member | "Bagian dari program" / "Part of the programme" | Group name | "N acara" and the dates | Group page |
+| Main event of an activity group | "Acara ini punya" / "This event has" | "N kegiatan pendukung" / "N side activities" | The next activity's name and date | `[ASSUMPTION]` Group page |
+| Activity of a main event (brand yellow box) | "Bagian dari acara" / "Part of the event" | Main event name | Its date and place | The main event's page |
+
+**Member list:** its own section after "Jadwal & tahapan" and before "Sumber", with the page's tag-and-title heading and
+one bordered list. Each row is one link: date, name, second line, chevron.
+
+| Group | Tag and title (ID; EN) | Rows | Row content |
+|---|---|---|---|
+| Series | "SERI", "Lokasi & jadwal"; "SERIES", "Places and dates" | Every active member by date, the open one marked "Halaman ini" / "This page" (not a link) | Date, place, day and time, distance |
+| Programme | "PROGRAM", "Acara dalam program"; "PROGRAMME", "In this programme" | As for a series | Date, event name, place and time |
+| Activity group, on the main event | "KEGIATAN", "Kegiatan pendukung"; "ACTIVITIES", "Side activities" | Every active activity by date | Date, name, place and time |
+| Activity group, on an activity | "KEGIATAN", "Kegiatan lain"; "ACTIVITIES", "Other activities" | The main event first, marked "Acara utama" / "Main event", then the other activities | As above |
+
+- **Distance (series only):** shown, with the nearest row on green, only when the user's location is known. Green is not
+  the only signal: the row's accessible name says it is the nearest.
+- **More than five members:** `[ASSUMPTION]` the next five by date, then "Lihat semua (N)" / "See all (N)" to the group
+  page. Not drawn.
+- **Names only:** neither the box nor a row shows or words an activity type (AD-60 Rule 5).
+- **Controls:** the box and the rows hold no other control (A-5); each target is at least 44 px high.
+- **Not designed yet:** the group page, the dark theme and the desktop width.
+
 ### Soft Delete with Undo (Notification Toast)
 
 *Scoped to the Soft Delete with Undo pattern (State Patterns above) — added 2026-08-06 alongside its immediate-commit revision, following an ad-hoc accessibility review (`review-accessibility-soft-delete-undo.md`).*
