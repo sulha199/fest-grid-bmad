@@ -39,3 +39,7 @@ The API half (batch `s-C17-api`, pull request 508) is merged and deployed (2026-
 ### Gate approval 2026-12-27
 
 - Pre-Coding Approval Gate: approved by the root under the owner's delegation of 2026-12-27, not by the owner in person (the script words every answer as the owner's).
+
+## HOLD 2026-12-27: rows of Stories 1.5, 1.6 and 11.38
+
+- The dev step of Story 15.7 was held because three rows outside the slice went `review` to `done`. Checked: each row equals `origin/master`; they are moves of other sessions brought in by a merge of master, and this batch did not edit them. Accepted with `--accept-held 1.5,1.6,11.38` under the owner's rule of 2026-12-24 (`decisions/s-C6-partb-api.md`; applied by the root).
