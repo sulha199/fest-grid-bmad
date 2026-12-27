@@ -43,3 +43,7 @@ The API half (batch `s-C17-api`, pull request 508) is merged and deployed (2026-
 ## HOLD 2026-12-27: rows of Stories 1.5, 1.6 and 11.38
 
 - The dev step of Story 15.7 was held because three rows outside the slice went `review` to `done`. Checked: each row equals `origin/master`; they are moves of other sessions brought in by a merge of master, and this batch did not edit them. Accepted with `--accept-held 1.5,1.6,11.38` under the owner's rule of 2026-12-24 (`decisions/s-C6-partb-api.md`; applied by the root).
+
+## Story 15.7: code review decision, 2026-12-27 (owner)
+
+- Question: the first Discovery list request of a signed-in viewer waits for the `getMySettings` answer, although AC 12 says the first request is not delayed while the personalization switch is off. Answer: keep the code and reword AC 12 ("Accept the wait"). AC 12 then says: for a signed-in viewer the first list request waits for the settings answer (needed to know whether a control arm exists); a signed-out visitor is not delayed; no viewer waits for the flag, and none reads it, while `personalizationAvailable` is false. (owner, 2026-12-27: "Keep code, reword AC 12")
