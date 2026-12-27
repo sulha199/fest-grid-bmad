@@ -294,6 +294,8 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-27.
 
 ### Debug Log References
 
+- 2026-12-27: `origin/master` was merged into `claude/p-17.1` during dev (owner: "pull master", 2026-12-27). Master uses migration 0116 (Story 16.3), so the Story 17.1 migrations are now `0117_puzzling_the_anarchist.sql` (schema) and `0118_personalization_off_cleanup.sql` (data), same SQL as before. Conflicts in `schema.ts`, `row-level-security.test.ts`, `3-database.md` and `deferred-work.md` were resolved by keeping both sides; both codegens were run again; the local database was rebuilt from the merged migrations. The test suites have not been run since the merge.
+
 ### Completion Notes List
 
 ### File List

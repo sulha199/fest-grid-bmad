@@ -1865,3 +1865,10 @@ Not implemented here per this investigation's explicit scope (investigation only
 - The counter has no epoch: after a table that is emptied and recreated at `(0, 0)`, or a restore, the sum can return to a value a client holds; after a restore or `pg_upgrade` a transaction id can meet a leftover un-folded `xact_id`. AD-71 rule 8 accepts a bulk restore; an epoch in the base row is a spine change.
 - The version read has no timeout of its own and sits on the single `max: 1` connection before the search; the triggers are measured for one extraction write only, with no bulk case (backfill, pin repair, `mergeEvents`, cascade delete).
 - Minor: `xactId` typed `bigint({ mode: 'number' })`; `has_function_privilege` tested for `public` only (not `anon`, `authenticated`, `service_role`); the ordering test matches SQL text by regex; no test asks for `catalogueVersion` through an alias, a fragment or with `totalCount`.
+
+## Deferred from: Story 17.1 (2026-12-27)
+
+- The hot path trusts the flag, not the consent table: a future writer that sets `personalization_enabled` outside the one transaction function would bypass the consent. The single-writer ratchet (`user-consents-single-writer.ratchet.test.ts`) is the guard; if a second writer is ever needed, add a read of `user_consents` to `isPersonalizationOnFor`.
+- `PERSONALIZATION` consent stays active across a new legal version by design (accepting a version changes no choice); if counsel requires re-consent after a material change, a version bump would have to withdraw it, and Story 17.1a's screen would have to show the optional box again.
+- The status read and the accept use the request clock (`accepted_at`, `withdrawn_at`); two API Lambdas with a skew can order a withdrawal a few milliseconds before the acceptance it ends. No CHECK forbids it on purpose.
+- `acceptConsent(personalization: true)` is accepted while the server switch is off (nothing is built); decide with Story 17.1a whether the API should also refuse it, once the web hides the box with the switch off.

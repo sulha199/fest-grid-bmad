@@ -31,7 +31,7 @@ export { mergeOwnWithAnonymous } from './merge-own-with-anonymous.js';
 export { DAILY_USER_REBUILD_CAP, runUserRebuildStep } from './daily-user-rebuild.js';
 export { setNotInterested } from './not-interested-writers.js';
 export { nextDiscoveryBatch, setBatchCandidatesLoaderForTest } from './next-discovery-batch.js';
-export { updateSettingsWithPersonalization, resetPersonalization, setPersonalizationFailureForTest } from './personalization-controls.js';
+export { updateSettingsWithPersonalization, applyPersonalizationChange, ConsentRequiredError, resetPersonalization, setPersonalizationFailureForTest } from './personalization-controls.js';
 export type { PersonalizationSettingsFields, PersonalizationFailureStep } from './personalization-controls.js';
 export { deleteUserBucket } from './user-bucket-store.js';
 export { deleteAllNotInterested } from './not-interested-writers.js';

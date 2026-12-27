@@ -81,9 +81,10 @@ import { loadBackendEnv, isDiscoveryPersonalizationOn } from '../env.js';
 import {
   readDiscoveryPage, readViewHistoryPage, parseViewHistoryCursor, recordEventView, clearViewHistory, markDiscoveryInputsChanged,
   classifyDiscoveryCall, recordDiscoveryRead, assertViewerInputs, viewerLocation, lookupViewerTimezone, refreshDiscoveryBucket, readDiscoveryInfo, setNotInterested, nextDiscoveryBatch,
-  updateSettingsWithPersonalization, resetPersonalization,
+  updateSettingsWithPersonalization, resetPersonalization, ConsentRequiredError,
 } from '../lib/discovery/index.js';
 import { readDiscoverySettings } from '../lib/user-settings/read-discovery-settings.js';
+import { acceptConsent, readConsentStatus, LegalVersionMismatchError } from '../lib/consent/accept-consent.js';
 import { sendDangerousReportModeratorAlerts } from '../lib/notifications/send-dangerous-report-moderator-alerts.js';
 import { enqueuePostForProcessing } from '../lib/posts/enqueue-post-for-processing.js';
 import { replayActorRun } from '../lib/scraper/replay-actor-run.js';
@@ -1510,6 +1511,7 @@ export const resolvers: Resolvers = {
               pushNotificationsEnabled: input.pushNotificationsEnabled,
               keepViewHistory: input.keepViewHistory,
               personalizationEnabled: input.personalizationEnabled,
+              adultConfirmed: input.adultConfirmed,
             },
           });
           return { ...row, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() };
@@ -1543,6 +1545,33 @@ export const resolvers: Resolvers = {
       } catch (err) {
         if (err instanceof InvalidUserSettingsInputError) {
           throw new GraphQLError(err.message, { extensions: { code: 'BAD_REQUEST' } });
+        }
+        // Story 17.1 (AD-76 rules 3 and 4): personalization on without the 18+ confirmation or a consent. Nothing changed.
+        if (err instanceof ConsentRequiredError) {
+          throw new GraphQLError(err.message, { extensions: { code: 'CONSENT_REQUIRED' } });
+        }
+        throw err;
+      }
+    },
+    // Story 17.1 (AD-76): accept the current terms and, when the answer says so, turn personalization on or off, in one transaction.
+    acceptConsent: async (_, { input }, context) => {
+      const authUser = requireAuth(context);
+      try {
+        // The settings row exists before an answer about personalization (the step updates it); terms only creates nothing.
+        if (input.personalization !== undefined && input.personalization !== null) await getOrCreateUserSettings(authUser.userId);
+        return await acceptConsent({
+          userId: authUser.userId,
+          now: resolveRequestNow(context),
+          legalVersion: input.legalVersion,
+          personalization: input.personalization,
+          adultConfirmed: input.adultConfirmed,
+        });
+      } catch (err) {
+        if (err instanceof LegalVersionMismatchError) {
+          throw new GraphQLError(err.message, { extensions: { code: 'LEGAL_VERSION_MISMATCH' } });
+        }
+        if (err instanceof ConsentRequiredError) {
+          throw new GraphQLError(err.message, { extensions: { code: 'CONSENT_REQUIRED' } });
         }
         throw err;
       }
@@ -3560,6 +3589,11 @@ export const resolvers: Resolvers = {
         createdAt: settings.createdAt.toISOString(),
         updatedAt: settings.updatedAt.toISOString(),
       };
+    },
+    // Story 17.1 (AD-76 rule 1): what the API says about the caller's consent. The user id comes from the context only.
+    myConsentStatus: async (_, __, context) => {
+      const authUser = requireAuth(context);
+      return readConsentStatus(authUser.userId);
     },
     previewLocation: async (_, { latitude, longitude, placeId }, context) => {
       requireAuth(context);

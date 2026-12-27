@@ -20,7 +20,9 @@ import {
   jobs,
   jobAttempts,
   userSettings,
+  userConsents,
 } from './schema';
+import { CURRENT_LEGAL_VERSION } from '@festgrid/domain/consent';
 import { loadDatabaseEnv } from './env';
 import { getTablesInDeleteOrder } from './delete-order';
 
@@ -1560,6 +1562,15 @@ export const FIXTURE_USER_SETTINGS = [
   },
 ];
 
+// Story 17.1 (AD-76): one active TERMS row for each of the two accounts fake auth signs in as (the first moderator and the first user of
+// FIXTURE_USERS), so the end-to-end specs never meet the consent screen of Story 17.1a. The version is CURRENT_LEGAL_VERSION, never a literal:
+// raising the constant must not put the screen in front of those specs. Personalization stays off for every fixture (no PERSONALIZATION row).
+export const FIXTURE_USER_CONSENTS = [FIXTURE_USERS[0], FIXTURE_USERS[1]].map((user) => ({
+  userId: user.id,
+  kind: 'TERMS' as const,
+  legalVersion: CURRENT_LEGAL_VERSION,
+}));
+
 export const FIXTURE_COUNTS = {
   users: FIXTURE_USERS.length,
   userLocations: FIXTURE_USER_LOCATIONS.length,
@@ -1577,6 +1588,7 @@ export const FIXTURE_COUNTS = {
   jobs: FIXTURE_JOBS.length,
   jobAttempts: FIXTURE_JOB_ATTEMPTS.length,
   userSettings: FIXTURE_USER_SETTINGS.length,
+  userConsents: FIXTURE_USER_CONSENTS.length,
 } as const;
 
 export const FIXTURE_USER_IDS = FIXTURE_USERS.map((user) => user.id).sort();
@@ -1695,6 +1707,7 @@ export async function seedDatabase(connectionString?: string): Promise<void> {
       }
 
       await tx.insert(users).values([...FIXTURE_USERS]);
+      await tx.insert(userConsents).values([...FIXTURE_USER_CONSENTS]);
       await tx.insert(userLocations).values([...FIXTURE_USER_LOCATIONS]);
       await tx.insert(socialMediaAccountProfiles).values([...FIXTURE_SOCIAL_MEDIA_ACCOUNT_PROFILES]);
       await tx.insert(subscriptions).values([...FIXTURE_SUBSCRIPTIONS]);

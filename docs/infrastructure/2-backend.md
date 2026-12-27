@@ -146,6 +146,17 @@ The API part of "turn personalization off or reset it" (AD-68 rule 2, FR153). No
 *   **The discovered write respects the reset.** The upsert of `record-discovery-read.ts` updates only when `reset_at` is null or not later than the read's `now`, in the same statement (no lock), so a read whose request time is before `reset_at` cannot refill the cleared record (a read that starts after the reset's request time but before its commit can still write; open, backlog `FIND-261226-da0`).
 *   **Logs:** `discovery_personalization_changed` (`action` `OFF`, `ON`, `UNCHANGED`) and `discovery_personalization_reset`, each with `durationMs` only: no user id, no event id, no count. `personalization-controls.ratchet.test.ts` pins the rules.
 
+## Consent record (Story 17.1)
+
+The API part of "require consent on a screen after the first sign-in" (AD-76, AD-68). No queue, Lambda, schedule, service or library is added; the architecture diagram and the high-level overview are unchanged. The screen is Story 17.1a.
+
+*   **`Query.myConsentStatus: ConsentStatus!`** (`requireAuth` first; `legalVersion`, `termsAccepted`, `personalizationConsented`, no user identifier). One `SELECT` of the user's rows, evaluated by the pure `evaluateConsentStatus` of `packages/domain/src/consent/`. `CURRENT_LEGAL_VERSION` is separate from the documents' `lastUpdated` (see `CLAUDE.md` section 8).
+*   **`Mutation.acceptConsent(input: AcceptConsentInput!): ConsentStatus!`** (`requireAuth` first): one transaction (`lib/consent/accept-consent.ts`). A `legalVersion` that is not the current one fails with `LEGAL_VERSION_MISMATCH` and writes nothing. It writes one `TERMS` row (idempotent per version). `personalization: null` touches nothing else and takes no discovery lock; `true` or `false` takes the lock first and goes through the same step as `updateUserSettings`.
+*   **Personalization on needs the 18+ confirmation or an active consent** (`UpdateUserSettingsInput.adultConfirmed`, `AcceptConsentInput.adultConfirmed`; optional in the schema, enforced in the resolver): otherwise `CONSENT_REQUIRED` and nothing changes. The step is `applyPersonalizationChange` in `lib/discovery/personalization-controls.ts`, used by both entry points: on writes the `PERSONALIZATION` row in the same transaction as the setting, off withdraws it. The flag, not the consent table, is what the hot path reads (the single-writer ratchet guards that the flag can become true only through this step). Until Story 17.1a ships, the Settings switch of Story 15.10 (which sends no `adultConfirmed`) is refused for "on".
+*   **Off by default in three places:** the column default, `DISCOVERY_SETTINGS_DEFAULTS` and `COALESCE(us.personalization_enabled, false)` in the daily user rebuild. A user with no settings row is off.
+*   **Terms are not enforced by the server at launch:** no other resolver reads `user_consents` (backlog `FIND-261227-s2r`).
+*   **Logs:** `consent_changed` (`action` `ACCEPTED`, `PERSONALIZATION_ON`, `PERSONALIZATION_OFF`) with `durationMs` only; no user id, version history or count.
+
 ## Feature interests API (Story 16.5)
 
 The "coming soon" entries of a signed-in user (AD-74). Table `feature_interests` exists since Story 16.1; this story adds no table, queue, Lambda, schedule or library. Schema `apps/backend/src/schema/feature-interests.graphql`, code in `apps/backend/src/lib/feature-interests/`.

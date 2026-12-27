@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { eq, inArray, isNull, sql } from 'drizzle-orm';
+import { CURRENT_LEGAL_VERSION } from '@festgrid/domain/consent';
 import {
   apiKeys,
   events,
@@ -18,6 +19,7 @@ import {
   jobs,
   jobAttempts,
   userSettings,
+  userConsents,
   brightdataPendingJobs,
   apifyPendingJobs,
 } from './schema';
@@ -110,6 +112,19 @@ test('seed is deterministic, relationally valid, and idempotent', async () => {
       assert.equal(jobAttemptCount.count, FIXTURE_COUNTS.jobAttempts);
       const [userSettingsCount] = await db.select({ count: sql<number>`cast(count(*) as int)` }).from(userSettings);
       assert.equal(userSettingsCount.count, FIXTURE_COUNTS.userSettings);
+
+      // Story 17.1: the two fake-auth accounts have an active TERMS row at the current legal version; nobody has a PERSONALIZATION row.
+      const consentRows = await db.select().from(userConsents);
+      assert.equal(consentRows.length, FIXTURE_COUNTS.userConsents);
+      assert.deepEqual(
+        consentRows.map((row) => row.userId).sort(),
+        [FIXTURE_USERS[0].id, FIXTURE_USERS[1].id].sort(),
+      );
+      for (const row of consentRows) {
+        assert.equal(row.kind, 'TERMS');
+        assert.equal(row.legalVersion, CURRENT_LEGAL_VERSION);
+        assert.equal(row.withdrawnAt, null);
+      }
 
       // Guard new unique constraint on postUrl from being broken by duplicate seed data
       assert.equal(new Set(FIXTURE_POSTS.map(p => p.postUrl)).size, FIXTURE_POSTS.length);

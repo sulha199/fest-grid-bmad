@@ -1,10 +1,12 @@
 import { eq } from 'drizzle-orm';
 import { userSettings } from '@festgrid/database';
+import { CURRENT_LEGAL_VERSION } from '@festgrid/domain/consent';
 import { db } from '../../db/client.js';
-import { readDiscoverySettings } from '../user-settings/read-discovery-settings.js';
+import { activatePersonalizationConsent, hasActivePersonalizationConsent, withdrawPersonalizationConsent } from '../consent/consent-store.js';
+import { readDiscoverySettings, type DiscoverySettings } from '../user-settings/read-discovery-settings.js';
 import { deleteAllNotInterested } from './not-interested-writers.js';
 import { deleteUserBucket } from './user-bucket-store.js';
-import { lockUserDiscoveryState, markDiscoveryInputsChanged, resetDiscoveryState } from './user-discovery-state.js';
+import { lockUserDiscoveryState, markDiscoveryInputsChanged, resetDiscoveryState, type Tx } from './user-discovery-state.js';
 
 /**
  * Story 15.10 (AD-68 rule 2, AD-64 rule 4, AD-66 rules 1 and 6, contracts 2.5 and 4.5): the two controls over a user's personalization.
@@ -27,12 +29,56 @@ export type PersonalizationSettingsFields = {
   pushNotificationsEnabled?: boolean | null;
   keepViewHistory?: boolean | null;
   personalizationEnabled: boolean;
+  /** Story 17.1 (AD-76 rule 3): the 18+ confirmation of this call. Never stored on its own. */
+  adultConfirmed?: boolean | null;
 };
 
+/** Story 17.1 (AD-76 rules 3 and 4): personalization "on" without the 18+ confirmation and without an active consent. Mapped to `CONSENT_REQUIRED`. */
+export class ConsentRequiredError extends Error {
+  constructor() {
+    super('Personalization needs the 18+ confirmation and your consent.');
+    this.name = 'ConsentRequiredError';
+  }
+}
+
 /**
- * AC 2: the settings write of a call that carries `personalizationEnabled`. Order: lock, read the stored value, update the fields the caller sent,
- * and when the new value is `false` delete the user's bucket (every time: a repeated off leaves none); when the value changed (on to off or off to
- * on) set `inputs_changed_at` (a repeat of the same value sets nothing). Turning it on builds nothing: the next first read builds inline.
+ * Story 17.1 (AD-76 rules 3 and 4): the ONE step that sets `personalization_enabled` and its consent record, used by `updateSettingsWithPersonalization`
+ * and by `acceptConsent` (never copied). The caller holds the user's discovery lock (first statement of its transaction) and passes the stored
+ * value it read after it. Order: on needs `adultConfirmed: true` or an active consent, else `ConsentRequiredError` BEFORE any write; the update of
+ * the fields; on: the PERSONALIZATION row unless one is active; off: the bucket delete (every time) and the consent withdrawal (a repeat withdraws
+ * nothing); the "inputs changed" mark only when the value changed. Every statement runs on `tx`.
+ */
+export async function applyPersonalizationChange(
+  tx: Tx,
+  args: { userId: string; now: Date; before: DiscoverySettings; personalizationEnabled: boolean; adultConfirmed?: boolean | null; fields?: Omit<PersonalizationSettingsFields, 'personalizationEnabled' | 'adultConfirmed'> },
+) {
+  const { userId, now, before, personalizationEnabled, adultConfirmed } = args;
+  const fields = args.fields ?? {};
+  // The refusal comes first, inside the transaction after the lock and the read: a refused call leaves nothing to roll back.
+  const consentActive = personalizationEnabled ? await hasActivePersonalizationConsent(tx, userId) : false;
+  if (personalizationEnabled && adultConfirmed !== true && !consentActive) throw new ConsentRequiredError();
+  const updateData: Partial<typeof userSettings.$inferInsert> = { updatedAt: now, personalizationEnabled };
+  if (fields.hidePastEventsAfterDays !== undefined && fields.hidePastEventsAfterDays !== null) updateData.hidePastEventsAfterDays = fields.hidePastEventsAfterDays;
+  if (fields.pushNotificationsEnabled !== undefined && fields.pushNotificationsEnabled !== null) updateData.pushNotificationsEnabled = fields.pushNotificationsEnabled;
+  if (fields.keepViewHistory !== undefined && fields.keepViewHistory !== null) updateData.keepViewHistory = fields.keepViewHistory;
+  const [row] = await tx.update(userSettings).set(updateData).where(eq(userSettings.userId, userId)).returning();
+  // No settings row to update: throw here so the transaction rolls back (nothing deleted, nothing marked) instead of committing and returning nothing.
+  if (!row) throw new Error('personalization: the settings row does not exist');
+  if (personalizationEnabled) {
+    if (!consentActive) await activatePersonalizationConsent(tx, userId, CURRENT_LEGAL_VERSION, now);
+  } else {
+    await deleteUserBucket(tx, userId);
+    await withdrawPersonalizationConsent(tx, userId, now);
+  }
+  const changed = before.personalizationEnabled !== personalizationEnabled;
+  if (changed) await markDiscoveryInputsChanged(tx, userId, now);
+  return { row, changed };
+}
+
+/**
+ * AC 2: the settings write of a call that carries `personalizationEnabled`. Order: lock, read the stored value, then `applyPersonalizationChange` (the
+ * refusal of Story 17.1, the update of the fields the caller sent, the consent row on or the bucket delete and the consent withdrawal off, the
+ * `inputs_changed_at` mark when the value changed). Turning it on builds nothing: the next first read builds inline.
  * Returns the stored `user_settings` row. The caller has validated the fields and made sure the row exists.
  */
 export async function updateSettingsWithPersonalization(args: { userId: string; now: Date; fields: PersonalizationSettingsFields }) {
@@ -41,16 +87,7 @@ export async function updateSettingsWithPersonalization(args: { userId: string; 
   const outcome = await db.transaction(async (tx) => {
     await lockUserDiscoveryState(tx, userId);
     const before = await readDiscoverySettings(userId, tx);
-    const updateData: Partial<typeof userSettings.$inferInsert> = { updatedAt: now, personalizationEnabled: fields.personalizationEnabled };
-    if (fields.hidePastEventsAfterDays !== undefined && fields.hidePastEventsAfterDays !== null) updateData.hidePastEventsAfterDays = fields.hidePastEventsAfterDays;
-    if (fields.pushNotificationsEnabled !== undefined && fields.pushNotificationsEnabled !== null) updateData.pushNotificationsEnabled = fields.pushNotificationsEnabled;
-    if (fields.keepViewHistory !== undefined && fields.keepViewHistory !== null) updateData.keepViewHistory = fields.keepViewHistory;
-    const [row] = await tx.update(userSettings).set(updateData).where(eq(userSettings.userId, userId)).returning();
-    // No settings row to update: throw here so the transaction rolls back (nothing deleted, nothing marked) instead of committing and returning nothing.
-    if (!row) throw new Error('personalization: the settings row does not exist');
-    if (!fields.personalizationEnabled) await deleteUserBucket(tx, userId);
-    const changed = before.personalizationEnabled !== fields.personalizationEnabled;
-    if (changed) await markDiscoveryInputsChanged(tx, userId, now);
+    const { row, changed } = await applyPersonalizationChange(tx, { userId, now, before, personalizationEnabled: fields.personalizationEnabled, adultConfirmed: fields.adultConfirmed, fields });
     if (failureForTest === 'SETTINGS_AFTER_MARK') throw new Error('personalization failure injected for a test');
     return { row, action: changed ? (fields.personalizationEnabled ? 'ON' : 'OFF') : 'UNCHANGED' };
   });

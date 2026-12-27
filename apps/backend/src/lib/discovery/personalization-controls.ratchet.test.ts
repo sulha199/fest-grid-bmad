@@ -100,6 +100,45 @@ export function settingsBranchProblems(body: string | null): string[] {
   return problems;
 }
 
+const ACCEPT = 'lib/consent/accept-consent.ts';
+
+/**
+ * Story 17.1 (AD-76, AC 4 and 12): the accept transaction. One `db.transaction`; an answer about personalization takes the discovery lock before the
+ * shared step (and before any other statement of the transaction); the shared step is the only way it sets the switch; no `process.env`, no `Promise.all`.
+ */
+export function acceptConsentProblems(code: string): string[] {
+  const problems: string[] = [];
+  if (/process\.env/.test(code)) problems.push('reads process.env');
+  if (/Promise\.all/.test(code)) problems.push('uses Promise.all');
+  const start = code.search(/export async function acceptConsent\b/);
+  if (start < 0) return [...problems, 'acceptConsent is missing'];
+  const rest = code.slice(start + 1);
+  const next = rest.search(/\nexport /);
+  const body = next < 0 ? rest : rest.slice(0, next);
+  if ((body.match(/db\.transaction\(/g) ?? []).length !== 1) problems.push('acceptConsent does not open exactly one db.transaction');
+  const callback = body.match(/db\.transaction\(\s*async\s*\(tx\)\s*=>\s*\{\s*([\s\S]*)/);
+  const inner = callback ? callback[1] : '';
+  const lock = inner.indexOf('lockUserDiscoveryState(tx, userId)');
+  const step = inner.indexOf('applyPersonalizationChange(tx');
+  const firstTx = inner.search(/\btx\b/);
+  if (lock < 0 || step < 0 || lock > step) problems.push('the lock does not come before applyPersonalizationChange');
+  // The first use of `tx` in the callback is the lock, so no statement runs before it (the `let action` line has none).
+  if (lock >= 0 && firstTx !== inner.indexOf('(tx, userId)', lock) + 1) problems.push('a statement runs on tx before the lock');
+  if (!/if \(personalization !== null && personalization !== undefined\) \{\s*await lockUserDiscoveryState/.test(inner)) problems.push('the lock is not guarded by the personalization answer (a terms-only accept must take none)');
+  if (/\.(update|insert)\(\s*userSettings/.test(body)) problems.push('acceptConsent writes user_settings itself instead of through the shared step');
+  return problems;
+}
+
+/** Both entry points go through the one shared step, and the settings branch hands `adultConfirmed` over. */
+export function sharedStepProblems(controls: string, accept: string, resolvers: string): string[] {
+  const problems: string[] = [];
+  if (!/applyPersonalizationChange\(tx/.test(controls)) problems.push('updateSettingsWithPersonalization does not call the shared step');
+  if (!/applyPersonalizationChange\(tx/.test(accept)) problems.push('acceptConsent does not call the shared step');
+  const body = resolverBody(resolvers, 'updateUserSettings');
+  if (!body || !/adultConfirmed:\s*input\.adultConfirmed/.test(body)) problems.push('updateUserSettings does not pass adultConfirmed to the controls');
+  return problems;
+}
+
 const real = productionSources(SRC);
 const find = (path: string) => real.find((f) => f.path === path);
 
@@ -153,4 +192,32 @@ test('the settings resolver checks the session before the personalization branch
   // Negative control: the branch never hands over to the function.
   const noHandOver = '    updateUserSettings: async () => {\n      const authUser = requireAuth(context);\n      return 1;\n    },\n    other: async () => {},';
   assert.strictEqual(settingsBranchProblems(resolverBody(noHandOver, 'updateUserSettings')).length, 1, 'no hand over');
+});
+
+test('acceptConsent: one transaction, the lock first when personalization is answered and none for terms only, the shared step, no env (Story 17.1)', () => {
+  const accept = find(ACCEPT)!.code;
+  assert.deepStrictEqual(acceptConsentProblems(accept), []);
+  assert.strictEqual(acceptConsentProblems(`${accept}\nconst x = process.env.A;`).length, 1);
+  assert.strictEqual(acceptConsentProblems(`${accept}\nawait Promise.all([]);`).length, 1);
+  assert.ok(acceptConsentProblems(accept.replace('await db.transaction(', 'await foo(')).length >= 1, 'no transaction');
+  const lockAfter = accept.replace('await lockUserDiscoveryState(tx, userId);\n      const before = await readDiscoverySettings(userId, tx);', 'const before = await readDiscoverySettings(userId, tx);\n      await lockUserDiscoveryState(tx, userId);');
+  assert.notStrictEqual(lockAfter, accept, 'the control really changed the function');
+  assert.ok(acceptConsentProblems(lockAfter).length >= 1, 'a read before the lock');
+  const unguarded = accept.replace('if (personalization !== null && personalization !== undefined) {', 'if (true) {');
+  assert.notStrictEqual(unguarded, accept);
+  assert.ok(acceptConsentProblems(unguarded).length >= 1, 'a terms-only accept would take the lock');
+  const early = accept.replace('let action = \'ACCEPTED\';', 'await recordTermsAcceptance(tx, userId, legalVersion, now);\n    let action = \'ACCEPTED\';');
+  assert.notStrictEqual(early, accept);
+  assert.ok(acceptConsentProblems(early).length >= 1, 'a statement before the lock');
+  assert.ok(acceptConsentProblems(`${accept}\nawait tx.update(userSettings).set({});`).length >= 1, 'a direct settings write');
+});
+
+test('both entry points use the one shared step, and the settings branch passes adultConfirmed (Story 17.1)', () => {
+  const controls = find(CONTROLS)!.code;
+  const accept = find(ACCEPT)!.code;
+  const resolvers = find('schema/resolvers.ts')!.code;
+  assert.deepStrictEqual(sharedStepProblems(controls, accept, resolvers), []);
+  assert.strictEqual(sharedStepProblems(controls.replace(/applyPersonalizationChange\(tx/g, 'other(tx'), accept, resolvers).length, 1);
+  assert.strictEqual(sharedStepProblems(controls, accept.replace(/applyPersonalizationChange\(tx/g, 'other(tx'), resolvers).length, 1);
+  assert.strictEqual(sharedStepProblems(controls, accept, resolvers.replace('adultConfirmed: input.adultConfirmed,\n            },', '},')).length, 1);
 });
