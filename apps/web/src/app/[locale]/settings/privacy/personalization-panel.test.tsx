@@ -1,0 +1,279 @@
+import '@testing-library/jest-dom/vitest';
+import React from 'react';
+import { render, screen, waitFor, cleanup, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, it, expect, vi, beforeAll, afterEach, afterAll } from 'vitest';
+import { graphql, HttpResponse, delay } from 'msw';
+import { setupServer } from 'msw/node';
+import { NextIntlClientProvider } from 'next-intl';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Toaster } from 'sonner';
+import enMessages from '../../../../../locales/en.json';
+import idMessages from '../../../../../locales/id.json';
+import { PrivacyContent } from './privacy-content';
+import { DiscoveryList, DiscoverySource } from '@/generated/graphql';
+import { useDiscoveryListStore } from '@/lib/state/discovery-list-store';
+
+// Story 15.10 (AC 15 to 21): the personalization panel on the Privacy page.
+const capture = vi.hoisted(() => vi.fn());
+vi.mock('@festgrid/analytics', () => ({ capturePostHogEvent: capture }));
+vi.mock('@/i18n/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  Link: ({ children, href, ...rest }: any) => <a href={href} {...rest}>{children}</a>,
+}));
+vi.mock('@/components/providers/auth-session-provider', () => ({
+  useAuthSession: () => ({ session: { user: { id: 'user-1' } }, isLoading: false }),
+}));
+vi.mock('@/components/providers/login-prompt-provider', () => ({
+  useLoginPrompt: () => ({ requestLogin: vi.fn(() => new Promise<boolean>(() => undefined)) }),
+}));
+vi.mock('@/lib/graphql-client', async () => {
+  const { GraphQLClient } = await import('graphql-request');
+  return { graphqlClient: new GraphQLClient('http://localhost:4000/graphql') };
+});
+
+const api = { available: true, enabled: true, failUpdate: false, failReset: false, resetAnswer: true, resetDelayMs: 0 };
+const calls: string[] = [];
+
+const server = setupServer(
+  graphql.query('getMySettings', () => {
+    calls.push('getMySettings');
+    return HttpResponse.json({
+      data: {
+        mySettings: {
+          id: 's1', hidePastEventsAfterDays: 7, pushNotificationsEnabled: true, keepViewHistory: true,
+          personalizationEnabled: api.enabled, personalizationAvailable: api.available, createdAt: '2026-08-01', updatedAt: '2026-08-01',
+        },
+      },
+    });
+  }),
+  graphql.mutation('updateUserSettings', ({ variables }) => {
+    calls.push(`updateUserSettings:${JSON.stringify(variables.input)}`);
+    if (api.failUpdate) return HttpResponse.json({ errors: [{ message: 'boom' }] });
+    api.enabled = variables.input.personalizationEnabled;
+    return HttpResponse.json({
+      data: {
+        updateUserSettings: {
+          id: 's1', hidePastEventsAfterDays: 7, pushNotificationsEnabled: true, keepViewHistory: true,
+          personalizationEnabled: api.enabled, updatedAt: '2026-08-01',
+        },
+      },
+    });
+  }),
+  graphql.mutation('resetPersonalization', async () => {
+    calls.push('resetPersonalization');
+    if (api.resetDelayMs) await delay(api.resetDelayMs);
+    if (api.failReset) return HttpResponse.json({ errors: [{ message: 'boom' }] });
+    return HttpResponse.json({ data: { resetPersonalization: api.resetAnswer } });
+  }),
+);
+
+beforeAll(() => server.listen());
+afterEach(() => {
+  server.resetHandlers();
+  cleanup();
+  calls.length = 0;
+  capture.mockClear();
+  Object.assign(api, { available: true, enabled: true, failUpdate: false, failReset: false, resetAnswer: true, resetDelayMs: 0 });
+  useDiscoveryListStore.getState().clear();
+});
+afterAll(() => server.close());
+
+let queryClient: QueryClient;
+function renderPage(messages: any = enMessages, locale = 'en') {
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <NextIntlClientProvider locale={locale} messages={messages}>
+        <Toaster />
+        <PrivacyContent />
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
+  );
+}
+
+const personalSwitch = () => screen.findByRole('switch', { name: 'Personalize the Discover order' });
+const resetButton = () => screen.findByRole('button', { name: 'Reset personalization' });
+
+function seedDiscoveryState() {
+  useDiscoveryListStore.getState().pin(DiscoveryList.Anytime, { ids: ['a'], source: DiscoverySource.Own, generatedAt: null }, { viewer: 'user-1', day: 'd' });
+  queryClient.setQueryData(['discovery', { viewer: 'user-1' }], { pages: [] });
+  queryClient.setQueryData(['events', {}], { pages: [] });
+}
+function expectDiscoveryForgotten() {
+  expect(useDiscoveryListStore.getState()).toMatchObject({ viewer: null, lists: {} });
+  expect(queryClient.getQueryData(['discovery', { viewer: 'user-1' }])).toBeUndefined();
+  expect(queryClient.getQueryData(['events', {}])).toEqual({ pages: [] });
+}
+
+describe('PersonalizationPanel (Story 15.10, AC 15 and 16)', () => {
+  it('is not in the page while the server switch is off, and the title is "Privacy"', async () => {
+    api.available = false;
+    renderPage();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument();
+    expect(await screen.findByRole('switch', { name: 'Keep viewing history' })).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Personalize the Discover order' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reset personalization' })).toBeNull();
+  });
+
+  it('is the first section of the page when available, with the new title, the approved text and the switch on', async () => {
+    const { container } = renderPage();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Privacy and personalization' })).toBeInTheDocument();
+    const sw = await personalSwitch();
+    expect(sw).toBeChecked();
+    expect(sw).toHaveAccessibleDescription('When off, the Discover list uses date order and your stored list is deleted.');
+    expect(screen.getByText(/the Discovery order uses your favorites, calendar, events you read/)).toBeInTheDocument();
+    // The panel comes before the history panel (the app header above them may draw its own section).
+    const sections = Array.from(container.querySelectorAll('section[aria-labelledby]'));
+    expect(sections.map((section) => section.getAttribute('aria-labelledby'))).toEqual(['privacy-personalization-title', 'privacy-history-title']);
+    expect(sections[0].className).toContain('ph-no-capture');
+  });
+
+  it('says the same in Indonesian with the owner-approved paragraph unchanged', async () => {
+    renderPage(idMessages, 'id');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Privasi dan personalisasi' })).toBeInTheDocument();
+    expect(await screen.findByRole('switch', { name: 'Personalisasi urutan Temukan' })).toBeChecked();
+    expect(screen.getByText('Personalisasi:')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'urutan Temukan memakai favorit, kalender, acara yang Anda baca, acara yang Anda tandai tidak tertarik, dan lokasi tersimpan. Kami tidak memakai akun yang Anda ikuti dan tidak menebak agama atau kesehatan Anda. Anda bisa mematikan atau mengatur ulang kapan saja.',
+        { exact: false },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Atur ulang personalisasi' })).toBeInTheDocument();
+  });
+
+  it('shows the stored value when personalization is off', async () => {
+    api.enabled = false;
+    renderPage();
+    expect(await personalSwitch()).not.toBeChecked();
+  });
+});
+
+describe('the switch (AC 15, 19, 20)', () => {
+  it('turning it off saves at once with no question, forgets the Discovery list, captures the event once with no properties, and returns focus', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const sw = await personalSwitch();
+    seedDiscoveryState();
+    await user.click(sw);
+    await waitFor(() => expect(api.enabled).toBe(false));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(calls).toContain('updateUserSettings:{"personalizationEnabled":false}');
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).not.toBeChecked());
+    expectDiscoveryForgotten();
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenCalledWith('personalization_turned_off');
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).toHaveFocus());
+    // The saved value is written into the shared cache: no second getMySettings read was needed.
+    expect(calls.filter((c) => c === 'getMySettings')).toHaveLength(1);
+  });
+
+  it('turning it on saves at once, forgets the Discovery list and captures nothing', async () => {
+    const user = userEvent.setup();
+    api.enabled = false;
+    renderPage();
+    const sw = await personalSwitch();
+    seedDiscoveryState();
+    await user.click(sw);
+    await waitFor(() => expect(api.enabled).toBe(true));
+    expect(calls).toContain('updateUserSettings:{"personalizationEnabled":true}');
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).toBeChecked());
+    expectDiscoveryForgotten();
+    expect(capture).not.toHaveBeenCalled();
+  });
+
+  it('a failed save shows the error toast, keeps the switch and the list, captures nothing', async () => {
+    const user = userEvent.setup();
+    api.failUpdate = true;
+    renderPage();
+    const sw = await personalSwitch();
+    seedDiscoveryState();
+    await user.click(sw);
+    expect(await screen.findByText('Could not save. Try again.')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).toBeChecked();
+    expect(useDiscoveryListStore.getState().viewer).toBe('user-1');
+    expect(queryClient.getQueryData(['discovery', { viewer: 'user-1' }])).toEqual({ pages: [] });
+    expect(capture).not.toHaveBeenCalled();
+  });
+});
+
+describe('the reset (AC 17, 20)', () => {
+  it('opens the confirmation with what is deleted and what stays; Cancel changes nothing and returns focus to the button', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const button = await resetButton();
+    seedDiscoveryState();
+    await user.click(button);
+    const dialog = await screen.findByRole('alertdialog', { name: 'Reset personalization?' });
+    expect(within(dialog).getByText(/Favorites, calendar and viewing history are kept\./)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(calls).not.toContain('resetPersonalization');
+    expect(useDiscoveryListStore.getState().viewer).toBe('user-1');
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  it('Escape behaves as Cancel', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await resetButton());
+    await screen.findByRole('alertdialog');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(calls).not.toContain('resetPersonalization');
+  });
+
+  it('Confirm runs the mutation under the blocking loader, shows the toast, forgets the Discovery list, keeps the switch and captures nothing', async () => {
+    const user = userEvent.setup();
+    api.resetDelayMs = 80;
+    renderPage();
+    const button = await resetButton();
+    seedDiscoveryState();
+    await user.click(button);
+    await user.click(await screen.findByRole('button', { name: 'Reset' }));
+    // Blocking: the full-screen loader is up while the mutation runs.
+    await waitFor(() => expect(document.querySelector('.z-overlay-blocking[aria-busy="true"]')).not.toBeNull());
+    expect(await screen.findByText('Personalization was reset')).toBeInTheDocument();
+    expect(document.querySelector('.z-overlay-blocking')).toBeNull();
+    expect(calls).toContain('resetPersonalization');
+    expectDiscoveryForgotten();
+    expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).toBeChecked();
+    expect(capture).not.toHaveBeenCalled();
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  it('a failed reset shows the error toast and keeps the page and the list as they were', async () => {
+    const user = userEvent.setup();
+    api.failReset = true;
+    renderPage();
+    await user.click(await resetButton());
+    seedDiscoveryState();
+    await user.click(await screen.findByRole('button', { name: 'Reset' }));
+    expect(await screen.findByText('Could not save. Try again.')).toBeInTheDocument();
+    expect(screen.queryByText('Personalization was reset')).toBeNull();
+    expect(useDiscoveryListStore.getState().viewer).toBe('user-1');
+    expect(queryClient.getQueryData(['discovery', { viewer: 'user-1' }])).toEqual({ pages: [] });
+    expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).toBeChecked();
+  });
+
+  it('an answer other than true is not a reset: error toast, nothing forgotten', async () => {
+    const user = userEvent.setup();
+    api.resetAnswer = false;
+    renderPage();
+    await user.click(await resetButton());
+    seedDiscoveryState();
+    await user.click(await screen.findByRole('button', { name: 'Reset' }));
+    expect(await screen.findByText('Could not save. Try again.')).toBeInTheDocument();
+    expect(useDiscoveryListStore.getState().viewer).toBe('user-1');
+  });
+});
+
+describe('locale keys (AC 18)', () => {
+  it('en.json and id.json hold the same PersonalizationSettings keys, all non-empty', () => {
+    const en = (enMessages as any).PersonalizationSettings;
+    const id = (idMessages as any).PersonalizationSettings;
+    expect(Object.keys(id).sort()).toEqual(Object.keys(en).sort());
+    for (const value of [...Object.values(en), ...Object.values(id)]) expect(String(value).length).toBeGreaterThan(0);
+  });
+});

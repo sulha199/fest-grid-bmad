@@ -1790,6 +1790,12 @@ Not implemented here per this investigation's explicit scope (investigation only
 - A reset does not clear `user_discovery_state.open_days`, `last_opened_at` or the daily-failure columns (they are not personal signals of ranking, and the daily run reads them); decide with the counsel review whether FR153's "discovered record" wording must also cover them.
 - Closed by Story 15.10: the discovered write now compares `reset_at` (Story 15.9's entry "a read that finishes just before `resetPersonalization`").
 
+## Deferred from: Story 15.10, web part (2026-12-27)
+
+- The legal documents (`apps/web/content/legal/{terms,privacy}.{en,id}.md`) do not mention personalization. The panel, the reset and the personalized order are reachable only while the server switch is on (off by default, owner turns it on after the counsel review), so `Legal docs: no change` was recorded for the web part. The release that turns the switch on must add the Personalization Data text (FR149, FR153: what is used, the switch, the reset, what a reset keeps) to all four files and set `lastUpdated`.
+- The toast "Personalisasi diatur ulang" is still `[ASSUMPTION]` in `EXPERIENCE.md` (not owner-confirmed); the same release should confirm it.
+- The Playwright spec `e2e/personalization-settings.spec.ts` was not run (needs the auth storage state and a stack with the server switch on).
+
 ## Deferred from: code review of story-15-10-control-personalization-in-settings, round 2 (2026-12-26)
 
 - `reset_at`, `inputs_changed_at` and the read's `now` are request-start times from Lambda clocks, taken before the transaction waits for the lock. A read or build that starts after the reset's `now` but before the reset commits, or on a Lambda with a faster clock, passes the guards and can refill the cleared discovered record or write a bucket. At most 50 ids per read. The owner chose the guard by `reset_at` against the request clock (2026-12-26); a database-clock or per-user counter comparison would be a new decision.

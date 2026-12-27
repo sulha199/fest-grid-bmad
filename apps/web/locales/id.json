@@ -1845,5 +1845,21 @@
     "saveFailed": "Tidak dapat menyimpan. Acara dikembalikan.",
     "undoFailed": "Tidak dapat mengurungkan. Coba lagi.",
     "cardMenuLabel": "Aksi lainnya untuk acara ini"
+  },
+  "PersonalizationSettings": {
+    "pageTitle": "Privasi dan personalisasi",
+    "panelTitle": "Personalisasi",
+    "switchLabel": "Personalisasi urutan Temukan",
+    "switchHelp": "Saat dimatikan, daftar Temukan memakai urutan tanggal dan daftar Anda yang tersimpan dihapus.",
+    "usedLead": "Personalisasi:",
+    "usedText": "urutan Temukan memakai favorit, kalender, acara yang Anda baca, acara yang Anda tandai tidak tertarik, dan lokasi tersimpan. Kami tidak memakai akun yang Anda ikuti dan tidak menebak agama atau kesehatan Anda. Anda bisa mematikan atau mengatur ulang kapan saja.",
+    "resetButton": "Atur ulang personalisasi",
+    "resetDialogTitle": "Atur ulang personalisasi?",
+    "resetDialogBody": "Ini menghapus daftar Temukan Anda, pilihan \"tidak tertarik\" dan catatan acara yang sudah ditemukan. Favorit, kalender, dan riwayat dilihat tidak dihapus.",
+    "resetConfirm": "Atur ulang",
+    "resetCancel": "Batal",
+    "resetDone": "Personalisasi diatur ulang",
+    "resetError": "Gagal menyimpan. Coba lagi.",
+    "saveError": "Gagal menyimpan. Coba lagi."
   }
 }

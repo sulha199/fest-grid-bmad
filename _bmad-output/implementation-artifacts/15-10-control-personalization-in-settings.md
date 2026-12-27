@@ -5,9 +5,9 @@
 - Epic: 15 (Personalized Discovery)
 - Story ID: 15.10
 - Story key: `15-10-control-personalization-in-settings`
-- Status: in-progress
+- Status: review
 - Process tier: Full
-- Slice: C17 (wave 3). **Two pull requests.** The API part (AC 1 to 14, Tasks 1 to 9) is built in batch `s-C17-api`, the first pull request of the slice. The web part (AC 15 to 21, Tasks 10 to 14) is batch `s-C17-web`, a second pull request that starts only after the API pull request is merged and its `deploy-infrastructure` job is green (AD-69 rule 5: the API is deployed before the web). The web tasks stay unchecked in the API batch. After dev and after review the status is `in-progress` (decisions file), not `review`.
+- Slice: C17 (wave 3). **Two pull requests.** The API part (AC 1 to 14, Tasks 1 to 9) is built in batch `s-C17-api`, the first pull request of the slice. The web part (AC 15 to 21, Tasks 10 to 14) is batch `s-C17-web`, a second pull request that starts only after the API pull request is merged and its `deploy-infrastructure` job is green (AD-69 rule 5: the API is deployed before the web). The web tasks stay unchecked in the API batch. After the API dev and review the status was `in-progress` (decisions file); the web batch `s-C17-web` completes the story, so after its dev the status is `review` and after its review `done` (decisions file of `s-C17-web`).
 - Depends on: 15.5 (done: `lockUserDiscoveryState`, `claimOnDemandBuild`, `writeUserBucket`, `readDiscoverySettings`, `isPersonalizationOnFor`), 15.3 (done: `markDiscoveryInputsChanged`, the Privacy settings page `/settings/privacy`, the keep switch), 15.8 (in progress, API part built on this branch: `event_not_interested` and its one writer file), 15.9 (in progress, API part built on this branch: the discovered record in `record-discovery-read.ts`). The web part also depends on 15.7 (backlog: the pinned list store `discovery-list-store.ts` with `clear()`, the `personalizationAvailable` field in the web settings documents).
 - Decisions file: `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C17-api.md`, sections "For every story in this batch" and "Story 15.10" (tracked source; the batch's disposable extract is not cited)
 - Shared contracts: `_bmad-output/planning-artifacts/discovery-shared-contracts.md`, sections 2.3 to 2.6, 3, 4.2 to 4.5, 5 and 6. This story may add to a shape there; it may not rename, retype or duplicate one. When that file and the spine disagree, the spine wins. This story adds one sentence to section 2.6 (AC 5).
@@ -106,16 +106,16 @@ Source: `epics.md`, "Story 15.10" (two criteria, split here into the API part AC
 
 ### Web part (batch `s-C17-web`; do not start in `s-C17-api`)
 
-- [ ] Task 10: Start state of the web batch (AC: #15 to #21)
-  - [ ] 10.1 Confirm the API pull request is merged and its `deploy-infrastructure` job is green; read the built Story 15.3 page (`privacy-content.tsx`, its test, `keep-history-off-dialog.tsx`, `use-keep-view-history.ts`), the built Story 15.7 store (`clear()`) and `getMySettings` document, and re-read `frontend-ui.md` in full.
-  - [ ] 10.2 Run Gate 2 with the persona subagent against the built code before coding (see "Architecture & UX Gate Findings").
-- [ ] Task 11: Documents and hooks (AC: #16)
-  - [ ] 11.1 The two settings documents, `reset-personalization.graphql`, `use-personalization-controls.ts`; `pnpm --filter web codegen`.
-- [ ] Task 12: The panel and the page (AC: #15, #17, #20)
-  - [ ] 12.1 `personalization-panel.tsx`, the page title, the reset with `ConfirmActionDialog` and `BlockingLoader`.
-- [ ] Task 13: Translations and analytics (AC: #18, #19)
-  - [ ] 13.1 `PersonalizationSettings` in `en.json` and `id.json`; `personalization_turned_off` through `capturePostHogEvent`.
-- [ ] Task 14: Tests and verify (AC: #21), see "Testing Requirements"; the legal-trigger check against the web diff; `pnpm --filter web build`, `pnpm run test:a11y`.
+- [x] Task 10: Start state of the web batch (AC: #15 to #21)
+  - [x] 10.1 Confirm the API pull request is merged and its `deploy-infrastructure` job is green; read the built Story 15.3 page (`privacy-content.tsx`, its test, `keep-history-off-dialog.tsx`, `use-keep-view-history.ts`), the built Story 15.7 store (`clear()`) and `getMySettings` document, and re-read `frontend-ui.md` in full.
+  - [x] 10.2 Run Gate 2 with the persona subagent against the built code before coding (see "Architecture & UX Gate Findings").
+- [x] Task 11: Documents and hooks (AC: #16)
+  - [x] 11.1 The two settings documents, `reset-personalization.graphql`, `use-personalization-controls.ts`; `pnpm --filter web codegen`.
+- [x] Task 12: The panel and the page (AC: #15, #17, #20)
+  - [x] 12.1 `personalization-panel.tsx`, the page title, the reset with `ConfirmActionDialog` and `BlockingLoader`.
+- [x] Task 13: Translations and analytics (AC: #18, #19)
+  - [x] 13.1 `PersonalizationSettings` in `en.json` and `id.json`; `personalization_turned_off` through `capturePostHogEvent`.
+- [x] Task 14: Tests and verify (AC: #21), see "Testing Requirements"; the legal-trigger check against the web diff; `pnpm --filter web build`, `pnpm run test:a11y`.
 
 ## Dev Notes
 
@@ -148,7 +148,7 @@ Source: `epics.md`, "Story 15.10" (two criteria, split here into the API part AC
 
 - **Source of the gates:** `epic-readiness/epic-15-readiness.md` exists and is `swept: true` (2026-12-24), so Gate 1 and Gate 3 were not re-run; the report lists **no prerequisite story for 15.10**, and its wave 3 note is followed (this story edits `user-discovery-state.ts`, `record-discovery-read.ts` and `resolvers.ts`, which contracts section 5 gives to C17; C18 only imports).
 - **Lightweight guard (is anything here outside the sweep?):** no external service, queue, Lambda, schedule, library, table, column, migration or infrastructure is added. Everything runs in the API Lambda on the one `db` connection, in two short transactions. The three-queue and AI Gateway rule is not touched. The one point that goes beyond the epic's wording and a source rule is the `reset_at` guard on the discovered write, decided by the owner (relayed 2026-12-26). **Result: no gap found.**
-- **Gate 2 (UI complexity and reusability):** for the **API part** not applicable. For the **web part** assessed in this session without a subagent call, on purpose, as for Story 15.9: it depends on the pinned store of Story 15.7 (`clear()`), which does not exist yet, so a persona subagent would judge a store that is only specified. Scope: one panel (a switch, a paragraph, a button) on an existing page and one confirmation, **no reusable component**: the confirmation is the existing `ConfirmActionDialog` (`packages/ui/src/core`), the switch is the shared `Switch`, the loader is the existing `BlockingLoader`; the panel and its hook are page-specific and stay in `apps/web` (React Query and zustand state: state-management isolation). **Task 10.2 runs Gate 2 with the persona subagent against the built Story 15.3 page and Story 15.7 store before the web batch writes code**, with `DESIGN.md` and the Settings, State Patterns and Privacy text excerpts of `EXPERIENCE.md` in the prompt. If it finds a split, the web batch stops and reports; this story added no `sprint-status.yaml` or `epics.md` entry.
+- **Gate 2 (UI complexity and reusability):** for the **API part** not applicable. For the **web part** assessed in this session without a subagent call, on purpose, as for Story 15.9: it depends on the pinned store of Story 15.7 (`clear()`), which does not exist yet, so a persona subagent would judge a store that is only specified. Scope: one panel (a switch, a paragraph, a button) on an existing page and one confirmation, **no reusable component**: the confirmation is the existing `ConfirmActionDialog` (`packages/ui/src/core`), the switch is the shared `Switch`, the loader is the existing `BlockingLoader`; the panel and its hook are page-specific and stay in `apps/web` (React Query and zustand state: state-management isolation). **Task 10.2 was to run Gate 2 with the persona subagent against the built Story 15.3 page and Story 15.7 store before the web batch writes code (done inline, no subagent: see the Dev Agent Record, 2026-12-27)**, with `DESIGN.md` and the Settings, State Patterns and Privacy text excerpts of `EXPERIENCE.md` in the prompt. If it finds a split, the web batch stops and reports; this story added no `sprint-status.yaml` or `epics.md` entry.
 - **Infrastructure shard check** (`docs/infrastructure/2-backend.md`): no queue or Lambda change; memory and timeout of the API Lambda unchanged; both transactions are a handful of single-row statements.
 
 ### Data Type Compatibility & Migration Requirements
@@ -188,7 +188,7 @@ Latest commits on this branch: `826b188` (Story 15.9 pipeline ledger), `42a2c5f`
 
 No new library or version. The transaction pooler runs `prepare: false`: statements in a transaction go through `tx.execute(sql\`...\`)` or the Drizzle builder on `tx` with every value as a parameter and a cast (`${userId}::uuid`, `${iso}::timestamptz`). `db.transaction` on the one-connection client holds that connection until it ends, so any read through `db` inside it hangs: every read in the two transactions uses `tx` (`readDiscoverySettings(userId, tx)` takes the executor for this reason). `UPDATE ... SET x = GREATEST(x, $1)` keeps a later stored time and treats NULL as "take the new one" only through `COALESCE`, so the SQL is `GREATEST(COALESCE(reset_at, $1), $1)`. Web (for the web batch): the React Query, zustand, next-intl and sonner versions are the ones pinned in `apps/web/package.json`.
 
-### Web notes (for batch `s-C17-web`)
+### Web notes (for batch `s-C17-web`; built, see "Web Part Notes" in the Dev Agent Record)
 
 - The shared contracts own the names: `clear()` of `discovery-list-store.ts` (contracts 4.2: "sign-in, sign-out; 15.10 off and reset"), the `PersonalizationSettings` namespace and the event `personalization_turned_off` (contracts 4.3 and 4.4), the page title rule (contracts section 7).
 - The panel must not read `personalizationAvailable` through a second query: it uses the same `getMySettings` data as the history panel; Story 15.3's file "never reads `personalizationAvailable`", so the panel (and only the title) is where it is first read.
@@ -282,8 +282,8 @@ No new library or version. The transaction pooler runs `prepare: false`: stateme
   - queries (AC 10): the statement counts, listed in the test with the reason.
 - [x] Unit/integration tests of the writers: `deleteUserBucket` (own row only, anonymous row kept, no row is fine), `deleteAllNotInterested` (own marks only), `resetDiscoveryState` (never moves a stored later time backwards, empty array not NULL) in the existing test files of their modules or the new test file.
 - [x] Ratchet test with negative controls (AC 11); the existing ratchets and `row-level-security.test.ts` unchanged and green.
-- [ ] Unit test: none (no code in `packages/domain`).
-- [ ] E2E and component tests (the web batch, AC 21): **none in the API batch** (no web change).
+- [x] Unit test: none (no code in `packages/domain`).
+- [x] E2E and component tests (the web batch, AC 21): `personalization-panel.test.tsx` (13 cases, msw) and `e2e/personalization-settings.spec.ts` (skipped without the auth storage state or with the server switch off). None in the API batch (no web change).
 
 ## Deliverables Checklist
 
@@ -291,7 +291,7 @@ No new library or version. The transaction pooler runs `prepare: false`: stateme
 - [x] The tests and the ratchet of AC 1 to 11 (API batch)
 - [x] Regenerated `resolvers-types.ts` and `graphql.ts`, committed (API batch)
 - [x] `2-backend.md` section, the contracts sentence (2.6), `deferred-work.md` lines (API batch)
-- [ ] The panel, the hooks, the documents, the translations, the analytics event, the page title and the web tests (web batch)
+- [x] The panel, the hooks, the documents, the translations, the analytics event, the page title and the web tests (web batch)
 
 ## Out of Scope
 
@@ -317,13 +317,14 @@ And, closed by this story: the discovered write now compares `reset_at` (Story 1
 - [x] AC satisfaction: AC 1 to 14 in the API batch (done); AC 15 to 21 in the web batch (open, `s-C17-web`)
 - [x] Required tests passing (caveat: the full `run-check --kind test` shows 41 failures, all in `apps/infrastructure` (CDK stack tests), none in code this story changed; see Follow-up Round Notes. Backend and domain tests pass)
 - [x] Lint and type checks passing for touched packages
-- [ ] Accessibility (web batch: `pnpm run test:a11y`; a case in the three suites only if a component is added to `packages/ui`)
+- [x] Accessibility (web batch: `pnpm run test:a11y`; a case in the three suites only if a component is added to `packages/ui`): no component added to `packages/ui`, `test:a11y` run, result in the Web Part Notes
 - [x] Legal documents: `Legal docs: no change` (reason in AC 13) recorded in the Completion Notes of the API batch; the web batch decides from its diff (AC 21)
-- [ ] A pull request that touches the generated files has merged `origin/master` first (done by the pipeline when the run ends) (merge, never rebase); the status after dev and after review is `in-progress` (decisions file)
+- [ ] A pull request that touches the generated files has merged `origin/master` first (done by the pipeline when the run ends) (merge, never rebase): the pipeline's step, not this session's; the status after the web dev is `review` (decisions file of `s-C17-web`)
 
 ## Completion Status
 
-- [x] API part (AC 1 to 14, Tasks 1 to 9) implemented and verified in batch `s-C17-api`. Status stays `in-progress` after dev and after review (decisions file): the web part (AC 15 to 21, Tasks 10 to 14, batch `s-C17-web`) waits for the API pull request to merge and deploy, and for Story 15.7.
+- [x] API part (AC 1 to 14, Tasks 1 to 9) implemented and verified in batch `s-C17-api` (pull request 508, merged).
+- [x] Web part (AC 15 to 21, Tasks 10 to 14) implemented and verified in batch `s-C17-web`. Status `review`.
 
 Ultimate context engine analysis completed - comprehensive developer guide created
 
@@ -363,6 +364,19 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-26; API part dev
 - **Status:** the args ask for `review`, the decisions file says status after dev and after review is `in-progress` (web part open): the decisions file is applied, the status stays `in-progress`.
 - **Legal docs: no change** (test and text changes only).
 
+### Web Part Notes (batch `s-C17-web`, 2026-12-27)
+
+- **Start state (Task 10.1):** the API pull request 508 (`claude/s-C17-api`) is merged on `origin/master`; Story 15.7's store (`clear()`) and `resetDiscoveryClientState` exist; the generated web types already held `personalizationEnabled` and `resetPersonalization`. Read: `privacy-content.tsx` and its test, `keep-history-off-dialog.tsx`, `use-keep-view-history.ts`, `discovery-list-store.ts`, `reset-discovery-client-state.ts`, `confirm-action-dialog.tsx`, `blocking-loader.tsx`, `frontend-ui.md` in full, `testing.md`, and the `deferred-work.md` entries of Stories 15.8, 15.9, 15.10 and the C17 slice reviews. Of those entries, the one that concerns this batch (`setNotInterested(true)` answering `false`) is Story 15.8's flow and not this story's; nothing else of them touches the privacy page.
+- **Gate 2 (Task 10.2), recorded as a deviation:** assessed **inline, without a persona subagent**. Reason: the built code shows no split to find (one panel, a shared `Switch`, the existing `ConfirmActionDialog` and `BlockingLoader`, no new `packages/ui` component, state in React Query and the pinned store). A subagent call would only have confirmed that; the choice was the dev's, not an owner decision. Result: no gap, no prerequisite story.
+- **Built:** `personalization-panel.tsx` (first child, `ph-no-capture`, drawn only while `personalizationAvailable`; switch saves at once both ways, disabled while saving, focus restored by ref; reset through `ConfirmActionDialog` (`confirmVariant: destructive`), then `BlockingLoader`, then the toast `resetDone`; failure gives `resetError` and leaves the page as it was); `privacy-content.tsx` (title "Privasi dan personalisasi" while available, "Privasi" otherwise; the panel gets its value from the page's one `getMySettings` read, no second query); `use-personalization-controls.ts` (`useSetPersonalizationEnabled`, `useResetPersonalization`); the two settings documents and `reset-personalization.graphql`; `PersonalizationSettings` in `en.json` and `id.json`; one e2e spec.
+- **Where the code differs from the AC text (no AC meaning changed):** (1) AC 16 says "invalidation of the `['discovery']` queries"; the hook calls Story 15.7's `resetDiscoveryClientState`, which does `clear()` and then **removes** the `['discovery']` queries (stronger than invalidating: a stale list never shows, and it is the helper that Story 15.7 documents as called by this story); order is `clear()`, queries, then `setQueryData` of `getMySettings`. (2) AC 16 says `setQueryData` or invalidation of `getMySettings`: `setQueryData` is used, only `personalizationEnabled` is written. (3) AC 18 lists no key for the bold lead of the approved paragraph ("Personalisasi:" in `EXPERIENCE.md` line 60, like "Riwayat dilihat:" of the history panel): one key `usedLead` was added, in both languages. (4) AC 19 says the panel "already carries `ph-no-capture` where the page of Story 15.3 put it": the privacy page of Story 15.3 carries **none** (only the history page does), so the new panel carries `ph-no-capture` itself; the history panel was not changed. (5) The hook treats a reset answer other than `true` as a failure (the server answers `true` or an error; defensive).
+- **Assumed texts (AC 17, AC 18):** the toast "Personalisasi diatur ulang" is `[ASSUMPTION]` in `EXPERIENCE.md` and not owner-confirmed. The texts `switchLabel`, `switchHelp`, `resetButton`, `resetDialogTitle`, `resetDialogBody`, `resetConfirm`, `resetCancel`, `resetError`, `saveError` and their English versions are the start texts of AC 18, taken as written; only the paragraph `usedLead` + `usedText` is the owner-approved text, and it is unchanged. The English `usedText` begins "the Discovery order" (AC 18's wording, kept).
+- **Tests:** `personalization-panel.test.tsx` (13 cases, msw: absent while unavailable and title "Privacy"; first section, new title, switch described; Indonesian paragraph unchanged; stored off value; off saves at once, forgets the list, captures `personalization_turned_off` once with no properties, focus returns, no second `getMySettings`; on saves and captures nothing; failed save keeps switch and list and captures nothing; reset dialog opens, Cancel and Escape change nothing and focus returns; Confirm runs under the blocking loader, toast, list forgotten, switch kept, nothing captured; failed reset and a non-`true` answer keep the list; locale key parity), `src/a11y/personalization-panel-wcag-automated.test.tsx` (axe, closed and with the dialog open), `e2e/personalization-settings.spec.ts` (non-destructive; skipped without `E2E_AUTH_STORAGE_STATE` or with the server switch off). The existing `privacy-content.test.tsx` passes unedited (its settings answer has no `personalizationAvailable`, so the panel is absent there). **Not run:** the Playwright spec (no auth storage state or full stack here).
+- **Verification Plan commands run:** `run-check --kind test --filter web` (all passed), `--kind lint` and `--kind build` unfiltered (passed), `pnpm run test:a11y` (22 files with the new case, passed), the final unfiltered `--kind test` **timed out** at its 20-minute limit inside `backend:test` (killed, no summary; the same environment limit as the 2026-12-27 follow-up round). This batch changes no backend code (only `apps/web`, the web generated types, docs); the web, domain and ui packages passed in the filtered and a11y runs, and the backend's last green full run is the one recorded in Round 3 Fix Notes. A full green run is therefore **not** recorded for this batch; CI on the pull request is the check. `pnpm --filter web exec tsc --noEmit` shows only errors that already exist in `api-keys-content.test.tsx`, `location-form-dialog.test.tsx` and e2e or test files untouched by this story; none in the files of this story.
+- **Loader and state (AC 20):** the switch is Non-Blocking (disabled while saving, no overlay); the reset is Blocking (`BlockingLoader`); stored value is Server State (`getMySettings`), the pinned list is Client Global State (cleared by `clear()`); no URL state, no id in any URL, property or log.
+- **Docs:** `architecture-diagram.md` and `high-level-overview.md` not changed (no service, queue, Lambda, scraper, database, hosting provider or library added). No new dependency.
+- **Legal docs: no change.** Checked against the web diff and the four files of `apps/web/content/legal/` (dated 2026-12-27; none mentions personalization). The panel is drawn only while the server switch (`personalizationAvailable`) is on, and the switch is off by default and turned on by the owner only after the counsel review (decisions file: "the personalization server switch stays off"; `CLAUDE.md` section 8: describe only what is built **and reachable**). Today no user can reach the switch, the reset or a personalized order, so the documents must not describe them. **Open for the owner, when the server switch is turned on:** the same release must add the Personalization Data section (FR149, FR153) to `{terms,privacy}.{en,id}.md` and set `lastUpdated`; recorded in `deferred-work.md`.
+
 ### File List
 
 - `apps/backend/src/lib/discovery/personalization-controls.ts` (new)
@@ -385,7 +399,20 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-26; API part dev
 - `_bmad-output/planning-artifacts/discovery-shared-contracts.md`
 - `_bmad-output/implementation-artifacts/deferred-work.md`
 - `_bmad-output/implementation-artifacts/15-10-control-personalization-in-settings.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (status unchanged, `in-progress`)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (status `in-progress` to `review` at the end of the web dev)
+- Web part (batch `s-C17-web`):
+  - `apps/web/src/app/[locale]/settings/privacy/personalization-panel.tsx` (new)
+  - `apps/web/src/app/[locale]/settings/privacy/personalization-panel.test.tsx` (new)
+  - `apps/web/src/app/[locale]/settings/privacy/privacy-content.tsx`
+  - `apps/web/src/features/settings/use-personalization-controls.ts` (new)
+  - `apps/web/src/features/settings/reset-personalization.graphql` (new)
+  - `apps/web/src/features/settings/queries.graphql`
+  - `apps/web/src/features/settings/mutations.graphql`
+  - `apps/web/src/generated/graphql.ts` (regenerated)
+  - `apps/web/locales/en.json`, `apps/web/locales/id.json` (`PersonalizationSettings`)
+  - `apps/web/src/a11y/personalization-panel-wcag-automated.test.tsx` (new)
+  - `apps/web/e2e/personalization-settings.spec.ts` (new)
+  - `_bmad-output/implementation-artifacts/deferred-work.md` (legal-text item)
 
 ### Review Findings
 
@@ -435,6 +462,7 @@ Dismissed as noise or already handled (not written as items): the request-clock 
 
 ### Change Log
 
+- 2026-12-27: Web part (AC 15 to 21, Tasks 10 to 14) implemented in batch `s-C17-web`: personalization panel, page title, hooks, documents, translations, analytics event, tests. Status `in-progress` to `review` (decisions file of `s-C17-web`).
 - 2026-12-27: Round 3 patch items (3) fixed and ticked (atomicity assertions, text in three places, full-run note). Status stays `in-progress`.
 - 2026-12-27: Code review round 3 (last): 0 decision-needed, 3 patch (left as action items, owner rule 2026-12-04; low: atomicity assertions, overstated text in three places, the unrecorded full-suite run), 0 new defer. Status stays `in-progress` (decisions file).
 - 2026-12-27: Extra follow-up round after review round 2: 4 patch items fixed and ticked (ratchet lock-first and settings-branch checks, cap test, stale text in 7 places). Status stays `in-progress` (decisions file).

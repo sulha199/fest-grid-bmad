@@ -4,6 +4,7 @@ query getMySettings {
     hidePastEventsAfterDays
     pushNotificationsEnabled
     keepViewHistory
+    personalizationEnabled
     personalizationAvailable
     createdAt
     updatedAt

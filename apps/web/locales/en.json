@@ -1845,5 +1845,21 @@
     "saveFailed": "Could not save. The event is back.",
     "undoFailed": "Could not undo. Try again.",
     "cardMenuLabel": "More actions for this event"
+  },
+  "PersonalizationSettings": {
+    "pageTitle": "Privacy and personalization",
+    "panelTitle": "Personalization",
+    "switchLabel": "Personalize the Discover order",
+    "switchHelp": "When off, the Discover list uses date order and your stored list is deleted.",
+    "usedLead": "Personalization:",
+    "usedText": "the Discovery order uses your favorites, calendar, events you read, events you marked not interested and saved locations. We do not use the accounts you follow and do not guess your religion or health. You can turn it off or reset it at any time.",
+    "resetButton": "Reset personalization",
+    "resetDialogTitle": "Reset personalization?",
+    "resetDialogBody": "This deletes your Discover list, your \"not interested\" choices and the record of discovered events. Favorites, calendar and viewing history are kept.",
+    "resetConfirm": "Reset",
+    "resetCancel": "Cancel",
+    "resetDone": "Personalization was reset",
+    "resetError": "Could not save. Try again.",
+    "saveError": "Could not save. Try again."
   }
 }

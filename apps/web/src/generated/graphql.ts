@@ -3230,7 +3230,7 @@ export type UpdateUserSettingsMutationVariables = Exact<{
 }>;
 
 
-export type UpdateUserSettingsMutation = { updateUserSettings: { id: string, hidePastEventsAfterDays: number, pushNotificationsEnabled: boolean, keepViewHistory: boolean, updatedAt: string } };
+export type UpdateUserSettingsMutation = { updateUserSettings: { id: string, hidePastEventsAfterDays: number, pushNotificationsEnabled: boolean, keepViewHistory: boolean, personalizationEnabled: boolean, updatedAt: string } };
 
 export type RegisterFcmTokenMutationVariables = Exact<{
   token: string;
@@ -3242,7 +3242,12 @@ export type RegisterFcmTokenMutation = { registerFcmToken: boolean };
 export type GetMySettingsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetMySettingsQuery = { mySettings: { id: string, hidePastEventsAfterDays: number, pushNotificationsEnabled: boolean, keepViewHistory: boolean, personalizationAvailable: boolean, createdAt: string, updatedAt: string } };
+export type GetMySettingsQuery = { mySettings: { id: string, hidePastEventsAfterDays: number, pushNotificationsEnabled: boolean, keepViewHistory: boolean, personalizationEnabled: boolean, personalizationAvailable: boolean, createdAt: string, updatedAt: string } };
+
+export type ResetPersonalizationMutationVariables = Exact<{ [key: string]: never; }>;
+
+
+export type ResetPersonalizationMutation = { resetPersonalization: boolean };
 
 export type RemoveSubscriptionMutationVariables = Exact<{
   id: string | number;
@@ -7271,6 +7276,7 @@ export const UpdateUserSettingsDocument = new TypedDocumentString(`
     hidePastEventsAfterDays
     pushNotificationsEnabled
     keepViewHistory
+    personalizationEnabled
     updatedAt
   }
 }
@@ -7323,6 +7329,7 @@ export const GetMySettingsDocument = new TypedDocumentString(`
     hidePastEventsAfterDays
     pushNotificationsEnabled
     keepViewHistory
+    personalizationEnabled
     personalizationAvailable
     createdAt
     updatedAt
@@ -7344,6 +7351,29 @@ export const useGetMySettingsQuery = <
       {
     queryKey: variables === undefined ? ['getMySettings'] : ['getMySettings', variables],
     queryFn: fetcher<GetMySettingsQuery, GetMySettingsQueryVariables>(client, GetMySettingsDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const ResetPersonalizationDocument = new TypedDocumentString(`
+    mutation resetPersonalization {
+  resetPersonalization
+}
+    `);
+
+export const useResetPersonalizationMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<ResetPersonalizationMutation, TError, ResetPersonalizationMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<ResetPersonalizationMutation, TError, ResetPersonalizationMutationVariables, TContext>(
+      {
+    mutationKey: ['resetPersonalization'],
+    mutationFn: (variables?: ResetPersonalizationMutationVariables) => fetcher<ResetPersonalizationMutation, ResetPersonalizationMutationVariables>(client, ResetPersonalizationDocument, variables, headers)(),
     ...options
   }
     )};
