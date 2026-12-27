@@ -58,5 +58,5 @@ export function runPublicServiceReport(args: PublicServiceArgs): string[] {
     ...(c.secondCall === undefined ? {} : { secondCall: { arm: c.secondCall.arm, incomplete: c.secondCall.incomplete, events: c.secondCall.events } }),
   }));
   const header = recording.rehearsal ? ['> REHEARSAL recording, not a gate. These figures are not a release result.', ''] : [];
-  return [...header, ...formatPublicServiceReport(scorePublicService(cells, labels, Object.keys(frozen.posts)))];
+  return [...header, ...formatPublicServiceReport(scorePublicService(cells, labels, Object.keys(frozen.posts), recording.runsPlanned))];
 }

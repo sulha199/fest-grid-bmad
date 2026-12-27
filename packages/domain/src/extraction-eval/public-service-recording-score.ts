@@ -88,6 +88,8 @@ export interface PublicServiceKindCounts {
   posts: number;
   /** Of them, posts with no usable answered run at all (counted as not flagged). */
   withoutAnswer: number[];
+  /** Of them, posts with fewer usable runs than a strict majority of the planned runs needs (no run included): their reading can still change. */
+  belowFloor: number[];
   /** Posts flagged by a strict majority of their answered runs (the gated figure). */
   majorityFlagged: number[];
   /** Posts flagged in at least one run (reported). */
@@ -116,12 +118,16 @@ export interface PublicServiceReport {
   insufficient: string[];
   /** Runs of arm A, on any post, that carry the type: it must be zero (the old second call cannot return it). */
   armAFlaggedRuns: number;
-  /** Per arm: post numbers of labelled posts with some but fewer usable runs than the most any post of that arm has (reported). */
+  /** The runs the gate planned per post and arm (the recording's `runsPlanned`). */
+  runsPlanned: number;
+  /** The fewest usable runs a post may have for its majority to be read: a strict majority of the planned runs (six planned: four). */
+  minUsableRuns: number;
+  /** Per arm: post numbers of labelled posts with some but fewer usable runs than planned (reported). */
   postsWithFewerRuns: Record<PublicServiceArm, number[]>;
   arms: Record<PublicServiceArm, PublicServiceArmFigures>;
 }
 
-const emptyKind = (): PublicServiceKindCounts => ({ posts: 0, withoutAnswer: [], majorityFlagged: [], anyFlagged: [], runs: 0, flaggedRuns: 0 });
+const emptyKind = (): PublicServiceKindCounts => ({ posts: 0, withoutAnswer: [], belowFloor: [], majorityFlagged: [], anyFlagged: [], runs: 0, flaggedRuns: 0 });
 const emptyFigures = (): PublicServiceArmFigures => {
   const scope = () => ({ positives: emptyKind(), controls: emptyKind(), hardNegatives: emptyKind(), unsure: emptyKind() });
   return { old: scope(), fresh: scope(), both: scope() };
@@ -131,9 +137,13 @@ const flags = (events: ReadonlyArray<{ types?: readonly string[] }>): boolean =>
 
 /**
  * Counts the figures of one recording. `setPostIds` is the frozen gate set: posts are numbered `#1..#n` over it, sorted, as the gate numbers
- * them. Only `answered` cells with a complete second call that has an arm count as runs; the other answered cells are counted apart.
+ * them. Only `answered` cells with a complete second call count as runs; the other answered cells are counted apart. A complete second call
+ * with no arm and no events (the main answer found no event, so no second call was made) is a usable run that does not flag (owner 2026-12-28).
+ * `runsPlanned` is the recording's own figure; a post with fewer usable runs than a strict majority of it needs blocks the limit (owner 2026-12-27).
  */
-export function scorePublicService(cells: readonly PublicServiceCell[], labels: PublicServiceLabels, setPostIds: readonly string[]): PublicServiceReport {
+export function scorePublicService(cells: readonly PublicServiceCell[], labels: PublicServiceLabels, setPostIds: readonly string[], runsPlanned: number): PublicServiceReport {
+  if (!Number.isInteger(runsPlanned) || runsPlanned < 1) throw new Error('the planned number of runs must be a whole number of at least 1');
+  const minUsableRuns = Math.floor(runsPlanned / 2) + 1;
   const postIds = [...setPostIds].sort();
   const numberOf = new Map(postIds.map((id, i) => [id, i + 1]));
   const labelOf = (id: string): PublicServiceLabel | undefined => (Object.hasOwn(labels, id) ? labels[id] : undefined);
@@ -152,7 +162,7 @@ export function scorePublicService(cells: readonly PublicServiceCell[], labels: 
     seen.add(cell.postId);
     if (cell.outcome !== 'answered') continue;
     const second = cell.secondCall;
-    if (second === undefined || second.incomplete || second.arm === null) {
+    if (second === undefined || second.incomplete || (second.arm === null && second.events.length > 0)) {
       unreadableRuns[cell.arm] += 1;
       continue;
     }
@@ -183,6 +193,7 @@ export function scorePublicService(cells: readonly PublicServiceCell[], labels: 
         counts.runs += runs.length;
         counts.flaggedRuns += flaggedRuns;
         if (runs.length === 0) counts.withoutAnswer.push(number);
+        if (runs.length < minUsableRuns) counts.belowFloor.push(number);
         if (flaggedRuns * 2 > runs.length) counts.majorityFlagged.push(number);
         if (flaggedRuns > 0) counts.anyFlagged.push(number);
       }
@@ -195,11 +206,11 @@ export function scorePublicService(cells: readonly PublicServiceCell[], labels: 
   if (labelled.both.hardNegatives < PUBLIC_SERVICE_MIN_HARD_NEGATIVES) insufficient.push(`hard negatives ${labelled.both.hardNegatives} of at least ${PUBLIC_SERVICE_MIN_HARD_NEGATIVES}`);
 
   const withoutLabels = postIds.filter((id) => labelOf(id) === undefined);
-  const fewerRuns = (arm: PublicServiceArm): number[] => {
-    const most = Math.max(0, ...[...runsOf[arm].values()].map((runs) => runs.length));
-    return postIds.filter((id) => labelOf(id) !== undefined && (runsOf[arm].get(id)?.length ?? 0) > 0 && runsOf[arm].get(id)!.length < most).map((id) => numberOf.get(id)!);
-  };
+  const fewerRuns = (arm: PublicServiceArm): number[] =>
+    postIds.filter((id) => labelOf(id) !== undefined && (runsOf[arm].get(id)?.length ?? 0) > 0 && runsOf[arm].get(id)!.length < runsPlanned).map((id) => numberOf.get(id)!);
   return {
+    runsPlanned,
+    minUsableRuns,
     postsWithFewerRuns: { A: fewerRuns('A'), B: fewerRuns('B') },
     postsInSet: postIds.length,
     postsLabelled: postIds.length - withoutLabels.length,
@@ -217,18 +228,31 @@ export function scorePublicService(cells: readonly PublicServiceCell[], labels: 
 const list = (numbers: readonly number[]): string => (numbers.length === 0 ? 'none' : numbers.map((n) => `#${n}`).join(', '));
 const percent = (part: number, whole: number): string => (whole === 0 ? 'n/a' : `${((100 * part) / whole).toFixed(1)}%`);
 
-/** The three limits of AC 13 for one arm and scope: `null` when a kind has no labelled post (nothing to judge). */
-export function publicServiceLimits(figures: PublicServiceArmFigures[PublicServiceScope]): { recall: boolean | null; controls: boolean | null; hardNegatives: boolean | null } {
-  const within = (counts: PublicServiceKindCounts, test: (flagged: number, posts: number) => boolean): boolean | null =>
-    counts.posts === 0 ? null : test(counts.majorityFlagged.length, counts.posts);
+export type PublicServiceReading = 'within' | 'outside' | 'insufficient' | 'none';
+
+/**
+ * The three limits of AC 13 for one arm and scope. A post below the run floor (no usable run included) may still change its reading, so it
+ * counts as "could go either way": a limit is read `within` or `outside` only when it holds whichever way those posts end (owner 2026-12-28);
+ * otherwise `insufficient`. `none`: no labelled post of the kind. With no post below the floor this is the plain strict-majority reading.
+ */
+export function publicServiceLimitReadings(figures: PublicServiceArmFigures[PublicServiceScope]): { recall: PublicServiceReading; controls: PublicServiceReading; hardNegatives: PublicServiceReading } {
+  const read = (counts: PublicServiceKindCounts, recall: boolean, percent: number): PublicServiceReading => {
+    if (counts.posts === 0) return 'none';
+    const sure = counts.majorityFlagged.filter((n) => !counts.belowFloor.includes(n)).length;
+    const most = sure + counts.belowFloor.length;
+    if (recall) {
+      if (sure * 100 >= percent * counts.posts) return 'within';
+      return most * 100 < percent * counts.posts ? 'outside' : 'insufficient';
+    }
+    if (most * 100 <= percent * counts.posts) return 'within';
+    return sure * 100 > percent * counts.posts ? 'outside' : 'insufficient';
+  };
   return {
-    recall: within(figures.positives, (flagged, posts) => flagged * 100 >= PUBLIC_SERVICE_RECALL_PERCENT * posts),
-    controls: within(figures.controls, (flagged, posts) => flagged * 100 <= PUBLIC_SERVICE_CONTROL_FP_PERCENT * posts),
-    hardNegatives: within(figures.hardNegatives, (flagged, posts) => flagged * 100 <= PUBLIC_SERVICE_HARD_FP_PERCENT * posts),
+    recall: read(figures.positives, true, PUBLIC_SERVICE_RECALL_PERCENT),
+    controls: read(figures.controls, false, PUBLIC_SERVICE_CONTROL_FP_PERCENT),
+    hardNegatives: read(figures.hardNegatives, false, PUBLIC_SERVICE_HARD_FP_PERCENT),
   };
 }
-
-const verdict = (value: boolean | null): string => (value === null ? 'no labelled posts' : value ? 'within the limit' : 'OUTSIDE the limit');
 
 /** The report as plain text lines: counts and `#n` only. */
 export function formatPublicServiceReport(report: PublicServiceReport): string[] {
@@ -239,7 +263,7 @@ export function formatPublicServiceReport(report: PublicServiceReport): string[]
     `Label entries that match no post of the set: ${report.unmatchedLabelEntries.length === 0 ? 'none' : `${report.unmatchedLabelEntries.length} (entries ${report.unmatchedLabelEntries.join(', ')} of the labels file)`}.`,
     `Labelled posts with no recorded cell: ${list(report.labelledPostsWithoutRecording)}.`,
     ...PUBLIC_SERVICE_ARMS.map((arm) => `Arm ${arm}: answered runs with no usable second call (counted nowhere below): ${report.unreadableRuns[arm]}.`),
-    ...PUBLIC_SERVICE_ARMS.map((arm) => `Arm ${arm}: labelled posts with fewer usable runs than the most any post has (their majority rests on fewer runs): ${list(report.postsWithFewerRuns[arm])}.`),
+    ...PUBLIC_SERVICE_ARMS.map((arm) => `Arm ${arm}: labelled posts with fewer usable runs than the ${report.runsPlanned} planned (their majority rests on fewer runs): ${list(report.postsWithFewerRuns[arm])}.`),
   ];
   if (report.insufficient.length > 0) lines.push('', `INSUFFICIENT LABELS: ${report.insufficient.join('; ')} (both sets together). No verdict can be read from these figures.`);
   if (report.armAFlaggedRuns > 0) {
@@ -258,10 +282,20 @@ export function formatPublicServiceReport(report: PublicServiceReport): string[]
           `- ${names[kind]}: ${c.posts} post(s); ${what} by majority ${c.majorityFlagged.length} (${percent(c.majorityFlagged.length, c.posts)}; ${list(c.majorityFlagged)}); in any run ${c.anyFlagged.length}; runs ${c.flaggedRuns} of ${c.runs}; no answered run: ${list(c.withoutAnswer)}.`,
         );
       }
-      const limits = publicServiceLimits(figures);
-      // A labelled post with no answered run is counted as "not flagged": no limit is read as met while one exists (owner 2026-12-28).
-      const shown = (value: boolean | null, kind: PublicServiceKind): string =>
-        figures[kind].withoutAnswer.length > 0 ? `INSUFFICIENT (${figures[kind].withoutAnswer.length} post(s) with no answered run)` : verdict(value);
+      if (report.insufficient.length > 0) {
+        lines.push('- limits: no verdict (labels insufficient).');
+        continue;
+      }
+      // A post with fewer usable runs than a strict majority of the planned runs needs (no run at all included) may still change: the limit reads
+      // INSUFFICIENT unless it holds either way, and a limit that holds either way keeps its verdict and names those posts.
+      const limits = publicServiceLimitReadings(figures);
+      const shown = (reading: PublicServiceReading, kind: PublicServiceKind): string => {
+        const blocked = figures[kind].belowFloor.length;
+        const note = `${blocked} post(s) with fewer than ${report.minUsableRuns} usable run(s)`;
+        if (reading === 'none') return 'no labelled posts';
+        if (reading === 'insufficient') return `INSUFFICIENT (${note})`;
+        return `${reading === 'within' ? 'within the limit' : 'OUTSIDE the limit'}${blocked > 0 ? ` (${note})` : ''}`;
+      };
       lines.push(`- limits: recall ${shown(limits.recall, 'positives')}; controls ${shown(limits.controls, 'controls')}; hard negatives ${shown(limits.hardNegatives, 'hardNegatives')}.`);
     }
   }
