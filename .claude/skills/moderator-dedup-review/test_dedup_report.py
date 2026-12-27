@@ -56,15 +56,15 @@ def pair(suggestion_id=A, tier='mid', candidate=None, new=None, undone=0):
     }
 
 
-def export_payload(pairs=None, resolved=None, run_tag=TAG, skip_resolved=None, total_pending=160, skipped=1, expired=0):
+def export_payload(pairs=None, resolved=None, run_tag=TAG, skip_resolved=None, total_pending=160, skipped=1, expired=0, finished=0, finished_skipped=0):
     """A consistent new-shape report: the accounting adds up and the two ages are null exactly when they must be."""
     skip_resolved = skip_resolved or []
     return {
         'schemaVersion': 1, 'generatedAt': '2026-11-03T02:59:06.586Z', 'runTag': run_tag, 'limit': 10,
         'totalPending': total_pending, 'staleCount': 0, 'skippedCount': skipped, 'skipIdCount': skipped + len(skip_resolved),
-        'skipResolved': skip_resolved, 'scanLimited': False,
+        'skipResolved': skip_resolved, 'finishedPendingCount': finished, 'finishedSkippedCount': finished_skipped, 'scanLimited': False,
         'oldestPendingAt': None if total_pending == 0 else '2026-10-01T00:00:00.000Z',
-        'oldestUnskippedPendingAt': None if total_pending == skipped else '2026-10-20T00:00:00.000Z',
+        'oldestUnskippedPendingAt': None if total_pending == skipped + finished else '2026-10-20T00:00:00.000Z',
         'pairs': [pair()] if pairs is None else pairs,
         'recentlyResolved': resolved or [], 'recentlyResolvedTruncated': False, 'recentlyExpiredCount': expired,
     }
@@ -694,6 +694,38 @@ class PatchRoundTests(Base):
         missing = export_payload(skip_resolved=[skip_row(B, 'missing')])
         self.assertIn('sent-ids-missing', json.loads(self.cli('export-header', self.write(export_log(missing)))[1])['alerts'])
         self.assertEqual(json.loads(self.cli('export-header', self.write(export_log()))[1])['alerts'], [])
+
+    def test_finished_pairs_are_counted_and_are_not_a_block(self):
+        finished_only = self.write(export_log(export_payload([], total_pending=4, skipped=0, finished=4)))
+        header = json.loads(self.cli('export-header', finished_only)[1])
+        self.assertEqual((header['finishedPendingCount'], header['alerts']), (4, []))
+        self.assertFalse(json.loads(self.cli('triage', finished_only, self.write('{"issues":[]}', 'e.json'))[1])['blocked'])
+        # What is not finished is all escalated: that is still a block.
+        rest_escalated = self.write(export_log(export_payload([], total_pending=4, skipped=1, finished=3)), 'rest.log')
+        self.assertIn('everything-pending-is-already-escalated', json.loads(self.cli('export-header', rest_escalated)[1])['alerts'])
+        self.assertTrue(json.loads(self.cli('triage', rest_escalated, self.write('{"issues":[]}', 'e.json'))[1])['blocked'])
+        _, body, _ = self.cli('insight-body', finished_only, '--status', 'ok')
+        self.assertIn('Backlog (pending suggestions):** 4 (4 of them finished, not reviewed)', body)
+        # Escalated pairs that have since finished wait on nobody: not a block, and they count as finished.
+        escalated_done = self.write(export_log(export_payload([], total_pending=4, skipped=2, finished=2, finished_skipped=2)), 'done.log')
+        self.assertEqual(json.loads(self.cli('export-header', escalated_done)[1])['alerts'], [])
+        self.assertFalse(json.loads(self.cli('triage', escalated_done, self.write('{"issues":[]}', 'e.json'))[1])['blocked'])
+        _, body, _ = self.cli('insight-body', escalated_done, '--status', 'ok')
+        self.assertIn('Backlog (pending suggestions):** 4 (4 of them finished, not reviewed)', body)
+
+    def test_more_finished_skipped_than_skipped_is_refused(self):
+        code, _, err = self.cli('export-header', self.write(export_log(export_payload(skipped=1, finished_skipped=2))))
+        self.assertEqual(code, dr.EXIT_BAD_REPORT)
+        self.assertIn('is more than skippedCount', err)
+
+    def test_the_finished_reason_of_apply_is_known_to_the_reader(self):
+        self.assertIn('both-over', dr.ALL_REASONS)
+        self.assertNotIn('both-over', dr.ESCALATION_REASONS, 'a finished pair gets no issue')
+
+    def test_finished_pairs_are_part_of_the_queue_total(self):
+        code, _, err = self.cli('export-header', self.write(export_log(export_payload(total_pending=3, skipped=1, finished=2))))
+        self.assertEqual(code, dr.EXIT_BAD_REPORT)
+        self.assertIn('are more than totalPending', err)
 
     def test_a_huge_range_is_a_usage_error(self):
         self.assertEqual(self.cli('export-pairs', self.write(export_log()), '0:' + '9' * 5000)[0], dr.EXIT_USAGE)
@@ -1733,7 +1765,7 @@ class ExportContractTests(Base):
         return self.cli('export-header', self.write(export_log(payload)))
 
     def test_an_export_without_a_new_key_is_refused_and_the_key_is_named(self):
-        for key in ('skipIdCount', 'skipResolved', 'recentlyExpiredCount', 'oldestPendingAt', 'oldestUnskippedPendingAt'):
+        for key in ('skipIdCount', 'skipResolved', 'finishedPendingCount', 'finishedSkippedCount', 'recentlyExpiredCount', 'oldestPendingAt', 'oldestUnskippedPendingAt'):
             payload = export_payload()
             del payload[key]
             code, _, err = self.load(payload)

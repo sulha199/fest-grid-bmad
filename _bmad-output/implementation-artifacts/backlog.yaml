@@ -4849,6 +4849,20 @@ items:
      touches: [web:events, app:backend],
      note: "Owner 2026-12-27: the per-user limit goes into Story 17.3. Keeping the old values stays open."}
 
+  FIND-261227-3el:
+    {type: finding, status: backlog, created: 2026-12-27, impact: user-visible, effort: s,
+     title: "Finished event pairs stay pending in the moderator queue: nothing runs the expiry tool",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: quick-dev of dedup-review-active-events-only (2026-12-27). 1 finding."}
+
+  FIND-261227-zav:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Live dedup runs never close the shadow escalation issue of a finished pair",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: quick-dev of dedup-review-active-events-only (2026-12-27). 1 finding."}
+
   FIND-261227-4lt:
     {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
      title: "Catalogue version: column test scope beyond the field map, no guard on the rules-version bump, client contract of a null or per-page version, unbounded sum if the sweep stalls",

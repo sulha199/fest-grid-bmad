@@ -355,7 +355,7 @@ test('checkDedupReviewFloor - an organizer pair that shares only a link (no venu
 test('judgeDedupReviewDecision - the pair state comes first, then the hash, then the floor', () => {
   const decision: DedupReviewDecision = { suggestionId: ID_A, evidenceHash: HASH, action: 'accept', clues: null };
   const judge = (lookup: DedupReviewFreshLookup, state: DedupReviewRunState = EMPTY_STATE) => judgeDedupReviewDecision({ decision, fresh: lookup, state, caps: CAPS });
-  for (const kind of ['unknown-suggestion', 'not-pending', 'stale-pair'] as const) {
+  for (const kind of ['unknown-suggestion', 'not-pending', 'stale-pair', 'both-over'] as const) {
     assert.deepStrictEqual(judge({ kind }), { outcome: 'skipped', reason: kind });
   }
   assert.deepStrictEqual(judge({ kind: 'pair', ...fresh({ pair: pair({ evidenceHash: 'b'.repeat(64) }) }) }), { outcome: 'skipped', reason: 'stale-evidence' });
@@ -393,7 +393,7 @@ test('judgeDedupReviewDecision - an accept-override: no floor and no tier skip, 
   const lookup = (overrides: Partial<DedupReviewFreshPair> = {}): DedupReviewFreshLookup => ({ kind: 'pair', ...fresh(overrides) });
   const judge = (fresh: DedupReviewFreshLookup, state: DedupReviewRunState = EMPTY_STATE, caps = CAPS) => judgeDedupReviewDecision({ decision, fresh, state, caps });
 
-  for (const kind of ['unknown-suggestion', 'not-pending', 'stale-pair'] as const) {
+  for (const kind of ['unknown-suggestion', 'not-pending', 'stale-pair', 'both-over'] as const) {
     assert.deepStrictEqual(judge({ kind }), { outcome: 'skipped', reason: kind }, kind);
   }
   assert.deepStrictEqual(judge(lookup({ pair: pair({ evidenceHash: 'b'.repeat(64) }) })), { outcome: 'skipped', reason: 'stale-evidence' });
@@ -440,7 +440,7 @@ test('judgeDedupReviewDecision - a reject: state, hash, high tier, a claimed eve
   const lookup = (overrides: Partial<DedupReviewFreshPair> = {}): DedupReviewFreshLookup => ({ kind: 'pair', ...fresh(overrides) });
   const judge = (fresh: DedupReviewFreshLookup, state: DedupReviewRunState = EMPTY_STATE, caps = CAPS) => judgeDedupReviewDecision({ decision, fresh, state, caps });
 
-  for (const kind of ['unknown-suggestion', 'not-pending', 'stale-pair'] as const) {
+  for (const kind of ['unknown-suggestion', 'not-pending', 'stale-pair', 'both-over'] as const) {
     assert.deepStrictEqual(judge({ kind }), { outcome: 'skipped', reason: kind }, kind);
   }
   assert.deepStrictEqual(judge(lookup({ pair: pair({ evidenceHash: 'b'.repeat(64) }) })), { outcome: 'skipped', reason: 'stale-evidence' });
