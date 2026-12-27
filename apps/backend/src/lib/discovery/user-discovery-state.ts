@@ -10,7 +10,7 @@ export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
  * Story 15.3 (AD-66 rule 1, AD-67 rule 7, contracts section 2.5): the one writer of `user_discovery_state` for the "inputs changed" mark.
  * It upserts the row (a missing row is inserted, so a later reader sees the mark after the bucket's `generated_at`) and sets
  * `inputs_changed_at` to `at`, keeping a later stored value. Called by clear history (this story), the saved-location writers (15.5) and
- * the personalization switch and reset (15.10); never by the `keepViewHistory` switch, a favorite, a calendar addition, a read or Not
+ * the personalization switch (15.10, only when its value changes) and the reset (15.10); never by the `keepViewHistory` switch, a favorite, a calendar addition, a read or Not
  * interested. Pass a transaction to make the mark atomic with the change that caused it.
  */
 export async function markDiscoveryInputsChanged(executor: Db | Tx, userId: string, at: Date): Promise<void> {

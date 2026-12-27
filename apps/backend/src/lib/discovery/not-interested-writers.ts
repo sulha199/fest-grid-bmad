@@ -4,7 +4,7 @@ import type { Tx } from './user-discovery-state.js';
 
 /**
  * Story 15.8 (AD-68 rule 2 "one writer module", rule 5): the only file that inserts into or deletes from `event_not_interested`
- * (Story 15.10's reset adds its delete here: `deleteAllNotInterested`). The caller has already checked the sign-in, the id format and the server switch.
+ * (Story 15.10's reset deletes through it: `deleteAllNotInterested`). The caller has already checked the sign-in, the id format and the server switch.
  * One statement per call; the id is stored as given, never resolved to its merge winner.
  * - `value: true`: inserts `(user_id, event_id, created_at = now)` for an event that exists and is not soft-deleted. An existing mark keeps
  *   its `created_at` (the "3 marks in 7 days" rule reads it; a repeat call must not renew it) and the table is never updated. Returns `true` when

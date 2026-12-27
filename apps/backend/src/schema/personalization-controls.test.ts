@@ -9,7 +9,7 @@ import { activeOnly } from '@festgrid/graphql-select';
 import { resolvers } from './resolvers.js';
 import { db, enableQueryDebug, resetExecutedQueryCount, getExecutedQueryCount } from '../db/client.js';
 import { snapshotUserSettingsUserIds, deleteUserSettingsCreatedSince } from '../lib/test-support/user-settings-cleanup.js';
-import { setOwnBucketQueryForTest, setAnonymousBucketQueryForTest, setPersonalizationFailureForTest, claimOnDemandBuild, writeUserBucket, updateSettingsWithPersonalization } from '../lib/discovery/index.js';
+import { setOwnBucketQueryForTest, setAnonymousBucketQueryForTest, setPersonalizationFailureForTest, claimOnDemandBuild, ON_DEMAND_DAILY_CAP, writeUserBucket, updateSettingsWithPersonalization } from '../lib/discovery/index.js';
 import { isRowStale } from '../lib/discovery/read-own-bucket.js';
 import { readUserBucketRow } from '../lib/discovery/user-bucket-store.js';
 
@@ -196,17 +196,29 @@ test('Personalization switch and reset API (Story 15.10)', async (t) => {
     await clearAll(me);
   });
 
-  await t.test('on again: the next claim skips the 30 minutes (inputs changed after the last claim) but never the daily cap', async () => {
+  await t.test('on again and after a reset: the claim skips the 30 minutes (inputs changed after the last claim) but never the daily cap', async () => {
     await clearAll(me);
-    const claimAt = new Date(NOW.getTime() - 5 * 60_000);
-    assert.strictEqual(await claimOnDemandBuild({ userId: me, now: claimAt, exemption: 'ALLOWED' }), true);
-    assert.strictEqual(await claimOnDemandBuild({ userId: me, now: NOW, exemption: 'ALLOWED' }), false, 'within 30 minutes, nothing changed');
+    const at = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
+    assert.strictEqual(await claimOnDemandBuild({ userId: me, now: at(0), exemption: 'ALLOWED' }), true, 'first claim of the day');
+    assert.strictEqual(await claimOnDemandBuild({ userId: me, now: at(5), exemption: 'ALLOWED' }), false, 'within 30 minutes, nothing changed');
+    // One slot left. Off and on at +10 minutes: the change is after the last claim, so the claim at +20 (only 20 minutes after the last) is allowed.
+    await db.update(userDiscoveryState).set({ onDemandCount: ON_DEMAND_DAILY_CAP - 1 }).where(eq(userDiscoveryState.userId, me));
+    mockNow = at(10);
     await gql(SET, { input: { personalizationEnabled: false } });
     await gql(SET, { input: { personalizationEnabled: true } });
-    assert.strictEqual(await claimOnDemandBuild({ userId: me, now: new Date(NOW.getTime() + 1000), exemption: 'ALLOWED' }), true, 'the change skips the 30 minutes');
-    await db.update(userDiscoveryState).set({ onDemandCount: 6 }).where(eq(userDiscoveryState.userId, me));
+    assert.strictEqual(await claimOnDemandBuild({ userId: me, now: at(20), exemption: 'ALLOWED' }), true, 'the change skips the 30 minutes');
+    assert.strictEqual((await stateOf(me)).onDemandCount, ON_DEMAND_DAILY_CAP, 'the cap is now reached');
+    // On again at +25 (after the claim at +20), claim at +55: 35 minutes after the last claim AND the inputs changed, so only the cap can refuse.
+    mockNow = at(25);
+    await gql(SET, { input: { personalizationEnabled: false } });
+    await gql(SET, { input: { personalizationEnabled: true } });
+    assert.strictEqual(await claimOnDemandBuild({ userId: me, now: at(55), exemption: 'ALLOWED' }), false, 'the daily cap stands after turning on');
+    // A reset at +60 leaves the budget columns alone: a claim at +100 (80 minutes after the last claim, inputs changed) is still refused by the cap.
+    mockNow = at(60);
     await gql(RESET);
-    assert.strictEqual(await claimOnDemandBuild({ userId: me, now: new Date(NOW.getTime() + 2000), exemption: 'ALLOWED' }), false, 'the daily cap stands after a reset');
+    assert.strictEqual((await stateOf(me)).onDemandCount, ON_DEMAND_DAILY_CAP, 'the reset leaves the budget alone');
+    assert.strictEqual(await claimOnDemandBuild({ userId: me, now: at(100), exemption: 'ALLOWED' }), false, 'the daily cap stands after a reset');
+    mockNow = NOW;
     await clearAll(me);
   });
 

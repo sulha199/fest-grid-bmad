@@ -40,9 +40,9 @@ export function controlsProblems(code: string): string[] {
     const next = rest.search(/\nexport /);
     const body = next < 0 ? rest : rest.slice(0, next);
     if ((body.match(/db\.transaction\(/g) ?? []).length !== 1) problems.push(`${name} does not open exactly one db.transaction`);
-    const inside = body.slice(body.indexOf('db.transaction('));
-    const firstCall = inside.match(/await\s+(\w+)\(tx\b|await\s+tx\./);
-    if (!firstCall || firstCall[1] !== 'lockUserDiscoveryState') problems.push(`${name} does not call lockUserDiscoveryState first in its transaction`);
+    // The first statement of the transaction callback must be the lock: any statement before it (a read included, awaited or not) is a problem.
+    const callback = body.match(/db\.transaction\(\s*async\s*\(tx\)\s*=>\s*\{\s*([\s\S]*)/);
+    if (!callback || !/^await\s+lockUserDiscoveryState\(tx,\s*userId\);/.test(callback[1])) problems.push(`${name} does not call lockUserDiscoveryState first in its transaction`);
   }
   return problems;
 }
@@ -72,21 +72,31 @@ export function settingsBranchProblems(body: string | null): string[] {
   if (body === null) return ['the resolver is missing'];
   const problems: string[] = [];
   const auth = body.indexOf('requireAuth(context)');
-  const branch = body.indexOf('updateSettingsWithPersonalization(');
-  if (auth < 0 || branch < 0 || auth > branch) problems.push('requireAuth does not come before the personalization branch');
-  // The branch is the call `updateSettingsWithPersonalization( ... )`: its end is the closing parenthesis that balances the opening one. No end found
-  // means the check would slice nothing and pass: that is a problem, not a pass.
-  let end = -1;
-  if (branch >= 0) {
+  const call = body.indexOf('updateSettingsWithPersonalization(');
+  if (auth < 0 || call < 0 || auth > call) problems.push('requireAuth does not come before the personalization branch');
+  if (call < 0) return problems;
+  // The branch is the whole `if (...) { ... }` block around the call: its condition must be the non-null check of `personalizationEnabled`, and no
+  // raw statement may stand anywhere in it (before, after or inside the call). No block found means nothing could be checked: that is a problem too.
+  const ifStart = body.lastIndexOf('if (', call);
+  const open = ifStart < 0 ? -1 : body.indexOf('{', ifStart);
+  let close = -1;
+  if (open >= 0 && open < call) {
     let depth = 0;
-    for (let i = body.indexOf('(', branch); i >= 0 && i < body.length; i++) {
-      if (body[i] === '(') depth++;
-      else if (body[i] === ')' && --depth === 0) { end = i; break; }
+    for (let i = open; i < body.length; i++) {
+      if (body[i] === '{') depth++;
+      else if (body[i] === '}' && --depth === 0) { close = i; break; }
     }
-    if (end < 0) problems.push('the end of the personalization branch is not found, so it cannot be checked');
   }
-  const branchText = branch < 0 || end < 0 ? '' : body.slice(branch, end + 1);
-  if (/\bsql`|\.execute\(|\bdb\.(update|insert|delete|transaction)/.test(branchText)) problems.push('the personalization branch runs a raw statement');
+  if (close < 0 || close < call) {
+    problems.push('the personalization branch (its if block) is not found, so it cannot be checked');
+    return problems;
+  }
+  const condition = body.slice(ifStart, open);
+  if (!/input\.personalizationEnabled\s*!==\s*undefined/.test(condition) || !/input\.personalizationEnabled\s*!==\s*null/.test(condition)) {
+    problems.push('the personalization branch is not guarded by the non-null check of input.personalizationEnabled');
+  }
+  const block = body.slice(open, close + 1);
+  if (/\bsql`|\.execute\(|\bdb\.(update|insert|delete|transaction|select)/.test(block)) problems.push('the personalization branch runs a raw statement');
   return problems;
 }
 
@@ -100,6 +110,9 @@ test('personalization-controls.ts: no discovery table written, no process.env, n
   assert.strictEqual(controlsProblems(`${base}\nawait tx.execute(sql\`UPDATE user_discovery_state SET x = 1\`);`).length, 1, 'a direct state write');
   assert.strictEqual(controlsProblems(`${base}\nconst x = process.env.A;`).length, 1);
   assert.strictEqual(controlsProblems(`${base}\nawait Promise.all([]);`).length, 1);
+  const readFirst = base.replace('await lockUserDiscoveryState(tx, userId);\n    const before = await readDiscoverySettings(userId, tx);', 'const before = await readDiscoverySettings(userId, tx);\n    await lockUserDiscoveryState(tx, userId);');
+  assert.notStrictEqual(readFirst, base, 'the control really changed the settings function');
+  assert.strictEqual(controlsProblems(readFirst).length, 1, 'a read before the lock in updateSettingsWithPersonalization');
   assert.ok(controlsProblems(base.replace('await lockUserDiscoveryState(tx, userId);\n    await deleteUserBucket', 'await deleteUserBucket(tx, userId);\n    await lockUserDiscoveryState(tx, userId);\n    await deleteUserBucket')).length >= 1, 'the lock is not first');
   assert.ok(controlsProblems(base.replace('await db.transaction(', 'await foo(')).length >= 1, 'no transaction');
   assert.deepStrictEqual(controlsProblems(`${base}\n${stripComments('// DELETE FROM event_not_interested in a comment')}`), [], 'a comment is not a write');
@@ -121,13 +134,22 @@ test('Mutation.resetPersonalization calls requireAuth first and the function, an
 test('the settings resolver checks the session before the personalization branch and hands over with no raw statement (AC 11)', () => {
   const resolvers = find('schema/resolvers.ts');
   assert.deepStrictEqual(settingsBranchProblems(resolverBody(resolvers!.code, 'updateUserSettings')), []);
+  const wrap = (inner: string, cond = 'input.personalizationEnabled !== undefined && input.personalizationEnabled !== null') =>
+    `    updateUserSettings: async () => {\n      const authUser = requireAuth(context);\n      if (${cond}) {\n${inner}\n      }\n    },\n    other: async () => {},`;
+  const good = '        const row = await updateSettingsWithPersonalization({ a: 1 });\n        return row;';
+  assert.deepStrictEqual(settingsBranchProblems(resolverBody(wrap(good), 'updateUserSettings')), [], 'the control text itself is clean');
   const early = '    updateUserSettings: async () => {\n      await updateSettingsWithPersonalization({ a: 1 }),\n      const authUser = requireAuth(context);\n    },\n    other: async () => {},';
-  assert.strictEqual(settingsBranchProblems(resolverBody(early, 'updateUserSettings')).length, 1);
-  const raw = '    updateUserSettings: async () => {\n      const authUser = requireAuth(context);\n      await updateSettingsWithPersonalization({ a: db.update(x) }),\n    },\n    other: async () => {},';
-  assert.strictEqual(settingsBranchProblems(resolverBody(raw, 'updateUserSettings')).length, 1);
-  // Negative control: the call's parenthesis is never closed (the end cannot be found) must fail, not slice an empty text and pass.
-  const noEnd = '    updateUserSettings: async () => {\n      const authUser = requireAuth(context);\n      await updateSettingsWithPersonalization({ a: db.update(x) }\n    },\n    other: async () => {},';
-  assert.strictEqual(settingsBranchProblems(resolverBody(noEnd, 'updateUserSettings')).length, 1, 'no end of the branch');
+  assert.strictEqual(settingsBranchProblems(resolverBody(early, 'updateUserSettings')).length >= 1, true, 'auth after the branch');
+  // Negative controls: a raw statement before the call, after the call, or inside its arguments, in the same if block.
+  assert.strictEqual(settingsBranchProblems(resolverBody(wrap(`        await db.delete(x);\n${good}`), 'updateUserSettings')).length, 1, 'raw statement before the call');
+  assert.strictEqual(settingsBranchProblems(resolverBody(wrap(`${good}\n        await db.execute(sql\`x\`);`), 'updateUserSettings')).length, 1, 'raw statement after the call');
+  assert.strictEqual(settingsBranchProblems(resolverBody(wrap('        return updateSettingsWithPersonalization({ a: db.update(x) });'), 'updateUserSettings')).length, 1, 'raw statement in the arguments');
+  // Negative controls: the condition is not the non-null check.
+  assert.strictEqual(settingsBranchProblems(resolverBody(wrap(good, 'input.personalizationEnabled !== undefined'), 'updateUserSettings')).length, 1, 'no null check');
+  assert.strictEqual(settingsBranchProblems(resolverBody(wrap(good, 'true'), 'updateUserSettings')).length, 1, 'no guard');
+  // Negative control: the call is not inside an if block with braces (nothing to check must fail, not pass).
+  const noBlock = '    updateUserSettings: async () => {\n      const authUser = requireAuth(context);\n      await updateSettingsWithPersonalization({ a: 1 });\n    },\n    other: async () => {},';
+  assert.strictEqual(settingsBranchProblems(resolverBody(noBlock, 'updateUserSettings')).length >= 1, true, 'no if block');
   // Negative control: the branch never hands over to the function.
   const noHandOver = '    updateUserSettings: async () => {\n      const authUser = requireAuth(context);\n      return 1;\n    },\n    other: async () => {},';
   assert.strictEqual(settingsBranchProblems(resolverBody(noHandOver, 'updateUserSettings')).length, 1, 'no hand over');

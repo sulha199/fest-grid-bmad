@@ -320,7 +320,7 @@ No new library or version. The transaction pooler runs `prepare: false`: a raw s
 ### Deferred items (the dev adds these lines to `deferred-work.md` under "Deferred from: Story 15.9")
 
 - The second batch of a visit is refused in practice: AD-66 rule 6 puts batches under the 30-minute rule, and the inline build, a refresh or a first batch has just claimed a slot. Decide from production figures whether batches need their own interval or budget (`exemption`, or a separate counter).
-- A read that finishes just before `resetPersonalization` (Story 15.10) can write its cards into `discovered_ids` just after the reset cleared it; at most 50 ids, no lock or `reset_at` comparison on the discovered write. Decide with 15.10 whether the write must compare `reset_at` with the read's `now`.
+- A read that finishes just before `resetPersonalization` (Story 15.10) can write its cards into `discovered_ids` just after the reset cleared it; at most 50 ids. **Closed by Story 15.10 (AC 6): the discovered write is skipped, in the same statement, when `reset_at` is later than the read's `now`; one statement, no separate lock.** (Two narrower races stay deferred, `FIND-261226-da0`.)
 - `nextDiscoveryBatch` loads one more full candidate list and all build inputs (about ten statements) with no row cap, like the build; measure on production with the other 15.5 items.
 - `recordDiscoveryRead` runs two statements on a first call (open days, discovered); one combined upsert would save one statement if the count matters.
 

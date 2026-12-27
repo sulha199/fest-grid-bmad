@@ -123,7 +123,7 @@ lockUserDiscoveryState(tx: Tx, userId: string): Promise<UserDiscoveryStateRow>; 
 claimOnDemandBuild(args: { userId: string; now: Date; exemption: 'ALLOWED' | 'NONE'; dayChanged?: boolean }): Promise<boolean>;
 ```
 
-- `inputs_changed_at` is set by: saved locations (15.5), clear history (15.3), personalization switch and reset (15.10). **Not** by `keepViewHistory`, a favorite, a calendar addition, a read or Not interested.
+- `inputs_changed_at` is set by: saved locations (15.5), clear history (15.3), the personalization switch (15.10, only when its value changes) and the reset (15.10). **Not** by `keepViewHistory`, a favorite, a calendar addition, a read or Not interested.
 - `claimOnDemandBuild`: `ALLOWED` lets a day change, or `inputs_changed_at` later than the last build, skip the 30 minutes; never the daily cap. 15.9 passes `NONE`.
 
 | Column | Meaning | Writer |
