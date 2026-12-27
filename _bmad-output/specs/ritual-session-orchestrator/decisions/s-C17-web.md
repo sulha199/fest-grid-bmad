@@ -96,3 +96,14 @@ The API half (batch `s-C17-api`, pull request 508) is merged and deployed (2026-
 ## Story 15.9: next-batch limit, 2026-12-27 (root, under the owner's delegation)
 
 - "At most twice per visit" stands as AC 18, AD-66 rule 8 and contracts 4.2 write it. A refresh does not reset the call counter; the code is what has to change. A sign-out or account switch (`clear()`) still resets it, and the give-up and crossing flags may reset on a new pin. The other choice (2 calls per pinned list) would change an acceptance criterion and an architecture rule, so it is not the root's to make. (root, applying the owner's delegation of 2026-12-27; reported to the owner)
+
+### Relayed answer 2026-12-27 (owner)
+
+- Question: Story 15.9 (web part, next batch on scroll), AC 18 says the next batch is called "at most twice per visit" (also AD-66 rule 8 and contracts 4.2). Review round 1 found that a user refresh (pull-to-refresh, a new pin of the list) reset the counter to 0, so each refresh allows 2 more calls. The dev kept that reset (code: discovery-list-store.ts `pin` sets nextBatchCalls: 0 and clears give-up and crossing) and wrote the reason only in the Completion Notes and frontend-ui.md. The server budget (30 minutes, 6 per day) still caps the real cost. Which rule do you want?
+- Answer: Per visit. Given by the root under the owner's delegation, not by the owner in person (the script words every answer as the owner's).
+- Request: 4187692b-fce9-43f7-ae90-4c0e47e42c80
+
+## Story 15.9: after the second review, 2026-12-27 (root, under the owner's delegation)
+
+- Fix the 7 open items of "Review Findings (round 2)" in one small session, with no further story review, then set Story 15.9 to `done` in the story file and in `sprint-status.yaml`. Same handling as Story 15.8; the end-of-slice review and CI check the result. (root, applying the owner's delegation of 2026-12-27; reported to the owner)
+- The end-of-slice review checks these fixes in the code, first the call counter across a refresh, the batch that could be lost after a call in flight, and the order of a batch and a stale rebuild. (root)
