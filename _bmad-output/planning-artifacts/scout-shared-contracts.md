@@ -534,11 +534,22 @@ interface ScoutLocationDialogProps {
   value: ScoutFilterLocation | null;
   onConfirm(next: ScoutFilterLocation | null): void;
   savedLocations: { id: string; name: string; radiusMeters: number }[]; savedLocationsStatus: 'loading' | 'error' | 'ready';
-  devicePositionStatus: 'ready' | 'capturing' | 'denied' | 'unavailable'; onRequestDevicePosition(): void;
-  placePicker: React.ReactNode;              // LocationPickerField (showCurrentLocation={false}) and LocationPickerMapPanel, wired by the web
+  onRetrySavedLocations?(): void;            // added by 16.7: the "Reload saved places" button of the error state; absent = no button
+  devicePositionStatus: 'ready' | 'capturing' | 'denied' | 'unavailable';
+  onRequestDevicePosition(): void;           // once per choosing of the device row, on click, Space or Enter (never on an arrow key), and by its retry button
+  onLeaveDeviceRow?(): void;                 // added by 16.7: the user chose another row after the device row; the caller drops the device status and any late answer
+  placePicker: React.ReactNode;              // LocationPickerField (showCurrentLocation={false}, suggestionsLayout="inline"), wired by the web; the "Pick on map" button is part of it; the map sheet (PlacePickerMapSheet) is a sibling of the dialog outside placePicker
   pickedPlace: { label: string; coordinates: Coordinates } | null;
+  pickedPlaceStatus?: 'none' | 'resolving' | 'failed';   // added by 16.7: why pickedPlace is null (default 'none')
+  className?: string;                        // added by 16.7: extra classes of the dialog content (optional and unused by the wrapper: the dialog already puts `ph-no-capture` on its overlay, content and picker area)
+  restoreFocusTo?: React.RefObject<HTMLElement | null>;   // added by 16.7: the control that gets focus back on close (16.8's "Location" row); else the element focused at opening
   labels: ScoutLocationDialogLabels;
 }
+// The radius of a row the user did not touch is sent as stored (not rounded to whole km) while the place is the same (16.7, owner 2026-12-26):
+// any integer from 1000 to 50000 m; a non-integer, NaN or out-of-range stored value goes as the clamped slider value.
+// "Use this place" is disabled, with a reason, in this order (16.7): nothing chosen or the saved row is gone; the chosen saved row cannot be verified (list loading or failed);
+// the device position is being found; the device row is chosen but the position was not asked for yet (click, Space, Enter or retry; opening on it counts as asked, owner 2026-12-26);
+// it was refused or is unavailable; another place with nothing picked; the picked address still resolving.
 // ScoutFilterEditor.tsx (16.8)
 interface ScoutFilterEditorProps {
   open: boolean; onOpenChange(open: boolean): void;

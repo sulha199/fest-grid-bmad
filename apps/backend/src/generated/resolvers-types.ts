@@ -586,6 +586,18 @@ export type ExtractionQuota = {
   used: Scalars['Int']['output'];
 };
 
+export type FeatureInterestChange =
+  | 'CREATED'
+  | 'REMOVED'
+  | 'UNCHANGED';
+
+export type FeatureInterestResult = {
+  __typename?: 'FeatureInterestResult';
+  change: FeatureInterestChange;
+  featureId: Scalars['String']['output'];
+  interested: Scalars['Boolean']['output'];
+};
+
 export type FilterNode = {
   __typename?: 'FilterNode';
   child?: Maybe<FilterNode>;
@@ -1005,6 +1017,7 @@ export type Mutation = {
    * last entry. Returns one result per distinct scheduleId, in first-seen order.
    */
   setCalendarAdditions: Array<ToggleCalendarAdditionResult>;
+  setFeatureInterest: FeatureInterestResult;
   setImageStorageOptIn: SocialMediaAccountProfile;
   submitCorrection: Correction;
   submitReport: Report;
@@ -1267,6 +1280,12 @@ export type MutationSetAccountDefaultLocationArgs = {
 export type MutationSetCalendarAdditionsArgs = {
   changes: Array<CalendarAdditionChangeInput>;
   eventId: Scalars['ID']['input'];
+};
+
+
+export type MutationSetFeatureInterestArgs = {
+  featureId: Scalars['String']['input'];
+  interested: Scalars['Boolean']['input'];
 };
 
 
@@ -1575,6 +1594,7 @@ export type Query = {
   myAIEventFilters: Array<AiEventFilter>;
   myApiKeys: Array<ApiKey>;
   myExtractionQuota: ExtractionQuota;
+  myFeatureInterests: Array<Scalars['String']['output']>;
   myJobs: JobConnection;
   myLocations: Array<UserLocation>;
   myReports: Array<Report>;
@@ -2477,6 +2497,8 @@ export type ResolversTypes = ResolversObject<{
   ExtractionJobState: ExtractionJobState;
   ExtractionJobStatus: ResolverTypeWrapper<ExtractionJobStatus>;
   ExtractionQuota: ResolverTypeWrapper<ExtractionQuota>;
+  FeatureInterestChange: FeatureInterestChange;
+  FeatureInterestResult: ResolverTypeWrapper<FeatureInterestResult>;
   FilterNode: ResolverTypeWrapper<FilterNode>;
   FilterNodeInput: FilterNodeInput;
   Float: ResolverTypeWrapper<Scalars['Float']['output']>;
@@ -2660,6 +2682,7 @@ export type ResolversParentTypes = ResolversObject<{
   ExtractEventDataFromUrlResult: ExtractEventDataFromUrlResult;
   ExtractionJobStatus: ExtractionJobStatus;
   ExtractionQuota: ExtractionQuota;
+  FeatureInterestResult: FeatureInterestResult;
   FilterNode: FilterNode;
   FilterNodeInput: FilterNodeInput;
   Float: Scalars['Float']['output'];
@@ -3052,6 +3075,13 @@ export type ExtractionQuotaResolvers<ContextType = GraphQLContext, ParentType ex
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type FeatureInterestResultResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['FeatureInterestResult'] = ResolversParentTypes['FeatureInterestResult']> = ResolversObject<{
+  change?: Resolver<ResolversTypes['FeatureInterestChange'], ParentType, ContextType>;
+  featureId?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  interested?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type FilterNodeResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['FilterNode'] = ResolversParentTypes['FilterNode']> = ResolversObject<{
   child?: Resolver<Maybe<ResolversTypes['FilterNode']>, ParentType, ContextType>;
   children?: Resolver<Maybe<Array<ResolversTypes['FilterNode']>>, ParentType, ContextType>;
@@ -3289,6 +3319,7 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   selectPostsForExtraction?: Resolver<Array<ResolversTypes['Post']>, ParentType, ContextType, RequireFields<MutationSelectPostsForExtractionArgs, 'postIds'>>;
   setAccountDefaultLocation?: Resolver<ResolversTypes['SocialMediaAccountProfile'], ParentType, ContextType, RequireFields<MutationSetAccountDefaultLocationArgs, 'accountId' | 'input'>>;
   setCalendarAdditions?: Resolver<Array<ResolversTypes['ToggleCalendarAdditionResult']>, ParentType, ContextType, RequireFields<MutationSetCalendarAdditionsArgs, 'changes' | 'eventId'>>;
+  setFeatureInterest?: Resolver<ResolversTypes['FeatureInterestResult'], ParentType, ContextType, RequireFields<MutationSetFeatureInterestArgs, 'featureId' | 'interested'>>;
   setImageStorageOptIn?: Resolver<ResolversTypes['SocialMediaAccountProfile'], ParentType, ContextType, RequireFields<MutationSetImageStorageOptInArgs, 'accountId' | 'optedIn'>>;
   submitCorrection?: Resolver<ResolversTypes['Correction'], ParentType, ContextType, RequireFields<MutationSubmitCorrectionArgs, 'eventId' | 'proposedData' | 'source'>>;
   submitReport?: Resolver<ResolversTypes['Report'], ParentType, ContextType, RequireFields<MutationSubmitReportArgs, 'eventId' | 'reason'>>;
@@ -3451,6 +3482,7 @@ export type QueryResolvers<ContextType = GraphQLContext, ParentType extends Reso
   myAIEventFilters?: Resolver<Array<ResolversTypes['AIEventFilter']>, ParentType, ContextType>;
   myApiKeys?: Resolver<Array<ResolversTypes['ApiKey']>, ParentType, ContextType>;
   myExtractionQuota?: Resolver<ResolversTypes['ExtractionQuota'], ParentType, ContextType>;
+  myFeatureInterests?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   myJobs?: Resolver<ResolversTypes['JobConnection'], ParentType, ContextType, RequireFields<QueryMyJobsArgs, 'first' | 'onlyEnded'>>;
   myLocations?: Resolver<Array<ResolversTypes['UserLocation']>, ParentType, ContextType>;
   myReports?: Resolver<Array<ResolversTypes['Report']>, ParentType, ContextType>;
@@ -3878,6 +3910,7 @@ export type Resolvers<ContextType = GraphQLContext> = ResolversObject<{
   ExtractEventDataFromUrlResult?: ExtractEventDataFromUrlResultResolvers<ContextType>;
   ExtractionJobStatus?: ExtractionJobStatusResolvers<ContextType>;
   ExtractionQuota?: ExtractionQuotaResolvers<ContextType>;
+  FeatureInterestResult?: FeatureInterestResultResolvers<ContextType>;
   FilterNode?: FilterNodeResolvers<ContextType>;
   HighlightEntry?: HighlightEntryResolvers<ContextType>;
   InstagramEmbed?: InstagramEmbedResolvers<ContextType>;

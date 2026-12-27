@@ -89,9 +89,11 @@ export function MapView({
       });
 
       map.on('click', (e) => {
+        // After panning across the antimeridian the raw longitude can lie beyond ±180: wrap it to the usable range.
+        const point = e.lngLat.wrap();
         onCoordinatesChangeRef.current({
-          latitude: e.lngLat.lat,
-          longitude: e.lngLat.lng,
+          latitude: point.lat,
+          longitude: point.lng,
         });
       });
 
