@@ -1,0 +1,30 @@
+# Decisions for slice C20, part B (batch s-C20-partb)
+
+Handed to every child of the batch with `--decisions <this file>`. A child applies what is written
+here without asking, and asks about everything else.
+
+Batch `s-C20-partb` runs the rest of slice C20 (`epic-11-12-execution-slices.md`), branch `claude/s-C20-partb` from `master` 455282f. Part A is `decisions/s-C20-parta.md`.
+
+## For every story in this batch
+
+- Scope is slice C20. Stories 16.4 and 16.7 are `done`; only **part B of Story 16.5** (the web half) is left. (owner, root session, "Start part B")
+- Part A is merged (pull request 506, f364eb4) and its `deploy-infrastructure` job on `master` is green. (root, checked 2026-12-27)
+- The data structure conventions come first: every shape and name comes from `scout-shared-contracts.md`. (owner, 2026-12-25, `decisions/s-C19.md`)
+- The owner accepted the defaults of section 13 of the shared contracts. (owner, 2026-12-25)
+- The repository is public: no real post URLs, captions, account or event names, keys, tokens or database URLs in any committed file or pull request text. (`CLAUDE.md` section 5)
+- The root accepts a held row without asking only when that row is identical to `origin/master`. (owner, 2026-12-26, for slice C20)
+
+## Shared references
+
+- `_bmad-output/planning-artifacts/scout-shared-contracts.md`, headings "1. Conventions", "2. What exists and is reused", "11. Who owns which file", "12. Order of merging", "13. Defaults, accepted by the owner (2026-12-25)"
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, headings "AD-70" to "AD-74"
+- `_bmad-output/planning-artifacts/epic-readiness/epic-16-readiness.md`
+- `_bmad-output/project-context.md`; `_bmad-output/project-rules/testing.md`; `_bmad-output/project-rules/frontend-ui.md`
+
+## Story 16.5
+
+- Also read: `scout-shared-contracts.md`, headings "4. Shared types", "7. API", "8. Web", "9. Analytics" and "10. Translations"
+- This batch builds part B: Tasks 7 to 12, AC 6 to 10. The story goes to `review` after dev and `done` after review. (story file, "Slice")
+- No `-preview` branch: no page mounts the popup yet. (story file, Task 12)
+- `feature_interests` gets no database cap and no sweep. (owner, 2026-12-26, `decisions/s-C20-parta.md`)
+- The Terms and Privacy documents change **now, in part B**, as the story's Dev Notes "Legal documents" says. The owner was told that no page opens the popup until a later story (16.8 or after), so the switch is not on screen when this merges, and chose to change the documents now anyway. Do not ask about this again. (owner, 2026-12-27, question of the root session)
