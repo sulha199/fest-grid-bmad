@@ -25,4 +25,8 @@ describe('eslint a11y scope covers the /go/ pages', () => {
       expect(files, dir).toContain(`src/app/[[]locale]/${dir}/**/*.{ts,tsx}`);
     }
   });
+
+  it('lists src/features/coming-soon (Story 16.5, a dialog)', () => {
+    expect(files).toContain('src/features/coming-soon/**/*.{ts,tsx}');
+  });
 });

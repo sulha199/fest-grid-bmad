@@ -76,7 +76,11 @@ export function ComingSoonDialog({
             // The opener is gone: a focusable stable element (the main landmark), the body cannot take focus.
             const main = document.querySelector<HTMLElement>('main');
             if (main) {
-              if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
+              // A `tabindex` added only for this focus is removed again when focus leaves (no stray ring on a later click).
+              if (!main.hasAttribute('tabindex')) {
+                main.setAttribute('tabindex', '-1');
+                main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
+              }
               main.focus();
             } else document.body.focus();
           }}
@@ -90,7 +94,7 @@ export function ComingSoonDialog({
           <Dialog.Description className="mt-2 text-sm text-muted-foreground">{description}</Dialog.Description>
 
           <div className="mt-4 flex min-h-11 items-center justify-between gap-3 rounded-md border-2 border-ink px-3">
-            <label htmlFor={switchId} className="text-sm font-medium">
+            <label htmlFor={switchId} className="flex min-h-11 flex-1 cursor-pointer items-center text-sm font-medium">
               {labels.switchLabel}
             </label>
             <div className="flex items-center gap-2">
@@ -102,6 +106,8 @@ export function ComingSoonDialog({
               <Switch
                 ref={switchRef}
                 id={switchId}
+                // An invisible 44 px tall hit area around the 24 px track, so the whole row height toggles.
+                className="relative after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-['']"
                 checked={isUnknown ? false : interested}
                 disabled={isUnknown || isSaving}
                 aria-busy={isLoading || isSaving ? true : undefined}

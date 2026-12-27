@@ -3,7 +3,7 @@ import { COMING_SOON_FEATURES } from '@festgrid/shared-types';
 import en from '../../../locales/en.json';
 import id from '../../../locales/id.json';
 
-const KEYS = ['proBadge', 'switchLabel', 'switchOn', 'switchOff', 'hintOn', 'hintOff', 'error', 'close'];
+const KEYS = ['proBadge', 'switchLabel', 'switchOn', 'switchOff', 'hintOn', 'hintOff', 'error', 'loadError', 'close'];
 type Namespace = Record<string, unknown> & { features: Record<string, Record<string, unknown>> };
 
 describe.each([['en', en], ['id', id]] as const)('ComingSoon namespace in %s', (_name, file) => {

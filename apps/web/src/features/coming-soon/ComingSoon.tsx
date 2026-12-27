@@ -9,6 +9,11 @@ import { useLoginPrompt } from '@/components/providers/login-prompt-provider';
 import { useFeatureInterest, type FeatureInterestSource } from './use-feature-interest';
 import { trackComingSoonChange, trackComingSoonOpened } from './coming-soon-analytics';
 
+/**
+ * Focus goes back, on close, to the element that had focus when `open` became true. In Safari and Firefox on macOS a click does not
+ * focus a button, so a caller that opens the popup from a click must focus its opener first (`event.currentTarget.focus()`) or focus
+ * lands on the `main` landmark instead of the button (Stories 16.8, 16.10 and 16.11).
+ */
 export interface ComingSoonProps {
   featureId: ComingSoonFeatureId;
   surface: ComingSoonSurface;

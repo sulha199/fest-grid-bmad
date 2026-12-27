@@ -144,6 +144,20 @@ describe('ComingSoonDialog (Story 16.5)', () => {
     expect(screen.getByRole('switch').closest('div.min-h-11')).not.toBeNull();
   });
 
+  it('the whole 44 px row height is a hit area: the label fills the row, the switch has a 44 px invisible target', async () => {
+    const user = userEvent.setup();
+    const onInterestedChange = vi.fn();
+    render(<ComingSoonDialog {...comingSoonProps({ onInterestedChange })} />);
+    const label = screen.getByText('Tell me when it is ready');
+    expect(label.tagName).toBe('LABEL');
+    for (const cls of ['min-h-11', 'flex-1']) expect(label.className).toContain(cls);
+    // 24 px track (h-6) + 2 x 10 px = 44 px
+    const toggleClass = screen.getByRole('switch').className;
+    for (const cls of ['h-6', 'after:absolute', 'after:-inset-y-2.5', 'after:inset-x-0']) expect(toggleClass).toContain(cls);
+    await user.click(label);
+    expect(onInterestedChange).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
   it('the title and description name the dialog', () => {
     render(<ComingSoonDialog {...comingSoonProps()} />);
     const dialog = screen.getByRole('dialog');
@@ -200,6 +214,48 @@ describe('ComingSoonDialog (Story 16.5)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Opener' })).not.toBeInTheDocument();
     expect(screen.getByTestId('main')).toHaveFocus();
+  });
+
+  it('a body-focused opener (Safari and Firefox on macOS do not focus a clicked button) sends focus to main, and main is not left focusable', async () => {
+    const user = userEvent.setup();
+    function Body() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <main data-testid="main">
+          <button type="button" onClick={() => { (document.activeElement as HTMLElement).blur(); setOpen(true); }}>Opener</button>
+          <button type="button">Other</button>
+          <ComingSoonDialog {...comingSoonProps()} open={open} onOpenChange={setOpen} />
+        </main>
+      );
+    }
+    render(<Body />);
+    const main = screen.getByTestId('main');
+    await user.click(screen.getByRole('button', { name: 'Opener' }));
+    await screen.findByRole('dialog');
+    expect(document.activeElement).not.toBe(document.body);
+    await user.keyboard('{Escape}');
+    expect(main).toHaveFocus();
+    expect(main).toHaveAttribute('tabindex', '-1');
+    await user.click(screen.getByRole('button', { name: 'Other' }));
+    expect(main).not.toHaveAttribute('tabindex');
+  });
+
+  it('a `tabindex` the page set on main itself is kept', async () => {
+    const user = userEvent.setup();
+    function Own() {
+      const [open, setOpen] = React.useState(true);
+      return (
+        <main data-testid="main" tabIndex={0}>
+          <button type="button">Other</button>
+          <ComingSoonDialog {...comingSoonProps()} open={open} onOpenChange={setOpen} />
+        </main>
+      );
+    }
+    render(<Own />);
+    await screen.findByRole('dialog');
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Other' }));
+    expect(screen.getByTestId('main')).toHaveAttribute('tabindex', '0');
   });
 
   it('focus goes back to `returnFocusTo` (the element asked from before a sign-in), not to what had focus when it opened', async () => {

@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NextIntlClientProvider } from 'next-intl';
@@ -19,7 +19,7 @@ vi.mock('@/components/providers/auth-session-provider', () => ({ useAuthSession:
 vi.mock('@/components/providers/login-prompt-provider', () => ({ useLoginPrompt: () => ({ requestLogin: mockRequestLogin }) }));
 
 const capture = vi.mocked(capturePostHogEvent);
-const state = { stored: [] as string[], change: 'CREATED', fail: false, listFail: false, calls: [] as string[], delay: 0, listDelay: 0, getsDone: 0, setsDone: 0 };
+const state = { stored: [] as string[], change: 'CREATED', fail: false, listFail: false, calls: [] as string[], delay: 0, listDelay: 0, getsDone: 0, setsDone: 0, setsAnswered: 0 };
 
 const server = setupServer(
   http.post('*/api/graphql', async ({ request }) => {
@@ -32,6 +32,7 @@ const server = setupServer(
         return HttpResponse.json({ errors: [{ message: 'nope' }], data: null });
       }
       const v = body.variables!;
+      state.setsAnswered++;
       return HttpResponse.json({ data: { setFeatureInterest: { featureId: v.featureId, interested: v.interested, change: state.change } } });
     }
     state.calls.push('get');
@@ -67,7 +68,7 @@ describe('ComingSoon wrapper (Story 16.5)', () => {
     capture.mockClear();
     mockRequestLogin.mockReset();
     mockSession.value = { user: { id: 'u1' } };
-    Object.assign(state, { stored: [], change: 'CREATED', fail: false, listFail: false, calls: [], delay: 0, listDelay: 0, getsDone: 0, setsDone: 0 });
+    Object.assign(state, { stored: [], change: 'CREATED', fail: false, listFail: false, calls: [], delay: 0, listDelay: 0, getsDone: 0, setsDone: 0, setsAnswered: 0 });
   });
   afterEach(() => {
     cleanup();
@@ -234,7 +235,7 @@ describe('ComingSoon wrapper (Story 16.5)', () => {
     await userEvent.click(screen.getByRole('switch'));
     await waitFor(() => expect(screen.getByRole('switch')).toBeChecked());
     await waitFor(() => expect(state.getsDone).toBe(2));
-    await new Promise((r) => setTimeout(r, 20));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(client.getQueryData(['feature-interests'])).toEqual({ myFeatureInterests: ['scout_extra_filter'] });
     expect(screen.getByRole('switch')).toBeChecked();
   });
@@ -245,11 +246,13 @@ describe('ComingSoon wrapper (Story 16.5)', () => {
     await waitFor(() => expect(screen.getByRole('switch')).toBeEnabled());
     await userEvent.click(screen.getByRole('switch'));
     mockSession.value = null;
-    client.clear();
     rerender({});
     await waitFor(() => expect(state.calls).toContain('set'));
-    await new Promise((r) => setTimeout(r, 150));
-    expect(client.getQueryData(['feature-interests'])).toBeUndefined();
+    await waitFor(() => expect(state.setsAnswered).toBe(1));
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    await act(async () => {});
+    // the list read before the tap is still there, without the feature the old user's answer would have added
+    expect(client.getQueryData(['feature-interests'])).toEqual({ myFeatureInterests: [] });
     expect(events()).toEqual(['coming_soon_opened']);
   });
 
