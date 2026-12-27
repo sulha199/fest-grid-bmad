@@ -1883,3 +1883,7 @@ Not implemented here per this investigation's explicit scope (investigation only
 - The counter has no epoch: after a table that is emptied and recreated at `(0, 0)`, or a restore, the sum can return to a value a client holds; after a restore or `pg_upgrade` a transaction id can meet a leftover un-folded `xact_id`. AD-71 rule 8 accepts a bulk restore; an epoch in the base row is a spine change.
 - The version read has no timeout of its own and sits on the single `max: 1` connection before the search; the triggers are measured for one extraction write only, with no bulk case (backfill, pin repair, `mergeEvents`, cascade delete).
 - Minor: `xactId` typed `bigint({ mode: 'number' })`; `has_function_privilege` tested for `public` only (not `anon`, `authenticated`, `service_role`); the ordering test matches SQL text by regex; no test asks for `catalogueVersion` through an alias, a fragment or with `totalCount`.
+
+## Deferred from: code review of story-15-10-control-personalization-in-settings, web part (2026-12-27)
+
+- After the switch goes off or after a reset, `resetDiscoveryClientState` empties the pinned list and the `['discovery']` queries of the tab that made the change only (the store is in memory). A second tab of the same browser keeps showing the old personal order until it reloads or the user signs out. This follows from the design of Story 15.7's in-memory store; a `BroadcastChannel` or a refetch of `getMySettings` on focus would fix it (`FIND-261227-zew`).
