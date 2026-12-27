@@ -8,6 +8,8 @@
  * Everything comes from the environment (workflow inputs never reach the shell or the process list):
  *   BRIDGE_OP            export | validate | apply
  *   BRIDGE_QUEUE         reports | default-locations | account-types | unprocessed-payloads | ghost-posts (export only)
+ *                        | reextract (BRIDGE_DECISIONS carries its request and every op needs BRIDGE_INVOKER_HASH; it reads
+ *                        REEXTRACT_SEAL_SECRET, REEXTRACT_APPLY_DISABLED and the vendor tokens)
  *   BRIDGE_RUN_TAG       names the run
  *   BRIDGE_PUBLIC_KEY    base64 DER RSA public key the output is sealed to
  *   BRIDGE_LIMIT, BRIDGE_SKIP_IDS                        export
@@ -28,6 +30,7 @@ import {
   parseRunTag,
   parseSkipIds,
 } from './lib/moderation-bridge/contract.js';
+import { parseReextractRequest, REEXTRACT_QUEUE } from './lib/moderation-bridge/reextract/contract.js';
 import { parsePublicKey, sealPayload } from './lib/moderation-bridge/seal.js';
 import { DedupReviewInvokerError, DedupReviewRoleError } from './lib/events/dedup-review-errors.js';
 import { describeUnexpectedFailure } from './lib/events/dedup-review-failure.js';
@@ -52,9 +55,12 @@ async function main(): Promise<void> {
   const op = env.BRIDGE_OP;
   if (op !== 'export' && op !== 'validate' && op !== 'apply') throw new ModerationBridgeInputError('op must be export, validate or apply');
   // Every input is checked before the database client is imported.
-  if (op === 'apply' && !isModerationApplyEnabled(env.MODERATION_APPLY_DISABLED)) {
-    throw new ModerationBridgeInputError('apply is switched off: MODERATION_APPLY_DISABLED must be exactly false or 0');
+  const reextract = env.BRIDGE_QUEUE === REEXTRACT_QUEUE;
+  const killSwitch = reextract ? 'REEXTRACT_APPLY_DISABLED' : 'MODERATION_APPLY_DISABLED';
+  if (op === 'apply' && !isModerationApplyEnabled(env[killSwitch])) {
+    throw new ModerationBridgeInputError(`apply is switched off: ${killSwitch} must be exactly false or 0`);
   }
+  if (reextract) return runReextract(op);
   const queue = parseQueue(env.BRIDGE_QUEUE);
   const runTag = parseRunTag(env.BRIDGE_RUN_TAG);
   const publicKey = parsePublicKey(env.BRIDGE_PUBLIC_KEY);
@@ -67,15 +73,20 @@ async function main(): Promise<void> {
   captureConsole();
   const { db } = await import('./db/client.js');
   const { runInReadOnlyTransaction, assertRoleBypassesRls } = await import('./lib/events/dedup-review-export.js');
-  const { listModerationItems } = await import('./lib/moderation-bridge/queues.js');
+  const { listModerationItems, listFinishedCancelledReportEventIds } = await import('./lib/moderation-bridge/queues.js');
 
   const head = { schemaVersion: 1, op, queue, runTag, generatedAt: new Date().toISOString() };
   if (listOptions) {
-    const items = await runInReadOnlyTransaction(db, async (tx) => {
+    const { items, finishedSkipped } = await runInReadOnlyTransaction(db, async (tx) => {
       await assertRoleBypassesRls(tx);
-      return listModerationItems(tx, queue, listOptions);
+      return {
+        items: await listModerationItems(tx, queue, listOptions),
+        // Only the report queue leaves finished events out; the session needs their ids so it does not close their escalations.
+        finishedSkipped: queue === 'reports' ? await listFinishedCancelledReportEventIds(tx) : [],
+      };
     });
-    await print([`moderation bridge: ${op} ${queue}: ${items.length} item(s)`, ...sealPayload({ ...head, items, logs: captured }, publicKey, runTag)]);
+    const leftOut = finishedSkipped.length > 0 ? `, ${finishedSkipped.length} finished event(s) left out` : '';
+    await print([`moderation bridge: ${op} ${queue}: ${items.length} item(s)${leftOut}`, ...sealPayload({ ...head, items, finishedSkipped, logs: captured }, publicKey, runTag)]);
     return;
   }
 
@@ -101,12 +112,34 @@ async function main(): Promise<void> {
   ]);
 }
 
+/** The `reextract` queue: a request instead of decisions, and a moderator for every op, export included. */
+async function runReextract(op: 'export' | 'validate' | 'apply'): Promise<void> {
+  const env = process.env;
+  const runTag = parseRunTag(env.BRIDGE_RUN_TAG);
+  const publicKey = parsePublicKey(env.BRIDGE_PUBLIC_KEY);
+  const invokerHash = env.BRIDGE_INVOKER_HASH ?? '';
+  if (!/^[0-9a-f]{64}$/.test(invokerHash)) throw new ModerationBridgeInputError('invoker_hash must be a SHA-256 hex digest');
+  const request = parseReextractRequest(op, env.BRIDGE_DECISIONS, env.REEXTRACT_SEAL_SECRET, runTag);
+
+  captureConsole();
+  const { db } = await import('./db/client.js');
+  const { assertRoleBypassesRls } = await import('./lib/events/dedup-review-export.js');
+  const { resolveInvokerUserId } = await import('./lib/events/dedup-review-apply.js');
+  await assertRoleBypassesRls(db);
+  const moderatorId = await resolveInvokerUserId(db, invokerHash);
+
+  const { runReextractQueue } = await import('./lib/moderation-bridge/reextract/queue.js');
+  const { summary, body } = await runReextractQueue(request, { moderatorId, runTag, secret: env.REEXTRACT_SEAL_SECRET });
+  const head = { schemaVersion: 1, op, queue: REEXTRACT_QUEUE, runTag, generatedAt: new Date().toISOString() };
+  await print([`moderation bridge: ${op} ${REEXTRACT_QUEUE}: ${summary}`, ...sealPayload({ ...head, ...body, logs: captured }, publicKey, runTag)]);
+}
+
 /** The typed errors' fixed messages; for anything else only the class and the code. */
 function describeFailure(err: unknown): string {
   if (err instanceof ModerationBridgeInputError) return `Invalid input: ${err.message}`;
   if (err instanceof DedupReviewInvokerError) return `Refused: ${err.message}`;
   // The shared check's own message names the dedup review's secret.
-  if (err instanceof DedupReviewRoleError) return 'Refused: the database role cannot bypass row level security (docs/infrastructure/8-moderation-bridge.md).';
+  if (err instanceof DedupReviewRoleError) return 'Refused: the database role cannot bypass row level security (docs/infrastructure/8-moderation-bridge.md, 9-reextract-bridge.md).';
   return describeUnexpectedFailure(err, 'Moderation bridge');
 }
 

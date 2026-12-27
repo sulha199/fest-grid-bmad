@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { eq } from 'drizzle-orm';
 import { eventPosts, events, schedules, scraperActorRuns } from '@festgrid/database';
-import { db } from '../../db/client.js';
-import { createReextractFixtures } from '../extraction/reextract-test-support.js';
-import { setVendorRunReaders } from '../extraction/stored-vendor-post.js';
-import { derivePayloadKey, openInput, parseRescrapeMode, parseSlugs, sealInput } from './contract.js';
+import { db } from '../../../db/client.js';
+import { createReextractFixtures } from '../../extraction/reextract-test-support.js';
+import { setVendorRunReaders } from '../../extraction/stored-vendor-post.js';
+import { derivePayloadKey, openInput, parseReextractRequest, parseRescrapeMode, parseSlugs, sealInput } from './contract.js';
 import { exportPost } from './export.js';
 import { applyReextraction, previewReextraction, type ReextractPayload } from './run.js';
 
-// The re-extract bridge: export (stored data first), sealed payload, preview and apply. Real Postgres, fake vendors and downloads.
+// The bridge's reextract queue: export (stored data first), sealed payload, preview and apply. Real Postgres, fake vendors and downloads.
 
 const fx = createReextractFixtures('rxbridge');
 let moderatorId: string;
@@ -53,6 +53,20 @@ test('the contract: slugs, rescrape mode, and a payload that opens only with the
   assert.deepEqual(openInput(sealed, key, 'code'), { events: [1] });
   assert.throws(() => openInput(sealed, derivePayloadKey(secret, 'tag', 'other'), 'code'));
   assert.throws(() => openInput(sealed, key, 'other'));
+});
+
+test('the request: each op takes only its own keys, and the payload opens with the key of the export it names', () => {
+  const secret = 's'.repeat(32);
+  assert.deepEqual(parseReextractRequest('export', JSON.stringify({ slugs: 'a,b' }), secret, 'run-1'), { op: 'export', slugs: ['a', 'b'], rescrape: 'auto' });
+  const payload = sealInput({ events: [] }, derivePayloadKey(secret, 'export-1', 'code'), 'code');
+  const json = JSON.stringify({ shortcode: 'code', keyTag: 'export-1', payload });
+  assert.deepEqual(parseReextractRequest('apply', json, secret, 'run-2'), { op: 'apply', shortcode: 'code', payload: { events: [] } });
+  assert.throws(() => parseReextractRequest('export', json, secret, 'run-1'));
+  assert.throws(() => parseReextractRequest('export', JSON.stringify({ slugs: ['a'] }), secret, 'run-1'));
+  assert.throws(() => parseReextractRequest('export', JSON.stringify({ slugs: 'a' }), undefined, 'run-1'));
+  assert.throws(() => parseReextractRequest('validate', JSON.stringify({ shortcode: 'code', keyTag: 'export-2', payload }), secret, 'run-2'));
+  assert.throws(() => parseReextractRequest('validate', 'not json', secret, 'run-2'));
+  assert.throws(() => parseReextractRequest('validate', undefined, secret, 'run-2'));
 });
 
 test('export: live images and a stored caption need no scrape; a caption only the dataset has comes from the dataset', async () => {

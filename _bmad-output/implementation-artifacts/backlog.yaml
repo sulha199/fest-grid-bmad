@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-26"
+last_updated: "2026-12-27"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -4471,9 +4471,9 @@ items:
      impact: user-visible, effort: m,
      title: "A Public Service event type, set from the post-extraction call (POC first, then the gate, then the web inputs)",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-25-public-service-event-type.md],
-     stories: [11-38-measure-how-precisely-the-post-extraction-call-can-tell-a-public-service-post-read-only-poc],
+     stories: [11-38-measure-how-precisely-the-post-extraction-call-can-tell-a-public-service-post-read-only-poc, 11-39a-let-the-replay-gate-ab-a-second-call-change],
      touches: [pkg:shared-types, pkg:domain, app:backend, web:events, cross:ai-extraction, cross:prd, cross:i18n],
-     note: "Owner 2026-12-25: type only, shown mixed with events, no Youth & Student category, POC of the second call before the build. Stories 11.38, 11.39, 11.40 in slice L15; slice L9 waits for it."}
+     note: "Owner 2026-12-25: type only, shown mixed with events, no Youth & Student category, POC of the second call before the build. Stories 11.38, 11.39a, 11.39, 11.40 in slice L15; slice L9 waits for it."}
 
   IDEA-261225-kv9:
     {type: idea, status: backlog, created: 2026-12-25, parent: CC-261225-sda,
@@ -4760,6 +4760,33 @@ items:
      touches: [app:backend],
      note: "Deferred from: slice review of C17, round 2 (2026-12-27). 4 findings."}
 
+  FIND-261227-ui5:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "A stalled save leaves the coming-soon popup switch disabled: graphqlClient has no request timeout",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: code review of story-16-5-show-one-coming-soon-popup-and-record-interest, part B (2026-12-27). 1 finding."}
+
+  FIND-261227-3na:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Coming-soon popup: stale list shown as ready while it revalidates, a tap cancels that refetch, and analytics ids are read after the await",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: code review of story-16-5-show-one-coming-soon-popup-and-record-interest, part B round 2 (2026-12-27). 2 findings."}
+
+  FIND-261227-c8a:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Coming-soon popup: failed save leaves stale switch, focus-restore flag and fallback gaps, unknown change silent, browser a11y cases and analytics wording due with Story 16.8",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: slice review of C20 (Story 16.5 part B), round 1 (2026-12-27). 6 findings."}
+
+  FIND-261227-2zz:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Coming-soon popup: stale error for one render at reopen, silent failure after close, no retry on loadError, no-op focus leaves tabindex, a11y labels differ from shipped words",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: slice review of C20 (Story 16.5 part B), round 2 (2026-12-27). 7 findings."}
   FIND-261227-emq:
     {type: finding, status: backlog, created: 2026-12-27, impact: compliance, effort: s,
      parent: BUG-261225-kcu,
@@ -4774,3 +4801,100 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:events/EventCard, pkg:ui, cross:ux-tokens],
      note: "Deferred from: Story 15.8, web part (2026-12-27). 1 finding (the prototype frame and manifest entry; the live card, tests and a11y cases are built). Owner decision 2026-12-27 (answered by the root under the owner's delegation): defer to a bmad-ux run that supplies a frame; design-artifacts is not edited here."}
+  FIND-261227-h3j:
+    {type: finding, status: done, created: 2026-12-27, fixed: 2026-12-27, impact: user-visible, effort: s,
+     title: "Infinite scroll can stall when the sentinel stays in range after a load, because the observer only reports changes",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui, web:events],
+     note: "Deferred from: quick-dev of fix-infinite-scroll-observer-entries (2026-12-27). 1 finding."}
+
+  CC-261227-6ji:
+    {type: proposal, status: triaged, created: 2026-12-27, impact: compliance, effort: l,
+     title: "Public launch readiness: consent screen, opt-in personalization, sign-out reset, hardening",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     touches: [web:auth, web:settings, app:backend, pkg:database, pkg:analytics, cross:prd, cross:architecture]}
+
+  FIND-261227-skw:
+    {type: finding, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: m,
+     title: "Counsel review and data protection impact assessment of personalization are not done at launch",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     touches: [cross:process],
+     note: "Owner decision 2026-12-27: launch with opt-in first. PP 33/2026 sanctions from 2027-01-16."}
+
+  FIND-261227-9k2:
+    {type: finding, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: m,
+     title: "Analytics and session replay run for signed-out visitors without consent",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     touches: [pkg:analytics, app:backend]}
+
+  IDEA-261227-pej:
+    {type: idea, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: l,
+     title: "Self-service account deletion and data export",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     touches: [web:settings, app:backend],
+     note: "Until then requests arrive by email."}
+
+  IDEA-261227-lqy:
+    {type: idea, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: internal, effort: xs,
+     title: "Bring back the Discovery comparison group once there are enough users",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     touches: [pkg:analytics],
+     note: "PostHog flag discovery-personalization is test 100% since 2026-12-27."}
+
+  FIND-261227-s2r:
+    {type: finding, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: m,
+     title: "Terms acceptance is enforced by the consent screen only; the API does not refuse writes of an account that has not accepted",
+     ref: [planning-artifacts/epic-readiness/epic-17-readiness.md],
+     touches: [app:backend],
+     note: "Owner decision 2026-12-27 (D2): screen only at launch."}
+
+  FIND-261227-3mh:
+    {type: finding, status: backlog, created: 2026-12-27, impact: user-visible, effort: s,
+     title: "An event correction applies at once, with no per-user limit and no copy of the old values",
+     ref: [planning-artifacts/epic-readiness/epic-17-readiness.md],
+     touches: [web:events, app:backend],
+     note: "Owner 2026-12-27: the per-user limit goes into Story 17.3. Keeping the old values stays open."}
+
+  FIND-261227-hmp:
+    {type: finding, status: backlog, created: 2026-12-27,
+     impact: internal, effort: s,
+     title: "Replay gate second-call candidate: muted console, no quota estimate in plan, baseline ref SHA not recorded",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of 11-39a-let-the-replay-gate-ab-a-second-call-change (2026-12-27). 3 findings."}
+
+  FIND-261227-xzn:
+    {type: finding, status: backlog, created: 2026-12-27,
+     impact: internal, effort: s,
+     title: "Replay gate second-call candidate: resume rebuilds posts for a caption-only call, release id prefixes",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review round 3 of 11-39a-let-the-replay-gate-ab-a-second-call-change (2026-12-27). 2 findings."}
+
+  FIND-261227-3el:
+    {type: finding, status: backlog, created: 2026-12-27, impact: user-visible, effort: s,
+     title: "Finished event pairs stay pending in the moderator queue: nothing runs the expiry tool",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: quick-dev of dedup-review-active-events-only (2026-12-27). 1 finding."}
+
+  FIND-261227-zav:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Live dedup runs never close the shadow escalation issue of a finished pair",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: quick-dev of dedup-review-active-events-only (2026-12-27). 1 finding."}
+
+  FIND-261227-4lt:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Catalogue version: column test scope beyond the field map, no guard on the rules-version bump, client contract of a null or per-page version, unbounded sum if the sweep stalls",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-16-3-tell-clients-when-the-event-catalogue-has-changed (2026-12-27). 3 findings."}
+
+  FIND-261227-7lz:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: m,
+     title: "Catalogue version: no time component, no epoch, no timeout on the read, no bulk-write cost measure",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-16-3-tell-clients-when-the-event-catalogue-has-changed, round 3 (2026-12-27). 4 findings."}

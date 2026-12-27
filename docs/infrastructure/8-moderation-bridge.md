@@ -1,6 +1,6 @@
 # Moderation bridge
 
-How an AI session with no database credentials works the moderator queues. Skills: `.claude/skills/moderation-bridge` (the shared rules and the client) and `moderator-report-review`, `moderator-location-review`, `moderator-classification-review`, `moderator-payload-review`. The dedup queue keeps its own bridge (`7-event-dedup.md`, AD-45).
+How an AI session with no database credentials works the moderator queues. Skills: `.claude/skills/moderation-bridge` (the shared rules and the client) and `moderator-report-review`, `moderator-location-review`, `moderator-classification-review`, `moderator-payload-review`, `moderator-reextract-event`. The dedup queue keeps its own bridge (`7-event-dedup.md`, AD-45).
 
 ## How it works
 
@@ -14,11 +14,12 @@ How an AI session with no database credentials works the moderator queues. Skill
 
 | Queue | Actions |
 |---|---|
-| `reports` | `dismiss`, `restore`, `uphold`, `uphold-hide` |
+| `reports` | `dismiss`, `restore`, `uphold`, `uphold-hide`. A finished event (the last day any schedule covers is before today's UTC date) whose pending reports are all `cancelled` is left out: its reports stay pending, the export lists it in `finishedSkipped`, and `validate` and `apply` answer `not-pending` for it. `dangerous` and `personal` reports are reviewed whatever the date |
 | `default-locations` | `accept`, `revert`, `approve`, `reject`, `correct`, `set` |
 | `account-types` | `classify` |
 | `unprocessed-payloads` | `delete` (soft) |
 | `ghost-posts` | none, export only: a check for stored posts with no caption, no media and no permalink (`profile-page`: left by a vendor error item; `empty-permalink`: needs a look), with the number of events linked to each |
+| `reextract` | one post's extraction, on request (`9-reextract-bridge.md`): its own job and environment `reextract`, encrypted request, no action list, evidence hash or per-run cap |
 
 **What bounds a decision.** The action list is closed. A decision carries the hash of the evidence it was made on and is refused when the item changed. A location correction can only copy a place of the account's own events. A run takes at most `MODERATION_PER_RUN_CAP` decisions (25, ceiling 100). `MODERATION_APPLY_DISABLED` switches writing off.
 
@@ -28,7 +29,7 @@ How an AI session with no database credentials works the moderator queues. Skill
 
 **Audit and undo.** `reviewed_by_moderator_id` holds the invoking moderator, so the database does not tell an AI decision from a manual one. The record of AI decisions is the workflow's run history (run name, and the decisions in the log), which GitHub keeps for the repository's log retention only. In the app, a payload delete, a resolved report and a classification have no undo button; the rows are kept, so SQL can put them back. A hidden event is restored in Moderator Items or with `restoreEvent`; its registration phone numbers are not brought back.
 
-**Not covered.** Actor run replay and payload reprocessing need the scraper and AI services and stay in Moderator Tools. Re-extract has its own bridge (`9-reextract-bridge.md`). Link blocks and permanent event deletion are not offered.
+**Not covered.** Actor run replay and payload reprocessing need the scraper and AI services and stay in Moderator Tools. Re-extracting a post is the `reextract` queue (`9-reextract-bridge.md`). Link blocks and permanent event deletion are not offered.
 
 **Side effects on a runner.** No email or queue service is configured there: a location edit sends no moderator alert, and a classification starts no first scrape (the daily batch does).
 

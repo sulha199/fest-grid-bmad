@@ -170,12 +170,6 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
     enabled: timezoneSettled,
   });
 
-  const { sentinelRef } = useInfiniteScroll({
-    hasNextPage: !!hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  });
-
   const { mutate: toggleFavorite } = useToggleFavoriteMutation(graphqlClient, {
     onMutate: async (variables) => {
       await queryClient.cancelQueries({ queryKey: ["events", "account"] });
@@ -236,6 +230,13 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
       })),
     })
   );
+
+  const { sentinelRef } = useInfiniteScroll({
+    hasNextPage: !!hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    progressKey: events.length,
+  });
 
   const handleSearchSubmit = useMemo(
     () => (searchQuery: string) => {

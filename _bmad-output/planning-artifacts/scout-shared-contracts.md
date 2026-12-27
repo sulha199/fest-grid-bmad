@@ -149,14 +149,20 @@ The column list is AD-71 rule 5, written once in code as `CATALOGUE_CHANGE_COLUM
 ```sql
 -- read
 SELECT COALESCE(sum(n), 0)::text FROM event_catalogue_changes;
--- compaction (one statement; safe when two run at once; does nothing when there is nothing to fold)
-WITH moved AS (DELETE FROM event_catalogue_changes WHERE xact_id <> 0 RETURNING n)
-INSERT INTO event_catalogue_changes AS c (xact_id, n)
-SELECT 0, sum(n) FROM moved HAVING count(*) > 0
-ON CONFLICT (xact_id) DO UPDATE SET n = c.n + EXCLUDED.n;
+-- compaction (one statement; safe when two run at once; returns the number of rows folded; writes nothing when there is nothing to
+-- fold, except that it recreates a missing base row, so the row count of the table is stable after a seed emptied it)
+WITH moved AS (DELETE FROM event_catalogue_changes WHERE xact_id <> 0 RETURNING n),
+folded AS (
+  INSERT INTO event_catalogue_changes AS c (xact_id, n)
+  SELECT 0, COALESCE(sum(n), 0) FROM moved
+  HAVING count(*) > 0 OR NOT EXISTS (SELECT 1 FROM event_catalogue_changes WHERE xact_id = 0)
+  ON CONFLICT (xact_id) DO UPDATE SET n = c.n + EXCLUDED.n
+  RETURNING 1
+)
+SELECT count(*)::int AS folded FROM moved;
 ```
 
-Checked on a scratch Postgres 16 on 2026-12-25: a 50-row insert raises the sum by 1; an update of another column or to the same value by 0; a rollback by 0; a role without a grant on the table can write events; of two overlapping transactions the one that commits last still raises the sum; six compactions at once keep it.
+Checked on a scratch Postgres 16 on 2026-12-25: a 50-row insert raises the sum by 1; an update of another column or to the same value by 0; a rollback by 0; a role without a grant on the table can write events; of two overlapping transactions the one that commits last still raises the sum; six compactions at once keep it (checked on the earlier form of the statement, without the base-row recreation and the count; Story 16.3 re-checked the shipped form with two connections, one held open in a transaction, and the sum and the folded counts are exact).
 
 `TRUNCATE` fires no row trigger; nothing in the app truncates these tables.
 
@@ -429,7 +435,7 @@ syncScoutNotificationInterest(tx, userId): Promise<FeatureInterestChange>;    //
 export const EVENT_SEARCH_RULES_VERSION = 1;
 export const CATALOGUE_CHANGE_COLUMNS: { events: string[]; schedules: string[]; posts: string[] };
 readCatalogueVersion(): Promise<string | null>;                               // '<rules>:<sum>'; null and one log line on an error
-compactCatalogueChanges(): Promise<number>;                                   // rows folded
+compactCatalogueChanges(): Promise<number>;                                   // rows folded; recreates a missing base row (0, 0) even when it folds nothing
 ```
 
 - Create, restore, delete and the bell run in one transaction that starts with `lockUserRow`; inside it, statements one after another (never `Promise.all`: one connection).
@@ -524,9 +530,11 @@ interface ComingSoonDialogProps {
   open: boolean; onOpenChange(open: boolean): void;
   title: string; description: string; showProBadge?: boolean;
   interested: boolean;                       // what the server holds
-  interestStatus: 'loading' | 'ready' | 'saving' | 'error';
+  interestStatus: 'loading' | 'ready' | 'saving' | 'error' | 'loadError';   // 'loadError': the stored list could not be read (switch stays disabled); 'error': a save failed
   onInterestedChange(next: boolean): void;
-  labels: { proBadge: string; switchLabel: string; switchOn: string; switchOff: string; hintOn: string; hintOff: string; error: string; close: string };
+  labels: { proBadge: string; switchLabel: string; switchOn: string; switchOff: string; hintOn: string; hintOff: string; error: string; loadError: string; close: string };
+  returnFocusTo?: React.RefObject<HTMLElement | null>;   // the element to give focus back to on close (the wrapper passes the one focused when the popup was asked for, before any sign-in)
+  className?: string;
 }
 // packages/ui/src/features/scout/ScoutLocationDialog.tsx (16.7)
 interface ScoutLocationDialogProps {

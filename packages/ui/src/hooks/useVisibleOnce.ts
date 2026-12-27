@@ -45,8 +45,7 @@ export function useVisibleOnce({
 
     const observer = new IntersectionObserver(
       (entries) => {
-        const [entry] = entries;
-        if (entry.isIntersecting && !hasFiredRef.current) {
+        if (entries.some((e) => e.isIntersecting) && !hasFiredRef.current) {
           hasFiredRef.current = true;
           setIsVisible(true);
           observer.disconnect();

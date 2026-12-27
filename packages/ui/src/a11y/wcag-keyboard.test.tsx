@@ -8,6 +8,8 @@
 import React from 'react';
 import { DiscoveryTitleRow } from '../features/events/DiscoveryTitleRow';
 import { EventActionsMenu as ListOptionsMenu, PLAIN_OVERFLOW_TRIGGER_CLASS } from '../features/events/EventActionsMenu';
+import { ComingSoonHarness, comingSoonProps } from './coming-soon-support';
+import { ComingSoonDialog } from '../core/coming-soon-dialog';
 import { ContactSectionHarness, phoneOption, whatsAppOption } from './registration-contact-support';
 import { render, screen, cleanup, fireEvent, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -1262,6 +1264,92 @@ describe('keyboard: the price section (Story 12.6 Part B)', () => {
     await user.tab();
     await user.tab();
     expect(document.body).toHaveFocus();
+  });
+});
+
+describe('keyboard: coming-soon popup (Story 16.5)', () => {
+  it('opens with the switch focused, keeps Tab inside, Space toggles through the callback, Escape closes and focus returns to the opener', async () => {
+    const user = userEvent.setup();
+    const onInterestedChange = vi.fn();
+    render(<ComingSoonHarness over={{ onInterestedChange }} />);
+    const opener = screen.getByRole('button', { name: 'Open popup' });
+    await user.click(opener);
+    const dialog = await screen.findByRole('dialog');
+    await vi.waitFor(() => expect(screen.getByRole('switch')).toHaveFocus());
+    await user.keyboard(' ');
+    expect(onInterestedChange).toHaveBeenCalledWith(true);
+    for (let i = 0; i < 4; i++) {
+      await user.tab();
+      expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    }
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+
+  it('while loading, focus starts on Close (the switch is disabled)', async () => {
+    const user = userEvent.setup();
+    render(<ComingSoonHarness over={{ interestStatus: 'loading' }} />);
+    await user.click(screen.getByRole('button', { name: 'Open popup' }));
+    await screen.findByRole('dialog');
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus());
+  });
+});
+
+describe('keyboard: coming-soon popup after a failed read (Story 16.5 review patch)', () => {
+  it('with loadError, focus starts on Close (the switch is disabled) and Escape returns focus to the opener', async () => {
+    const user = userEvent.setup();
+    render(<ComingSoonHarness over={{ interestStatus: 'loadError' }} />);
+    const opener = screen.getByRole('button', { name: 'Open popup' });
+    await user.click(opener);
+    await screen.findByRole('dialog');
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus());
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+});
+
+describe('keyboard: coming-soon popup while saving (Story 16.5 review patch)', () => {
+  it('a Space on the switch enters saving, and when saving ends focus is back on the switch', async () => {
+    const user = userEvent.setup();
+    let finish: () => void = () => {};
+    function SavingHarness() {
+      const [status, setStatus] = React.useState<'ready' | 'saving'>('ready');
+      return (
+        <ComingSoonDialog
+          {...comingSoonProps({ interestStatus: status })}
+          onInterestedChange={() => {
+            // What the browser does when the focused button becomes disabled: focus is dropped.
+            (document.activeElement as HTMLElement | null)?.blur();
+            setStatus('saving');
+            finish = () => setStatus('ready');
+          }}
+        />
+      );
+    }
+    render(<SavingHarness />);
+    const toggle = screen.getByRole('switch');
+    await vi.waitFor(() => expect(toggle).toHaveFocus());
+    await user.keyboard(' ');
+    await vi.waitFor(() => expect(screen.getByRole('switch')).toBeDisabled());
+    React.act(() => finish());
+    await vi.waitFor(() => expect(screen.getByRole('switch')).toBeEnabled());
+    await vi.waitFor(() => expect(screen.getByRole('switch')).toHaveFocus());
+  });
+
+  it('with the switch disabled during a save, Tab stays inside, Escape still closes and focus returns to the opener', async () => {
+    const user = userEvent.setup();
+    render(<ComingSoonHarness over={{ interestStatus: 'saving' }} />);
+    const opener = screen.getByRole('button', { name: 'Open popup' });
+    await user.click(opener);
+    await screen.findByRole('dialog');
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus());
+    await user.tab();
+    expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
   });
 });
 

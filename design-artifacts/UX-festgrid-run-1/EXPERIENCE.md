@@ -613,6 +613,95 @@ project-wide rules are in `_bmad-output/project-context.md`, "Accessibility (WCA
   rules and approved by the owner. The action bar, sheet and filter prototypes are translated during `bmad-dev-story`
   of their stories using these rules; they are not updated first.
 
+### Planned: Epic 13 series card [PLANNED: Story 13.4; not yet built]
+
+*Added 2026-12-27 from the owner's choice in chat (design "C2"). Reference drawing with fictional data:
+`prototypes/neobrutalism/event-series-card.html` (layout only, not a parity contract; the tokens and the rules above win).*
+
+- **Where:** the default Discovery list, for a collapsed series (AD-63 Rule 7). The card stands for the nearest upcoming
+  occurrence among those matching the current filters and opens that occurrence.
+- **Image:** the grid card's image, category pill and favorite button as today, plus a count pill at the lower left:
+  "N LOKASI" / "N locations", or "N JADWAL" / "N dates" when every occurrence is at one place. N counts the matching
+  occurrences' places (or dates), the shown one included.
+- **Body:** status pill of the nearest occurrence, then the title, then **at most three rows**. The rows replace the
+  date line and the venue line of a normal card: date, place, distance.
+- **Which rows:** (1) the nearest date; (2) the nearest location, on a green row; (3) the best balance of the two
+  (`[ASSUMPTION]` the lowest sum of date rank and distance rank among the rest, a tie going to the nearer one). One
+  occurrence that fills two places takes one row, and the next best fills the free row. Rows are ordered by date.
+- **No user location:** the three soonest occurrences, with no distance and no green row.
+- **One place, several dates:** the venue line shows the place once (distance in the meta position); the rows carry
+  dates only.
+- **Fewer than three:** only the rows that exist. A filter narrows both the rows and the count.
+- **Unchanged:** the highlight footer stays the highlight. The card stays one link; the rows are text, never controls
+  (A-5). A long place name is cut with an ellipsis, and the row's full text stays available to a screen reader.
+
+### Planned: Epic 13 event detail in a group [PLANNED: Story 13.4; not yet built]
+
+*Added 2026-12-27: the owner asked to record the design shown in chat. Reference screenshots with fictional data:
+`prototypes/neobrutalism/event-detail-group-series-and-programme.png` and `event-detail-group-activity.png` (the real
+detail page with the group parts drawn on it; layout only, not a parity contract; the tokens and the rules above win).*
+
+The detail page (page and modal) of an event in a group, or of the main event of an activity group, gains a **group box**
+and a **member list**. Nothing else on the page changes.
+
+**Group box:** directly under the title. The whole box is one link: group icon, small label, name, one line, chevron.
+
+| Page | Label (ID / EN) | Name | Line | Opens |
+|---|---|---|---|---|
+| Series member | "Bagian dari seri" / "Part of the series" | Group name | "N lokasi" (or "N jadwal" at one place) and the month | Group page |
+| Programme member | "Bagian dari program" / "Part of the programme" | Group name | "N acara" and the dates | Group page |
+| Main event of an activity group | "Acara ini punya" / "This event has" | "N kegiatan pendukung" / "N side activities" | The next activity's name and date | `[ASSUMPTION]` Group page |
+| Activity of a main event (brand yellow box) | "Bagian dari acara" / "Part of the event" | Main event name | Its date and place | The main event's page |
+
+**Member list:** its own section after "Jadwal & tahapan" and before "Sumber", with the page's tag-and-title heading and
+one bordered list. Each row is one link: date, name, second line, chevron.
+
+| Group | Tag and title (ID; EN) | Rows | Row content |
+|---|---|---|---|
+| Series | "SERI", "Lokasi & jadwal"; "SERIES", "Places and dates" | Every active member by date, the open one marked "Halaman ini" / "This page" (not a link) | Date, place, day and time, distance |
+| Programme | "PROGRAM", "Acara dalam program"; "PROGRAMME", "In this programme" | As for a series | Date, event name, place and time |
+| Activity group, on the main event | "KEGIATAN", "Kegiatan pendukung"; "ACTIVITIES", "Side activities" | Every active activity by date | Date, name, place and time |
+| Activity group, on an activity | "KEGIATAN", "Kegiatan lain"; "ACTIVITIES", "Other activities" | The main event first, marked "Acara utama" / "Main event", then the other activities | As above |
+
+- **Distance (series only):** shown, with the nearest row on green, only when the user's location is known. Green is not
+  the only signal: the row's accessible name says it is the nearest.
+- **More than five members:** `[ASSUMPTION]` the next five by date, then "Lihat semua (N)" / "See all (N)" to the group
+  page. Not drawn.
+- **Names only:** neither the box nor a row shows or words an activity type (AD-60 Rule 5).
+- **Controls:** the box and the rows hold no other control (A-5); each target is at least 44 px high.
+- **Not designed yet:** the dark theme and the desktop width. The group page is the next section.
+
+### Planned: Epic 13 group page [PLANNED: Story 13.4; not yet built]
+
+*Added 2026-12-27: the owner asked to record the design shown in chat. Reference screenshot with fictional data:
+`prototypes/neobrutalism/group-page-series-programme-activity.png` (drawn on the app's own header and tab bar; layout
+only, not a parity contract; the tokens and the rules above win).*
+
+The page a group box of the detail page opens. It lists the group's **active** members; every member is reachable
+(PRD 3.20).
+
+- **Shell:** the app header and the bottom tab bar, as on an account page. No filter bar, no view tabs, and no back or
+  share button of its own.
+- **Title block:** a kind tag, the group name as the `h1`, and one line.
+
+| Group | Tag (ID / EN) | Line |
+|---|---|---|
+| Series | "SERI" / "SERIES" | "N lokasi" (or "N jadwal" at one place) and the date range |
+| Programme | "PROGRAM" / "PROGRAMME" | "N acara" and the date range |
+| Activity group | "ACARA & KEGIATAN" / "EVENT & ACTIVITIES" | "N kegiatan pendukung" and the date range |
+
+- **Series:** a two-option control "Tanggal | Terdekat" / "Date | Nearest" (date first; the look of the Card and Calendar
+  view tabs), then one list. A row: day and month, place, weekday and time, distance. The nearest row is green and also
+  says "terdekat" / "nearest". "Terdekat" orders by distance. When the user's location is unknown there is no control,
+  no distance and no green row. `[ASSUMPTION]` The same when every occurrence is at one place.
+- **Programme:** one list per day under a day heading, by start time. A row: time, event name, place.
+- **Activity group:** "Acara utama" / "Main event" with the main event's row on brand yellow, then "Kegiatan pendukung"
+  / "Side activities" by date. A row: day and month, name, place and time.
+- **Names only:** no activity type is shown or worded (AD-60 Rule 5).
+- **Controls:** each row is one link with no control inside (A-5), at least 44 px high. The series control carries one
+  state signal (project accessibility rules).
+- **Not designed yet:** the empty state (no active member), loading and error, the dark theme and the desktop width.
+
 ### Soft Delete with Undo (Notification Toast)
 
 *Scoped to the Soft Delete with Undo pattern (State Patterns above) — added 2026-08-06 alongside its immediate-commit revision, following an ad-hoc accessibility review (`review-accessibility-soft-delete-undo.md`).*

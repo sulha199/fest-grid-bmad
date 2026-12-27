@@ -1688,7 +1688,9 @@ export async function seedDatabase(connectionString?: string): Promise<void> {
     await migrateEnumTypes(sqlClient);
 
     await db.transaction(async (tx) => {
-      for (const table of getTablesInDeleteOrder(['reports'])) {
+      // `event_catalogue_changes` is not a fixture table: it is the counter of catalogue changes (Story 16.3). Deleting it would drop its
+      // base row and send the version backwards, so the seed leaves it alone; the triggers count the seed's own writes.
+      for (const table of getTablesInDeleteOrder(['reports', 'event_catalogue_changes'])) {
         await tx.delete(table);
       }
 

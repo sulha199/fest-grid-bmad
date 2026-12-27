@@ -7,7 +7,7 @@ import type { GateArm } from './gate-types.js';
 
 /** A gate is at least this many interleaved runs (A4); fewer only as a rehearsal. */
 export const MIN_GATE_RUNS = 6;
-/** The second call of one arm of one post is at most two requests (arm X, then the tier call); two arms: four per post, run 1 only (owner 2026-12-22). */
+/** The second call of one arm of one post is at most two requests (arm X, then the tier call); two arms: four per post (run 1 only, owner 2026-12-22; every run for a declared second-call candidate, Story 11.39a). */
 export const SECOND_CALL_REQUESTS_PER_POST = 4;
 
 export interface GatePlanCell {
@@ -20,9 +20,9 @@ export interface GatePlanCell {
 
 export interface GatePlan {
   cells: GatePlanCell[];
-  /** Two main calls per post per run. */
+  /** Two main calls per post per run (one, shared by both arms, for a declared second-call candidate). */
   mainRequests: number;
-  /** The most the second calls of run 1 can add. */
+  /** The most the second calls can add (run 1 only; every run for a declared second-call candidate). */
   secondRequestsMax: number;
   /** The most requests a full run can make, before any retry. */
   ceiling: number;
@@ -33,7 +33,7 @@ export function armOrder(run: number, postIndex: number): readonly [GateArm, Gat
   return (run + postIndex) % 2 === 0 ? ['A', 'B'] : ['B', 'A'];
 }
 
-export function planGate(postCount: number, runs: number): GatePlan {
+export function planGate(postCount: number, runs: number, secondCallCandidate = false): GatePlan {
   if (!Number.isInteger(postCount) || postCount < 1) throw new Error('a gate needs at least one post');
   if (!Number.isInteger(runs) || runs < 1) throw new Error('--runs must be a positive whole number');
   const cells: GatePlanCell[] = [];
@@ -42,8 +42,9 @@ export function planGate(postCount: number, runs: number): GatePlan {
       armOrder(run, postIndex).forEach((arm, i) => cells.push({ run, postIndex, arm, position: i === 0 ? 0 : 1 }));
     }
   }
-  const mainRequests = cells.length;
-  const secondRequestsMax = SECOND_CALL_REQUESTS_PER_POST * postCount;
+  // A declared second-call candidate shares one main answer per step (two cells, one request) and runs both second calls in every run.
+  const mainRequests = secondCallCandidate ? postCount * runs : cells.length;
+  const secondRequestsMax = SECOND_CALL_REQUESTS_PER_POST * postCount * (secondCallCandidate ? runs : 1);
   return { cells, mainRequests, secondRequestsMax, ceiling: mainRequests + secondRequestsMax };
 }
 

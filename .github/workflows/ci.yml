@@ -94,7 +94,7 @@ jobs:
         run: node --test scripts/turbo-inputs.test.mjs
 
       - name: Moderation bridge client tests
-        run: node --test .claude/skills/moderation-bridge/bridge.test.mjs .claude/skills/moderator-reextract-event/reextract-bridge.test.mjs
+        run: node --test .claude/skills/moderation-bridge/bridge.test.mjs .claude/skills/moderator-reextract-event/reextract-queue.test.mjs
 
       - name: Run lint
         run: pnpm run lint
