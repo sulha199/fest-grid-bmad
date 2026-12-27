@@ -1778,6 +1778,11 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `recordDiscoveryRead` runs two statements on a first call (open days, discovered); one combined upsert would save one statement if the count matters.
 - Closed by Story 15.9: the duplicate user-settings read of `recordDiscoveryRead` (the result is passed in) and the signed-in `ids` label `source: OWN` without reading the user's setting.
 
+## Deferred from: Story 15.9, web part (2026-12-27)
+
+- The threshold is met at once when a stored bucket holds 30 ids or fewer (20 or fewer remain after the first 10 cards), so a batch is asked for on load. When that first read also built the bucket inline, the budget slot is only minutes old and the batch is refused (the known consequence of AD-66 rule 6, entry above); the client then continues in date order and does not ask again. Measure the answered share on production before deciding on a separate interval.
+- A batch answer that arrives after the date continuation has begun is dropped (new entries would sit ahead of cards already shown); its ids come back in date order if they fit the window. The call has already counted toward the two per visit.
+
 ## Deferred from: Story 15.10 (2026-12-26)
 
 - `resetPersonalization` and the personalization switch use the request clock for `reset_at` and `inputs_changed_at`; two API Lambdas with a skew can order a reset and a build wrongly by that skew (a build read just after the reset may be revoked, or a read just before it may write at most 50 ids). Not measured; acceptable at the expected skew of milliseconds.

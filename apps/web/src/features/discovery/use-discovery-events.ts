@@ -6,6 +6,7 @@ import { useFeatureFlagVariant } from "@festgrid/analytics"
 import {
   GetDiscoveryDocument,
   useGetMySettingsQuery,
+  useNextDiscoveryBatchMutation,
   useRefreshDiscoveryBucketMutation,
   DiscoveryList,
   DiscoverySource,
@@ -26,6 +27,8 @@ import {
   getFrozenPersonalized,
   getVisitDay,
   listEpoch,
+  MAX_NEXT_BATCH_CALLS,
+  MAX_PINNED_ENTRIES,
   peekVisitDay,
   selectPinnedList,
   selectShownIds,
@@ -39,6 +42,8 @@ export const DISCOVERY_FLAG_KEY = "discovery-personalization"
 export const DISCOVERY_FLAG_TIMEOUT_MS = 1000
 /** A signed-in viewer's first request waits for `getMySettings` (owner, 2026-12-27); a read that stays pending (offline, paused) ends this wait. */
 export const DISCOVERY_SETTINGS_TIMEOUT_MS = 3000
+/** Story 15.9 AC 17: the next batch is asked for when this many bucket cards or fewer remain (PRD: "about 20"; an untested start value). */
+export const NEXT_BATCH_REMAINING_THRESHOLD = 20
 
 /** The three kinds of request of one list: the first answer, a slice of the pinned ids, the date-order continuation. */
 export type DiscoveryPageParam =
@@ -439,6 +444,56 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
       setIsRefreshing(false)
     }
   }, [enabled, ready, firstLoaded, list, viewer, signedIn, personalizationAvailable, personalized, mutate, timezone, coordinate, queryClient, queryKey])
+
+  // ---- the next batch (Story 15.9, AD-66 rule 8): once per crossing of "about 20 bucket cards remain", twice per visit and list ----
+  // Non-Blocking: no overlay, no toast, no error. A refused, empty or failed answer appends nothing and is not asked again in this visit; the
+  // list then goes on in date order (the continuation freezes `excludeIds`).
+  const batchRemaining = useDiscoveryListStore((state) => {
+    const pinned = selectPinnedList(state, list, viewer)
+    return pinned && pinned.entries.length > 0 && pinned.continuation.length === 0 ? pinned.entries.length - pinned.requestedCount : null
+  })
+  const batchCalls = useDiscoveryListStore((state) => selectPinnedList(state, list, viewer)?.nextBatchCalls ?? 0)
+  const batchMutation = useNextDiscoveryBatchMutation(graphqlClient)
+  const batchMutate = batchMutation.mutateAsync
+  const batchInFlight = useRef(false)
+  // `viewer:list` of the visit (by generation) whose last batch answer added nothing: not retried in this visit.
+  const batchGaveUp = useRef(new Set<string>())
+  const batchReady = enabled && ready && signedIn && personalizationAvailable && personalized && query.status === "success"
+  const batchBusy = isRebuilding || isRefreshing
+  useEffect(() => {
+    if (!batchReady || batchBusy || batchInFlight.current) return
+    if (batchRemaining === null || batchRemaining > NEXT_BATCH_REMAINING_THRESHOLD || batchCalls >= MAX_NEXT_BATCH_CALLS) return
+    const generation = visitGeneration()
+    const giveUpKey = `${generation}:${viewer}:${list}`
+    if (batchGaveUp.current.has(giveUpKey)) return
+    const store = useDiscoveryListStore.getState()
+    const pinned = selectPinnedList(store, list, viewer)
+    if (!pinned || !store.claimNextBatchCall(list)) return
+    const epoch = listEpoch(viewer, list)
+    batchInFlight.current = true
+    batchMutate({
+      list,
+      timezone,
+      excludeIds: pinned.entries.slice(0, MAX_PINNED_ENTRIES).map((entry) => entry.id),
+      ...(coordinate ? { latitude: coordinate.latitude, longitude: coordinate.longitude } : {}),
+    })
+      .then((result) => {
+        // The visit ended or the order was replaced meanwhile: the answer is not for this list any more.
+        if (generation !== visitGeneration() || epoch !== listEpoch(viewer, list)) return
+        const before = selectPinnedList(useDiscoveryListStore.getState(), list, viewer)?.entries.length ?? 0
+        useDiscoveryListStore.getState().appendBatch(list, result.nextDiscoveryBatch)
+        const after = selectPinnedList(useDiscoveryListStore.getState(), list, viewer)?.entries.length ?? 0
+        if (after === before) batchGaveUp.current.add(giveUpKey)
+      })
+      .catch(() => {
+        batchGaveUp.current.add(giveUpKey)
+      })
+      .finally(() => {
+        batchInFlight.current = false
+      })
+    // `coordinate` is read at the moment of the call only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [batchReady, batchBusy, batchRemaining, batchCalls, viewer, list, batchMutate, timezone])
 
   // Story 15.8: a dismissed card leaves the list at once (the id stays pinned, so Undo puts it back in place); the server drops it on every read.
   const dismissedIds = useDiscoveryListStore((state) => state.dismissedIds)

@@ -1,0 +1,5 @@
+# Story 15.9 (AD-66 rule 8, contracts 3 and 4.2): up to 200 further ranked ids, returned and not stored. An empty list is a normal answer
+# (refused, used up, not available): the client continues in date order.
+mutation nextDiscoveryBatch($list: DiscoveryList!, $timezone: String, $excludeIds: [ID!], $latitude: Float, $longitude: Float) {
+  nextDiscoveryBatch(list: $list, timezone: $timezone, excludeIds: $excludeIds, latitude: $latitude, longitude: $longitude)
+}

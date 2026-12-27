@@ -2659,6 +2659,17 @@ export type GetDiscoveryQueryVariables = Exact<{
 
 export type GetDiscoveryQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, eventName: string, slug: string, isFavorited: boolean, favoriteCount: number, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, highlight: string | null, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, datePrecision: DatePrecision, id: string, isMainSchedule: boolean, eventStartDate: string, eventStartTime: string | null, eventEndDate: string | null, eventEndTime: string | null, ticketPrice: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }>, discovery: { ids: Array<string>, generatedAt: string | null, stale: boolean, source: DiscoverySource } | null } };
 
+export type NextDiscoveryBatchMutationVariables = Exact<{
+  list: DiscoveryList;
+  timezone?: string | null | undefined;
+  excludeIds?: Array<string | number> | string | number | null | undefined;
+  latitude?: number | null | undefined;
+  longitude?: number | null | undefined;
+}>;
+
+
+export type NextDiscoveryBatchMutation = { nextDiscoveryBatch: Array<string> };
+
 export type DiscoveryInfoFieldsFragment = { ids: Array<string>, generatedAt: string | null, stale: boolean, source: DiscoverySource };
 
 export type RefreshDiscoveryBucketMutationVariables = Exact<{
@@ -4106,6 +4117,35 @@ export const useGetDiscoveryQuery = <
       {
     queryKey: ['getDiscovery', variables],
     queryFn: fetcher<GetDiscoveryQuery, GetDiscoveryQueryVariables>(client, GetDiscoveryDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const NextDiscoveryBatchDocument = new TypedDocumentString(`
+    mutation nextDiscoveryBatch($list: DiscoveryList!, $timezone: String, $excludeIds: [ID!], $latitude: Float, $longitude: Float) {
+  nextDiscoveryBatch(
+    list: $list
+    timezone: $timezone
+    excludeIds: $excludeIds
+    latitude: $latitude
+    longitude: $longitude
+  )
+}
+    `);
+
+export const useNextDiscoveryBatchMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<NextDiscoveryBatchMutation, TError, NextDiscoveryBatchMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<NextDiscoveryBatchMutation, TError, NextDiscoveryBatchMutationVariables, TContext>(
+      {
+    mutationKey: ['nextDiscoveryBatch'],
+    mutationFn: (variables?: NextDiscoveryBatchMutationVariables) => fetcher<NextDiscoveryBatchMutation, NextDiscoveryBatchMutationVariables>(client, NextDiscoveryBatchDocument, variables, headers)(),
     ...options
   }
     )};

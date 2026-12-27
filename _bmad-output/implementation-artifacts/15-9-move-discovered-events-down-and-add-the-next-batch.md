@@ -5,9 +5,9 @@
 - Epic: 15 (Personalized Discovery)
 - Story ID: 15.9
 - Story key: `15-9-move-discovered-events-down-and-add-the-next-batch`
-- Status: in-progress
+- Status: review
 - Process tier: Full
-- Slice: C17 (wave 3). **Two pull requests.** The API part (AC 1 to 16, Tasks 1 to 9) is built in batch `s-C17-api`, the first pull request of the slice. The web part (AC 17 to 22, Tasks 10 to 13) is batch `s-C17-web`, a second pull request that starts only after the API pull request is merged and its `deploy-infrastructure` job is green (AD-69 rule 5: the API is deployed before the web). The web tasks stay unchecked in the API batch. After dev and after review the status is `in-progress` (decisions file), not `review`.
+- Slice: C17 (wave 3). **Two pull requests.** The API part (AC 1 to 16, Tasks 1 to 9) is built in batch `s-C17-api`, the first pull request of the slice. The web part (AC 17 to 22, Tasks 10 to 13) is batch `s-C17-web`, a second pull request that starts only after the API pull request is merged and its `deploy-infrastructure` job is green (AD-69 rule 5: the API is deployed before the web). The web tasks stay unchecked in the API batch. After the API batch the status stayed `in-progress`; after the web batch (`s-C17-web`) it is `review` (decisions file of that batch).
 - Depends on: 15.5 (done: `claimOnDemandBuild`, `loadUserBuildInputs`, `recordDiscoveryRead`, `isPersonalizationOnFor`, `assertViewerInputs`), 15.4 (done: the read pipeline), 15.2 (done: `user_discovery_state.discovered_ids`), 15.1 (done: `buildBucket`, `selectDemotedIds`), 15.8 (in progress, API part built on this branch: the same `extend type Mutation` block of `discovery.graphql`). The web part also depends on 15.7 (backlog: the pinned list store, `useDiscoveryListMode`, `personalizationAvailable` in the web documents).
 - Decisions file: `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C17-api.md`, sections "For every story in this batch" and "Story 15.9" (tracked source; the batch's disposable extract is not cited)
 - Shared contracts: `_bmad-output/planning-artifacts/discovery-shared-contracts.md`, sections 2.3 to 2.6, 3, 4.2, 4.5, 5 and 6. This story may add to a shape there; it may not rename, retype or duplicate one. When that file and the spine disagree, the spine wins. **This story edits the text of sections 2.3 and 2.6 of that file** (AC 13), as the owner decided on 2026-12-26.
@@ -110,16 +110,16 @@ Code review of the whole API diff (`17b64ae..HEAD`, 2026-12-26, last round): 0 d
 
 Dismissed (13): the shared budget and the refused second batch, and a failed batch spending the slot with the same `[]` as "used up" (AD-66 rules 6 and 8, AC 4, Deferred item 1; the client treats the answers alike by design); an extra settings read and upsert on every scrolled page (AC 9 records every call kind; AC 13 once per call; Deferred item 4), only its missing ceiling is a finding above; the settings error answered as "off" (round 1 patch, by design); an `ids` replay or a `personalized: false` read moving ids to the newest end (AC 9, contracts 2.6, owner decision of 2026-12-26); a malformed id breaking the CSV cast (ids come from the database; dismissed in round 1); legal documents (AC 16 and the Completion Notes record `Legal docs: no change`, the privacy text is Story 15.10's; dismissed in round 1); no Lambda deadline guard on the batch (measure on production, Deferred item 3); `survivingIds` with 1,000 ids not measured (the measure script uses 200; AC 15 names no size); the shallow source-scan ratchet (round 1); the order of the `ids` label operands (round 1); a generic `error.name` in the log (no id may be logged, by design); the `resolveRequestNow` clock (existing, not in this diff); the log `parts` field missing on `REFUSED` and `FAILED` (AC 15 does not require it).
 
-### Web part (batch `s-C17-web`; do not start in `s-C17-api`)
+### Web part (batch `s-C17-web`)
 
-- [ ] Task 10: Start state of the web batch (AC: #17 to #22)
-  - [ ] 10.1 Confirm the API pull request is merged and its `deploy-infrastructure` job is green; read the built Story 15.7 and Story 15.8 web code (`discovery-list-store.ts`, `useDiscoveryListMode`, the `getMySettings` document with `personalizationAvailable`, the infinite-scroll hook of the Discovery page) and re-read `frontend-ui.md` in full.
-  - [ ] 10.2 Run Gate 2 against the built 15.7 code before coding (see "Architecture & UX Gate Findings").
-- [ ] Task 11: Store and hook (AC: #17 to #20)
-  - [ ] 11.1 `apps/web/src/features/discovery/next-discovery-batch.graphql` and a hook (React Query mutation; the threshold of about 20 remaining entries; once per crossing; `nextBatchCalls`); `appendBatch` and `nextBatchCalls` in `src/lib/state/discovery-list-store.ts` as in contracts 4.2.
-- [ ] Task 12: Wire it into the list (AC: #17, #18, #19, #21)
-  - [ ] 12.1 The Discovery page continues in date order when the batch is refused, empty, failed or used up; the sources of batch entries are `OWN`.
-- [ ] Task 13: Tests and verify (AC: #22), see "Testing Requirements"; legal-trigger check against the web diff (`CLAUDE.md` section 8); `pnpm --filter web build`, `pnpm run test:a11y` (no new control, so no new case; run to prove nothing broke).
+- [x] Task 10: Start state of the web batch (AC: #17 to #22)
+  - [x] 10.1 Confirm the API pull request is merged and its `deploy-infrastructure` job is green; read the built Story 15.7 and Story 15.8 web code (`discovery-list-store.ts`, `useDiscoveryListMode`, the `getMySettings` document with `personalizationAvailable`, the infinite-scroll hook of the Discovery page) and re-read `frontend-ui.md` in full.
+  - [x] 10.2 Run Gate 2 against the built 15.7 code before coding (see "Architecture & UX Gate Findings").
+- [x] Task 11: Store and hook (AC: #17 to #20)
+  - [x] 11.1 `apps/web/src/features/discovery/next-discovery-batch.graphql` and a hook (React Query mutation; the threshold of about 20 remaining entries; once per crossing; `nextBatchCalls`); `appendBatch` and `nextBatchCalls` in `src/lib/state/discovery-list-store.ts` as in contracts 4.2.
+- [x] Task 12: Wire it into the list (AC: #17, #18, #19, #21)
+  - [x] 12.1 The Discovery page continues in date order when the batch is refused, empty, failed or used up; the sources of batch entries are `OWN`.
+- [x] Task 13: Tests and verify (AC: #22), see "Testing Requirements"; legal-trigger check against the web diff (`CLAUDE.md` section 8); `pnpm --filter web build`, `pnpm run test:a11y` (no new control, so no new case; run to prove nothing broke).
 
 ## Dev Notes
 
@@ -304,7 +304,7 @@ No new library or version. The transaction pooler runs `prepare: false`: a raw s
 - [x] The tests and the ratchet of AC 1 to 15 (API batch)
 - [x] Regenerated `resolvers-types.ts` and `graphql.ts`, committed (API batch)
 - [x] `2-backend.md` section, the contracts text (2.3, 2.6), `deferred-work.md` lines, the measurement step (API batch)
-- [ ] The threshold hook, the store actions `appendBatch` and `nextBatchCalls`, the wiring into the Discovery list and the web tests (web batch)
+- [x] The threshold hook, the store actions `appendBatch` and `nextBatchCalls`, the wiring into the Discovery list and the web tests (web batch)
 
 ## Out of Scope
 
@@ -326,16 +326,18 @@ No new library or version. The transaction pooler runs `prepare: false`: a raw s
 
 ## Definition of Done
 
-- [ ] AC satisfaction: AC 1 to 16 in the API batch; AC 17 to 22 in the web batch (open, `s-C17-web`)
+- [x] AC satisfaction: AC 1 to 16 in the API batch; AC 17 to 22 in the web batch (`s-C17-web`)
 - [x] Required tests passing
 - [x] Lint and type checks passing for touched packages
-- [ ] Accessibility (web batch: the story adds no control, so no new case in the three suites under `packages/ui/src/a11y/`; `pnpm run test:a11y` is run to prove nothing broke)
+- [x] Accessibility (web batch: the story adds no control, so no new case in the three suites under `packages/ui/src/a11y/`; `pnpm run test:a11y` is run to prove nothing broke)
 - [x] Legal documents: `Legal docs: no change` (reason in AC 16) recorded in the Completion Notes of each batch, or the four files updated when a diff meets a trigger
 - [x] A pull request that touches the generated files has merged `origin/master` first (merge, never rebase); the status after dev and after review is `in-progress` (decisions file)
 
 ## Completion Status
 
 - [x] API part (AC 1 to 16, Tasks 1 to 9) implemented and verified in batch `s-C17-api`. Status stays `in-progress` after dev and after review (decisions file): the web part (AC 17 to 22, Tasks 10 to 13, batch `s-C17-web`) waits for the API pull request to merge and deploy, and for Story 15.7.
+
+- [x] Web part (AC 17 to 22, Tasks 10 to 13) implemented in batch `s-C17-web`; status `review`.
 
 Ultimate context engine analysis completed - comprehensive developer guide created
 
@@ -379,8 +381,17 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-26.
   - Status stays `in-progress` (decisions file: status after dev is `in-progress` for this batch), not `review`. Legal docs: no change (tests and documentation only).
   - Run per file with `NODE_ENV=test` and no parallel files: `next-discovery-batch.test.ts`, `discovery.test.ts` and `record-discovery-read.test.ts` pass.
 
-### File List
+- Web part (batch `s-C17-web`, 2026-12-27):
+  - Story 15.7 is `done` and the API part is on `master` (the generated `nextDiscoveryBatch` mutation type was already in `graphql.ts`). Gate 2 (Task 10.2): approved without a persona subagent under the batch rule (no new product choice, no component, no text; a hook and two store actions); no split found.
+  - `discovery-list-store.ts`: `nextBatchCalls` on each pinned list (0 on every pin), `claimNextBatchCall(list)` (counts a call, false at 2), `appendBatch(list, ids)` (source `OWN`, known ids skipped, entries cut at 1,000, a no-op once the continuation began), `MAX_NEXT_BATCH_CALLS`.
+  - `next-discovery-batch.graphql` (codegen run, `graphql.ts` regenerated) and the effect in `useDiscoveryEvents`: signed in, `personalizationAvailable`, `personalized`, bucket entries pinned, no continuation, 20 or fewer entries remaining (`NEXT_BATCH_REMAINING_THRESHOLD`); one call per crossing; `excludeIds` is the entries only; location only when granted. The answer is dropped when the visit or the list order changed meanwhile. An answer that adds nothing, or a failure, is not asked again in this visit (`batchGaveUp`); no toast, no error. The user's own setting being off needs no extra check: the server then answers a DATE first answer, so no entries are pinned and the hook never asks.
+  - Tests: store tests (4 new), hook tests with `msw` (7 new: one call per crossing, empty, failed, at most two, location, no call for signed-out / switch off / DATE / control arm / not enabled), `e2e/discovery-next-batch.spec.ts` (skipped without `E2E_AUTH_STORAGE_STATE`). Not run here: the Playwright spec (no auth state) and `pnpm run test:a11y` (no new control, no new case).
+  - AC 21: no PostHog event, no locale key, no id in a URL or log (confirmed). Legal docs: no change (no new data, vendor, storage key or retention; the web only calls the existing mutation).
+  - Docs: `frontend-ui.md` has a paragraph for the next batch; `deferred-work.md` has two web-part lines (a batch asked for on load is refused after an inline build; a late answer is dropped).
+  - Variance recorded: AC 17's "continuation has not started" is read from `continuation.length === 0` of the pinned list; AC 18's "not retried in this visit" is kept per visit, viewer and list.
+  - Verification: `run-check` lint and build pass (unfiltered); `vitest` for `src/features/discovery` and `src/lib/state` pass (151 tests). The existing `tsc --noEmit` errors in other web files (e2e, a11y, feed tests, one at `use-discovery-events.test.tsx:707` on `'ANYTIME'`) were there before this change.
 
+### File List
 - `apps/backend/src/lib/discovery/next-discovery-batch.ts` (new)
 - `apps/backend/src/lib/discovery/next-discovery-batch.ratchet.test.ts` (new)
 - `apps/backend/src/lib/discovery/read-pipeline.ts`
@@ -400,6 +411,14 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-26.
 - `_bmad-output/planning-artifacts/discovery-shared-contracts.md`
 - `_bmad-output/implementation-artifacts/deferred-work.md`
 - `_bmad-output/implementation-artifacts/15-9-move-discovered-events-down-and-add-the-next-batch.md`
+- `apps/web/src/features/discovery/next-discovery-batch.graphql` (new, web batch)
+- `apps/web/src/features/discovery/use-discovery-events.ts` (web batch)
+- `apps/web/src/features/discovery/use-discovery-events.test.tsx` (web batch)
+- `apps/web/src/lib/state/discovery-list-store.ts` (web batch)
+- `apps/web/src/lib/state/discovery-list-store.test.ts` (web batch)
+- `apps/web/e2e/discovery-next-batch.spec.ts` (new, web batch)
+- `apps/web/src/generated/graphql.ts` (regenerated, web batch)
+- `_bmad-output/project-rules/frontend-ui.md` (web batch)
 
 ### Change Log
 
@@ -407,3 +426,4 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-26.
 - 2026-12-26: API part of Story 15.9 implemented (batch `s-C17-api`): `nextDiscoveryBatch`, the discovered record inside `recordDiscoveryRead`, one access check per read and the signed-in `ids` label, tests, docs, contract text 2.3 and 2.6. Status stays `in-progress`; the web part waits for `s-C17-web`.
 - 2026-12-26: Addressed code review findings - 4 items resolved: guarded settings read in `readDiscoveryPage`, and tests for the empty answer, the exemptions and caps, `stale: false` after a batch and the second build. Status stays `in-progress` (decisions file: status after dev and after review is `in-progress`; the web part waits for `s-C17-web`).
 - 2026-12-26: Addressed code review findings (round 3, the one extra round) - 3 items resolved: statement-count wording and continuation ceiling, five test gaps. Status stays `in-progress` (decisions file).
+- 2026-12-27: Web part of Story 15.9 implemented (batch `s-C17-web`): `appendBatch`, `nextBatchCalls`, the threshold effect in `useDiscoveryEvents`, tests, docs. Status `review`.

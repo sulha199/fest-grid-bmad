@@ -26,7 +26,12 @@ export interface PinnedDiscoveryList {
   /** Date-order cards after the entries, source `DATE`. */
   continuation: PinnedDiscoveryEntry[]
   generatedAt: string | null
+  /** Story 15.9 (contracts 4.2): `nextDiscoveryBatch` calls of this visit, 0 to 2, counted whatever the answer. */
+  nextBatchCalls: number
 }
+
+/** AD-66 rule 8: at most two batch calls per visit and list. */
+export const MAX_NEXT_BATCH_CALLS = 2
 
 export interface PinInfo {
   ids: string[]
@@ -67,6 +72,10 @@ export interface DiscoveryListActions {
   /** A background rebuild: cards already shown never move. */
   replaceUpcoming: (list: DiscoveryList, info: PinInfo) => void
   appendContinuation: (list: DiscoveryList, ids: string[]) => void
+  /** Story 15.9: counts one batch call (whatever the answer). Returns false, and counts nothing, when the list already had two. */
+  claimNextBatchCall: (list: DiscoveryList) => boolean
+  /** Story 15.9: a batch answer joins the entries with source `OWN`; ids already known are skipped, entries stop at 1,000. Nothing shown moves. */
+  appendBatch: (list: DiscoveryList, ids: string[]) => void
   setCurrentList: (list: DiscoveryList | null) => void
   /** Story 15.8: the card leaves at once. The id stays in `entries`, so Undo puts it back in place and later slices do not shift. */
   dismiss: (eventId: string) => void
@@ -200,6 +209,7 @@ export const useDiscoveryListStore = create<DiscoveryListState & DiscoveryListAc
             requestedCount: 0,
             continuation: [],
             generatedAt: info.generatedAt,
+            nextBatchCalls: 0,
           },
         },
       }
@@ -239,6 +249,26 @@ export const useDiscoveryListStore = create<DiscoveryListState & DiscoveryListAc
       const added = toEntries(ids, DiscoverySource.Date, skip)
       if (added.length === 0) return state
       return { lists: { ...state.lists, [list]: { ...pinned, continuation: [...pinned.continuation, ...added] } } }
+    }),
+  claimNextBatchCall: (list) => {
+    const pinned = useDiscoveryListStore.getState().lists[list]
+    if (!pinned || pinned.nextBatchCalls >= MAX_NEXT_BATCH_CALLS) return false
+    set((state) => {
+      const current = state.lists[list]
+      return current ? { lists: { ...state.lists, [list]: { ...current, nextBatchCalls: current.nextBatchCalls + 1 } } } : state
+    })
+    return true
+  },
+  appendBatch: (list, ids) =>
+    set((state) => {
+      const pinned = state.lists[list]
+      if (!pinned) return state
+      // Once the date continuation has begun, new entries would sit ahead of it and move cards already shown.
+      if (pinned.continuation.length > 0) return state
+      const skip = new Set(pinned.entries.map((entry) => entry.id))
+      const added = toEntries(ids, DiscoverySource.Own, skip)
+      if (added.length === 0) return state
+      return { lists: { ...state.lists, [list]: { ...pinned, entries: [...pinned.entries, ...added].slice(0, MAX_PINNED_ENTRIES) } } }
     }),
   setCurrentList: (list) => set({ currentList: list }),
   dismiss: (eventId) =>

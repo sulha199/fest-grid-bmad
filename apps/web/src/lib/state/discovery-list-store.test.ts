@@ -27,6 +27,7 @@ describe('discovery list store (Story 15.7 AC 2)', () => {
       requestedCount: 0,
       continuation: [],
       generatedAt: '2026-12-27T00:00:00Z',
+      nextBatchCalls: 0,
     })
   })
 
@@ -231,5 +232,43 @@ describe('Not interested: dismiss and restore (Story 15.8, contracts 4.2)', () =
     store().dismiss('x')
     store().clear()
     expect(store().dismissedIds).toEqual([])
+  })
+})
+
+describe('discovery list store, the next batch (Story 15.9 AC 18, AC 22)', () => {
+  beforeEach(() => store().clear())
+
+  it('appendBatch adds new ids with source OWN after the entries, skips known ids and keeps the shown order', () => {
+    store().pin(DiscoveryList.Anytime, info(['a', 'b']), scope)
+    store().markRequested(DiscoveryList.Anytime, 1)
+    store().appendBatch(DiscoveryList.Anytime, ['b', 'c', 'c', 'd'])
+    const pinned = store().lists.ANYTIME!
+    expect(pinned.entries.map((e) => e.id)).toEqual(['a', 'b', 'c', 'd'])
+    expect(pinned.entries.slice(2).every((e) => e.source === DiscoverySource.Own)).toBe(true)
+    expect(pinned.requestedCount).toBe(1)
+  })
+
+  it('appendBatch cuts the entries at 1,000', () => {
+    store().pin(DiscoveryList.Anytime, info(ids(990)), scope)
+    store().appendBatch(DiscoveryList.Anytime, ids(50, 'n'))
+    expect(store().lists.ANYTIME!.entries).toHaveLength(MAX_PINNED_ENTRIES)
+  })
+
+  it('appendBatch does nothing once the date continuation has begun, or for a list that is not pinned', () => {
+    store().appendBatch(DiscoveryList.Today, ['x'])
+    expect(store().lists.TODAY).toBeUndefined()
+    store().pin(DiscoveryList.Anytime, info(['a']), scope)
+    store().appendContinuation(DiscoveryList.Anytime, ['d1'])
+    store().appendBatch(DiscoveryList.Anytime, ['n1'])
+    expect(store().lists.ANYTIME!.entries.map((e) => e.id)).toEqual(['a'])
+  })
+
+  it('nextBatchCalls counts every call and stops at 2; a new pin of the list starts again', () => {
+    store().pin(DiscoveryList.Anytime, info(['a']), scope)
+    expect(store().claimNextBatchCall(DiscoveryList.Anytime)).toBe(true)
+    expect(store().claimNextBatchCall(DiscoveryList.Anytime)).toBe(true)
+    expect(store().claimNextBatchCall(DiscoveryList.Anytime)).toBe(false)
+    expect(store().lists.ANYTIME!.nextBatchCalls).toBe(2)
+    expect(store().claimNextBatchCall(DiscoveryList.Today)).toBe(false)
   })
 })

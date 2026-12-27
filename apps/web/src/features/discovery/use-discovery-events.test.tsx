@@ -53,6 +53,8 @@ const api = {
   settingsDelayMs: 0,
   /** Story 15.8: the ids the server drops (the caller's Not interested marks), from every date-order read. */
   marked: [] as string[],
+  /** Story 15.9: the answer of `nextDiscoveryBatch`, or 'fail' for a GraphQL error. */
+  batch: [] as string[] | 'fail',
 }
 
 const server = setupServer(
@@ -62,6 +64,10 @@ const server = setupServer(
     if (operation === 'getMySettings') {
       if (api.settingsDelayMs) await delay(api.settingsDelayMs)
       return HttpResponse.json({ data: { mySettings: { id: 's', hidePastEventsAfterDays: 0, pushNotificationsEnabled: false, keepViewHistory: true, personalizationAvailable: api.personalizationAvailable, createdAt: 'x', updatedAt: 'x' } } })
+    }
+    if (operation === 'nextDiscoveryBatch') {
+      if (api.batch === 'fail') return HttpResponse.json({ errors: [{ message: 'FORBIDDEN' }], data: null })
+      return HttpResponse.json({ data: { nextDiscoveryBatch: api.batch } })
     }
     if (operation === 'me') {
       return HttpResponse.json({ data: { me: { id: 'u', timezone: 'Asia/Jakarta' } } })
@@ -118,7 +124,7 @@ beforeEach(() => {
   flagCalls.length = 0
   flagResult = { settled: true, variant: 'test' }
   mockSession = { user: { id: 'u1' } }
-  Object.assign(api, { bucket: range('b', 12), source: 'OWN', stale: false, dateOrder: range('d', 25), personalizationAvailable: true, refreshBucket: null, refreshFails: false, failFirst: false, failContinuation: false, refreshDelayMs: 0, idsDelayMs: 0, todayDelayMs: 0, settingsDelayMs: 0, marked: [] })
+  Object.assign(api, { bucket: range('b', 12), source: 'OWN', stale: false, dateOrder: range('d', 25), personalizationAvailable: true, refreshBucket: null, refreshFails: false, failFirst: false, failContinuation: false, refreshDelayMs: 0, idsDelayMs: 0, todayDelayMs: 0, settingsDelayMs: 0, marked: [], batch: [] })
   tzState = { timezone: 'Asia/Jakarta', settled: true }
   useDiscoveryListStore.getState().clear()
   useViewerLocationStore.setState({ coordinate: null, permissionStatus: 'prompt' })
@@ -794,5 +800,113 @@ describe('review round 3: current list and the frozen arm', () => {
     expect(discoveryCalls()[0].input.personalized).toBe(true)
     await waitFor(() => expect(discoveryCalls().some((call) => call.input.personalized === false)).toBe(true), { timeout: 3000 })
     await waitFor(() => expect(result.current.status).toBe('success'))
+  })
+})
+
+describe('the next batch (Story 15.9 AC 17, 18, 22)', () => {
+  const batchCalls = () => requests.filter((r) => r.operation === 'nextDiscoveryBatch').map((r) => r.variables)
+  const mountList = () => renderHook(() => useDiscoveryEvents({ list: DiscoveryList.Anytime }), { wrapper })
+
+  it('is sent once for the crossing with the pinned entries as excludeIds, and its ids are appended with source OWN', async () => {
+    api.bucket = range('b', 40)
+    api.batch = range('n', 5)
+    const { result } = mountList()
+    await waitFor(() => expect(result.current.items).toHaveLength(10))
+    // 30 of 40 remain: not yet.
+    expect(batchCalls()).toHaveLength(0)
+    await act(async () => { await result.current.fetchNextPage() })
+    await waitFor(() => expect(batchCalls()).toHaveLength(1))
+    expect(batchCalls()[0]).toMatchObject({ list: 'ANYTIME', timezone: 'Asia/Jakarta', excludeIds: range('b', 40) })
+    expect(batchCalls()[0]).not.toHaveProperty('latitude')
+    await waitFor(() => expect(useDiscoveryListStore.getState().lists.ANYTIME!.entries).toHaveLength(45))
+    const entries = useDiscoveryListStore.getState().lists.ANYTIME!.entries
+    expect(entries.slice(40).map((e) => [e.id, e.source])).toEqual(range('n', 5).map((id) => [id, DiscoverySource.Own]))
+    expect(useDiscoveryListStore.getState().lists.ANYTIME!.nextBatchCalls).toBe(1)
+    expect(batchCalls()).toHaveLength(1)
+  })
+
+  it('an empty answer changes nothing, shows nothing, is not asked again and the list goes on in date order', async () => {
+    api.batch = []
+    const { result } = mountList()
+    await waitFor(() => expect(batchCalls()).toHaveLength(1))
+    await waitFor(() => expect(useDiscoveryListStore.getState().lists.ANYTIME!.nextBatchCalls).toBe(1))
+    await act(async () => { await result.current.fetchNextPage() })
+    await act(async () => { await result.current.fetchNextPage() })
+    expect(batchCalls()).toHaveLength(1)
+    expect(useDiscoveryListStore.getState().lists.ANYTIME!.entries).toHaveLength(12)
+    expect(useDiscoveryListStore.getState().lists.ANYTIME!.continuation.length).toBeGreaterThan(0)
+    expect(result.current.status).toBe('success')
+  })
+
+  it('a failed answer counts, appends nothing and is not retried', async () => {
+    api.batch = 'fail'
+    const { result } = mountList()
+    await waitFor(() => expect(batchCalls()).toHaveLength(1))
+    await waitFor(() => expect(useDiscoveryListStore.getState().lists.ANYTIME!.nextBatchCalls).toBe(1))
+    await act(async () => { await result.current.fetchNextPage() })
+    expect(batchCalls()).toHaveLength(1)
+    expect(useDiscoveryListStore.getState().lists.ANYTIME!.entries).toHaveLength(12)
+    expect(result.current.error).toBeNull()
+  })
+
+  it('asks at most twice per visit: a second crossing asks again, a third never does', async () => {
+    api.bucket = range('b', 12)
+    api.batch = range('x', 40)
+    const { result } = mountList()
+    await waitFor(() => expect(batchCalls()).toHaveLength(1))
+    await waitFor(() => expect(useDiscoveryListStore.getState().lists.ANYTIME!.entries).toHaveLength(52))
+    // 52 entries, 10 loaded: 42 remain, above the threshold.
+    expect(batchCalls()).toHaveLength(1)
+    act(() => { useDiscoveryListStore.getState().markRequested(DiscoveryList.Anytime, 40) })
+    await waitFor(() => expect(batchCalls()).toHaveLength(2))
+    expect(batchCalls()[1].excludeIds).toHaveLength(52)
+    api.batch = range('y', 60)
+    await waitFor(() => expect(useDiscoveryListStore.getState().lists.ANYTIME!.nextBatchCalls).toBe(2))
+    act(() => { useDiscoveryListStore.getState().markRequested(DiscoveryList.Anytime, 52) })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(batchCalls()).toHaveLength(2)
+    void result
+  })
+
+  it('sends the location only when it is granted', async () => {
+    useViewerLocationStore.setState({ coordinate: { latitude: -6.2, longitude: 106.8 }, permissionStatus: 'granted' })
+    mountList()
+    await waitFor(() => expect(batchCalls()).toHaveLength(1))
+    expect(batchCalls()[0]).toMatchObject({ latitude: -6.2, longitude: 106.8 })
+  })
+
+  it('sends nothing for a signed-out visitor, with the switch off, for the control arm or with a date-order list', async () => {
+    mockSession = null
+    const out = mountList()
+    await waitFor(() => expect(out.result.current.status).toBe('success'))
+    out.unmount()
+    mockSession = { user: { id: 'u1' } }
+    useDiscoveryListStore.getState().clear()
+    queryClient.clear()
+    api.personalizationAvailable = false
+    const off = mountList()
+    await waitFor(() => expect(off.result.current.status).toBe('success'))
+    off.unmount()
+    api.personalizationAvailable = true
+    useDiscoveryListStore.getState().clear()
+    queryClient.clear()
+    api.source = 'DATE'
+    const date = mountList()
+    await waitFor(() => expect(date.result.current.status).toBe('success'))
+    date.unmount()
+    useDiscoveryListStore.getState().clear()
+    queryClient.clear()
+    api.source = 'OWN'
+    flagResult = { settled: true, variant: 'control' }
+    const control = mountList()
+    await waitFor(() => expect(control.result.current.status).toBe('success'))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(batchCalls()).toHaveLength(0)
+  })
+
+  it('a hook that is not enabled (a search or filter list) sends nothing', async () => {
+    renderHook(() => useDiscoveryEvents({ list: DiscoveryList.Anytime, enabled: false }), { wrapper })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(batchCalls()).toHaveLength(0)
   })
 })
