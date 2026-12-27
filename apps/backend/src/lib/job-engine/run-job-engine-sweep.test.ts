@@ -4,7 +4,7 @@ import { defaultSteps, retainManualExtractionAndPruneIpBudgets, runJobEngineSwee
 
 // Story 10.1a Task 4 + Story 10.3 Task 6 -- the 5-minute sweep runs every step in order, each in its own try/catch.
 
-const ORDER = ['expire', 'expireQueued', 'settleFollowers', 'readmit', 'promote', 'reinvoke', 'lateResults', 'deleteRegistrationPhones', 'blankCaptions', 'healDisplayFlags', 'recomputeHighlights', 'retention', 'announce'];
+const ORDER = ['expire', 'expireQueued', 'settleFollowers', 'readmit', 'promote', 'reinvoke', 'lateResults', 'deleteRegistrationPhones', 'blankCaptions', 'healDisplayFlags', 'recomputeHighlights', 'compactCatalogue', 'retention', 'announce'];
 
 function steps(calls: string[], fail: string[] = [], counts: number = 0): JobEngineSweepSteps {
   const counted = (name: string) => async () => {
@@ -24,6 +24,7 @@ function steps(calls: string[], fail: string[] = [], counts: number = 0): JobEng
     blankExpiredPostCaptions: counted('blankCaptions'),
     healDisplayFlags: counted('healDisplayFlags'),
     recomputeHighlights: counted('recomputeHighlights'),
+    compactCatalogue: counted('compactCatalogue'),
     retention: async () => {
       calls.push('retention');
       if (fail.includes('retention')) throw new Error('retention blip');
@@ -75,6 +76,10 @@ test('the default steps include the highlight recompute, and the real sweep runs
   assert.equal(typeof defaultSteps.healDisplayFlags, 'function');
   assert.equal(typeof defaultSteps.deleteExpiredRegistrationPhones, 'function');
   assert.ok(calls.indexOf('recomputeHighlights') < calls.indexOf('retention'));
+  // Story 16.3 (AC 4): the catalogue fold is a counted step, after the highlight recompute and before retention.
+  assert.equal(typeof defaultSteps.compactCatalogue, 'function');
+  assert.equal(calls.indexOf('compactCatalogue'), calls.indexOf('recomputeHighlights') + 1);
+  assert.ok(calls.indexOf('compactCatalogue') < calls.indexOf('retention'));
   assert.ok(calls.indexOf('retention') < calls.indexOf('announce'));
 });
 
@@ -96,3 +101,27 @@ test('the caption step logs a count only: no caption, post id or URL reaches the
   }
   assert.deepEqual(logs, ['[job-engine-sweep] blanked 3 post caption(s) past their retention']);
 });
+
+test('a throwing catalogue fold does not stop retention or the announcer, and a count is logged', async () => {
+  const calls: string[] = [];
+  const errors = { n: 0 };
+  const originalError = console.error;
+  console.error = () => { errors.n++; };
+  try {
+    await runJobEngineSweep(steps(calls, ['compactCatalogue']));
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(errors.n, 1);
+  assert.deepEqual(calls.slice(-3), ['compactCatalogue', 'retention', 'announce']);
+  const logs: string[] = [];
+  const original = console.log;
+  console.log = (...args: unknown[]) => { logs.push(args.map(String).join(' ')); };
+  try {
+    await runJobEngineSweep({ ...steps([]), compactCatalogue: async () => 4 });
+  } finally {
+    console.log = original;
+  }
+  assert.deepEqual(logs, ['[job-engine-sweep] folded 4 catalogue change row(s) into the base row']);
+});
+

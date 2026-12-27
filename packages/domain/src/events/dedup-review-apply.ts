@@ -227,6 +227,7 @@ export type DedupReviewSkipReason =
   | 'unknown-suggestion'
   | 'not-pending'
   | 'stale-pair'
+  | 'both-over'
   | 'stale-evidence'
   | 'already-high'
   | 'low-tier'
@@ -253,7 +254,7 @@ export interface DedupReviewFreshPair {
   venueConflict: boolean;
 }
 
-export type DedupReviewFreshLookup = ({ kind: 'pair' } & DedupReviewFreshPair) | { kind: 'unknown-suggestion' | 'not-pending' | 'stale-pair' };
+export type DedupReviewFreshLookup = ({ kind: 'pair' } & DedupReviewFreshPair) | { kind: 'unknown-suggestion' | 'not-pending' | 'stale-pair' | 'both-over' };
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 

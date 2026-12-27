@@ -4471,9 +4471,9 @@ items:
      impact: user-visible, effort: m,
      title: "A Public Service event type, set from the post-extraction call (POC first, then the gate, then the web inputs)",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-25-public-service-event-type.md],
-     stories: [11-38-measure-how-precisely-the-post-extraction-call-can-tell-a-public-service-post-read-only-poc],
+     stories: [11-38-measure-how-precisely-the-post-extraction-call-can-tell-a-public-service-post-read-only-poc, 11-39a-let-the-replay-gate-ab-a-second-call-change],
      touches: [pkg:shared-types, pkg:domain, app:backend, web:events, cross:ai-extraction, cross:prd, cross:i18n],
-     note: "Owner 2026-12-25: type only, shown mixed with events, no Youth & Student category, POC of the second call before the build. Stories 11.38, 11.39, 11.40 in slice L15; slice L9 waits for it."}
+     note: "Owner 2026-12-25: type only, shown mixed with events, no Youth & Student category, POC of the second call before the build. Stories 11.38, 11.39a, 11.39, 11.40 in slice L15; slice L9 waits for it."}
 
   IDEA-261225-kv9:
     {type: idea, status: backlog, created: 2026-12-25, parent: CC-261225-sda,
@@ -4849,3 +4849,47 @@ items:
      ref: [planning-artifacts/epic-readiness/epic-17-readiness.md],
      touches: [web:events, app:backend],
      note: "Owner 2026-12-27: the per-user limit goes into Story 17.3. Keeping the old values stays open."}
+
+  FIND-261227-hmp:
+    {type: finding, status: backlog, created: 2026-12-27,
+     impact: internal, effort: s,
+     title: "Replay gate second-call candidate: muted console, no quota estimate in plan, baseline ref SHA not recorded",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of 11-39a-let-the-replay-gate-ab-a-second-call-change (2026-12-27). 3 findings."}
+
+  FIND-261227-xzn:
+    {type: finding, status: backlog, created: 2026-12-27,
+     impact: internal, effort: s,
+     title: "Replay gate second-call candidate: resume rebuilds posts for a caption-only call, release id prefixes",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review round 3 of 11-39a-let-the-replay-gate-ab-a-second-call-change (2026-12-27). 2 findings."}
+
+  FIND-261227-3el:
+    {type: finding, status: backlog, created: 2026-12-27, impact: user-visible, effort: s,
+     title: "Finished event pairs stay pending in the moderator queue: nothing runs the expiry tool",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: quick-dev of dedup-review-active-events-only (2026-12-27). 1 finding."}
+
+  FIND-261227-zav:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Live dedup runs never close the shadow escalation issue of a finished pair",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: quick-dev of dedup-review-active-events-only (2026-12-27). 1 finding."}
+
+  FIND-261227-4lt:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Catalogue version: column test scope beyond the field map, no guard on the rules-version bump, client contract of a null or per-page version, unbounded sum if the sweep stalls",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-16-3-tell-clients-when-the-event-catalogue-has-changed (2026-12-27). 3 findings."}
+
+  FIND-261227-7lz:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: m,
+     title: "Catalogue version: no time component, no epoch, no timeout on the read, no bulk-write cost measure",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-16-3-tell-clients-when-the-event-catalogue-has-changed, round 3 (2026-12-27). 4 findings."}

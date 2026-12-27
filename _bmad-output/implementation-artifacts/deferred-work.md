@@ -1832,3 +1832,36 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-infinite-scroll-observer-entries.md`
   summary: `useInfiniteScroll` loads again only when the observer reports a change, so a list can stall while its sentinel stays in range after a load (or after an intersection ignored mid-fetch).
   evidence: By code reading, not reproduced. The callback drops an intersection while `isFetchingNextPage` is true and the effect does not depend on it; `loadMoreBands` and `loadMoreMobileDay` in `WeeklyCalendarView.tsx` can reveal only local rows that do not push the sentinel out of range. Adding `isFetchingNextPage` to the dependencies alone would retry in a loop after a fetch error.
+
+## Deferred from: code review of 11-39a-let-the-replay-gate-ab-a-second-call-change (2026-12-27)
+
+- Console muting during the second call hides retry and wait messages from the paced caller for up to the 10-minute timeout (`extraction-replay-gate-run.ts`). Operator progress only.
+- `plan` prints the request ceiling (660 for 22 posts and 6 runs) but does not compare it with the daily quota or estimate the number of days (`gate-plan.ts`).
+- The recording keeps fingerprints, not the SHA of `--baseline-ref`; a long gate can drift when `origin/master` moves. Needs a recording-shape change.
+
+## Deferred from: code review round 3 of 11-39a-let-the-replay-gate-ab-a-second-call-change (2026-12-27)
+
+- A `--resume` that only repeats incomplete second calls rebuilds each post (image server, fetch, blur) although the second call needs the caption only (`extraction-replay-gate-run.ts`). Operator time only.
+- The second-call `release` id is the main prompt hash plus 8-hex prefixes of `secondS` and `secondX`, and the `freezeId` duplicate guard does not refuse two candidates released on one day on different sets (`extraction-replay-gate-commands.ts`). The prefixes differ in practice.
+
+## Deferred from: quick-dev of dedup-review-active-events-only (2026-12-27)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-dedup-review-active-events-only.md`
+  summary: A suggestion whose two events are both over stays `pending`: moderators still see it in their queue, and an open escalation issue for it stays open and holds a `skip_ids` slot.
+  evidence: The AI review now leaves such pairs alone but writes nothing for them. Only `expire-stale-match-suggestions.ts` closes them and nothing runs it on a schedule. On 2026-12-27 the export of the oldest 10 pairs held 9 finished ones.
+- source_spec: `_bmad-output/implementation-artifacts/spec-dedup-review-active-events-only.md`
+  summary: A shadow escalation issue of a finished pair is not closed by live runs, even after the suggestion expires.
+  evidence: A live run leaves shadow ids out of `skip_ids` and the export no longer returns a finished pair, so `settle` never sees its expiry. A run without `--exclude-shadow` closes it. Fixing it needs expired ids in the export report.
+
+## Deferred from: code review of story-16-3-tell-clients-when-the-event-catalogue-has-changed (2026-12-27)
+
+- The column test (`catalogue-version.columns.test.ts`) covers only the Scout fields, the default visibility leaves and the default order (readiness G1-5); visibility outside the field map (a post or account status, `posts.deleted_at`, a schedule-level soft delete) is not introspected, and the default-order check reads rendered SQL by regex. Whether AD-71 rule 5 needs more columns is a spine question for the owner.
+- Nothing enforces that `EVENT_SEARCH_RULES_VERSION` is raised when matching or ordering changes without a data change; Stories 13.2 and 13.4 own the bump, a fingerprint ratchet over the condition builders is a candidate.
+- The client contract of `Query.events.catalogueVersion` is not written down (Stories 16.9, 16.10): `null` should mean rebuild; store the version of the first page only. The read is an unindexed `sum(n)` on a public endpoint, so a stalled sweep lets the table grow with no alert; log the row count in the sweep.
+
+## Deferred from: code review of story-16-3-tell-clients-when-the-event-catalogue-has-changed, round 3 (2026-12-27)
+
+- The catalogue version follows data changes only: `hidePastEventsAfterDays` and the viewer's day in the default order move a list with no write, so a client holding the same version string can keep a passed event until the next write or the cache's one-day limit (AD-72). Whether the date bucket belongs in the version is a spine question (AD-71 rule 3; Stories 16.9, 16.10).
+- The counter has no epoch: after a table that is emptied and recreated at `(0, 0)`, or a restore, the sum can return to a value a client holds; after a restore or `pg_upgrade` a transaction id can meet a leftover un-folded `xact_id`. AD-71 rule 8 accepts a bulk restore; an epoch in the base row is a spine change.
+- The version read has no timeout of its own and sits on the single `max: 1` connection before the search; the triggers are measured for one extraction write only, with no bulk case (backfill, pin repair, `mergeEvents`, cascade delete).
+- Minor: `xactId` typed `bigint({ mode: 'number' })`; `has_function_privilege` tested for `public` only (not `anon`, `authenticated`, `service_role`); the ordering test matches SQL text by regex; no test asks for `catalogueVersion` through an alias, a fragment or with `totalCount`.

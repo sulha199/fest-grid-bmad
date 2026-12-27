@@ -161,11 +161,15 @@ export interface DedupReviewExportReport {
   skipIdCount: number;
   /** The sent ids that are not pending (resolved, expired or missing), sorted by id, whatever the age and the 200 cap. */
   skipResolved: DedupReviewSkipResolution[];
+  /** Pending suggestions left out because both events are over, not counting those in `skip_ids`: queue-wide, and they never use up the scan cap. */
+  finishedPendingCount: number;
+  /** How many of `skippedCount` are finished too (both events over), so a queue with nothing left to do is not read as one waiting on people. */
+  finishedSkippedCount: number;
   /** True when rows were left unscanned at the scan cap before the limit was filled. */
   scanLimited: boolean;
   /** The creation time of the oldest pending suggestion in the whole queue, or null when none is pending. */
   oldestPendingAt: string | null;
-  /** The same, among pending suggestions not in `skip_ids` (the oldest nobody has escalated); null when there are none. */
+  /** The same, among pending suggestions not in `skip_ids` and not finished (the oldest nobody has escalated); null when there are none. */
   oldestUnskippedPendingAt: string | null;
   pairs: DedupReviewExportPair[];
   /** Decisions (accepted, rejected) of the last `DEDUP_REVIEW_RECENT_DAYS` days, newest first. */
