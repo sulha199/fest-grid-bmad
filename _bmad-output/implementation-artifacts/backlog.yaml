@@ -4855,3 +4855,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: code review of story-16-3-tell-clients-when-the-event-catalogue-has-changed (2026-12-27). 3 findings."}
+
+  FIND-261227-7lz:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: m,
+     title: "Catalogue version: no time component, no epoch, no timeout on the read, no bulk-write cost measure",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-16-3-tell-clients-when-the-event-catalogue-has-changed, round 3 (2026-12-27). 4 findings."}
