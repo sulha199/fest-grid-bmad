@@ -379,8 +379,8 @@ This document provides the complete epic and story breakdown for festgrid, decom
 - FR164: Epic 16 - Scout (Stories 16.1, 16.11; PRD 3.23, added 2026-12-25, planned)
 - FR165: Epic 16 - Scout (Stories 16.1, 16.5, 16.11; PRD 3.23 and 4.26, added 2026-12-25, planned)
 - FR166: Epic 16 - Scout (Story 16.12; PRD 3.7, 3.11, 3.12 and 3.23, added 2026-12-25, planned)
-- FR167: Epic 17 - Public Launch Readiness (Story 17.1; PRD 3.24, added 2026-12-27, planned)
-- FR168: Epic 17 - Public Launch Readiness (Story 17.1; PRD 3.21 and 3.24, added 2026-12-27, planned)
+- FR167: Epic 17 - Public Launch Readiness (Stories 17.1 and 17.1a; PRD 3.24, added 2026-12-27, planned)
+- FR168: Epic 17 - Public Launch Readiness (Stories 17.1 and 17.1a; PRD 3.21 and 3.24, added 2026-12-27, planned)
 - FR169: Epic 17 - Public Launch Readiness (Story 17.2; PRD 3.24, added 2026-12-27, planned)
 
 ## Epic List
@@ -7831,7 +7831,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 ### Story 15.7: Show the personal order on the Discovery page
 
-**Amended 2026-12-27 (CC-261227-6ji):** date order is used only when the flag answers `control`; a flag that does not load leaves an opted-in user on the personal order. Story 17.1 makes the change.
+**Amended 2026-12-27 (CC-261227-6ji):** date order is used only when the flag answers `control`; a flag that does not load leaves an opted-in user on the personal order. Story 17.1a makes the change.
 
 **As a** signed-in user, **I want** my Discovery list in my own order, **so that** interesting events come first.
 
@@ -7874,7 +7874,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 ### Story 15.10: Control personalization in Settings
 
-**Amended 2026-12-27 (CC-261227-6ji):** turning personalization on also asks for the 18+ confirmation and records consent; Story 17.1 adds it.
+**Amended 2026-12-27 (CC-261227-6ji):** turning personalization on also asks for the 18+ confirmation and records consent; Stories 17.1 (API) and 17.1a (web) add it.
 
 **As a** user, **I want** to turn personalization off or reset it, **so that** I decide what is used.
 
@@ -8174,30 +8174,55 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Capability:** The app can be announced to the public before 2027-01-01: a person accepts the terms and chooses personalization knowingly, signing out leaves no identity behind, and the known weak points are checked.
 **FRs covered:** FR167, FR168, FR169.
-**Order:** 17.1 after the web batch of Epic 15 (`s-C17-web`) is merged; 17.2 to 17.4 can run beside it. **17.1 must be merged before the announcement.** Go or no-go on 2026-12-30: if 17.1 or the web batch is not ready, the server switch is turned off and the app launches without personalization.
+**Order:** 17.1, 17.2 and 17.4 can start now and run beside the web batch of Epic 15 (`s-C17-web`); 17.3 can start too and merges after 17.1 (both edit `resolvers.ts`). 17.1a starts after that batch is merged and the 17.1 API is deployed. **17.1 and 17.1a must be merged before the announcement.** Go or no-go on 2026-12-30 (amended by owner decision of 2026-12-27): if 17.1a is not merged, the announcement moves, because without it there is no acceptance record. If the web batch is not ready, the server switch is turned off and the app launches without personalization.
 
 ### Story 17.1: Require consent on a screen after the first sign-in
 
 **Process tier:** Full.
 
-**As a** user, **I want** to accept the terms and choose personalization, **so that** nothing about me is used without my knowledge.
+**As a** user, **I want** my acceptance and my personalization choice recorded and enforced by the server, **so that** nothing about me is used without my knowledge.
 
 **Acceptance Criteria:**
 
-*   **Given** a signed-in account with no record of the current legal version, **then** a screen after sign-in blocks the app until it is answered. It has a **required** checkbox, unchecked ("I accept the Terms of Service and have read the Privacy Policy", both linked), with "Continue" disabled until it is ticked, and "Sign out" for a user who does not accept. `/terms` and `/privacy` stay readable.
-*   **And** the same screen has an **optional** checkbox, unchecked and visually separate: "I am 18 or older. Order the Discover list by my activity, including events I save (health events too)". It is shown only while the server switch is on.
-*   **And** continuing writes one `user_consents` row per accepted kind (`TERMS`, `PERSONALIZATION`) with the legal version and time (AD-76). No birth date is stored.
-*   **And** the optional box sets `personalization_enabled`. Unchecked means date order, and no bucket, discovered record or open day is written.
-*   **And** the API, not the web, decides whether the current version is accepted.
-*   **And** in Settings, turning personalization on asks for the same 18+ confirmation and records it; turning it off records the withdrawal.
-*   **And** existing accounts see the screen once; the migration sets their `personalization_enabled` to false.
-*   **And** the sign-in surface links both documents.
-*   **And** a new legal version asks for the required box again and does not change the personalization answer.
-*   **And** date order is used only when the flag `discovery-personalization` answers `control`; a flag that does not load leaves an opted-in user on the personal order (AD-69 rule 2).
-*   **And** Terms and Privacy (English and Indonesian) describe the opt-in, the consent record, and that the current location is sent with the Discover list request.
-*   **And** WCAG 2.2 AA with the three suites; English and Indonesian; row level security on the new table.
+*   **Given** a signed-in account, **then** the API returns the current legal version and whether the account has accepted it; the API, not the web, decides (AD-76).
+*   **And** the current legal version is one constant in `packages/domain`, separate from the documents' `lastUpdated`. It is raised only for a material change that users must accept again, and `CLAUDE.md` section 8 says so.
+*   **And** accepting writes one `user_consents` row per accepted kind (`TERMS`, `PERSONALIZATION`) with the legal version and time. No birth date is stored. The personalization answer of the accept operation is nullable, so that accepting a new version does not change the choice.
+*   **And** turning personalization on (accept operation or `updateUserSettings`) needs the 18+ confirmation and writes the consent in the same transaction as the setting; without an active consent the API refuses "on". Turning it off sets `withdrawn_at` and records it in the same transaction.
+*   **And** new input fields are optional in the GraphQL schema (deploy skew) and enforced in the resolver. Until 17.1a ships, the Settings switch of 15.10 is refused for "on" (accepted).
+*   **And** personalization is off by default in all three places: the column default in `packages/database/schema.ts`, `DISCOVERY_SETTINGS_DEFAULTS`, and the `COALESCE` of the daily run (`daily-user-rebuild.ts`); their tests change with them.
+*   **And** the migration sets `personalization_enabled` to false for existing rows, deletes the user buckets and clears `open_days` and `discovered_ids`.
+*   **And** off means date order, and no bucket, discovered record or open day is written.
+*   **And** at launch the API does not refuse other writes of an account that has not accepted the terms (owner; `FIND-261227-s2r`).
+*   **And** the new table has row level security, and every new operation starts with `requireAuth`.
+*   **And** the fake-auth accounts of `packages/database/seed.ts` get `TERMS` consent rows (and `FIXTURE_COUNTS` follows), so that signed-in end-to-end specs do not meet the screen.
 
-**Depends on:** 15.7 to 15.10 (web) merged.
+**Depends on:** none (the API parts of 15.7 to 15.10 are on `master`).
+
+**Note:** API part. The screen is 17.1a, split off by Gate 1 of the Epic 17 readiness sweep (2026-12-27): Vercel deploys before the API, and CI rejects web documents that the deployed schema lacks.
+
+### Story 17.1a: Show the consent screen and opt-in on the web
+
+**Process tier:** Full.
+
+**As a** user, **I want** to accept the terms and choose personalization on a clear screen, **so that** I know what I agree to.
+
+**Acceptance Criteria:**
+
+*   **Given** a signed-in account that has not accepted the current legal version, **then** a screen after sign-in blocks the app until it is answered. It has a **required** checkbox, unchecked ("I accept the Terms of Service and have read the Privacy Policy", both linked), with "Continue" disabled until it is ticked, and "Sign out" for a user who does not accept.
+*   **And** the screen does not cover `/terms`, `/privacy`, `/login`, the widget, `/go/` or the other link pages.
+*   **And** the same screen has an **optional** checkbox, unchecked and visually separate: "I am 18 or older. Order the Discover list by my activity, including events I save (health events too)". It is shown only while the server switch is on.
+*   **And** the follow-up dialog of the login prompt, the view record and the time zone save wait until the screen is answered.
+*   **And** after accepting, the discovery queries, the pinned list and `getMySettings` are reset, so that an opt-in shows without a reload.
+*   **And** in Settings, turning personalization on asks for the same 18+ confirmation.
+*   **And** existing accounts see the screen once, and a new legal version asks for the required box again.
+*   **And** the sign-in surface links both documents.
+*   **And** date order is used only when the flag `discovery-personalization` answers `control`; a flag that does not load leaves an opted-in user on the personal order (AD-69 rule 2). The rule `variant === "test"` and its tests change.
+*   **And** Terms and Privacy (English and Indonesian) describe the opt-in, the consent record, and that the current location is sent with the Discover list request. This story owns the legal text of the launch.
+*   **And** WCAG 2.2 AA with the three suites; English and Indonesian. The optional box is covered by component tests, because CI leaves the server switch unset.
+
+**Depends on:** 17.1 deployed; the web parts of 15.7 to 15.10 merged.
+
+**Note:** single-story split from 17.1 (Gate 1 of the Epic 17 readiness sweep, 2026-12-27).
 
 ### Story 17.2: Reset analytics on sign-out
 
@@ -8220,12 +8245,13 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** `BUG-261204-h1g`, **then** the widget `frame-ancestors` rule is active.
-*   **And** `FIND-021`: scraped text is escaped in moderator emails.
-*   **And** `FIND-261227-p1c`: a "Not interested" mark cannot survive a reset.
-*   **And** it is checked whether a non-moderator can start an AI extraction job on a stored post through `extractEventDataFromUrl`; if so, it is limited. The result is recorded in the story file.
+*   **Given** `BUG-261204-h1g`, **then** every page except the widget sends `frame-ancestors 'self'`, and the existing header of the event route in `next.config.ts` keeps working. The old middleware file is not moved as it is: it would block every embed. The per-widget domain list comes after the launch and stays open on the backlog row.
+*   **And** the first finding of `FIND-261227-p1c`: a "Not interested" mark cannot survive a reset (API only). The other four findings stay on the backlog.
+*   **And** a user who is not a moderator can start at most 5 extraction jobs through `extractEventDataFromUrl` in 24 hours (untested start value; `takeFixedWindowSlot`), tested.
 
-**Depends on:** 15.8 and 15.10 for the reset item.
+**Depends on:** none.
+
+**Note:** corrected by the Epic 17 readiness sweep (2026-12-27): `FIND-021` is already fixed by Story 0.i1a and is not part of this story.
 
 ### Story 17.4: Check capacity and plan limits
 
@@ -8235,8 +8261,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** the production **API** (not the Vercel pages), **then** the Discovery read is load tested at 20 to 50 concurrent requests; p95 and errors are recorded against the 500 ms read and 2 s build budgets, noting the per-IP limiter.
+*   **Given** the production **API** (not the Vercel pages), **then** the Discovery read is load tested at 20 to 50 concurrent requests, off-peak and with no deploy running; p95 and errors are recorded against the 500 ms read and 2 s build budgets. The read has no per-IP limiter.
 *   **And** one personal build is measured on production-size data.
-*   **And** the plan limits of Vercel, Supabase, PostHog and Geoapify, current use and the alert path are written down.
+*   **And** the plan limits of Vercel, Supabase (with the pooler connections, one per API Lambda), AWS (Lambda concurrency, API Gateway), PostHog and Geoapify, current use and the alert path are written down. The infrastructure code has no budget alarm.
 
 **Depends on:** none.

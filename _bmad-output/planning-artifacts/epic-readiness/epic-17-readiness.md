@@ -16,8 +16,7 @@ Evidence: `master` at `f0dd559`, web batch branch `claude/s-C17-web-preview` at 
 - **No new Epic 0 story.**
 - **One split is proposed:** 17.1 (API) and 17.1a (web).
 - **Three things block the launch plan as written:** 17.1 needs two pull requests (G1-1), the "on by default" value sits in three places (G1-2), and the fallback does not cover a late 17.1 (G1-7).
-- `epics.md` and `sprint-status.yaml` are **not changed**. The owner asked to be asked before stories are created; see "Proposed changes".
-- `bmad-create-story` must apply the findings below even while `epics.md` still has the old text.
+- The owner approved D1 to D6 on 2026-12-27; `epics.md`, AD-76, `sprint-status.yaml` and the backlog are changed accordingly (see "Applied changes"). No story file is created yet.
 
 ## Gate 1: architecture and infrastructure
 
@@ -60,7 +59,7 @@ Of Epic 17, only 17.1a waits for the web parts of 15.7 to 15.10. The flag rule (
 
 The 17.1 API pull request by itself closes the "on by default" window, whether or not the web is ready.
 
-## Proposed changes (not applied, waiting for the owner)
+## Applied changes (approved by the owner 2026-12-27)
 
 **New story** (single-story split, lettered suffix):
 
@@ -70,12 +69,15 @@ The 17.1 API pull request by itself closes the "on by default" window, whether o
 **Acceptance criteria corrections:**
 
 - 17.1 and 17.1a: G1-2 to G1-5, G1-8, G1-9, G3-2, G3-3.
-- 17.3: remove the `FIND-021` item (close the backlog row), narrow `p1c` to its first finding, replace "check whether" with the per-user cap, apply D6, drop the dependency line.
+- 17.3: remove the `FIND-021` item (its backlog row stays open until Story 0.i1a, now in `review`, is done), narrow `p1c` to its first finding, replace "check whether" with the per-user cap, apply D6, drop the dependency line.
 - 17.4: remove the per-IP limiter note; add the pooler and AWS limits.
+- AD-76: rule 4 added (D2, D3).
+- New backlog rows: `FIND-261227-s2r` (D2) and `FIND-261227-3mh` (corrections).
+- D3: the line in `CLAUDE.md` section 8 is added by Story 17.1, together with the constant it names.
 
-## Owner decisions
+## Owner decisions (approved as recommended, 2026-12-27)
 
-| # | Question | Recommendation |
+| # | Question | Decision |
 | --- | --- | --- |
 | D1 | Split 17.1 into an API story and a web story? | Yes |
 | D2 | Does the API enforce acceptance? | Personalization: yes. Terms: the screen only at launch, with a backlog row for server-side enforcement |
@@ -105,4 +107,4 @@ The web batch time is an estimate. Story 15.7 had run about 4.5 hours at 10:27 U
 
 ## Outside this epic, worth knowing
 
-A correction by any signed-in user applies to the public event at once (by design, Epic 4). No per-user limit was found. It is not in Epic 17; a developer audience may try it.
+A correction by any signed-in user applies to the public event at once (by design, Epic 4). No per-user limit was found, and the old values are not kept (`corrections` stores the new ones only). It is not in Epic 17; a developer audience may try it (`FIND-261227-3mh`).
