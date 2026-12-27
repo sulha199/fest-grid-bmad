@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server';
-import { Button, PageContainer, PageHeader } from '@festgrid/ui';
+import { AppHeader, Button, PageContainer, PageHeader } from '@festgrid/ui';
 import { RateLimitedCountdown } from './RateLimitedCountdown';
 
 /**
@@ -11,6 +11,7 @@ export async function RateLimitedContent({ locale, seconds }: { locale: string; 
   const t = await getTranslations({ locale, namespace: 'GoRateLimited' });
   return (
     <PageContainer fullWidth={false}>
+      <AppHeader />
       <PageHeader title={t('title')} description={t('body')} />
       <RateLimitedCountdown
         seconds={seconds}

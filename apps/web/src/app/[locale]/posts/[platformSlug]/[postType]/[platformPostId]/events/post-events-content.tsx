@@ -5,6 +5,7 @@ import { useTranslations, useLocale } from "next-intl"
 import { useInfiniteQuery, InfiniteData } from "@tanstack/react-query"
 import { EventCategory } from "@festgrid/shared-types"
 import {
+  AppHeader,
   EventListView,
   PageContainer,
   PageHeader,
@@ -184,6 +185,7 @@ export default function PostEventsContent({ postId, account }: PostEventsContent
 
   return (
     <PageContainer>
+      <AppHeader />
       <PageHeader title={title} />
       {incompleteNote ? (
         <p className="text-sm text-muted-foreground" data-testid="post-events-incomplete-note">

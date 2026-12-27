@@ -21,7 +21,7 @@ export default function PostsSelectPage() {
   return (
     <Suspense fallback={<RouteLoader />}>
       <ModeratorGate>
-        <PostsSelectContent />
+        <PostsSelectContent withAppHeader />
       </ModeratorGate>
     </Suspense>
   );

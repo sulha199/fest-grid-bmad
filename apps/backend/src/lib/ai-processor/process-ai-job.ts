@@ -40,7 +40,7 @@ import { db } from '../../db/client.js';
 import { eq } from 'drizzle-orm';
 import { socialMediaAccountProfiles, posts } from '@festgrid/database';
 import { assignExtractionOrdinals } from '@festgrid/domain';
-import { scrubPostText, stripMalformedLocationKeywords } from '@festgrid/domain/events';
+import { scrubPostText, stripMalformedLocationKeywords, applyMonthPrecision, formatMonthPrecisionLog } from '@festgrid/domain/events';
 import { runPostExtractionCall } from './post-extraction-call.js';
 import { runTierMergeStep } from './tier-merge-step.js';
 import { writeExtractionAuditLog } from './write-extraction-audit-log.js';
@@ -350,6 +350,13 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
     // Return successfully without throwing/enqueueing/marking (AC4/AC8)
     return;
   }
+
+  // Story 11.34 (FR147): month-only dates. Code, not the model, makes a row marked `month` one whole month with no times, here and before the
+  // per-post cap and the post-extraction call (the stepped path and the re-extract preview call the same function at their own validation).
+  const monthPrecision = applyMonthPrecision(payload.events);
+  payload.events = monthPrecision.events;
+  const monthPrecisionLog = formatMonthPrecisionLog('processAiJob', message.postId, monthPrecision.counts);
+  if (monthPrecisionLog) console.info(monthPrecisionLog);
 
   // AD-46 Rule 2: one greppable line with the advisory post plan, when the model gave one. Log-only here: the
   // continue decision that reads it is a later slice.

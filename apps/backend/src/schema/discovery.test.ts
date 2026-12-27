@@ -480,7 +480,8 @@ test('Query.discovery (Story 15.4)', async (t) => {
     }
     // Story 15.5 (re-measured: 9): settings, bucket row with its state, newest-active-event check, id filter, items, totalCount, stored timezone, then the
     // record of the read (the one open-days upsert; Story 15.9: the second settings read goes, the discovered write comes, so still 9). It was 6 before the row was checked for staleness and the read recorded.
-    assert.ok((await count({ list: 'ANYTIME' })) <= 9);
+    // Story 15.12 (+1: 10): the merged-read check `readAnonymousDailyRunAt` runs on every first read of a signed-in user with a row (null ends it).
+    assert.ok((await count({ list: 'ANYTIME' })) <= 10);
     // The event-card selection adds the schedules batch and the highlight attach: at most 12 for a first OWN call (Story 15.5: the three statements above the id-only selection).
     enableQueryDebug(true);
     resetExecutedQueryCount();
@@ -488,7 +489,8 @@ test('Query.discovery (Story 15.4)', async (t) => {
     const cardCount = getExecutedQueryCount();
     enableQueryDebug(false);
     assert.ok(!card.errors, JSON.stringify(card.errors));
-    assert.ok(cardCount <= 12, `card selection ran ${cardCount} statements`);
+    // Story 15.12 (+1: 13): the same one statement, `readAnonymousDailyRunAt` of the merged-read check.
+    assert.ok(cardCount <= 13, `card selection ran ${cardCount} statements`);
     // DATE first call: page, count, timezone, then (Story 15.9) the one access read and the discovered write, no longer behind the first-call-only check: at most 6 (was 5).
     assert.ok((await count({ list: 'ANYTIME', personalized: false })) <= 6);
     // ids: filter, items, timezone, then (Story 15.9) the access read and the discovered write: at most 5 (was 4).

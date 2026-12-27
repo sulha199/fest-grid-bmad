@@ -16,15 +16,17 @@ export async function processApifyAsyncResult(
 ): Promise<{ newPosts: number }> {
   // Posts this delivery added that were not stored before (a re-delivery of a known post is not new).
   let newPosts = 0;
+  let deliveredPosts = 0;
 
   // Map Apify items to ScrapedPost format and persist each
   for (const item of items) {
     try {
       const post = await mapApifyItemToScrapedPost(item);
       if (!post) {
-        console.warn(`Skipped invalid Apify item: failed AJV schema validation`);
+        console.warn(`Skipped an Apify item: not a valid post`);
         continue;
       }
+      deliveredPosts += 1;
 
       const persistResult = await persistScrapedPost({
         accountId: pendingJob.profileId,
@@ -59,7 +61,7 @@ export async function processApifyAsyncResult(
   }
 
   // A delivered post means this scrape reached the profile's own timeline (a no-op once it is seeded).
-  if (items.length > 0) {
+  if (deliveredPosts > 0) {
     await markHistorySeeded(pendingJob.profileId);
   }
 

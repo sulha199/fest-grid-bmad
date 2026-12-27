@@ -4,7 +4,7 @@ import { useQueryState, parseAsStringEnum } from "nuqs"
 import { useTranslations } from "next-intl"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { useRequireSession } from "@/features/auth/use-require-session"
-import { TabbedShell } from "@festgrid/ui"
+import { AppHeader, TabbedShell } from "@festgrid/ui"
 import { ActorRunsContent } from "./actor-runs-content"
 import { UnprocessedPayloadsContent } from "./unprocessed-payloads-content"
 import { ModeratorAccountsContent } from "./moderator-accounts-content"
@@ -57,7 +57,8 @@ export function ModeratorToolsContent() {
   if (!authLoading && !session) return null
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8">
+    <div className="mx-auto w-full max-w-6xl px-4 pt-4 pb-8 sm:px-8 sm:pt-8 lg:px-4">
+      <AppHeader />
       <div className="mb-8">
         <h1 className="text-3xl font-bold">{t("pageHeading")}</h1>
         <p className="mt-2 text-muted-foreground">{t("pageDescription")}</p>

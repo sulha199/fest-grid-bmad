@@ -2222,10 +2222,10 @@ describe('WeeklyCalendarView', () => {
         </ScopedLocaleProvider>
       );
       const desktopHeaders = rtlScreen.getByTestId('desktop-day-headers');
-      expect(desktopHeaders).toHaveClass('sticky', 'top-0');
+      expect(desktopHeaders).toHaveClass('sticky', 'top-[calc(var(--ambient-banner-h,0px)+var(--app-header-h,0px))]');
       expect(rtlScreen.getByTestId('desktop-calendar-view')).toHaveClass('isolate');
       const tabs = rtlScreen.getByTestId('mobile-day-tabs');
-      expect(tabs).toHaveClass('sticky', 'top-0');
+      expect(tabs).toHaveClass('sticky', 'top-[calc(var(--ambient-banner-h,0px)+var(--app-header-h,0px))]');
       expect(rtlScreen.getByTestId('mobile-calendar-view')).toHaveClass('isolate');
     });
   });

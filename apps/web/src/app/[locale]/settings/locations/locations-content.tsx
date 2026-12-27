@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useTranslations } from "next-intl"
-import { SwipeToReveal, useSoftDeleteWithUndo, PageContainer, PageHeader } from "@festgrid/ui"
+import { AppHeader, SwipeToReveal, useSoftDeleteWithUndo, PageContainer, PageHeader } from "@festgrid/ui"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { useRequireSession } from "@/features/auth/use-require-session"
 import { graphqlClient } from "@/lib/graphql-client"
@@ -106,6 +106,7 @@ export function LocationsContent() {
   if (authLoading || isLoading) {
     return (
       <PageContainer fullWidth={false}>
+        <AppHeader />
         <div className="h-10 w-48 bg-muted rounded animate-pulse" />
         <div className="space-y-4">
           <div className="h-20 w-full bg-muted rounded animate-pulse" />
@@ -119,6 +120,7 @@ export function LocationsContent() {
   if (error) {
     return (
       <PageContainer fullWidth={false} className="text-center space-y-4">
+        <AppHeader />
         <p className="text-destructive dark:text-red-400 font-medium">{t("errorState")}</p>
         <button
           onClick={() => refetch()}
@@ -132,6 +134,7 @@ export function LocationsContent() {
 
   return (
     <PageContainer fullWidth={false}>
+      <AppHeader />
       <PageHeader title={t("title")} action={locations.length > 0 ? { label: t("addButtonLabel"), icon: <Plus className="h-4 w-4" />, onClick: handleOpenAddDialog } : undefined} />
 
       {locations.length === 0 ? (

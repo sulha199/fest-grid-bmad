@@ -509,6 +509,9 @@ describe("EventDetailWrapper", () => {
     server.resetHandlers()
     queryClient.clear()
     vi.clearAllMocks()
+    // Unmount first: emptying the body alone leaves every earlier tree mounted, and one of them can still ask for data after the next
+    // test has installed its request counter (CI saw two contact requests where the test counts one).
+    cleanup()
     document.body.innerHTML = ""
   })
 
