@@ -61,3 +61,9 @@ The API half (batch `s-C17-api`, pull request 508) is merged and deployed (2026-
 ## Story 15.7: after the second review, 2026-12-27 (root, under the owner's delegation)
 
 - The 14 open `patch` items of "Review Findings (round 2)" get one more follow-up round (`--extra-followup 15.7`). Several are real defects (for example a refresh that can restore a signed-out viewer's list, a page lost while scrolling), and the owner chose one more round each time before (`decisions/s-C17-api.md`). (root, applying the owner's delegation of 2026-12-27; reported to the owner)
+
+### Relayed answer 2026-12-27 (owner)
+
+- Question: The second review left patch items. Run one extra follow-up round?
+- Answer: Yes, one extra follow-up round and a third review, then stop (owner, --extra-followup).
+- Request: extra-followup-15.7
