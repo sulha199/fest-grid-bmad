@@ -4856,3 +4856,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: code review of 11-39a-let-the-replay-gate-ab-a-second-call-change (2026-12-27). 3 findings."}
+
+  FIND-261227-xzn:
+    {type: finding, status: backlog, created: 2026-12-27,
+     impact: internal, effort: s,
+     title: "Replay gate second-call candidate: resume rebuilds posts for a caption-only call, release id prefixes",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review round 3 of 11-39a-let-the-replay-gate-ab-a-second-call-change (2026-12-27). 2 findings."}
