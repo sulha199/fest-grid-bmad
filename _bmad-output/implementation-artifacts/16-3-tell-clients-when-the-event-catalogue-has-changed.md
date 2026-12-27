@@ -465,6 +465,7 @@ Followed the Tasks in order. Decisions taken while building (none changes an AC)
   - ✅ Resolved [low]: `measure-catalogue-trigger-cost.ts` checks the URL's host (a remote URL carrying `@localhost/` is refused), re-enables the triggers on SIGINT and SIGTERM (checked: 5 disabled before Ctrl-C, 0 after, no row left) and runs an untimed warm-up.
   - ✅ Resolved [low]: the database test asserts `tgenabled = 'O'` for the five triggers (with one trigger disabled 3 cases fail); the post-merge check names it.
   - **Final checks:** backend suite, full, with the row-count ratchet: 4,603 tests, 4,598 pass, 0 fail, 5 skipped, 1,938 s; `mailbox-runner/test-baseline.json` has 0 failures, so no new failure. `@festgrid/database` vitest passes. `run-check.ts --kind lint` and `--kind build` pass (8 of 8 each). The `infrastructure` tests were not run again in this round (this story changes nothing there).
+- **CI fix (2026-12-27, pull request 532):** the job "Workspace tests" failed on the base-row assertion of the database test. Cause: the database seed deletes every table of the schema, so it dropped the base row of `event_catalogue_changes` (and would send the version backwards); CI seeds before the tests, the local runs had not. `seedDatabase` now leaves this table alone. Checked on an empty database in the CI order (migrate, seed, tests): the test fails without the change and passes with it; the workspace test job (10 of 10 turbo tasks) and the story's backend tests (44 of 44) pass.
 - **E2E**: none applies. No user flow exists yet (the first is Story 16.10); the web does not ask for the field.
 - **Legal docs: no change.**
 - **Owner steps, not done here:** merge to `master`, and the production check after the deploy (table has its base row, five triggers exist and are enabled (`tgenabled = 'O'`), RLS on).
@@ -485,6 +486,7 @@ New:
 
 Modified:
 - `packages/database/schema.ts`
+- `packages/database/seed.ts` (CI fix: the seed leaves `event_catalogue_changes` alone)
 - `packages/database/migrations/meta/_journal.json`
 - `apps/backend/src/schema/events.graphql`
 - `apps/backend/src/schema/resolvers.ts` (`Query.events` only, plus one import; round 2: read moved after validation)
