@@ -265,12 +265,6 @@ export function HomeContent() {
     enabled: timezoneSettled,
   })
 
-  const { sentinelRef } = useInfiniteScroll({
-    hasNextPage: !!hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  })
-
   type EventItem = GetEventsQuery['events']['items'][number];
   // Story 1.3k Task 9 (AC2/AC3 end-to-end) — maps every schedule's GraphQL-typed
   // `applicableDaysOfWeek` to the domain enum `EventListView`/`EventCard` consume for the repeat
@@ -284,6 +278,13 @@ export function HomeContent() {
       })),
     })
   )
+
+  const { sentinelRef } = useInfiniteScroll({
+    hasNextPage: !!hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    progressKey: events.length,
+  })
 
   // The title row's pill and summary (owner prototype 2026-12-22): how many events match, and how many filters narrow them.
   const matchingCount = data?.pages?.[0]?.events.totalCount
