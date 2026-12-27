@@ -4848,3 +4848,11 @@ items:
      ref: [planning-artifacts/epic-readiness/epic-17-readiness.md],
      touches: [web:events, app:backend],
      note: "Owner 2026-12-27: the per-user limit goes into Story 17.3. Keeping the old values stays open."}
+
+  FIND-261227-hmp:
+    {type: finding, status: backlog, created: 2026-12-27,
+     impact: internal, effort: s,
+     title: "Replay gate second-call candidate: muted console, no quota estimate in plan, baseline ref SHA not recorded",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of 11-39a-let-the-replay-gate-ab-a-second-call-change (2026-12-27). 3 findings."}

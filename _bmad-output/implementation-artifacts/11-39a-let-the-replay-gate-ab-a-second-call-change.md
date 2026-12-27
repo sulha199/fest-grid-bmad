@@ -73,6 +73,29 @@ Order: 1 and 2 are pure and independent; 3 needs 2; 4 and 5 need 1; 6 needs 3 to
 - [x] **Task 8: Verify** (all AC). Targeted runs with the repository tooling (`run-check.ts`, `run-act-with-checks.ts`), compared with `mailbox-runner/test-baseline.json`; the gate tool's own tests are pure, so prefer targeted test runs over the full suite; do not retry a wobble of the shared local Postgres in a loop and do not disable a test, report it.
 - [x] **Task 9: Bookkeeping.** `Legal docs: no change` in the Completion Notes; File List; Change Log; status moved to `review` by the dev workflow (never `done`).
 
+### Review Findings
+
+Code review 2026-12-27 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; each read the four rule files). Not run: tests or coverage.
+
+- [ ] [Review][Patch] A `--resume` skips the hard error after a 400 on arm A (medium): arm A's cell is stored complete with `rejections: 1`, the throw on line 543 comes after `if (toDo.length === 0) continue;`, so a resume goes on to completion and the scorer sees `rejected` instead of the stop [apps/backend/src/lib/ai-gateway/extraction-replay-gate-run.ts:526-543]
+- [ ] [Review][Patch] When arm B's second call throws after arm A's finished, A's result is lost from the recording and paid for again on resume: upsert `done` in a `finally` [extraction-replay-gate-run.ts:528-543]
+- [ ] [Review][Patch] `release` reference line drops the tier part silently when the reference has no `tier call` text, and assumes the main clause is `parts[0]`: refuse with a `GateRefusal` instead [extraction-replay-gate-commands.ts, release reference]
+- [ ] [Review][Patch] The loader's `runInNewContext` is not a sandbox (a ref's file can reach the host `process` and the Gemini key): say in the code comment and the document paragraph that `--baseline-ref` must name a trusted ref [gate-second-call-baseline.ts, loader]
+- [ ] [Review][Patch] Fingerprint regex `readRecordedSecondCallFingerprints` is not anchored (`subtier:`, a comment): add a word boundary [gate-second-call-baseline.ts]
+- [ ] [Review][Patch] `score` / `release` refusal "second call was edited since the run" does not say which of A.secondS, A.secondX, B.secondS, B.secondX differs, and is misleading when only `origin/master` moved [extraction-replay-gate-commands.ts:251-257]
+- [ ] [Review][Patch] Output caps compared by `JSON.stringify` key order: compare sorted entries [extraction-replay-gate-commands.ts, `secondCallCandidateChecks`]
+- [ ] [Review][Patch] `plan` does not check that arm X's schema still has `properties.events.items.properties.event.enum` (`eventNamesOf`), so the live run can die at the first arm A call after a main request is spent [gate-second-call-baseline.ts, extraction-replay-gate-commands.ts]
+- [ ] [Review][Patch] `parseGateRecording` does not validate the new optional `capHits` and `rejections` (Task 1.1 "validates the shape when present") [gate-types.ts]
+- [ ] [Review][Patch] Test title "the same difference stops it without the option" asserts nothing of the kind, and one print assertion uses `||` so a missing `secondX` print passes [extraction-replay-gate-second-call-commands.test.ts]
+- [ ] [Review][Patch] Tests hard-code live production text (the main gate record string `main production: Story 11.2 replay gate 2026-12-26 ...`, prompt sentences, `perItem: 200,`), so the next main-prompt gate or second-call edit breaks them: build the fixture text instead [gate-second-call.test-support.ts, gate-second-call-baseline.test.ts, extraction-replay-gate-second-call-commands.test.ts]
+- [ ] [Review][Patch] Hard-coded "Story 11.39 pastes these things" in `release` output and "for Story 11.27" in USAGE (low, cosmetic) [extraction-replay-gate-commands.ts]
+- [ ] [Review][Patch] Check that a run whose second calls all come back unavailable stops on the unavailable streak, not only the main call (low; lines 509-516 and 623-626 may already cover it) [extraction-replay-gate-run.ts]
+- [x] [Review][Defer] Console muting during the second call hides retry and wait messages (low) [extraction-replay-gate-run.ts:518-525] — deferred, operator progress only
+- [x] [Review][Defer] `plan` does not compare its 660-request ceiling with the daily quota (about 200 per day for flash-lite) (low) [gate-plan.ts] — deferred, ceiling is printed; a warning is a new feature
+- [x] [Review][Defer] The recording keeps fingerprints, not the SHA of `--baseline-ref`; a long gate can drift when `origin/master` moves (low) — deferred, needs a recording-shape change
+
+Dismissed (not listed): composer rule when arm A shows no card, `pass` for any arm B card, no minimum n (owner answer G1 of 2026-12-27, as designed); a 400 on arm A while arm B has not run (cost only); duplicate resume checks and message grammar; builder JSON round-trip; arm text distinctness guard; project-context.md Epic 11 block (the owner limited edits to the AD-61 paragraph and the document); story-file and `sprint-status.yaml` absent from the reviewed diff (they are in the branch).
+
 ## Dev Notes
 
 ### Design decisions (recorded, with their status)
