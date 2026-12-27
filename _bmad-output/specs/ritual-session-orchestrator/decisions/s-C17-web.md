@@ -72,3 +72,7 @@ The API half (batch `s-C17-api`, pull request 508) is merged and deployed (2026-
 
 - Fix the 9 open items of "Review Findings (round 3)" in one small session, with no further story review, then set Story 15.7 to `done` in the story file and in `sprint-status.yaml`. The end-of-slice review and CI check the result. (root, applying the owner's delegation of 2026-12-27 and the owner's same choice for Stories 15.3 and 15.10; reported to the owner)
 - The Acceptance Auditor of round 3 ran only in part (its `git diff` calls were refused). The end-of-slice review must check the acceptance criteria of Story 15.7 that it did not read (AC 1, 4, 5, 7 to 9, 11 and 13 to 17) against the code. (root)
+
+## Story 15.8: prototype part of AC 13, 2026-12-27 (root, under the owner's delegation)
+
+- Do not edit `design-artifacts` and do not derive a new frame. The three dots in the card's parity prototype and its visual-audit manifest entry are deferred to a `bmad-ux` run: record it in `deferred-work.md`, on the backlog board and in the Completion Notes as open, with the reason. The existing parity entries stay green. The live card, its tests and a11y cases are built as AC 13 says. (root, applying the owner's delegation of 2026-12-27; nothing a user sees changes; reported to the owner)
