@@ -284,7 +284,7 @@ describe('discovery list store, the next batch (Story 15.9 AC 18, AC 22)', () =>
     expect(store().lists.ANYTIME!.entries.map((e) => e.id)).toEqual(['a'])
   })
 
-  it('nextBatchCalls counts every call and stops at 2; a new pin of the list starts again', () => {
+  it('nextBatchCalls counts every call and stops at 2; a new pin of the same visit keeps the count, clear() and a new viewer start over', () => {
     store().pin(DiscoveryList.Anytime, info(['a']), scope)
     expect(store().claimNextBatchCall(DiscoveryList.Anytime)).toBe(true)
     expect(store().claimNextBatchCall(DiscoveryList.Anytime)).toBe(true)
@@ -292,11 +292,19 @@ describe('discovery list store, the next batch (Story 15.9 AC 18, AC 22)', () =>
     expect(store().lists.ANYTIME!.nextBatchCalls).toBe(2)
     expect(store().claimNextBatchCall(DiscoveryList.Today)).toBe(false)
     store().pin(DiscoveryList.Anytime, info(['a', 'b']), scope)
+    expect(store().lists.ANYTIME!.nextBatchCalls).toBe(2)
+    expect(store().claimNextBatchCall(DiscoveryList.Anytime)).toBe(false)
+    store().pin(DiscoveryList.Anytime, info(['a', 'b'])) // a pin with no scope (a user refresh) keeps it too
+    expect(store().lists.ANYTIME!.nextBatchCalls).toBe(2)
+    store().pin(DiscoveryList.Anytime, info(['x']), { viewer: 'u2', day: scope.day }) // another viewer, no clear() before it
+    expect(store().lists.ANYTIME!.nextBatchCalls).toBe(0)
+    store().clear()
+    store().pin(DiscoveryList.Anytime, info(['a']), scope)
     expect(store().lists.ANYTIME!.nextBatchCalls).toBe(0)
     expect(store().claimNextBatchCall(DiscoveryList.Anytime)).toBe(true)
   })
 
-  it('the batch guard is per viewer and list, a new pin of that list resets give-up and crossing, clear() resets all', () => {
+  it('the batch guard is per viewer and list, a new pin of that list keeps the give-up and resets the crossing, a pin of a new viewer resets both, clear() resets all', () => {
     const a = DiscoveryList.Anytime
     store().pin(a, info(['a']), scope)
     batchGuard.giveUp(scope.viewer, a)
@@ -308,9 +316,13 @@ describe('discovery list store, the next batch (Story 15.9 AC 18, AC 22)', () =>
     expect(batchGuard.begin(scope.viewer, a)).toBe(true)
     batchGuard.release(scope.viewer, a)
     store().pin(a, info(['a', 'b']), scope)
-    expect(batchGuard.hasGivenUp(scope.viewer, a)).toBe(false)
+    expect(batchGuard.hasGivenUp(scope.viewer, a)).toBe(true)
     expect(batchGuard.crossingUsed(scope.viewer, a)).toBe(false)
     expect(batchGuard.hasGivenUp(scope.viewer, DiscoveryList.Today)).toBe(true)
+    store().pin(a, info(['z']), { viewer: 'u2', day: scope.day })
+    store().pin(a, info(['a']), scope) // u1 comes back with no clear(): a new visit of u1, so the old give-up is gone
+    expect(batchGuard.hasGivenUp(scope.viewer, a)).toBe(false)
+    batchGuard.giveUp(scope.viewer, a)
     batchGuard.useCrossing(scope.viewer, a)
     batchGuard.resetCrossing(scope.viewer, a)
     expect(batchGuard.crossingUsed(scope.viewer, a)).toBe(false)

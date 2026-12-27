@@ -1781,7 +1781,7 @@ Not implemented here per this investigation's explicit scope (investigation only
 ## Deferred from: Story 15.9, web part (2026-12-27)
 
 - The threshold is met at once when a stored bucket holds 30 ids or fewer (20 or fewer remain after the first 10 cards), so a batch is asked for on load. When that first read also built the bucket inline, the budget slot is only minutes old and the batch is refused (the known consequence of AD-66 rule 6, entry above); the client then continues in date order and does not ask again. Measure the answered share on production before deciding on a separate interval.
-- A batch answer that arrives after the date continuation has begun is dropped (new entries would sit ahead of cards already shown); its ids come back in date order if they fit the window. The call has already counted toward the two per visit.
+- A batch answer that arrives after the date continuation has begun is dropped (new entries would sit ahead of cards already shown); its ids come back in date order if they fit the window. The call has already counted toward the two per visit. An answer that lands while the first continuation request is still in flight (the continuation still empty) is not dropped: it is appended, the list epoch is bumped and that request is asked again.
 
 ## Deferred from: Story 15.10 (2026-12-26)
 

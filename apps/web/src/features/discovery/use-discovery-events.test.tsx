@@ -5,7 +5,7 @@ import { setupServer } from 'msw/node'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { DiscoveryList, DiscoverySource } from '@/generated/graphql'
-import { useDiscoveryListStore, selectShownIds, bumpListEpoch, listEpoch, batchGuard, MAX_PINNED_ENTRIES } from '@/lib/state/discovery-list-store'
+import { useDiscoveryListStore, selectShownIds, bumpListEpoch, batchGuard, MAX_PINNED_ENTRIES } from '@/lib/state/discovery-list-store'
 import { useViewerLocationStore } from '@/lib/state/viewer-location-store'
 import { resetDiscoveryVisitForTests, useDiscoveryEvents } from './use-discovery-events'
 
@@ -898,12 +898,15 @@ describe('the next batch (Story 15.9 AC 17, 18, 19, 22)', () => {
     const open = gate()
     api.batch = ['n1']
     mountList()
+    mountList()
     await waitFor(() => expect(batchCalls()).toHaveLength(1))
-    expect(batchGuard.begin('u1', DiscoveryList.Anytime)).toBe(false)
+    await flush()
+    expect(batchCalls()).toHaveLength(1)
+    expect(pinnedList().nextBatchCalls).toBe(1)
     open()
     await answered()
-    expect(batchGuard.begin('u1', DiscoveryList.Anytime)).toBe(true)
-    batchGuard.release('u1', DiscoveryList.Anytime)
+    expect(batchCalls()).toHaveLength(1)
+    expect(pinnedList().nextBatchCalls).toBe(1)
   })
 
   it('once per crossing: a small answer that leaves the remaining count at or under 20 does not ask again (AC 17)', async () => {
@@ -917,7 +920,7 @@ describe('the next batch (Story 15.9 AC 17, 18, 19, 22)', () => {
     expect(batchGuard.hasGivenUp('u1', DiscoveryList.Anytime)).toBe(false)
   })
 
-  it('asks at most twice per visit: a second crossing asks again, a third is stopped by the cap and not by a give-up', async () => {
+  it('asks at most twice per visit: a second crossing asks again, a third is stopped by the cap alone (no give-up, crossing open)', async () => {
     api.bucket = range('b', 12)
     api.batch = range('x', 40)
     mountList()
@@ -925,6 +928,7 @@ describe('the next batch (Story 15.9 AC 17, 18, 19, 22)', () => {
     await answered()
     // 52 entries, 10 loaded: 42 remain, above the threshold: the crossing is open again.
     expect(batchCalls()).toHaveLength(1)
+    await waitFor(() => expect(batchGuard.crossingUsed('u1', DiscoveryList.Anytime)).toBe(false))
     api.batch = range('y', 60)
     act(() => { useDiscoveryListStore.getState().markRequested(DiscoveryList.Anytime, 40) })
     await waitFor(() => expect(pinnedList().entries).toHaveLength(112))
@@ -932,25 +936,45 @@ describe('the next batch (Story 15.9 AC 17, 18, 19, 22)', () => {
     expect(batchCalls()).toHaveLength(2)
     expect(batchCalls()[1].excludeIds).toHaveLength(52)
     expect(pinnedList().nextBatchCalls).toBe(2)
+    // 112 entries, 40 loaded: 72 remain, the crossing is open again; 100 loaded leaves 12, a new crossing: only the cap can stop it now.
+    await waitFor(() => expect(batchGuard.crossingUsed('u1', DiscoveryList.Anytime)).toBe(false))
     act(() => { useDiscoveryListStore.getState().markRequested(DiscoveryList.Anytime, 100) })
+    await flush()
+    expect(batchGuard.crossingUsed('u1', DiscoveryList.Anytime)).toBe(false)
+    expect(batchGuard.hasGivenUp('u1', DiscoveryList.Anytime)).toBe(false)
+    expect(pinnedList().nextBatchCalls).toBe(2)
+    expect(batchCalls()).toHaveLength(2)
+  })
+
+  it('a refresh does not give two more calls: the counter and the give-up last for the visit and list (AC 18, owner 2026-12-27)', async () => {
+    api.batch = ['n1']
+    const { result } = mountList()
+    await waitFor(() => expect(batchCalls()).toHaveLength(1))
+    await answered()
+    expect(pinnedList().nextBatchCalls).toBe(1)
+    // First refresh: a new pin with a new crossing; the second (last) call is still allowed.
+    await act(async () => { await result.current.refreshDiscovery() })
+    await waitFor(() => expect(batchCalls()).toHaveLength(2))
+    await answered()
+    expect(pinnedList().nextBatchCalls).toBe(2)
+    // Second refresh: the crossing is open again but the visit is out of calls.
+    await act(async () => { await result.current.refreshDiscovery() })
     await flush()
     expect(pinnedList().nextBatchCalls).toBe(2)
     expect(batchCalls()).toHaveLength(2)
-    expect(batchGuard.hasGivenUp('u1', DiscoveryList.Anytime)).toBe(false)
   })
 
-  it('a refresh (a new pin) starts the counter, the give-up and the crossing again, together (one rule)', async () => {
+  it('a refresh does not ask again after a refused or empty answer: the give-up lasts for the visit and list', async () => {
     api.batch = []
-    mountList()
+    const { result } = mountList()
     await waitFor(() => expect(batchCalls()).toHaveLength(1))
     await answered()
     expect(batchGuard.hasGivenUp('u1', DiscoveryList.Anytime)).toBe(true)
+    await act(async () => { await result.current.refreshDiscovery() })
+    await flush()
+    expect(batchGuard.hasGivenUp('u1', DiscoveryList.Anytime)).toBe(true)
     expect(pinnedList().nextBatchCalls).toBe(1)
-    act(() => useDiscoveryListStore.getState().pin(DiscoveryList.Anytime, pinInfo(range('c', 12))))
-    // The give-up and the crossing are open again, so the new order asks at once, and the counter restarted: 1, not 2.
-    await waitFor(() => expect(batchCalls()).toHaveLength(2))
-    await answered()
-    expect(pinnedList().nextBatchCalls).toBe(1)
+    expect(batchCalls()).toHaveLength(1)
   })
 
   it('with 1,000 entries pinned no call is claimed or sent', async () => {
@@ -964,30 +988,77 @@ describe('the next batch (Story 15.9 AC 17, 18, 19, 22)', () => {
     expect(batchCalls()).toHaveLength(0)
   })
 
-  it('an answer bumps the list epoch, so a continuation request already in flight does not count itself', async () => {
+  it('an answer that adds entries bumps the list epoch: a slice request already in flight does not count itself and is asked again from the new order', async () => {
     const open = gate()
+    api.batch = ['n1']
+    api.idsDelayMs = 150
+    const { result } = mountList()
+    await waitFor(() => expect(batchCalls()).toHaveLength(1))
+    // The slice request (the ids after the 10 shown) is on the wire while the batch answer lands.
+    let slice!: Promise<unknown>
+    act(() => { slice = result.current.fetchNextPage() })
+    await waitFor(() => expect(discoveryCalls().some((c) => c.input.ids)).toBe(true))
+    expect(discoveryCalls().at(-1).input.ids).toEqual(['b11', 'b12'])
+    open()
+    await act(async () => { await slice })
+    await waitFor(() => expect(pinnedList().entries).toHaveLength(13))
+    // It began under the old order, so it counted nothing: requestedCount is still 10, not 12.
+    expect(pinnedList().requestedCount).toBe(10)
+    api.idsDelayMs = 0
+    await act(async () => { await result.current.fetchNextPage() })
+    expect(discoveryCalls().at(-1).input.ids).toEqual(['b11', 'b12', 'n1'])
+    expect(pinnedList().requestedCount).toBe(13)
+  })
+
+  it('a call still in flight when a refresh pinned a new order: its answer is dropped, the crossing opens again and the new order asks when the call ends', async () => {
+    const open = gate()
+    api.batch = ['n1', 'n2']
+    const { result } = mountList()
+    await waitFor(() => expect(batchCalls()).toHaveLength(1))
+    await act(async () => { await result.current.refreshDiscovery() })
+    // The new order cannot ask while the old call is in flight; nothing else changes the effect's inputs until that call ends.
+    await flush()
+    expect(batchCalls()).toHaveLength(1)
+    open()
+    await waitFor(() => expect(batchCalls()).toHaveLength(2))
+    await answered()
+    // The first answer was not applied (the second call's excludeIds hold the 12 bucket ids only), and it still counts: 2 of 2.
+    expect(batchCalls()[1].excludeIds).toEqual(range('b', 12))
+    expect(pinnedList().nextBatchCalls).toBe(2)
+    expect(batchGuard.hasGivenUp('u1', DiscoveryList.Anytime)).toBe(false)
+  })
+
+  it('a stale rebuild and a batch together: the batch waits for the rebuild, so the rebuilt order is kept and the batch is sent from it', async () => {
+    api.stale = true
+    api.refreshDelayMs = 80
+    api.refreshBucket = { ids: [...range('b', 12), 'r1', 'r2'], source: 'OWN', stale: false }
     api.batch = ['n1']
     mountList()
     await waitFor(() => expect(batchCalls()).toHaveLength(1))
-    const epochBefore = listEpoch('u1', DiscoveryList.Anytime)
-    open()
-    await waitFor(() => expect(pinnedList().entries).toHaveLength(13))
-    expect(listEpoch('u1', DiscoveryList.Anytime)).toBe(epochBefore + 1)
+    await answered()
+    const operations = requests.map((r) => r.operation)
+    expect(operations.indexOf('refreshDiscoveryBucket')).toBeGreaterThan(-1)
+    expect(operations.indexOf('nextDiscoveryBatch')).toBeGreaterThan(operations.indexOf('refreshDiscoveryBucket'))
+    expect(batchCalls()[0].excludeIds).toContain('r2')
+    expect(pinnedList().entries.map((e) => e.id)).toEqual([...range('b', 12), 'r1', 'r2', 'n1'])
+    expect(count('refreshDiscoveryBucket')).toBe(1)
   })
 
-  it('an answer that lands after a refresh replaced the order is dropped', async () => {
+  it('an answer that lands after another viewer was pinned (no clear() before it) is dropped', async () => {
     const open = gate()
     api.batch = ['n1', 'n2']
     mountList()
     await waitFor(() => expect(batchCalls()).toHaveLength(1))
-    act(() => { bumpListEpoch('u1', DiscoveryList.Anytime) })
+    act(() => useDiscoveryListStore.getState().pin(DiscoveryList.Anytime, pinInfo(['v1', 'v2']), { viewer: 'u2', day: '2026-12-27' }))
     open()
     await answered()
-    expect(pinnedList().entries).toHaveLength(12)
-    expect(batchGuard.hasGivenUp('u1', DiscoveryList.Anytime)).toBe(false)
+    const store = useDiscoveryListStore.getState()
+    expect(store.viewer).toBe('u2')
+    expect(store.lists.ANYTIME!.entries.map((e) => e.id)).toEqual(['v1', 'v2'])
+    expect(store.lists.ANYTIME!.nextBatchCalls).toBe(0)
   })
 
-  it('an answer that lands after a sign-out (a new visit) writes nothing and gives nothing up', async () => {
+  it('an answer that lands after a sign-out (clear(), what the auth provider calls) writes nothing and gives nothing up', async () => {
     const open = gate()
     api.batch = ['n1', 'n2']
     mountList()
@@ -1014,36 +1085,30 @@ describe('the next batch (Story 15.9 AC 17, 18, 19, 22)', () => {
     expect(batchCalls()[0]).not.toHaveProperty('longitude')
   })
 
-  it('sends nothing for a signed-out visitor, with the switch off, for the control arm or with a date-order list', async () => {
-    mockSession = null
-    const out = mountList()
-    await waitFor(() => expect(out.result.current.status).toBe('success'))
-    await flush()
-    out.unmount()
-    mockSession = { user: { id: 'u1' } }
-    useDiscoveryListStore.getState().clear()
-    queryClient.clear()
-    api.personalizationAvailable = false
-    const off = mountList()
-    await waitFor(() => expect(off.result.current.status).toBe('success'))
-    await flush()
-    off.unmount()
-    api.personalizationAvailable = true
-    useDiscoveryListStore.getState().clear()
-    queryClient.clear()
-    api.source = 'DATE'
-    const date = mountList()
-    await waitFor(() => expect(date.result.current.status).toBe('success'))
-    await flush()
-    date.unmount()
-    useDiscoveryListStore.getState().clear()
-    queryClient.clear()
-    api.source = 'OWN'
-    flagResult = { settled: true, variant: 'control' }
-    const control = mountList()
-    await waitFor(() => expect(control.result.current.status).toBe('success'))
+  // Each gate alone keeps the call away (nothing claimed, nothing sent), and the same setup with that gate lifted does call: the gate is what
+  // holds it back, not an accident of the fixture.
+  const gates: Array<{ name: string; close: () => void; open: () => void }> = [
+    { name: 'a signed-out visitor', close: () => { mockSession = null }, open: () => { mockSession = { user: { id: 'u1' } } } },
+    { name: 'the personalization switch off', close: () => { api.personalizationAvailable = false }, open: () => { api.personalizationAvailable = true } },
+    { name: 'a date-order list', close: () => { api.source = 'DATE' }, open: () => { api.source = 'OWN' } },
+    { name: 'the control arm', close: () => { flagResult = { settled: true, variant: 'control' } }, open: () => { flagResult = { settled: true, variant: 'test' } } },
+  ]
+  it.each(gates)('sends nothing for $name, and calls once with that gate lifted', async ({ close, open }) => {
+    close()
+    const closed = mountList()
+    await waitFor(() => expect(closed.result.current.status).toBe('success'))
     await flush()
     expect(batchCalls()).toHaveLength(0)
+    expect(useDiscoveryListStore.getState().lists.ANYTIME?.nextBatchCalls ?? 0).toBe(0)
+    closed.unmount()
+    open()
+    useDiscoveryListStore.getState().clear()
+    queryClient.clear()
+    resetDiscoveryVisitForTests()
+    mountList()
+    await waitFor(() => expect(batchCalls()).toHaveLength(1))
+    await answered()
+    expect(pinnedList().nextBatchCalls).toBe(1)
   })
 
   it('a hook that is not enabled (a search or filter list) sends nothing', async () => {

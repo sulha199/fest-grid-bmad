@@ -447,6 +447,7 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
   }, [enabled, ready, firstLoaded, list, viewer, signedIn, personalizationAvailable, personalized, mutate, timezone, coordinate, queryClient, queryKey])
 
   // ---- the next batch (Story 15.9, AD-66 rule 8): once per crossing of "about 20 bucket cards remain", twice per visit and list ----
+  // The counter and the give-up last for the visit and list: a user refresh does not give two more calls (owner 2026-12-27).
   // Non-Blocking: no overlay, no toast, no error. A refused, empty or failed answer appends nothing and is not asked again in this visit; the
   // list then goes on in date order (the continuation freezes `excludeIds`).
   const batchRemaining = useDiscoveryListStore((state) => {
@@ -458,8 +459,13 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
   const batchMutate = batchMutation.mutateAsync
   const batchReady = enabled && ready && signedIn && personalizationAvailable && personalized && query.status === "success"
   const batchBusy = isRebuilding || isRefreshing
+  // Changes when a call ends: the effect has no other input that does (review round 2), so a call that was refused for an earlier call still
+  // in flight, or the end of a rebuild, would otherwise never ask again.
+  const [batchTick, setBatchTick] = useState(0)
   useEffect(() => {
-    if (!batchReady || batchBusy) return
+    // The rebuild and the user refresh are ordered before a batch: the refs are set by the effects above in this same commit, before the
+    // state that mirrors them is, so a batch cannot start beside them and have its answer bump the epoch under their result.
+    if (!batchReady || batchBusy || rebuilding.current || refreshing.current) return
     // The remaining count is above the threshold again (or the list has no bucket part): the next crossing may ask.
     if (batchRemaining === null || batchRemaining > NEXT_BATCH_REMAINING_THRESHOLD) {
       batchGuard.resetCrossing(viewer, list)
@@ -487,8 +493,14 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
       ...(coordinate ? { latitude: coordinate.latitude, longitude: coordinate.longitude } : {}),
     })
       .then((result) => {
-        // The visit ended or the order was replaced meanwhile: the answer is not for this list any more.
-        if (generation !== visitGeneration() || epoch !== listEpoch(viewer, list)) return
+        // The visit ended, the store belongs to another viewer now, or the order was replaced meanwhile: the answer is not for this list any
+        // more. The call is spent and stays counted; the crossing is opened again so the new order may use the call that is left (an answer
+        // that is lost is not the visit's give-up).
+        if (generation !== visitGeneration()) return
+        if (useDiscoveryListStore.getState().viewer !== viewer || epoch !== listEpoch(viewer, list)) {
+          batchGuard.resetCrossing(viewer, list)
+          return
+        }
         const before = selectPinnedList(useDiscoveryListStore.getState(), list, viewer)?.entries.length ?? 0
         useDiscoveryListStore.getState().appendBatch(list, result.nextDiscoveryBatch)
         const after = selectPinnedList(useDiscoveryListStore.getState(), list, viewer)?.entries.length ?? 0
@@ -501,9 +513,12 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
         if (generation === visitGeneration()) batchGuard.giveUp(viewer, list)
       })
       .finally(() => {
-        if (generation === visitGeneration()) batchGuard.release(viewer, list)
+        if (generation === visitGeneration()) {
+          batchGuard.release(viewer, list)
+          setBatchTick((tick) => tick + 1)
+        }
       })
-  }, [batchReady, batchBusy, batchRemaining, batchCalls, viewer, list, batchMutate, timezone])
+  }, [batchReady, batchBusy, batchRemaining, batchCalls, batchTick, viewer, list, batchMutate, timezone, rebuilding, refreshing])
 
   // Story 15.8: a dismissed card leaves the list at once (the id stays pinned, so Undo puts it back in place); the server drops it on every read.
   const dismissedIds = useDiscoveryListStore((state) => state.dismissedIds)

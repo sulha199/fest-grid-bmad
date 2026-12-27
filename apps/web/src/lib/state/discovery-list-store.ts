@@ -26,7 +26,7 @@ export interface PinnedDiscoveryList {
   /** Date-order cards after the entries, source `DATE`. */
   continuation: PinnedDiscoveryEntry[]
   generatedAt: string | null
-  /** Story 15.9 (contracts 4.2): `nextDiscoveryBatch` calls of this visit, 0 to 2, counted whatever the answer. */
+  /** Story 15.9 (contracts 4.2): `nextDiscoveryBatch` calls of this visit and list, 0 to 2, counted whatever the answer; a refresh carries it over. */
   nextBatchCalls: number
 }
 
@@ -124,8 +124,8 @@ const visit = {
 
 /**
  * The batch rules of one list (Story 15.9, AC 17 and 18) are kept here, with the visit, not in a hook instance: leaving the page and coming
- * back, or a second hook instance, must not ask again. A new pin of the list (a user refresh) starts them over together with `nextBatchCalls`,
- * one rule for the counter, the give-up and the crossing (review round, 2026-12-27).
+ * back, or a second hook instance, must not ask again. The counter (`nextBatchCalls`) and the give-up last for the visit and list: a new pin
+ * of the list (a user refresh) keeps both; only the crossing may start over with the new order (review round 2, 2026-12-27, per visit).
  */
 export const batchGuard = {
   hasGivenUp: (viewer: string, list: DiscoveryList) => visit.batchGaveUp.has(`${viewer}:${list}`),
@@ -223,11 +223,14 @@ export const useDiscoveryListStore = create<DiscoveryListState & DiscoveryListAc
       const day = base.day ?? scope?.day ?? null
       const personalized = base.personalized ?? (scope ? (scope.personalized ?? true) : null)
       const timezone = base.timezone ?? scope?.timezone ?? null
-      // A new pin is a new order: its batch counter (below), give-up and crossing start over together.
+      // The batch counter and the give-up last for the visit and list (AC 18, AD-66 rule 8, owner 2026-12-27: per visit): a pin of the same
+      // viewer and visit (a user refresh) carries `nextBatchCalls` over from the list it replaces and keeps the give-up. Only the crossing starts
+      // over with the new order. A pin that begins another viewer's visit starts all three over (`clear()` does the same).
       if (viewer) {
-        visit.batchGaveUp.delete(`${viewer}:${list}`)
+        if (!sameVisit) visit.batchGaveUp.delete(`${viewer}:${list}`)
         visit.batchCrossingUsed.delete(`${viewer}:${list}`)
       }
+      const carriedBatchCalls = sameVisit ? (state.lists[list]?.nextBatchCalls ?? 0) : 0
       return {
         viewer,
         day,
@@ -242,7 +245,7 @@ export const useDiscoveryListStore = create<DiscoveryListState & DiscoveryListAc
             requestedCount: 0,
             continuation: [],
             generatedAt: info.generatedAt,
-            nextBatchCalls: 0,
+            nextBatchCalls: carriedBatchCalls,
           },
         },
       }
