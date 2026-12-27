@@ -27,7 +27,8 @@ import {
  * Arm S (a post with one event) returns locations, options, coreEventName, activityType, registrationAudience, participationMode and (Story
  * 11.39) publicService; arm X (two or more events) returns locations plus the per-event naming, audience, mode and publicService; the per-event tier call (multi-event posts only, never on
  * the stepped path) returns the options of every event. It replaces `generate-location-keywords.ts`. The prompts are FROZEN
- * (post-extraction-prompts.ts, fingerprint ratchet); this file holds only the request shape, the validation of each part and the
+ * (post-extraction-prompts.ts, fingerprint ratchet) except through the replay gate: Story 11.39 added the publicService part
+ * and its fingerprints are recorded only after the owner's gate passes; this file holds only the request shape, the validation of each part and the
  * application of the validated parts.
  *
  * Contract: it never throws; each part (locations, naming/audience/mode, tiers) is validated alone, so a failed, timed-out or unusable part

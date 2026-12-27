@@ -116,6 +116,8 @@ export interface PublicServiceReport {
   insufficient: string[];
   /** Runs of arm A, on any post, that carry the type: it must be zero (the old second call cannot return it). */
   armAFlaggedRuns: number;
+  /** Per arm: post numbers of labelled posts with some but fewer usable runs than the most any post of that arm has (reported). */
+  postsWithFewerRuns: Record<PublicServiceArm, number[]>;
   arms: Record<PublicServiceArm, PublicServiceArmFigures>;
 }
 
@@ -140,8 +142,13 @@ export function scorePublicService(cells: readonly PublicServiceCell[], labels: 
   // arm -> post id -> the runs (true = flagged)
   const runsOf: Record<PublicServiceArm, Map<string, boolean[]>> = { A: new Map(), B: new Map() };
   const seen = new Set<string>();
+  const cellKeys = new Set<string>();
   for (const cell of cells) {
     if (!numberOf.has(cell.postId)) throw new Error('the recording holds a post that is not in the frozen set');
+    // A repeated cell (same post, arm and run) would count one run twice and could tip the strict majority: refuse, naming no id.
+    const cellKey = JSON.stringify([cell.postId, cell.arm, cell.runIndex]);
+    if (cellKeys.has(cellKey)) throw new Error(`the recording holds a repeated cell (same post, arm and run) for post #${numberOf.get(cell.postId)}`);
+    cellKeys.add(cellKey);
     seen.add(cell.postId);
     if (cell.outcome !== 'answered') continue;
     const second = cell.secondCall;
@@ -188,7 +195,12 @@ export function scorePublicService(cells: readonly PublicServiceCell[], labels: 
   if (labelled.both.hardNegatives < PUBLIC_SERVICE_MIN_HARD_NEGATIVES) insufficient.push(`hard negatives ${labelled.both.hardNegatives} of at least ${PUBLIC_SERVICE_MIN_HARD_NEGATIVES}`);
 
   const withoutLabels = postIds.filter((id) => labelOf(id) === undefined);
+  const fewerRuns = (arm: PublicServiceArm): number[] => {
+    const most = Math.max(0, ...[...runsOf[arm].values()].map((runs) => runs.length));
+    return postIds.filter((id) => labelOf(id) !== undefined && (runsOf[arm].get(id)?.length ?? 0) > 0 && runsOf[arm].get(id)!.length < most).map((id) => numberOf.get(id)!);
+  };
   return {
+    postsWithFewerRuns: { A: fewerRuns('A'), B: fewerRuns('B') },
     postsInSet: postIds.length,
     postsLabelled: postIds.length - withoutLabels.length,
     postsWithoutLabels: withoutLabels.map((id) => numberOf.get(id)!),
@@ -227,6 +239,7 @@ export function formatPublicServiceReport(report: PublicServiceReport): string[]
     `Label entries that match no post of the set: ${report.unmatchedLabelEntries.length === 0 ? 'none' : `${report.unmatchedLabelEntries.length} (entries ${report.unmatchedLabelEntries.join(', ')} of the labels file)`}.`,
     `Labelled posts with no recorded cell: ${list(report.labelledPostsWithoutRecording)}.`,
     ...PUBLIC_SERVICE_ARMS.map((arm) => `Arm ${arm}: answered runs with no usable second call (counted nowhere below): ${report.unreadableRuns[arm]}.`),
+    ...PUBLIC_SERVICE_ARMS.map((arm) => `Arm ${arm}: labelled posts with fewer usable runs than the most any post has (their majority rests on fewer runs): ${list(report.postsWithFewerRuns[arm])}.`),
   ];
   if (report.insufficient.length > 0) lines.push('', `INSUFFICIENT LABELS: ${report.insufficient.join('; ')} (both sets together). No verdict can be read from these figures.`);
   if (report.armAFlaggedRuns > 0) {
@@ -246,7 +259,10 @@ export function formatPublicServiceReport(report: PublicServiceReport): string[]
         );
       }
       const limits = publicServiceLimits(figures);
-      lines.push(`- limits: recall ${verdict(limits.recall)}; controls ${verdict(limits.controls)}; hard negatives ${verdict(limits.hardNegatives)}.`);
+      // A labelled post with no answered run is counted as "not flagged": no limit is read as met while one exists (owner 2026-12-28).
+      const shown = (value: boolean | null, kind: PublicServiceKind): string =>
+        figures[kind].withoutAnswer.length > 0 ? `INSUFFICIENT (${figures[kind].withoutAnswer.length} post(s) with no answered run)` : verdict(value);
+      lines.push(`- limits: recall ${shown(limits.recall, 'positives')}; controls ${shown(limits.controls, 'controls')}; hard negatives ${shown(limits.hardNegatives, 'hardNegatives')}.`);
     }
   }
   lines.push('');

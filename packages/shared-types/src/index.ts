@@ -72,10 +72,10 @@ export const CODE_DERIVED_EVENT_TYPES: readonly string[] = [EventType.ACTIVITY, 
 // an input (filter chip, correction option) until the API accepts it. Labels and display are never held. Every list in
 // apps/web and packages/ui that offers EventType or EventCategory values as an input reads this ONE constant through
 // `withoutHeldInputValues` (a source-scan ratchet in apps/web fails otherwise).
-// Story 11.28 (owner, 2026-12-24): the hold is LIFTED, so the constant is EMPTY. It stays as the one place the web's offering
+// History: Story 11.28 (owner, 2026-12-24) lifted the hold and the constant was EMPTY. It stays the one place the web's offering
 // lists read through, for the next value that needs a deploy-order hold; putting a value back is a deploy-order decision the
 // owner takes. It is NOT the AI-filter prompt's hold: see `AI_FILTER_HELD_ENUM_VALUES` below.
-// Story 11.39 (owner, 2026-12-25): the hold is put back for `PUBLIC_SERVICE` (the web must not offer it as an input before the
+// Now: Story 11.39 (owner, 2026-12-25) put the hold back for `PUBLIC_SERVICE` (the web must not offer it as an input before the
 // API serializes it). Story 11.40 lifts it after this story's deploy; labels and display are never held.
 export const HELD_INPUT_ENUM_VALUES: readonly string[] = [EventType.PUBLIC_SERVICE];
 

@@ -109,6 +109,21 @@ test('an event without a types list does not flag; a cell for a post outside the
   assert.throws(() => scorePublicService([cell('zzz', 'B', 0, true)], labels, ['a']), /not in the frozen set/);
 });
 
+test('a repeated cell is refused with the post number, never the id; a post with fewer usable runs is listed (review 2026-12-28)', () => {
+  const labels = parsePublicServiceLabels(
+    { a: { label: 'PUBLIC_SERVICE', group: 'candidate', set: 'old' }, b: { label: 'NOT', group: 'control', set: 'old' } },
+    'l',
+  );
+  assert.throws(() => scorePublicService([cell('b', 'B', 2, true), cell('b', 'B', 2, true)], labels, ['a', 'b']), {
+    message: 'the recording holds a repeated cell (same post, arm and run) for post #2',
+  });
+  // the same run index on the other arm, or another run on the same arm, is not a repeat
+  assert.doesNotThrow(() => scorePublicService([cell('a', 'A', 0, false), cell('a', 'B', 0, false), cell('a', 'B', 1, false)], labels, ['a', 'b']));
+  const report = scorePublicService([cell('a', 'B', 0, true), cell('b', 'B', 0, false), cell('b', 'B', 1, false), cell('b', 'B', 2, false)], labels, ['a', 'b']);
+  assert.deepStrictEqual(report.postsWithFewerRuns, { A: [], B: [1] }, 'post #1 has one usable run where post #2 has three');
+  assert.match(formatPublicServiceReport(report).join('\n'), /Arm B: labelled posts with fewer usable runs than the most any post has \(their majority rests on fewer runs\): #1\./);
+});
+
 test('an id that looks like an object member is an ordinary id', () => {
   const labels = parsePublicServiceLabels(JSON.parse('{"__proto__": {"label":"NOT","group":"control","set":"old"}}'), 'l');
   const report = scorePublicService([cell('constructor', 'B', 0, true)], labels, ['constructor', '__proto__']);
@@ -143,7 +158,9 @@ test('the report prints counts and #n only, the limits, INSUFFICIENT LABELS and 
   assert.match(text, /## Arm A, fresh set/);
   assert.match(text, /- positives: 4 post\(s\); detected by majority 1 \(25\.0%; #1\); in any run 2; runs 3 of 9; no answered run: #10\./);
   assert.match(text, /- controls: 2 post\(s\); flagged by majority 1 \(50\.0%; #5\)/);
-  assert.match(text, /- limits: recall OUTSIDE the limit; controls OUTSIDE the limit; hard negatives OUTSIDE the limit\./);
+  // arm B, both sets: post #10 (a labelled positive) has no answered run, so recall is not read as met or missed
+  assert.match(text, /- limits: recall INSUFFICIENT \(1 post\(s\) with no answered run\); controls OUTSIDE the limit; hard negatives OUTSIDE the limit\./);
+  assert.match(text, /Arm B: labelled posts with fewer usable runs than the most any post has \(their majority rests on fewer runs\): none\./);
   assert.match(text, /UNSURE \(counted apart, never in a limit\)/);
   assert.match(text, /Labelled posts with no recorded cell: #10\./);
   assert.match(text, /Label entries that match no post of the set: 1 \(entries 10 of the labels file\)\./);
