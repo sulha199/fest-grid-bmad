@@ -5,7 +5,7 @@ description: 'LOCAL skill, runs only on the owner''s own machine (needs .env.loc
 
 # Re-extract event(s) by slug, done in this session (LOCAL skill)
 
-**Local only:** this skill needs the owner's machine: `.env.local` (read-only prod role), the AWS login (writer credential from the Lambda env), `.env` (Apify token) and local scratch files. A cloud session has none of these; do not run it there. A cloud version would need a GitHub workflow with environment secrets (like `dedup-review-apply`) and is not built.
+**Local only:** this skill needs the owner's machine: `.env.local` (read-only prod role), the AWS login (writer credential from the Lambda env), `.env` (Apify token) and local scratch files. A cloud session has none of these; do not run it there. **From a cloud session use `moderator-reextract-event`**, which does the same through GitHub Actions. This local skill stays for a payload too large for a workflow input, and for when that workflow is not available.
 
 **Parameter:** one or more event slugs (`ig_p_<shortcode>~<n>`, or a hash slug). Several slugs of the **same post** are one job: Apply works per post, so the post is re-extracted once.
 
@@ -38,9 +38,17 @@ It prints, per post: index, URL, shortcode, grouping, title, caption length, lin
 
 Check the earlier `reextract-post` jobs (`jobs` / `manual_extraction_jobs`, `result_data #>> '{}'` because prod stores it double-encoded) so you know why the earlier result was short: how many images were READ vs `NOT_SENT_OVER_CAP`, whether the caption was empty, which grouping came back. In the first case this skill handled, 11 of 14 images and an empty caption produced a single event; the cap was never hit. Do not assume the cap.
 
-## Step 3: fresh scrape for images and caption
+## Step 3: stored data first, a scrape only for slides
 
-Stored posts may have an empty caption and expired image URLs. Scrape the one post (local token, a different Apify account from prod, fine for one post):
+**Never scrape before looking.** The caption and slide links are usually already held, in the post or in what Apify or Bright Data delivered:
+
+```bash
+npx tsx scripts/reextract-event.ts stored --shortcode <shortcode> --out "$SCRATCH/stored.json"
+```
+
+It runs on the read-only role and prints where the caption comes from and, per source, the slide count and how many links expired. It reads our copy of each run's dataset first; a vendor dataset is asked only for a run with no copy (the local Apify token is another account than prod's, so a prod Apify dataset may read as unreadable; that is not an error).
+
+**Take the caption from there.** Scrape only when the slides cannot be had from it: every set has expired links, a download fails, the set has fewer slides than the post should have, or the owner says there are slides we have not seen. A scrape is for slides; use its caption only when `stored` found none.
 
 ```bash
 TOKEN=$(sed -n 's/^APIFY_API_TOKEN=//p' .env | tr -d "\"'\r")
@@ -49,7 +57,7 @@ curl -s -m 280 -X POST "https://api.apify.com/v2/acts/apify~instagram-api-scrape
   -d '{"directUrls":["<post url>/"],"resultsType":"posts","resultsLimit":1}' -o "$SCRATCH/apify.json"
 ```
 
-Take `caption` and the slide image URLs (cover plus `childPosts[].displayUrl`; note Apify `childPosts[0]` can repeat the cover). Download each into the scratchpad, **strip `\r` from the URL list** (`tr -d '\r'`, otherwise curl says "Malformed input"), and use `python -I -X utf8` for anything that prints a caption.
+Slide URLs are the cover plus `childPosts[].displayUrl` (Apify `childPosts[0]` can repeat the cover). Download each into the scratchpad, **strip `\r` from the URL list** (`tr -d '\r'`, otherwise curl says "Malformed input"), and use `python -I -X utf8` for anything that prints a caption.
 
 ## Step 4: Claude reads the slides and writes the payload
 
