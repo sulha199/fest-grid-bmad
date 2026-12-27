@@ -82,3 +82,8 @@ The API half (batch `s-C17-api`, pull request 508) is merged and deployed (2026-
 - Question: Story 15.8 AC 13 says the card's parity prototype and its visual-audit manifest entry "get the three dots". The only design source for the dots is the PNG mockup kartu-titik-tiga.png, option A. The prototype frames under design-artifacts/.../prototypes/neobrutalism/frames are the owner's markup and are generated unchanged by build-frames.mjs. They are checked against their source by compare-frames.mjs, and the prototype-parity skill says never to edit design-artifacts. The live card, tests, a11y suites, locales and rules are done. How should I handle the prototype and manifest part?
 - Answer: Defer to a bmad-ux run (Recommended). Given by the root under the owner's delegation, not by the owner in person (the script words every answer as the owner's).
 - Request: 07480a47-3934-4463-af63-22b65f725ac4
+
+## Story 15.8: after the second review, 2026-12-27 (root, under the owner's delegation)
+
+- Fix the 7 open items of "Review Findings (round 2)" in one small session, with no further story review, then set Story 15.8 to `done` in the story file and in `sprint-status.yaml`. The end-of-slice review and CI check the result. The items are well specified, and a third round costs a full review and test run against the same usage limit. (root, applying the owner's delegation of 2026-12-27; reported to the owner)
+- The end-of-slice review checks these 7 fixes in the code, first the automatic next-page fetch (it must stop after a failed or empty fetch). No reviewer of round 2 reported reading the whole of `frontend-ui.md`, so the end-of-slice review reads it in full. (root)
