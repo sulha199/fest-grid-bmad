@@ -285,12 +285,6 @@ export function PostsSelectContent({ withAppHeader = false }: { withAppHeader?: 
     enabled: !!activeAccountId,
   });
 
-  const { sentinelRef } = useInfiniteScroll({
-    hasNextPage: !!hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  });
-
   const refetchPosts = () => refetch();
 
   const posts = useMemo(() => {
@@ -299,6 +293,13 @@ export function PostsSelectContent({ withAppHeader = false }: { withAppHeader?: 
       .flatMap((page) => page.postsByAccount.items)
       .filter((post) => (seen.has(post.id) ? false : (seen.add(post.id), true)));
   }, [postsData]);
+
+  const { sentinelRef } = useInfiniteScroll({
+    hasNextPage: !!hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    progressKey: posts.length,
+  });
 
   // A selected post that has since left Pending (queued by this user elsewhere or by another
   // subscriber) can no longer be selected: drop it so it is not submitted or counted.
