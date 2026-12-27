@@ -613,6 +613,28 @@ project-wide rules are in `_bmad-output/project-context.md`, "Accessibility (WCA
   rules and approved by the owner. The action bar, sheet and filter prototypes are translated during `bmad-dev-story`
   of their stories using these rules; they are not updated first.
 
+### Planned: Epic 13 series card [PLANNED: Story 13.4; not yet built]
+
+*Added 2026-12-27 from the owner's choice in chat (design "C2"). Reference drawing with fictional data:
+`prototypes/neobrutalism/event-series-card.html` (layout only, not a parity contract; the tokens and the rules above win).*
+
+- **Where:** the default Discovery list, for a collapsed series (AD-63 Rule 7). The card stands for the nearest upcoming
+  occurrence among those matching the current filters and opens that occurrence.
+- **Image:** the grid card's image, category pill and favorite button as today, plus a count pill at the lower left:
+  "N LOKASI" / "N locations", or "N JADWAL" / "N dates" when every occurrence is at one place. N counts the matching
+  occurrences' places (or dates), the shown one included.
+- **Body:** status pill of the nearest occurrence, then the title, then **at most three rows**. The rows replace the
+  date line and the venue line of a normal card: date, place, distance.
+- **Which rows:** (1) the nearest date; (2) the nearest location, on a green row; (3) the best balance of the two
+  (`[ASSUMPTION]` the lowest sum of date rank and distance rank among the rest, a tie going to the nearer one). One
+  occurrence that fills two places takes one row, and the next best fills the free row. Rows are ordered by date.
+- **No user location:** the three soonest occurrences, with no distance and no green row.
+- **One place, several dates:** the venue line shows the place once (distance in the meta position); the rows carry
+  dates only.
+- **Fewer than three:** only the rows that exist. A filter narrows both the rows and the count.
+- **Unchanged:** the highlight footer stays the highlight. The card stays one link; the rows are text, never controls
+  (A-5). A long place name is cut with an ellipsis, and the row's full text stays available to a screen reader.
+
 ### Soft Delete with Undo (Notification Toast)
 
 *Scoped to the Soft Delete with Undo pattern (State Patterns above) — added 2026-08-06 alongside its immediate-commit revision, following an ad-hoc accessibility review (`review-accessibility-soft-delete-undo.md`).*
