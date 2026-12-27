@@ -7722,6 +7722,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** the default Discovery list, **then** a series collapses only on an exact normalised core name with link kind series, showing the count and the locations; programmes and activity groups never collapse; every grouped event shows "part of <group>" and a group page lists the active members (PRD 3.20). GraphQL changes follow the deploy order (API first).
 *   **And** (added 2026-12-27, AD-63 Q6) the series card stands for the nearest upcoming matching occurrence, shows at most three occurrences and the count on its image, and keeps the highlight footer (`design-artifacts/UX-festgrid-run-1/EXPERIENCE.md`, "Planned: Epic 13 series card").
+*   **And** (added 2026-12-27) the event detail page shows the group box and the member list (`design-artifacts/UX-festgrid-run-1/EXPERIENCE.md`, "Planned: Epic 13 event detail in a group").
 
 **Depends on:** Story 13.1; UX.
 
