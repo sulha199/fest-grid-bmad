@@ -159,3 +159,10 @@ Batch `s-C20-parta` runs slice C20 (`epic-11-12-execution-slices.md`, Epic 16 wa
 
 - Resolve by keeping both sides: `backlog.yaml` and `deferred-work.md` keep every new entry; `sprint-status.yaml` takes the later `last_updated`. (owner, question of the root session)
 
+
+## Run closed, 2026-12-27 (root)
+- Pipeline reached DONE: 16.4 done, 16.5 in-progress (web half is part B), 16.7 done.
+- Merged tree (4c90d44): lint and build pass; backlog ID check (17) clean. `pnpm test`: 12 of 13 tasks pass; `backend#test` has 22 failures of 4485 in location tests, which log `GEOAPIFY_API_KEY is not configured` (no key in this container), plus one leftover-row ratchet. Not run in CI yet.
+- Not reviewed: the last 16.7 fix session (7497eda) and the slice review 2 fixes (93f5690).
+- Open manual checks for 16.7: mockup by eye; AC 15 (320 px, 200% zoom, on-screen keyboard).
+- Usage: see the message of the commit that added this section.
