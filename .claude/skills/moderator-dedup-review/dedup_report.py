@@ -69,7 +69,7 @@ PATTERNS = ('name-language', 'venue-alias', 'deadline-vs-race-day', 'date-drift'
 FLOOR_REASONS = ('already-high', 'low-tier', 'core-name-only', 'month-rule-only', 'undone-before', 'no-anchor', 'venue-conflict',
                  'outside-window', 'schedule-uncovered', 'name-mismatch')
 ESCALATION_REASONS = FLOOR_REASONS + ('unsure',)
-OTHER_REASONS = ('stale-evidence', 'not-pending', 'stale-pair', 'unknown-suggestion', 'per-run-cap',
+OTHER_REASONS = ('stale-evidence', 'not-pending', 'stale-pair', 'both-over', 'unknown-suggestion', 'per-run-cap',
                  'per-day-cap', 'event-already-in-run', 'concurrent-change', 'merge-failed')
 ALL_REASONS = ESCALATION_REASONS + OTHER_REASONS
 DECISIONS = ('escalated', 'shadow-eligible', 'merged', 'rejected', 'deferred', 'dropped')
@@ -493,11 +493,11 @@ def validate_skip_resolved(rows, pair_ids):
 
 
 def validate_export(payload, expected_tag):
-    for key in ('skipIdCount', 'skipResolved', 'recentlyExpiredCount', 'oldestPendingAt', 'oldestUnskippedPendingAt'):
+    for key in ('skipIdCount', 'skipResolved', 'finishedPendingCount', 'recentlyExpiredCount', 'oldestPendingAt', 'oldestUnskippedPendingAt'):
         need(payload, key)
     require(real_time(payload.get('generatedAt')), 'generatedAt must be an ISO timestamp')
     require(payload.get('runTag') is None or full(RUN_TAG, payload['runTag']), 'runTag must be a run tag or null')
-    for key in ('limit', 'totalPending', 'staleCount', 'skippedCount'):
+    for key in ('limit', 'totalPending', 'staleCount', 'skippedCount', 'finishedPendingCount'):
         require(is_int(payload.get(key)) and payload[key] >= 0, '%s must be a non-negative integer' % key)
     for key in ('scanLimited', 'recentlyResolvedTruncated'):
         require(isinstance(payload.get(key), bool), '%s must be a boolean' % key)
@@ -526,12 +526,13 @@ def validate_export(payload, expected_tag):
     validate_skip_resolved(payload['skipResolved'], seen)
     require(payload['skippedCount'] + len(payload['skipResolved']) == payload['skipIdCount'],
             'the accounting is off: skippedCount (%d) + skipResolved (%d) is not skipIdCount (%d)' % (payload['skippedCount'], len(payload['skipResolved']), payload['skipIdCount']))
-    require(payload['skippedCount'] + len(pairs) <= payload['totalPending'], 'the pairs (%d) and the skipped ids (%d) are more than totalPending (%d)' % (len(pairs), payload['skippedCount'], payload['totalPending']))
+    set_aside = payload['skippedCount'] + payload['finishedPendingCount']  # disjoint: a finished pair that was sent counts as skipped only
+    require(set_aside + len(pairs) <= payload['totalPending'], 'the pairs (%d), the skipped ids (%d) and the finished pairs (%d) are more than totalPending (%d)' % (len(pairs), payload['skippedCount'], payload['finishedPendingCount'], payload['totalPending']))
     optional_time(payload['oldestPendingAt'], 'oldestPendingAt')
     optional_time(payload['oldestUnskippedPendingAt'], 'oldestUnskippedPendingAt')
     require((payload['oldestPendingAt'] is None) == (payload['totalPending'] == 0), 'oldestPendingAt must be null exactly when nothing is pending')
-    require((payload['oldestUnskippedPendingAt'] is None) == (payload['totalPending'] == payload['skippedCount']),
-            'oldestUnskippedPendingAt must be null exactly when every pending suggestion was sent as a skip id')
+    require((payload['oldestUnskippedPendingAt'] is None) == (payload['totalPending'] == set_aside),
+            'oldestUnskippedPendingAt must be null exactly when every pending suggestion was sent as a skip id or is finished')
     check_run_tag(payload, expected_tag)
     return payload
 
@@ -633,12 +634,19 @@ def pair_index(payload):
     return {pair['suggestionId']: pair for pair in payload['pairs']}
 
 
+def only_escalated_left(payload):
+    """Nothing to decide because of escalations: no pair exported, and every pending suggestion that is not finished was
+    sent as a skip id. With nothing sent, a queue of finished pairs only is simply empty of work, not blocked."""
+    return (not payload['pairs'] and payload['skippedCount'] > 0
+            and payload['skippedCount'] + payload['finishedPendingCount'] >= payload['totalPending'])
+
+
 def export_alerts(payload):
     alerts = []
     pairs = payload['pairs']
     if payload['scanLimited'] and not pairs:
         alerts.append('scan-limited-no-pairs')  # the oldest rows are all stale: close them with the expiry tool
-    if not pairs and payload['totalPending'] > 0 and payload['skippedCount'] >= payload['totalPending']:
+    if only_escalated_left(payload):
         alerts.append('everything-pending-is-already-escalated')
     if any(row['status'] == 'missing' for row in payload['skipResolved']):
         alerts.append('sent-ids-missing')  # an issue names a suggestion that no longer exists: tell the owner
@@ -679,6 +687,7 @@ def cmd_export_header(args):
         'generatedAt': payload['generatedAt'], 'runTag': payload['runTag'], 'limit': payload['limit'],
         'totalPending': payload['totalPending'], 'staleCount': payload['staleCount'],
         'skippedCount': payload['skippedCount'], 'skipIdCount': payload['skipIdCount'], 'skipResolvedByStatus': skipped,
+        'finishedPendingCount': payload['finishedPendingCount'],
         'scanLimited': payload['scanLimited'], 'pairCount': len(pairs), 'tiers': tiers, 'alerts': export_alerts(payload),
         'recentlyResolvedCount': len(resolved), 'recentlyResolvedTruncated': payload['recentlyResolvedTruncated'],
         'recentlyResolvedByStatus': decisions, 'recentlyExpiredCount': payload['recentlyExpiredCount'],
@@ -1378,7 +1387,7 @@ def cmd_triage(args):
     pairs = payload['pairs']
     nothing_new = not new and not reconsider
     # Nothing new moved: every exported pair is covered, or every pending suggestion is already escalated.
-    blocked = (bool(pairs) and nothing_new) or (not pairs and payload['totalPending'] > 0 and payload['skippedCount'] >= payload['totalPending'])
+    blocked = (bool(pairs) and nothing_new) or only_escalated_left(payload)
     frozen = []
     if labelled_ignored:
         frozen.append('labelled-issue-not-understood')
@@ -1702,8 +1711,8 @@ def cmd_insight_comment(args):
     lines = [
         '### Run `%s`, %s mode, %s' % (data.get('exportTag') or 'untagged', data['mode'], payload['generatedAt']),
         '',
-        '- Pending in the queue: %d. Exported: %d. Skipped (already escalated): %d. Stale: %d. Scan limit reached: %s.' % (
-            payload['totalPending'], len(payload['pairs']), payload['skippedCount'], payload['staleCount'], payload['scanLimited']),
+        '- Pending in the queue: %d. Exported: %d. Skipped (already escalated): %d. Finished, left out: %d. Stale: %d. Scan limit reached: %s.' % (
+            payload['totalPending'], len(payload['pairs']), payload['skippedCount'], payload['finishedPendingCount'], payload['staleCount'], payload['scanLimited']),
         '- Shadow-eligible: %(shadow-eligible)d. Escalated: %(escalated)d. Merged: %(merged)d. Rejected: %(rejected)d. Deferred: %(deferred)d. Dropped: %(dropped)d.' % counts,
         '- Workflow runs: validate `%s`, apply `%s`.' % (data.get('validateTag') or 'none', data.get('applyTag') or 'none'),
         '- Issues closed this run: %s.' % (', '.join('#%d' % n for n in data.get('closedIssues', [])) or 'none'),
@@ -1742,6 +1751,8 @@ def cmd_insight_body(args):
         payload = load_export(args)
         stamp, generated = payload['generatedAt'], parse_time(payload['generatedAt'])
         backlog = str(payload['totalPending'])
+        if payload['finishedPendingCount']:
+            backlog += ' (%d of them finished, not reviewed)' % payload['finishedPendingCount']
 
         def age(value):
             return 'none' if value is None else '%s days (since %s)' % (days_between(generated, parse_time(value)), value)

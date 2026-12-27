@@ -4834,3 +4834,10 @@ items:
      ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
      touches: [pkg:analytics],
      note: "PostHog flag discovery-personalization is test 100% since 2026-12-27."}
+
+  FIND-261227-3el:
+    {type: finding, status: backlog, created: 2026-12-27, impact: user-visible, effort: s,
+     title: "Finished event pairs stay pending in the moderator queue: nothing runs the expiry tool",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: quick-dev of dedup-review-active-events-only (2026-12-27). 2 findings."}
