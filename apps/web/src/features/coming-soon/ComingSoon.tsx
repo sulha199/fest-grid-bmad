@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { ComingSoonDialog } from '@festgrid/ui';
 import type { ComingSoonFeatureId, ComingSoonSurface } from '@festgrid/shared-types';
@@ -43,9 +43,31 @@ export function ComingSoon({ featureId, surface, open, onOpenChange, title, desc
   const onOpenChangeRef = useRef(onOpenChange);
   onOpenChangeRef.current = onOpenChange;
 
-  // The sign-in popup, through the project's one gate.
+  // The element that had focus when the popup was asked for, before any sign-in popup takes it: where focus goes back to.
+  const openerRef = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    // Not cleared at close: the dialog reads it after it has closed (Radix returns focus in a later task).
+    if (open) openerRef.current = document.activeElement as HTMLElement | null;
+  }, [open]);
+
+  // The sign-in popup, through the project's one gate, only for a popup asked for without a session. A session that ends
+  // while the popup is open closes it and raises nothing (frontend-ui.md: no popup for a session that ends on the page).
+  const openedWithSession = useRef<boolean | null>(null);
   useEffect(() => {
-    if (!open || signedIn || isLoading) return;
+    if (!open) {
+      openedWithSession.current = null;
+      return;
+    }
+    if (isLoading) return;
+    if (openedWithSession.current === null) openedWithSession.current = signedIn;
+    if (signedIn) {
+      openedWithSession.current = true;
+      return;
+    }
+    if (openedWithSession.current) {
+      onOpenChangeRef.current(false);
+      return;
+    }
     let active = true;
     void requestLogin().then((ok) => {
       if (active && !ok) onOpenChangeRef.current(false);
@@ -96,6 +118,7 @@ export function ComingSoon({ featureId, surface, open, onOpenChange, title, desc
       interested={source.interested}
       interestStatus={source.status}
       onInterestedChange={(next) => void handleChange(next)}
+      returnFocusTo={openerRef}
       labels={{
         proBadge: t('proBadge'),
         switchLabel: t('switchLabel'),
@@ -104,6 +127,7 @@ export function ComingSoon({ featureId, surface, open, onOpenChange, title, desc
         hintOn: t('hintOn'),
         hintOff: t('hintOff'),
         error: t('error'),
+        loadError: t('loadError'),
         close: t('close'),
       }}
     />

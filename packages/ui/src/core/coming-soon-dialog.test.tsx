@@ -70,12 +70,65 @@ describe('ComingSoonDialog (Story 16.5)', () => {
   it('error: the message is in a live region that exists before the text and the switch keeps the server value', () => {
     const { rerender } = render(<ComingSoonDialog {...comingSoonProps()} />);
     const region = screen.getByRole('status');
-    expect(region).toHaveTextContent('');
+    expect(region).toBeEmptyDOMElement();
     rerender(<ComingSoonDialog {...comingSoonProps({ interestStatus: 'error', interested: true })} />);
     expect(screen.getByRole('status')).toBe(region);
     expect(region).toHaveTextContent('Could not save. Try again.');
     expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('switch')).not.toBeDisabled();
+  });
+
+  it('loadError: the switch is disabled with no value word, the load text is in the live region, never the save text', () => {
+    render(<ComingSoonDialog {...comingSoonProps({ interestStatus: 'loadError', interested: true })} />);
+    const toggle = screen.getByRole('switch');
+    expect(toggle).toBeDisabled();
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByText('On')).not.toBeInTheDocument();
+    expect(screen.queryByText('Off')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Could not load your choice. Close this and try again.');
+    expect(screen.queryByText('Could not save. Try again.')).not.toBeInTheDocument();
+  });
+
+  it('the error text carries its dark-theme colour, Close is 44 px, and the box caps its height and scrolls inside itself', () => {
+    render(<ComingSoonDialog {...comingSoonProps({ interestStatus: 'error' })} />);
+    expect(screen.getByRole('status').className).toContain('text-destructive');
+    expect(screen.getByRole('status').className).toContain('dark:text-red-400');
+    expect(screen.getByRole('button', { name: 'Close' }).className).toContain('min-h-11');
+    const dialog = screen.getByRole('dialog');
+    for (const cls of ['max-h-[calc(100dvh-2rem)]', 'overflow-y-auto', 'break-words']) expect(dialog.className).toContain(cls);
+  });
+
+  it('focus returns to the switch when a save that started from it ends (a disabled button drops focus in the browser)', async () => {
+    const user = userEvent.setup();
+    // What Chrome does when the focused button becomes disabled: focus goes to the body without an event.
+    let dropped = false;
+    const realActive = Object.getOwnPropertyDescriptor(Document.prototype, 'activeElement')!;
+    Object.defineProperty(document, 'activeElement', { configurable: true, get: () => (dropped ? document.body : realActive.get!.call(document)) });
+    function Saving() {
+      const [status, setStatus] = React.useState<'ready' | 'saving'>('ready');
+      return (
+        <ComingSoonDialog
+          {...comingSoonProps({ interestStatus: status })}
+          onInterestedChange={() => {
+            dropped = true;
+            setStatus('saving');
+            setTimeout(() => setStatus('ready'), 0);
+          }}
+        />
+      );
+    }
+    try {
+      render(<Saving />);
+      const toggle = screen.getByRole('switch');
+      const focus = vi.spyOn(toggle, 'focus');
+      await vi.waitFor(() => expect(toggle).toHaveFocus());
+      await user.keyboard(' ');
+      await vi.waitFor(() => expect(screen.getByRole('switch')).toBeEnabled());
+      dropped = false;
+      await vi.waitFor(() => expect(focus).toHaveBeenCalled());
+    } finally {
+      delete (document as unknown as { activeElement?: unknown }).activeElement;
+    }
   });
 
   it('the On/Off word is hidden from assistive technology', () => {
@@ -124,20 +177,20 @@ describe('ComingSoonDialog (Story 16.5)', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it('when the opener is gone at close, focus goes to the body without an error', async () => {
+  it('when the opener is gone at close, focus goes to the main landmark', async () => {
     const user = userEvent.setup();
     function Gone() {
       const [open, setOpen] = React.useState(false);
       const [shown, setShown] = React.useState(true);
       return (
-        <div>
+        <main data-testid="main">
           {shown && <button type="button" onClick={() => setOpen(true)}>Opener</button>}
           <ComingSoonDialog
             {...comingSoonProps()}
             open={open}
             onOpenChange={(next) => { setOpen(next); if (!next) setShown(false); }}
           />
-        </div>
+        </main>
       );
     }
     render(<Gone />);
@@ -146,6 +199,27 @@ describe('ComingSoonDialog (Story 16.5)', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Opener' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('main')).toHaveFocus();
+  });
+
+  it('focus goes back to `returnFocusTo` (the element asked from before a sign-in), not to what had focus when it opened', async () => {
+    const user = userEvent.setup();
+    function Wrapper() {
+      const [open, setOpen] = React.useState(false);
+      const target = React.useRef<HTMLButtonElement | null>(null);
+      return (
+        <div>
+          <button type="button" ref={target}>Real opener</button>
+          <button type="button" onClick={() => setOpen(true)}>Other</button>
+          <ComingSoonDialog {...comingSoonProps()} open={open} onOpenChange={setOpen} returnFocusTo={target} />
+        </div>
+      );
+    }
+    render(<Wrapper />);
+    await user.click(screen.getByRole('button', { name: 'Other' }));
+    await screen.findByRole('dialog');
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Real opener' })).toHaveFocus();
   });
 
   it('honours prefers-reduced-motion on the switch', () => {

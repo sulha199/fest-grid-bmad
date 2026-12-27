@@ -732,6 +732,11 @@ describe('screen reader: coming-soon popup (Story 16.5)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Could not save. Try again.');
     expect(screen.getByRole('switch')).not.toBeChecked();
   });
+  it('speaks a failed read from the live region and the switch is disabled', () => {
+    render(<ComingSoonDialog {...comingSoonProps({ interestStatus: 'loadError' })} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Could not load your choice. Close this and try again.');
+    expect(screen.getByRole('switch')).toBeDisabled();
+  });
 });
 
 describe('screen reader: destination caution mark (Story 12.3a part B)', () => {

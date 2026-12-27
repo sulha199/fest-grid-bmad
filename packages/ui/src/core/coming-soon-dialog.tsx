@@ -16,7 +16,7 @@ import type { ComingSoonDialogProps } from './coming-soon-dialog.types';
  *
  * It shows the server's state (`interested`) and nothing else: while `saving` the switch is disabled and keeps the
  * server value; while `loading` it is disabled, busy and shows no value word. A failed save puts `labels.error` in a
- * live region that is always in the DOM. No data access, no analytics, no `next-intl`.
+ * live region that is always in the DOM; a failed read (`loadError`) disables the switch and puts `labels.loadError` there. No data access, no analytics, no `next-intl`.
  */
 export function ComingSoonDialog({
   featureId,
@@ -29,11 +29,16 @@ export function ComingSoonDialog({
   interestStatus,
   onInterestedChange,
   labels,
+  returnFocusTo,
   className,
 }: ComingSoonDialogProps) {
   const switchId = React.useId();
   const hintId = React.useId();
   const openerRef = React.useRef<HTMLElement | null>(null);
+  const switchRef = React.useRef<HTMLButtonElement | null>(null);
+  const restoreFocusRef = React.useRef(false);
+  // While the value is unknown (loading, or the read failed) the switch shows no value and cannot be used.
+  const isUnknown = interestStatus === 'loading' || interestStatus === 'loadError';
   const isLoading = interestStatus === 'loading';
   const isSaving = interestStatus === 'saving';
 
@@ -42,7 +47,18 @@ export function ComingSoonDialog({
     if (open) openerRef.current = document.activeElement as HTMLElement | null;
   }, [open]);
 
-  const hint = isLoading ? '' : interested ? labels.hintOn : labels.hintOff;
+  // A disabled button drops focus in the browser: when a save started from the switch ends, focus goes back to it.
+  const wasSavingRef = React.useRef(false);
+  React.useEffect(() => {
+    const savingEnded = wasSavingRef.current && !isSaving;
+    wasSavingRef.current = isSaving;
+    if (!savingEnded || !restoreFocusRef.current) return;
+    restoreFocusRef.current = false;
+    const active = document.activeElement;
+    if (open && (!active || active === document.body)) switchRef.current?.focus();
+  }, [isSaving, open]);
+
+  const hint = isUnknown ? '' : interested ? labels.hintOn : labels.hintOff;
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -52,12 +68,20 @@ export function ComingSoonDialog({
           data-feature-id={featureId}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            const opener = openerRef.current;
-            if (opener && opener.isConnected) opener.focus();
-            else document.body.focus();
+            const opener = [returnFocusTo?.current, openerRef.current].find((el) => el && el.isConnected && el !== document.body);
+            if (opener) {
+              opener.focus();
+              return;
+            }
+            // The opener is gone: a focusable stable element (the main landmark), the body cannot take focus.
+            const main = document.querySelector<HTMLElement>('main');
+            if (main) {
+              if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
+              main.focus();
+            } else document.body.focus();
           }}
           className={cn(
-            `ph-no-capture fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 ${OVERLAY_MODAL_Z} w-[calc(100%-2rem)] max-w-md rounded-lg border-2 border-ink bg-card p-6 text-card-foreground shadow-lg`,
+            `ph-no-capture fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 ${OVERLAY_MODAL_Z} w-[calc(100%-2rem)] max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto break-words rounded-lg border-2 border-ink bg-card p-6 text-card-foreground shadow-lg`,
             className
           )}
         >
@@ -70,30 +94,34 @@ export function ComingSoonDialog({
               {labels.switchLabel}
             </label>
             <div className="flex items-center gap-2">
-              {!isLoading && (
+              {!isUnknown && (
                 <span aria-hidden="true" className="font-mono text-xs">
                   {interested ? labels.switchOn : labels.switchOff}
                 </span>
               )}
               <Switch
+                ref={switchRef}
                 id={switchId}
-                checked={isLoading ? false : interested}
-                disabled={isLoading || isSaving}
+                checked={isUnknown ? false : interested}
+                disabled={isUnknown || isSaving}
                 aria-busy={isLoading || isSaving ? true : undefined}
                 aria-describedby={hintId}
-                onCheckedChange={onInterestedChange}
+                onCheckedChange={(next) => {
+                  restoreFocusRef.current = true;
+                  onInterestedChange(next);
+                }}
               />
             </div>
           </div>
           <p id={hintId} className="mt-2 min-h-5 text-sm text-muted-foreground">
             {hint}
           </p>
-          <p role="status" aria-live="polite" className="mt-2 min-h-5 text-sm font-medium text-destructive">
-            {interestStatus === 'error' ? labels.error : ''}
+          <p role="status" aria-live="polite" className="mt-2 min-h-5 text-sm font-medium text-destructive dark:text-red-400">
+            {interestStatus === 'error' ? labels.error : interestStatus === 'loadError' ? labels.loadError : ''}
           </p>
 
           <div className="mt-4 flex justify-end">
-            <Button variant="outline" className="w-full" onClick={() => onOpenChange(false)}>
+            <Button variant="outline" className="min-h-11 w-full" onClick={() => onOpenChange(false)}>
               {labels.close}
             </Button>
           </div>

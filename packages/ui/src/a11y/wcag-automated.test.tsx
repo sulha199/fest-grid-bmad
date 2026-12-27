@@ -332,6 +332,7 @@ describe('WCAG automated ratchet', () => {
       ['loading', { interestStatus: 'loading' }],
       ['saving', { interestStatus: 'saving', interested: true }],
       ['error', { interestStatus: 'error' }],
+      ['load error', { interestStatus: 'loadError' }],
       ['without the PRO badge', { showProBadge: false }],
     ];
     it.each(states)('%s', async (_name, over) => {

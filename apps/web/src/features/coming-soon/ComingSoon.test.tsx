@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NextIntlClientProvider } from 'next-intl';
@@ -10,6 +10,7 @@ import { setupServer } from 'msw/node';
 import { capturePostHogEvent } from '@festgrid/analytics';
 import en from '../../../locales/en.json';
 import { ComingSoon, type ComingSoonProps } from './ComingSoon';
+import { useFeatureInterest } from './use-feature-interest';
 
 vi.mock('@festgrid/analytics', () => ({ capturePostHogEvent: vi.fn() }));
 const mockSession = vi.hoisted(() => ({ value: { user: { id: 'u1' } } as unknown }));
@@ -18,7 +19,7 @@ vi.mock('@/components/providers/auth-session-provider', () => ({ useAuthSession:
 vi.mock('@/components/providers/login-prompt-provider', () => ({ useLoginPrompt: () => ({ requestLogin: mockRequestLogin }) }));
 
 const capture = vi.mocked(capturePostHogEvent);
-const state = { stored: [] as string[], change: 'CREATED', fail: false, listFail: false, calls: [] as string[], delay: 0 };
+const state = { stored: [] as string[], change: 'CREATED', fail: false, listFail: false, calls: [] as string[], delay: 0, listDelay: 0, getsDone: 0, setsDone: 0 };
 
 const server = setupServer(
   http.post('*/api/graphql', async ({ request }) => {
@@ -26,13 +27,19 @@ const server = setupServer(
     if (body.query.includes('mutation setFeatureInterest')) {
       state.calls.push('set');
       if (state.delay) await new Promise((r) => setTimeout(r, state.delay));
-      if (state.fail) return HttpResponse.json({ errors: [{ message: 'nope' }], data: null });
+      if (state.fail) {
+        state.setsDone++;
+        return HttpResponse.json({ errors: [{ message: 'nope' }], data: null });
+      }
       const v = body.variables!;
       return HttpResponse.json({ data: { setFeatureInterest: { featureId: v.featureId, interested: v.interested, change: state.change } } });
     }
     state.calls.push('get');
+    const stored = [...state.stored];
+    if (state.listDelay) await new Promise((r) => setTimeout(r, state.listDelay));
+    state.getsDone++;
     if (state.listFail) return HttpResponse.json({ errors: [{ message: 'nope' }], data: null });
-    return HttpResponse.json({ data: { myFeatureInterests: state.stored } });
+    return HttpResponse.json({ data: { myFeatureInterests: stored } });
   }),
 );
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
@@ -60,7 +67,7 @@ describe('ComingSoon wrapper (Story 16.5)', () => {
     capture.mockClear();
     mockRequestLogin.mockReset();
     mockSession.value = { user: { id: 'u1' } };
-    Object.assign(state, { stored: [], change: 'CREATED', fail: false, listFail: false, calls: [], delay: 0 });
+    Object.assign(state, { stored: [], change: 'CREATED', fail: false, listFail: false, calls: [], delay: 0, listDelay: 0, getsDone: 0, setsDone: 0 });
   });
   afterEach(() => {
     cleanup();
@@ -155,14 +162,15 @@ describe('ComingSoon wrapper (Story 16.5)', () => {
   it('a save that fails after the dialog closed shows no error at the next opening', async () => {
     state.delay = 60;
     state.fail = true;
-    const { rerender } = renderWrapper();
+    const { client, rerender } = renderWrapper();
     await waitFor(() => expect(screen.getByRole('switch')).toBeEnabled());
     await userEvent.click(screen.getByRole('switch'));
     rerender({ open: false });
-    await new Promise((r) => setTimeout(r, 150));
+    await waitFor(() => expect(state.setsDone).toBe(1));
+    await waitFor(() => expect(client.isMutating()).toBe(0));
     rerender({ open: true });
     await waitFor(() => expect(screen.getByRole('switch')).toBeEnabled());
-    expect(screen.getByRole('status')).toHaveTextContent('');
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('with `interest` it shows that source and makes no network call', async () => {
@@ -192,5 +200,114 @@ describe('ComingSoon wrapper (Story 16.5)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(state.calls).toEqual([]);
     expect(capture).not.toHaveBeenCalled();
+  });
+
+  it('a failed read disables the switch, shows the load text (not the save text) and writes nothing into the cache', async () => {
+    state.listFail = true;
+    const { client } = renderWrapper();
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Could not load your choice. Close this and open it again.'));
+    expect(screen.queryByText('Could not save. Try again.')).not.toBeInTheDocument();
+    expect(screen.getByRole('switch')).toBeDisabled();
+    await userEvent.click(screen.getByRole('switch'));
+    expect(state.calls).not.toContain('set');
+    expect(client.getQueryData(['feature-interests'])).toBeUndefined();
+  });
+
+  it('an answer never writes a partial list into an empty cache', async () => {
+    state.listFail = true;
+    const { client } = renderWrapper({ open: false });
+    // the answer arrives while the list was never read: the cache stays empty
+    const { result } = renderHook(() => useFeatureInterest('scout_extra_filter', false), {
+      wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    });
+    await result.current.set(true);
+    expect(client.getQueryData(['feature-interests'])).toBeUndefined();
+  });
+
+  it('a refetch that started before the answer cannot overwrite it', async () => {
+    const { client } = renderWrapper();
+    await waitFor(() => expect(screen.getByRole('switch')).toBeEnabled());
+    state.listDelay = 120;
+    void client.refetchQueries({ queryKey: ['feature-interests'] });
+    await waitFor(() => expect(state.calls.filter((c) => c === 'get')).toHaveLength(2));
+    state.listDelay = 0;
+    await userEvent.click(screen.getByRole('switch'));
+    await waitFor(() => expect(screen.getByRole('switch')).toBeChecked());
+    await waitFor(() => expect(state.getsDone).toBe(2));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(client.getQueryData(['feature-interests'])).toEqual({ myFeatureInterests: ['scout_extra_filter'] });
+    expect(screen.getByRole('switch')).toBeChecked();
+  });
+
+  it('a save that resolves after the session ended writes nothing into the cache and sends no event', async () => {
+    state.delay = 80;
+    const { client, rerender } = renderWrapper();
+    await waitFor(() => expect(screen.getByRole('switch')).toBeEnabled());
+    await userEvent.click(screen.getByRole('switch'));
+    mockSession.value = null;
+    client.clear();
+    rerender({});
+    await waitFor(() => expect(state.calls).toContain('set'));
+    await new Promise((r) => setTimeout(r, 150));
+    expect(client.getQueryData(['feature-interests'])).toBeUndefined();
+    expect(events()).toEqual(['coming_soon_opened']);
+  });
+
+  it('a session that ends while the popup is open closes it and raises no sign-in popup', async () => {
+    const onOpenChange = vi.fn();
+    const { rerender } = renderWrapper({ onOpenChange });
+    await waitFor(() => expect(screen.getByRole('switch')).toBeEnabled());
+    mockSession.value = null;
+    rerender({});
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(mockRequestLogin).not.toHaveBeenCalled();
+  });
+
+  it('signed out, a sign-in that succeeds shows the popup and sends opened once', async () => {
+    mockSession.value = null;
+    mockRequestLogin.mockResolvedValue(true);
+    const { rerender } = renderWrapper();
+    await waitFor(() => expect(mockRequestLogin).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    mockSession.value = { user: { id: 'u1' } };
+    rerender({});
+    await screen.findByRole('dialog');
+    await waitFor(() => expect(screen.getByRole('switch')).toBeEnabled());
+    expect(events()).toEqual(['coming_soon_opened']);
+    expect(mockRequestLogin).toHaveBeenCalledTimes(1);
+  });
+
+  it('focus goes back to the element that had it when the popup was asked for, before the sign-in', async () => {
+    mockSession.value = null;
+    mockRequestLogin.mockResolvedValue(true);
+    const outer = document.createElement('button');
+    document.body.appendChild(outer);
+    outer.focus();
+    const { rerender } = renderWrapper();
+    await waitFor(() => expect(mockRequestLogin).toHaveBeenCalled());
+    // the sign-in popup took focus somewhere else
+    const login = document.createElement('button');
+    document.body.appendChild(login);
+    login.focus();
+    mockSession.value = { user: { id: 'u1' } };
+    rerender({});
+    await screen.findByRole('dialog');
+    login.remove();
+    rerender({ open: false });
+    await waitFor(() => expect(outer).toHaveFocus());
+    outer.remove();
+  });
+
+  it('with `interest` a second tap while the first save is pending is ignored (the in-flight guard)', async () => {
+    let finish: (v: 'CREATED') => void = () => {};
+    const set = vi.fn().mockReturnValue(new Promise<'CREATED'>((r) => { finish = r; }));
+    renderWrapper({ interest: { interested: false, status: 'ready', set } });
+    await userEvent.click(screen.getByRole('switch'));
+    await userEvent.click(screen.getByRole('switch'));
+    expect(set).toHaveBeenCalledTimes(1);
+    finish('CREATED');
+    await waitFor(() => expect(events()).toContain('coming_soon_subscribed'));
+    await userEvent.click(screen.getByRole('switch'));
+    expect(set).toHaveBeenCalledTimes(2);
   });
 });

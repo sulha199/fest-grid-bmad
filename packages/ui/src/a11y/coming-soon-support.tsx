@@ -10,6 +10,7 @@ export const comingSoonLabels: ComingSoonDialogProps['labels'] = {
   hintOn: 'We will tell you when it is ready.',
   hintOff: 'Turn on to be told when it is ready.',
   error: 'Could not save. Try again.',
+  loadError: 'Could not load your choice. Close this and try again.',
   close: 'Close',
 };
 

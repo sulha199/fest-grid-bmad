@@ -1293,6 +1293,22 @@ describe('keyboard: coming-soon popup (Story 16.5)', () => {
   });
 });
 
+describe('keyboard: coming-soon popup while saving (Story 16.5 review patch)', () => {
+  it('with the switch disabled during a save, Tab stays inside on Close, Escape still closes and focus returns to the opener', async () => {
+    const user = userEvent.setup();
+    render(<ComingSoonHarness over={{ interestStatus: 'saving' }} />);
+    const opener = screen.getByRole('button', { name: 'Open popup' });
+    await user.click(opener);
+    const dialog = await screen.findByRole('dialog');
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus());
+    await user.tab();
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+});
+
 describe('keyboard: Scout location dialog (Story 16.7)', () => {
   function ScoutHarness({ onOpenChangeSpy, onRequest = vi.fn() }: { onOpenChangeSpy?: (open: boolean) => void; onRequest?: () => void }) {
     const [open, setOpen] = React.useState(false);

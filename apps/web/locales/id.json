@@ -1629,6 +1629,7 @@
     "hintOn": "Kami akan mengabarimu kalau sudah jadi.",
     "hintOff": "Nyalakan kalau kamu mau dikabari.",
     "error": "Gagal menyimpan. Coba lagi.",
+    "loadError": "Gagal memuat pilihanmu. Tutup lalu buka lagi.",
     "close": "Tutup",
     "features": {
       "scout_extra_filter": {

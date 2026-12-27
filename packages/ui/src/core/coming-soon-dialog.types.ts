@@ -1,6 +1,8 @@
+import type * as React from 'react';
 import type { ComingSoonFeatureId } from '@festgrid/shared-types';
 
-export type ComingSoonInterestStatus = 'loading' | 'ready' | 'saving' | 'error';
+/** `loadError`: the stored list could not be read (the value is unknown, the switch stays off-limits). `error`: a save failed. */
+export type ComingSoonInterestStatus = 'loading' | 'ready' | 'saving' | 'error' | 'loadError';
 
 export interface ComingSoonDialogLabels {
   proBadge: string;
@@ -10,6 +12,8 @@ export interface ComingSoonDialogLabels {
   hintOn: string;
   hintOff: string;
   error: string;
+  /** Shown when the stored list could not be read (`interestStatus` `loadError`). */
+  loadError: string;
   close: string;
 }
 
@@ -29,5 +33,7 @@ export interface ComingSoonDialogProps {
   interestStatus: ComingSoonInterestStatus;
   onInterestedChange(next: boolean): void;
   labels: ComingSoonDialogLabels;
+  /** The element to give focus back to on close. The wrapper passes the one that had focus when the popup was asked for, before any sign-in. */
+  returnFocusTo?: React.RefObject<HTMLElement | null>;
   className?: string;
 }
