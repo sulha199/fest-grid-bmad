@@ -337,6 +337,32 @@ test('Mutation.nextDiscoveryBatch (Story 15.9)', async (t) => {
     assert.ok(!line!.includes(many[0]) && !line!.includes('secret'));
   });
 
+  await t.test('valid latitude and longitude reach the ranking for this call only and are never logged (AC 2 step 7, AC 15)', async () => {
+    await asUser('nb-location');
+    const [far, near] = [many[0], many[1]];
+    const candidate = (id: string, startDate: string, venue: { latitude: number; longitude: number }) =>
+      ({ id, categories: [], types: [], accountId: null, postedAt: null, startDate, datePrecision: 'day', venues: [venue] }) as const;
+    // The earlier event is far away, the later one is next to the sent point. A user with no counting signal and no saved area gets
+    // "in area by date, then the rest by date": without the location the earlier event comes first, with it the nearby one does.
+    const loader = async () => [
+      candidate(far, date(1), { latitude: 40.7128, longitude: -74.006 }),
+      candidate(near, date(2), { latitude: -6.2088, longitude: 106.8456 }),
+    ];
+    setBatchCandidatesLoaderForTest(loader as any);
+    const without = await gql(BATCH, { list: 'ANYTIME', tz: 'Asia/Jakarta' });
+    assert.deepStrictEqual(without.data.nextDiscoveryBatch, [far, near], 'precondition: date order without a location');
+    clock = at(31);
+    const { result, lines } = await captureLogs(() => gql(BATCH, { list: 'ANYTIME', tz: 'Asia/Jakarta', lat: -6.2088, lng: 106.8456 }));
+    setBatchCandidatesLoaderForTest(null);
+    assert.ok(!result.errors, JSON.stringify(result.errors));
+    assert.deepStrictEqual(result.data.nextDiscoveryBatch, [near, far], 'the sent location moves the nearby event first');
+    const line = lines.find((l) => l.includes('"event":"discovery_next_batch"'));
+    assert.ok(line?.includes('"outcome":"OK"'));
+    for (const text of ['-6.2088', '106.8456', '6.2088', 'latitude', 'longitude', near]) {
+      assert.ok(!lines.some((l) => l.includes(text)), `no log line holds ${text}`);
+    }
+  });
+
   await t.test('queries (AC 14): the statements of one batch, in series', async () => {
     await asUser('nb-count');
     enableQueryDebug(true);

@@ -36,3 +36,7 @@ Written to `deferred-work.md`, section "Deferred from: slice review of C17, roun
 - Auth, lock order, statement concurrency, transactions, idempotency, per-user isolation, contract shapes, generated types, no real URLs or names in committed files: checked by the three layers, no defect.
 
 Result: patches
+
+## Patches applied (2026-12-27)
+
+Patches 1 and 2 added as tests only (`next-discovery-batch.test.ts`, `not-interested.test.ts`); both files pass with `NODE_ENV=test`, patch 1 fails when `browserLocation` is dropped; no product code changed.

@@ -194,9 +194,14 @@ test('Not interested API (Story 15.8)', async (t) => {
   });
 
   await t.test('a marked event leaves every Discovery read, the control arm included; Undo brings it back in place', async () => {
+    const ownBefore = await discover({ list: 'ANYTIME' });
+    assert.strictEqual(ownBefore.discovery.source, 'OWN');
+    assert.ok(ownBefore.discovery.ids.includes(b), 'precondition: the stored list holds the event before the mark');
+    assert.ok(ownBefore.totalCount >= 1, 'precondition: the stored list counts the event');
     assert.strictEqual((await mark(b)).data.setNotInterested, true);
     const stored = await discover({ list: 'ANYTIME' });
     assert.strictEqual(stored.discovery.source, 'OWN');
+    assert.strictEqual(stored.totalCount, ownBefore.totalCount - 1, 'AC 5: totalCount of the stored (OWN) list does not count the marked event');
     assert.deepStrictEqual(stored.discovery.ids, [a, c, winner.id]);
     assert.deepStrictEqual(stored.items.map((i: { id: string }) => i.id), [a, c, winner.id]);
     assert.ok(!ours(stored.items.map((i: { id: string }) => i.id)).includes(b));
@@ -229,6 +234,8 @@ test('Not interested API (Story 15.8)', async (t) => {
     await mark(b, false);
     const back = await discover({ list: 'ANYTIME' });
     assert.deepStrictEqual(back.discovery.ids, [a, b, c, winner.id], 'Undo: back in its stored place');
+    assert.strictEqual(back.discovery.source, 'OWN');
+    assert.strictEqual(back.totalCount, ownBefore.totalCount, 'after Undo the stored list counts it again');
     await reset();
   });
 
