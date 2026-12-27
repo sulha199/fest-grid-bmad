@@ -1,6 +1,6 @@
 /// <reference types="@testing-library/jest-dom" />
 import React from 'react';
-import { render, screen, cleanup, within } from '@testing-library/react';
+import { act, render, screen, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ComingSoonDialog } from './coming-soon-dialog';
@@ -104,15 +104,17 @@ describe('ComingSoonDialog (Story 16.5)', () => {
     let dropped = false;
     const realActive = Object.getOwnPropertyDescriptor(Document.prototype, 'activeElement')!;
     Object.defineProperty(document, 'activeElement', { configurable: true, get: () => (dropped ? document.body : realActive.get!.call(document)) });
+    // The test ends the save itself, after the `saving` render: a timer could land in the same batch and skip it.
+    let finishSave = () => {};
     function Saving() {
       const [status, setStatus] = React.useState<'ready' | 'saving'>('ready');
+      finishSave = () => setStatus('ready');
       return (
         <ComingSoonDialog
           {...comingSoonProps({ interestStatus: status })}
           onInterestedChange={() => {
             dropped = true;
             setStatus('saving');
-            setTimeout(() => setStatus('ready'), 0);
           }}
         />
       );
@@ -123,9 +125,11 @@ describe('ComingSoonDialog (Story 16.5)', () => {
       const focus = vi.spyOn(toggle, 'focus');
       await vi.waitFor(() => expect(toggle).toHaveFocus());
       await user.keyboard(' ');
-      await vi.waitFor(() => expect(screen.getByRole('switch')).toBeEnabled());
-      dropped = false;
+      await vi.waitFor(() => expect(toggle).toBeDisabled());
+      focus.mockClear();
+      act(() => finishSave());
       await vi.waitFor(() => expect(focus).toHaveBeenCalled());
+      dropped = false;
     } finally {
       delete (document as unknown as { activeElement?: unknown }).activeElement;
     }
