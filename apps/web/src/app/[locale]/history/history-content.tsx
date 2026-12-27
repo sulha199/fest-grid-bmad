@@ -120,12 +120,6 @@ export function HistoryContent() {
   // After a failed next page the sentinel stops asking (it would fire again at once, in a loop); the inline retry asks instead.
   const canLoadMore = !!hasNextPage && !isFetchNextPageError
 
-  const { sentinelRef } = useInfiniteScroll({
-    hasNextPage: canLoadMore,
-    isFetchingNextPage,
-    fetchNextPage,
-  })
-
   const items: HistoryItem[] = useMemo(() => {
     const seen = new Set<string>()
     const all: HistoryItem[] = []
@@ -138,6 +132,13 @@ export function HistoryContent() {
     }
     return all
   }, [data])
+
+  const { sentinelRef } = useInfiniteScroll({
+    hasNextPage: canLoadMore,
+    isFetchingNextPage,
+    fetchNextPage,
+    progressKey: items.length,
+  })
 
   // `now` is the clock of the data it groups, so a page left open past midnight does not regroup under the user's eyes.
   const groups = useMemo(() => groupHistoryByDay(items, new Date(), timezone), [items, timezone])

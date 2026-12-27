@@ -1798,3 +1798,57 @@ Not implemented here per this investigation's explicit scope (investigation only
 - A signed-in date continuation writes the whole `discovered_ids` array (up to 2,000 uuids) through `unnest / GROUP BY / LIMIT` on every scrolled page, even when every id is already in the record. Measure the row write with the 15.5 figures (same path as the round 1 entry on the settings read).
 - The control arm (`personalized: false`) and date continuations also record `discovered_ids`, so the next build demotes events the user saw only there. Documented as deliberate in Story 15.9; revisit if the control arm is used to measure ranking.
 - `Mutation.setNotInterested(true)` answers `false` and stores nothing for a soft-deleted event, while the reads resolve a merge loser to its winner; a client that holds a loser id must not treat `false` as success. Web batch: handle `false` as "not stored".
+
+## Deferred from: code review of story-16-5-show-one-coming-soon-popup-and-record-interest, part B (2026-12-27)
+
+- A stalled `setFeatureInterest` request leaves the popup switch disabled with no way out but a reload, because `graphqlClient` has no request timeout for any call (`use-feature-interest.ts`, `mutation.isPending`). Pre-existing client behaviour; a timeout belongs on the shared client.
+
+## Deferred from: code review of story-16-5-show-one-coming-soon-popup-and-record-interest, part B round 2 (2026-12-27)
+
+- Reopening the popup with a cached list shows the cached value as `ready` while the revalidation runs (`use-feature-interest.ts`: status is `loading` only for `isPending`), and a tap in that window runs `cancelQueries`, which cancels the revalidation and is not restarted. Another device's change to the same list stays unseen until the next opening (which refetches again). Narrow; a fix is `isFetching && isStale` as `loading` or `invalidateQueries` after `setQueryData`.
+- The wrapper reads `idsRef` (feature id and surface) after the save answers, so a caller that changes `featureId` while a save is in flight would attribute the event to the new id. Not reachable with today's callers (one fixed id per mount); capture the ids before the `await` when a caller can change them.
+
+## Deferred from: slice review of C20 (Story 16.5 part B), round 1 (2026-12-27)
+
+- A save that fails on the client after the server stored it (abort, dropped response) leaves the switch on the old value; a retry answers `UNCHANGED` and the real `coming_soon_subscribed` is never sent (`use-feature-interest.ts` catch of `set`). Fix: invalidate `['feature-interests']` on failure when the user is unchanged.
+- `restoreFocusRef` in `coming-soon-dialog.tsx` is set on every `onCheckedChange` and cleared only when a save ends; if the wrapper's `inFlight` guard drops the call it stays true and a later save end can pull focus to the switch. `privacy-content.tsx` holds a second copy of the same "give focus back after a disabled save" idea.
+- `onCloseAutoFocus` returns after `opener.focus()` even when the opener cannot take focus (hidden, inert, disabled), so the `main` fallback never runs; check `document.activeElement` after the call.
+- `toChange` maps an unknown `change` value to `UNCHANGED` silently (analytics stop on schema drift) and no test covers that branch; the `loadError` text can be present at mount, where a polite live region may not announce it.
+- No browser-level a11y or popup scenario for the new dialog (`apps/web/e2e/a11y.spec.ts`, `responsive-popups.spec.ts`), no `token-contrast.test.ts` pair for the switch track (`bg-input`, unchecked) and no `apps/web/src/a11y` case for the wrapper's sign-in then dialog then focus-back path. Nothing mounts the popup until Story 16.8, so add them with its first caller.
+- Privacy section 2 (usage analytics) does not name the three `coming_soon_*` events (feature id, surface, score, linked to the user by PostHog). Re-check the legal text when the first surface mounts the popup (Story 16.8).
+
+## Deferred from: slice review of C20 (Story 16.5 part B), round 2 (2026-12-27)
+
+- `use-feature-interest.ts` (`saveFailed` reset in an effect): on reopening after a failed save, the first commit still carries `status 'error'`, so the old error text is in the live region for one render; reset it at close or derive it from the opening.
+- `use-feature-interest.ts` (catch, `enabledRef.current` false): a save that fails after the user closed the popup is swallowed with no sign to the user; decide whether a toast is wanted (also: the test "a save that fails after the dialog closed" cannot tell the two mechanisms apart because the reopen resets `saveFailed` anyway).
+- `ComingSoon.tsx` (`idsRef` read after the await) and the `loadError` state with no retry control (the user must close and reopen; query retries keep `loading` for seconds first): small UX points for Story 16.8's first mount.
+- `coming-soon-dialog.tsx` (`onCloseAutoFocus`): a `tabindex=-1` added to `main` stays if `main.focus()` is a no-op (no blur ever fires); the test covers only the success path.
+- `packages/ui/src/a11y/coming-soon-support.tsx` writes its own label strings (`hintOff`, `loadError`) that differ from `apps/web/locales/en.json`; the a11y suites do not test the shipped words.
+- `ComingSoon.tsx` (sign-out while `open` stays true in the parent): if the parent ignores `onOpenChange(false)` and another account signs in, the popup reopens with a second `coming_soon_opened`; the parent contract should say it must close.
+- Privacy text: the retention line says the entry goes with "your account is deleted", but section 8 says there is no self-service account deletion; re-check the wording with the first surface (Story 16.8).
+
+## Deferred from: quick-dev of fix-infinite-scroll-observer-entries (2026-12-27)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-infinite-scroll-observer-entries.md`
+  summary: `useInfiniteScroll` loads again only when the observer reports a change, so a list can stall while its sentinel stays in range after a load (or after an intersection ignored mid-fetch).
+  evidence: By code reading, not reproduced. The callback drops an intersection while `isFetchingNextPage` is true and the effect does not depend on it; `loadMoreBands` and `loadMoreMobileDay` in `WeeklyCalendarView.tsx` can reveal only local rows that do not push the sentinel out of range. Adding `isFetchingNextPage` to the dependencies alone would retry in a loop after a fetch error.
+
+## Deferred from: code review of 11-39a-let-the-replay-gate-ab-a-second-call-change (2026-12-27)
+
+- Console muting during the second call hides retry and wait messages from the paced caller for up to the 10-minute timeout (`extraction-replay-gate-run.ts`). Operator progress only.
+- `plan` prints the request ceiling (660 for 22 posts and 6 runs) but does not compare it with the daily quota or estimate the number of days (`gate-plan.ts`).
+- The recording keeps fingerprints, not the SHA of `--baseline-ref`; a long gate can drift when `origin/master` moves. Needs a recording-shape change.
+
+## Deferred from: code review round 3 of 11-39a-let-the-replay-gate-ab-a-second-call-change (2026-12-27)
+
+- A `--resume` that only repeats incomplete second calls rebuilds each post (image server, fetch, blur) although the second call needs the caption only (`extraction-replay-gate-run.ts`). Operator time only.
+- The second-call `release` id is the main prompt hash plus 8-hex prefixes of `secondS` and `secondX`, and the `freezeId` duplicate guard does not refuse two candidates released on one day on different sets (`extraction-replay-gate-commands.ts`). The prefixes differ in practice.
+
+## Deferred from: quick-dev of dedup-review-active-events-only (2026-12-27)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-dedup-review-active-events-only.md`
+  summary: A suggestion whose two events are both over stays `pending`: moderators still see it in their queue, and an open escalation issue for it stays open and holds a `skip_ids` slot.
+  evidence: The AI review now leaves such pairs alone but writes nothing for them. Only `expire-stale-match-suggestions.ts` closes them and nothing runs it on a schedule. On 2026-12-27 the export of the oldest 10 pairs held 9 finished ones.
+- source_spec: `_bmad-output/implementation-artifacts/spec-dedup-review-active-events-only.md`
+  summary: A shadow escalation issue of a finished pair is not closed by live runs, even after the suggestion expires.
+  evidence: A live run leaves shadow ids out of `skip_ids` and the export no longer returns a finished pair, so `settle` never sees its expiry. A run without `--exclude-shadow` closes it. Fixing it needs expired ids in the export report.

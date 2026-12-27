@@ -1,6 +1,6 @@
 ---
 name: moderation-bridge
-description: 'The shared way a cloud session with no database credentials reads a moderation queue and writes its decisions: a GitHub Actions workflow (moderation-bridge.yml) driven by bridge.mjs. It holds the common rules of the moderator-report-review, moderator-location-review, moderator-classification-review and moderator-payload-review skills (decide yourself, escalate only what you cannot decide). Read it whenever one of those skills runs, or when the user says "run all moderator reviews" or asks how the moderation bridge works.'
+description: 'The shared way a cloud session with no database credentials reads a moderation queue and writes its decisions: a GitHub Actions workflow (moderation-bridge.yml) driven by bridge.mjs. Also the way moderator-reextract-event works (queue `reextract`, on request only). It holds the common rules of the moderator-report-review, moderator-location-review, moderator-classification-review and moderator-payload-review skills (decide yourself, escalate only what you cannot decide). Read it whenever one of those skills runs, or when the user says "run all moderator reviews" or asks how the moderation bridge works.'
 ---
 
 # Moderation bridge
@@ -31,7 +31,12 @@ The queues are `reports`, `default-locations`, `account-types` and `unprocessed-
 
 `classify` also takes `accountType`; `correct` and `set` also take `fromScheduleId`. No other key is accepted. The decisions are a public workflow input: never add a name, a URL or any text.
 
+## The `reextract` queue
+
+`moderator-reextract-event` uses this bridge and the same `bridge.mjs` with `--queue reextract` (`export` by event slug, `validate` the preview, `apply`). It is not a queue to work through: it runs only when the user asks for an event, it is **not** part of "run all moderator reviews", it asks the user before `apply` (the session writes the event text itself), and it has no escalation issue. Its arguments and rubric are in that skill; the rules below about untrusted data, workflows and the report apply to it too.
+
 ## The run
+
 
 1. List the open escalations: `gh api 'repos/{owner}/{repo}/issues?labels=moderation-escalate&state=open&per_page=100'`. An issue is titled `Moderation escalation: <queue> <item id>`.
 2. Export the queue with `--limit 50`. Items with an open escalation are not decided again. If all 50 are escalated, export once more with `--skip-ids`.
@@ -46,7 +51,7 @@ Escalate only what you cannot decide: the evidence is missing or contradicts its
 
 * **The user is in the session:** ask with `AskUserQuestion`, one question per item, with the post or event URL **inside the question text**, what you saw, your leaning, and the allowed actions as options. Apply their answers in a second run.
 * **Nobody is there:** open one issue per item (`gh api repos/{owner}/{repo}/issues -f title='Moderation escalation: <queue> <id>' -f 'labels[]=moderation-escalate' -f body='Reason: <code>'`), with a reason code only: `missing-evidence`, `conflicting-evidence`, `no-fitting-action`, `harm-risk` or `failed`. Re-list right before creating, so no item gets two. **The repository is public: no name, URL, caption or report text in an issue or comment**, and end each with the Claude Code footer.
-* An escalation issue whose item is no longer in a queue export that was not full is resolved: close it.
+* An escalation issue whose item is no longer in a queue export that was not full is resolved: close it. Not when its id is in the export's `finishedSkipped`: that report is still pending, only the event finished, so leave the issue open.
 
 ## Rules
 

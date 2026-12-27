@@ -64,7 +64,7 @@ function makeResetState<TCursor>(initialCursor: TCursor, resetToken: number): Co
  *   queryFn: () => fetchEvents({ offset: pagination.cursor }),
  * });
  *
- * const { sentinelRef } = useInfiniteScroll({ fetchNextPage, hasNextPage, isFetchingNextPage });
+ * const { sentinelRef } = useInfiniteScroll({ fetchNextPage, hasNextPage, isFetchingNextPage, progressKey: items.length });
  *
  * // DO NOT do this — forces a remount and defeats the no-DOM-churn guarantee above:
  * // <List key={pagination.resetToken}>...</List>

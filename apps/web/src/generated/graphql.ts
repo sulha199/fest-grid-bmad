@@ -2497,6 +2497,7 @@ export enum WidgetTheme {
 
 
 
+
 /**
  * Whether the events of a source post may be a partial list (AD-50): COMPLETE, IN_PROGRESS (a stepped extraction is still adding
  * events), or PARTIAL (it ended without reading every slide and will not be finished).
@@ -2646,6 +2647,19 @@ export type MeQueryVariables = Exact<{ [key: string]: never; }>;
 
 
 export type MeQuery = { me: { id: string, email: string, role: string, timezone: string | null } };
+
+export type GetMyFeatureInterestsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type GetMyFeatureInterestsQuery = { myFeatureInterests: Array<string> };
+
+export type SetFeatureInterestMutationVariables = Exact<{
+  featureId: string;
+  interested: boolean;
+}>;
+
+
+export type SetFeatureInterestMutation = { setFeatureInterest: { featureId: string, interested: boolean, change: FeatureInterestChange } };
 
 export type SubmitCorrectionMutationVariables = Exact<{
   eventId: string | number;
@@ -3990,6 +4004,57 @@ export const useMeQuery = <
       {
     queryKey: variables === undefined ? ['me'] : ['me', variables],
     queryFn: fetcher<MeQuery, MeQueryVariables>(client, MeDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const GetMyFeatureInterestsDocument = new TypedDocumentString(`
+    query getMyFeatureInterests {
+  myFeatureInterests
+}
+    `);
+
+export const useGetMyFeatureInterestsQuery = <
+      TData = GetMyFeatureInterestsQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: GetMyFeatureInterestsQueryVariables,
+      options?: Omit<UseQueryOptions<GetMyFeatureInterestsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetMyFeatureInterestsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<GetMyFeatureInterestsQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['getMyFeatureInterests'] : ['getMyFeatureInterests', variables],
+    queryFn: fetcher<GetMyFeatureInterestsQuery, GetMyFeatureInterestsQueryVariables>(client, GetMyFeatureInterestsDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const SetFeatureInterestDocument = new TypedDocumentString(`
+    mutation setFeatureInterest($featureId: String!, $interested: Boolean!) {
+  setFeatureInterest(featureId: $featureId, interested: $interested) {
+    featureId
+    interested
+    change
+  }
+}
+    `);
+
+export const useSetFeatureInterestMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<SetFeatureInterestMutation, TError, SetFeatureInterestMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<SetFeatureInterestMutation, TError, SetFeatureInterestMutationVariables, TContext>(
+      {
+    mutationKey: ['setFeatureInterest'],
+    mutationFn: (variables?: SetFeatureInterestMutationVariables) => fetcher<SetFeatureInterestMutation, SetFeatureInterestMutationVariables>(client, SetFeatureInterestDocument, variables, headers)(),
     ...options
   }
     )};

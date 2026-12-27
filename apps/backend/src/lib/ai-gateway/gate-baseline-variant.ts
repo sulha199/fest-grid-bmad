@@ -129,7 +129,8 @@ export interface MainFingerprint {
 
 /** `EXTRACTION_FINGERPRINTS.main` as written in `extraction-fingerprints.ts` (the text read at the ref, not the working tree's import). */
 export function readRecordedMainFingerprint(fingerprintsSource: string): MainFingerprint {
-  const match = /main:\s*\{\s*system:\s*'([0-9a-f]+)',\s*schema:\s*'([0-9a-f]+)'\s*\}/.exec(fingerprintsSource);
+  // Anchored at the start of a line, like the second-call reader: a comment or another key ending in `main` is not the record.
+  const match = /^[ \t]*main:\s*\{\s*system:\s*'([0-9a-f]+)',\s*schema:\s*'([0-9a-f]+)'\s*\}/m.exec(fingerprintsSource);
   if (!match) throw new Error('extraction-fingerprints.ts: the recorded main fingerprint cannot be read');
   return { system: match[1]!, schema: match[2]! };
 }

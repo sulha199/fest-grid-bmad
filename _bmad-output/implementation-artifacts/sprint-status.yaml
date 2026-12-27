@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-27T07:19:38Z
+last_updated: 2026-12-27T15:46:57Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2620,6 +2620,7 @@ development_status:
   11-37-label-a-sample-of-month-rule-pairs-before-reading-the-log-decide-the-switch-scan-stored-pairs: backlog
   # Added 2026-12-25 (CC-261225-sda, sprint-change-proposal-2026-12-25-public-service-event-type.md): the Public Service type, set from the post-extraction call.
   11-38-measure-how-precisely-the-post-extraction-call-can-tell-a-public-service-post-read-only-poc: done
+  11-39a-let-the-replay-gate-ab-a-second-call-change: review
   11-39-add-the-public-service-type-set-from-the-post-extraction-call-through-the-replay-gate: in-progress
   11-40-offer-the-public-service-type-in-the-web-filters-and-the-correction-form: backlog
   epic-11-retrospective: optional
@@ -2678,7 +2679,7 @@ development_status:
   16-2-sort-events-by-start-time-inside-a-day: done
   16-3-tell-clients-when-the-event-catalogue-has-changed: in-progress
   16-4-turn-saved-filters-into-one-safe-condition: done
-  16-5-show-one-coming-soon-popup-and-record-interest: in-progress
+  16-5-show-one-coming-soon-popup-and-record-interest: done
   16-6-save-scout-filters-for-the-account: backlog
   16-7-choose-where-a-filter-looks: done
   16-8-create-and-edit-a-filter: backlog
@@ -2687,6 +2688,14 @@ development_status:
   16-11-ask-for-notifications-per-filter-with-a-bell: backlog
   16-12-put-scout-in-the-navigation-and-give-the-feed-to-moderators: backlog
   epic-16-retrospective: optional
+
+  epic-17: backlog
+  17-1-require-consent-on-a-screen-after-the-first-sign-in: in-progress
+  17-1a-show-the-consent-screen-and-opt-in-on-the-web: backlog
+  17-2-reset-analytics-on-sign-out: backlog
+  17-3-harden-what-a-technical-audience-will-probe: backlog
+  17-4-check-capacity-and-plan-limits: backlog
+  epic-17-retrospective: optional
 
 action_items:
   - id: correct-course-2026-09-02-1

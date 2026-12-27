@@ -379,6 +379,9 @@ This document provides the complete epic and story breakdown for festgrid, decom
 - FR164: Epic 16 - Scout (Stories 16.1, 16.11; PRD 3.23, added 2026-12-25, planned)
 - FR165: Epic 16 - Scout (Stories 16.1, 16.5, 16.11; PRD 3.23 and 4.26, added 2026-12-25, planned)
 - FR166: Epic 16 - Scout (Story 16.12; PRD 3.7, 3.11, 3.12 and 3.23, added 2026-12-25, planned)
+- FR167: Epic 17 - Public Launch Readiness (Stories 17.1 and 17.1a; PRD 3.24, added 2026-12-27, planned)
+- FR168: Epic 17 - Public Launch Readiness (Stories 17.1 and 17.1a; PRD 3.21 and 3.24, added 2026-12-27, planned)
+- FR169: Epic 17 - Public Launch Readiness (Story 17.2; PRD 3.24, added 2026-12-27, planned)
 
 ## Epic List
 
@@ -7204,6 +7207,27 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** nothing.
 
+### Story 11.39a: Let the replay gate A/B a second-call change
+
+**Added 2026-12-27** (`CC-261225-sda`; the owner's decision in the root session, found when `bmad-create-story` read the gate tool for Story 11.39). **Process tier:** Full (a release gate; code and documents only). **Where:** local, slice L15, after Story 11.38 and before the gate run of Story 11.39. **No live call, no key, no production read** in the story: the tool is built and tested offline with fictional recordings; its first live use is the owner's gate run of Story 11.39.
+
+**As the owner,**
+**I want** the Story 11.2 replay gate to test a change to the post-extraction (second) call, interleaved against the call as released,
+**So that** Story 11.39 and every later second-call change can pass AD-61 as its acceptance criterion says, instead of only a change to the main prompt.
+
+**Why:** today the tool compares two **main** prompts. A change to the second call makes `plan` refuse ("nothing to compare" without `--allow-identical-arms`), and `secondCallProblems` stops `plan`, `run`, `score` and `release` with `STOP AND ASK` (exit 5) as soon as a second-call fingerprint (`secondS`, `secondX`) differs from `extraction-fingerprints.ts`. The tool's own comment says it "does not gate a change to them". `release` prints only the main fingerprint.
+
+**Acceptance Criteria:**
+
+*   **Given** a gate set and a declared second-call candidate (a new option, never the default), **then** the run interleaves **arm A** (the second call as it stands on `origin/master`, read from the recorded text and schema) and **arm B** (the working tree) on the same posts and runs, with **one shared main answer per post per run** (the main request is made once; both arms run their second call on a copy of it, so the difference measured comes only from the second call; the request ceiling of `plan` counts it once); the recording stores the second-call events of each arm per run with their types, and the report gives, per arm, lost events and schedules, output-cap hits, rejections (Gemini 400) and the requests used, as for the main call.
+*   **And** `STOP AND ASK` for a second-call fingerprint that differs from the record is released **only** for a candidate declared this way and only for `secondS` and `secondX`; a difference in the main or the tier fingerprint, an arm A that is not the last gate, labels not frozen or edited, and a stale post still stop the tool. Without the option nothing changes (the existing tests pass unmodified).
+*   **And** `release` prints the new `secondS` and `secondX` fingerprints and the reference line to record, next to the main one, and refuses `--record` for a second-call candidate until the verdict is `PASS` or an owner-accepted `OWNER DECISION`; the request ceiling of `plan` counts the second-call requests of both arms.
+*   **And** for a declared second-call candidate, the verdict compares **arm B with arm A on the same posts and runs, beyond Wilson noise** (owner decision, 2026-12-27): lost events and schedules, cap hits, rejections, and, where a labelled set exists, precision and recall. The pure verdict function in `packages/domain` gains this branch; the existing main-prompt path is unchanged and its tests pass unmodified; the exact comparison and any threshold are written in the story file and confirmed by the owner at the Pre-Coding Approval Gate. `packages/domain` stays at 100% coverage with fictional recordings.
+*   **And** tests with fictional recordings cover: both arms, the two fingerprints, each refusal above, the ceiling, and a run that is resumed; `packages/domain` coverage stays at 100% for any pure function added there; no change to the main or tier fingerprints, to a prompt, a schema or a migration. **Amended 2026-12-27** (owner decisions in the root session, relayed to the pipeline child that read this story): one shared main answer, and the arm B versus arm A verdict comparison.
+*   **And** `docs/infrastructure/extraction-accuracy-eval.md` (the replay gate section and the verdict table) and the AD-61 rule text of the architecture spine say that a second-call change is gated by this option and how its verdict is read (one paragraph each).
+
+**Depends on:** Story 11.2 (done), Story 11.38 (done). **Blocks:** the gate run of Story 11.39 (its code can be written first).
+
 ### Story 11.39: Add the Public Service type, set from the post-extraction call, through the replay gate
 
 **Added 2026-12-25** (`CC-261225-sda`). **Process tier:** Full (GraphQL schema change; post-extraction prompt and schema change). **Where:** local (the replay gate runs real posts with images on the owner's key); slice L15, after Story 11.38.
@@ -7218,11 +7242,11 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** the post-extraction call (arms S and X) gains the field and wording chosen by Story 11.38 (planned: a required boolean `publicService`); a pure function in `packages/domain` adds `PUBLIC_SERVICE` to `types` when the field is true and **removes no type**; the field is a matching input and is never exposed (the `event-matching-inputs-not-exposed` ratchet lists it). `packages/domain` stays at 100% coverage.
 *   **And** the register: `apps/backend/src/schema/events.graphql` gains the member in the same position; `pnpm codegen` in `apps/backend`, then `apps/web`, regenerates and commits both files; `apps/web/locales/en.json` and `id.json` gain `EventType.PUBLIC_SERVICE` ("Public Service" / "Layanan Publik"); `compose-highlight.ts` gains a row (planned ladder `free`, `inclusions`; a test pins every existing type's output unchanged) and `TYPE_PRECEDENCE` a position; `compute-display-flags.ts` is unchanged and a test pins that a `PUBLIC_SERVICE` event follows the default rule; no migration, `eventTypeEnum` is not edited. [AD-44 Rule 6]
 *   **And** the AI-filter prompt holds the value (`AI_FILTER_HELD_ENUM_VALUES`); `build-filter-extraction-request.test.ts` passes with its ceiling unchanged; the web lists hold it through `HELD_INPUT_ENUM_VALUES`, with the test that fails when a list does not go through that constant (Story 11.27's pattern). Labels and display are not held; the display is **mixed**, the list query is unchanged.
-*   **(The gate) And** the candidate passes the Story 11.2 replay gate (AD-61) on the second call: interleaved A/B against production, six or more runs, the labelled set of Story 11.38 plus a fresh never-read set with labels written first, including multi-event posts. Gated: no lost events or schedules, zero output-cap hits, no Gemini 400, and the labelled public-service posts and controls answer as in Story 11.38. The second-call fingerprints (`secondS`, `secondX`) move and are recorded in `extraction-fingerprints.ts` with the ratchet literal and the request-lock fixtures in the same pull request, with the gate report attached; the main and tier fingerprints must not move (if one moves, stop and ask).
+*   **(The gate) And** (needs Story 11.39a: the tool of Story 11.2 does not test the second call without it; the code of this story is written first and the gate run waits for 11.39a) the candidate passes the Story 11.2 replay gate (AD-61) on the second call: interleaved A/B against production, six or more runs, the labelled set of Story 11.38 plus a fresh never-read set with labels written first, including multi-event posts. Gated: no lost events or schedules, zero output-cap hits, no Gemini 400, and the labelled public-service posts and controls answer as in Story 11.38. The second-call fingerprints (`secondS`, `secondX`) move and are recorded in `extraction-fingerprints.ts` with the ratchet literal and the request-lock fixtures in the same pull request, with the gate report attached; the main and tier fingerprints must not move (if one moves, stop and ask).
 *   **And** the PRD, AD-44 Rule 11 and `project-rules/backend-database.md` drop their `[PLANNED: Story 11.39]` marks; the golden corpus gains fictional fixtures (a SIM-service notice, a road closure, a vehicle-tax discount typed `PROMOTION` and `PUBLIC_SERVICE`, a town hall typed `CIVIC` only).
 *   **And** `pnpm --filter web build` passes (shared-types is consumed raw by Next; relative imports stay extensionless).
 
-**Depends on:** Story 11.38 with a qualifying verdict; Story 11.2 (done). **Deploy order:** one pull request (API, AI processor, web with the input hold); Story 11.40 lifts the hold after its deploy.
+**Depends on:** Story 11.38 with a qualifying verdict; Story 11.2 (done); **Story 11.39a for the gate run only.** **Deploy order:** one pull request (API, AI processor, web with the input hold); Story 11.40 lifts the hold after its deploy.
 
 ### Story 11.40: Offer the Public Service type in the web filters and the correction form
 
@@ -7658,7 +7682,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Capability:** Different events that belong together are linked automatically, with no extra model call: a series (one activity at several places or dates), a programme (different activities under one umbrella) and an activity group (the side activities of one main event). Discovery shows a series once; logistics activities hide behind their main event behind a switch; notifications are sent per group.
 **FRs covered:** FR143, FR144, FR145, FR146.
-**Prerequisites:** Stories 11.11 and 11.15 (core event names filled for active events); the duplicate sweep at about 80% of reachable pairs (PRD 3.20); the ranked list (13.4); BUG-073 (13.5); UX for labels and layout.
+**Prerequisites:** Stories 11.11 and 11.15 (core event names filled for active events); the duplicate sweep at about 80% of reachable pairs (PRD 3.20; Story 13.3 only); BUG-073 (13.5); UX for labels and layout.
+**Owner decisions of 2026-12-27:** AD-63 Q1 to Q9 are answered (AD-63; `epic-readiness/epic-13-readiness.md`, "Owner answers"). The local measurements and checks run in order from `_bmad-output/poc/event-groups/local-poc-runbook.md`.
 **Order:** 13.1 -> 13.2 and 13.3 -> 13.4 -> 13.5. Every story is Process tier Full.
 
 ### Story 13.1: Add event groups with detectors behind switches and moderator review actions
@@ -7667,18 +7692,19 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** a Small local pre-step (read-only, no Gemini), **then** the normalisation function is measured on the 12.16 set, the gaps between editions are measured for the 120/30-day series windows, and the ACTIVITY window (distance between logistics events and their main events) is measured in production; the results set the constants in AD-63 before this story is created.
+*   **Given** a Small local pre-step (read-only, no Gemini), **then** the normalisation function is measured on the 12.16 set, the gaps between editions are measured for the 120/30-day series windows, and the ACTIVITY window (distance between logistics events and their main events) is measured in production; the results set the constants in AD-63 before this story is created. **Added 2026-12-27:** the same pre-step also calibrates the cross-account similarity threshold (0.85), counts the active events with a settled country, checks the detectors and the group names on the stored core names of active events, checks multi-place events and counts the reachable duplicate pairs (the runbook).
 *   **And** tables `event_groups` (kind `SERIES | PROGRAMME | ACTIVITY`, `anchor_event_id`, window dates, confidence, source, status) and `events.group_id`; the ACTIVITY anchor is not a member; one writer, locks, same-country rule, stub rule, per-detector switches, a daily cap and a nightly cross-account list.
 *   **And** detectors: normalised core name, containment link (two or more words), kind by activity type then same date and place, the "Umbrella – Activity" title pattern; groups never merge, same-post siblings and series members are not merged as duplicates.
 *   **And** moderator review actions: detach, rename, change kind, dissolve (dissolving restores every member).
+*   **And** (added 2026-12-27, AD-63 Q3) the nightly cross-account list and the less-certain notice are a group review queue of the moderator skills (the `moderation-bridge` pattern), not a mail; the group name comes from the core name (AD-63 Q7, AD-60 Rule 5 amended).
 
-**Depends on:** AD-63; Stories 11.11 and 11.15; the duplicate sweep. Backlog: IDEA-261019-hnl, IDEA-261019-1pm (rows move from PR 87 with this epic).
+**Depends on:** AD-63; Stories 11.11 and 11.15. Backlog: IDEA-261019-hnl, IDEA-261019-1pm (rows move from PR 87 with this epic).
 
 ### Story 13.2: Hide logistics activities behind their main event in Discovery, behind a switch and a blind check
 
 **Acceptance Criteria:**
 
-*   **Given** `buildDefaultEventVisibilityConditions` (the single choke point), **then** one condition hides only activity types `RACE_PACK_COLLECTION`, `TECHNICAL_MEETING`, `AWARDING`, `REGISTRATION` and `ANNOUNCEMENT` (never `SIDE_ACTIVITY` or `OTHER`) when an active same-account anchor exists and the activity's dates fall within the measured window; with no active anchor the event shows (fail open); computed at read time; Discovery list and search only; moderators see and can override.
+*   **Given** `buildDefaultEventVisibilityConditions` (the single choke point), **then** one condition hides only activity types `RACE_PACK_COLLECTION`, `TECHNICAL_MEETING`, `AWARDING`, `REGISTRATION` and `ANNOUNCEMENT` (never `SIDE_ACTIVITY` or `OTHER`) when an active same-account anchor exists and the activity's dates fall within the measured window; with no active anchor the event shows (fail open); computed at read time; Discovery list, Discovery search and filters, and Scout only (AD-63 Q4); moderators see it and undo it by detaching (Q5).
 *   **And** the switch ships off and turns on only after a blind check shows zero wrongly hidden events.
 
 **Depends on:** Story 13.1.
@@ -7689,15 +7715,17 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** upcoming events whose schedules already carry several places, **then** each is split into one event per place, favorites are copied to each result, no location is inherited from a group (FR139 stays), and the existing events are grouped by the 13.1 detectors; `--dry-run`, `--apply`, rollback copy, owner go-ahead, active events only.
 
-**Depends on:** Story 13.1. Backlog: IDEA-261019-wc7.
+**Depends on:** Story 13.1; the duplicate sweep at about 80% of reachable pairs (AD-63 Q8). "Several places" is decided by `venueTextsSamePlace` and the geocoded country (Q9). Backlog: IDEA-261019-wc7.
 
 ### Story 13.4: Show a series once in Discovery, the "(N locations)" card, the group page and the "part of" label
 
 **Acceptance Criteria:**
 
 *   **Given** the default Discovery list, **then** a series collapses only on an exact normalised core name with link kind series, showing the count and the locations; programmes and activity groups never collapse; every grouped event shows "part of <group>" and a group page lists the active members (PRD 3.20). GraphQL changes follow the deploy order (API first).
+*   **And** (added 2026-12-27, AD-63 Q6) the series card stands for the nearest upcoming matching occurrence, shows at most three occurrences and the count on its image, and keeps the highlight footer (`design-artifacts/UX-festgrid-run-1/EXPERIENCE.md`, "Planned: Epic 13 series card").
+*   **And** (added 2026-12-27) the event detail page shows the group box and the member list (`design-artifacts/UX-festgrid-run-1/EXPERIENCE.md`, "Planned: Epic 13 event detail in a group"), and the group page follows "Planned: Epic 13 group page" in the same file.
 
-**Depends on:** Story 13.1; the ranked list; UX.
+**Depends on:** Story 13.1; UX.
 
 ### Story 13.5: Send one notification per group and source post
 
@@ -7736,6 +7764,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Depends on:** none.
 
 ### Story 15.2: Add the discovery tables, settings and the server switch
+
+**Amended 2026-12-27 (CC-261227-6ji):** `personalization_enabled` now defaults to **false**; Story 17.1 makes the change.
 
 **As a** user, **I want** my discovery data kept private and removable, **so that** only I can use it.
 
@@ -7806,6 +7836,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 ### Story 15.7: Show the personal order on the Discovery page
 
+**Amended 2026-12-27 (CC-261227-6ji):** date order is used only when the flag answers `control`; a flag that does not load leaves an opted-in user on the personal order. Story 17.1a makes the change.
+
 **As a** signed-in user, **I want** my Discovery list in my own order, **so that** interesting events come first.
 
 **Acceptance Criteria:**
@@ -7846,6 +7878,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Depends on:** 15.7.
 
 ### Story 15.10: Control personalization in Settings
+
+**Amended 2026-12-27 (CC-261227-6ji):** turning personalization on also asks for the 18+ confirmation and records consent; Stories 17.1 (API) and 17.1a (web) add it.
 
 **As a** user, **I want** to turn personalization off or reset it, **so that** I decide what is used.
 
@@ -8136,3 +8170,106 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Shared contracts:** sections 10, 11 and 12.1.
 
 **Depends on:** 16.10, 16.11.
+
+## Epic 17 (Public Launch Readiness) — feature epic from an approved sprint change proposal
+
+**Source:** `sprint-change-proposal-2026-12-27-public-launch.md` (CC-261227-6ji, approved by the owner 2026-12-27); PRD 3.21 and 3.24; spine AD-68, AD-69 and AD-76. **Planned, not yet built.**
+
+### Epic 17: Public Launch Readiness
+
+**Capability:** The app can be announced to the public before 2027-01-01: a person accepts the terms and chooses personalization knowingly, signing out leaves no identity behind, and the known weak points are checked.
+**FRs covered:** FR167, FR168, FR169.
+**Order:** 17.1, 17.2 and 17.4 can start now and run beside the web batch of Epic 15 (`s-C17-web`); 17.3 can start too and merges after 17.1 (both edit `resolvers.ts`). 17.1a starts after that batch is merged and the 17.1 API is deployed. **17.1 and 17.1a must be merged before the announcement.** Go or no-go on 2026-12-30 (amended by owner decision of 2026-12-27): if 17.1a is not merged, the announcement moves, because without it there is no acceptance record. If the web batch is not ready, the server switch is turned off and the app launches without personalization. If that batch is not merged on 2026-12-29, 17.1a is built without the parts that need it (the Settings confirmation and the flag rule), so that the announcement does not move; those parts follow with the batch.
+
+### Story 17.1: Require consent on a screen after the first sign-in
+
+**Process tier:** Full.
+
+**As a** user, **I want** my acceptance and my personalization choice recorded and enforced by the server, **so that** nothing about me is used without my knowledge.
+
+**Acceptance Criteria:**
+
+*   **Given** a signed-in account, **then** the API returns the current legal version and whether the account has accepted it; the API, not the web, decides (AD-76).
+*   **And** the current legal version is one constant in `packages/domain`, separate from the documents' `lastUpdated`. It is raised only for a material change that users must accept again, and `CLAUDE.md` section 8 says so.
+*   **And** accepting writes one `user_consents` row per accepted kind (`TERMS`, `PERSONALIZATION`) with the legal version and time. No birth date is stored. The personalization answer of the accept operation is nullable, so that accepting a new version does not change the choice.
+*   **And** turning personalization on (accept operation or `updateUserSettings`) needs the 18+ confirmation and writes the consent in the same transaction as the setting; without an active consent the API refuses "on". Turning it off sets `withdrawn_at` and records it in the same transaction.
+*   **And** new input fields are optional in the GraphQL schema (deploy skew) and enforced in the resolver. Until 17.1a ships, the Settings switch of 15.10 is refused for "on" (accepted).
+*   **And** personalization is off by default in all three places: the column default in `packages/database/schema.ts`, `DISCOVERY_SETTINGS_DEFAULTS`, and the `COALESCE` of the daily run (`daily-user-rebuild.ts`); their tests change with them.
+*   **And** the migration sets `personalization_enabled` to false for existing rows, deletes the user buckets and clears `open_days` and `discovered_ids`.
+*   **And** off means date order, and no bucket, discovered record or open day is written.
+*   **And** at launch the API does not refuse other writes of an account that has not accepted the terms (owner; `FIND-261227-s2r`).
+*   **And** the new table has row level security, and every new operation starts with `requireAuth`.
+*   **And** the fake-auth accounts of `packages/database/seed.ts` get `TERMS` consent rows (and `FIXTURE_COUNTS` follows), so that signed-in end-to-end specs do not meet the screen.
+
+**Depends on:** none (the API parts of 15.7 to 15.10 are on `master`).
+
+**Note:** API part. The screen is 17.1a, split off by Gate 1 of the Epic 17 readiness sweep (2026-12-27): Vercel deploys before the API, and CI rejects web documents that the deployed schema lacks.
+
+### Story 17.1a: Show the consent screen and opt-in on the web
+
+**Process tier:** Full.
+
+**As a** user, **I want** to accept the terms and choose personalization on a clear screen, **so that** I know what I agree to.
+
+**Acceptance Criteria:**
+
+*   **Given** a signed-in account that has not accepted the current legal version, **then** a screen after sign-in blocks the app until it is answered. It has a **required** checkbox, unchecked ("I accept the Terms of Service and have read the Privacy Policy", both linked), with "Continue" disabled until it is ticked, and "Sign out" for a user who does not accept.
+*   **And** the screen does not cover `/terms`, `/privacy`, `/login`, the widget, `/go/` or the other link pages.
+*   **And** the same screen has an **optional** checkbox, unchecked and visually separate: "I am 18 or older. Order the Discover list by my activity, including events I save (health events too)". It is shown only while the server switch is on.
+*   **And** the follow-up dialog of the login prompt, the view record and the time zone save wait until the screen is answered.
+*   **And** when the consent status cannot be loaded, the app is not blocked; it is checked again on the next page load (owner, 2026-12-27).
+*   **And** after accepting, the discovery queries, the pinned list and `getMySettings` are reset, so that an opt-in shows without a reload.
+*   **And** in Settings, turning personalization on asks for the same 18+ confirmation.
+*   **And** existing accounts see the screen once, and a new legal version asks for the required box again.
+*   **And** the sign-in surface links both documents.
+*   **And** date order is used only when the flag `discovery-personalization` answers `control`; a flag that does not load leaves an opted-in user on the personal order (AD-69 rule 2). The rule `variant === "test"` and its tests change.
+*   **And** Terms and Privacy (English and Indonesian) describe the opt-in, the consent record, and that the current location is sent with the Discover list request. This story owns the legal text of the launch.
+*   **And** WCAG 2.2 AA with the three suites; English and Indonesian. The optional box is covered by component tests, because CI leaves the server switch unset.
+
+**Depends on:** 17.1 deployed; the web parts of 15.7 to 15.10 merged (see the order note of this epic for the case that they are late).
+
+**Note:** single-story split from 17.1 (Gate 1 of the Epic 17 readiness sweep, 2026-12-27).
+
+### Story 17.2: Reset analytics on sign-out
+
+**Process tier:** Small.
+
+**As a** user of a shared device, **I want** signing out to end the link to my account, **so that** later activity is not counted as mine.
+
+**Acceptance Criteria:**
+
+*   **Given** a `SIGNED_OUT` event (all three sign-out paths), **then** analytics is reset through a helper of `@festgrid/analytics`; tested.
+*   **And** the Privacy Policy sentence that says the link remains after sign-out is corrected, in English and Indonesian.
+
+**Depends on:** none.
+
+### Story 17.3: Harden what a technical audience will probe
+
+**Process tier:** Light. Existing backlog rows, fixed together.
+
+**As the** owner, **I want** the known weak points closed, **so that** a developer audience cannot misuse them.
+
+**Acceptance Criteria:**
+
+*   **Given** `BUG-261204-h1g`, **then** every page except the widget sends `frame-ancestors 'self'`, and the existing header of the event route in `next.config.ts` keeps working. The old middleware file is not moved as it is: it would block every embed. The per-widget domain list comes after the launch and stays open on the backlog row.
+*   **And** the first finding of `FIND-261227-p1c`: a "Not interested" mark cannot survive a reset (API only). The other four findings stay on the backlog.
+*   **And** a user who is not a moderator can start at most 5 extraction jobs through `extractEventDataFromUrl` in 24 hours (untested start value; `takeFixedWindowSlot`), tested.
+*   **And** a user who is not a moderator can submit at most 10 event corrections (`submitCorrection`) in 24 hours (untested start value; owner, 2026-12-27; `FIND-261227-3mh`), tested.
+
+**Depends on:** none.
+
+**Note:** corrected by the Epic 17 readiness sweep (2026-12-27): `FIND-021` is already fixed by Story 0.i1a and is not part of this story.
+
+### Story 17.4: Check capacity and plan limits
+
+**Process tier:** Small.
+
+**As the** owner, **I want** to know the limits before the announcement, **so that** the app does not stop under the first visitors.
+
+**Acceptance Criteria:**
+
+*   **Given** the production **API** (not the Vercel pages), **then** the Discovery read is load tested at 20 to 50 concurrent requests, off-peak and with no deploy running; p95 and errors are recorded against the 500 ms read and 2 s build budgets. The read has no per-IP limiter.
+*   **And** one personal build is measured on production-size data.
+*   **And** the plan limits of Vercel, Supabase (with the pooler connections, one per API Lambda), AWS (Lambda concurrency, API Gateway), PostHog and Geoapify, current use and the alert path are written down. The infrastructure code has no budget alarm.
+
+**Depends on:** none.

@@ -14,7 +14,7 @@ that the owner reviews, then live.
 A repo skill, invoked daily from a Claude **cloud** session (no DB credentials), reviews the pending
 `event_match_candidates` queue. It covers cases the deterministic dedup (`decideMatchTier`) leaves at mid but a
 reader would call obvious: bilingual or abbreviated names, venue aliases, a registration-deadline post vs a
-race-day post, small date drift. It auto-accepts only when very sure, escalates the rest as GitHub issues, and
+race-day post, small date drift. It auto-accepts the pairs that read as one occurrence and pass the floor (the rubric is step 3 of the skill), escalates the rest as GitHub issues, and
 records an insight per pair so the deterministic rules and the rubric can improve.
 
 GitHub Actions is only the DB bridge (it already holds the DB secrets); the cloud session is the decider.
@@ -206,7 +206,7 @@ the pairs the reviewer escalated, which `recentlyResolved` could not.
   without closing it.
 - **`recentlyResolved` is decisions only** (`accepted`, `rejected`, newest first, tie-break by id); expiries are the count
   `recentlyExpiredCount` for the same 14 days.
-- **Queue age.** `oldestPendingAt` (queue-wide) and `oldestUnskippedPendingAt` (the oldest pending that is not in `skip_ids`).
+- **Queue age.** `oldestPendingAt` (queue-wide) and `oldestUnskippedPendingAt` (the oldest pending that is not in `skip_ids`; **amended 2026-12-27:** and whose two events are not both over, since the review leaves finished pairs alone, AD-45).
   The second is the "daily session stopped" signal, because the first is dominated by escalated pairs. The insight issue
   shows both in days to one decimal (`33.1 days`) with the raw time; the workflow summary prints raw timestamps, no date arithmetic.
 - **Contract.** `schemaVersion` stays 1: the export and the reader ship together. The reader requires every new key and exits

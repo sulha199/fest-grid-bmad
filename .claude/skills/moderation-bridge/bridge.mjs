@@ -6,6 +6,8 @@
 //   node bridge.mjs validate --queue Q --decisions FILE --out FILE
 //   node bridge.mjs apply    --queue Q --decisions FILE --out FILE
 //
+// `--queue reextract` takes other arguments; its part is ../moderator-reextract-event/reextract-queue.mjs.
+//
 // validate and apply read the moderator's email from MODERATOR_EMAIL; only its SHA-256 leaves this machine.
 // --out must be outside the repository: it holds names and user text.
 import { execFileSync } from 'node:child_process';
@@ -65,21 +67,25 @@ export function assertOutsideRepo(out, repoRoot) {
   return target;
 }
 
-function gh(args, input) {
+export function gh(args, input) {
   return execFileSync('gh', args, { encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 });
 }
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
-export async function run(argv, { env = process.env, ghCall = gh, wait = sleep, now = Date.now } = {}) {
+export async function run(argv, deps = {}) {
+  if (argv.includes('--queue') && argv[argv.indexOf('--queue') + 1] === 'reextract') {
+    const { runReextract } = await import('../moderator-reextract-event/reextract-queue.mjs');
+    return runReextract(argv, deps);
+  }
+  const { env = process.env, ghCall = gh, wait = sleep, now = Date.now } = deps;
   const options = parseArgs(argv);
   const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
   const out = assertOutsideRepo(options.out, repoRoot);
   const repo = env.MODERATION_BRIDGE_REPO || ghCall(['api', 'repos/{owner}/{repo}', '--jq', '.full_name']).trim();
 
-  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 3072 });
-  const runTag = `mb-${new Date(now()).toISOString().slice(0, 16).replace(/\D/g, '')}-${randomBytes(3).toString('hex')}`;
-  const inputs = { op: options.op, queue: options.queue, run_tag: runTag, public_key: publicKey.export({ type: 'spki', format: 'der' }).toString('base64') };
+  const { runTag, publicKey, privateKey } = createRunKeys('mb', now);
+  const inputs = { op: options.op, queue: options.queue, run_tag: runTag, public_key: publicKey };
   if (options.op === 'export') {
     if (options.limit) inputs.limit = options.limit;
     if (options['skip-ids']) inputs.skip_ids = options['skip-ids'];
@@ -89,14 +95,28 @@ export async function run(argv, { env = process.env, ghCall = gh, wait = sleep, 
     inputs.decisions = JSON.stringify(JSON.parse(readFileSync(options.decisions, 'utf8')));
   }
 
-  ghCall(['api', '-X', 'POST', `repos/${repo}/actions/workflows/${WORKFLOW}/dispatches`, '--input', '-'], JSON.stringify({ ref: 'master', inputs }));
-
   const title = `Moderation Bridge ${options.op} ${options.queue} tag=${runTag}`;
+  const { payload, runUrl } = await dispatchAndRead({ repo, workflow: WORKFLOW, inputs, title, runTag, privateKey, ghCall, wait, now });
+  writeFileSync(out, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600 });
+  return { out, runUrl, payload };
+}
+
+/** A tag that names one run and the key pair its output is sealed to; `publicKey` is the workflow input. */
+export function createRunKeys(prefix, now = Date.now) {
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 3072 });
+  const runTag = `${prefix}-${new Date(now()).toISOString().slice(0, 16).replace(/\D/g, '')}-${randomBytes(3).toString('hex')}`;
+  return { runTag, publicKey: publicKey.export({ type: 'spki', format: 'der' }).toString('base64'), privateKey };
+}
+
+/** Dispatches a workflow on master, waits for the run named `title`, and opens the sealed block of its log. */
+export async function dispatchAndRead({ repo, workflow, inputs, title, runTag, privateKey, ghCall = gh, wait = sleep, now = Date.now, timeoutMs = TIMEOUT_MS }) {
+  ghCall(['api', '-X', 'POST', `repos/${repo}/actions/workflows/${workflow}/dispatches`, '--input', '-'], JSON.stringify({ ref: 'master', inputs }));
+
   const started = now();
   let found;
-  while (now() - started < TIMEOUT_MS) {
+  while (now() - started < timeoutMs) {
     await wait(POLL_MS);
-    const listed = JSON.parse(ghCall(['api', `repos/${repo}/actions/workflows/${WORKFLOW}/runs?event=workflow_dispatch&branch=master&per_page=30`]));
+    const listed = JSON.parse(ghCall(['api', `repos/${repo}/actions/workflows/${workflow}/runs?event=workflow_dispatch&branch=master&per_page=30`]));
     found = listed.workflow_runs.find((r) => r.display_title === title);
     if (found?.status === 'completed') break;
   }
@@ -113,17 +133,15 @@ export async function run(argv, { env = process.env, ghCall = gh, wait = sleep, 
     const reason = log.split('\n').filter((line) => /Invalid input:|Refused:| failed: |##\[error\]/.test(line)).slice(-5).join('\n');
     throw new BridgeError(`the run ended ${found.conclusion}: ${found.html_url}\n${reason}`);
   }
-
-  const payload = openSealed(log, privateKey, runTag);
-  writeFileSync(out, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600 });
-  return { out, runUrl: found.html_url, payload };
+  return { payload: openSealed(log, privateKey, runTag), runUrl: found.html_url };
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   run(process.argv.slice(2)).then(
-    ({ out, runUrl, payload }) => {
-      const summary = payload.items ? `${payload.items.length} item(s)` : JSON.stringify(payload.counts);
-      console.log(`${payload.op} ${payload.queue}: ${summary}\nresult: ${out}\nrun: ${runUrl}`);
+    ({ out, runUrl, payload, summary }) => {
+      const leftOut = payload.finishedSkipped?.length ? `, ${payload.finishedSkipped.length} finished event(s) left out` : '';
+      const counted = summary ?? (payload.items ? `${payload.items.length} item(s)${leftOut}` : JSON.stringify(payload.counts));
+      console.log(`${payload.op} ${payload.queue}: ${counted}\nresult: ${out}\nrun: ${runUrl}`);
     },
     (err) => {
       console.error(err instanceof BridgeError ? err.message : err);
