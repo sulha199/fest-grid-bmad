@@ -14,7 +14,7 @@ that the owner reviews, then live.
 A repo skill, invoked daily from a Claude **cloud** session (no DB credentials), reviews the pending
 `event_match_candidates` queue. It covers cases the deterministic dedup (`decideMatchTier`) leaves at mid but a
 reader would call obvious: bilingual or abbreviated names, venue aliases, a registration-deadline post vs a
-race-day post, small date drift. It auto-accepts only when very sure, escalates the rest as GitHub issues, and
+race-day post, small date drift. It auto-accepts the pairs that read as one occurrence and pass the floor (the rubric is step 3 of the skill), escalates the rest as GitHub issues, and
 records an insight per pair so the deterministic rules and the rubric can improve.
 
 GitHub Actions is only the DB bridge (it already holds the DB secrets); the cloud session is the decider.
