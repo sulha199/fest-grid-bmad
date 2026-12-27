@@ -16,6 +16,6 @@
   - [6. Outbound Email](#6-outbound-email)
   - [7. Event Dedup](./7-event-dedup.md)
   - [8. Moderation Bridge](./8-moderation-bridge.md)
-  - [9. Re-extract Bridge](./9-reextract-bridge.md)
+  - [9. Re-extract (moderation bridge)](./9-reextract-bridge.md)
   - [CI pipeline](./ci-pipeline.md)
   - [Note for the Future](#note-for-the-future)

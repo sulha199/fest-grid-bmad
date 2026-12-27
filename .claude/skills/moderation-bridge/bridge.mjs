@@ -6,6 +6,8 @@
 //   node bridge.mjs validate --queue Q --decisions FILE --out FILE
 //   node bridge.mjs apply    --queue Q --decisions FILE --out FILE
 //
+// `--queue reextract` takes other arguments; its part is ../moderator-reextract-event/reextract-queue.mjs.
+//
 // validate and apply read the moderator's email from MODERATOR_EMAIL; only its SHA-256 leaves this machine.
 // --out must be outside the repository: it holds names and user text.
 import { execFileSync } from 'node:child_process';
@@ -65,13 +67,18 @@ export function assertOutsideRepo(out, repoRoot) {
   return target;
 }
 
-function gh(args, input) {
+export function gh(args, input) {
   return execFileSync('gh', args, { encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 });
 }
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
-export async function run(argv, { env = process.env, ghCall = gh, wait = sleep, now = Date.now } = {}) {
+export async function run(argv, deps = {}) {
+  if (argv.includes('--queue') && argv[argv.indexOf('--queue') + 1] === 'reextract') {
+    const { runReextract } = await import('../moderator-reextract-event/reextract-queue.mjs');
+    return runReextract(argv, deps);
+  }
+  const { env = process.env, ghCall = gh, wait = sleep, now = Date.now } = deps;
   const options = parseArgs(argv);
   const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
   const out = assertOutsideRepo(options.out, repoRoot);
@@ -131,9 +138,9 @@ export async function dispatchAndRead({ repo, workflow, inputs, title, runTag, p
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   run(process.argv.slice(2)).then(
-    ({ out, runUrl, payload }) => {
-      const summary = payload.items ? `${payload.items.length} item(s)` : JSON.stringify(payload.counts);
-      console.log(`${payload.op} ${payload.queue}: ${summary}\nresult: ${out}\nrun: ${runUrl}`);
+    ({ out, runUrl, payload, summary }) => {
+      const counted = summary ?? (payload.items ? `${payload.items.length} item(s)` : JSON.stringify(payload.counts));
+      console.log(`${payload.op} ${payload.queue}: ${counted}\nresult: ${out}\nrun: ${runUrl}`);
     },
     (err) => {
       console.error(err instanceof BridgeError ? err.message : err);

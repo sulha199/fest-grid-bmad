@@ -356,7 +356,7 @@ test("enqueuePostForProcessing integration tests", async (t) => {
     // builds one the same way. A new entry here is a review decision.
     assert.deepStrictEqual(
       sitesByForm(FORMS.satisfies),
-      { "lib/ai-processor/reextract-preview-handler.ts": 2, "lib/layer2/read-post.ts": 1, "lib/reextract-bridge/run.ts": 1 },
+      { "lib/ai-processor/reextract-preview-handler.ts": 2, "lib/layer2/read-post.ts": 1, "lib/moderation-bridge/reextract/run.ts": 1 },
       "ProcessingJobMessage literals written with `satisfies` are limited to the re-extract preview handler's two in-memory messages the local layer 2 reader's one (Story 11.15) and the re-extract bridge preview's one, none of them enqueued"
     );
     assert.deepStrictEqual(sitesByForm(FORMS.cast), {}, "no ProcessingJobMessage literal may be written as a cast");

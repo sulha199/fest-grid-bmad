@@ -13,12 +13,12 @@ import { eventPosts, eventSlugAliases, events, posts, schedules } from '@festgri
 import { REEXTRACT_POST_PROVIDER_ORDER } from '@festgrid/domain/jobs';
 import { isImageUrlExpired, reextractRefreshReasons } from '@festgrid/domain/posts';
 import { parsePlatformPostIdentity, type ScrapedPost } from '@festgrid/domain/scraper';
-import { db } from '../../db/client.js';
-import { findStoredVendorPost, type StoredPostSource } from '../extraction/stored-vendor-post.js';
-import { saveRefreshedPostImages, saveStoredDatasetImages } from '../extraction/save-refreshed-post-images.js';
-import { isStoredPostAccountScrapable } from '../scraper/post-scrape-gate.js';
-import { fetchScrapedPost } from '../scraper/post-scraper.js';
-import { claimPostUrlScrape } from '../scraper/post-url-scrape-lease.js';
+import { db } from '../../../db/client.js';
+import { findStoredVendorPost, type StoredPostSource } from '../../extraction/stored-vendor-post.js';
+import { saveRefreshedPostImages, saveStoredDatasetImages } from '../../extraction/save-refreshed-post-images.js';
+import { isStoredPostAccountScrapable } from '../../scraper/post-scrape-gate.js';
+import { fetchScrapedPost } from '../../scraper/post-scraper.js';
+import { claimPostUrlScrape } from '../../scraper/post-url-scrape-lease.js';
 import type { RescrapeMode } from './contract.js';
 
 const MAX_IMAGES_PER_POST = 40;
@@ -184,7 +184,7 @@ export async function exportPost(
         rescrape.done = true;
         rescrape.result = scraped ? 'ok' : 'failed';
       } catch (error) {
-        console.warn(`[reextract-bridge] the scrape failed (${error instanceof Error ? error.name : 'error'})`);
+        console.warn(`[moderation-bridge:reextract] the scrape failed (${error instanceof Error ? error.name : 'error'})`);
         rescrape.done = true;
         rescrape.result = 'failed';
       } finally {
