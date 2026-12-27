@@ -87,3 +87,8 @@ The API half (batch `s-C17-api`, pull request 508) is merged and deployed (2026-
 
 - Fix the 7 open items of "Review Findings (round 2)" in one small session, with no further story review, then set Story 15.8 to `done` in the story file and in `sprint-status.yaml`. The end-of-slice review and CI check the result. The items are well specified, and a third round costs a full review and test run against the same usage limit. (root, applying the owner's delegation of 2026-12-27; reported to the owner)
 - The end-of-slice review checks these 7 fixes in the code, first the automatic next-page fetch (it must stop after a failed or empty fetch). No reviewer of round 2 reported reading the whole of `frontend-ui.md`, so the end-of-slice review reads it in full. (root)
+
+## HOLD at Story 15.9's development, 2026-12-27 (root)
+
+- The development session merged `origin/master` into the branch and resolved the conflicts itself (merge commit `3deff30`). The root checked the result: no line added by either side is missing, except one in `home-content.tsx` where this branch's name for the value replaces master's (`listHasNextPage`). Lint and build passed after the merge; a full test run is still owed before the pull request. (root, applying the owner's delegation of 2026-12-27; reported to the owner)
+- The script held the step for the rows of Stories 16.3, 16.5, 17.1, 17.1a, 17.2, 17.3 and 17.4. All seven equal `origin/master`, so they are other sessions' moves and are accepted (`--accept-held`, the owner's standing rule of 2026-12-24). (root)
