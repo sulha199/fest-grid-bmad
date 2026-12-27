@@ -7,7 +7,7 @@
  *
  * Everything comes from the environment (workflow inputs never reach the shell or the process list):
  *   BRIDGE_OP            export | validate | apply
- *   BRIDGE_QUEUE         reports | default-locations | account-types | unprocessed-payloads
+ *   BRIDGE_QUEUE         reports | default-locations | account-types | unprocessed-payloads | ghost-posts (export only)
  *   BRIDGE_RUN_TAG       names the run
  *   BRIDGE_PUBLIC_KEY    base64 DER RSA public key the output is sealed to
  *   BRIDGE_LIMIT, BRIDGE_SKIP_IDS                        export

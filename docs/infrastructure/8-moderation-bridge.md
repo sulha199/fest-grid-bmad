@@ -18,6 +18,7 @@ How an AI session with no database credentials works the moderator queues. Skill
 | `default-locations` | `accept`, `revert`, `approve`, `reject`, `correct`, `set` |
 | `account-types` | `classify` |
 | `unprocessed-payloads` | `delete` (soft) |
+| `ghost-posts` | none, export only: a check for stored posts with no caption, no media and no permalink (`profile-page`: left by a vendor error item; `empty-permalink`: needs a look), with the number of events linked to each |
 
 **What bounds a decision.** The action list is closed. A decision carries the hash of the evidence it was made on and is refused when the item changed. A location correction can only copy a place of the account's own events. A run takes at most `MODERATION_PER_RUN_CAP` decisions (25, ceiling 100). `MODERATION_APPLY_DISABLED` switches writing off.
 

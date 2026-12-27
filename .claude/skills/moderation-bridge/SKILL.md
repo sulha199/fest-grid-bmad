@@ -23,7 +23,7 @@ MODERATOR_EMAIL='<account email from your session context>' node .claude/skills/
 MODERATOR_EMAIL='<account email from your session context>' node .claude/skills/moderation-bridge/bridge.mjs apply --queue <queue> --decisions <scratchpad>/decisions.json --out <scratchpad>/apply.json
 ```
 
-The queues are `reports`, `default-locations`, `account-types` and `unprocessed-payloads`. An export item is `{ id, evidenceHash, allowedActions, evidence }`. A decisions file is:
+The queues are `reports`, `default-locations`, `account-types` and `unprocessed-payloads`. A fifth, `ghost-posts`, is a check and takes no decision (export only, no escalation issue): posts stored with no caption, media or permalink, `profile-page` or `empty-permalink`, each with its number of linked events. Report them to the user; deleting is not offered. An export item is `{ id, evidenceHash, allowedActions, evidence }`. A decisions file is:
 
 ```json
 { "decisions": [ { "id": "<item id>", "evidenceHash": "<from the export>", "action": "<one of allowedActions>" } ] }
