@@ -47,4 +47,6 @@ Written to `deferred-work.md`, section "Deferred from: slice review of C20 (Stor
 - Acceptance Auditor 2 (account deletion wording): the text is the story's AC 6 wording; the doubt is deferred above. Auditor 4 (no full-suite run on the final head): recorded honestly in the story; not a code defect.
 - Edge 1, 5, 6, 7, 13: covered by the deferred list or by the parent contract; no failure in the current callers (nothing mounts the popup before Story 16.8).
 
-Result: patches
+Note (root, 2026-12-27): the owner had both patches fixed in one fix session (commit 2eb2966) with no further review. `Result:` was changed from `patches` to `clean` on that decision; the fixes were not reviewed.
+
+Result: clean
