@@ -5,11 +5,12 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { eq, inArray } from 'drizzle-orm';
 import { users, events, userConsents, userSettings, userDiscoveryState, discoveryBuckets, favorites } from '@festgrid/database';
-import { CURRENT_LEGAL_VERSION } from '@festgrid/domain/consent';
+import { CURRENT_LEGAL_VERSION, evaluateConsentStatus } from '@festgrid/domain/consent';
 import { resolvers } from './resolvers.js';
 import { db, enableQueryDebug, resetExecutedQueryCount, getExecutedQueryCount } from '../db/client.js';
 import { snapshotUserSettingsUserIds, deleteUserSettingsCreatedSince } from '../lib/test-support/user-settings-cleanup.js';
 import { snapshotUserConsentIds, deleteUserConsentsCreatedSince } from '../lib/test-support/user-consents-cleanup.js';
+import { recordTermsAcceptance } from '../lib/consent/consent-store.js';
 import { setConsentFailureForTest } from '../lib/consent/accept-consent.js';
 import { setPersonalizationFailureForTest } from '../lib/discovery/index.js';
 import { selectDueFrequentUsers } from '../lib/discovery/daily-user-rebuild.js';
@@ -118,8 +119,10 @@ test('Consent record API (Story 17.1)', async (t) => {
   await t.test('status: a TERMS row of a lower version is false, a withdrawn PERSONALIZATION row is false, active rows are true', async () => {
     const me = await makeUser('status-rows');
     as(me);
-    await db.insert(userConsents).values({ userId: me, kind: 'TERMS', legalVersion: V - 1 > 0 ? V - 1 : 1 });
-    if (V > 1) assert.strictEqual((await gql(STATUS)).data.myConsentStatus.termsAccepted, false, 'an older version is not enough');
+    // A lower version than the current one cannot be stored while the constant is 1, so the rule is checked on the pure function with a higher current version.
+    const oldRow = { kind: 'TERMS' as const, legalVersion: V, acceptedAt: NOW, withdrawnAt: null };
+    assert.strictEqual(evaluateConsentStatus({ rows: [oldRow], currentVersion: V + 1 }).termsAccepted, false, 'an older version is not enough');
+    assert.strictEqual(evaluateConsentStatus({ rows: [oldRow], currentVersion: V }).termsAccepted, true);
     await db.insert(userConsents).values({ userId: me, kind: 'PERSONALIZATION', legalVersion: V, withdrawnAt: NOW });
     assert.strictEqual((await gql(STATUS)).data.myConsentStatus.personalizationConsented, false, 'withdrawn');
     await db.insert(userConsents).values([{ userId: me, kind: 'TERMS', legalVersion: V + 1 }, { userId: me, kind: 'PERSONALIZATION', legalVersion: V }]);
@@ -163,10 +166,35 @@ test('Consent record API (Story 17.1)', async (t) => {
     rows = await rowsOf(me);
     assert.strictEqual(rows.length, 1, 'a mismatch writes nothing');
     // An older TERMS row (a previous version) stays when the current one is accepted: simulated with a row of a lower number than the constant.
-    await db.delete(userConsents).where(eq(userConsents.userId, me));
-    await db.insert(userConsents).values({ userId: me, kind: 'TERMS', legalVersion: V + 100 });
-    await accept({});
-    assert.strictEqual((await rowsOf(me)).length, 2, 'accepting the current version adds a row, the other stays');
+    // A new version adds a row and keeps the old one: accept now, then the store records the next version (what a later release will do).
+    await db.transaction((tx) => recordTermsAcceptance(tx, me, V + 1, LATER));
+    rows = await rowsOf(me);
+    assert.deepStrictEqual(rows.map((r) => r.legalVersion).sort(), [V, V + 1], 'the next version adds a row, the accepted one stays');
+  });
+
+  await t.test('a stale version or a refused "on" from a user with no settings row writes nothing: no settings, state or consent row; a REFUSED line is logged', async () => {
+    const me = await makeUser('fresh-refused');
+    as(me);
+    const lines: string[] = [];
+    const log = console.log;
+    console.log = (...args: unknown[]) => { lines.push(args.map(String).join(' ')); };
+    let stale; let refused; let refusedSettings;
+    try {
+      stale = await gql(ACCEPT, { input: { legalVersion: V + 1, personalization: true, adultConfirmed: true } });
+      refused = await accept({ personalization: true });
+      refusedSettings = await gql(SET, { input: { personalizationEnabled: true } });
+    } finally {
+      console.log = log;
+    }
+    assert.strictEqual(stale.errors[0].extensions.code, 'LEGAL_VERSION_MISMATCH');
+    assert.strictEqual(refused.errors[0].extensions.code, 'CONSENT_REQUIRED');
+    assert.strictEqual(refusedSettings.errors[0].extensions.code, 'CONSENT_REQUIRED');
+    assert.strictEqual(await settingOf(me), undefined, 'no settings row');
+    assert.strictEqual(await stateOf(me), undefined, 'no state row');
+    assert.strictEqual((await rowsOf(me)).length, 0, 'no consent row');
+    const refusedLines = lines.filter((l) => l.includes('"event":"consent_changed"') && l.includes('"action":"REFUSED"'));
+    assert.strictEqual(refusedLines.length, 3);
+    for (const l of refusedLines) assert.deepStrictEqual(Object.keys(JSON.parse(l)).sort(), ['action', 'durationMs', 'event']);
   });
 
   await t.test('accept with personalization true: without adultConfirmed it is CONSENT_REQUIRED and NOTHING is written (no TERMS row either)', async () => {

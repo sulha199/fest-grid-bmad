@@ -1,9 +1,9 @@
 import { CURRENT_LEGAL_VERSION, evaluateConsentStatus, type ConsentStatus } from '@festgrid/domain/consent';
 import { db } from '../../db/client.js';
-import { applyPersonalizationChange } from '../discovery/personalization-controls.js';
+import { applyPersonalizationChange, ConsentRequiredError } from '../discovery/personalization-controls.js';
 import { lockUserDiscoveryState } from '../discovery/user-discovery-state.js';
 import { readDiscoverySettings } from '../user-settings/read-discovery-settings.js';
-import { readConsentRows, recordTermsAcceptance } from './consent-store.js';
+import { logConsentRefused, readConsentRows, recordTermsAcceptance } from './consent-store.js';
 
 /**
  * Story 17.1 (AD-76 rules 1 to 4): the one transaction of `Mutation.acceptConsent`, and the read of `Query.myConsentStatus`.
@@ -48,21 +48,30 @@ export type AcceptConsentArgs = {
  */
 export async function acceptConsent(args: AcceptConsentArgs): Promise<ConsentStatus> {
   const { userId, now, legalVersion, personalization, adultConfirmed } = args;
-  if (legalVersion !== CURRENT_LEGAL_VERSION) throw new LegalVersionMismatchError();
   const started = Date.now();
-  const outcome = await db.transaction(async (tx) => {
-    let action = 'ACCEPTED';
-    if (personalization !== null && personalization !== undefined) {
-      await lockUserDiscoveryState(tx, userId);
-      const before = await readDiscoverySettings(userId, tx);
-      const change = await applyPersonalizationChange(tx, { userId, now, before, personalizationEnabled: personalization, adultConfirmed });
-      if (change.changed) action = personalization ? 'PERSONALIZATION_ON' : 'PERSONALIZATION_OFF';
-    }
-    await recordTermsAcceptance(tx, userId, legalVersion, now);
-    if (failureForTest === 'ACCEPT_AFTER_TERMS') throw new Error('consent failure injected for a test');
-    const rows = await readConsentRows(tx, userId);
-    return { action, status: evaluateConsentStatus({ rows, currentVersion: CURRENT_LEGAL_VERSION }) };
-  });
+  if (legalVersion !== CURRENT_LEGAL_VERSION) {
+    logConsentRefused(started);
+    throw new LegalVersionMismatchError();
+  }
+  let outcome: { action: string; status: ConsentStatus };
+  try {
+    outcome = await db.transaction(async (tx) => {
+      let action = 'ACCEPTED';
+      if (personalization !== null && personalization !== undefined) {
+        await lockUserDiscoveryState(tx, userId);
+        const before = await readDiscoverySettings(userId, tx);
+        const change = await applyPersonalizationChange(tx, { userId, now, before, personalizationEnabled: personalization, adultConfirmed, createRowIfMissing: true });
+        if (change.changed) action = personalization ? 'PERSONALIZATION_ON' : 'PERSONALIZATION_OFF';
+      }
+      await recordTermsAcceptance(tx, userId, legalVersion, now);
+      if (failureForTest === 'ACCEPT_AFTER_TERMS') throw new Error('consent failure injected for a test');
+      const rows = await readConsentRows(tx, userId);
+      return { action, status: evaluateConsentStatus({ rows, currentVersion: CURRENT_LEGAL_VERSION }) };
+    });
+  } catch (err) {
+    if (err instanceof ConsentRequiredError) logConsentRefused(started);
+    throw err;
+  }
   console.log(JSON.stringify({ event: 'consent_changed', action: outcome.action, durationMs: Date.now() - started }));
   return outcome.status;
 }

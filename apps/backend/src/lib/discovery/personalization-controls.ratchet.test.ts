@@ -149,7 +149,7 @@ test('personalization-controls.ts: no discovery table written, no process.env, n
   assert.strictEqual(controlsProblems(`${base}\nawait tx.execute(sql\`UPDATE user_discovery_state SET x = 1\`);`).length, 1, 'a direct state write');
   assert.strictEqual(controlsProblems(`${base}\nconst x = process.env.A;`).length, 1);
   assert.strictEqual(controlsProblems(`${base}\nawait Promise.all([]);`).length, 1);
-  const readFirst = base.replace('await lockUserDiscoveryState(tx, userId);\n    const before = await readDiscoverySettings(userId, tx);', 'const before = await readDiscoverySettings(userId, tx);\n    await lockUserDiscoveryState(tx, userId);');
+  const readFirst = base.replace('await lockUserDiscoveryState(tx, userId);\n      const before = await readDiscoverySettings(userId, tx);', 'const before = await readDiscoverySettings(userId, tx);\n      await lockUserDiscoveryState(tx, userId);');
   assert.notStrictEqual(readFirst, base, 'the control really changed the settings function');
   assert.strictEqual(controlsProblems(readFirst).length, 1, 'a read before the lock in updateSettingsWithPersonalization');
   assert.ok(controlsProblems(base.replace('await lockUserDiscoveryState(tx, userId);\n    await deleteUserBucket', 'await deleteUserBucket(tx, userId);\n    await lockUserDiscoveryState(tx, userId);\n    await deleteUserBucket')).length >= 1, 'the lock is not first');
@@ -200,7 +200,7 @@ test('acceptConsent: one transaction, the lock first when personalization is ans
   assert.strictEqual(acceptConsentProblems(`${accept}\nconst x = process.env.A;`).length, 1);
   assert.strictEqual(acceptConsentProblems(`${accept}\nawait Promise.all([]);`).length, 1);
   assert.ok(acceptConsentProblems(accept.replace('await db.transaction(', 'await foo(')).length >= 1, 'no transaction');
-  const lockAfter = accept.replace('await lockUserDiscoveryState(tx, userId);\n      const before = await readDiscoverySettings(userId, tx);', 'const before = await readDiscoverySettings(userId, tx);\n      await lockUserDiscoveryState(tx, userId);');
+  const lockAfter = accept.replace('await lockUserDiscoveryState(tx, userId);\n        const before = await readDiscoverySettings(userId, tx);', 'const before = await readDiscoverySettings(userId, tx);\n        await lockUserDiscoveryState(tx, userId);');
   assert.notStrictEqual(lockAfter, accept, 'the control really changed the function');
   assert.ok(acceptConsentProblems(lockAfter).length >= 1, 'a read before the lock');
   const unguarded = accept.replace('if (personalization !== null && personalization !== undefined) {', 'if (true) {');

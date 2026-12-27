@@ -2,7 +2,8 @@ import { eq } from 'drizzle-orm';
 import { userSettings } from '@festgrid/database';
 import { CURRENT_LEGAL_VERSION } from '@festgrid/domain/consent';
 import { db } from '../../db/client.js';
-import { activatePersonalizationConsent, hasActivePersonalizationConsent, withdrawPersonalizationConsent } from '../consent/consent-store.js';
+import { activatePersonalizationConsent, hasActivePersonalizationConsent, logConsentRefused, withdrawPersonalizationConsent } from '../consent/consent-store.js';
+import { newUserSettingsValues } from '../user-settings/new-user-settings-values.js';
 import { readDiscoverySettings, type DiscoverySettings } from '../user-settings/read-discovery-settings.js';
 import { deleteAllNotInterested } from './not-interested-writers.js';
 import { deleteUserBucket } from './user-bucket-store.js';
@@ -50,13 +51,16 @@ export class ConsentRequiredError extends Error {
  */
 export async function applyPersonalizationChange(
   tx: Tx,
-  args: { userId: string; now: Date; before: DiscoverySettings; personalizationEnabled: boolean; adultConfirmed?: boolean | null; fields?: Omit<PersonalizationSettingsFields, 'personalizationEnabled' | 'adultConfirmed'> },
+  args: { userId: string; now: Date; before: DiscoverySettings; personalizationEnabled: boolean; adultConfirmed?: boolean | null; fields?: Omit<PersonalizationSettingsFields, 'personalizationEnabled' | 'adultConfirmed'>; createRowIfMissing?: boolean },
 ) {
   const { userId, now, before, personalizationEnabled, adultConfirmed } = args;
   const fields = args.fields ?? {};
   // The refusal comes first, inside the transaction after the lock and the read: a refused call leaves nothing to roll back.
   const consentActive = personalizationEnabled ? await hasActivePersonalizationConsent(tx, userId) : false;
   if (personalizationEnabled && adultConfirmed !== true && !consentActive) throw new ConsentRequiredError();
+  // `createRowIfMissing`: the row is created here, after the refusal and inside the transaction, so a refused call leaves no row behind.
+  // Without it a missing row is an error (the check below).
+  if (args.createRowIfMissing) await tx.insert(userSettings).values(newUserSettingsValues(userId)).onConflictDoNothing();
   const updateData: Partial<typeof userSettings.$inferInsert> = { updatedAt: now, personalizationEnabled };
   if (fields.hidePastEventsAfterDays !== undefined && fields.hidePastEventsAfterDays !== null) updateData.hidePastEventsAfterDays = fields.hidePastEventsAfterDays;
   if (fields.pushNotificationsEnabled !== undefined && fields.pushNotificationsEnabled !== null) updateData.pushNotificationsEnabled = fields.pushNotificationsEnabled;
@@ -79,18 +83,24 @@ export async function applyPersonalizationChange(
  * AC 2: the settings write of a call that carries `personalizationEnabled`. Order: lock, read the stored value, then `applyPersonalizationChange` (the
  * refusal of Story 17.1, the update of the fields the caller sent, the consent row on or the bucket delete and the consent withdrawal off, the
  * `inputs_changed_at` mark when the value changed). Turning it on builds nothing: the next first read builds inline.
- * Returns the stored `user_settings` row. The caller has validated the fields and made sure the row exists.
+ * Returns the stored `user_settings` row. The caller has validated the fields; with `createRowIfMissing` the settings row is created inside the transaction after the refusal check, else a missing row throws.
  */
-export async function updateSettingsWithPersonalization(args: { userId: string; now: Date; fields: PersonalizationSettingsFields }) {
-  const { userId, now, fields } = args;
+export async function updateSettingsWithPersonalization(args: { userId: string; now: Date; fields: PersonalizationSettingsFields; createRowIfMissing?: boolean }) {
+  const { userId, now, fields, createRowIfMissing } = args;
   const started = Date.now();
-  const outcome = await db.transaction(async (tx) => {
-    await lockUserDiscoveryState(tx, userId);
-    const before = await readDiscoverySettings(userId, tx);
-    const { row, changed } = await applyPersonalizationChange(tx, { userId, now, before, personalizationEnabled: fields.personalizationEnabled, adultConfirmed: fields.adultConfirmed, fields });
-    if (failureForTest === 'SETTINGS_AFTER_MARK') throw new Error('personalization failure injected for a test');
-    return { row, action: changed ? (fields.personalizationEnabled ? 'ON' : 'OFF') : 'UNCHANGED' };
-  });
+  let outcome: { row: Awaited<ReturnType<typeof applyPersonalizationChange>>['row']; action: string };
+  try {
+    outcome = await db.transaction(async (tx) => {
+      await lockUserDiscoveryState(tx, userId);
+      const before = await readDiscoverySettings(userId, tx);
+      const { row, changed } = await applyPersonalizationChange(tx, { userId, now, before, personalizationEnabled: fields.personalizationEnabled, adultConfirmed: fields.adultConfirmed, fields, createRowIfMissing });
+      if (failureForTest === 'SETTINGS_AFTER_MARK') throw new Error('personalization failure injected for a test');
+      return { row, action: changed ? (fields.personalizationEnabled ? 'ON' : 'OFF') : 'UNCHANGED' };
+    });
+  } catch (err) {
+    if (err instanceof ConsentRequiredError) logConsentRefused(started);
+    throw err;
+  }
   console.log(JSON.stringify({ event: 'discovery_personalization_changed', action: outcome.action, durationMs: Date.now() - started }));
   return outcome.row;
 }

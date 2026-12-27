@@ -5,7 +5,7 @@
 - Epic: 17 (Public Launch Readiness)
 - Story ID: 17.1
 - Story key: `17-1-require-consent-on-a-screen-after-the-first-sign-in`
-- Status: in-progress
+- Status: review
 - Process tier: Full
 - Scope: **API, database migration and seed only.** The screen, the sign-in links, the Settings confirmation, the flag rule and the legal text are Story 17.1a (`17-1a-show-the-consent-screen-and-opt-in-on-the-web`). No change under `apps/web` except the regenerated `apps/web/src/generated/graphql.ts`.
 - Depends on: none. The API parts of 15.7 to 15.10 are on `master` (`personalization-controls.ts`, `read-discovery-settings.ts`, `daily-user-rebuild.ts`, `Mutation.updateUserSettings`).
@@ -309,13 +309,19 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-27; development 
 - **AC text vs code:** no AC meaning changed. AC 7 names migrations by role, not number; the numbers are 0117 and 0118 after the merge of master. AC 12's "`personalization_enabled` is set to `true` only through the one transaction function": the one step is `applyPersonalizationChange`, called inside the `db.transaction` of `updateSettingsWithPersonalization` and of `acceptConsent`.
 - **`CLAUDE.md` section 8 and `project-context.md`:** the bullet on `CURRENT_LEGAL_VERSION` and the pointing sentence were added (AC 2). The deferred lines are in `deferred-work.md` under "Deferred from: Story 17.1".
 
+### Review Follow-up Round (2026-12-27)
+
+- **Fixed the class:** every path that created a settings row before a refusal: `acceptConsent` (resolver) and `updateUserSettings` with `personalizationEnabled` (resolver created it first). Both now pass `createRowIfMissing: true`; the step creates the row after the refusal check, inside the transaction. `applyPersonalizationChange` without the flag still throws on a missing row (the Story 15.10 test is unchanged). The `REFUSED` line is also emitted for a refused `updateUserSettings` and for a stale version. Statement counts did not change (the insert moved from outside to inside the transaction).
+- **Tests:** new case in `consent.test.ts` ("a stale version or a refused on from a user with no settings row writes nothing ... REFUSED logged") fails without the fix (checked by reverting the three source files). Two cases rewritten (no `if (V > 1)` guard; no `V + 100` row). Ratchet test strings re-indented for the new `try` block. Patch 3 is a doc line: no test possible.
+- Targeted suites run (consent, personalization-controls, ratchet, consent-store, discovery): 69 pass, 0 fail. Full runs after the fix (master merged, GEOAPIFY_API_KEY set): `pnpm lint` and `pnpm build` pass unfiltered; the whole backend suite ran to the end and its only failures are the scraper lambda, `get-scrape-targets` and `scrape-backoff` tests listed in the Completion Notes (not touched by this story); the workspace `pnpm test` also stops on the 2 tasks named there (infrastructure bundling, web), not on files of this story. This is the first full run after the merge of master.
+
 ### File List
 
 - `CLAUDE.md`, `_bmad-output/project-context.md`, `_bmad-output/implementation-artifacts/deferred-work.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml`, this story file
 - `docs/infrastructure/2-backend.md`, `docs/infrastructure/3-database.md`
 - `packages/domain/package.json`, `packages/domain/src/index.ts`, `packages/domain/src/consent/{legal-version,consent-kinds,evaluate-consent-status,index}.ts`, `packages/domain/src/consent/evaluate-consent-status.test.ts`
 - `packages/database/schema.ts`, `seed.ts`, `seed.integration.test.ts`, `discovery-tables.schema.test.ts`, `user-consents.schema.test.ts`, `migrations/0117_puzzling_the_anarchist.sql`, `migrations/0118_personalization_off_cleanup.sql`, `migrations/meta/_journal.json`, `migrations/meta/0117_snapshot.json`, `migrations/meta/0118_snapshot.json`
-- `apps/backend/src/lib/consent/{consent-store,accept-consent}.ts`, `consent-store.test.ts`, `user-consents-single-writer.ratchet.test.ts`
+- `apps/backend/src/lib/consent/{consent-store,accept-consent}.ts` (follow-up: `logConsentRefused`), `consent-store.test.ts`, `user-consents-single-writer.ratchet.test.ts`
 - `apps/backend/src/lib/discovery/personalization-controls.ts`, `personalization-controls.ratchet.test.ts`, `index.ts`, `daily-user-rebuild.ts`, `daily-user-rebuild.test.ts`, `record-discovery-read.test.ts`, `user-bucket-store.test.ts`
 - `apps/backend/src/lib/user-settings/read-discovery-settings.ts`, `read-discovery-settings.test.ts`
 - `apps/backend/src/lib/test-support/discovery-fixtures.ts`, `user-consents-cleanup.ts`
@@ -327,15 +333,16 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-27; development 
 
 - 2026-12-27: Story created (`bmad-create-story`) from `epics.md` "Story 17.1", the Epic 17 readiness report (swept) and the owner's decisions file for batch `p-17.1`.
 - 2026-12-27: Story 17.1 implemented (`bmad-dev-story`): consent domain folder, `user_consents` table and migrations, personalization off by default in three places with the data clean-up, consent store and accept transaction, `myConsentStatus` and `acceptConsent`, the 18+/consent rule on `updateUserSettings`, seed rows, ratchets, tests, generated files and docs. Status `review`.
+- 2026-12-27: Review follow-up round (`bmad-dev-story`): 4 patches fixed (settings row created only after the refusal, `REFUSED` log line, migration number in `3-database.md`, two honest tests). Status `review`.
 
 ### Review Findings
 
 Code review 2026-12-27 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; diff `origin/master...HEAD`, 57 files). Review was static: no test suite was run by the reviewers.
 
-- [ ] [Review][Patch] `acceptConsent` creates a `user_settings` row before the version check and before a `CONSENT_REQUIRED` refusal, so a stale or refused call with a personalization answer is not "nothing written" (AC 3, AC 4) [apps/backend/src/schema/resolvers.ts:1561]. Move the `LEGAL_VERSION_MISMATCH` check ahead of `getOrCreateUserSettings`, and add a test for a fresh user (no settings row) with a stale version and with a refused "on".
-- [ ] [Review][Patch] The `REFUSED` log action of AC 13 is never emitted (`CONSENT_REQUIRED` and `LEGAL_VERSION_MISMATCH` map to errors with no log line; `2-backend.md` lists three actions) [apps/backend/src/lib/consent/accept-consent.ts:51, apps/backend/src/lib/discovery/personalization-controls.ts:59]. Log `{ event: 'consent_changed', action: 'REFUSED', durationMs }` only, and add it to the doc.
-- [ ] [Review][Patch] `3-database.md` names migration 0116 for the default change; it is 0117 (0116 is Story 16.3) [docs/infrastructure/3-database.md:99].
-- [ ] [Review][Patch] Two tests do not test what they say: the "lower version" assertion is guarded by `if (V > 1)` and never runs with `V = 1`; the "older TERMS row stays" case inserts `V + 100`, a higher version [apps/backend/src/schema/consent.test.ts:122, :167]. Insert a real lower version by lowering the row after a pinned accept, or assert on a table-level fixture that does not depend on the constant.
+- [x] [Review][Patch] `acceptConsent` creates a `user_settings` row before the version check and before a `CONSENT_REQUIRED` refusal, so a stale or refused call with a personalization answer is not "nothing written" (AC 3, AC 4) [apps/backend/src/schema/resolvers.ts:1561]. Move the `LEGAL_VERSION_MISMATCH` check ahead of `getOrCreateUserSettings`, and add a test for a fresh user (no settings row) with a stale version and with a refused "on". Fixed: the row is now created inside the transaction after the refusal (`createRowIfMissing` of `applyPersonalizationChange`); the resolver creates nothing first; same for `updateUserSettings` with a personalization answer.
+- [x] [Review][Patch] The `REFUSED` log action of AC 13 is never emitted (`CONSENT_REQUIRED` and `LEGAL_VERSION_MISMATCH` map to errors with no log line; `2-backend.md` lists three actions) [apps/backend/src/lib/consent/accept-consent.ts:51, apps/backend/src/lib/discovery/personalization-controls.ts:59]. Log `{ event: 'consent_changed', action: 'REFUSED', durationMs }` only, and add it to the doc. Fixed: `logConsentRefused` (consent-store.ts) is called for `LEGAL_VERSION_MISMATCH` and `CONSENT_REQUIRED` from `acceptConsent` and from `updateUserSettings`; `2-backend.md` lists it.
+- [x] [Review][Patch] `3-database.md` names migration 0116 for the default change; it is 0117 (0116 is Story 16.3) [docs/infrastructure/3-database.md:99]. Fixed (0117).
+- [x] [Review][Patch] Two tests do not test what they say: the "lower version" assertion is guarded by `if (V > 1)` and never runs with `V = 1`; the "older TERMS row stays" case inserts `V + 100`, a higher version [apps/backend/src/schema/consent.test.ts:122, :167]. Insert a real lower version by lowering the row after a pinned accept, or assert on a table-level fixture that does not depend on the constant. Fixed: the lower-version rule is asserted on the pure function with a higher current version; the next version is added through `recordTermsAcceptance` and the old row stays.
 - [x] [Review][Defer] Single-writer ratchet is a text scan: `.set(variable)` and `lib/test-support/` pass it [apps/backend/src/lib/consent/user-consents-single-writer.ratchet.test.ts] — deferred, hardening
 - [x] [Review][Defer] "One active PERSONALIZATION row per user" is held by the discovery lock and a `NOT EXISTS`, not by an index [apps/backend/src/lib/consent/consent-store.ts] — deferred, already named in the code comment
 - [x] [Review][Defer] `fix-codegen.js` removes the duplicate input type by matching its first field; a new field that sorts before it breaks the match [apps/web/fix-codegen.js] — deferred, fragile

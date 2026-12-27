@@ -1497,15 +1497,13 @@ export const resolvers: Resolvers = {
           validateHidePastEventsAfterDays(input.hidePastEventsAfterDays);
         }
 
-        // Ensure settings row exists first
-        await getOrCreateUserSettings(authUser.userId);
-
         // Story 15.10 (AD-68 rule 2): a call that carries `personalizationEnabled` is one transaction in `lib/discovery` (lock, update, delete the
         // bucket on off, mark the change). Any other call keeps the path below unchanged.
         if (input.personalizationEnabled !== undefined && input.personalizationEnabled !== null) {
           const row = await updateSettingsWithPersonalization({
             userId: authUser.userId,
             now: resolveRequestNow(context),
+            createRowIfMissing: true,
             fields: {
               hidePastEventsAfterDays: input.hidePastEventsAfterDays,
               pushNotificationsEnabled: input.pushNotificationsEnabled,
@@ -1516,6 +1514,9 @@ export const resolvers: Resolvers = {
           });
           return { ...row, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() };
         }
+
+        // Ensure settings row exists first (the personalization branch above creates it inside its transaction, after the refusal check)
+        await getOrCreateUserSettings(authUser.userId);
 
         // Update fields if provided
         const updateData: any = {
@@ -1557,8 +1558,6 @@ export const resolvers: Resolvers = {
     acceptConsent: async (_, { input }, context) => {
       const authUser = requireAuth(context);
       try {
-        // The settings row exists before an answer about personalization (the step updates it); terms only creates nothing.
-        if (input.personalization !== undefined && input.personalization !== null) await getOrCreateUserSettings(authUser.userId);
         return await acceptConsent({
           userId: authUser.userId,
           now: resolveRequestNow(context),

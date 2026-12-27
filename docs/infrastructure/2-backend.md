@@ -155,7 +155,7 @@ The API part of "require consent on a screen after the first sign-in" (AD-76, AD
 *   **Personalization on needs the 18+ confirmation or an active consent** (`UpdateUserSettingsInput.adultConfirmed`, `AcceptConsentInput.adultConfirmed`; optional in the schema, enforced in the resolver): otherwise `CONSENT_REQUIRED` and nothing changes. The step is `applyPersonalizationChange` in `lib/discovery/personalization-controls.ts`, used by both entry points: on writes the `PERSONALIZATION` row in the same transaction as the setting, off withdraws it. The flag, not the consent table, is what the hot path reads (the single-writer ratchet guards that the flag can become true only through this step). Until Story 17.1a ships, the Settings switch of Story 15.10 (which sends no `adultConfirmed`) is refused for "on".
 *   **Off by default in three places:** the column default, `DISCOVERY_SETTINGS_DEFAULTS` and `COALESCE(us.personalization_enabled, false)` in the daily user rebuild. A user with no settings row is off.
 *   **Terms are not enforced by the server at launch:** no other resolver reads `user_consents` (backlog `FIND-261227-s2r`).
-*   **Logs:** `consent_changed` (`action` `ACCEPTED`, `PERSONALIZATION_ON`, `PERSONALIZATION_OFF`) with `durationMs` only; no user id, version history or count.
+*   **Logs:** `consent_changed` (`action` `ACCEPTED`, `PERSONALIZATION_ON`, `PERSONALIZATION_OFF`, `REFUSED` for `CONSENT_REQUIRED` and `LEGAL_VERSION_MISMATCH`, also from `updateUserSettings`) with `durationMs` only; no user id, version history or count.
 
 ## Feature interests API (Story 16.5)
 

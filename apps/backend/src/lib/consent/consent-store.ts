@@ -68,3 +68,8 @@ export async function withdrawPersonalizationConsent(tx: Tx, userId: string, now
     .returning({ id: userConsents.id });
   return updated.length > 0;
 }
+
+/** AC 13: the log line of a refused call (`CONSENT_REQUIRED` or `LEGAL_VERSION_MISMATCH`): the action and the duration only, no user id, no version. */
+export function logConsentRefused(started: number): void {
+  console.log(JSON.stringify({ event: 'consent_changed', action: 'REFUSED', durationMs: Date.now() - started }));
+}
