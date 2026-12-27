@@ -4766,3 +4766,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:system],
      note: "Deferred from: code review of story-16-5-show-one-coming-soon-popup-and-record-interest, part B (2026-12-27). 1 finding."}
+
+  FIND-261227-3na:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Coming-soon popup: stale list shown as ready while it revalidates, a tap cancels that refetch, and analytics ids are read after the await",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: code review of story-16-5-show-one-coming-soon-popup-and-record-interest, part B round 2 (2026-12-27). 2 findings."}

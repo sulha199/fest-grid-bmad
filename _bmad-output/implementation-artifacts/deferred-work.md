@@ -1802,3 +1802,8 @@ Not implemented here per this investigation's explicit scope (investigation only
 ## Deferred from: code review of story-16-5-show-one-coming-soon-popup-and-record-interest, part B (2026-12-27)
 
 - A stalled `setFeatureInterest` request leaves the popup switch disabled with no way out but a reload, because `graphqlClient` has no request timeout for any call (`use-feature-interest.ts`, `mutation.isPending`). Pre-existing client behaviour; a timeout belongs on the shared client.
+
+## Deferred from: code review of story-16-5-show-one-coming-soon-popup-and-record-interest, part B round 2 (2026-12-27)
+
+- Reopening the popup with a cached list shows the cached value as `ready` while the revalidation runs (`use-feature-interest.ts`: status is `loading` only for `isPending`), and a tap in that window runs `cancelQueries`, which cancels the revalidation and is not restarted. Another device's change to the same list stays unseen until the next opening (which refetches again). Narrow; a fix is `isFetching && isStale` as `loading` or `invalidateQueries` after `setQueryData`.
+- The wrapper reads `idsRef` (feature id and surface) after the save answers, so a caller that changes `featureId` while a save is in flight would attribute the event to the new id. Not reachable with today's callers (one fixed id per mount); capture the ids before the `await` when a caller can change them.
