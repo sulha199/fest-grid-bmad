@@ -17,6 +17,7 @@ import {
   unprocessedScraperPayloads,
 } from '@festgrid/database';
 import { activeOnly } from '@festgrid/graphql-select';
+import { isNonPostRecord } from '@festgrid/domain/scraper';
 import type { LocationDetails } from '@festgrid/shared-types';
 import type { db as appDb } from '../../db/client.js';
 import { hashEvidence, MODERATION_ACTIONS, type ModerationAction, type ModerationQueue } from './contract.js';
@@ -292,11 +293,61 @@ async function listUnprocessedPayloads(executor: ModerationExecutor, options: Mo
   );
 }
 
+/**
+ * Stored posts that hold nothing: an empty caption, no media, and no permalink identity. `profile-page` ones are what
+ * a vendor error item left behind before the mappers skipped them (their rule, `isNonPostRecord`, picks them out);
+ * `empty-permalink` ones point at a post but hold nothing of it, and need a look. No action is offered.
+ */
+async function listGhostPosts(executor: ModerationExecutor, options: ModerationListOptions): Promise<ModerationItem[]> {
+  // An empty string only: a NULL caption was cleared for privacy.
+  const rows = await executor
+    .select({
+      id: posts.id,
+      postUrl: posts.postUrl,
+      publishedAt: posts.publishedAt,
+      isExtracted: posts.isExtracted,
+      additionalImageUrls: posts.additionalImageUrls,
+      username: socialMediaAccountProfiles.username,
+    })
+    .from(posts)
+    .innerJoin(socialMediaAccountProfiles, eq(socialMediaAccountProfiles.id, posts.accountId))
+    .where(and(eq(posts.content, ''), isNull(posts.imageUrl), isNull(posts.videoUrl), isNull(posts.platformPostId), ...idFilter(posts.id, options)))
+    .orderBy(asc(posts.publishedAt), asc(posts.id));
+
+  const found = rows
+    .filter((row) => !row.additionalImageUrls?.length)
+    .map((row) => ({ row, kind: isNonPostRecord({ postUrl: row.postUrl, hasPostData: false }) ? 'profile-page' : 'empty-permalink' }))
+    // The certain ones first (a stable sort keeps the date order within a kind).
+    .sort((a, b) => Number(b.kind === 'profile-page') - Number(a.kind === 'profile-page'))
+    .slice(0, options.limit);
+  if (found.length === 0) return [];
+
+  const links = await executor
+    .select({ postId: eventPosts.postId, deletedAt: events.deletedAt })
+    .from(eventPosts)
+    .innerJoin(events, eq(events.id, eventPosts.eventId))
+    .where(inArray(eventPosts.postId, found.map(({ row }) => row.id)));
+
+  return found.map(({ row, kind }) => {
+    const own = links.filter((link) => link.postId === row.id);
+    return item(row.id, [], {
+      kind,
+      postUrl: row.postUrl,
+      username: row.username,
+      publishedAt: row.publishedAt.toISOString(),
+      isExtracted: row.isExtracted,
+      events: own.length,
+      liveEvents: own.filter((link) => link.deletedAt === null).length,
+    });
+  });
+}
+
 const LISTERS: Record<ModerationQueue, (executor: ModerationExecutor, options: ModerationListOptions) => Promise<ModerationItem[]>> = {
   reports: listReports,
   'default-locations': listDefaultLocations,
   'account-types': listAccountTypes,
   'unprocessed-payloads': listUnprocessedPayloads,
+  'ghost-posts': listGhostPosts,
 };
 
 export function listModerationItems(executor: ModerationExecutor, queue: ModerationQueue, options: ModerationListOptions): Promise<ModerationItem[]> {
