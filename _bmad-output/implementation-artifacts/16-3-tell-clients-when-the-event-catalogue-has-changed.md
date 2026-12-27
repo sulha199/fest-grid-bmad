@@ -9,7 +9,7 @@ baseline_commit: 989ba4a8f9ed7ca9ef8828c2adc23d4202c18542
 - Epic: 16 (Scout)
 - Story ID: 16.3
 - Story key: `16-3-tell-clients-when-the-event-catalogue-has-changed`
-- Status: review
+- Status: in-progress
 - Process tier: Full (migration, triggers, GraphQL schema)
 - Slice: C21 (batch `s-C21`), one story, one code pull request (backend only; this story has no web half)
 - Depends on: Story 16.1 (migration order only; `done`, migration A is `0115_good_masked_marvel`), the API pull request of Story 15.3 (`done`, the `history` branch of `Query.events` is on `master`), Story 16.4 (`done`, it exports `SCOUT_CONDITION_FIELDS`)
