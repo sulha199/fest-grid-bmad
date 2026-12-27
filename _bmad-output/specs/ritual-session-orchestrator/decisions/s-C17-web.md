@@ -1,0 +1,31 @@
+# Decisions for batch s-C17-web (slice C17, pull request 2 of 2: web)
+
+Handed to every child of the batch with `--decisions <this file>`. A child applies what is written
+here without asking, and asks about everything else.
+
+Batch `s-C17-web` runs slice C17 (`epic-11-12-execution-slices.md`, Epic 15 wave 3), branch `claude/s-C17-web-preview` from `master` 8a307ee. Root session title `root C17 2026-12-26`.
+The API half (batch `s-C17-api`, pull request 508) is merged and deployed (2026-12-27). Its decisions are in `decisions/s-C17-api.md`.
+
+## For every story in this batch
+
+- Scope is Story 15.7 and the web parts of Stories 15.8 (AC 13 to 20), 15.9 (AC 17 to 22) and 15.10 (AC 15 to 21). Do not rebuild the API; a change to it is made only where an acceptance criterion of the web part cannot be met without it. (slice manifest "API pull request first, then web")
+- Run in auto mode.
+- The owner delegates routine choices to the root; only important decisions go to the owner. (owner, 2026-12-27: "do it. i delegate to you. don't ask me again unless it's important decision")
+- Pre-Coding Approval Gate: it may be approved without the owner when the story matches `epics.md`, `discovery-shared-contracts.md` and the UX design and asks for no new product choice. A change to an acceptance criterion, scope or architecture, or a new user-visible behavior that no document settles, goes to the owner. (root, applying the owner's delegation of 2026-12-27)
+- The gates of Stories 15.8, 15.9 and 15.10 were approved for the whole story file in batch `s-C17-api`. (`decisions/s-C17-api.md`)
+- A code review that asks how to handle its `patch` findings is answered "Leave as action items". (owner, 2026-12-04)
+- Status after dev: `review`. Status after review: `done` (the web part completes each story).
+- The root merges the code pull request once every required check is green and no review item is open. A merge to `master` deploys to production. A child never merges, and the script runs without `--merge`. (owner, 2026-12-26, question of the root session)
+- A conflict where each side only added its own new block is resolved by keeping both, and reported. A conflict listed in table 6.3 of `discovery-shared-contracts.md` is resolved without asking. A clash of behavior goes to the owner. (owner, 2026-12-27 delegation; `decisions/s-C15-web.md`)
+- Before the code is written, read the entries of `_bmad-output/implementation-artifacts/deferred-work.md` from Stories 15.8, 15.9, 15.10 and slice review C17 that concern the web batch (for example `setNotInterested(true)` answering `false` means the mark is not stored). (root)
+- Legal documents: apply `CLAUDE.md` section 8 to the web diff, describing only what is built and reachable. The personalization server switch stays off. (`CLAUDE.md` section 8)
+- The repository is public: no real post URLs, captions, account or event names, keys, tokens or database URLs in any committed file or pull request text. (`CLAUDE.md` section 5)
+- The branch name ends in `-preview`, so a push costs one Vercel deployment: group commits into one push. (`CLAUDE.md` section 7)
+
+## Shared references
+
+- `_bmad-output/planning-artifacts/discovery-shared-contracts.md`, section 4 (web contracts) and section 6
+- `_bmad-output/planning-artifacts/epics.md`, headings "Story 15.7" to "Story 15.10"
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, headings "AD-68" and "AD-69"
+- `_bmad-output/planning-artifacts/ux-designs/ux-festgrid-2026-12-24/`
+- `_bmad-output/project-context.md` and the area rule files `_bmad-output/project-rules/frontend-ui.md` and `testing.md`
