@@ -2970,6 +2970,20 @@ describe("EventDetailWrapper", () => {
       expect(mockToast).toHaveBeenCalledTimes(1)
     })
 
+    it("does not go back when the user left the page while the save was still running (review round 2)", async () => {
+      mockPersonalizationAvailable = true
+      mockSearchParams = new URLSearchParams("fromList=discovery")
+      pinList()
+      renderComponent()
+      await openMenu()
+      fireEvent.click(await screen.findByRole("menuitem", { name: "NotInterested.menuItem" }))
+      window.history.pushState({}, "", "/en/somewhere-else") // the modal was closed or the user moved on before the answer
+      await waitFor(() => expect(mockSetNotInterestedCalls).toHaveLength(1))
+      await new Promise((resolve) => setTimeout(resolve, 80))
+      expect(mockRouterBack).not.toHaveBeenCalled()
+      window.history.pushState({}, "", "/")
+    })
+
     it("fromList=discovery with no list in memory (a reload or a pasted link) stays on the page (review 2026-12-27)", async () => {
       mockPersonalizationAvailable = true
       mockSearchParams = new URLSearchParams("fromList=discovery")

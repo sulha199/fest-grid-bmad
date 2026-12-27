@@ -46,6 +46,7 @@ const api = {
   refreshBucket: null as null | { ids: string[]; source: string; stale: boolean },
   refreshFails: false,
   failFirst: false,
+  failContinuation: false,
   refreshDelayMs: 0,
   idsDelayMs: 0,
   todayDelayMs: 0,
@@ -82,6 +83,9 @@ const server = setupServer(
         if (api.idsDelayMs) await delay(api.idsDelayMs)
         return HttpResponse.json({ data: { events: { items: input.ids.map(item), hasMore: false, totalCount: 99, discovery: { ids: [], generatedAt: null, stale: false, source: api.source } } } })
       }
+      if (api.failContinuation && (input.excludeIds || offset > 0)) {
+        return HttpResponse.json({ errors: [{ message: 'offline' }], data: null })
+      }
       if (input.excludeIds) {
         const pool = api.dateOrder.filter((id) => !input.excludeIds.includes(id) && !api.marked.includes(id))
         const slice = pool.slice(offset, offset + limit)
@@ -114,7 +118,7 @@ beforeEach(() => {
   flagCalls.length = 0
   flagResult = { settled: true, variant: 'test' }
   mockSession = { user: { id: 'u1' } }
-  Object.assign(api, { bucket: range('b', 12), source: 'OWN', stale: false, dateOrder: range('d', 25), personalizationAvailable: true, refreshBucket: null, refreshFails: false, failFirst: false, refreshDelayMs: 0, idsDelayMs: 0, todayDelayMs: 0, settingsDelayMs: 0, marked: [] })
+  Object.assign(api, { bucket: range('b', 12), source: 'OWN', stale: false, dateOrder: range('d', 25), personalizationAvailable: true, refreshBucket: null, refreshFails: false, failFirst: false, failContinuation: false, refreshDelayMs: 0, idsDelayMs: 0, todayDelayMs: 0, settingsDelayMs: 0, marked: [] })
   tzState = { timezone: 'Asia/Jakarta', settled: true }
   useDiscoveryListStore.getState().clear()
   useViewerLocationStore.setState({ coordinate: null, permissionStatus: 'prompt' })
@@ -229,6 +233,27 @@ describe('useDiscoveryEvents (Story 15.7 AC 3)', () => {
     // No scroll, no sentinel: the hook itself asks for the continuation.
     await waitFor(() => expect(result.current.items.map((e) => e.id)).toEqual(range('d', 10)))
     expect(discoveryCalls()[1]).toMatchObject({ offset: 0, input: { excludeIds: api.bucket } })
+  })
+
+  it('Not interested: the automatic next-page ask stops after a failed fetch and after one that adds no new card (review round 2)', async () => {
+    api.bucket = range('b', 10)
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    api.failContinuation = true
+    act(() => { for (const id of api.bucket) useDiscoveryListStore.getState().dismiss(id) })
+    await waitFor(() => expect(discoveryCalls()).toHaveLength(2)) // the one ask, which fails
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(discoveryCalls()).toHaveLength(2) // no loop, no backoff-less retry
+    expect(result.current.items).toEqual([])
+  })
+
+  it('Not interested: a refresh after a dismissal in the shown part says "unchanged" when the order is the same (review round 2)', async () => {
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    act(() => useDiscoveryListStore.getState().dismiss('b2'))
+    let outcome: string | undefined
+    await act(async () => { outcome = await result.current.refreshDiscovery() })
+    expect(outcome).toBe('unchanged')
   })
 
   it('ends when a continuation answer says hasMore false', async () => {

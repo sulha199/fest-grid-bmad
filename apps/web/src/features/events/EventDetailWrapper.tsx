@@ -1438,7 +1438,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     { label: t("correctDataMenuItemLabel"), onClick: openFromKebab(() => setIsCorrectionDialogOpen(true)), icon: <PencilLine aria-hidden="true" /> },
     { label: t("reportMenuItemLabel"), onClick: openFromKebab(() => setIsReportDialogOpen(true)), icon: <Flag aria-hidden="true" />, destructive: true },
   ]
-  // Story 15.8 AC 15: first in the list of items? No: after the existing ones, so their order and keyboard behaviour stay. It sends the mutation, then
+  // Story 15.8 AC 15: the item comes after the existing ones, so their order and keyboard behaviour stay. It sends the mutation, then
   // returns to the list the page was opened from (`fromList=discovery`), where the card is already gone; with no list context the user stays.
   if (session && eventId && mySettings.data?.mySettings?.personalizationAvailable === true) {
     kebabItems.push({
@@ -1446,8 +1446,10 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       onClick: () => {
         // A repeated activation gets the first call's answer (one save, one toast) and a ref lets only one of them go back. `back()` only when
         // the list is really behind this page (a reload or a pasted link keeps `fromList=discovery` in the URL but has no list to return to).
+        // The page is the one at the tap: if the user closed the modal or moved on while the save ran, `back()` would pop another page.
+        const pathAtTap = window.location.pathname
         void markNotInterested(eventId).then((stored) => {
-          if (!stored || !fromDiscovery || returnedToListRef.current || !canReturnToList()) return
+          if (!stored || !fromDiscovery || returnedToListRef.current || !canReturnToList() || window.location.pathname !== pathAtTap) return
           returnedToListRef.current = true
           router.back()
         })

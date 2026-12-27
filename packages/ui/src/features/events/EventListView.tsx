@@ -40,7 +40,8 @@ export function EventListView<TEvent extends EventListViewItem>({
     columns === 1
       ? { columnCounts: WIDE_COLUMN_COUNTS, className }
       : { columnCounts: MULTI_COLUMN_COUNTS, className };
-  if (status === 'loading') {
+  // Every loaded card was dismissed and the next page is being fetched: the loading state, not "no events" (Story 15.8 review).
+  if (status === 'loading' || (status === 'success' && events.length === 0 && isFetchingNextPage)) {
     return (
       <GridContainer {...gridProps} gap="gap-x-2 gap-y-6" layout="masonry">
         {Array.from({ length: skeletonCount }).map((_, i) => (

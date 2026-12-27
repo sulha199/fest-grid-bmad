@@ -53,11 +53,13 @@ export function useNotInterested() {
   const inFlight = useRef(new Map<string, Promise<boolean>>())
 
   const send = useCallback(
-    (eventId: string, value: boolean): Promise<boolean> => {
+    (eventId: string, value: boolean, generation: number): Promise<boolean> => {
       const previous = tail.current.get(eventId) ?? Promise.resolve()
       const run = previous
         .catch(() => undefined)
         .then(async () => {
+          // The call waited behind a slower one: if the visit ended meanwhile (sign-out, account switch), nothing goes out under the new session.
+          if (generation !== visitGeneration()) return false
           try {
             const answer = await mutateAsync({ eventId, value })
             return answer.setNotInterested === true
@@ -78,7 +80,7 @@ export function useNotInterested() {
     async (eventId: string, generation: number) => {
       // The toast outlived its visit (it is taken down on `clear()`, this is the guard for a click already on its way): another user's session.
       if (generation !== visitGeneration()) return
-      const stored = await send(eventId, false)
+      const stored = await send(eventId, false, generation)
       if (generation !== visitGeneration()) return
       if (stored) useDiscoveryListStore.getState().restore(eventId)
       else toast.error(t("undoFailed"))
@@ -106,7 +108,7 @@ export function useNotInterested() {
       liveToasts.set(toastId, generation)
       onToast?.(testId)
       const run = (async () => {
-        const stored = await send(eventId, true)
+        const stored = await send(eventId, true, generation)
         if (generation !== visitGeneration()) return stored // a later visit: its store was emptied, and its toasts are down
         if (!stored) {
           useDiscoveryListStore.getState().restore(eventId)

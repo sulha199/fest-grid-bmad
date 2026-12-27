@@ -3,7 +3,7 @@ import { DiscoveryList, DiscoverySource } from '@/generated/graphql'
 import { useDiscoveryListStore } from '@/lib/state/discovery-list-store'
 import { canReturnToList } from './can-return-to-list'
 
-// Story 15.8 AC 15, review 2026-12-27: `fromList=discovery` in the URL is not proof of an in-app list to go back to.
+// Story 15.8 AC 15, review 2026-12-27: `fromList=discovery` in the URL is not proof of an in-app list to go back to; the pinned list in memory is.
 describe('canReturnToList', () => {
   beforeEach(() => useDiscoveryListStore.getState().clear())
   afterEach(() => vi.restoreAllMocks())
@@ -15,25 +15,14 @@ describe('canReturnToList', () => {
     expect(canReturnToList()).toBe(true)
   })
 
-  it('is false after a reload or a pasted link (nothing pinned, no same-origin referrer)', () => {
-    vi.spyOn(document, 'referrer', 'get').mockReturnValue('')
-    expect(canReturnToList()).toBe(false)
-    vi.spyOn(document, 'referrer', 'get').mockReturnValue('https://elsewhere.example/page')
-    vi.spyOn(window.history, 'length', 'get').mockReturnValue(3)
-    expect(canReturnToList()).toBe(false)
-  })
-
-  it('falls back to a same-origin referrer with an earlier history entry', () => {
+  it('is false after a reload or a pasted link, whatever the referrer and the history length say', () => {
     vi.spyOn(document, 'referrer', 'get').mockReturnValue(`${window.location.origin}/en`)
-    vi.spyOn(window.history, 'length', 'get').mockReturnValue(2)
-    expect(canReturnToList()).toBe(true)
-    vi.spyOn(window.history, 'length', 'get').mockReturnValue(1)
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(5)
     expect(canReturnToList()).toBe(false)
   })
 
-  it('is false for an unparsable referrer', () => {
-    vi.spyOn(document, 'referrer', 'get').mockReturnValue('not a url')
-    vi.spyOn(window.history, 'length', 'get').mockReturnValue(3)
+  it('is false when a list is current but nothing is pinned for it', () => {
+    useDiscoveryListStore.getState().setCurrentList(DiscoveryList.Anytime)
     expect(canReturnToList()).toBe(false)
   })
 })

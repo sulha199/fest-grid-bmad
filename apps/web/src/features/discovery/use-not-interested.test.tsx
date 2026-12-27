@@ -11,7 +11,8 @@ import { selectShownIds, useDiscoveryListStore } from '@/lib/state/discovery-lis
 import { NOT_INTERESTED_TOAST_MS, useNotInterested } from './use-not-interested'
 
 // Story 15.8 AC 14, 20: the one flow of Not interested (card menu and detail menu).
-const toastMock = vi.hoisted(() => Object.assign(vi.fn(() => 'toast-1'), { error: vi.fn(), dismiss: vi.fn() }))
+const toastSeq = vi.hoisted(() => ({ n: 0 }))
+const toastMock = vi.hoisted(() => Object.assign(vi.fn(() => `toast-${++toastSeq.n}`), { error: vi.fn(), dismiss: vi.fn() }))
 vi.mock('sonner', () => ({ toast: toastMock }))
 vi.mock('@/lib/graphql-client', async () => {
   const { GraphQLClient } = await import('graphql-request')
@@ -48,6 +49,7 @@ beforeEach(() => {
   calls.length = 0
   Object.assign(api, { saveDelayMs: 0, answer: true, fail: false })
   toastMock.mockClear()
+  toastSeq.n = 0
   toastMock.error.mockClear()
   toastMock.dismiss.mockClear()
   useDiscoveryListStore.getState().clear()
@@ -164,6 +166,40 @@ describe('useNotInterested (Story 15.8)', () => {
     expect(calls).toEqual([]) // no setNotInterested(id, false) as the new session
     expect(shown()).toEqual(['a', 'b', 'c'])
     expect(toastMock.error).not.toHaveBeenCalled()
+  })
+
+  it('dismisses the toast of the dismissal that failed, not another one', async () => {
+    const { result } = renderHook(() => useNotInterested(), { wrapper })
+    await act(async () => { await result.current.markNotInterested('a') }) // toast-1, stored
+    api.answer = false
+    await act(async () => { await result.current.markNotInterested('b') }) // toast-2, refused
+    expect(toastMock.dismiss).toHaveBeenCalledTimes(1)
+    expect(toastMock.dismiss).toHaveBeenCalledWith('toast-2')
+  })
+
+  it('a toast that closes by itself or by the user is forgotten, so a later visit end does not dismiss it again', async () => {
+    const { result } = renderHook(() => useNotInterested(), { wrapper })
+    await act(async () => { await result.current.markNotInterested('a') }) // toast-1
+    await act(async () => { await result.current.markNotInterested('b') }) // toast-2
+    const options = (n: number) => (toastMock.mock.calls[n] as unknown as [string, { onDismiss: () => void; onAutoClose: () => void }])[1]
+    options(0).onAutoClose()
+    options(1).onDismiss()
+    toastMock.dismiss.mockClear()
+    act(() => useDiscoveryListStore.getState().clear())
+    expect(toastMock.dismiss).not.toHaveBeenCalled()
+  })
+
+  it('a save queued behind a slower call of the same event is not sent once the visit ended (another account signed in)', async () => {
+    api.saveDelayMs = 60
+    const { result } = renderHook(() => useNotInterested(), { wrapper })
+    act(() => { void result.current.markNotInterested('b') })
+    await new Promise((resolve) => setTimeout(resolve, 10)) // the save is in flight
+    const undo = (toastMock.mock.calls[0] as unknown as [string, { action: { onClick: () => void } }])[1].action
+    act(() => undo.onClick()) // the Undo waits behind it (generation checked now: still the same visit)
+    act(() => useDiscoveryListStore.getState().clear())
+    act(() => useDiscoveryListStore.getState().pin(DiscoveryList.Anytime, { ids: ['a', 'b', 'c'], source: DiscoverySource.Own, generatedAt: null }, { viewer: 'u2', day: '2026-12-27' }))
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(calls.map((c) => c.value)).toEqual([true]) // only the first save, sent before the switch; never the Undo as the new session
   })
 
   it('hands the caller the test id of its own toast, so focus can find that toast\'s action', () => {

@@ -394,10 +394,11 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
       const pinnedBefore = selectPinnedList(before, list, viewer)
       const shownBefore = selectShownIds(before, list, viewer)
       // The bucket part that was shown, or for a date-order list its first page.
-      const compareCount =
-        pinnedBefore && pinnedBefore.entries.length > 0
-          ? pinnedBefore.requestedCount
-          : Math.min(DISCOVERY_PAGE_SIZE, shownBefore.length)
+      // `requestedCount` counts dismissed entries too, while `shownBefore` and `shownAfter` leave them out: cap it by what was shown.
+      const compareCount = Math.min(
+        pinnedBefore && pinnedBefore.entries.length > 0 ? pinnedBefore.requestedCount : DISCOVERY_PAGE_SIZE,
+        shownBefore.length,
+      )
 
       if (signedIn && personalizationAvailable && personalized) {
         // A user's own refresh is its own ask; it does not change the once-per-visit accounting of the stale rebuild.
@@ -459,9 +460,20 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
   // next page. Ask for it here (one at a time; `isFetchingNextPage` holds the next ask until this one is answered).
   const { fetchNextPage: loadMore, hasNextPage: moreAvailable, isFetchingNextPage: loadingMore } = query
   const nothingLeftToShow = items.length === 0 && allItems.length > 0
+  // The ask is made again only after the last one added a card (a new id): a failed or empty answer, or one that only repeats dismissed cards
+  // (the saves are still in flight), must not start a loop. A failed fetch also stops it (`isFetchNextPageError`).
+  const lastAskedAt = useRef(-1)
+  const loadMoreFailed = query.isFetchNextPageError
   useEffect(() => {
-    if (enabled && nothingLeftToShow && moreAvailable && !loadingMore) void loadMore()
-  }, [enabled, nothingLeftToShow, moreAvailable, loadingMore, loadMore])
+    if (!nothingLeftToShow) {
+      lastAskedAt.current = -1
+      return
+    }
+    if (enabled && moreAvailable && !loadingMore && !loadMoreFailed && lastAskedAt.current !== allItems.length) {
+      lastAskedAt.current = allItems.length
+      void loadMore()
+    }
+  }, [enabled, nothingLeftToShow, moreAvailable, loadingMore, loadMoreFailed, loadMore, allItems.length])
 
   return {
     queryKey,
