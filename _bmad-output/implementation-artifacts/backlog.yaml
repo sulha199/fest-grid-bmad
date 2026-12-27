@@ -4759,3 +4759,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: slice review of C17, round 2 (2026-12-27). 4 findings."}
+
+  FIND-261227-emq:
+    {type: finding, status: backlog, created: 2026-12-27, impact: compliance, effort: s,
+     parent: BUG-261225-kcu,
+     title: "Raw copies of collection runs keep post captions that the clearing rules remove from posts, with no deletion period",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Seen in Story 11.38 (2026-12-26). The clearing rules need a deletion period for the raw copies too, or they do not take effect."}
