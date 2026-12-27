@@ -50,3 +50,7 @@ Batch `s-C20-partb` runs the rest of slice C20 (`epic-11-12-execution-slices.md`
 
 - Fix every open patch of "Review Findings (round 2)" (5 lines: the four code and test items and the story-text item) in one fix session, with **no further story review**, then mark Story 16.5 `done` in the story file and `sprint-status.yaml`. The end-of-slice review and CI check the result. (owner, question of the root session)
 
+### End-of-slice review 2 of C20 (part B), 2026-12-27 (owner)
+
+- Fix both patches of `slice-ledgers/C20-review-2.md` in one fix session, with **no further review**; then the pipeline finishes part B. (owner, question of the root session)
+
