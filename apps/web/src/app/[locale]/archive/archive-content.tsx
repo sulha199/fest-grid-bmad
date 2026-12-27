@@ -98,12 +98,6 @@ export function ArchiveContent() {
     enabled: !!session && !isLoading,
   })
 
-  const { sentinelRef } = useInfiniteScroll({
-    hasNextPage: !!hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  })
-
   type EventItem = GetArchivedEventsQuery["events"]["items"][number]
   // Story 1.3k Task 9 — map each schedule's GraphQL-typed `applicableDaysOfWeek` to the domain
   // enum (AD-19 Rule 2/3), consumed by `EventListView`'s repeat badge.
@@ -116,6 +110,13 @@ export function ArchiveContent() {
       })),
     })
   )
+
+  const { sentinelRef } = useInfiniteScroll({
+    hasNextPage: !!hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    progressKey: events.length,
+  })
 
   // Capture once per successful load
   const hasLoadedRef = useRef(false)
