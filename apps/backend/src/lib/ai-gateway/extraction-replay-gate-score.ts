@@ -9,6 +9,7 @@ import {
   buildPublicReport,
   composerCriterion,
   composerPrecision,
+  composerVersusArmA,
   countVaryingPosts,
   decideVerdict,
   emptyComposerTally,
@@ -17,6 +18,7 @@ import {
   previousComposerPrecision,
   scoreComposerLines,
   scoreGate,
+  secondCallCellView,
   tierDifferences,
   type ArmItems,
   type CardLine,
@@ -32,6 +34,7 @@ import {
   type GateScore,
   type MemoryComparison,
   type ScorableEvent,
+  type SecondCallArmReport,
   type TicketPriceItem,
   type TierItem,
   type VerdictResult,
@@ -74,11 +77,20 @@ const prizeKindsOf = (event: ScorableEvent): string[] => ((event as { prizes?: A
 const performersOf = (events: ScorableEvent[]): string[] => events.flatMap((e) => (e.schedules ?? []).flatMap((s) => s.performers ?? []));
 const tierLabelsOf = (event: GeminiEventPayload): string[] => ((event.eventTiers ?? []) as Array<{ label: string }>).map((t) => t.label);
 
+/** One arm's second-call counts: what its cells recorded (requests sent, cap hits, 400s) and the fingerprints it ran with. */
+function secondCallReport(recording: GateRecording, arm: GateArm, prints: { secondS: string; secondX: string }): SecondCallArmReport {
+  const calls = recording.cells.filter((c) => c.arm === arm && c.secondCall !== undefined).map((c) => c.secondCall!);
+  const total = (pick: (c: (typeof calls)[number]) => number): number => calls.reduce((n, c) => n + pick(c), 0);
+  return { requests: total((c) => c.requests), capHits: total((c) => c.capHits ?? 0), rejections: total((c) => c.rejections ?? 0), secondS: prints.secondS, secondX: prints.secondX };
+}
+
 /** Scores a recording against its frozen set. Everything it reads is already on disk; it changes nothing. */
 export function scoreRecording(input: ScoreInputs): ScoreResult {
   const { recording, posts } = input;
   const runs = recording.runsPlanned;
   const stageWrites = recording.stageWrites === 'on';
+  // Story 11.39a: a declared second-call candidate is scored on the events after the second call, with the composer compared with arm A.
+  const candidate = recording.secondCallCandidate;
 
   // 1. The gated criteria: every recorded answer parsed with its own arm's validator.
   const views = posts.map(({ post }) => ({
@@ -86,9 +98,12 @@ export function scoreRecording(input: ScoreInputs): ScoreResult {
     cells: recording.cells
       .filter((c) => c.postId === post.postId)
       .map((c): GateCellView => {
-        if (c.outcome !== 'answered') return { arm: c.arm, runIndex: c.runIndex, outcome: c.outcome };
-        const parsed = c.text === undefined ? undefined : parseLikePipeline(c.text, input.validators[c.arm]);
-        return parsed === undefined ? { arm: c.arm, runIndex: c.runIndex, outcome: 'invalid' } : { arm: c.arm, runIndex: c.runIndex, outcome: 'answered', events: (parsed.events ?? []) as ScorableEvent[] };
+        const view = ((): GateCellView => {
+          if (c.outcome !== 'answered') return { arm: c.arm, runIndex: c.runIndex, outcome: c.outcome };
+          const parsed = c.text === undefined ? undefined : parseLikePipeline(c.text, input.validators[c.arm]);
+          return parsed === undefined ? { arm: c.arm, runIndex: c.runIndex, outcome: 'invalid' } : { arm: c.arm, runIndex: c.runIndex, outcome: 'answered', events: (parsed.events ?? []) as ScorableEvent[] };
+        })();
+        return candidate === undefined ? view : secondCallCellView(c, view);
       }),
   }));
   const score = scoreGate(views, runs, input.perPostSlack);
@@ -140,9 +155,9 @@ export function scoreRecording(input: ScoreInputs): ScoreResult {
 
   // 3. The verdict.
   const previousPrecision = previousComposerPrecision(input.history);
-  const composerState = composerCriterion(composer.B, previousPrecision);
+  const composerState = candidate === undefined ? composerCriterion(composer.B, previousPrecision) : composerVersusArmA(composer.A, composer.B);
   const secondCallStops = recording.secondCallProblems.map((p) => `the production second or tier call differs from the record: ${p}`);
-  const verdict = decideVerdict({ rehearsal: recording.rehearsal, runs, stopReasons: [...input.stopReasons, ...secondCallStops], score, composer: composerState });
+  const verdict = decideVerdict({ rehearsal: recording.rehearsal, runs, stopReasons: [...input.stopReasons, ...secondCallStops], score, composer: composerState, ...(candidate === undefined ? {} : { secondCallCandidate: true }) });
 
   const reportInput: GateReportInput = {
     rehearsal: recording.rehearsal,
@@ -163,6 +178,7 @@ export function scoreRecording(input: ScoreInputs): ScoreResult {
     items,
     memory: input.memory,
     secondCallProblems: recording.secondCallProblems,
+    ...(candidate === undefined ? {} : { secondCall: { A: secondCallReport(recording, 'A', candidate.A), B: secondCallReport(recording, 'B', candidate.B) } }),
   };
   return {
     score,

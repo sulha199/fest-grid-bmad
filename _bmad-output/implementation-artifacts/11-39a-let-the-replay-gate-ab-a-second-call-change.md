@@ -8,7 +8,7 @@ baseline_commit: 0c449e158b508f7de7816ce7467d6ade10838dec
 
 - Epic: 11
 - Story ID: 11.39a (sprint-status key `11-39a-let-the-replay-gate-ab-a-second-call-change`)
-- Status: ready-for-dev
+- Status: review
 - Process tier: Full (a release gate; code and documents only)
 - Where: local, slice L15, after Story 11.38 and before the gate run of Story 11.39. **No live model call, no key, no vendor token, no production read, no AWS, no writer credential, not even in a test**: the tool is built and tested offline with fictional recordings and an injected fake client. Its first live use is the owner's gate run of Story 11.39.
 - Branch: `claude/p-11-39a` (a pipeline child). The owner merges; no agent merges (a merge to master deploys production). The story is never set to `done` by an agent.
@@ -40,38 +40,38 @@ AC 1 to 5 are the criteria of `epics.md` "Story 11.39a" (the contract; not chang
 
 Order: 1 and 2 are pure and independent; 3 needs 2; 4 and 5 need 1; 6 needs 3 to 5.
 
-- [ ] **Task 1: The pure part in `packages/domain/src/extraction-eval/`** (AC 1, 3, 4, 6, 7). Edit **existing files only** (the barrel `index.ts` already does `export *` of each, so it is not touched and the Story 11.39 pull request, which adds its own scorer and one barrel line, does not collide).
-  - [ ] 1.1 `gate-types.ts`: `SecondCallFingerprints { secondS: string; secondX: string }` (`system+schema`, the ratchet's print), `SecondCallCandidateRecord { sharedMain: true; A: SecondCallFingerprints; B: SecondCallFingerprints }`, optional `GateRecording.secondCallCandidate`, optional `GateSecondCall.capHits` and `GateSecondCall.rejections` (counts of second-call requests that finished `MAX_TOKENS` / were answered 400). `parseGateRecording` accepts a recording without them (every old recording parses unchanged) and validates the shape when present.
-  - [ ] 1.2 `gate-plan.ts`: `planGate(postCount, runs, secondCallCandidate = false)`; with the flag `mainRequests = postCount * runs` (one shared main request per step), `secondRequestsMax = SECOND_CALL_REQUESTS_PER_POST * postCount * runs` (both arms, **every** run), the `cells` list unchanged (A and B per step, same arm order `armOrder(run, postIndex)`, which now orders the two second calls). Without the flag the result is identical to today's (test pins it).
-  - [ ] 1.3 `gate-composer.ts`: `composerVersusArmA(armA, armB): ComposerState` (rule below). `composerCriterion` is not touched.
-  - [ ] 1.4 `gate-score.ts`: `VerdictInput.secondCallCandidate?: boolean`; `failedCriteria` and `decideVerdict` take it (default false) and only change the wording of the composer failure and of the `OWNER DECISION` note ("below arm A on the same posts and runs"); a pure function `secondCallCellView(cell, mainView)` (name free) maps a recorded cell of a second-call recording to the scorer's view: events from `secondCall.events` when present, `capHits > 0` gives outcome `capped`, `rejections > 0` gives `rejected`, `secondCall.incomplete` or a missing `secondCall` on an answered cell that has main events gives `unavailable` (INCOMPLETE; a resume repeats it), a cell with no main events (a non-event post) keeps its main view.
-  - [ ] 1.5 `gate-report.ts`: `GateReportInput.secondCall?` (candidate, per arm: second-call requests, cap hits, rejections, the `secondS` and `secondX` fingerprints; the recording's request total with retries) and a section "Second call (declared second-call candidate)" in the report, plus "Criterion: ... (arm A's precision ...)" instead of "previous release" wording; the field is added **only** for a candidate (no `secondCall: undefined` key otherwise, so every existing report test and the public JSON stay equal).
-  - [ ] 1.6 Tests next to each file, fictional values, every branch: the domain gate stays at 100% (`pnpm --filter @festgrid/domain test`; read the c8 table, do not exclude a file).
-- [ ] **Task 2: Arm A of the second call: `apps/backend/src/lib/ai-gateway/gate-second-call-baseline.ts` (new, library code, never names the gateway client)** (AC 1, 2, 4).
-  - [ ] 2.1 `loadBaselineSecondCall(readAtRef, ref)`: reads `apps/backend/src/lib/ai-processor/post-extraction-prompts.ts` at the ref (`readFileAtGitRef` in the tool, an injected reader in tests), transpiles it with `typescript`'s `transpileModule` (CommonJS) and evaluates the result in `node:vm` `runInNewContext` with an `exports` object and **no `require`** (the file has no imports; a future import makes the load throw a named refusal, never a silent partial arm). Returns `{ systemS, systemX, systemTier, buildSchemaS, buildSchemaX, buildSchemaTier, outputCaps }` after checking each export exists with the right type.
-  - [ ] 2.2 `readRecordedSecondCallFingerprints(fingerprintsSourceAtRef)`: reads `secondS`, `secondX` and `tier` from the text of `extraction-fingerprints.ts` at the ref (regex, like `readRecordedMainFingerprint`; a text it cannot read throws).
-  - [ ] 2.3 `proveSecondCallBaseline(baseline, fingerprintsSourceAtRef)`: hashes system text and `JSON.stringify(schema, null, 1)` of arm S and arm X (placeholder names `<event name 1>`, `<event name 2>` for X) with the ratchet's own `fingerprintOf`, and compares with the record **at the same ref** (the "last gate" proof, like `proveBaselineIsLastGate` for the main call); returns the actual and the recorded values for the message.
-  - [ ] 2.4 `armARequest(request, baseline, workingTree)`: the request arm A sends. Recognises the call by **identity of the system text** with the working tree's constant (`POST_CALL_S_SYSTEM`, `POST_CALL_X_SYSTEM`, tier); for S and X it replaces `systemInstruction` and `responseSchema` with the ref's (arm X's schema is rebuilt over the event names read from the working-tree request's `properties.events.items.properties.event.enum`; a request whose names cannot be read throws); the tier request and every other field (`contents`, `maxOutputTokens`, mime type) are left as the working tree built them. A deep copy of the schema per request. An unrecognised system text throws (never sends a call it cannot classify).
-  - [ ] 2.5 New `gate-second-call-baseline.test.ts` (it also asserts that the new module does not name the gateway client, same two assertions as `gate-library-no-gateway.test.ts`; that existing test file stays **unmodified**).
-- [ ] **Task 3: The command layer, `extraction-replay-gate-commands.ts`** (AC 1, 2, 3, 6, 7).
-  - [ ] 3.1 `parseGateArgs`: the boolean option `second-call-candidate` (`GateArgs.secondCallCandidate`, default false). Refused with a named message: with `--candidate-module` (the main prompt may not change under this option), with `--no-model`, and for `freeze` and `memory-compare` (nothing to declare). `--allow-identical-arms` stays valid (an A/A control of the second call: it can never release). USAGE gains the option.
-  - [ ] 3.2 `prepareArms` in candidate mode: arm A of the main call proven the last gate (as today), arm B = the working-tree production variant, **the main arms must be identical** (`preflight.identical`); if the working-tree main hash differs, `GateStop` ("this option gates the second call only: the main prompt differs from the last gate's"). The main fingerprint of the working tree must equal `EXTRACTION_FINGERPRINTS.main` of the working tree and of the ref (a difference: `GateStop`).
-  - [ ] 3.3 A new `secondCallCandidateChecks`: loads and proves the baseline second call (2.1 to 2.3; not the last gate: `GateStop`, exit 5, nothing called); the ref's `tier` record equals the working tree's record and the observed working-tree tier fingerprint equals it (a difference: `GateStop`); the ref's `POST_CALL_OUTPUT_CAP` equals the working tree's (a difference: `GateStop`, a cap change is outside this option); computes the observed working-tree `secondS` and `secondX` fingerprints (`observeExtractionCalls` + `fingerprintOf`, as `secondCallProblems` does) as arm B's, and arm A's from the proof; if both pairs are equal the arms are identical: refused as today unless `--allow-identical-arms`. In candidate mode `secondCallProblems()` is **not** asked about S and X (that is the one released refusal); the tier row and the main check stay.
-  - [ ] 3.4 `plan`: prints the shared-main ceiling (`planGate(..., true)`), the four fingerprints (A and B, S and X) and exits 0, or 5 on any stop above.
-  - [ ] 3.5 `run`: passes the baseline and the two fingerprint pairs to `runReplayGate`; `--resume` refuses a recording of the other mode and a recording whose second-call fingerprints differ from now.
-  - [ ] 3.6 `scoreFromFiles`: a recording with `secondCallCandidate` needs the option (and the reverse), re-checks that the second-call fingerprints now equal the recorded ones (the candidate was edited between `run` and `score`: refused, as `armFingerprint` is for the main call), derives the composer state with `composerVersusArmA`, passes `secondCallCandidate` to `decideVerdict` and the report.
-  - [ ] 3.7 `release` for a second-call candidate: refuses an A/A control (equal second-call fingerprints); with `--record`, **refuses** (`GateRefusal`, exit 1, says why) unless the verdict is `PASS` or an `OWNER DECISION` accepted with `--owner-accepted`; for a `PASS` or an accepted decision prints the main line (unchanged, as recorded), then `secondS: { system: '...', schema: '...' },` and `secondX: { ... },` and the `EXTRACTION_FINGERPRINT_GATE_REFERENCE` line to record (the current reference's main part kept, the second-call part naming this gate: date, runs, posts, verdict, "second call arms S and X"; the tier part kept), and "Attach gate-report.md (counts only)". Edits no repository file. The history entry of a second-call release is appended with `composer.precision: null` (counts kept) so it never becomes the baseline of the next main-prompt gate (gate question 3 below).
-- [ ] **Task 4: The run loop, `extraction-replay-gate-run.ts`** (AC 1, 4, 6). `GateRunOptions.secondCallCandidate?: { baseline, fingerprints }`; absent, the function behaves exactly as today (the existing `extraction-replay-gate-run.test.ts` passes unmodified).
-  - [ ] 4.1 **Shared main.** Steps are the (run, post) pairs of the plan; a step is pending when either arm's cell is missing or `unavailable`. One `pace` call with arm A's request (the two requests are identical by 3.2; the loop asserts equal `hashesOf` or throws). The result is written as **both** cells in one `save()` (same `text`, `finishReason`, `outcome`, `requestIndex`, so a process stopped between two writes never leaves half a step). An `unavailable` result makes both cells `unavailable` and counts once in `unavailableStreak`; a 400 on the shared main request is a hard error (nothing to compare), partial recording kept; `budget` stops as today.
-  - [ ] 4.2 **Second call every run, both arms, in `armOrder(run, postIndex)`**, only when the shared main answered with at least one event; a post with no events writes `secondCall` with `arm: null`, `requests: 0`, `events: []`, `incomplete: false` so scoring does not wait for it. Each arm's `runPostExtractionCall` runs on its own deep copy of the parsed main events with the existing adapter; **arm A's adapter passes each request through `armARequest`** (2.4); arm B's request is the working tree's as built. The adapter now reads the paced result's `finishReason`: `MAX_TOKENS` adds to `capHits` (the text is still returned; the part then fails to parse, as in production), and a thrown failure classified `bad_request` (as the main loop classifies it with `classifyGeminiMessage`) adds to the arm's `rejections` and is returned to `runPostExtractionCall` as a failed request.
-  - [ ] 4.3 **Rejection rule, as the main call's.** After both second calls of a step: a 400 on arm A is a hard error (partial recording kept, `console.error` line as today, rethrown); a 400 on arm B is `rejections > 0` only when arm A's second call of the same step finished without a 400 (A answered), otherwise a hard error. The recording (both `secondCall`s, with `capHits`, `rejections`, `requests`, `incomplete`, `events` with their `types`) is saved **before** a hard error is thrown.
-  - [ ] 4.4 **Resume.** `pendingSecond` in candidate mode covers every run (cells answered whose `secondCall` is missing or `incomplete`), repeated from the stored main text, **no new main request**; `resumeProblem` also compares `secondCallCandidate` (presence and the four fingerprints) and says which differs. A step whose main is done and whose second calls are done is skipped.
-  - [ ] 4.5 Log lines keep to post numbers (`#n`) and counts, as today.
-- [ ] **Task 5: Scoring, `extraction-replay-gate-score.ts`** (AC 1, 6, 7). In a candidate recording the `views` come from `secondCallCellView` (1.4); the composer state is `composerVersusArmA(composer.A, composer.B)`; `ScoreInputs` and `reportInput` carry `secondCallCandidate` and the per-arm second-call counts (sums of the cells' `secondCall.requests`, `capHits`, `rejections`). The first-look composer of run 1 is derived as today from `secondCall.events` of run 1. A recording without the candidate record is scored exactly as today.
-- [ ] **Task 6: Tests with fictional recordings** (AC 4). New files or new `describe`-level tests only; no existing test file changes (exception: none). Built in code (a small builder in a `*.test-support.ts` or at the top of the new test file), over the committed synthetic set `apps/backend/scripts/fixtures/extraction-replay-gate-synthetic/` (three made-up posts). The cases are listed under "Testing Requirements".
-- [ ] **Task 7: Documents** (AC 5). One paragraph in `docs/infrastructure/extraction-accuracy-eval.md` after "Verdicts and exit codes" (what the option does, the shared main, the two arms, the released refusal and the ones that stay, what `release` prints, the composer comparison, the request ceiling, the limit below); one new bullet in the AD-61 section of `festgrid-architecture-spine.md` ("Second-call change (Story 11.39a, 2026-12-27)", including AC 7). The USAGE text of the tool is the third place that names the option. No other AD, no PRD, no `project-context.md`, no `epics.md`, no `architecture-diagram.md` (no service, queue, Lambda, scraper, database, host or library is added or replaced).
-- [ ] **Task 8: Verify** (all AC). Targeted runs with the repository tooling (`run-check.ts`, `run-act-with-checks.ts`), compared with `mailbox-runner/test-baseline.json`; the gate tool's own tests are pure, so prefer targeted test runs over the full suite; do not retry a wobble of the shared local Postgres in a loop and do not disable a test, report it.
-- [ ] **Task 9: Bookkeeping.** `Legal docs: no change` in the Completion Notes; File List; Change Log; status stays `ready-for-dev` until the dev workflow moves it (the dev agent moves it to `review` only when every task is done and checks are green, never to `done`).
+- [x] **Task 1: The pure part in `packages/domain/src/extraction-eval/`** (AC 1, 3, 4, 6, 7). Edit **existing files only** (the barrel `index.ts` already does `export *` of each, so it is not touched and the Story 11.39 pull request, which adds its own scorer and one barrel line, does not collide).
+  - [x] 1.1 `gate-types.ts`: `SecondCallFingerprints { secondS: string; secondX: string }` (`system+schema`, the ratchet's print), `SecondCallCandidateRecord { sharedMain: true; A: SecondCallFingerprints; B: SecondCallFingerprints }`, optional `GateRecording.secondCallCandidate`, optional `GateSecondCall.capHits` and `GateSecondCall.rejections` (counts of second-call requests that finished `MAX_TOKENS` / were answered 400). `parseGateRecording` accepts a recording without them (every old recording parses unchanged) and validates the shape when present.
+  - [x] 1.2 `gate-plan.ts`: `planGate(postCount, runs, secondCallCandidate = false)`; with the flag `mainRequests = postCount * runs` (one shared main request per step), `secondRequestsMax = SECOND_CALL_REQUESTS_PER_POST * postCount * runs` (both arms, **every** run), the `cells` list unchanged (A and B per step, same arm order `armOrder(run, postIndex)`, which now orders the two second calls). Without the flag the result is identical to today's (test pins it).
+  - [x] 1.3 `gate-composer.ts`: `composerVersusArmA(armA, armB): ComposerState` (rule below). `composerCriterion` is not touched.
+  - [x] 1.4 `gate-score.ts`: `VerdictInput.secondCallCandidate?: boolean`; `failedCriteria` and `decideVerdict` take it (default false) and only change the wording of the composer failure and of the `OWNER DECISION` note ("below arm A on the same posts and runs"); a pure function `secondCallCellView(cell, mainView)` (name free) maps a recorded cell of a second-call recording to the scorer's view: events from `secondCall.events` when present, `capHits > 0` gives outcome `capped`, `rejections > 0` gives `rejected`, `secondCall.incomplete` or a missing `secondCall` on an answered cell that has main events gives `unavailable` (INCOMPLETE; a resume repeats it), a cell with no main events (a non-event post) keeps its main view.
+  - [x] 1.5 `gate-report.ts`: `GateReportInput.secondCall?` (candidate, per arm: second-call requests, cap hits, rejections, the `secondS` and `secondX` fingerprints; the recording's request total with retries) and a section "Second call (declared second-call candidate)" in the report, plus "Criterion: ... (arm A's precision ...)" instead of "previous release" wording; the field is added **only** for a candidate (no `secondCall: undefined` key otherwise, so every existing report test and the public JSON stay equal).
+  - [x] 1.6 Tests next to each file, fictional values, every branch: the domain gate stays at 100% (`pnpm --filter @festgrid/domain test`; read the c8 table, do not exclude a file).
+- [x] **Task 2: Arm A of the second call: `apps/backend/src/lib/ai-gateway/gate-second-call-baseline.ts` (new, library code, never names the gateway client)** (AC 1, 2, 4).
+  - [x] 2.1 `loadBaselineSecondCall(readAtRef, ref)`: reads `apps/backend/src/lib/ai-processor/post-extraction-prompts.ts` at the ref (`readFileAtGitRef` in the tool, an injected reader in tests), transpiles it with `typescript`'s `transpileModule` (CommonJS) and evaluates the result in `node:vm` `runInNewContext` with an `exports` object and **no `require`** (the file has no imports; a future import makes the load throw a named refusal, never a silent partial arm). Returns `{ systemS, systemX, systemTier, buildSchemaS, buildSchemaX, buildSchemaTier, outputCaps }` after checking each export exists with the right type.
+  - [x] 2.2 `readRecordedSecondCallFingerprints(fingerprintsSourceAtRef)`: reads `secondS`, `secondX` and `tier` from the text of `extraction-fingerprints.ts` at the ref (regex, like `readRecordedMainFingerprint`; a text it cannot read throws).
+  - [x] 2.3 `proveSecondCallBaseline(baseline, fingerprintsSourceAtRef)`: hashes system text and `JSON.stringify(schema, null, 1)` of arm S and arm X (placeholder names `<event name 1>`, `<event name 2>` for X) with the ratchet's own `fingerprintOf`, and compares with the record **at the same ref** (the "last gate" proof, like `proveBaselineIsLastGate` for the main call); returns the actual and the recorded values for the message.
+  - [x] 2.4 `armARequest(request, baseline, workingTree)`: the request arm A sends. Recognises the call by **identity of the system text** with the working tree's constant (`POST_CALL_S_SYSTEM`, `POST_CALL_X_SYSTEM`, tier); for S and X it replaces `systemInstruction` and `responseSchema` with the ref's (arm X's schema is rebuilt over the event names read from the working-tree request's `properties.events.items.properties.event.enum`; a request whose names cannot be read throws); the tier request and every other field (`contents`, `maxOutputTokens`, mime type) are left as the working tree built them. A deep copy of the schema per request. An unrecognised system text throws (never sends a call it cannot classify).
+  - [x] 2.5 New `gate-second-call-baseline.test.ts` (it also asserts that the new module does not name the gateway client, same two assertions as `gate-library-no-gateway.test.ts`; that existing test file stays **unmodified**).
+- [x] **Task 3: The command layer, `extraction-replay-gate-commands.ts`** (AC 1, 2, 3, 6, 7).
+  - [x] 3.1 `parseGateArgs`: the boolean option `second-call-candidate` (`GateArgs.secondCallCandidate`, default false). Refused with a named message: with `--candidate-module` (the main prompt may not change under this option), with `--no-model`, and for `freeze` and `memory-compare` (nothing to declare). `--allow-identical-arms` stays valid (an A/A control of the second call: it can never release). USAGE gains the option.
+  - [x] 3.2 `prepareArms` in candidate mode: arm A of the main call proven the last gate (as today), arm B = the working-tree production variant, **the main arms must be identical** (`preflight.identical`); if the working-tree main hash differs, `GateStop` ("this option gates the second call only: the main prompt differs from the last gate's"). The main fingerprint of the working tree must equal `EXTRACTION_FINGERPRINTS.main` of the working tree and of the ref (a difference: `GateStop`).
+  - [x] 3.3 A new `secondCallCandidateChecks`: loads and proves the baseline second call (2.1 to 2.3; not the last gate: `GateStop`, exit 5, nothing called); the ref's `tier` record equals the working tree's record and the observed working-tree tier fingerprint equals it (a difference: `GateStop`); the ref's `POST_CALL_OUTPUT_CAP` equals the working tree's (a difference: `GateStop`, a cap change is outside this option); computes the observed working-tree `secondS` and `secondX` fingerprints (`observeExtractionCalls` + `fingerprintOf`, as `secondCallProblems` does) as arm B's, and arm A's from the proof; if both pairs are equal the arms are identical: refused as today unless `--allow-identical-arms`. In candidate mode `secondCallProblems()` is **not** asked about S and X (that is the one released refusal); the tier row and the main check stay.
+  - [x] 3.4 `plan`: prints the shared-main ceiling (`planGate(..., true)`), the four fingerprints (A and B, S and X) and exits 0, or 5 on any stop above.
+  - [x] 3.5 `run`: passes the baseline and the two fingerprint pairs to `runReplayGate`; `--resume` refuses a recording of the other mode and a recording whose second-call fingerprints differ from now.
+  - [x] 3.6 `scoreFromFiles`: a recording with `secondCallCandidate` needs the option (and the reverse), re-checks that the second-call fingerprints now equal the recorded ones (the candidate was edited between `run` and `score`: refused, as `armFingerprint` is for the main call), derives the composer state with `composerVersusArmA`, passes `secondCallCandidate` to `decideVerdict` and the report.
+  - [x] 3.7 `release` for a second-call candidate: refuses an A/A control (equal second-call fingerprints); with `--record`, **refuses** (`GateRefusal`, exit 1, says why) unless the verdict is `PASS` or an `OWNER DECISION` accepted with `--owner-accepted`; for a `PASS` or an accepted decision prints the main line (unchanged, as recorded), then `secondS: { system: '...', schema: '...' },` and `secondX: { ... },` and the `EXTRACTION_FINGERPRINT_GATE_REFERENCE` line to record (the current reference's main part kept, the second-call part naming this gate: date, runs, posts, verdict, "second call arms S and X"; the tier part kept), and "Attach gate-report.md (counts only)". Edits no repository file. The history entry of a second-call release is appended with `composer.precision: null` (counts kept) so it never becomes the baseline of the next main-prompt gate (gate question 3 below).
+- [x] **Task 4: The run loop, `extraction-replay-gate-run.ts`** (AC 1, 4, 6). `GateRunOptions.secondCallCandidate?: { baseline, fingerprints }`; absent, the function behaves exactly as today (the existing `extraction-replay-gate-run.test.ts` passes unmodified).
+  - [x] 4.1 **Shared main.** Steps are the (run, post) pairs of the plan; a step is pending when either arm's cell is missing or `unavailable`. One `pace` call with arm A's request (the two requests are identical by 3.2; the loop asserts equal `hashesOf` or throws). The result is written as **both** cells in one `save()` (same `text`, `finishReason`, `outcome`, `requestIndex`, so a process stopped between two writes never leaves half a step). An `unavailable` result makes both cells `unavailable` and counts once in `unavailableStreak`; a 400 on the shared main request is a hard error (nothing to compare), partial recording kept; `budget` stops as today.
+  - [x] 4.2 **Second call every run, both arms, in `armOrder(run, postIndex)`**, only when the shared main answered with at least one event; a post with no events writes `secondCall` with `arm: null`, `requests: 0`, `events: []`, `incomplete: false` so scoring does not wait for it. Each arm's `runPostExtractionCall` runs on its own deep copy of the parsed main events with the existing adapter; **arm A's adapter passes each request through `armARequest`** (2.4); arm B's request is the working tree's as built. The adapter now reads the paced result's `finishReason`: `MAX_TOKENS` adds to `capHits` (the text is still returned; the part then fails to parse, as in production), and a thrown failure classified `bad_request` (as the main loop classifies it with `classifyGeminiMessage`) adds to the arm's `rejections` and is returned to `runPostExtractionCall` as a failed request.
+  - [x] 4.3 **Rejection rule, as the main call's.** After both second calls of a step: a 400 on arm A is a hard error (partial recording kept, `console.error` line as today, rethrown); a 400 on arm B is `rejections > 0` only when arm A's second call of the same step finished without a 400 (A answered), otherwise a hard error. The recording (both `secondCall`s, with `capHits`, `rejections`, `requests`, `incomplete`, `events` with their `types`) is saved **before** a hard error is thrown.
+  - [x] 4.4 **Resume.** `pendingSecond` in candidate mode covers every run (cells answered whose `secondCall` is missing or `incomplete`), repeated from the stored main text, **no new main request**; `resumeProblem` also compares `secondCallCandidate` (presence and the four fingerprints) and says which differs. A step whose main is done and whose second calls are done is skipped.
+  - [x] 4.5 Log lines keep to post numbers (`#n`) and counts, as today.
+- [x] **Task 5: Scoring, `extraction-replay-gate-score.ts`** (AC 1, 6, 7). In a candidate recording the `views` come from `secondCallCellView` (1.4); the composer state is `composerVersusArmA(composer.A, composer.B)`; `ScoreInputs` and `reportInput` carry `secondCallCandidate` and the per-arm second-call counts (sums of the cells' `secondCall.requests`, `capHits`, `rejections`). The first-look composer of run 1 is derived as today from `secondCall.events` of run 1. A recording without the candidate record is scored exactly as today.
+- [x] **Task 6: Tests with fictional recordings** (AC 4). New files or new `describe`-level tests only; no existing test file changes (exception: none). Built in code (a small builder in a `*.test-support.ts` or at the top of the new test file), over the committed synthetic set `apps/backend/scripts/fixtures/extraction-replay-gate-synthetic/` (three made-up posts). The cases are listed under "Testing Requirements".
+- [x] **Task 7: Documents** (AC 5). One paragraph in `docs/infrastructure/extraction-accuracy-eval.md` after "Verdicts and exit codes" (what the option does, the shared main, the two arms, the released refusal and the ones that stay, what `release` prints, the composer comparison, the request ceiling, the limit below); one new bullet in the AD-61 section of `festgrid-architecture-spine.md` ("Second-call change (Story 11.39a, 2026-12-27)", including AC 7). The USAGE text of the tool is the third place that names the option. No other AD, no PRD, no `project-context.md`, no `epics.md`, no `architecture-diagram.md` (no service, queue, Lambda, scraper, database, host or library is added or replaced).
+- [x] **Task 8: Verify** (all AC). Targeted runs with the repository tooling (`run-check.ts`, `run-act-with-checks.ts`), compared with `mailbox-runner/test-baseline.json`; the gate tool's own tests are pure, so prefer targeted test runs over the full suite; do not retry a wobble of the shared local Postgres in a loop and do not disable a test, report it.
+- [x] **Task 9: Bookkeeping.** `Legal docs: no change` in the Completion Notes; File List; Change Log; status moved to `review` by the dev workflow (never `done`).
 
 ## Dev Notes
 
@@ -89,6 +89,15 @@ Order: 1 and 2 are pure and independent; 3 needs 2; 4 and 5 need 1; 6 needs 3 to
 | D8 | Scoring reads the events **after** the second call (`secondCall.events`), so "lost events and schedules" is judged on what production would store; a second-call cap hit or a 400 is a lost run of that arm (a cap hit and a rejection are gated at zero for arm B as for the main call). | Story creation (the main call's rule applied to the second call) |
 | D9 | A second-call release is appended to the history so its posts count as used (freshness) but with `composer.precision: null`, so `previousComposerPrecision` skips it and the next **main-prompt** gate still compares with the last main release. | Story creation; gate question 3 |
 | D10 | A request the adapter cannot classify (unknown system text) throws; a tier-call text that differs between the ref and the working tree is `STOP AND ASK` (the tier is not gated by this option). | Story creation, `epics.md` AC 2 |
+
+### Implementation notes (dev agent, 2026-12-27): where the code differs from the task text
+
+- **Task 1.4, order in `secondCallCellView`:** an unfinished (`incomplete`) or missing second call is checked **first** and gives `unavailable`; only then `capHits` (`capped`) and `rejections` (`rejected`). The task text listed the cap and the 400 first. Reason: a resume repeats an unfinished second call and replaces its counts, so a cap hit or 400 seen before the stop must not be scored while the repeat is pending (it would have made a verdict `FAIL` instead of `INCOMPLETE`).
+- **Task 4.3, a 400 on arm B while arm A's second call of the step is unfinished:** not a hard error. Arm B's second call is stored `incomplete` and repeated on `--resume`, and the 400 is judged once arm A has answered. The rest of the rule is as written: a 400 on arm A is a hard error, a 400 on both is a hard error, a 400 on arm B after arm A finished without one is a rejection. Reason: aborting there would throw away a run that a resume can settle.
+- **Task 3.2/3.3:** the identical-main check is the pre-flight `identical` flag (`GateStop` when it is false, exit 5), plus an explicit comparison of the working tree's observed main fingerprint with the record at the ref and in the working tree. `secondCallProblems(onlyTier)` keeps the tier row only under the option.
+- **Added, not in the file plan:** `gate-second-call.test-support.ts` (the fictional ref shared by the new run and command tests), and the loader returns schemas copied through JSON so they are plain objects of this realm (a schema built inside `node:vm` has the context's prototype).
+- **`release` under the option** prints `Story 11.39 pastes these things` (not 11.27), keeps the main line, and the history `releaseId` carries a `-second-<prints>` suffix so it cannot collide with a main-prompt release of the same date.
+- **Local verification note:** the local Postgres service is down (known, see the Resume section of the mailbox-runner README), so `run-check.ts --kind test` refuses at its preflight. The gate tests and the domain suite are pure and were run directly (below).
 
 ### Composer comparison: proposal (for the owner to read at the Pre-Coding Approval Gate)
 
@@ -241,21 +250,21 @@ New: `apps/backend/src/lib/ai-gateway/gate-second-call-baseline.ts` and its test
 
 ## Pre-Coding Approval Gate
 
-State: **pending approval** (the owner answers it themselves; it is not delegated).
+State: **approved by the owner on 2026-12-27** (decisions file, "Gate approval 2026-12-27"; G1 composer rule, G2 arm A of the second call and G3 history entry all as proposed).
 
-- [ ] Scope confirmation: the tool gets a declared second-call option with a shared main answer and an every-run second call for both arms; no prompt, schema, fingerprint value, migration or live call; files of Story 11.39 untouched.
-- [ ] Architecture and boundary confirmation: AD-32 holds (the one importer of the gateway client stays the entry script); `packages/domain` gets pure additions only; `typescript` and `node:vm` are used by the local tool only.
-- [ ] Testing plan confirmation: fictional recordings and an injected fake client; every existing test unmodified.
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: no gap found; no prerequisite story added.
-- [ ] **Gate question 1 (composer comparison, AC 7).** Confirm the rule under "Composer comparison: proposal": arm A's precision as the reference, the same 95% Wilson interval (z = 1.96), the same three states, `below, within noise` stays an `OWNER DECISION` and `fail` stays a `FAIL`; or give the threshold you want instead. (The root session also writes this into `epics.md`.)
-- [ ] **Gate question 2 (arm A of the second call, D3 and D4).** Confirm that arm A is the ref's system text and response schema served through the working tree's `runPostExtractionCall` (request contents and answer handling are the working tree's), proven against the fingerprints recorded at the ref.
-- [ ] **Gate question 3 (history, D9).** Confirm that a second-call release is appended to the history with `composer.precision: null`, so the next main-prompt gate keeps comparing with the last main release.
-- [ ] Explicit human approval state: **pending**
+- [x] Scope confirmation: the tool gets a declared second-call option with a shared main answer and an every-run second call for both arms; no prompt, schema, fingerprint value, migration or live call; files of Story 11.39 untouched.
+- [x] Architecture and boundary confirmation: AD-32 holds (the one importer of the gateway client stays the entry script); `packages/domain` gets pure additions only; `typescript` and `node:vm` are used by the local tool only.
+- [x] Testing plan confirmation: fictional recordings and an injected fake client; every existing test unmodified.
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: no gap found; no prerequisite story added.
+- [x] **Gate question 1 (composer comparison, AC 7).** Confirm the rule under "Composer comparison: proposal": arm A's precision as the reference, the same 95% Wilson interval (z = 1.96), the same three states, `below, within noise` stays an `OWNER DECISION` and `fail` stays a `FAIL`; or give the threshold you want instead. (The root session also writes this into `epics.md`.)
+- [x] **Gate question 2 (arm A of the second call, D3 and D4).** Confirm that arm A is the ref's system text and response schema served through the working tree's `runPostExtractionCall` (request contents and answer handling are the working tree's), proven against the fingerprints recorded at the ref.
+- [x] **Gate question 3 (history, D9).** Confirm that a second-call release is appended to the history with `composer.precision: null`, so the next main-prompt gate keeps comparing with the last main release.
+- [x] Explicit human approval state: **approved** (owner, 2026-12-27)
 
 ## Testing Requirements
 
-- [ ] Integration tests: the command and run tests below, offline, with a stub `callGemini` and fictional recordings; the existing ones unmodified and green.
-- [ ] E2E tests: none (a local command-line tool; the first real run is the owner's gate run of Story 11.39).
+- [x] Integration tests: the command and run tests below, offline, with a stub `callGemini` and fictional recordings; the existing ones unmodified and green.
+- [x] E2E tests: none (a local command-line tool; the first real run is the owner's gate run of Story 11.39).
 
 Cases (each fails if the behaviour is removed; names free):
 
@@ -271,14 +280,14 @@ Cases (each fails if the behaviour is removed; names free):
 
 ## Deliverables Checklist
 
-- [ ] `--second-call-candidate` in the tool, never the default, with its checks and refusals
-- [ ] `gate-second-call-baseline.ts` and its tests
-- [ ] Shared main and every-run second calls in the run loop; resume
-- [ ] Candidate scoring, composer comparison and report section
-- [ ] `release` output and the `--record` refusal
-- [ ] Domain additions at 100% coverage; every existing test unmodified and green
-- [ ] One paragraph in `extraction-accuracy-eval.md`; one bullet in AD-61
-- [ ] `Legal docs: no change` in the Completion Notes; File List and Change Log filled
+- [x] `--second-call-candidate` in the tool, never the default, with its checks and refusals
+- [x] `gate-second-call-baseline.ts` and its tests
+- [x] Shared main and every-run second calls in the run loop; resume
+- [x] Candidate scoring, composer comparison and report section
+- [x] `release` output and the `--record` refusal
+- [x] Domain additions at 100% coverage; every existing test unmodified and green
+- [x] One paragraph in `extraction-accuracy-eval.md`; one bullet in AD-61
+- [x] `Legal docs: no change` in the Completion Notes; File List and Change Log filled
 
 ## Out of Scope
 
@@ -290,18 +299,18 @@ Cases (each fails if the behaviour is removed; names free):
 
 ## Definition of Done
 
-- [ ] All acceptance criteria satisfied (AC 1 to 7)
-- [ ] Required tests passing (domain at 100%, backend gate tests, the unmodified existing ones), compared with `mailbox-runner/test-baseline.json`
-- [ ] Lint and type checks passing for `packages/domain` and `apps/backend`
-- [ ] No prompt, schema, fingerprint value, migration or live call changed or made; files of Story 11.39 untouched
-- [ ] Documents updated (Task 7); `Legal docs: no change` recorded
-- [ ] Pre-Coding Approval Gate answered by the owner before any code (the dev workflow stops at it)
+- [x] All acceptance criteria satisfied (AC 1 to 7)
+- [x] Required tests passing (domain at 100%, backend gate tests, the unmodified existing ones), compared with `mailbox-runner/test-baseline.json`
+- [x] Lint and type checks passing for `packages/domain` and `apps/backend`
+- [x] No prompt, schema, fingerprint value, migration or live call changed or made; files of Story 11.39 untouched
+- [x] Documents updated (Task 7); `Legal docs: no change` recorded
+- [x] Pre-Coding Approval Gate answered by the owner before any code (the dev workflow stops at it)
 
 ## Completion Status
 
-- [x] Story file created, status `ready-for-dev` (2026-12-27); Pre-Coding Approval Gate pending (the owner answers it themselves)
-- [ ] Implemented and tested offline (Tasks 1 to 9)
-- [ ] Moved to `review` by the dev workflow after green checks; never `done` by an agent
+- [x] Story file created, status `ready-for-dev` (2026-12-27); Pre-Coding Approval Gate approved by the owner 2026-12-27 (decisions file: G1 to G3 as proposed, Approve)
+- [x] Implemented and tested offline (Tasks 1 to 9)
+- [x] Moved to `review` by the dev workflow after green checks; never `done` by an agent
 
 Ultimate context engine analysis completed - comprehensive developer guide created.
 
@@ -309,24 +318,44 @@ Ultimate context engine analysis completed - comprehensive developer guide creat
 
 ### Agent Model Used
 
-claude-sonnet-5-5 (story creation, 2026-12-27)
+claude-sonnet-5-5 (story creation and development, 2026-12-27)
 
 ### Debug Log References
 
-_None yet._
+- Domain: `gate-second-call.test.ts` 12 tests; `c8` over the whole domain package: 3199 tests pass, 100% lines, statements, functions and branches (all five edited files 100%).
+- Backend, run directly with `tsx --test` (the local Postgres is down, so `run-check.ts --kind test` stops at its preflight; these tests use no database): `extraction-replay-gate-*.test.ts`, `gate-*.test.ts` and `extraction-fingerprint.ratchet.test.ts`: 101 pass, 0 fail, every existing test file unmodified. New: `gate-second-call-baseline.test.ts` (8), `extraction-replay-gate-second-call.test.ts` (15), `extraction-replay-gate-second-call-commands.test.ts` (12).
+- `build-gemini-request.request-lock.test.ts` fails locally on L1 to L6 because the lock fixtures are CRLF in this Windows checkout (`autocrlf`); no `ai-processor` file is changed by this story, and the gate tests read them through `replaceAll('
+', '
+')`. Not a regression of this story; CI (Linux) judges it.
+- `run-check.ts --kind lint` (unfiltered): 8 of 8 tasks successful. `--kind build` (unfiltered): 8 of 8 tasks successful.
 
 ### Implementation Plan
 
-_To be filled by the dev agent._
+Built in the order of the story: pure domain part (Task 1), arm A loader and substitution (Task 2), the run loop with a shared main answer (Task 4), scoring (Task 5), the command layer (Task 3), tests (Task 6), documents (Task 7). The option is an additive branch everywhere: without `--second-call-candidate` the same code path runs as before (`planGate` third parameter false, `resumeProblem` asked nothing about the mode, `scoreRecording` takes the old composer and views). Arm A of the second call is the ref's `post-extraction-prompts.ts` transpiled with `typescript` and evaluated in `node:vm` with no `require`; a request is recognised by identity of its system text with the working tree's constant. AD-32 holds: no new file names the gateway client, and the new module has its own guard test (`gate-library-no-gateway.test.ts` is unmodified).
 
 ### Completion Notes List
 
+- Implementation (2026-12-27): all nine tasks done. No prompt, schema, fingerprint value, migration or live call changed or made; no file owned by Story 11.39 and no barrel `index.ts` touched; `epics.md` untouched (the amendment is the root session's pull request). Verification: domain c8 100% (3199 pass); 101 backend gate and ratchet tests pass; lint and build unfiltered green (8 of 8 tasks each). The request-lock test fails locally on CRLF fixtures only (pre-existing, untouched files). `run-check.ts --kind test` could not start (local Postgres down); the targeted pure tests were run directly. The Verification Plan's commands: domain test with coverage (run, green), backend targeted gate tests (run, green), `tsc` of backend (`npx tsc --noEmit`, clean) and lint and build through `run-check.ts` (both green). **Legal docs: no change** (a local owner tool: no personal data, vendor, cookie, retention, sign-in, notification, AI use on user data or content change).
 - Story creation (2026-12-27): decisions file applied; two questions put to the owner through the pipeline relay and answered by the root session on 2026-12-27 (shared main answer; composer arm B against arm A), recorded as D5 and D6 and as AC 6 and 7 (the `epics.md` amendment is the root session's pull request, not this one). Gates 1, 2 and 3 run inline: no gap, no prerequisite story. No web research (no vendor behaviour relied on). Legal docs: no change expected, to be re-checked against the diff at the end.
 
 ### File List
 
-_To be filled by the dev agent._
+New:
+- `apps/backend/src/lib/ai-gateway/gate-second-call-baseline.ts`
+- `apps/backend/src/lib/ai-gateway/gate-second-call-baseline.test.ts`
+- `apps/backend/src/lib/ai-gateway/gate-second-call.test-support.ts`
+- `apps/backend/src/lib/ai-gateway/extraction-replay-gate-second-call.test.ts`
+- `apps/backend/src/lib/ai-gateway/extraction-replay-gate-second-call-commands.test.ts`
+- `packages/domain/src/extraction-eval/gate-second-call.test.ts`
+
+Modified:
+- `packages/domain/src/extraction-eval/gate-types.ts`, `gate-plan.ts`, `gate-composer.ts`, `gate-score.ts`, `gate-report.ts`
+- `apps/backend/src/lib/ai-gateway/extraction-replay-gate-commands.ts`, `extraction-replay-gate-run.ts`, `extraction-replay-gate-score.ts`
+- `docs/infrastructure/extraction-accuracy-eval.md`
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (AD-61, one bullet)
+- `_bmad-output/implementation-artifacts/11-39a-let-the-replay-gate-ab-a-second-call-change.md` (this file), `_bmad-output/implementation-artifacts/sprint-status.yaml` (the story's row)
 
 ## Change Log
 
 - 2026-12-27: story created (`bmad-create-story`, `claude-sonnet-5-5`); status `ready-for-dev`.
+- 2026-12-27: implemented (`bmad-dev-story`, `claude-sonnet-5-5`): `--second-call-candidate` in the replay gate tool (shared main answer, both second calls every run, arm A from the ref, composer against arm A, `release` and `--record` rules), domain additions at 100% coverage, documents (one paragraph in `extraction-accuracy-eval.md`, one bullet in AD-61); status `review`. Two small differences from the task text are recorded in Dev Notes.
