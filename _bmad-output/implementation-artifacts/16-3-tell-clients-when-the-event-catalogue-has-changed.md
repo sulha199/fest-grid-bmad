@@ -1,3 +1,7 @@
+---
+baseline_commit: 989ba4a8f9ed7ca9ef8828c2adc23d4202c18542
+---
+
 # Story 16.3: Tell clients when the event catalogue has changed
 
 ## Story Details
@@ -5,7 +9,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.3
 - Story key: `16-3-tell-clients-when-the-event-catalogue-has-changed`
-- Status: ready-for-dev
+- Status: review
 - Process tier: Full (migration, triggers, GraphQL schema)
 - Slice: C21 (batch `s-C21`), one story, one code pull request (backend only; this story has no web half)
 - Depends on: Story 16.1 (migration order only; `done`, migration A is `0115_good_masked_marvel`), the API pull request of Story 15.3 (`done`, the `history` branch of `Query.events` is on `master`), Story 16.4 (`done`, it exports `SCOUT_CONDITION_FIELDS`)
@@ -32,32 +36,32 @@ Source: `epics.md`, "Story 16.3" (the six criteria, kept in meaning; AC 1 to 6 b
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Start from a current master** (AC 1)
-  - [ ] `git fetch origin master`, merge `origin/master` into the working branch (merge, never rebase). Confirm that 16.1 (`0115_good_masked_marvel`), 16.4 (`SCOUT_CONDITION_FIELDS`) and 15.3 (history branch) are on it.
-  - [ ] Read the end of `packages/database/migrations/meta/_journal.json`. Migration B takes the next index after the newest on `master` (expected `116`). **Check the other open pull requests that add a migration** (`gh pr list`, look at their `packages/database/migrations` files); if another one lands first, delete the unmerged migration file, snapshot and journal entry and generate again (contracts 3, "Procedure").
-- [ ] **Task 2: Table, schema and migration B** (AC 1)
-  - [ ] `packages/database/schema.ts`: declare `eventCatalogueChanges` (`xact_id` `bigint({ mode: 'number' })` primary key, `n` `bigint({ mode: 'number' })` not null default 1; no `...timestamps`, no index, no other column), with a comment block that names every hand-written part (function, five triggers, row level security, base row).
-  - [ ] `pnpm --filter @festgrid/database run generate` (never hand-set `when` or the journal entry). Then hand-append to the generated SQL file, in this order, each separated by `--> statement-breakpoint`: `ENABLE ROW LEVEL SECURITY` with no policy; the base row `INSERT ... (0, 0) ON CONFLICT (xact_id) DO NOTHING`; `CREATE OR REPLACE FUNCTION public.record_event_catalogue_change()` (copy the SQL from contracts 3.3 verbatim, one statement) and `REVOKE ALL ON FUNCTION ... FROM PUBLIC`; the five triggers (`DROP TRIGGER IF EXISTS` then `CREATE TRIGGER`, so a second run is a no-op). Header comment in the style of `0114` / `0115` (what is hand-edited and why).
-  - [ ] The column lists of the three `UPDATE OF ... WHEN (...)` triggers are AD-71 rule 5, listed in "Migration B and the column list" below. No Supabase-only object: the same file runs on plain Postgres 16.
-- [ ] **Task 3: The code file `catalogue-version.ts`** (AC 3, 4, 5)
-  - [ ] Create `apps/backend/src/lib/events/catalogue-version.ts` with `EVENT_SEARCH_RULES_VERSION = 1`, `CATALOGUE_CHANGE_COLUMNS` (the one place the column list is written in code), `readCatalogueVersion()` and `compactCatalogueChanges()` as in contracts 7.2 (details in "The code file" below).
-- [ ] **Task 4: GraphQL and resolver** (AC 3)
-  - [ ] `apps/backend/src/schema/events.graphql`: add `catalogueVersion: String` to `EventConnection` with a comment (Story 16.3, null on `Query.discovery` and `history`).
-  - [ ] `resolvers.ts`, `Query.events` only (own lines; leave the `history` branch at the top and `discovery` untouched): when `getRequestedFieldNames(info).has('catalogueVersion')`, await `readCatalogueVersion()` as its own statement before the first statement that reads `events`, `schedules` or `posts` for the list, and put the value on every return of the flat and the windowed (`perDayLimit`) path, the early empty return included.
-  - [ ] Run codegen in `apps/backend` (and in `apps/web` if its generated schema file changes: generated files are never edited by hand, take either side on a conflict and run codegen).
-- [ ] **Task 5: Sweep step** (AC 4)
-  - [ ] `lib/job-engine/run-job-engine-sweep.ts`: add `compactCatalogue: () => Promise<number>` to `JobEngineSweepSteps`, to `defaultSteps` (`compactCatalogueChanges`) and to the `counted` list **after `recomputeHighlights` and before the `retention` call** (the `counted` loop already runs before `retention`), message `folded {n} catalogue change row(s) into the base row`. Update every object that builds a `JobEngineSweepSteps` (`run-job-engine-sweep.test.ts`; grep for others).
-- [ ] **Task 6: Row-count harness** (AC 6)
-  - [ ] `apps/backend/scripts/run-tests-with-row-count-ratchet.ts`: call `compactCatalogueChanges()` immediately before each `snapshotCounts()` (the "before" and the "after"), so the table stays at its base row (count 1 to 1). Keep the rest of the script unchanged. A fold that fails must fail the wrapper loudly (it must never hide a leak).
-- [ ] **Task 7: Database test for the table and triggers** (AC 1, 2) `packages/database/event-catalogue-changes.schema.test.ts` (or `apps/backend/src/lib/events/catalogue-version.db.test.ts`, whichever has the connections the cases need; see "Tests" below).
-  - [ ] The seven behaviours of AC 1, each with its negative.
-  - [ ] The writers of AC 2, through the real function where a precedent exists (table in "Tests").
-- [ ] **Task 8: Column-coverage test** (AC 5) `apps/backend/src/lib/events/catalogue-version.columns.test.ts` (design in "The column test").
-- [ ] **Task 9: Resolver tests** (AC 3) in `apps/backend/src/schema/` (a `catalogue-version.test.ts` beside the other query-count tests): not requested = no extra statement; requested = exactly one more, issued before the events select; failed read gives `null` and the list; `Query.discovery` and `history: true` give `null` when asked.
-- [ ] **Task 10: Sweep tests** (AC 4) in `run-job-engine-sweep.test.ts` (step is called before `retention`; a throwing step does not stop the others) and a database test of `compactCatalogueChanges` (sum unchanged; nothing to fold gives 0 and writes nothing; two at once over two connections keep the sum).
-- [ ] **Task 11: Time comparison** (AC 6) see "Cost evidence". Record the numbers and the commands in the Completion Notes.
-- [ ] **Task 12: Documentation** (AC 7) `2-backend.md` (new section "Catalogue version (Story 16.3)"), `3-database.md` (RLS list line, new section "Event catalogue changes (Story 16.3)"), `architecture-diagram.md` (the sweep line).
-- [ ] **Task 13: Verify** (AC 1 to 8) see the Verification Plan. Rebuild the dist of `packages/domain` and `packages/database` before the backend tests; run tests through the repo tooling (`run-check.ts`, `run-act-with-checks.ts`), not bare pnpm; compare with `mailbox-runner/test-baseline.json`.
+- [x] **Task 1: Start from a current master** (AC 1)
+  - [x] `git fetch origin master`, merge `origin/master` into the working branch (merge, never rebase). Confirm that 16.1 (`0115_good_masked_marvel`), 16.4 (`SCOUT_CONDITION_FIELDS`) and 15.3 (history branch) are on it.
+  - [x] Read the end of `packages/database/migrations/meta/_journal.json`. Migration B takes the next index after the newest on `master` (expected `116`). **Check the other open pull requests that add a migration** (`gh pr list`, look at their `packages/database/migrations` files); if another one lands first, delete the unmerged migration file, snapshot and journal entry and generate again (contracts 3, "Procedure").
+- [x] **Task 2: Table, schema and migration B** (AC 1)
+  - [x] `packages/database/schema.ts`: declare `eventCatalogueChanges` (`xact_id` `bigint({ mode: 'number' })` primary key, `n` `bigint({ mode: 'number' })` not null default 1; no `...timestamps`, no index, no other column), with a comment block that names every hand-written part (function, five triggers, row level security, base row).
+  - [x] `pnpm --filter @festgrid/database run generate` (never hand-set `when` or the journal entry). Then hand-append to the generated SQL file, in this order, each separated by `--> statement-breakpoint`: `ENABLE ROW LEVEL SECURITY` with no policy; the base row `INSERT ... (0, 0) ON CONFLICT (xact_id) DO NOTHING`; `CREATE OR REPLACE FUNCTION public.record_event_catalogue_change()` (copy the SQL from contracts 3.3 verbatim, one statement) and `REVOKE ALL ON FUNCTION ... FROM PUBLIC`; the five triggers (`DROP TRIGGER IF EXISTS` then `CREATE TRIGGER`, so a second run is a no-op). Header comment in the style of `0114` / `0115` (what is hand-edited and why).
+  - [x] The column lists of the three `UPDATE OF ... WHEN (...)` triggers are AD-71 rule 5, listed in "Migration B and the column list" below. No Supabase-only object: the same file runs on plain Postgres 16.
+- [x] **Task 3: The code file `catalogue-version.ts`** (AC 3, 4, 5)
+  - [x] Create `apps/backend/src/lib/events/catalogue-version.ts` with `EVENT_SEARCH_RULES_VERSION = 1`, `CATALOGUE_CHANGE_COLUMNS` (the one place the column list is written in code), `readCatalogueVersion()` and `compactCatalogueChanges()` as in contracts 7.2 (details in "The code file" below).
+- [x] **Task 4: GraphQL and resolver** (AC 3)
+  - [x] `apps/backend/src/schema/events.graphql`: add `catalogueVersion: String` to `EventConnection` with a comment (Story 16.3, null on `Query.discovery` and `history`).
+  - [x] `resolvers.ts`, `Query.events` only (own lines; leave the `history` branch at the top and `discovery` untouched): when `getRequestedFieldNames(info).has('catalogueVersion')`, await `readCatalogueVersion()` as its own statement before the first statement that reads `events`, `schedules` or `posts` for the list, and put the value on every return of the flat and the windowed (`perDayLimit`) path, the early empty return included.
+  - [x] Run codegen in `apps/backend` (and in `apps/web` if its generated schema file changes: generated files are never edited by hand, take either side on a conflict and run codegen).
+- [x] **Task 5: Sweep step** (AC 4)
+  - [x] `lib/job-engine/run-job-engine-sweep.ts`: add `compactCatalogue: () => Promise<number>` to `JobEngineSweepSteps`, to `defaultSteps` (`compactCatalogueChanges`) and to the `counted` list **after `recomputeHighlights` and before the `retention` call** (the `counted` loop already runs before `retention`), message `folded {n} catalogue change row(s) into the base row`. Update every object that builds a `JobEngineSweepSteps` (`run-job-engine-sweep.test.ts`; grep for others).
+- [x] **Task 6: Row-count harness** (AC 6)
+  - [x] `apps/backend/scripts/run-tests-with-row-count-ratchet.ts`: call `compactCatalogueChanges()` immediately before each `snapshotCounts()` (the "before" and the "after"), so the table stays at its base row (count 1 to 1). Keep the rest of the script unchanged. A fold that fails must fail the wrapper loudly (it must never hide a leak).
+- [x] **Task 7: Database test for the table and triggers** (AC 1, 2) `packages/database/event-catalogue-changes.schema.test.ts` (or `apps/backend/src/lib/events/catalogue-version.db.test.ts`, whichever has the connections the cases need; see "Tests" below).
+  - [x] The seven behaviours of AC 1, each with its negative.
+  - [x] The writers of AC 2, through the real function where a precedent exists (table in "Tests").
+- [x] **Task 8: Column-coverage test** (AC 5) `apps/backend/src/lib/events/catalogue-version.columns.test.ts` (design in "The column test").
+- [x] **Task 9: Resolver tests** (AC 3) in `apps/backend/src/schema/` (a `catalogue-version.test.ts` beside the other query-count tests): not requested = no extra statement; requested = exactly one more, issued before the events select; failed read gives `null` and the list; `Query.discovery` and `history: true` give `null` when asked.
+- [x] **Task 10: Sweep tests** (AC 4) in `run-job-engine-sweep.test.ts` (step is called before `retention`; a throwing step does not stop the others) and a database test of `compactCatalogueChanges` (sum unchanged; nothing to fold gives 0 and writes nothing; two at once over two connections keep the sum).
+- [x] **Task 11: Time comparison** (AC 6) see "Cost evidence". Record the numbers and the commands in the Completion Notes.
+- [x] **Task 12: Documentation** (AC 7) `2-backend.md` (new section "Catalogue version (Story 16.3)"), `3-database.md` (RLS list line, new section "Event catalogue changes (Story 16.3)"), `architecture-diagram.md` (the sweep line).
+- [x] **Task 13: Verify** (AC 1 to 8) see the Verification Plan. Rebuild the dist of `packages/domain` and `packages/database` before the backend tests; run tests through the repo tooling (`run-check.ts`, `run-act-with-checks.ts`), not bare pnpm; compare with `mailbox-runner/test-baseline.json`.
 
 ## Dev Notes
 
@@ -304,12 +308,12 @@ No new library or version. Drizzle ORM `^0.30.10` and `drizzle-kit ^0.21.2` are 
 
 ## Pre-Coding Approval Gate
 
-State: **pending approval** (the owner answers this gate; a message from another session or a sub-agent is not the owner's answer. Owner, 2026-12-27, `decisions/s-C21.md`, "For every story in this batch").
+State: **approved by the owner on 2026-12-27** (source: `decisions/s-C21.md`, "Gate approval 2026-12-27", and the gate answers recorded there: migration B is one migration, no `EXCEPTION` block, stop-and-report at more than 20% slower, direct SQL in a writer test only where the real function needs heavy setup and the test names it, a column AD-71 rule 5 does not list is a stop-and-ask). Original wording kept: (the owner answers this gate; a message from another session or a sub-agent is not the owner's answer. Owner, 2026-12-27, `decisions/s-C21.md`, "For every story in this batch").
 
-- [ ] Scope confirmation: AC 1 to 8 as written; one table, one function, five triggers, one field, one sweep step, one harness change, tests and documentation; no web, `packages/domain`, `lambdas/notifier.ts` or infrastructure change.
-- [ ] Architecture and boundary confirmation: contracts 3.3 verbatim for the table, function and triggers; the column list is AD-71 rule 5, written once in `catalogue-version.ts`; the code file is backend-only; the version read is one awaited statement before the search and only when requested; the sweep step is a counted step before `retention` in `run-job-engine-sweep.ts`; `history` and `Query.discovery` give `null`.
-- [ ] Testing plan confirmation: the cases of the Verification Plan, with the row-count ratchet kept clean and the cost evidence recorded.
-- [ ] Choices that go beyond the epic's wording, each with its source (confirm or change):
+- [x] Scope confirmation: AC 1 to 8 as written; one table, one function, five triggers, one field, one sweep step, one harness change, tests and documentation; no web, `packages/domain`, `lambdas/notifier.ts` or infrastructure change.
+- [x] Architecture and boundary confirmation: contracts 3.3 verbatim for the table, function and triggers; the column list is AD-71 rule 5, written once in `catalogue-version.ts`; the code file is backend-only; the version read is one awaited statement before the search and only when requested; the sweep step is a counted step before `retention` in `run-job-engine-sweep.ts`; `history` and `Query.discovery` give `null`.
+- [x] Testing plan confirmation: the cases of the Verification Plan, with the row-count ratchet kept clean and the cost evidence recorded.
+- [x] Choices that go beyond the epic's wording, each with its source (confirm or change):
   1. **One migration, generated for the table and hand-appended for the rest** (not a second `--custom` migration). Source: contracts 3 ("Two migrations", procedure: generate, then hand-edit); owner's "`drizzle-kit generate` (its `--custom` form for the hand-written SQL)" read as: use `--custom` only if a split is ever needed.
   2. **No `EXCEPTION` block in the trigger function.** Source: contracts 3.3 (the function as written); AD-71 purpose (a swallowed error is a missed change); cost (sub-transaction per row). "Never make an event write fail" is proven by the restricted-role test and the cost run.
   3. **`compactCatalogueChanges` returns the number of rows folded** by wrapping the contract statement in a count (the contract signature says "rows folded"; the contract SQL itself returns nothing).
@@ -318,26 +322,26 @@ State: **pending approval** (the owner answers this gate; a message from another
   6. **Direct SQL accepted for a writer test only where the real function needs heavy setup**, and only if the test names the function it stands for.
   7. **The spine's PLANNED markers are not edited here** (as in 16.1); they change with the stories that build the client side.
   8. **A column found by the column test that AD-71 rule 5 does not list is a spine change, not a silent trigger change:** stop and ask.
-- [ ] Explicit approval state: **pending** (set to approved only by the owner's answer, with its source and date).
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep found no prerequisite story for 16.3 (it names G1-4, G1-5 and G3-1 as acceptance criteria); Gate 2 not applicable (no UI); Stories 16.1, 16.4 and 15.3 are `done` on `master`. Confirm only that no gap was found.
+- [x] Explicit approval state: **approved** by the owner, 2026-12-27 (`decisions/s-C21.md`, "Gate approval 2026-12-27").
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep found no prerequisite story for 16.3 (it names G1-4, G1-5 and G3-1 as acceptance criteria); Gate 2 not applicable (no UI); Stories 16.1, 16.4 and 15.3 are `done` on `master`. Confirm only that no gap was found.
 
 ## Testing Requirements
 
-- [ ] Integration tests: the database test (AC 1, 2), the column test (AC 5), the resolver and query-count tests (AC 3), the sweep tests (AC 4), the `row-level-security.test.ts` addition. Unhappy paths: a restricted role cannot write the table, a failed read gives `null` and still returns the list, a throwing sweep step does not stop the others, an unchanged value and a rollback do not count, a column removed from the list fails the column test.
-- [ ] E2E tests: none; no user flow exists yet (the first is Story 16.10). State this in the Completion Notes (`testing.md`: E2E for critical user flows only).
-- [ ] No `packages/domain` unit-test item: nothing is added there.
-- [ ] Row-count ratchet: every test that commits cleans up what it created; the harness fold keeps the table at its base row; `pnpm --filter backend test` leaves no row.
-- [ ] Time in tests: the sweep and resolver tests pass a fixed `now`; no assertion depends on the real clock for an exact value.
-- [ ] Query count: `enableQueryDebug` / `getExecutedQueryCount`, the same helper `event-merges.test.ts` uses.
+- [x] Integration tests: the database test (AC 1, 2), the column test (AC 5), the resolver and query-count tests (AC 3), the sweep tests (AC 4), the `row-level-security.test.ts` addition. Unhappy paths: a restricted role cannot write the table, a failed read gives `null` and still returns the list, a throwing sweep step does not stop the others, an unchanged value and a rollback do not count, a column removed from the list fails the column test.
+- [x] E2E tests: none; no user flow exists yet (the first is Story 16.10). State this in the Completion Notes (`testing.md`: E2E for critical user flows only).
+- [x] No `packages/domain` unit-test item: nothing is added there.
+- [x] Row-count ratchet: every test that commits cleans up what it created; the harness fold keeps the table at its base row; `pnpm --filter backend test` leaves no row.
+- [x] Time in tests: the sweep and resolver tests pass a fixed `now`; no assertion depends on the real clock for an exact value.
+- [x] Query count: `enableQueryDebug` / `getExecutedQueryCount`, the same helper `event-merges.test.ts` uses.
 
 ## Deliverables Checklist
 
-- [ ] Migration `0116_*` (or the next free index) with snapshot and journal entry (strictly increasing `when`), applied twice locally
-- [ ] `eventCatalogueChanges` in `schema.ts`; `catalogue-version.ts`; `EventConnection.catalogueVersion`; the `Query.events` read; the sweep step; the harness fold
-- [ ] The database test, the column test, the resolver tests and the sweep tests, all green
-- [ ] `docs/infrastructure/2-backend.md`, `3-database.md` and the sweep line of `architecture-diagram.md` updated
-- [ ] `tsc`, lint and codegen clean; `row-level-security.test.ts` includes the table
-- [ ] Completion Notes record: the pre-coding choices as approved, the local migration run (fresh and from 0115), the cost numbers (suite and extraction write, before and after), the legal-documents line, and that no E2E test applies
+- [x] Migration `0116_*` (or the next free index) with snapshot and journal entry (strictly increasing `when`), applied twice locally
+- [x] `eventCatalogueChanges` in `schema.ts`; `catalogue-version.ts`; `EventConnection.catalogueVersion`; the `Query.events` read; the sweep step; the harness fold
+- [x] The database test, the column test, the resolver tests and the sweep tests, all green
+- [x] `docs/infrastructure/2-backend.md`, `3-database.md` and the sweep line of `architecture-diagram.md` updated
+- [x] `tsc`, lint and codegen clean; `row-level-security.test.ts` includes the table
+- [x] Completion Notes record: the pre-coding choices as approved, the local migration run (fresh and from 0115), the cost numbers (suite and extraction write, before and after), the legal-documents line, and that no E2E test applies
 
 ## Out of Scope
 
@@ -351,17 +355,17 @@ State: **pending approval** (the owner answers this gate; a message from another
 
 ## Definition of Done
 
-- [ ] AC satisfaction (AC 1 to 8)
-- [ ] Required tests passing (database test, column test, resolver and sweep tests, `row-level-security.test.ts` through the backend row-count ratchet), compared with `mailbox-runner/test-baseline.json`
-- [ ] Lint and type checks passing for touched packages (`@festgrid/database`, `backend`), codegen without diff
-- [ ] Accessibility: not applicable (no navbar, list, detail or control change)
-- [ ] The migration applied twice on a local database; the production check after the merge is the owner's step
-- [ ] The cost numbers are in the Completion Notes and within the stop rule, or the owner has seen them
+- [x] AC satisfaction (AC 1 to 8)
+- [x] Required tests passing (database test, column test, resolver and sweep tests, `row-level-security.test.ts` through the backend row-count ratchet), compared with `mailbox-runner/test-baseline.json`
+- [x] Lint and type checks passing for touched packages (`@festgrid/database`, `backend`), codegen without diff
+- [x] Accessibility: not applicable (no navbar, list, detail or control change)
+- [x] The migration applied twice on a local database; the production check after the merge is the owner's step
+- [x] The cost numbers are in the Completion Notes and within the stop rule, or the owner has seen them
 
 ## Completion Status
 
-- [ ] Implementation not started. Status `ready-for-dev` (story created 2026-12-27, slice C21). The Pre-Coding Approval Gate above is pending and is the owner's to answer.
-- Legal docs: not yet assessed by the dev. Creation-time view for the dev to confirm: no trigger of CLAUDE.md section 8 applies (no personal data, vendor, cookie, retention, sign-in, notification, AI use or user content; a bare change counter of the event catalogue), so the Completion Notes should say `Legal docs: no change`.
+- [x] Implementation complete, status `review` (dev run 2026-12-27, slice C21). The Pre-Coding Approval Gate was approved by the owner on 2026-12-27 (`decisions/s-C21.md`).
+- Legal docs: no change (confirmed by the dev: no trigger of CLAUDE.md section 8 applies; the table holds a bare change counter, no personal data, vendor, cookie, retention change, sign-in method, notification, AI use or user content).
 - Backlog board: this story matched no backlog row (no row's `ref` names a proposal this story derives from, and none of the open Scout rows is about the catalogue version); no promotion and no child row.
 
 Ultimate context engine analysis completed - comprehensive developer guide created.
@@ -370,18 +374,73 @@ Ultimate context engine analysis completed - comprehensive developer guide creat
 
 ### Agent Model Used
 
-_To be filled by the dev agent._
+Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, 2026-12-27.
 
 ### Implementation Plan
 
-_To be filled by the dev agent._
+Followed the Tasks in order. Decisions taken while building (none changes an AC):
+
+- **Migration B** is `0116_low_shotgun` (journal idx 116, `when` generated, newer than 0115). `drizzle-kit generate` wrote the table; the RLS, base row, function, `REVOKE` and the five triggers are hand-appended to the same file with `--> statement-breakpoint` between them, each trigger as `DROP TRIGGER IF EXISTS` then `CREATE TRIGGER`. No other open pull request adds a migration (checked through the REST API: PRs 509, 388, 315 and 87 touch none). Applied twice to the local database, and twice to a fresh scratch database (second run a no-op), which was then dropped.
+- **`catalogue-version.ts`**: `compactCatalogueChanges` wraps the contract statement as `moved` (DELETE ... RETURNING n), `folded` (the INSERT ... ON CONFLICT, a data-modifying CTE that runs even though nothing selects from it) and a final `SELECT count(*) FROM moved`. Both functions take an optional executor (default `db`; Gate choice 4 for the read, the same for the fold so a test can run it over a transaction or a second connection). The error log line carries the error name only.
+- **`Query.events`**: the read sits right after the argument checks (before the auth probe, the user-settings read and the first statement that reads `events`); the value is on the early empty return and the return of the windowed path, and on the flat return. The `history` branch is untouched and still first; `Query.discovery` is untouched (null).
+- **Column test**: introspects the real field map, the visibility conditions and the rendered default order. Generated-column sources are read from `information_schema.generation_expression`, so a new generated column needs no hand-kept mapping. A column the list holds but no walked field reads is flagged unless it is one of three join keys (`events.post_id`, `schedules.event_id`, `schedules.is_main_schedule`), named in the test. It found no column that AD-71 rule 5 lacks, so no stop-and-ask was triggered.
+- **Writer test** uses the real functions for extraction (`writeIngestionDecision`), moderator correction (`submitCorrection`), hide and restore (`restoreEvent`), merge and undo (`mergeEvents`, `undoEventMerge`), favorite, calendar, view and report (mutations), `recomputeStaleHighlights` and `saveRefreshedPostImages`. Direct SQL stands in for ONE writer, the pin repair (`clear-online-only-pins.ts` / `regeocode-never-attempted-pins.ts`), and the test names it (Gate choice 6).
+- **Database test** (`packages/database/event-catalogue-changes.schema.test.ts`) commits one seed event, schedule, post and profile and deletes them in `afterAll`; every writing case is a rolled-back transaction; the overlapping-transaction case uses two extra single-connection clients.
 
 ### Debug Log References
 
+- `drizzle-kit generate`; `pnpm --filter @festgrid/database run migrate` twice (clean); a scratch database migrated twice (5 triggers, base row `(0, 0)`); codegen run twice (no further diff).
+- A first run of the database test failed on `events.slug` / `schedules.slug` (no database default: the application makes them); fixtures now give a slug. The role case needs `bypassrls` on the stand-in role (RLS is on for `events`); a real script role has it too.
+
 ### Completion Notes List
 
+- **Pre-coding choices as approved** (owner, 2026-12-27): one migration (generate for the table, hand-append the rest); no `EXCEPTION` block; the fold returns the number of rows folded; optional executor on the read; stop rule at 20% slower for an extraction write (not reached, see below); direct SQL in a writer test only where the real function needs heavy setup, naming the function (one case, the pin repair); the spine's PLANNED markers not edited; a column AD-71 rule 5 does not list would be a stop-and-ask (none found).
+- **Cost evidence (AC 6)**, local Postgres 16 in the dev container (a shared machine, not quiet; phases alternate per round so a slow minute hits both):
+  - One extraction write: `NODE_ENV=test GEOAPIFY_API_KEY=test-geoapify-key npx tsx scripts/measure-catalogue-trigger-cost.ts 200 3` in `apps/backend` (committed script; refuses a non-local database): 600 writes per phase of `writeIngestionDecision` (an event, two schedules, post links). Triggers disabled: median 3.63 ms, p95 6.10 ms. Triggers enabled: median 3.61 ms, p95 5.58 ms. Difference: median -0.7 %, p95 -8.7 % (noise). Far below the 20 % stop rule.
+  - Whole backend suite (`pnpm test` in `apps/backend`, which runs `run-tests-with-row-count-ratchet.ts`, `GEOAPIFY_API_KEY=test-geoapify-key`): 1,932 s with the five triggers enabled, 1,889 s with them disabled (`ALTER TABLE ... DISABLE TRIGGER`, re-enabled after; +2.3 %). ONE run each, not two: a run takes about 32 minutes, so the plan's "twice, median" was not done; the difference is within what run-to-run variation on this machine could explain. The row-count ratchet reported no leak in either run (the harness fold keeps `event_catalogue_changes` at its base row).
+- **Verification Plan commands run**:
+  - `run-check.ts --kind lint` (8 of 8 tasks) and `--kind build` (8 of 8) pass, unfiltered.
+  - `@festgrid/database` vitest: 9 files, 70 tests pass (includes the new database test, `migrations-journal-order.ratchet.test.ts` and `delete-order.test.ts`); `test:seed` passes (2 of 2).
+  - Backend suite (full, run directly, because the summary of `run-check.ts --kind test` did not list the backend failures): 4,585 tests, 4,548 pass, 32 fail. **All 32 are outside this story and fail without it**: `scraper.test.ts` daily-batch (4 suites), `get-scrape-targets` and `scrape backoff` (`Invalid time value`); confirmed for `scrape-backoff.test.ts` with this story's changes stashed (5 of 14 fail at HEAD too). `mailbox-runner/test-baseline.json` (2026-12-01, 0 failures) predates them. Every file of this story passes: `catalogue-version.test.ts` (5), `catalogue-version.columns.test.ts` (4), `catalogue-version.writers.test.ts` (8 cases), `schema/catalogue-version.test.ts` (8), `run-job-engine-sweep.test.ts`, `row-level-security.test.ts`, `auth-surface.ratchet.test.ts`, `merge-events-grants.test.ts`.
+  - `run-check.ts --kind test` (all workspaces, 325 s) fails on the same pre-existing backend tests and on 41 `infrastructure` (CDK asset bundling) tests; this story changes nothing in `apps/infrastructure`.
+  - Codegen: `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts` changed by the one field and are stable under a second run.
+- **E2E**: none applies. No user flow exists yet (the first is Story 16.10); the web does not ask for the field.
+- **Legal docs: no change.**
+- **Owner steps, not done here:** merge to `master`, and the production check after the deploy (table has its base row, five triggers exist, RLS on).
+- **Variances recorded, not AC changes:** `apps/web/src/generated/graphql.ts` (generated, never hand-edited) changed because the shared schema gained the field; `blank-expired-post-captions.test.ts` builds a `JobEngineSweepSteps` and got the new member; `compactCatalogueChanges` also takes an optional executor. With the triggers disabled for the timing run, this story's own "version changes" cases fail by design (that run's 41 failures).
+
 ### File List
+
+New:
+- `packages/database/migrations/0116_low_shotgun.sql`
+- `packages/database/migrations/meta/0116_snapshot.json`
+- `packages/database/event-catalogue-changes.schema.test.ts`
+- `apps/backend/src/lib/events/catalogue-version.ts`
+- `apps/backend/src/lib/events/catalogue-version.test.ts`
+- `apps/backend/src/lib/events/catalogue-version.columns.test.ts`
+- `apps/backend/src/lib/events/catalogue-version.writers.test.ts`
+- `apps/backend/src/schema/catalogue-version.test.ts`
+- `apps/backend/scripts/measure-catalogue-trigger-cost.ts`
+
+Modified:
+- `packages/database/schema.ts`
+- `packages/database/migrations/meta/_journal.json`
+- `apps/backend/src/schema/events.graphql`
+- `apps/backend/src/schema/resolvers.ts` (`Query.events` only, plus one import)
+- `apps/backend/src/generated/resolvers-types.ts` (generated)
+- `apps/web/src/generated/graphql.ts` (generated)
+- `apps/backend/src/lib/job-engine/run-job-engine-sweep.ts`
+- `apps/backend/src/lib/job-engine/run-job-engine-sweep.test.ts`
+- `apps/backend/src/lib/posts/blank-expired-post-captions.test.ts`
+- `apps/backend/scripts/run-tests-with-row-count-ratchet.ts`
+- `apps/backend/src/db/row-level-security.test.ts`
+- `docs/infrastructure/2-backend.md`
+- `docs/infrastructure/3-database.md`
+- `docs/infrastructure/architecture-diagram.md`
+- `_bmad-output/implementation-artifacts/16-3-tell-clients-when-the-event-catalogue-has-changed.md` (this file)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (status)
 
 ## Change Log
 
 - 2026-12-27: story created from `epics.md` "Story 16.3", `scout-shared-contracts.md` 3.3, 7.1, 7.2, 11, 12.1, spine AD-71 and the C21 decisions (status `ready-for-dev`).
+- 2026-12-27: Story 16.3 implemented (migration 0116, `catalogue-version.ts`, `EventConnection.catalogueVersion`, sweep step `compactCatalogue`, harness fold, tests, documentation); cost evidence recorded; status `review`.

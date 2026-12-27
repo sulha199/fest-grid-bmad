@@ -175,7 +175,7 @@ test('a log scan: the step and the sweep line carry no caption text and no post 
     await runJobEngineSweep({
       ...defaultSteps,
       expireJobs: noop, expireQueuedJobs: noop, settleFollowers: noop, readmitWaitingJobs: noop, promoteQueuedJobs: noop,
-      reinvokeStranded: noop, collectLateResults: noop, deleteExpiredRegistrationPhones: noop, healDisplayFlags: noop, recomputeHighlights: noop,
+      reinvokeStranded: noop, collectLateResults: noop, deleteExpiredRegistrationPhones: noop, healDisplayFlags: noop, recomputeHighlights: noop, compactCatalogue: noop,
       retention: async () => {}, announceEnded: noop,
       blankExpiredPostCaptions: () => blankExpiredPostCaptions({ now: NOW, postIds: [post.id] }),
     });

@@ -447,6 +447,7 @@ export enum EventCategory {
 
 export type EventConnection = {
   __typename?: 'EventConnection';
+  catalogueVersion?: Maybe<Scalars['String']['output']>;
   discovery?: Maybe<DiscoveryInfo>;
   hasMore: Scalars['Boolean']['output'];
   items: Array<Event>;

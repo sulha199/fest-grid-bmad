@@ -422,6 +422,7 @@ export type EventCategory =
 
 export type EventConnection = {
   __typename?: 'EventConnection';
+  catalogueVersion?: Maybe<Scalars['String']['output']>;
   discovery?: Maybe<DiscoveryInfo>;
   hasMore: Scalars['Boolean']['output'];
   items: Array<Event>;
@@ -3009,6 +3010,7 @@ export type EventResolvers<ContextType = GraphQLContext, ParentType extends Reso
 }>;
 
 export type EventConnectionResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['EventConnection'] = ResolversParentTypes['EventConnection']> = ResolversObject<{
+  catalogueVersion?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   discovery?: Resolver<Maybe<ResolversTypes['DiscoveryInfo']>, ParentType, ContextType>;
   hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   items?: Resolver<Array<ResolversTypes['Event']>, ParentType, ContextType>;

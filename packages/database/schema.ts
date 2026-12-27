@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, timestamp, boolean, date, time, jsonb, doublePrecision, integer, smallint, pgEnum, index, unique, uniqueIndex, primaryKey, customType as drizzleCustomType, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, timestamp, boolean, date, time, jsonb, doublePrecision, integer, smallint, bigint, pgEnum, index, unique, uniqueIndex, primaryKey, customType as drizzleCustomType, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
 import { LocationDetails, LocationResolution, EventLink, ScheduleStage, ScheduleStageSource, DatePrecision, DiscoveryBucketBuiltBy, ScoutTimeWindow, ScoutLocationKind, EventType, EventCategory, REGISTRATION_OPTION_TYPES, REGISTRATION_OPTION_SOURCES } from '@festgrid/shared-types';
@@ -1069,6 +1069,18 @@ export const featureInterests = pgTable('feature_interests', {
 }, (t) => ({
   pk: primaryKey({ columns: [t.userId, t.featureId] }),
 }));
+
+// Story 16.3 (Epic 16 Scout, AD-71; scout-shared-contracts.md 3.3): the change counter of the event catalogue. One row per writing
+// transaction that changed what the event list shows, folded into the base row (xact_id 0) by the 5-minute sweep. The application only
+// runs `sum(n)` and the fold in SQL (lib/events/catalogue-version.ts); it never reads `xact_id` (a bigint would lose precision past 2^53).
+// Hand-written in migration 0116 (drizzle-kit 0.21 drops them): ENABLE ROW LEVEL SECURITY with no policy (server-only), the base row
+// (0, 0), the function public.record_event_catalogue_change() (SECURITY DEFINER, empty search_path) with its REVOKE, and the five
+// triggers on events, schedules and posts. The column lists of the three UPDATE triggers are CATALOGUE_CHANGE_COLUMNS in code.
+export const eventCatalogueChanges = pgTable('event_catalogue_changes', {
+  // 0 is the base row; every other row is a transaction id (pg_current_xact_id, 64 bits).
+  xactId: bigint('xact_id', { mode: 'number' }).primaryKey(),
+  n: bigint('n', { mode: 'number' }).notNull().default(1),
+});
 
 export const calendarAdditions = pgTable('calendar_additions', {
   id: uuid('id').defaultRandom().primaryKey(),
