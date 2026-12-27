@@ -4893,3 +4893,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: code review of story-16-3-tell-clients-when-the-event-catalogue-has-changed, round 3 (2026-12-27). 4 findings."}
+
+
+  FIND-261227-f8y:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Consent record: ratchet is a text scan, one-active-row not index-held, codegen fix is fragile, soft-deleted user can write",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-17-1-require-consent-on-a-screen-after-the-first-sign-in (2026-12-27). 4 findings."}

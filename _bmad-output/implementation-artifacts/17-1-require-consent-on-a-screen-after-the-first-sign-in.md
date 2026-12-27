@@ -5,7 +5,7 @@
 - Epic: 17 (Public Launch Readiness)
 - Story ID: 17.1
 - Story key: `17-1-require-consent-on-a-screen-after-the-first-sign-in`
-- Status: review
+- Status: in-progress
 - Process tier: Full
 - Scope: **API, database migration and seed only.** The screen, the sign-in links, the Settings confirmation, the flag rule and the legal text are Story 17.1a (`17-1a-show-the-consent-screen-and-opt-in-on-the-web`). No change under `apps/web` except the regenerated `apps/web/src/generated/graphql.ts`.
 - Depends on: none. The API parts of 15.7 to 15.10 are on `master` (`personalization-controls.ts`, `read-discovery-settings.ts`, `daily-user-rebuild.ts`, `Mutation.updateUserSettings`).
@@ -327,3 +327,20 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-27; development 
 
 - 2026-12-27: Story created (`bmad-create-story`) from `epics.md` "Story 17.1", the Epic 17 readiness report (swept) and the owner's decisions file for batch `p-17.1`.
 - 2026-12-27: Story 17.1 implemented (`bmad-dev-story`): consent domain folder, `user_consents` table and migrations, personalization off by default in three places with the data clean-up, consent store and accept transaction, `myConsentStatus` and `acceptConsent`, the 18+/consent rule on `updateUserSettings`, seed rows, ratchets, tests, generated files and docs. Status `review`.
+
+### Review Findings
+
+Code review 2026-12-27 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; diff `origin/master...HEAD`, 57 files). Review was static: no test suite was run by the reviewers.
+
+- [ ] [Review][Patch] `acceptConsent` creates a `user_settings` row before the version check and before a `CONSENT_REQUIRED` refusal, so a stale or refused call with a personalization answer is not "nothing written" (AC 3, AC 4) [apps/backend/src/schema/resolvers.ts:1561]. Move the `LEGAL_VERSION_MISMATCH` check ahead of `getOrCreateUserSettings`, and add a test for a fresh user (no settings row) with a stale version and with a refused "on".
+- [ ] [Review][Patch] The `REFUSED` log action of AC 13 is never emitted (`CONSENT_REQUIRED` and `LEGAL_VERSION_MISMATCH` map to errors with no log line; `2-backend.md` lists three actions) [apps/backend/src/lib/consent/accept-consent.ts:51, apps/backend/src/lib/discovery/personalization-controls.ts:59]. Log `{ event: 'consent_changed', action: 'REFUSED', durationMs }` only, and add it to the doc.
+- [ ] [Review][Patch] `3-database.md` names migration 0116 for the default change; it is 0117 (0116 is Story 16.3) [docs/infrastructure/3-database.md:99].
+- [ ] [Review][Patch] Two tests do not test what they say: the "lower version" assertion is guarded by `if (V > 1)` and never runs with `V = 1`; the "older TERMS row stays" case inserts `V + 100`, a higher version [apps/backend/src/schema/consent.test.ts:122, :167]. Insert a real lower version by lowering the row after a pinned accept, or assert on a table-level fixture that does not depend on the constant.
+- [x] [Review][Defer] Single-writer ratchet is a text scan: `.set(variable)` and `lib/test-support/` pass it [apps/backend/src/lib/consent/user-consents-single-writer.ratchet.test.ts] — deferred, hardening
+- [x] [Review][Defer] "One active PERSONALIZATION row per user" is held by the discovery lock and a `NOT EXISTS`, not by an index [apps/backend/src/lib/consent/consent-store.ts] — deferred, already named in the code comment
+- [x] [Review][Defer] `fix-codegen.js` removes the duplicate input type by matching its first field; a new field that sorts before it breaks the match [apps/web/fix-codegen.js] — deferred, fragile
+- [x] [Review][Defer] A soft-deleted user with a live session can still write a consent row [apps/backend/src/lib/consent/accept-consent.ts] — deferred, same as every other mutation
+
+Dismissed as noise or decided (17): legal documents not changed (owner decision, Story 17.1a); the data migration deleting user buckets (owner approved); the Settings "on" switch refused until 17.1a (AC 5, owner); terms not enforced on other writes (AC 9, `FIND-261227-s2r`); `adultConfirmed` not stored (AC 3 by design); no `withdrawn_at >= accepted_at` CHECK (Design decisions); `termsAccepted` counts a higher version (AC 1, documented); `adultConfirmed` alone changing nothing (Testing Requirements); a repeated "on" refused when the flag is on with no consent row and no confirmation (AC 4 wording; reachable only by a hand-edited row); a stale active consent letting a later "on" skip the confirmation (AC 4 wording); the migration running while old code serves (deploy order in Dev Notes); the log not saying `PERSONALIZATION_ON` when only a consent row changed (cosmetic); the test seam in production code (pattern of Story 15.10); pinned statement counts (written with their reason, as required); `FIXTURE_USERS[0]` and `[1]` hard-coded (AC 11 names them); the duplicated CHECK-list test; the fixtures relying on the old default (not verified, no e2e spec reads the flag).
+
+Note for the owner: the owner's decisions file says the test suites have not been run since the merge of master (migrations renumbered to 0117 and 0118). The Completion Notes' test and migration runs were made before that merge. They should be run again before the pull request is merged.

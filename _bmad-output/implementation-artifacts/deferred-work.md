@@ -1872,3 +1872,10 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `PERSONALIZATION` consent stays active across a new legal version by design (accepting a version changes no choice); if counsel requires re-consent after a material change, a version bump would have to withdraw it, and Story 17.1a's screen would have to show the optional box again.
 - The status read and the accept use the request clock (`accepted_at`, `withdrawn_at`); two API Lambdas with a skew can order a withdrawal a few milliseconds before the acceptance it ends. No CHECK forbids it on purpose.
 - `acceptConsent(personalization: true)` is accepted while the server switch is off (nothing is built); decide with Story 17.1a whether the API should also refuse it, once the web hides the box with the switch off.
+
+## Deferred from: code review of story-17-1-require-consent-on-a-screen-after-the-first-sign-in (2026-12-27)
+
+- The single-writer ratchet of `user_consents` is a text scan: `.set(variable)` and files under `lib/test-support/` pass it.
+- "One active `PERSONALIZATION` row per user" is held by the discovery lock and a `NOT EXISTS`, not by an index.
+- `apps/web/fix-codegen.js` removes the duplicate `UpdateUserSettingsInput` by matching its first field; a new field sorting before `adultConfirmed` would break the match.
+- A soft-deleted user with a live session can still write a consent row (same as other mutations).
