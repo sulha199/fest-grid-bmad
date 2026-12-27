@@ -375,6 +375,20 @@ describe('FavoritesContent', () => {
     expect(screen.getByRole('button', { name: 'Reset filters' })).toBeInTheDocument();
   });
 
+  // Story 11.39: the web hold keeps PUBLIC_SERVICE out of the type list (Story 11.40 lifts it).
+  it('does not offer Public Service in the type list while the web hold is on', async () => {
+    renderWithProviders();
+
+    await waitFor(() => {
+      expect(snapshotCalls.length).toBeGreaterThan(0);
+    });
+
+    openFilterDrawer();
+    fireEvent.click(screen.getByRole('button', { name: 'Type' }));
+    expect(await screen.findByRole('button', { name: 'Festival' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Public Service' })).not.toBeInTheDocument();
+  });
+
   it('refetches a fresh snapshot when filters change', async () => {
     renderWithProviders();
 

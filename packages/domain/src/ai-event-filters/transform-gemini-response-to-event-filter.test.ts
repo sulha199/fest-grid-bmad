@@ -164,3 +164,12 @@ describe('held values', () => it('a held value is dropped with a caveat (Story 1
   assert.deepStrictEqual(result.categories, [EventCategory.MUSIC]);
   assert.strictEqual(messages.length, 2);
 }));
+
+describe('held values: PUBLIC_SERVICE (Story 11.39)', () => it('PUBLIC_SERVICE is dropped with a caveat, next to the ACTIVITY case, and the other types are kept', () => {
+  const messages: string[] = [];
+  const result = transformGeminiResponseToEventFilter({ types: ['PUBLIC_SERVICE', 'FESTIVAL'] }, (m) => messages.push(m));
+  assert.deepStrictEqual(result.types, [EventType.FESTIVAL]);
+  assert.strictEqual(messages.length, 1);
+  const alone = transformGeminiResponseToEventFilter({ types: ['PUBLIC_SERVICE'] }, () => undefined);
+  assert.strictEqual(alone.types, undefined);
+}));

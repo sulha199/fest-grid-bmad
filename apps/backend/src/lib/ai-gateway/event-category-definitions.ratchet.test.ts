@@ -169,9 +169,9 @@ test('Check B positive confirmation (Story 0.54): SCIENCE_AND_ENGINEERING appear
   assert.deepStrictEqual(findUnknownTokens(token), [], `Expected ${token} to no longer be flagged as an unknown token`);
 });
 
-test('Check B (Story 11.27): the taxonomy has 25 categories and 13 types; EVENT_TYPE_BOUNDARIES is non-empty, single-line, and scanned', () => {
+test('Check B (Story 11.27): the taxonomy has 25 categories and 14 types (Story 11.39 added PUBLIC_SERVICE, code-derived); EVENT_TYPE_BOUNDARIES is non-empty, single-line, and scanned', () => {
   assert.strictEqual(Object.values(EventCategory).length, 25);
-  assert.strictEqual(Object.values(EventType).length, 13);
+  assert.strictEqual(Object.values(EventType).length, 14);
   assert.ok(EVENT_TYPE_BOUNDARIES.length >= 1);
   for (const boundary of EVENT_TYPE_BOUNDARIES) {
     assert.ok(boundary.rule.length > 0 && !boundary.rule.includes('\n'), `type boundary ${boundary.id} must be non-empty and single-line`);

@@ -43,34 +43,39 @@ export function mentionsHold(source: string, names: RegExp): boolean {
   return names.test(source)
 }
 
-describe("held input enum values (Story 11.27, lifted by Story 11.28)", () => {
-  it("the web hold is lifted: the constant is empty", () => {
-    // Holding a value again is a deploy-order decision the owner takes (the web deploys before the API); it is not an edit to make a test pass.
+describe("held input enum values (Story 11.27, lifted by Story 11.28, put back for PUBLIC_SERVICE by Story 11.39)", () => {
+  it("the web holds exactly PUBLIC_SERVICE until Story 11.40 lifts it after the Story 11.39 deploy", () => {
+    // Holding a value is a deploy-order decision the owner takes (the web deploys before the API); it is not an edit to make a test pass.
     expect(
-      HELD_INPUT_ENUM_VALUES,
-      "HELD_INPUT_ENUM_VALUES must stay empty. Holding a value again is a deploy-order decision for the owner (the web deploys before the API): do not edit this list to make a test pass.",
-    ).toEqual([])
+      [...HELD_INPUT_ENUM_VALUES],
+      "HELD_INPUT_ENUM_VALUES holds PUBLIC_SERVICE (Story 11.39; Story 11.40 lifts it). Changing it is a deploy-order decision for the owner: do not edit this list to make a test pass.",
+    ).toEqual([EventType.PUBLIC_SERVICE])
   })
 
-  it("with the constant empty every type and category is offered, in declaration order, and `keep` adds nothing", () => {
+  it("every type except the held one and every category is offered, in declaration order; `keep` releases a held value an edited event already carries", () => {
     const types = Object.values(EventType)
     const categories = Object.values(EventCategory)
-    expect(types).toHaveLength(13)
+    const offered = types.filter((type) => type !== EventType.PUBLIC_SERVICE)
+    expect(types).toHaveLength(14)
     expect(categories).toHaveLength(25)
-    expect(withoutHeldInputValues(types)).toEqual(types)
+    expect(withoutHeldInputValues(types)).toEqual(offered)
     expect(withoutHeldInputValues(categories)).toEqual(categories)
-    expect(withoutHeldInputValues(types, ["ACTIVITY"])).toEqual(types)
+    expect(withoutHeldInputValues(types, ["PUBLIC_SERVICE"])).toEqual(types)
+    expect(withoutHeldInputValues(types, ["ACTIVITY"])).toEqual(offered)
     expect(withoutHeldInputValues(categories, ["PARENTING"])).toEqual(categories)
     expect(withoutHeldInputValues(types)).toContain("ACTIVITY")
+    expect(withoutHeldInputValues(types)).not.toContain("PUBLIC_SERVICE")
+    expect(types[types.length - 1]).toBe("OTHER")
+    expect(types[types.length - 2]).toBe("PUBLIC_SERVICE")
     expect(withoutHeldInputValues(categories)).toEqual(expect.arrayContaining(["PARENTING", "NATURE_AND_ADVENTURE"]))
     expect(categories[categories.length - 1]).toBe("OTHER")
   })
 
-  it("the AI-filter prompt keeps its own hold of the three values, separate from the web's", () => {
+  it("the AI-filter prompt keeps its own hold of the four values, separate from the web's", () => {
     expect(
       [...AI_FILTER_HELD_ENUM_VALUES].sort(),
-      "AI_FILTER_HELD_ENUM_VALUES keeps the three values until the Story 11.29 backfill has run. Changing it is a deploy-order decision for the owner (follow-up IDEA-261224-oac): do not edit this list to make a test pass.",
-    ).toEqual([EventType.ACTIVITY, EventCategory.NATURE_AND_ADVENTURE, EventCategory.PARENTING].sort())
+      "AI_FILTER_HELD_ENUM_VALUES keeps the four values until the Story 11.29 backfill has run (Story 11.39 added PUBLIC_SERVICE). Changing it is a deploy-order decision for the owner (follow-up IDEA-261224-oac): do not edit this list to make a test pass.",
+    ).toEqual([EventType.ACTIVITY, EventType.PUBLIC_SERVICE, EventCategory.NATURE_AND_ADVENTURE, EventCategory.PARENTING].sort())
     expect(AI_FILTER_HELD_ENUM_VALUES).not.toBe(HELD_INPUT_ENUM_VALUES)
   })
 

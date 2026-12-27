@@ -859,6 +859,7 @@
     "FUNDRAISER": "Fundraiser",
     "CIVIC": "Civic",
     "ACTIVITY": "Activity",
+    "PUBLIC_SERVICE": "Public Service",
     "OTHER": "Other"
   },
   "EventCategory": {

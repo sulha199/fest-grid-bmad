@@ -2,10 +2,12 @@ import type { GeminiEventPayload } from '@festgrid/domain';
 import {
   TIER_CALL_GENERAL_EVENT,
   applyParticipationModeToTypes,
+  applyPublicServiceToTypes,
   decideEventTiers,
   normalizeCountryCode,
   normalizeLocationKeywords,
   normalizeLocationText,
+  normalizePublicService,
   readEventNaming,
   type TierCallOption,
 } from '@festgrid/domain';
@@ -22,8 +24,8 @@ import {
 
 /*
  * Story 11.4 (AD-60, AD-32, AD-52) -- the post-extraction call: the best-effort text-only requests that run after the main extraction.
- * Arm S (a post with one event) returns locations, options, coreEventName, activityType, registrationAudience, participationMode; arm X (two
- * or more events) returns locations plus the per-event naming, audience and mode; the per-event tier call (multi-event posts only, never on
+ * Arm S (a post with one event) returns locations, options, coreEventName, activityType, registrationAudience, participationMode and (Story
+ * 11.39) publicService; arm X (two or more events) returns locations plus the per-event naming, audience, mode and publicService; the per-event tier call (multi-event posts only, never on
  * the stepped path) returns the options of every event. It replaces `generate-location-keywords.ts`. The prompts are FROZEN
  * (post-extraction-prompts.ts, fingerprint ratchet); this file holds only the request shape, the validation of each part and the
  * application of the validated parts.
@@ -238,6 +240,10 @@ function setNaming(event: GeminiEventPayload, raw: unknown): boolean {
     // Story 11.27: ACTIVITY comes from the mode, not from the main prompt.
     event.types = applyParticipationModeToTypes(event.types ?? [], naming.participationMode);
   }
+  // Story 11.39: `publicService` adds PUBLIC_SERVICE to the types and removes none. It is independent of the four naming fields (a
+  // missing or malformed value leaves the types and does not change the outcome below) and, being a matching input (AD-60 Rule 5),
+  // is applied here and goes no further: no payload field, no column.
+  if (normalizePublicService(asRecord(raw)?.publicService) === true) event.types = applyPublicServiceToTypes(event.types ?? [], true);
   return Object.values(naming).some((value) => value !== null);
 }
 

@@ -77,6 +77,7 @@ export * from './pick-primary-registration-option.js';
 export * from './registration-button-label-key.js';
 export * from './outbound-host-allow-list.js';
 export * from './apply-participation-mode-to-types.js';
+export * from './apply-public-service-to-types.js';
 export * from './dummy-date-label.js';
 export * from './month-date-label.js';
 export * from './select-card-display-schedule.js';

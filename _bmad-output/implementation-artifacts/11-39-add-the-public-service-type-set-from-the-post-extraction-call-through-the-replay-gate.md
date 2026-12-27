@@ -8,7 +8,7 @@ baseline_commit: b0efc8da97d21399846c42dff2d40338deb21e16
 
 - Epic: 11
 - Story ID: 11.39 (sprint-status key `11-39-add-the-public-service-type-set-from-the-post-extraction-call-through-the-replay-gate`)
-- Status: ready-for-dev
+- Status: in-progress (phase 1, the code and its tests, done 2026-12-27 by `bmad-dev-story`, `claude-sonnet-5-5`; phase 2, the owner's gate, waits for Story 11.39a; never `review` before the gate passes, never `done` by an agent)
 - Process tier: Full (GraphQL schema change; post-extraction prompt and schema change)
 - Where: local (the replay gate runs real posts with images on the owner's key; the dev agent never makes a live call, never connects to production and never asks for a key)
 - Slice: L15, stage 2, **phase 1: the code, its tests and the story record**. The replay gate is **phase 2 and belongs to the owner**. Branch `claude/p-11-39`. The owner merges; no agent merges (a merge to master deploys production).
@@ -68,48 +68,48 @@ The acceptance criteria of `epics.md` "Story 11.39" are the contract and are **n
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: The type and the code-derived rule (AC: 1, 5)
-  - [ ] 1.1 `packages/shared-types/src/index.ts`: `PUBLIC_SERVICE` before `OTHER` in `EventType` (with a one-line comment like `ACTIVITY`'s); `CODE_DERIVED_EVENT_TYPES` gains it; extensionless imports only.
-  - [ ] 1.2 Confirm by the ratchet's main and tier assertions and `git diff` on the request-lock folder that the main and tier fingerprints did not move. Before relying on that, run the main and tier assertions once on the unchanged tree to see them green.
-- [ ] Task 2: The second-call text and schemas (AC: 2, 9)
-  - [ ] 2.1 **First** copy the pre-change `POST_CALL_S_SYSTEM`, `POST_CALL_X_SYSTEM`, `buildPostCallSchemaS` and `buildPostCallSchemaX` from `git show origin/master:apps/backend/src/lib/ai-processor/post-extraction-prompts.ts` into the POC script's frozen snapshot (Task 7), then edit the production file. Port wording A **from the POC's `NOTICE`, `NOT_NOTICE` and the substitutions** (`apps/backend/scripts/poc-public-service-call.ts`, `wordingFor('A', ...)`); do not retype or reword the sentences: the equality test of AC 9 is the oracle.
-  - [ ] 2.2 Update the file header comment of `post-extraction-prompts.ts` (it says "NEVER edit"; add that Story 11.39 added `publicService` through the gate and that the fingerprints record only after the gate) and add `publicService` to the matching-inputs sentence. A comment does not move a fingerprint (the ratchet hashes the text and schema, not the source).
-  - [ ] 2.3 `frozen-schema-enums.test.ts`: update only what pins the second-call schemas' property or `required` lists; each change is intentional and recorded (an enum list does not change: the new field is a boolean).
-- [ ] Task 3: The pure function and the reader (AC: 3)
-  - [ ] 3.1 `packages/domain/src/events/apply-public-service-to-types.ts` and its test (true, false, null, undefined, non-boolean, already present, `OTHER` kept, input not mutated); `normalizePublicService` in `extraction-facts.ts` and `extraction-facts.test.ts`; barrel exports; `public-api.test.ts` stays green; 100% coverage.
-- [ ] Task 4: The call (AC: 4)
-  - [ ] 4.1 `post-extraction-call.ts`: apply for arm S and each arm X row, independent of `setNaming`'s outcome; header comment names the new field; no log field added (the line stays counts only).
-  - [ ] 4.2 `post-extraction-call.test.ts`: arm S true, arm X per event (one true, one false), missing field, non-boolean field, failed call, the `naming` outcome unchanged by the field, the types of an event already `PROMOTION` keep it, `OTHER` kept. `extraction-fingerprint-check.ts` is not edited (its stub answer carries no `publicService`; the reader is tolerant).
-  - [ ] 4.3 `event-matching-inputs-not-exposed.ratchet.test.ts`: add `publicService` to the regex and to the negative-control loop; confirm no web, UI or `.graphql` source names it.
-  - [ ] 4.4 Confirm by reading, and record in the Dev Agent Record, that the three callers (`processAiJob`, `processExtractionStep`, `generateReextractionPreview`) and the local re-read (`layer2/read-post.ts`) need no code change (they call `runPostExtractionCall`); that the correction job does not run the second call; and that the tier merge (after the call, `applyTierMerge`) keeps the base member's `types` (see Dev Notes, observation O-1; no change here).
-- [ ] Task 5: The register (AC: 5)
-  - [ ] 5.1 `events.graphql`, then `pnpm codegen` in `apps/backend`, then in `apps/web`; commit both generated files; confirm `apps/web/fix-codegen.js` still runs clean.
-  - [ ] 5.2 `en.json` and `id.json`; run `locales.test.ts`, `schema-consistency.test.ts`, `codegen-consistency.test.ts` unmodified; `seed.test.ts` and `seed-volume.test.ts` unmodified.
-  - [ ] 5.3 `pnpm --filter @festgrid/database run generate` reports "No schema changes" (commit nothing it emits).
-- [ ] Task 6: Readers of the type (AC: 6)
-  - [ ] 6.1 `compose-highlight.ts` row and precedence; `compose-highlight.test.ts` (every existing type pinned, four new cases); 100% coverage.
-  - [ ] 6.2 `compute-display-flags.test.ts`: the pin; the source-scan test of "no special-casing" with its negative control (a new test file, name is the dev agent's call; domain or backend, whichever can read the listed files: the backend test folder reads `packages/domain` through `source-scan.ts`).
-- [ ] Task 7: The POC script keeps working (AC: 9)
-  - [ ] 7.1 Frozen snapshot inside `poc-public-service-call.ts` (text and schema builders, a comment saying why), the script's builders read it; `poc-public-service-call.test.ts` updated and the three new pins added (snapshot fingerprints, the three recorded wording hashes, new production equals arm A). Nothing else in either file changes.
-- [ ] Task 8: The holds (AC: 7)
-  - [ ] 8.1 `HELD_INPUT_ENUM_VALUES` and `AI_FILTER_HELD_ENUM_VALUES` in shared-types; update their comments (Story 11.39 puts the web hold back for this one value; Story 11.40 lifts it); search again for `Object.values(EventType)` in `apps/web/src` and `packages/ui/src` and handle any list that bypasses `withoutHeldInputValues`.
-  - [ ] 8.2 Tests: `held-input-enum-values.ratchet.test.ts` (passes with the non-empty constant; negative controls stay), `home-content.test.tsx`, `feed-content.test.tsx` (and the favorites and account lists if they have tests; add if not, minimal), `correction-dialog.held-input.test.tsx` (absent unless the event carries it), `transform-gemini-response-to-event-filter.test.ts` (dropped with a caveat), `build-filter-extraction-request.test.ts` (ceiling and count unchanged, recorded).
-  - [ ] 8.3 `pnpm --filter web build`.
-- [ ] Task 9: The golden corpus (AC: 8)
-  - [ ] 9.1 Type axis on the fixture shape, four fictional fixtures, offline structure test, the live test's second-call step (opt-in, not run by the dev agent), header comments.
-- [ ] Task 10: The gate figure (AC: 10)
-  - [ ] 10.1 Read `taxonomy-recording-score.ts`, `taxonomy-gate-recording-command.ts`, `score-taxonomy-from-gate-recording.ts` and their tests first: they are the pattern. Pure scorer + barrel line + tests (fictional recording with hand-calculated numbers, every branch, 100% coverage).
-  - [ ] 10.2 The command module and the script, argument errors, path refusals, counts-only output; tests on a fictional recording written to a temp folder outside the checkout. Check the recording's shape: the second-call events are `GateCell.secondCall.events` (`packages/domain/src/extraction-eval/gate-types.ts`); Story 11.39a may change the recording, so Task 12.0 re-checks the scorer against the merged shape.
-- [ ] Task 11: Documents (AC: 11)
-  - [ ] 11.1 PRD mark and sentence, AD-44 Rule 11, `backend-database.md` note (not the AD-61 and `project-context.md` sentences: Task 12).
+- [x] Task 1: The type and the code-derived rule (AC: 1, 5)
+  - [x] 1.1 `packages/shared-types/src/index.ts`: `PUBLIC_SERVICE` before `OTHER` in `EventType` (with a one-line comment like `ACTIVITY`'s); `CODE_DERIVED_EVENT_TYPES` gains it; extensionless imports only.
+  - [x] 1.2 Confirm by the ratchet's main and tier assertions and `git diff` on the request-lock folder that the main and tier fingerprints did not move. Before relying on that, run the main and tier assertions once on the unchanged tree to see them green.
+- [x] Task 2: The second-call text and schemas (AC: 2, 9)
+  - [x] 2.1 **First** copy the pre-change `POST_CALL_S_SYSTEM`, `POST_CALL_X_SYSTEM`, `buildPostCallSchemaS` and `buildPostCallSchemaX` from `git show origin/master:apps/backend/src/lib/ai-processor/post-extraction-prompts.ts` into the POC script's frozen snapshot (Task 7), then edit the production file. Port wording A **from the POC's `NOTICE`, `NOT_NOTICE` and the substitutions** (`apps/backend/scripts/poc-public-service-call.ts`, `wordingFor('A', ...)`); do not retype or reword the sentences: the equality test of AC 9 is the oracle.
+  - [x] 2.2 Update the file header comment of `post-extraction-prompts.ts` (it says "NEVER edit"; add that Story 11.39 added `publicService` through the gate and that the fingerprints record only after the gate) and add `publicService` to the matching-inputs sentence. A comment does not move a fingerprint (the ratchet hashes the text and schema, not the source).
+  - [x] 2.3 `frozen-schema-enums.test.ts`: update only what pins the second-call schemas' property or `required` lists; each change is intentional and recorded (an enum list does not change: the new field is a boolean).
+- [x] Task 3: The pure function and the reader (AC: 3)
+  - [x] 3.1 `packages/domain/src/events/apply-public-service-to-types.ts` and its test (true, false, null, undefined, non-boolean, already present, `OTHER` kept, input not mutated); `normalizePublicService` in `extraction-facts.ts` and `extraction-facts.test.ts`; barrel exports; `public-api.test.ts` stays green; 100% coverage.
+- [x] Task 4: The call (AC: 4)
+  - [x] 4.1 `post-extraction-call.ts`: apply for arm S and each arm X row, independent of `setNaming`'s outcome; header comment names the new field; no log field added (the line stays counts only).
+  - [x] 4.2 `post-extraction-call.test.ts`: arm S true, arm X per event (one true, one false), missing field, non-boolean field, failed call, the `naming` outcome unchanged by the field, the types of an event already `PROMOTION` keep it, `OTHER` kept. `extraction-fingerprint-check.ts` is not edited (its stub answer carries no `publicService`; the reader is tolerant).
+  - [x] 4.3 `event-matching-inputs-not-exposed.ratchet.test.ts`: add `publicService` to the regex and to the negative-control loop; confirm no web, UI or `.graphql` source names it.
+  - [x] 4.4 Confirm by reading, and record in the Dev Agent Record, that the three callers (`processAiJob`, `processExtractionStep`, `generateReextractionPreview`) and the local re-read (`layer2/read-post.ts`) need no code change (they call `runPostExtractionCall`); that the correction job does not run the second call; and that the tier merge (after the call, `applyTierMerge`) keeps the base member's `types` (see Dev Notes, observation O-1; no change here).
+- [x] Task 5: The register (AC: 5)
+  - [x] 5.1 `events.graphql`, then `pnpm codegen` in `apps/backend`, then in `apps/web`; commit both generated files; confirm `apps/web/fix-codegen.js` still runs clean.
+  - [x] 5.2 `en.json` and `id.json`; run `locales.test.ts`, `schema-consistency.test.ts`, `codegen-consistency.test.ts` unmodified; `seed.test.ts` and `seed-volume.test.ts` unmodified.
+  - [x] 5.3 `pnpm --filter @festgrid/database run generate` reports "No schema changes" (commit nothing it emits).
+- [x] Task 6: Readers of the type (AC: 6)
+  - [x] 6.1 `compose-highlight.ts` row and precedence; `compose-highlight.test.ts` (every existing type pinned, four new cases); 100% coverage.
+  - [x] 6.2 `compute-display-flags.test.ts`: the pin; the source-scan test of "no special-casing" with its negative control (a new test file, name is the dev agent's call; domain or backend, whichever can read the listed files: the backend test folder reads `packages/domain` through `source-scan.ts`).
+- [x] Task 7: The POC script keeps working (AC: 9)
+  - [x] 7.1 Frozen snapshot inside `poc-public-service-call.ts` (text and schema builders, a comment saying why), the script's builders read it; `poc-public-service-call.test.ts` updated and the three new pins added (snapshot fingerprints, the three recorded wording hashes, new production equals arm A). Nothing else in either file changes.
+- [x] Task 8: The holds (AC: 7)
+  - [x] 8.1 `HELD_INPUT_ENUM_VALUES` and `AI_FILTER_HELD_ENUM_VALUES` in shared-types; update their comments (Story 11.39 puts the web hold back for this one value; Story 11.40 lifts it); search again for `Object.values(EventType)` in `apps/web/src` and `packages/ui/src` and handle any list that bypasses `withoutHeldInputValues`.
+  - [x] 8.2 Tests: `held-input-enum-values.ratchet.test.ts` (passes with the non-empty constant; negative controls stay), `home-content.test.tsx`, `feed-content.test.tsx` (and the favorites and account lists if they have tests; add if not, minimal), `correction-dialog.held-input.test.tsx` (absent unless the event carries it), `transform-gemini-response-to-event-filter.test.ts` (dropped with a caveat), `build-filter-extraction-request.test.ts` (ceiling and count unchanged, recorded).
+  - [x] 8.3 `pnpm --filter web build`.
+- [x] Task 9: The golden corpus (AC: 8)
+  - [x] 9.1 Type axis on the fixture shape, four fictional fixtures, offline structure test, the live test's second-call step (opt-in, not run by the dev agent), header comments.
+- [x] Task 10: The gate figure (AC: 10)
+  - [x] 10.1 Read `taxonomy-recording-score.ts`, `taxonomy-gate-recording-command.ts`, `score-taxonomy-from-gate-recording.ts` and their tests first: they are the pattern. Pure scorer + barrel line + tests (fictional recording with hand-calculated numbers, every branch, 100% coverage).
+  - [x] 10.2 The command module and the script, argument errors, path refusals, counts-only output; tests on a fictional recording written to a temp folder outside the checkout. Check the recording's shape: the second-call events are `GateCell.secondCall.events` (`packages/domain/src/extraction-eval/gate-types.ts`); Story 11.39a may change the recording, so Task 12.0 re-checks the scorer against the merged shape.
+- [x] Task 11: Documents (AC: 11)
+  - [x] 11.1 PRD mark and sentence, AD-44 Rule 11, `backend-database.md` note (not the AD-61 and `project-context.md` sentences: Task 12).
 - [ ] Task 12: Gate run and record (AC: 12, 13), **owner-run; the dev agent waits and leaves these boxes unticked**
   - [ ] 12.0 Story 11.39a merged; `origin/master` merged into this branch; the scorer re-checked against the merged recording shape; the draft pull request lists the expected-red tests.
   - [ ] 12.1 The owner runs "Owner steps (gate)" below.
   - [ ] 12.2 After a `PASS`: paste the `release` output into `extraction-fingerprints.ts` and the ratchet literals; attach `gate-report.md` (never `gate-report-private.md`, never the set folder); write the AD-61 sentence and the `project-context.md` sentence; the expected-red tests turn green.
   - [ ] 12.3 Full checks through the repo tooling; mark the pull request ready; status `review` (never `done`).
 - [ ] Task 13: Verification (AC: all)
-  - [ ] 13.1 `run-check.ts` / `run-act-with-checks.ts` for lint (including `lint:invariants`), build and tests of `packages/shared-types`, `packages/domain`, `apps/backend`, `apps/web`, `packages/ui`; rebuild `packages/domain` and `packages/database` dist before backend tests; compare with the scratch baseline the pipeline owner supplies (the expected-red tests of AC 12) and with the two known local-only backend failures.
-  - [ ] 13.2 `git diff --stat` against `baseline_commit` reviewed against AC 15 and the File Change Plan.
+  - [ ] 13.1 (partly done, see Completion Notes: lint and build full and green; domain, ui and web run through their own commands; the backend suite and the full-suite baseline compare need a local Postgres and were NOT run) `run-check.ts` / `run-act-with-checks.ts` for lint (including `lint:invariants`), build and tests of `packages/shared-types`, `packages/domain`, `apps/backend`, `apps/web`, `packages/ui`; rebuild `packages/domain` and `packages/database` dist before backend tests; compare with the scratch baseline the pipeline owner supplies (the expected-red tests of AC 12) and with the two known local-only backend failures.
+  - [x] 13.2 `git diff --stat` against `baseline_commit` reviewed against AC 15 and the File Change Plan.
 
 ### Owner steps (gate)
 
@@ -187,14 +187,14 @@ Phase 2. Nothing here is run by the dev agent or a pipeline session (no live cal
 
 ### Expected-red tests (AC 12)
 
-Predicted from reading the tests at story creation; the dev agent runs the suite once after Task 2 and **replaces this list with the measured one** (exact names, file, and the first line of each failure). Each must fail only on a message that names `second call arm S` or `second call arm X`.
+**Measured 2026-12-27** (dev agent, after Task 11; the two files run with `NODE_ENV=test npx tsx --test`: 27 pass, 4 fail). The measured list is exactly R1 to R4 below, nothing else in those two files. Each fails only on a message that names `second call arm S` or `second call arm X`: R1 prints the four lines `second call arm S/X: system text differs` and `response schema differs` (S now `2622dc316446fb38+7b6adb2249047e02`, X `8129bed1f99feab3+cbf99235b542c0ed`, working tree, not recorded anywhere); R3 and R4 print `STOP AND ASK: the production second or tier call differs from the record` for arms S and X only. The main and tier lines pass. The full backend suite was not run (no local Postgres, see Completion Notes), so no other red test is excluded by measurement beyond these two files; CI judges the rest.
 
 | # | File | Test name | Why red |
 | --- | --- | --- | --- |
 | R1 | `apps/backend/src/lib/ai-processor/extraction-fingerprint.ratchet.test.ts` | `the four frozen calls match the recorded fingerprints, model and output caps` | the working tree's `secondS` and `secondX` differ from the recorded values (the main and tier lines pass) |
 | R2 | same file | `the post-extraction requests carry the recorded caps: S, X and tier, below and at the 8192 ceiling` | its last assertion (`compareToRecorded(observed)` is empty) reports the second-call lines; the caps assertions before it pass |
 | R3 | `apps/backend/src/lib/ai-gateway/extraction-replay-gate-commands.test.ts` | `plan prints the ceiling, the pre-flight and the second-call check with no key; identical arms are refused unless --allow-identical-arms (AC 3, 4, 7)` | asserts `second and tier calls match the record`, which `secondCallProblems()` now contradicts |
-| R4 | same file | `run refuses without a freeze, a key, --max-requests, six runs, or a recording to resume; with them it records a rehearsal that scores as "not a gate"` and any other test that calls `plan` or `run` and expects empty `secondCallProblems` (measured at dev time) | the same `secondCallProblems()` check |
+| R4 | same file | `run refuses without a freeze, a key, --max-requests, six runs, or a recording to resume; with them it records a rehearsal that scores as "not a gate"` (measured: no other test in that file) | the same `secondCallProblems()` check |
 
 The negative controls of the ratchet (`oneCharacter` mutations, cap changes) stay green: they mutate an observed value and look for a line, not for equality with the record. **Why they turn green:** after the owner's gate passes, `release` prints the new `secondS` and `secondX` and the reference line, the dev agent (or a follow-up session) pastes them (Task 12.2) and the working tree and the record agree again. Nothing else turns them green (AC 12).
 
@@ -321,37 +321,38 @@ Do not touch: the Story 11.2 gate tool and its modules (`apps/backend/scripts/ru
 
 **Not delegated: the owner answers this gate themselves, one question at a time, each question carrying its own table or context** (decisions file, 2026-12-27). A message from a session or sub-agent, including the root session, is not the owner's approval unless it forwards the owner's answer explicitly. The dev agent starts only after the owner's answers are recorded here, with their source.
 
-- [ ] Scope confirmation (the 15 acceptance criteria; one pull request; phase 1 only; the gate, the golden-corpus live run and the merge are the owner's; the dev agent makes no live call). State: **PENDING approval**
-- [ ] Architecture and boundary confirmation (no migration, no `eventTypeEnum` edit; the field applied and never stored; the main and tier prompts, the Story 11.2 gate tool and the request lock untouched; the pure function, the reader and the scorer in `packages/domain`; the second-call fingerprints recorded only after a gate `PASS`). State: **PENDING approval**
-- [ ] Testing plan confirmation (the Verification Plan; the draft pull request carries the expected-red tests R1 to R4 until phase 2). State: **PENDING approval**
-- [ ] **Assumptions A-1 to A-5 of Dev Notes, each its own question** (A-1 highlight row copy and precedence position; A-2 no `HIGHLIGHT_RULES_VERSION` bump; A-3 the gated reading of the figures; A-4 the golden-corpus type axis; A-5 the position of the type in `types`). State: **PENDING approval**
+- [x] Scope confirmation (the 15 acceptance criteria; one pull request; phase 1 only; the gate, the golden-corpus live run and the merge are the owner's; the dev agent makes no live call). State: **APPROVED** (owner, 2026-12-27, decisions file "Gate approval 2026-12-27")
+- [x] Architecture and boundary confirmation (no migration, no `eventTypeEnum` edit; the field applied and never stored; the main and tier prompts, the Story 11.2 gate tool and the request lock untouched; the pure function, the reader and the scorer in `packages/domain`; the second-call fingerprints recorded only after a gate `PASS`). State: **APPROVED** (owner, 2026-12-27, decisions file "Gate approval 2026-12-27")
+- [x] Testing plan confirmation (the Verification Plan; the draft pull request carries the expected-red tests R1 to R4 until phase 2). State: **APPROVED** (owner, 2026-12-27, decisions file "Gate approval 2026-12-27")
+- [x] **Assumptions A-1 to A-5 of Dev Notes, each its own question** (A-1 highlight row copy and precedence position; A-2 no `HIGHLIGHT_RULES_VERSION` bump; A-3 the gated reading of the figures; A-4 the golden-corpus type axis; A-5 the position of the type in `types`). State: **APPROVED** (owner, 2026-12-27, decisions file "Gate approval 2026-12-27")
+- A-1 to A-5 answered as proposed (owner dialog 2026-12-27, relayed by the root session; decisions file "Pre-Coding Approval Gate answers"): A-1 `TYPE_RULES.PUBLIC_SERVICE` ladder `free`, `inclusions`, labels `Pelaksana` / `Gratis` / `Termasuk`, no `prizeRank`, precedence immediately before `OTHER`; A-2 `HIGHLIGHT_RULES_VERSION` stays 1; A-3 strict majority of the answered runs per post (six runs: at least four), "any run" and the old/fresh split only reported; A-4 two optional fields on the existing fixture shape plus the second-call step in the opt-in live test; A-5 appended at the end of `types`, `OTHER` stays.
 - [x] Decisions already answered by the owner and recorded here for information: the POC script keeps working through a frozen snapshot (D7); the gate figure comes from a new read-only scorer and script (D8); a prerequisite Story 11.39a lets the replay gate A/B a second-call change and this story's gate waits for it (D9). State: **ANSWERED** (owner, 2026-12-27, dialog relayed by the root session; **not** an approval of this gate)
 - [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: no gap in Gates 2 and 3; Gate 1 finding G1-1 is split off as Story 11.39a, which the root session adds to the planning files; Stories 11.38 and 11.2 are `done`. State: **gap accepted by the owner's answer of 2026-12-27**, the prerequisite story itself is not yet in `epics.md` (the root session's separate planning pull request)
-- [ ] Explicit human approval state: **PENDING approval**
+- [x] Explicit human approval state: **APPROVED** (owner, 2026-12-27, decisions file "Gate approval 2026-12-27")
 
 ## Testing Requirements
 
-- [ ] Unit tests (domain, 100%): the function, the reader, composer row and precedence (every existing type pinned, four new cases), the flag pin, the gate scorer.
-- [ ] Backend tests: the call (both arms, tolerance, independence of the naming outcome), the ported text equals arm A of the POC over the frozen snapshot, the matching-inputs ratchet, the message schema accepts the type, the golden corpus structure, the filter prompt (ceiling and count unchanged), the no-special-casing scan, the scorer command and script on a fictional recording; stay green untouched: schema and codegen consistency, `gate-library-no-gateway.test.ts`, single-place ratchets, `build-gemini-request.test.ts`, the request lock.
-- [ ] Web: the held-input ratchet and its negative controls, component tests of the home, feed and correction-dialog lists, `locales.test.ts`, `pnpm --filter web build`.
-- [ ] Expected red, listed and explained (AC 12): R1 to R4, no other red.
+- [x] Unit tests (domain, 100%): the function, the reader, composer row and precedence (every existing type pinned, four new cases), the flag pin, the gate scorer.
+- [x] Backend tests (the new and changed ones run one by one; the full backend suite NOT run, see Completion Notes): the call (both arms, tolerance, independence of the naming outcome), the ported text equals arm A of the POC over the frozen snapshot, the matching-inputs ratchet, the message schema accepts the type, the golden corpus structure, the filter prompt (ceiling and count unchanged), the no-special-casing scan, the scorer command and script on a fictional recording; stay green untouched: schema and codegen consistency, `gate-library-no-gateway.test.ts`, single-place ratchets, `build-gemini-request.test.ts`, the request lock.
+- [x] Web: the held-input ratchet and its negative controls, component tests of the home, feed and correction-dialog lists, `locales.test.ts`, `pnpm --filter web build`.
+- [x] Expected red, listed and explained (AC 12): R1 to R4, no other red in the two files that hold them.
 - [ ] Integration or E2E: none added; the existing e2e filter spec must keep passing (the lists lose nothing they offer today).
 - [ ] Owner-run, recorded in the Gate run record: the replay gate verdict, the figures of AC 10, the golden-corpus live run.
 
 ## Deliverables Checklist
 
-- [ ] The type, the code-derived rule, the register (enum, SDL, generated files, locales)
-- [ ] Wording A ported exactly into the second call (text and both schemas) and proved equal to arm A of the POC
-- [ ] `applyPublicServiceToTypes`, `normalizePublicService`, the call change, the matching-inputs ratchet line
-- [ ] The highlight row and precedence with the unchanged-output pins; the display-flag pin; the no-special-casing scan
-- [ ] The two holds and their tests; the measured filter enum count recorded
-- [ ] The golden-corpus type axis and four fictional fixtures
-- [ ] The POC script's frozen snapshot and its three pins
-- [ ] The gate scorer and script
-- [ ] Documents of AC 11 (PRD, AD-44, `backend-database.md`)
-- [ ] The expected-red list measured and recorded; the draft pull request lists it
+- [x] The type, the code-derived rule, the register (enum, SDL, generated files, locales)
+- [x] Wording A ported exactly into the second call (text and both schemas) and proved equal to arm A of the POC
+- [x] `applyPublicServiceToTypes`, `normalizePublicService`, the call change, the matching-inputs ratchet line
+- [x] The highlight row and precedence with the unchanged-output pins; the display-flag pin; the no-special-casing scan
+- [x] The two holds and their tests; the measured filter enum count recorded
+- [x] The golden-corpus type axis and four fictional fixtures
+- [x] The POC script's frozen snapshot and its three pins
+- [x] The gate scorer and script
+- [x] Documents of AC 11 (PRD, AD-44, `backend-database.md`)
+- [x] The expected-red list measured and recorded; the draft pull request lists it
 - [ ] After the gate: the second-call fingerprints, reference and ratchet literals recorded from `release`, `gate-report.md` attached, AD-61 and `project-context.md` sentences written
-- [ ] Dev Agent Record and Gate run record filled in
+- [x] Dev Agent Record filled in (the Gate run record stays empty until phase 2)
 
 ## Out of Scope
 
@@ -364,26 +365,28 @@ Do not touch: the Story 11.2 gate tool and its modules (`apps/backend/scripts/ru
 
 - [ ] All acceptance criteria satisfied (AC 12 and 13 after the owner's gate `PASS` and Story 11.39a)
 - [ ] Required tests passing, run through the repo's check tooling, except the expected-red tests of AC 12 until phase 2; `packages/domain` at 100%
-- [ ] Lint (including `lint:invariants`) and type checks passing for the touched packages; `pnpm --filter web build` passes
+- [x] Lint (including `lint:invariants`) and type checks passing for the touched packages; `pnpm --filter web build` passes (`run-check.ts` lint and build, unfiltered, green 2026-12-27)
 - [ ] After phase 2: the fingerprint ratchet, the gate-commands tests and the request lock all green with the recorded second-call fingerprints; the main and tier fingerprints unchanged
-- [ ] `git diff --stat` against the baseline commit matches the File Change Plan (no migration, no gate-tool file, no main-prompt file)
-- [ ] Committed on `claude/p-11-39` with `origin/master` merged in before every push; never merged by an agent; the story status moves only by the workflow tools and never to `done`; stage named files only
+- [x] `git diff --stat` against the baseline commit matches the File Change Plan (checked 2026-12-27: no migration, no `packages/database`, no gate-tool file, no main-prompt file, no request-lock fixture) (no migration, no gate-tool file, no main-prompt file)
+- [x] Committed on `claude/p-11-39` (not pushed by this session; no merge) with `origin/master` merged in before every push; never merged by an agent; the story status moves only by the workflow tools and never to `done`; stage named files only
 
 ## Completion Status
 
-- [x] Story file created, status `ready-for-dev` (2026-12-27); Pre-Coding Approval Gate pending (the owner answers it themselves)
-- [ ] Implemented and tested offline (Tasks 1 to 11, 13); status stays `in-progress`
+- [x] Story file created, status `ready-for-dev` (2026-12-27); Pre-Coding Approval Gate approved by the owner 2026-12-27; status `in-progress` since the claim
+- [x] Implemented and tested offline (Tasks 1 to 11; Task 13 partly: see Completion Notes); status stays `in-progress`
 - [ ] Gate run and record (Task 12, owner-run, after Story 11.39a); status `review` only after a `PASS` and the recorded fingerprints
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-claude-sonnet-5-5 (story creation, 2026-12-27)
+claude-sonnet-5-5 (story creation and development, 2026-12-27)
 
 ### Debug Log References
 
-_None yet._
+- POC test file: 43 of 44 pass; the one failure is its integration test, `ECONNREFUSED` (no local Postgres).
+- `compose-highlight.test.ts`: two Story 11.27 pins (`Object.keys(PINNED_OUTPUT).length === TYPE_PRECEDENCE.length - 1` and the exact precedence list) failed after the row was added; both changed on purpose (see Completion Notes).
+- Full-suite preflight (`run-check.ts --kind test`) refuses to start without Postgres on :5432 (even with `--filter`), so the DB-free packages were run through their own commands.
 
 ### Gate run record (owner-run; counts, hashes and cost only; no post, URL, caption, name or id)
 
@@ -391,16 +394,50 @@ _Empty until phase 2. Fields: set sizes per group (positives, controls, hard neg
 
 ### Implementation Plan
 
-_To be filled by the dev agent._
+- Wording A was ported by mechanical substitution (constants `PUBLIC_SERVICE_NOTICE` / `PUBLIC_SERVICE_NOT_NOTICE` in `post-extraction-prompts.ts`, the POC's `NOTICE` / `NOT_NOTICE` words unchanged). The pre-change text and schema builders were copied into the POC script by a generated slice of `git show HEAD:...post-extraction-prompts.ts` (renamed `FROZEN_PRE_11_39_*`), not retyped; the snapshot's two fingerprints and the three wording hashes are pinned by tests, and the production text is proved equal to arm A built over the snapshot.
+- `publicService` is applied inside `setNaming` after the mode, only when the answer is the JSON boolean `true`; the naming outcome still counts four fields; `types` is not rewritten otherwise.
+- The scorer treats "answered run" as an `answered` main cell with a complete second call that has an arm. **The current recording keeps `secondCall` only on run 1 (`runIndex` 0)** (`gate-types.ts`), so until Story 11.39a records the second call per run the majority rule sees one run per post: Task 12.0 re-checks the scorer against the merged recording shape.
 
 ### Completion Notes List
 
+- **Development (2026-12-27, phase 1).** Tasks 1 to 11 done; Task 12 is the owner's and stays unticked; Task 13.1 is partial. Results: `run-check.ts --kind lint` and `--kind build`, unfiltered, both green (8 of 8 tasks). `packages/domain`: 3208 of 3208 tests, 100% lines, statements, functions and branches, `coverage-badge.mjs --check` current. `apps/web` vitest: 2230 pass, 3 fail, none touching this change (a Windows `NODE_OPTIONS` quoting assertion in `fake-geoapify.test.ts`, the sign-in gates ratchet, a locale-formatting assertion in `reextract-images-banner.test.tsx`). `packages/ui` vitest: 2748 pass, 5 fail, all in `overlay-single-copy.ratchet.test.ts` (it inspects the installed dependency tree; no dependency changed). I did not re-run those eight on `origin/master`, so "pre-existing" is an inference from what they test, not a measurement; CI judges. **The full `run-check.ts --kind test` and the backend suite were NOT run: its preflight refuses to start without Postgres on port 5432 (none is running here), so there is no comparison with `test-baseline.json`.** The backend tests touched or added were run one by one and pass (post-extraction call, matching-inputs ratchet, no-special-casing scan, validators, filter request, category-definitions ratchet, golden-corpus structure, scorer command, gate-library ratchet); the POC test passes 43 of 44 (its integration test needs the database). The two files holding R1 to R4 were run and show exactly those four red tests. `drizzle-kit generate` reports "No schema changes".
+- **Existing tests changed on purpose (each pinned something this story changes):** `compose-highlight.test.ts` (Story 11.27's precedence list and pinned-row count), `event-category-definitions.ratchet.test.ts` (13 to 14 types), `held-input-enum-values.ratchet.test.ts` (the web hold is `[PUBLIC_SERVICE]` and the AI hold lists four values; the names and the owner-decision wording are kept), `correction-dialog.held-input.test.tsx` (the dialog hides the held type unless the event carries it). `frozen-schema-enums.test.ts` needed no change (it pins enum lists, and the new field is a boolean). `build-filter-extraction-request.test.ts` passes unchanged: the held value is not in the schema, so the measured enum count stays 219 of the 345 ceiling.
+- **Observations recorded (no code change):** O-1 tier merge keeps the base member's `types` (unchanged). O-3 the second-call text reaches the local reader through `--system-prompt-file`, not the command line, so the 32,000-character Windows guard does not see it. The account page's type list has no component test that opens the filter (its list is the same `withoutHeldInputValues` code, covered by the source-scan ratchet). The scorer's majority rule needs the second call on every run, see Implementation Plan.
+- **Legal docs: no change** (checked against the CLAUDE.md section 8 triggers: no new personal data, vendor, cookie or storage key, retention, sign-in or notification; the existing AI call on posts gains one boolean that is applied and not stored).
+- **Architecture diagram: no change** (no service, queue, Lambda, scraper, database, hosting provider or library added).
 - Story creation (2026-12-27): decisions applied from the decisions file; three owner answers relayed by the root session recorded as D7 to D9; Gate 1 finding G1-1 recorded and split off as Story 11.39a (not created here). Legal docs: no change expected, to be re-checked against the diff at the end.
 
 ### File List
 
-_To be filled by the dev agent._
+Created:
+- `packages/domain/src/events/apply-public-service-to-types.ts` and `.test.ts`
+- `packages/domain/src/extraction-eval/public-service-recording-score.ts` and `.test.ts`
+- `apps/backend/src/lib/ai-gateway/public-service-gate-recording-command.ts` and `.test.ts`
+- `apps/backend/scripts/score-public-service-from-gate-recording.ts`
+- `apps/backend/src/schema/public-service-not-special-cased.ratchet.test.ts`
+- `apps/backend/src/lib/ai-processor/event-category-golden-corpus.structure.test.ts`
+
+Modified:
+- `packages/shared-types/src/index.ts`
+- `packages/domain/src/events/extraction-facts.ts`, `extraction-facts.test.ts`, `index.ts`, `compose-highlight.ts`, `compose-highlight.test.ts`, `compute-display-flags.test.ts`
+- `packages/domain/src/extraction-eval/index.ts`
+- `packages/domain/src/ai-event-filters/transform-gemini-response-to-event-filter.test.ts`
+- `apps/backend/src/lib/ai-processor/post-extraction-prompts.ts`, `post-extraction-call.ts`, `post-extraction-call.test.ts`
+- `apps/backend/src/lib/ai-processor/event-category-golden-corpus.fixtures.ts`, `event-category-golden-corpus.live-eval.test.ts`
+- `apps/backend/src/lib/ai-gateway/event-category-definitions.ratchet.test.ts`
+- `apps/backend/src/schema/events.graphql`, `event-matching-inputs-not-exposed.ratchet.test.ts`
+- `apps/backend/src/validation/validate.test.ts`
+- `apps/backend/src/generated/resolvers-types.ts`, `apps/web/src/generated/graphql.ts` (by `pnpm codegen`)
+- `apps/backend/scripts/poc-public-service-call.ts`, `poc-public-service-call.test.ts`
+- `apps/web/locales/en.json`, `id.json`
+- `apps/web/src/features/events/held-input-enum-values.ratchet.test.ts`, `correction-dialog.held-input.test.tsx`
+- `apps/web/src/app/[locale]/home-content.test.tsx`, `feed/feed-content.test.tsx`, `favorites/favorites-content.test.tsx`
+- `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`, `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, `_bmad-output/project-rules/backend-database.md`
+- this story file and the status row of `sprint-status.yaml` (set by the workflow tool at the claim)
+
+Not changed (checked): `backlog.yaml` (the row of `CC-261225-sda` already lists this story), every file under `packages/database/`, the request-lock fixtures, `extraction-fingerprints.ts` and its ratchet literals, `mailbox-runner/test-baseline.json`.
 
 ## Change Log
 
 - 2026-12-27: story created (`bmad-create-story`, `claude-sonnet-5-5`); status `ready-for-dev`.
+- 2026-12-27: phase 1 implemented (`bmad-dev-story`, `claude-sonnet-5-5`): the type and holds, wording A in the second call, `applyPublicServiceToTypes` and the call, the register, the highlight row, the golden-corpus type axis, the POC frozen snapshot, the gate scorer and script, the document marks (PRD, AD-44, `backend-database.md`). Expected-red tests R1 to R4 measured. Status stays `in-progress` until the owner's gate (phase 2, after Story 11.39a).

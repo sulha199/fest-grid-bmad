@@ -6,9 +6,10 @@ import { REPO_ROOT, collectFiles, isScriptSourceFile, type ScannedFile } from '.
 /**
  * Story 11.13 (AC 18c, AD-60 Rule 5): the matching inputs are never displayed. No `.graphql` type under `apps/backend/src/schema` and no source
  * (not tests) under `packages/ui` or `apps/web` names `coreEventName`, `core_event_name`, `activityType`, `registrationAudience` or
- * `participationMode`. Story 11.4 adds the last two columns; the ratchet holds from now on. Generated files and tests are not scanned.
+ * `participationMode`. Story 11.4 adds the last two columns; the ratchet holds from now on. Story 11.39 adds `publicService` (never stored: the
+ * answer is applied to `events.types` and goes no further). Generated files and tests are not scanned.
  */
-const MATCHING_INPUT = /\b(coreEventName|core_event_name|activityType|registrationAudience|participationMode)\b/;
+const MATCHING_INPUT = /\b(coreEventName|core_event_name|activityType|registrationAudience|participationMode|publicService)\b/;
 const SOURCE = /\.(ts|tsx|mts|js|jsx|mjs|graphql)$/;
 const accept = (name: string): boolean => (isScriptSourceFile(name) || SOURCE.test(name)) && !/\.(test|spec)\.|\.d\.ts$/.test(name);
 const ROOTS = ['apps/backend/src/schema', 'packages/ui/src', 'apps/web/src'].map((r) => join(REPO_ROOT, r));
@@ -30,7 +31,7 @@ test('no list or GraphQL field exposes the matching inputs', () => {
 });
 
 test('negative controls: each name in a .graphql, UI or web file is caught; a resolver or a test is not scanned', () => {
-  for (const name of ['coreEventName', 'core_event_name', 'activityType', 'registrationAudience', 'participationMode']) {
+  for (const name of ['coreEventName', 'core_event_name', 'activityType', 'registrationAudience', 'participationMode', 'publicService']) {
     assert.deepStrictEqual(findExposures([{ path: 'apps/backend/src/schema/events.graphql', content: `type Event {\n  ${name}: String\n}` }]), ['apps/backend/src/schema/events.graphql'], name);
     assert.deepStrictEqual(findExposures([{ path: 'apps/web/src/a.tsx', content: `const x = e.${name};` }]), ['apps/web/src/a.tsx'], name);
     assert.deepStrictEqual(findExposures([{ path: 'packages/ui/src/a.ts', content: `${name}: 1` }]), ['packages/ui/src/a.ts'], name);

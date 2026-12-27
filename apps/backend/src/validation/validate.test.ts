@@ -285,6 +285,17 @@ describe('geminiScheduleSchema datePrecision (Story 11.34)', () => {
   });
 });
 
+// Story 11.39 (AD-44 Rule 11): the validators derive from `Object.values(EventType)`, so the code-derived `PUBLIC_SERVICE` is a valid member of a
+// message's `types` without an edit (as `ACTIVITY` is).
+describe('extractedEventSchema accepts the code-derived types (Story 11.39)', () => {
+  it('accepts PUBLIC_SERVICE and ACTIVITY in types', () => {
+    const validate = compileValidator<GeminiExtractionPayload>(extractedEventSchema);
+    const payload = { isEvent: true, events: [{ eventName: 'Fictional Notice', types: ['PROMOTION', 'PUBLIC_SERVICE', 'ACTIVITY'], categories: [], confidenceScore: 0.9, schedules: [{ isMainSchedule: true, eventStartDate: '2027-05-01' }] }] };
+    assert.strictEqual(validate(payload as any), true, JSON.stringify(validate.errors));
+    assert.strictEqual(validate({ ...payload, events: [{ ...payload.events[0], types: ['PUBLIC_SERVICES'] }] } as any), false);
+  });
+});
+
 describe('scrapedPostSchema (AJV) for ScrapedPost', () => {
   it('passes a Sidecar ScrapedPost carrying additionalImageUrls, and omits the field for a single-image post', () => {
     const validate = compileValidator<ScrapedPost>(scrapedPostSchema);

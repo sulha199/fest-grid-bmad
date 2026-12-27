@@ -829,6 +829,14 @@ describe('HomeContent - Story 11.28 (the three new values are offered)', () => {
     expect(screen.getByText('Nature & Adventure')).toBeInTheDocument();
   });
 
+  // Story 11.39: PUBLIC_SERVICE is held out of the offering lists (the label and the display stay); Story 11.40 lifts the hold.
+  it('does not offer Public Service as a type while the web hold is on', async () => {
+    const user = userEvent.setup();
+    await openAccordion(user, /^Type/);
+    expect(await screen.findByText('Competition')).toBeInTheDocument();
+    expect(screen.queryByText('Public Service')).not.toBeInTheDocument();
+  });
+
   it('picking the type Activity reaches the query', async () => {
     const user = userEvent.setup();
     await openAccordion(user, /^Type/);

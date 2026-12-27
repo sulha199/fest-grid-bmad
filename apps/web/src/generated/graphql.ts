@@ -559,6 +559,7 @@ export enum EventType {
   Other = 'OTHER',
   Performance = 'PERFORMANCE',
   Promotion = 'PROMOTION',
+  PublicService = 'PUBLIC_SERVICE',
   Seminar = 'SEMINAR',
   Workshop = 'WORKSHOP'
 }
