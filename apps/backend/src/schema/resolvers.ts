@@ -3953,11 +3953,6 @@ export const resolvers: Resolvers = {
         }
       };
 
-      // Story 16.3 (AD-71 rule 7): the catalogue version, read ONLY when asked, as its own awaited statement before any statement that
-      // reads events, schedules or posts for the list (never in a Promise.all: READ COMMITTED, so the search sees at least what the
-      // version counted and the error is always a needless rebuild, never a missed change). A failed read is `null`, the list still returns.
-      const catalogueVersion = getRequestedFieldNames(info).has('catalogueVersion') ? await readCatalogueVersion() : null;
-
       // Create field map for DSL
       // Check auth silently for filter correlations
       let userId: string | null = null;
@@ -4150,6 +4145,13 @@ export const resolvers: Resolvers = {
           isAddedToCalendar: fieldMap.isAddedToCalendar,
         },
       });
+      // Story 16.3 (AD-71 rule 7): the catalogue version, read ONLY when asked, as its own awaited statement placed AFTER every argument
+      // check and throw of this resolver (BAD_REQUEST, BAD_USER_INPUT, NOT_FOUND, requireAuth, requireModerator: an invalid request never
+      // spends a statement on the single connection) and BEFORE the first statement that reads events, schedules or posts for the list
+      // (never in a Promise.all: READ COMMITTED, so the search sees at least what the version counted and the error is always a needless
+      // rebuild, never a missed change). A failed read is `null`, the list still returns.
+      const catalogueVersion = getRequestedFieldNames(info).has('catalogueVersion') ? await readCatalogueVersion() : null;
+
       // -----------------------------------------------------------------------------------
       // Story 1.i1h (AC1-AC3, AC5-AC6) — "calendar windowed mode".
       //

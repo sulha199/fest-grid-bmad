@@ -63,6 +63,8 @@ test('Query.events catalogueVersion (Story 16.3)', async (t) => {
   }
 
   await t.test('a list that does not ask runs no extra statement; asking adds exactly one (flat path)', async () => {
+    // Warm-up: the first call of the file can carry one-off statements (the anonymous bucket built inline), which must not count.
+    await countStatements(LIST(''));
     const without = await countStatements(LIST(''));
     const withVersion = await countStatements(LIST('catalogueVersion'));
     assert.strictEqual(withVersion.count, without.count + 1);
@@ -71,6 +73,7 @@ test('Query.events catalogueVersion (Story 16.3)', async (t) => {
   });
 
   await t.test('windowed path (perDayLimit): one extra statement, the value is on the connection', async () => {
+    await countStatements(WINDOWED(''));
     const without = await countStatements(WINDOWED(''));
     const withVersion = await countStatements(WINDOWED('catalogueVersion'));
     assert.strictEqual(withVersion.count, without.count + 1);
@@ -95,6 +98,16 @@ test('Query.events catalogueVersion (Story 16.3)', async (t) => {
     assert.ok(versionAt >= 0 && searchAt >= 0, `statements seen: ${statements.length}`);
     assert.ok(versionAt < searchAt, 'the version is read before the search');
     assert.strictEqual(statements.filter((s) => s.includes('event_catalogue_changes')).length, 1);
+  });
+
+  await t.test('an invalid request that asks for the version spends no version statement', async () => {
+    // `includeSoftDeleted` without a moderator throws in `requireModerator`, after the argument checks: the read must come after it.
+    const statements: string[] = [];
+    setSqlCaptureSink((sqlText) => { statements.push(sqlText); });
+    const result = await run('query { events(includeSoftDeleted: true, limit: 5) { items { id } catalogueVersion } }');
+    setSqlCaptureSink(null);
+    assert.ok(result.errors && result.errors.length > 0, 'the request is refused');
+    assert.strictEqual(statements.filter((s) => s.includes('event_catalogue_changes')).length, 0);
   });
 
   await t.test('the version changes when an event is written and stays when nothing is', async () => {

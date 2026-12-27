@@ -16,6 +16,11 @@ import { CATALOGUE_CHANGE_COLUMNS, EVENT_SEARCH_RULES_VERSION, compactCatalogueC
 class Rollback extends Error {}
 const FAKE_XIDS = [9_000_000_000_001, 9_000_000_000_002, 9_000_000_000_003]; // far above any real transaction id of a test database
 
+async function nonBaseRows(executor: { execute: typeof db.execute } = db): Promise<number> {
+  const rows = (await executor.execute(sql`select count(*)::int as n from event_catalogue_changes where xact_id <> 0`)) as unknown as Array<{ n: number }>;
+  return rows[0].n;
+}
+
 async function total(executor: { execute: typeof db.execute } = db): Promise<number> {
   const rows = (await executor.execute(sql`select coalesce(sum(n), 0)::text as total from event_catalogue_changes`)) as unknown as Array<{ total: string }>;
   return Number(rows[0].total);
@@ -66,8 +71,12 @@ test('compactCatalogueChanges folds every row except the base row, the sum does 
       await tx.execute(sql`set transaction isolation level repeatable read`);
       await tx.insert(eventCatalogueChanges).values(FAKE_XIDS.map((xactId, i) => ({ xactId, n: i + 2 }))).onConflictDoNothing();
       const before = await total(tx);
+      // the count of rows to fold is known exactly (ours plus any real change row left by an earlier file): a fold counted twice or a
+      // row missed shows here, not only in the sum
+      const toFold = await nonBaseRows(tx);
+      assert.ok(toFold >= FAKE_XIDS.length);
       const folded = await compactCatalogueChanges(tx);
-      assert.ok(folded >= FAKE_XIDS.length, `folded ${folded}`);
+      assert.strictEqual(folded, toFold, `folded ${folded}`);
       assert.strictEqual(await total(tx), before, 'the sum is unchanged');
       const left = (await tx.execute(sql`select count(*)::int as n from event_catalogue_changes where xact_id <> 0`)) as unknown as Array<{ n: number }>;
       assert.strictEqual(left[0].n, 0, 'only the base row is left');
@@ -98,9 +107,22 @@ test('two compactions at once over two connections keep the sum', async (t) => {
   });
   await db.insert(eventCatalogueChanges).values(manyXids.map((xactId) => ({ xactId, n: 3 }))).onConflictDoNothing();
   const before = await total();
-  const [a, b] = await Promise.all([compactCatalogueChanges(dbA), compactCatalogueChanges(dbB)]);
+  const toFold = await nonBaseRows();
+  assert.ok(toFold >= manyXids.length);
+  // A real overlap, not luck: fold A runs inside a transaction that stays open, so its deletes hold the row locks; fold B starts while
+  // A is open and must WAIT for them (asserted), then A commits and B goes on. Without the barrier two small folds run one after the other.
+  let bSettled = false;
+  let bDone: Promise<number> | null = null;
+  const a = await dbA.transaction(async (txA) => {
+    const folded = await compactCatalogueChanges(txA);
+    bDone = compactCatalogueChanges(dbB).finally(() => { bSettled = true; });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    assert.strictEqual(bSettled, false, 'fold B waits for the row locks of the open fold A');
+    return folded;
+  });
+  const b = await (bDone as unknown as Promise<number>);
   const after = await total();
-  assert.ok(a + b >= manyXids.length, `every row is folded by exactly one of the two (${a} + ${b})`);
+  assert.strictEqual(a + b, toFold, `every row is folded by exactly one of the two (${a} + ${b} of ${toFold})`);
   // the suite runs one file at a time, so nothing else writes: the sum must be EXACTLY what it was (a fold counted twice raises it, a fold
   // that lost rows lowers it), and our rows' n went into the base row once
   assert.strictEqual(after, before, `sum ${before} -> ${after}`);
