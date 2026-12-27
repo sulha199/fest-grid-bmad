@@ -206,7 +206,7 @@ the pairs the reviewer escalated, which `recentlyResolved` could not.
   without closing it.
 - **`recentlyResolved` is decisions only** (`accepted`, `rejected`, newest first, tie-break by id); expiries are the count
   `recentlyExpiredCount` for the same 14 days.
-- **Queue age.** `oldestPendingAt` (queue-wide) and `oldestUnskippedPendingAt` (the oldest pending that is not in `skip_ids`).
+- **Queue age.** `oldestPendingAt` (queue-wide) and `oldestUnskippedPendingAt` (the oldest pending that is not in `skip_ids`; **amended 2026-12-27:** and whose two events are not both over, since the review leaves finished pairs alone, AD-45).
   The second is the "daily session stopped" signal, because the first is dominated by escalated pairs. The insight issue
   shows both in days to one decimal (`33.1 days`) with the raw time; the workflow summary prints raw timestamps, no date arithmetic.
 - **Contract.** `schemaVersion` stays 1: the export and the reader ship together. The reader requires every new key and exits

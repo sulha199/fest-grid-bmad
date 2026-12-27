@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, min, notInArray, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, min, not, notInArray, sql } from 'drizzle-orm';
 import { eventMatchCandidates, eventMerges, eventPosts, events, posts, schedules, socialMediaAccountProfiles } from '@festgrid/database';
 import {
   DEDUP_REVIEW_RECENT_DAYS,
@@ -20,6 +20,7 @@ import {
 import type { db as appDb } from '../../db/client.js';
 import { DedupReviewRoleError } from './dedup-review-errors.js';
 import { evaluateBacklogRow, type BacklogEvaluation } from './drain-match-backlog.js';
+import { matchSuggestionBothOver } from './match-suggestion-both-over.js';
 import type { DbExecutor } from './set-event-primary-post.js';
 
 /**
@@ -44,6 +45,8 @@ export interface BuildDedupReviewExportOptions {
   skipIds: string[];
   runTag: string | null;
   now?: Date;
+  /** Tests only: the run's date (`YYYY-MM-DD`) that decides which pairs are over; default the UTC date of `now`. */
+  today?: string;
   /** Tests only: how many pending rows one export may look at (default `DEDUP_REVIEW_SCAN_CAP`). */
   scanCap?: number;
   /** Tests only: how many resolved suggestions to list (default `DEDUP_REVIEW_RECENT_LIMIT`). */
@@ -227,14 +230,15 @@ export async function buildDedupReviewPair(
 
 /**
  * Looks at pending suggestions oldest first, dropping stale ones, until `limit` pairs are built or
- * the scan cap is reached. Ids in `skipIds` are filtered out in the query, so they never use up the
- * scan cap. What became of each of them is read in one query and split by a pure function
+ * the scan cap is reached. Ids in `skipIds` and pairs whose two events are both over
+ * (`matchSuggestionBothOver`) are filtered out in the query, so neither uses up the scan cap; the
+ * finished ones nobody sent are counted (`finishedPendingCount`), never expired here. What became of each of them is read in one query and split by a pure function
  * (`partitionDedupReviewSkipIds`): still pending (counted), resolved or expired (listed, whatever the age),
  * or missing, so `skippedCount + skipResolved.length === skipIdCount` by construction.
  *
  * `recentlyResolved` lists the last window's decisions only; expiries are counted. The two oldest times
- * are queue-wide: the oldest pending suggestion, and the oldest among those nobody has escalated
- * (not in `skipIds`), which is the one that shows the daily review has stopped.
+ * are queue-wide: the oldest pending suggestion, and the oldest still-active one nobody has escalated
+ * (not in `skipIds`, not finished), which is the one that shows the daily review has stopped.
  */
 export async function buildDedupReviewExport(executor: DbExecutor, options: BuildDedupReviewExportOptions): Promise<DedupReviewExportReport> {
   await assertRoleBypassesRls(executor);
@@ -243,6 +247,8 @@ export async function buildDedupReviewExport(executor: DbExecutor, options: Buil
   const scanCap = options.scanCap ?? DEDUP_REVIEW_SCAN_CAP;
   const recentLimit = options.recentLimit ?? DEDUP_REVIEW_RECENT_LIMIT;
   const only = options.onlySuggestionIds;
+  const bothOver = matchSuggestionBothOver(options.today ?? now.toISOString().slice(0, 10));
+  const notSent = options.skipIds.length > 0 ? notInArray(eventMatchCandidates.id, options.skipIds) : undefined;
   const pendingScope = and(eq(eventMatchCandidates.status, 'pending'), only ? inArray(eventMatchCandidates.id, only) : undefined);
 
   const [{ total, oldestPending }] = await executor
@@ -265,11 +271,23 @@ export async function buildDedupReviewExport(executor: DbExecutor, options: Buil
           .where(inArray(eventMatchCandidates.id, options.skipIds))
       : [];
   const { skipIdCount, skippedCount, skipResolved } = partitionDedupReviewSkipIds(options.skipIds, skipRows);
+  const [{ finished }] = await executor
+    .select({ finished: count() })
+    .from(eventMatchCandidates)
+    .where(and(eq(eventMatchCandidates.status, 'pending'), notSent, bothOver));
+  // The finished ones among the sent ids (they count as skipped): without this a queue with nothing left to do reads as one waiting on people.
+  const [{ finishedSent }] =
+    options.skipIds.length === 0
+      ? [{ finishedSent: 0 }]
+      : await executor
+          .select({ finishedSent: count() })
+          .from(eventMatchCandidates)
+          .where(and(eq(eventMatchCandidates.status, 'pending'), inArray(eventMatchCandidates.id, options.skipIds), bothOver));
   const [{ oldestUnskippedPending }] = await executor
     .select({ oldestUnskippedPending: min(eventMatchCandidates.createdAt) })
     .from(eventMatchCandidates)
-    .where(and(eq(eventMatchCandidates.status, 'pending'), options.skipIds.length > 0 ? notInArray(eventMatchCandidates.id, options.skipIds) : undefined));
-  const scanScope = and(pendingScope, options.skipIds.length > 0 ? notInArray(eventMatchCandidates.id, options.skipIds) : undefined);
+    .where(and(eq(eventMatchCandidates.status, 'pending'), notSent, not(bothOver)));
+  const scanScope = and(pendingScope, notSent, not(bothOver));
   const scanPage = (offset: number, pageSize: number) =>
     executor
       .select({
@@ -347,6 +365,8 @@ export async function buildDedupReviewExport(executor: DbExecutor, options: Buil
     skippedCount,
     skipIdCount,
     skipResolved,
+    finishedPendingCount: Number(finished),
+    finishedSkippedCount: Number(finishedSent),
     scanLimited: pairs.length < options.limit && unscanned,
     oldestPendingAt: toDedupReviewTimestamp(oldestPending),
     oldestUnskippedPendingAt: toDedupReviewTimestamp(oldestUnskippedPending),

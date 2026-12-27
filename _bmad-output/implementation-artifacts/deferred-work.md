@@ -1832,3 +1832,12 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-infinite-scroll-observer-entries.md`
   summary: `useInfiniteScroll` loads again only when the observer reports a change, so a list can stall while its sentinel stays in range after a load (or after an intersection ignored mid-fetch).
   evidence: By code reading, not reproduced. The callback drops an intersection while `isFetchingNextPage` is true and the effect does not depend on it; `loadMoreBands` and `loadMoreMobileDay` in `WeeklyCalendarView.tsx` can reveal only local rows that do not push the sentinel out of range. Adding `isFetchingNextPage` to the dependencies alone would retry in a loop after a fetch error.
+
+## Deferred from: quick-dev of dedup-review-active-events-only (2026-12-27)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-dedup-review-active-events-only.md`
+  summary: A suggestion whose two events are both over stays `pending`: moderators still see it in their queue, and an open escalation issue for it stays open and holds a `skip_ids` slot.
+  evidence: The AI review now leaves such pairs alone but writes nothing for them. Only `expire-stale-match-suggestions.ts` closes them and nothing runs it on a schedule. On 2026-12-27 the export of the oldest 10 pairs held 9 finished ones.
+- source_spec: `_bmad-output/implementation-artifacts/spec-dedup-review-active-events-only.md`
+  summary: A shadow escalation issue of a finished pair is not closed by live runs, even after the suggestion expires.
+  evidence: A live run leaves shadow ids out of `skip_ids` and the export no longer returns a finished pair, so `settle` never sees its expiry. A run without `--exclude-shadow` closes it. Fixing it needs expired ids in the export report.

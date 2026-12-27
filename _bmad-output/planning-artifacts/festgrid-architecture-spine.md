@@ -3254,6 +3254,16 @@ This document defines the core architectural invariants for the FestDaily applic
     AD. Each amended rule carries its own dated note. **Amended 2026-11-07 (FIND-124):** the same for the floor
     override, a decision kind that merges a pair the floor refuses. **Amended 2026-11-11:** the same for the floor's
     name rule, Rule 3.
+*   **Amended 2026-12-27 (active pairs only):** on the owner's instruction, the review scans and acts on active
+    pairs only. A pair whose two events are both over (the rule of `getSuggestionExpiryReason`: for each event the
+    last day any schedule covers is before the run's UTC date; an event with no schedule is never over) is left out
+    of the export by its query, so it never uses up the scan cap, and is counted in `finishedPendingCount`. The
+    apply bridge refuses it with `both-over` for every action (accept, reject, accept-override), before the floor.
+    One SQL definition serves both sides (`matchSuggestionBothOver`), pinned by a test against the domain rule.
+    The bridge writes nothing for such a row: closing it stays with the expiry tool. The report queue of
+    `moderation-bridge.yml` follows for what is moot: a finished event whose pending reports are all `cancelled` is
+    left out (and listed in `finishedSkipped`); `dangerous` and `personal` reports are reviewed whatever the date,
+    because the page stays public.
 *   **Prevents:** An AI session holding database credentials. A second, divergent accept path whose
     checks differ from the moderator's. A merge made on evidence that changed after it was reviewed.
     A prompt-injected or mistaken decision merging events the deterministic rules never would. An

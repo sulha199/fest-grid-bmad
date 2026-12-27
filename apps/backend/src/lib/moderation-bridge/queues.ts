@@ -20,6 +20,7 @@ import { activeOnly } from '@festgrid/graphql-select';
 import { isNonPostRecord } from '@festgrid/domain/scraper';
 import type { LocationDetails } from '@festgrid/shared-types';
 import type { db as appDb } from '../../db/client.js';
+import { eventIsOver } from '../events/event-over.js';
 import { hashEvidence, MODERATION_ACTIONS, type ModerationAction, type ModerationQueue } from './contract.js';
 
 export type ModerationExecutor = Pick<typeof appDb, 'select' | 'execute'>;
@@ -36,6 +37,8 @@ export interface ModerationListOptions {
   ids?: string[];
   skipIds?: string[];
   limit: number;
+  /** Tests only: the run's date (`YYYY-MM-DD`) that decides which events are over; default the current UTC date. */
+  today?: string;
 }
 
 const POSTS_PER_ACCOUNT = 10;
@@ -113,12 +116,35 @@ export async function loadLocationCandidates(executor: ModerationExecutor, accou
     .map((place) => ({ scheduleId: place.scheduleId, eventCount: place.events.size, location: place.location }));
 }
 
+const utcToday = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * A report item with nothing left to decide: the event is over and every pending report on it says `cancelled`.
+ * `dangerous` and `personal` reports are reviewed whatever the date, because a finished event's page stays public.
+ * A `HAVING` condition over the pending reports grouped by event.
+ */
+const mootReports = (today: string) => sql`(bool_and(${reports.reason} = 'cancelled') and ${eventIsOver(reports.eventId, today)})`;
+
+/** The events the report queue leaves out as moot. Their reports stay pending; nothing is written for them. */
+export async function listFinishedCancelledReportEventIds(executor: ModerationExecutor, today: string = utcToday()): Promise<string[]> {
+  const rows = await executor
+    .select({ eventId: reports.eventId })
+    .from(reports)
+    .where(eq(reports.status, 'pending'))
+    .groupBy(reports.eventId)
+    .having(mootReports(today))
+    .orderBy(asc(reports.eventId));
+  return rows.map((row) => row.eventId);
+}
+
 async function listReports(executor: ModerationExecutor, options: ModerationListOptions): Promise<ModerationItem[]> {
+  // The moot ones are filtered in the query, so they never use up the limit.
   const oldest = await executor
     .select({ eventId: reports.eventId, first: sql<string>`min(${reports.createdAt})` })
     .from(reports)
     .where(and(eq(reports.status, 'pending'), ...idFilter(reports.eventId, options)))
     .groupBy(reports.eventId)
+    .having(sql`not ${mootReports(options.today ?? utcToday())}`)
     .orderBy(sql`min(${reports.createdAt})`, asc(reports.eventId))
     .limit(options.limit);
 
