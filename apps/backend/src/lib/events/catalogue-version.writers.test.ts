@@ -119,7 +119,7 @@ test('which real writers move the catalogue version (Story 16.3, AC 2)', async (
     mockUser = null;
     const [row] = await db.select().from(events).where(eq(events.id, subject.event.id));
     assert.strictEqual(row.eventName, `${PREFIX}corrected`, 'the correction was applied, so the case measures a real write');
-    assert.ok(delta >= 1, `delta ${delta}`);
+    assert.strictEqual(delta, 1, 'one transaction, one row');
   });
 
   await t.test('hide and restore (restoreEvent DELETE, then RESTORE)', async () => {
@@ -140,8 +140,10 @@ test('which real writers move the catalogue version (Story 16.3, AC 2)', async (
       mergeId = result.merge.id;
     });
     const undone = await rise(() => db.transaction((tx) => undoEventMerge(tx, mergeId, moderator.id)));
-    assert.ok(merged >= 1, `merge ${merged}`);
-    assert.ok(undone >= 1, `undo ${undone}`);
+    const [merge] = await db.select().from(eventMerges).where(eq(eventMerges.id, mergeId));
+    assert.ok(merge.undoneAt, 'the merge was recorded and undone, so the case measures two real writes');
+    assert.strictEqual(merged, 1, 'the merge is one transaction');
+    assert.strictEqual(undone, 1, 'the undo is one transaction');
   });
 
   await t.test('the pin repair: its update of latitude and longitude moves the version', async () => {
@@ -162,12 +164,21 @@ test('which real writers move the catalogue version (Story 16.3, AC 2)', async (
     mockUser = { userId: person.id, role: 'user' };
     const fav = await rise(() => gql(`mutation($e: ID!) { toggleFavorite(eventId: $e) { isFavorited } }`, { e: subject.event.id }));
     const cal = await rise(() => gql(`mutation($e: ID!, $s: ID!) { toggleCalendarAddition(eventId: $e, scheduleId: $s) { isAddedToCalendar } }`, { e: subject.event.id, s: subject.schedule.id }));
-    const view = await rise(() => gql(`mutation($e: ID!) { recordEventView(eventId: $e, level: 1) }`, { e: subject.event.id }));
+    // level 0 creates the row (an open), level 1 raises it: level 1 alone writes nothing when there is no row
+    const view = await rise(async () => {
+      for (const level of [0, 1]) await gql(`mutation($e: ID!, $level: Int!) { recordEventView(eventId: $e, level: $level) }`, { e: subject.event.id, level });
+    });
     const report = await rise(() => gql(`mutation($e: ID!) { submitReport(eventId: $e, reason: cancelled) { id } }`, { e: subject.event.id }));
     mockUser = null;
     assert.deepStrictEqual({ fav, cal, view, report }, { fav: 0, cal: 0, view: 0, report: 0 });
-    const kept = await db.select({ id: favorites.id }).from(favorites).where(eq(favorites.eventId, subject.event.id));
-    assert.strictEqual(kept.length, 1, 'the favorite really was written, so the case measures a real write');
+    // every writer really wrote its row, so a zero delta is not a no-op
+    const written = {
+      favorite: (await db.select({ id: favorites.id }).from(favorites).where(eq(favorites.eventId, subject.event.id))).length,
+      calendar: (await db.select({ id: calendarAdditions.id }).from(calendarAdditions).where(eq(calendarAdditions.eventId, subject.event.id))).length,
+      view: (await db.select({ readLevel: eventViews.readLevel }).from(eventViews).where(eq(eventViews.eventId, subject.event.id))).map((r) => r.readLevel),
+      report: (await db.select({ id: reports.id }).from(reports).where(eq(reports.eventId, subject.event.id))).length,
+    };
+    assert.deepStrictEqual(written, { favorite: 1, calendar: 1, view: [1], report: 1 });
   });
 
   await t.test('the highlight recompute and an image refresh do not', async () => {
@@ -177,6 +188,8 @@ test('which real writers move the catalogue version (Story 16.3, AC 2)', async (
     const images = await rise(() => saveRefreshedPostImages({ postId: post.id, scraped: { imageUrl: 'https://img.example/one.jpg', additionalImageUrls: [] }, now: NOW }));
     const [stored] = await db.select().from(posts).where(eq(posts.id, post.id));
     assert.strictEqual(images, 0);
+    const [recomputed] = await db.select({ version: events.highlightRulesVersion }).from(events).where(eq(events.id, subject.event.id));
+    assert.notStrictEqual(recomputed.version, 0, 'the event really was recomputed');
     assert.strictEqual(highlight, 0);
     assert.ok(stored.imageUrl, 'the image really was written');
   });

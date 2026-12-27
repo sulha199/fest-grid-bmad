@@ -163,7 +163,7 @@ compactCatalogueChanges(): Promise<number>;       // rows folded
 ```
 
 - `readCatalogueVersion` runs `SELECT COALESCE(sum(n), 0)::text FROM event_catalogue_changes` on `db` and returns `` `${EVENT_SEARCH_RULES_VERSION}:${sum}` ``. On any error it logs one line (`console.error`, an error name or message only, no SQL parameters) and returns `null`. The string is opaque, compared only for equality. An optional executor parameter (default `db`) is allowed so a test can inject a failing one; the contract's call `readCatalogueVersion()` stays valid.
-- `compactCatalogueChanges` runs the compaction of contracts 3.3 as **one statement** and returns the number of rows folded. The contract statement returns nothing, so wrap the count: the `moved` CTE is `DELETE ... RETURNING n`, the insert is a second CTE, and the final `SELECT count(*) FROM moved` is the return value. Keep `HAVING count(*) > 0` so an empty fold writes nothing, with one addition (review round 2026-12-27): `OR NOT EXISTS (base row)`, so a missing base row is recreated even when nothing is folded. It is safe when two run at once (contracts 3.3, checked with six at once).
+- `compactCatalogueChanges` runs the compaction of contracts 3.3 as **one statement** and returns the number of rows folded. The contract statement returns nothing, so wrap the count: the `moved` CTE is `DELETE ... RETURNING n`, the insert is a second CTE, and the final `SELECT count(*) FROM moved` is the return value. Keep `HAVING count(*) > 0` so an empty fold writes nothing, with one addition (review round 2026-12-27): `OR NOT EXISTS (base row)`, so a missing base row is recreated even when nothing is folded. It is safe when two run at once (covered by the two-connection test; the six-at-once check of contracts 3.3 was made on the earlier statement).
 - `EVENT_SEARCH_RULES_VERSION` rises by 1 in every change that alters which events a list matches or their order without a data change (Stories 13.2 and 13.4). Put that sentence in the file's header comment, with the rule that such a change also extends `CATALOGUE_CHANGE_COLUMNS` and the triggers when it reads a new column.
 - This file imports `db` and drizzle only. It is backend-only (it reads the database), so it is **not** in `packages/domain` (project-context: no DB or ORM code there). The column list is a plain string constant; nothing here is imported by the web.
 
@@ -345,7 +345,7 @@ No new library or version. Drizzle ORM `^0.30.10` and `drizzle-kit ^0.21.2` are 
 - `tsc` and lint (including `lint:invariants`) for `@festgrid/database` and `backend`; codegen has no uncommitted diff; `migrations-journal-order.ratchet.test.ts`, `delete-order.test.ts`, `seed.integration.test.ts`, `row-level-security.test.ts`, `auth-surface.ratchet.test.ts` stay green.
 - The cases of "Tests" and "The column test"; query-count tests for AC 3; the sweep tests for AC 4.
 - Cost evidence of AC 6, with numbers in the Completion Notes.
-- After the merge (owner step, not this story): the migration runs on production through the deploy job; confirm the table has its base row, five triggers exist and RLS is on. Nothing is switched on.
+- After the merge (owner step, not this story): the migration runs on production through the deploy job; confirm the table has its base row, five triggers exist and are enabled (`pg_trigger.tgenabled = 'O'`) and RLS is on. Nothing is switched on.
 
 ## Pre-Coding Approval Gate
 
@@ -460,7 +460,7 @@ Followed the Tasks in order. Decisions taken while building (none changes an AC)
   - Checks: the two touched test files 15 of 15 pass; `run-check.ts --kind lint` and `--kind build` pass, unfiltered; the all-workspace `--kind test` (461 s) lists 41 failures, all in `infrastructure` (CDK asset bundling, pre-existing, recorded earlier), none in the backend and none in this story's files.
 - **E2E**: none applies. No user flow exists yet (the first is Story 16.10); the web does not ask for the field.
 - **Legal docs: no change.**
-- **Owner steps, not done here:** merge to `master`, and the production check after the deploy (table has its base row, five triggers exist, RLS on).
+- **Owner steps, not done here:** merge to `master`, and the production check after the deploy (table has its base row, five triggers exist and are enabled (`tgenabled = 'O'`), RLS on).
 - **Variances recorded, not AC changes:** `apps/web/src/generated/graphql.ts` (generated, never hand-edited) changed because the shared schema gained the field; `blank-expired-post-captions.test.ts` builds a `JobEngineSweepSteps` and got the new member; `compactCatalogueChanges` also takes an optional executor. With the triggers disabled for the timing run, this story's own "version changes" cases fail by design (that run's 41 failures).
 
 ### File List
@@ -474,13 +474,13 @@ New:
 - `apps/backend/src/lib/events/catalogue-version.columns.test.ts`
 - `apps/backend/src/lib/events/catalogue-version.writers.test.ts`
 - `apps/backend/src/schema/catalogue-version.test.ts`
-- `apps/backend/scripts/measure-catalogue-trigger-cost.ts` (round 2: validation, per-trigger re-enable)
+- `apps/backend/scripts/measure-catalogue-trigger-cost.ts` (round 1: validation, per-trigger re-enable; round 3: host check, signal handling, warm-up)
 
 Modified:
 - `packages/database/schema.ts`
 - `packages/database/migrations/meta/_journal.json`
 - `apps/backend/src/schema/events.graphql`
-- `apps/backend/src/schema/resolvers.ts` (`Query.events` only, plus one import; round 3: read moved after validation)
+- `apps/backend/src/schema/resolvers.ts` (`Query.events` only, plus one import; round 2: read moved after validation)
 - `apps/backend/src/generated/resolvers-types.ts` (generated)
 - `apps/web/src/generated/graphql.ts` (generated)
 - `apps/backend/src/lib/job-engine/run-job-engine-sweep.ts`
@@ -488,8 +488,8 @@ Modified:
 - `apps/backend/src/lib/posts/blank-expired-post-captions.test.ts`
 - `apps/backend/scripts/run-tests-with-row-count-ratchet.ts`
 - `apps/backend/src/db/row-level-security.test.ts`
-- `docs/infrastructure/2-backend.md` (base row sentence, round 2; read after validation, round 3)
-- `docs/infrastructure/3-database.md` (base row sentence, round 2)
+- `docs/infrastructure/2-backend.md` (base row sentence, round 1; read after validation, round 2)
+- `docs/infrastructure/3-database.md` (base row sentence, round 1; cost and post-merge check, round 3)
 - `docs/infrastructure/architecture-diagram.md`
 - `_bmad-output/implementation-artifacts/16-3-tell-clients-when-the-event-catalogue-has-changed.md` (this file)
 - `_bmad-output/implementation-artifacts/sprint-status.yaml` (status)

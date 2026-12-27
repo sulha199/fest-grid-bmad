@@ -110,17 +110,29 @@ test('two compactions at once over two connections keep the sum', async (t) => {
   const toFold = await nonBaseRows();
   assert.ok(toFold >= manyXids.length);
   // A real overlap, not luck: fold A runs inside a transaction that stays open, so its deletes hold the row locks; fold B starts while
-  // A is open and must WAIT for them (asserted), then A commits and B goes on. Without the barrier two small folds run one after the other.
+  // A is open and must WAIT for them (read from `pg_stat_activity`, not guessed from a delay), then A commits and B goes on. Without
+  // the barrier two small folds run one after the other.
+  const [{ pid: pidB }] = (await dbB.execute(sql`select pg_backend_pid() as pid`)) as unknown as Array<{ pid: number }>;
   let bSettled = false;
-  let bDone: Promise<number> | null = null;
-  const a = await dbA.transaction(async (txA) => {
-    const folded = await compactCatalogueChanges(txA);
-    bDone = compactCatalogueChanges(dbB).finally(() => { bSettled = true; });
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    assert.strictEqual(bSettled, false, 'fold B waits for the row locks of the open fold A');
-    return folded;
-  });
-  const b = await (bDone as unknown as Promise<number>);
+  let bDone: Promise<number> | undefined;
+  let a = -1;
+  try {
+    a = await dbA.transaction(async (txA) => {
+      const folded = await compactCatalogueChanges(txA);
+      bDone = compactCatalogueChanges(dbB).finally(() => { bSettled = true; });
+      for (let attempt = 0; ; attempt++) {
+        const rows = (await db.execute(sql`select wait_event_type from pg_stat_activity where pid = ${pidB}`)) as unknown as Array<{ wait_event_type: string | null }>;
+        if (rows[0]?.wait_event_type === 'Lock') break;
+        assert.ok(!bSettled && attempt < 1000, 'fold B waits for the row locks of the open fold A');
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      return folded;
+    });
+  } finally {
+    // A has ended (commit or rollback), so B can finish: never leave its statement running
+    await bDone?.catch(() => undefined);
+  }
+  const b = await (bDone as Promise<number>);
   const after = await total();
   assert.strictEqual(a + b, toFold, `every row is folded by exactly one of the two (${a} + ${b} of ${toFold})`);
   // the suite runs one file at a time, so nothing else writes: the sum must be EXACTLY what it was (a fold counted twice raises it, a fold

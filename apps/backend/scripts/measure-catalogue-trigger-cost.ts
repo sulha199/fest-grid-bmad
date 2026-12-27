@@ -7,8 +7,10 @@
  * One write is what `writeIngestionDecision` does for a new event (an `events` row, its `schedules` row and the post links) in its own
  * committed transaction. The script alternates the phases (triggers disabled, enabled) for each round, so a slow minute of the machine
  * hits both, prints the per-write median and 95th percentile of each phase and the relative difference, then deletes what it wrote.
- * Triggers are always re-enabled (also on an error): each one separately, and `pg_trigger.tgenabled` is checked at the end (exit code 1 and a
- * warning if any is still off). Both arguments must be whole numbers of 1 or more.
+ * A warm-up of writes that is not timed runs first, so the first phase does not pay for a cold start.
+ * Triggers are always re-enabled, also on an error and on Ctrl-C or SIGTERM (the run stops after the current write and cleans up; a second
+ * signal kills it at once): each one separately, and `pg_trigger.tgenabled` is checked at the end (exit code 1 and a warning if any is
+ * still off). Both arguments must be whole numbers of 1 or more.
  */
 import { eq, inArray, like } from 'drizzle-orm';
 import { sql } from 'drizzle-orm';
@@ -28,6 +30,17 @@ const TRIGGERS: Array<[string, string]> = [
   ['posts', 'trg_posts_catalogue_update'],
 ];
 const PREFIX = 'catalogue-cost-16-3 ';
+const WARMUP_WRITES = 20;
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
+/** True only when the URL's own host is this machine (a `@localhost` inside a password or a query string does not count). */
+function isLocalDatabaseUrl(url: string): boolean {
+  try {
+    return LOCAL_HOSTS.includes(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
 
 /** Switches every trigger, each in its own try, so one failing ALTER does not leave the others as they were; throws after the loop if any failed. */
 async function setTriggers(enabled: boolean): Promise<void> {
@@ -61,7 +74,7 @@ function percentile(sorted: number[], p: number): number {
 
 async function main(): Promise<void> {
   const url = loadBackendEnv().databaseUrl ?? '';
-  if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url)) throw new Error('This script only runs against a local database.');
+  if (!isLocalDatabaseUrl(url)) throw new Error('This script only runs against a local database.');
   const writes = positiveInt(process.argv[2], 200, 'writes');
   const rounds = positiveInt(process.argv[3], 3, 'rounds');
   const tag = `${Date.now()}-cost`;
@@ -69,22 +82,32 @@ async function main(): Promise<void> {
   const [profile] = await db.insert(socialMediaAccountProfiles).values({ accountId: `acc-${tag}`, platform: 'instagram', displayName: 'Cost Test', username: `cost_${tag}` }).returning();
   const postIds: string[] = [];
   const times: Record<'off' | 'on', number[]> = { off: [], on: [] };
+
+  // A signal only raises a flag: the loop stops after the write in flight and the `finally` below switches the triggers on again.
+  let interrupted: NodeJS.Signals | null = null;
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => { interrupted = signal; });
+
+  /** One extraction write in its own transaction; returns its time in milliseconds. */
+  async function writeOne(label: string): Promise<number> {
+    if (interrupted) throw new Error(`stopped by ${interrupted}`);
+    const [post] = await db.insert(posts).values({ accountId: profile.id, platform: 'instagram', postUrl: `https://instagram.example/p/${tag}-${label}`, publishedAt: new Date('2093-01-01T00:00:00Z') }).returning();
+    postIds.push(post.id);
+    await db.insert(postAccountAssociations).values({ postId: post.id, accountId: profile.id, role: 'PUBLISHER' });
+    const message = { postId: post.id, sourceSocialMediaAccountId: profile.accountId, eventName: 'x', types: [], categories: [], schedules: [], confidenceScore: 0.9 } as unknown as ExtractedEventMessage;
+    const event = { eventName: `${PREFIX}${label}`, location: 'Fictional Hall', hasPrivateContact: false, postId: post.id, sourceSocialMediaAccountId: profile.id, types: ['FESTIVAL'], categories: ['MUSIC'] } as unknown as EventInsertValues;
+    const scheduleValues: ScheduleInsertValues[] = [{ isMainSchedule: true, eventStartDate: '2093-05-20' }, { isMainSchedule: false, eventStartDate: '2093-05-21' }];
+    const evaluation: IngestionMatchEvaluation = { event, scheduleValues, isStub: false, match: null };
+    const started = process.hrtime.bigint();
+    await db.transaction((tx) => writeIngestionDecision(tx, message, 0, evaluation));
+    return Number(process.hrtime.bigint() - started) / 1e6;
+  }
+
   try {
+    for (let i = 0; i < WARMUP_WRITES; i++) await writeOne(`warmup-${i}`);
     for (let round = 0; round < rounds; round++) {
       for (const phase of (round % 2 === 0 ? ['off', 'on'] : ['on', 'off']) as Array<'off' | 'on'>) {
         await setTriggers(phase === 'on');
-        for (let i = 0; i < writes; i++) {
-          const [post] = await db.insert(posts).values({ accountId: profile.id, platform: 'instagram', postUrl: `https://instagram.example/p/${tag}-${round}-${phase}-${i}`, publishedAt: new Date('2093-01-01T00:00:00Z') }).returning();
-          postIds.push(post.id);
-          await db.insert(postAccountAssociations).values({ postId: post.id, accountId: profile.id, role: 'PUBLISHER' });
-          const message = { postId: post.id, sourceSocialMediaAccountId: profile.accountId, eventName: 'x', types: [], categories: [], schedules: [], confidenceScore: 0.9 } as unknown as ExtractedEventMessage;
-          const event = { eventName: `${PREFIX}${round}-${phase}-${i}`, location: 'Fictional Hall', hasPrivateContact: false, postId: post.id, sourceSocialMediaAccountId: profile.id, types: ['FESTIVAL'], categories: ['MUSIC'] } as unknown as EventInsertValues;
-          const scheduleValues: ScheduleInsertValues[] = [{ isMainSchedule: true, eventStartDate: '2093-05-20' }, { isMainSchedule: false, eventStartDate: '2093-05-21' }];
-          const evaluation: IngestionMatchEvaluation = { event, scheduleValues, isStub: false, match: null };
-          const started = process.hrtime.bigint();
-          await db.transaction((tx) => writeIngestionDecision(tx, message, 0, evaluation));
-          times[phase].push(Number(process.hrtime.bigint() - started) / 1e6);
-        }
+        for (let i = 0; i < writes; i++) times[phase].push(await writeOne(`${round}-${phase}-${i}`));
       }
     }
   } finally {

@@ -9,6 +9,10 @@ import { loadDatabaseEnv } from './env';
 // `record_event_catalogue_change()` and the five triggers, read from and exercised on the real test database. Fixtures use fictional
 // names. One seed event (with a schedule and a post) is committed once and deleted in `afterAll`; every case that writes runs in a
 // transaction that is rolled back (row-count ratchet). The seed's own change rows are the harness's business (it folds them).
+//
+// Other test files of this package and of other packages write to the same database at the same time, so no case compares the global
+// sum across statements of different snapshots: a rolled-back case runs at `repeatable read` (it sees only its own writes), and the
+// overlapping-transaction case looks for the rows of its own two transaction ids.
 
 const url = loadDatabaseEnv(__dirname).databaseUrl;
 const sqlClient = createSqlClient(url);
@@ -20,12 +24,16 @@ const clientB = createSqlClient(url);
 class Rollback extends Error {}
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+/** One snapshot for the whole case (`repeatable read`): a write another test file commits meanwhile does not move the sum it reads. */
 async function inRolledBackTransaction(work: (tx: Tx) => Promise<void>): Promise<void> {
   try {
-    await db.transaction(async (tx) => {
-      await work(tx);
-      throw new Rollback();
-    });
+    await db.transaction(
+      async (tx) => {
+        await work(tx);
+        throw new Rollback();
+      },
+      { isolationLevel: 'repeatable read' }
+    );
   } catch (error) {
     if (!(error instanceof Rollback)) throw error;
   }
@@ -45,6 +53,12 @@ async function version(tx: Tx | typeof db): Promise<number> {
 async function rowCount(tx: Tx): Promise<number> {
   const rows = (await tx.execute(sql`select count(*)::int as n from event_catalogue_changes where xact_id <> 0`)) as unknown as Array<{ n: number }>;
   return rows[0].n;
+}
+
+/** Which of these transaction ids have a committed change row, seen from a connection outside them. */
+async function changeRows(xids: string[]): Promise<string[]> {
+  const rows = (await db.execute(sql`select xact_id::text as xid from event_catalogue_changes where xact_id = any(${sql.raw(`array[${xids.map((x) => Number(x)).join(',')}]::bigint[]`)}) order by xact_id`)) as unknown as Array<{ xid: string }>;
+  return rows.map((r) => r.xid);
 }
 
 /** Runs `statement` in a rolled-back transaction and returns how much the version rose. */
@@ -134,30 +148,39 @@ test('an update of a column that is not listed, to the same value, or a rolled-b
   expect(await rise((tx) => tx.execute(sql`update events set event_name = event_name, types = types where id = ${eventId}`))).toBe(0);
   expect(await rise((tx) => tx.execute(sql`update schedules set event_start_date = event_start_date, performers = performers where id = ${scheduleId}`))).toBe(0);
   expect(await rise((tx) => tx.execute(sql`update posts set hashtags = hashtags where id = ${postId}`))).toBe(0);
-  // a rolled-back write is invisible afterwards
-  const before = await version(db);
+  // a rolled-back write is invisible afterwards: its own row is there inside the transaction and gone after the rollback
+  let xid = '';
   await inRolledBackTransaction(async (tx) => {
     await tx.execute(sql`update events set event_name = ${`${TAG} never kept`} where id = ${eventId}`);
+    const rows = (await tx.execute(sql`select pg_current_xact_id()::text as xid`)) as unknown as Array<{ xid: string }>;
+    xid = rows[0].xid;
+    const own = (await tx.execute(sql`select count(*)::int as n from event_catalogue_changes where xact_id = ${xid}::bigint`)) as unknown as Array<{ n: number }>;
+    expect(own[0].n).toBe(1);
   });
-  expect(await version(db)).toBe(before);
+  expect(await changeRows([xid])).toEqual([]);
 });
 
 test('of two overlapping transactions the one that commits last still raises the sum', async () => {
-  const before = await version(db);
+  const xidOf = async (client: typeof clientA) => (await client.unsafe('select pg_current_xact_id()::text as xid'))[0].xid as string;
+  let xidA = '';
+  let xidB = '';
   await clientA.unsafe('begin');
   await clientB.unsafe('begin');
   try {
     await clientA.unsafe(`update events set event_name = '${TAG} overlap A' where id = '${eventId}'`);
     await clientB.unsafe(`update posts set hashtags = array['overlap-b'] where id = '${postId}'`);
+    xidA = await xidOf(clientA);
+    xidB = await xidOf(clientB);
     await clientB.unsafe('commit');
-    expect(await version(db)).toBe(before + 1); // B committed, A not yet
+    expect(await changeRows([xidA, xidB])).toEqual([xidB]); // B committed, A not yet
     await clientA.unsafe('commit');
   } catch (error) {
     await clientA.unsafe('rollback').catch(() => undefined);
     await clientB.unsafe('rollback').catch(() => undefined);
     throw error;
   }
-  expect(await version(db)).toBe(before + 2);
+  // A commits last and its row arrives too, although its transaction started first: the sum rose for both
+  expect((await changeRows([xidA, xidB])).sort()).toEqual([xidA, xidB].sort());
 });
 
 test('a role with no right on the table can write events, schedules and posts and cannot write the table', async () => {
@@ -182,13 +205,13 @@ test('a role with no right on the table can write events, schedules and posts an
   });
 });
 
-test('the five triggers exist on the right tables and every one runs the one function', async () => {
-  const rows = (await db.execute(sql`select tgname, tgrelid::regclass::text as tbl from pg_trigger where tgfoid = 'public.record_event_catalogue_change'::regproc and not tgisinternal order by tgname`)) as unknown as Array<{ tgname: string; tbl: string }>;
+test('the five triggers exist on the right tables, are enabled, and every one runs the one function', async () => {
+  const rows = (await db.execute(sql`select tgname, tgrelid::regclass::text as tbl, tgenabled::text as enabled from pg_trigger where tgfoid = 'public.record_event_catalogue_change'::regproc and not tgisinternal order by tgname`)) as unknown as Array<{ tgname: string; tbl: string; enabled: string }>;
   expect(rows).toEqual([
-    { tgname: 'trg_events_catalogue_insert_delete', tbl: 'events' },
-    { tgname: 'trg_events_catalogue_update', tbl: 'events' },
-    { tgname: 'trg_posts_catalogue_update', tbl: 'posts' },
-    { tgname: 'trg_schedules_catalogue_insert_delete', tbl: 'schedules' },
-    { tgname: 'trg_schedules_catalogue_update', tbl: 'schedules' },
+    { tgname: 'trg_events_catalogue_insert_delete', tbl: 'events', enabled: 'O' },
+    { tgname: 'trg_events_catalogue_update', tbl: 'events', enabled: 'O' },
+    { tgname: 'trg_posts_catalogue_update', tbl: 'posts', enabled: 'O' },
+    { tgname: 'trg_schedules_catalogue_insert_delete', tbl: 'schedules', enabled: 'O' },
+    { tgname: 'trg_schedules_catalogue_update', tbl: 'schedules', enabled: 'O' },
   ]);
 });
