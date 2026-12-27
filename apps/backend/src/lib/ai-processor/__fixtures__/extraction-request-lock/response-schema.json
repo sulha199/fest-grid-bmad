@@ -125,6 +125,13 @@
                     "preparation",
                     "other"
                   ]
+                },
+                "datePrecision": {
+                  "type": "STRING",
+                  "enum": [
+                    "day",
+                    "month"
+                  ]
                 }
               },
               "required": [

@@ -93,6 +93,9 @@ jobs:
       - name: Check that turbo sees every file a task reads outside its package
         run: node --test scripts/turbo-inputs.test.mjs
 
+      - name: Moderation bridge client tests
+        run: node --test .claude/skills/moderation-bridge/bridge.test.mjs
+
       - name: Run lint
         run: pnpm run lint
 

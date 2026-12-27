@@ -16,11 +16,13 @@ export async function processBrightDataResult(
 ): Promise<{ newPosts: number }> {
   // Posts this delivery added that were not stored before (a re-delivery of a known post is not new).
   let newPosts = 0;
+  let deliveredPosts = 0;
 
   // Map Bright Data records to ScrapedPost format and persist each
   for (const record of records) {
     const candidate = await mapBrightDataRecordToScrapedPost(record, scraperActorRunId);
     if (!candidate) continue;
+    deliveredPosts += 1;
 
     try {
       const persistResult = await persistScrapedPost({
@@ -54,7 +56,7 @@ export async function processBrightDataResult(
   }
 
   // A delivered post means this scrape reached the profile's own timeline (a no-op once it is seeded).
-  if (records.length > 0) {
+  if (deliveredPosts > 0) {
     await markHistorySeeded(pendingJob.profileId);
   }
 

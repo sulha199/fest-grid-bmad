@@ -26,6 +26,7 @@ import { persistUnprocessedPayload } from '../posts/persist-unprocessed-payload.
 import { recordSyncActorRun } from './record-actor-run.js';
 import { callVendor, VendorDpaNotConfirmedError, VendorCallTimeoutError } from '../vendor-gateway/guarded-call.js';
 import { dedupeImageUrlsByFileName } from '@festgrid/domain/posts';
+import { isNonPostRecord } from '@festgrid/domain/scraper';
 
 // ============================================================================
 // ACTOR INPUT TYPES
@@ -478,13 +479,20 @@ function withTimeoutOrThrow<T>(promise: Promise<T>, ms: number, message: string)
 
 /**
  * Maps an Apify item to a ScrapedPost and validates against schema.
- * Returns null if validation fails (after capturing the unprocessed payload).
+ * Returns null for an item that holds no post (a vendor error item: nothing to audit), and if validation fails
+ * (after capturing the unprocessed payload).
  */
 export async function mapApifyItemToScrapedPost(item: any): Promise<ScrapedPost | null> {
   const publishedAt = item.timestamp || item.pubDate || item.publishedAt || new Date().toISOString();
   const postUrl = item.url || item.postUrl || `https://www.instagram.com/p/${item.shortCode || item.id || ''}/`;
   const imageUrl = item.displayUrl || item.imageUrl;
   const originalPostUrl = item.url || item.postUrl;
+
+  const hasPostData = Boolean(item.caption || item.text || item.description || imageUrl || item.videoUrl);
+  if (isNonPostRecord({ postUrl, vendorError: item.error, hasPostData })) {
+    console.warn(`Skipped an Apify item that holds no post (error: ${typeof item.error === 'string' ? item.error : 'none'})`);
+    return null;
+  }
 
   // Role normalization (AC1/AC3): classify each coauthorProducers[] entry. A malformed entry
   // (missing/empty/non-string `id`) is skipped from the resulting coauthors list and persisted

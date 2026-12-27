@@ -6,9 +6,8 @@ import { SearchBar } from './SearchBar';
 import { FilterHub } from './FilterHub';
 import { TemporalFilterToggle } from './TemporalFilterToggle';
 import { EventDiscoveryPanelProps } from './EventDiscoveryPanel.types';
-import { LogoMark } from '../../core/app-shell/LogoMark';
+import { AppHeader } from '../../core/app-header';
 import { SolidIcon, TABLE_CELLS_LARGE_ICON, GRIP_ICON, LIST_ICON, SLIDERS_ICON, CHEVRON_DOWN_ICON } from './SolidIcon';
-import { useScrollNudge } from '../../hooks/useScrollNudge';
 import { OVERLAY_MODAL_Z } from '../../core/overlay-z';
 import { BUTTON_PRESS_CLASS } from '../../core/ui/button';
 import { GridColumnsProvider, type GridColumns } from './GridColumnsContext';
@@ -98,13 +97,10 @@ export function EventDiscoveryPanel({
     return () => window.clearTimeout(timer);
   }, [toast]);
   const drawerId = React.useId();
-  const headerRef = React.useRef<HTMLDivElement>(null);
-  // Owner prototype: the header shifts up a little while scrolling down and settles when scrolling stops (never while the drawer is open).
-  useScrollNudge(headerRef, drawerOpen);
   const columnToggleShown = !!(headerLabels?.columnsSwitchToOne && headerLabels?.columnsSwitchToTwo);
 
-  // Neobrutalist header (owner prototype 2026-12-20, frames `grid-mobile-2col` / `grid-filter-drawer-open`): one outlined card
-  // with, on a phone or tablet (below `lg`), a logo row; the yellow filter bar that opens the drawer (search box and filters); the column toggle.
+  // Neobrutalist header (owner prototype 2026-12-20, frames `grid-mobile-2col` / `grid-filter-drawer-open`): the shared `AppHeader` card
+  // with the yellow filter bar that opens the drawer (search box and filters) and the column toggle.
   // One grid places the toggle on the logo row below `lg` and at the end of the bar from `lg` up, so there is one toggle in the DOM.
   const columnToggle = columnToggleShown ? (
     <button
@@ -129,52 +125,44 @@ export function EventDiscoveryPanel({
 
   return (
     <div className={`space-y-8 [overflow-anchor:none] [&_*]:[overflow-anchor:none] ${className}`}>
-      <div
-        ref={headerRef}
-        data-testid="discovery-header"
-        className="sticky top-[calc(var(--ambient-banner-h,0px)+0.5rem)] z-10 -mt-2 rounded-lg border-2 border-ink bg-card shadow overflow-hidden will-change-transform motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out motion-safe:max-lg:data-[nudged=true]:-translate-y-7"
+      {/* Owner prototype: the header stays still while the drawer is open. */}
+      <AppHeader
+        testId="discovery-header"
+        nudgeDisabled={drawerOpen}
+        bar={
+          <>
+            {columnToggle}
+            <button
+              type="button"
+              onClick={() => setDrawerOpen((open) => !open)}
+              aria-expanded={drawerOpen}
+              aria-controls={drawerId}
+              data-testid="filter-drawer-toggle"
+              className={`relative col-span-2 row-start-2 flex w-full items-center justify-between gap-2 border-t-2 border-ink bg-brand px-3.5 py-2 text-start text-brand-foreground transition-colors hover:bg-highlight hover:text-highlight-foreground motion-reduce:transition-none after:absolute after:inset-x-0 after:bottom-0 after:h-11 after:content-[''] lg:min-h-11 lg:after:hidden ${
+                columnToggleShown ? 'lg:col-span-1 lg:col-start-1 lg:row-start-1 lg:border-t-0' : 'lg:border-t-0'
+              }`}
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <SolidIcon aria-hidden="true" icon={SLIDERS_ICON} className="shrink-0 text-xs" />
+                <span className="text-xs font-bold">{showFiltersLabel || 'Show filters'}</span>
+                {headerLabels?.filterBarSummary && (
+                  <span className="truncate text-xs font-medium text-brand-foreground/80">{headerLabels.filterBarSummary}</span>
+                )}
+                {activeFilterCount > 0 && (
+                  <span
+                    data-testid="filter-active-badge"
+                    className="inline-flex items-center justify-center rounded border border-ink bg-destructive px-1.5 font-mono text-[11px] font-bold leading-tight text-white"
+                  >
+                    {activeFilterCount}
+                    {headerLabels?.activeFilters && <span className="sr-only"> {headerLabels.activeFilters(activeFilterCount)}</span>}
+                  </span>
+                )}
+              </span>
+              <SolidIcon aria-hidden="true" icon={CHEVRON_DOWN_ICON} className={`shrink-0 text-xs transition-transform motion-reduce:transition-none ${drawerOpen ? 'rotate-180' : ''}`} />
+            </button>
+          </>
+        }
       >
-        <div className="grid grid-cols-[1fr_auto]">
-          <div className="col-start-1 row-start-1 flex items-center gap-2.5 px-3.5 py-2.5 lg:hidden">
-            {/* The prototype's coral tile (40 px, ink border, hard shadow) around the mark (owner decision 2026-12-21). */}
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-md border-2 border-ink bg-secondary shadow-sm">
-              <LogoMark className="size-5" />
-            </span>
-            <span className="text-base font-bold leading-none tracking-tight sm:text-lg">
-              Fest<span className="font-light">Daily</span>
-            </span>
-          </div>
-          {columnToggle}
-          <button
-            type="button"
-            onClick={() => setDrawerOpen((open) => !open)}
-            aria-expanded={drawerOpen}
-            aria-controls={drawerId}
-            data-testid="filter-drawer-toggle"
-            className={`relative col-span-2 row-start-2 flex w-full items-center justify-between gap-2 border-t-2 border-ink bg-brand px-3.5 py-2 text-start text-brand-foreground transition-colors hover:bg-highlight hover:text-highlight-foreground motion-reduce:transition-none after:absolute after:inset-x-0 after:bottom-0 after:h-11 after:content-[''] lg:min-h-11 lg:after:hidden ${
-              columnToggleShown ? 'lg:col-span-1 lg:col-start-1 lg:row-start-1 lg:border-t-0' : 'lg:border-t-0'
-            }`}
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              <SolidIcon aria-hidden="true" icon={SLIDERS_ICON} className="shrink-0 text-xs" />
-              <span className="text-xs font-bold">{showFiltersLabel || 'Show filters'}</span>
-              {headerLabels?.filterBarSummary && (
-                <span className="truncate text-xs font-medium text-brand-foreground/80">{headerLabels.filterBarSummary}</span>
-              )}
-              {activeFilterCount > 0 && (
-                <span
-                  data-testid="filter-active-badge"
-                  className="inline-flex items-center justify-center rounded border border-ink bg-destructive px-1.5 font-mono text-[11px] font-bold leading-tight text-white"
-                >
-                  {activeFilterCount}
-                  {headerLabels?.activeFilters && <span className="sr-only"> {headerLabels.activeFilters(activeFilterCount)}</span>}
-                </span>
-              )}
-            </span>
-            <SolidIcon aria-hidden="true" icon={CHEVRON_DOWN_ICON} className={`shrink-0 text-xs transition-transform motion-reduce:transition-none ${drawerOpen ? 'rotate-180' : ''}`} />
-          </button>
-        </div>
-
         {/* The drawer stays mounted (toggled with `hidden`) so `aria-controls` always names a real element and the
             search and filter state never resets when it closes. */}
         <div
@@ -266,7 +254,7 @@ export function EventDiscoveryPanel({
             })}
           </div>
         )}
-      </div>
+      </AppHeader>
 
       {/* The toast sits outside the header card: that card has `will-change-transform`, which would make a `fixed` child relative to it. */}
       <div role="status" aria-live="polite" className={`pointer-events-none fixed right-4 top-28 ${OVERLAY_MODAL_Z}`}>

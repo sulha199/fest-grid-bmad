@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useTranslations } from 'next-intl';
-import { Checkbox, PageContainer, PageHeader, PaginationControls, getJobSignature, useJobClock, useListPaginationController } from '@festgrid/ui';
+import { AppHeader, Checkbox, PageContainer, PageHeader, PaginationControls, getJobSignature, useJobClock, useListPaginationController } from '@festgrid/ui';
 import { useAuthSession } from '@/components/providers/auth-session-provider';
 import { useRequireSession } from '@/features/auth/use-require-session';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -145,6 +145,7 @@ export function JobsContent() {
 
   return (
     <PageContainer fullWidth={false}>
+      <AppHeader />
       <PageHeader title={t('pageTitle')} description={t('pageDescription')} />
 
       {isModerator && (

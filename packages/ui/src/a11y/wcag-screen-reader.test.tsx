@@ -33,6 +33,7 @@ import { FilterHub } from '../features/events/FilterHub';
 import { ScoutLocationDialog } from '../features/scout/ScoutLocationDialog';
 import { scoutLocationLabels, exampleSaved } from '../features/scout/test-labels';
 import { bodyTestLabels } from '../features/events/test-body-labels';
+import { AppHeader } from '../core/app-header';
 
 afterEach(() => {
   cleanup();
@@ -922,5 +923,17 @@ describe('screen reader: the price section (Story 12.6 Part B)', () => {
       await user.keyboard('{/ArrowDown}');
       expect(screen.getByRole('button', { name: 'Use this place' })).toHaveAccessibleDescription('Press the row, or Enter, to find your position.');
     });
+  });
+});
+
+describe('screen reader: the app header', () => {
+  it('speaks the product name and the bottom part, and nothing for the decorative mark', async () => {
+    const { container } = render(<AppHeader><button type="button">Back</button></AppHeader>);
+    const log = await spoken(container, 20);
+    expect(has(log, 'Fest')).toBe(true);
+    expect(has(log, 'Daily')).toBe(true);
+    expect(has(log, 'button, Back')).toBe(true);
+    expect(has(log, 'graphics-document')).toBe(false);
+    expect(has(log, 'img')).toBe(false);
   });
 });

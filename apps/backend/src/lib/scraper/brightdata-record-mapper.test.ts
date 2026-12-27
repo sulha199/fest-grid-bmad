@@ -33,6 +33,22 @@ test('brightdata-record-mapper tests', async (t) => {
     await db.delete(unprocessedScraperPayloads).where(cleanupCondition());
   });
 
+  await t.test('skips an error or warning record without an audit row', async () => {
+    const countStart = (await db.select().from(unprocessedScraperPayloads)).length;
+
+    const records = [
+      { url: 'https://www.instagram.com/example_profile', error: 'Page not found', error_code: 'dead_page' },
+      { url: 'https://www.instagram.com/p/gone/', warning: 'Post is not available', warning_code: 'dead_page' },
+      { url: 'https://www.instagram.com/example_profile' },
+    ];
+    for (const record of records) {
+      assert.strictEqual(await mapBrightDataRecordToScrapedPost(record), null);
+    }
+
+    const unprocessed = await db.select().from(unprocessedScraperPayloads);
+    assert.strictEqual(unprocessed.length - countStart, 0);
+  });
+
   await t.test('returns mapped candidate for valid record', async () => {
     const record = {
       url: 'https://www.instagram.com/p/valid/',

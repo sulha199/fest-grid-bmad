@@ -17,3 +17,4 @@ export * from './gate-items.js';
 export * from './gate-memory.js';
 export * from './gate-report.js';
 export * from './taxonomy-recording-score.js';
+export * from './month-recording-score.js';

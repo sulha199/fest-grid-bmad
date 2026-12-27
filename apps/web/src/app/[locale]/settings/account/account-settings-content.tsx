@@ -2,7 +2,7 @@
 
 import { useQueryState, parseAsStringEnum } from "nuqs"
 import { useTranslations } from "next-intl"
-import { TabbedShell } from "@festgrid/ui"
+import { AppHeader, TabbedShell } from "@festgrid/ui"
 import { ApiKeysContent } from "./api-keys-content"
 import { SubscriptionsContent } from "./subscriptions-content"
 import { NotificationsContent } from "./notifications-content"
@@ -40,7 +40,8 @@ export function AccountSettingsContent() {
   ]
 
   return (
-    <div className="py-6">
+    <div className="pt-4 pb-6 sm:pt-8 lg:pt-6">
+      <AppHeader className="mx-4 sm:mx-8" />
       <TabbedShell
         tabs={tabs}
         activeKey={tab}

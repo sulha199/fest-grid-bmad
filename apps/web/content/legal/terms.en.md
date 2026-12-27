@@ -50,6 +50,7 @@ You may submit corrections, reports, votes, post links and widget settings.
 - Submit only information that you believe is accurate and that you are allowed to share.
 - You give us a non-exclusive, royalty-free licence to use, display and edit your submissions to run the Service.
 - A correction can change the public event page. Moderators may edit, revert or remove it.
+- Moderators may use AI tools to review reports and other submissions and to act on them.
 
 ## 7. Acceptable use
 
