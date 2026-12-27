@@ -2665,7 +2665,7 @@ development_status:
   15-4-read-discovery-through-the-discovery-query: done
   15-5-build-and-refresh-a-personal-bucket-within-limits: done
   15-6-give-signed-out-visitors-a-shared-fresh-order: done
-  15-7-show-the-personal-order-on-the-discovery-page: backlog
+  15-7-show-the-personal-order-on-the-discovery-page: in-progress
   15-8-dismiss-events-with-not-interested: in-progress
   15-9-move-discovered-events-down-and-add-the-next-batch: in-progress
   15-10-control-personalization-in-settings: in-progress
