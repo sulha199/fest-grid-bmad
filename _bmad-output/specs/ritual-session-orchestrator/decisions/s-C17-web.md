@@ -65,5 +65,5 @@ The API half (batch `s-C17-api`, pull request 508) is merged and deployed (2026-
 ### Relayed answer 2026-12-27 (owner)
 
 - Question: The second review left patch items. Run one extra follow-up round?
-- Answer: Yes, one extra follow-up round and a third review, then stop (owner, --extra-followup).
+- Answer: Yes, one extra follow-up round and a third review, then stop. Given by the root under the owner's delegation, not by the owner in person (the script words every answer as the owner's).
 - Request: extra-followup-15.7
