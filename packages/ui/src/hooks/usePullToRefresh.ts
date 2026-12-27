@@ -169,7 +169,12 @@ export function usePullToRefresh({ enabled, onRefresh, ...options }: UsePullToRe
     };
     const onMove = (event: TouchEvent) => {
       const touch = event.touches[0];
-      if (!touch) return;
+      // A second finger (a pinch) ends the gesture; it must not arm a refresh.
+      if (event.touches.length !== 1 || !touch) {
+        gesture.reset();
+        sync();
+        return;
+      }
       if (gesture.move({ x: touch.clientX, y: touch.clientY }, scrollTop()) && event.cancelable) event.preventDefault();
       sync();
     };

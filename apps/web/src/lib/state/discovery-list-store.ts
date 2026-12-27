@@ -66,7 +66,7 @@ export interface DiscoveryListActions {
   replaceUpcoming: (list: DiscoveryList, info: PinInfo) => void
   appendContinuation: (list: DiscoveryList, ids: string[]) => void
   setCurrentList: (list: DiscoveryList | null) => void
-  /** Sign-in, sign-out, an account switch (and Story 15.10's off and reset). */
+  /** Sign-out, an account switch (and Story 15.10's off and reset). */
   clear: () => void
 }
 
@@ -86,7 +86,7 @@ export function markImpressionCounted(eventId: string): void {
 
 /**
  * The rest of the visit's state that is not React state (Story 15.7 review round 2). Everything here is emptied by `clear()` together with the
- * store: sign-in, sign-out, an account switch and Story 15.10's reset all start a new visit.
+ * store: sign-out, an account switch and Story 15.10's reset all start a new visit.
  */
 const visit = {
   /** Bumped by every `clear()`: a request that began in an earlier visit never writes into this one. */
@@ -107,14 +107,21 @@ export function visitGeneration(): number {
 
 /** The viewer day of the visit, computed once from the zone given the first time (the caller passes it only once the zone has settled). */
 export function getVisitDay(timezone: string): string {
-  if (!visit.day) {
-    try {
-      visit.day = new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date())
-    } catch {
-      visit.day = new Date().toISOString().slice(0, 10)
-    }
-  }
+  if (!visit.day) visit.day = computeDay(timezone)
   return visit.day
+}
+
+function computeDay(timezone: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date())
+  } catch {
+    return new Date().toISOString().slice(0, 10)
+  }
+}
+
+/** The same day as `getVisitDay` but it writes nothing: safe to call while rendering (a discarded render never freezes the day). */
+export function peekVisitDay(timezone: string): string {
+  return visit.day ?? computeDay(timezone)
 }
 
 /** True the first time it is asked for this viewer in this visit (the once-per-visit rebuild guard; per visit and viewer, not per list). */
@@ -160,7 +167,7 @@ function toEntries(ids: string[], source: DiscoverySource, skip: Set<string> = n
 
 /**
  * Story 15.7 (AD-65 rule 4, contracts 4.2): the order of the Discovery list, pinned for the visit. The order lives here, the card data in
- * React Query under `['discovery', ...]`. In memory only, never persisted; emptied by `clear()` on sign-in, sign-out and an account switch
+ * React Query under `['discovery', ...]`. In memory only, never persisted; emptied by `clear()` on sign-out and an account switch
  * (`discardCache` in the auth provider). Story 15.8 adds `dismissedIds`, `dismiss`, `restore`; Story 15.9 `nextBatchCalls`, `appendBatch`.
  */
 export const useDiscoveryListStore = create<DiscoveryListState & DiscoveryListActions>()((set) => ({

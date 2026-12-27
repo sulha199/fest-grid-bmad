@@ -685,3 +685,23 @@ describe('review round 2: the context of a refresh and the visit', () => {
     expect(flagCalls.every((c) => c.options.enabled === false)).toBe(true)
   })
 })
+
+describe('review round 3: current list and the frozen arm', () => {
+  it('the current list survives a clear() while the page stays mounted', async () => {
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    expect(useDiscoveryListStore.getState().currentList).toBe(DiscoveryList.Anytime)
+    act(() => useDiscoveryListStore.getState().clear())
+    expect(useDiscoveryListStore.getState().currentList).toBe(DiscoveryList.Anytime)
+  })
+
+  it('a slow settings answer does not freeze the arm: a late answer with the control arm is honoured', async () => {
+    api.settingsDelayMs = 300
+    flagResult = { settled: true, variant: 'control' }
+    const { result } = mount({ settingsTimeoutMs: 50 })
+    await waitFor(() => expect(discoveryCalls().length).toBeGreaterThan(0))
+    expect(discoveryCalls()[0].input.personalized).toBe(true)
+    await waitFor(() => expect(discoveryCalls().some((call) => call.input.personalized === false)).toBe(true), { timeout: 3000 })
+    await waitFor(() => expect(result.current.status).toBe('success'))
+  })
+})

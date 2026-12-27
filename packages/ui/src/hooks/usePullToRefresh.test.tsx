@@ -192,6 +192,18 @@ describe('usePullToRefresh (touch listeners)', () => {
     expect(onRefresh).not.toHaveBeenCalled();
   });
 
+  it('a second finger that lands during a pull ends it: no refresh on release (review round 3)', () => {
+    const onRefresh = vi.fn();
+    const { getByTestId } = render(<Harness enabled onRefresh={onRefresh} />);
+    touch('touchstart', 0);
+    touch('touchmove', 100);
+    touch('touchmove', 200, 0, 2); // a pinch
+    expect(getByTestId('view').textContent).toBe('idle:0');
+    touch('touchmove', 220);
+    touch('touchend', 220);
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
+
   it('removes its listeners on unmount', () => {
     const onRefresh = vi.fn();
     const { unmount } = render(<Harness enabled onRefresh={onRefresh} />);

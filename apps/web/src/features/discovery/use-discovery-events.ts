@@ -25,6 +25,7 @@ import {
   getFrozenPersonalized,
   getVisitDay,
   listEpoch,
+  peekVisitDay,
   selectPinnedList,
   selectShownIds,
   useDiscoveryListStore,
@@ -61,7 +62,7 @@ interface LoaderContext {
 }
 
 // The visit's state lives in the pinned store module (`visitGeneration`, the visit day, the rebuild ask, the frozen arm and the per-list
-// order epochs) and is emptied by its `clear()`: sign-in, sign-out, an account switch and the reset all start a new visit.
+// order epochs) and is emptied by its `clear()`: sign-out, an account switch and the reset all start a new visit.
 
 /** For tests only: a new visit (the same as the store's `clear()`). */
 export function resetDiscoveryVisitForTests(): void {
@@ -108,7 +109,8 @@ async function loadPage(ctx: LoaderContext, param: DiscoveryPageParam, supersede
       offset: 0,
       timezone: ctx.timezone,
     })
-    if (stale()) return response
+    // A stale first request answers no cards, like the other two kinds: `nextPageParam` then asks again from the order that is pinned now.
+    if (stale()) return staleRequestPage()
     if (supersede) bumpListEpoch(viewer, list)
     const info = response.events.discovery
     const ids = info && info.source !== DiscoverySource.Date ? info.ids : []
@@ -160,7 +162,8 @@ function nextPageParam(
   lastParam: DiscoveryPageParam,
 ): DiscoveryPageParam | undefined {
   const pinned = selectPinnedList(useDiscoveryListStore.getState(), list, viewer)
-  if (!pinned) return undefined
+  // A first request that went stale before anything was pinned asks for a first answer again.
+  if (!pinned) return (lastPage as DiscoveryPage).staleRequest === true && lastParam.kind === "first" ? { kind: "first" } : undefined
   // A request that began under an older order answered no cards and counted nothing: ask again from the order that is pinned now.
   const wasStale = (lastPage as DiscoveryPage).staleRequest === true
   // `hasMore` is read from continuation answers only; a first page or an ids slice from a bucket says false and is ignored.
@@ -252,11 +255,19 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
   const ready = enabled && !authLoading && timezoneSettled && settingsSettled && (flag.settled || frozenPersonalized !== undefined)
   // `control`, or no answer in time, sends personalized: false; `test` sends the default.
   const personalizedNow = flagWanted ? flag.variant === "test" : true
-  if (ready && frozenPersonalized === undefined) freezePersonalized(viewer, personalizedNow)
+  // The arm is frozen from a real settings answer only: when the wait ended by timeout, a later answer may still say a control arm exists.
+  // Frozen in an effect (a render that is discarded must not freeze it), together with the visit day.
+  const settingsAnswered = !signedIn || settingsQuery.status !== "pending"
+  useEffect(() => {
+    if (ready && settingsAnswered && getFrozenPersonalized(viewer) === undefined) freezePersonalized(viewer, personalizedNow)
+  }, [ready, settingsAnswered, viewer, personalizedNow])
   const personalized = !enabled ? (storePersonalized ?? true) : (frozenPersonalized ?? personalizedNow)
 
   // The day is frozen only once the viewer's zone has settled (before that the zone is a guess); the query is off until then.
-  const day = !enabled ? (storeDay ?? (timezoneSettled ? getVisitDay(timezone) : "")) : timezoneSettled ? getVisitDay(timezone) : ""
+  const day = !enabled ? (storeDay ?? (timezoneSettled ? peekVisitDay(timezone) : "")) : timezoneSettled ? peekVisitDay(timezone) : ""
+  useEffect(() => {
+    if (enabled && timezoneSettled) getVisitDay(timezone)
+  }, [enabled, timezoneSettled, timezone])
   const queryKey = useMemo(
     () => ["discovery", { viewer, list, day, timezone, personalized }] as const,
     [viewer, list, day, timezone, personalized],
@@ -285,12 +296,14 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
   })
 
   // Which list the page shows: the detail page reads it to know which pinned list to walk (the link carries nothing else).
+  // It runs again when the store's value changes: a `clear()` (sign-out, account switch, reset) empties it while the page stays mounted.
   useEffect(() => {
-    if (enabled) useDiscoveryListStore.getState().setCurrentList(list)
-  }, [enabled, list])
+    if (enabled && storeCurrentList !== list) useDiscoveryListStore.getState().setCurrentList(list)
+  }, [enabled, list, storeCurrentList])
 
   // ---- a rebuild asked for by the client: once per visit on a stale first answer (AD-65 rule 4, AD-66 rule 5) ----
   // The guard is per visit and viewer, not per list: one mutation rebuilds all three buckets, and a user refresh never counts against it.
+  const refreshing = useRef(false)
   const refreshMutation = useRefreshDiscoveryBucketMutation(graphqlClient)
   const [isRebuilding, setIsRebuilding] = useState(false)
   const rebuilding = useRef(false)
@@ -298,6 +311,8 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
   const mutate = refreshMutation.mutateAsync
   useEffect(() => {
     if (!enabled || !firstStale || !signedIn || !personalizationAvailable || !personalized) return
+    // A user refresh runs: it has its own ask, and the rebuild would be a second `refreshDiscoveryBucket` beside it.
+    if (refreshing.current) return
     if (!claimRebuildAsk(viewer)) return
     rebuilding.current = true
     setIsRebuilding(true)
@@ -338,13 +353,15 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
   }, [enabled, firstStale, signedIn, personalizationAvailable, personalized, viewer, mutate, timezone])
 
   // ---- the user's refresh: pull and "Segarkan" run this one function (AC 6) ----
-  const refreshing = useRef(false)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const latestKeyId = useRef("")
   latestKeyId.current = JSON.stringify(queryKey)
+  const enabledRef = useRef(enabled)
+  enabledRef.current = enabled
+  const firstLoaded = query.status === "success"
   const refreshDiscovery = useCallback(async (): Promise<RefreshOutcome> => {
     // A second refresh cannot start while one runs or while the automatic rebuild of a stale list runs (AC 6).
-    if (!enabled || !ready || refreshing.current || rebuilding.current) return "skipped"
+    if (!enabled || !ready || !firstLoaded || refreshing.current || rebuilding.current) return "skipped"
     refreshing.current = true
     setIsRefreshing(true)
     // Everything the refresh works on is captured now, before any `await`: the list, the viewer, the cache key and the visit. A time filter that
@@ -385,7 +402,8 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
       })
       // The user moved to another list while it ran: the list they left is refreshed consistently (order and cards together), but no toast or
       // scroll belongs to the page they are on now.
-      if (latestKeyId.current !== keyIdAtStart) return "abandoned"
+      // The list mode turned off (a filter was typed) meanwhile: the key does not change then, but no toast or scroll belongs to the page.
+      if (latestKeyId.current !== keyIdAtStart || !enabledRef.current) return "abandoned"
       const shownAfter = selectShownIds(useDiscoveryListStore.getState(), list, viewer)
       // Two empty lists are unchanged; a non-empty list is compared over the part that was on screen.
       const same =
@@ -400,7 +418,7 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
       refreshing.current = false
       setIsRefreshing(false)
     }
-  }, [enabled, ready, list, viewer, signedIn, personalizationAvailable, personalized, mutate, timezone, coordinate, queryClient, queryKey])
+  }, [enabled, ready, firstLoaded, list, viewer, signedIn, personalizationAvailable, personalized, mutate, timezone, coordinate, queryClient, queryKey])
 
   const pages = query.data?.pages
   const items = useMemo(() => (pages ?? []).flatMap((page) => page.events.items), [pages])

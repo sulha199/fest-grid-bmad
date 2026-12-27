@@ -3,8 +3,9 @@
 import { useCallback, useMemo, useState, useEffect } from "react"
 import { useTranslations, useLocale } from "next-intl"
 import { useInfiniteQuery, InfiniteData, useQueryClient } from "@tanstack/react-query"
-import { DiscoveryTitleRow, DiscoveryEmptyState, EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AIFilterOverlay, BlockingLoader, useListPaginationController, usePrefersReducedMotion, formatLocalizedNearbyBadgeDistance, EventActionsMenu, PLAIN_OVERFLOW_TRIGGER_CLASS, PullToRefreshIndicator, usePullToRefresh } from "@festgrid/ui"
+import { DiscoveryTitleRow, DiscoveryEmptyState, EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AIFilterOverlay, BlockingLoader, useListPaginationController, usePrefersReducedMotion, formatLocalizedNearbyBadgeDistance, EventActionsMenu, PLAIN_OVERFLOW_TRIGGER_CLASS, PullToRefreshIndicator, usePullToRefresh, isOverlayOpenOrTouched } from "@festgrid/ui"
 import { EventCategory, EventType, withoutHeldInputValues } from "@festgrid/shared-types"
+import { applyOptimisticFavorite, confirmFavorite, rollbackFavorite } from "@/features/discovery/favorite-cache"
 import { GetEventsDocument, GetEventsQuery, EventQueryConditionInput, useToggleFavoriteMutation } from "@/generated/graphql"
 import { graphqlClient } from "@/lib/graphql-client"
 import { useTemporalFilter } from "@/features/events/use-temporal-filter"
@@ -115,52 +116,15 @@ export function HomeContent() {
       await queryClient.cancelQueries({ queryKey: ['events'] })
       // `['discovery']` is not cancelled: a cancelled `fetchNextPage` loses its page while its `queryFn` has already advanced `requestedCount`
       // (the pinned list would then skip that page). The optimistic patch below needs no cancel; a page that lands later is fresh server data.
-      // Snapshot every matched cache entry (not just the main list's) so `onError` can roll
-      // back CalendarView's own query too — `['events']` matches both. Story 15.7: the pinned Discovery list's cards (`['discovery']`) too.
-      const previousQueries = [
-        ...queryClient.getQueriesData({ queryKey: ['events'] }),
-        ...queryClient.getQueriesData({ queryKey: ['discovery'] }),
-      ]
-
-      const toggleItem = (item: any) =>
-        item.id === variables.eventId
-          ? {
-              ...item,
-              isFavorited: !item.isFavorited,
-              favoriteCount: Math.max(0, (item.favoriteCount ?? 0) + (item.isFavorited ? -1 : 1)),
-            }
-          : item
-
-      const patchCards = (old: any) => {
-        // `['events']` also matches non-paginated cache entries under the same prefix
-        // (e.g. CalendarView's `useGetEventsForCalendarQuery`, a plain `useQuery` returning
-        // `{ events: { items } }` directly, not `{ pages: [...] }`) — handle both shapes so the
-        // calendar view's own favorite icon updates optimistically too, not just the card list.
-        if (old?.pages) {
-          return {
-            ...old,
-            pages: old.pages.map((page: any) => ({
-              ...page,
-              events: { ...page.events, items: page.events.items.map(toggleItem) },
-            })),
-          }
-        }
-        if (old?.events?.items) {
-          return { ...old, events: { ...old.events, items: old.events.items.map(toggleItem) } }
-        }
-        return old
-      }
-      queryClient.setQueriesData({ queryKey: ['events'] }, patchCards)
-      queryClient.setQueriesData({ queryKey: ['discovery'] }, patchCards)
-
-      return { previousQueries }
+      // The flip and its rollback are per card (`favorite-cache.ts`): a whole-cache snapshot would drop pages that landed meanwhile and
+      // would put a signed-out viewer's cards back in memory.
+      return { previousFavorited: applyOptimisticFavorite(queryClient, String(variables.eventId)) }
     },
     onError: (err, variables, context) => {
-      context?.previousQueries?.forEach(([key, data]: any) => {
-        queryClient.setQueryData(key, data)
-      })
+      rollbackFavorite(queryClient, String(variables.eventId), context?.previousFavorited)
     },
     onSuccess: (data, variables) => {
+      confirmFavorite(queryClient, String(variables.eventId), data.toggleFavorite.isFavorited)
       posthog.capture(data.toggleFavorite.isFavorited ? "event_favorited" : "event_unfavorited", {
         eventId: variables.eventId,
         // Story 15.7: position and source, only on the default Discovery list, for an event in the viewer's pinned list.
@@ -332,6 +296,8 @@ export function HomeContent() {
   const { refreshDiscovery } = discovery
   const handleRefresh = useCallback(async () => {
     const outcome = await refreshDiscovery()
+    // A refresh that ends behind the event modal or a dialog says and scrolls nothing (the modal is not the page); a failure is still told.
+    if ((outcome === 'changed' || outcome === 'unchanged' || outcome === 'unchangedCollapsed') && isOverlayOpenOrTouched(null)) return
     if (outcome === 'skipped') {
       // It could not start (a refresh or the rebuild runs, or the first load is not done): say so, as the pull indicator does ("Menyusun daftar
       // Anda…"), through the toast live region; the menu is the only non-touch way to refresh and every action has feedback.

@@ -24,7 +24,11 @@ export interface FeatureFlagVariantResult {
  */
 export function useFeatureFlagVariant(key: string, options: { timeoutMs: number; enabled?: boolean }): FeatureFlagVariantResult {
   const { timeoutMs, enabled = true } = options;
-  const [result, setResult] = useState<FeatureFlagVariantResult & { key: string }>({ key, settled: false, variant: null });
+  // `on` is the `enabled` the state was written under. A new enabling (sign-out, then sign-in) never reuses the answer of an earlier one: the
+  // state is replaced during render, so the first render after the switch already returns the unsettled value.
+  const [result, setResult] = useState<FeatureFlagVariantResult & { key: string; on: boolean }>({ key, settled: false, variant: null, on: enabled });
+  const stale = result.on !== enabled;
+  if (stale) setResult({ key, settled: false, variant: null, on: enabled });
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -37,7 +41,7 @@ export function useFeatureFlagVariant(key: string, options: { timeoutMs: number;
       done = true;
       if (timer) clearTimeout(timer);
       unsubscribe?.();
-      setResult({ key, settled: true, variant });
+      setResult({ key, settled: true, variant, on: true });
     };
 
     timer = setTimeout(() => finish(null), timeoutMs);
@@ -61,5 +65,5 @@ export function useFeatureFlagVariant(key: string, options: { timeoutMs: number;
   }, [key, timeoutMs, enabled]);
 
   if (!enabled) return { settled: true, variant: null };
-  return result.key === key ? { settled: result.settled, variant: result.variant } : { settled: false, variant: null };
+  return !stale && result.key === key ? { settled: result.settled, variant: result.variant } : { settled: false, variant: null };
 }

@@ -34,6 +34,12 @@ function renderHook(key: string, options: { timeoutMs: number; enabled?: boolean
     harness.pending = [];
     return useFeatureFlagVariant(key, options);
   };
+  const setEnabled = (enabled: boolean) => {
+    options = { ...options, enabled };
+    read();
+    harness.cleanup?.();
+    harness.pending.forEach((run) => run());
+  };
   read();
   harness.pending.forEach((run) => run()); // mount: effects run once
   return {
@@ -43,6 +49,7 @@ function renderHook(key: string, options: { timeoutMs: number; enabled?: boolean
       },
     },
     unmount: () => harness.cleanup?.(),
+    setEnabled,
   };
 }
 const act = (fn: () => void) => fn();
@@ -61,6 +68,17 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('useFeatureFlagVariant (Story 15.7 AC 12)', () => {
+  it('does not reuse the answer of an earlier enabling: sign-out, then sign-in starts unsettled (review round 3)', () => {
+    vi.mocked(posthog.getFeatureFlag).mockReturnValue('control');
+    const { result, setEnabled } = renderHook(KEY, { timeoutMs: 1000, enabled: true });
+    act(() => fire!());
+    expect(result.current).toEqual({ settled: true, variant: 'control' });
+    setEnabled(false);
+    expect(result.current).toEqual({ settled: true, variant: null });
+    setEnabled(true);
+    expect(result.current).toEqual({ settled: false, variant: null });
+  });
+
   it('is unsettled until the flags load or the timeout passes', () => {
     const { result } = renderHook(KEY, { timeoutMs: 1000 });
     expect(result.current).toEqual({ settled: false, variant: null });
