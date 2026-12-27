@@ -352,11 +352,12 @@ test("enqueuePostForProcessing integration tests", async (t) => {
       "exactly one ProcessingJobMessage-building site should exist (this file) -- a second site would mean a parallel enqueue path"
     );
     // The allowed non-enqueue sites, listed by name and count: the moderator re-extract's preview handler builds two in-memory preview
-    // messages (a stored post, a held post / URL) that are read by the extraction and never enqueued. A new entry here is a review decision.
+    // messages (a stored post, a held post / URL) that are read by the extraction and never enqueued. The re-extract bridge's preview
+    // builds one the same way. A new entry here is a review decision.
     assert.deepStrictEqual(
       sitesByForm(FORMS.satisfies),
-      { "lib/ai-processor/reextract-preview-handler.ts": 2, "lib/layer2/read-post.ts": 1 },
-      "ProcessingJobMessage literals written with `satisfies` are limited to the re-extract preview handler's two in-memory messages and the local layer 2 reader's one in-memory message (Story 11.15, never enqueued)"
+      { "lib/ai-processor/reextract-preview-handler.ts": 2, "lib/layer2/read-post.ts": 1, "lib/reextract-bridge/run.ts": 1 },
+      "ProcessingJobMessage literals written with `satisfies` are limited to the re-extract preview handler's two in-memory messages the local layer 2 reader's one (Story 11.15) and the re-extract bridge preview's one, none of them enqueued"
     );
     assert.deepStrictEqual(sitesByForm(FORMS.cast), {}, "no ProcessingJobMessage literal may be written as a cast");
   });

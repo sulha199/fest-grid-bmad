@@ -3,6 +3,7 @@ import { posts } from '@festgrid/database';
 import { decideFreshImagesToSave } from '@festgrid/domain/posts';
 import { parsePlatformPostIdentity, type ScrapedPost } from '@festgrid/domain/scraper';
 import { db } from '../../db/client.js';
+import { storedImageCandidates, type StoredPostItem } from './stored-vendor-post.js';
 
 // Story 10.6 (AC4; design decision 6; AD-12 and AD-40 amended) -- the ONE writer of a moderator re-extract's fresh image links to
 // `posts`, shared by the refresh phase of the engine job and the late-result handler of a Bright Data snapshot, so both apply the
@@ -55,6 +56,27 @@ export async function saveRefreshedPostImages(input: {
   });
 
   return { saved, postTypeFilled: await fillMissingPostType(input.postId) };
+}
+
+/**
+ * Saves the still-live image links of the stored vendor datasets over a post's, newest first, while an item still has something to
+ * add (`storedImageCandidates`), through the same writer and rule as a fresh scrape. Returns the post as stored afterwards.
+ */
+export async function saveStoredDatasetImages(
+  post: typeof posts.$inferSelect,
+  items: readonly StoredPostItem[],
+  now: Date
+): Promise<{ post: typeof posts.$inferSelect; saved: boolean }> {
+  let current = post;
+  let saved = false;
+  for (const item of storedImageCandidates(post, items, now)) {
+    if (storedImageCandidates(current, [item], now).length === 0) continue;
+    const scraped = { imageUrl: item.imageUrl ?? undefined, additionalImageUrls: item.additionalImageUrls };
+    const result = await saveRefreshedPostImages({ postId: current.id, scraped, now });
+    saved = saved || result.saved;
+    current = (await db.select().from(posts).where(eq(posts.id, post.id)).limit(1))[0] ?? current;
+  }
+  return { post: current, saved };
 }
 
 /**

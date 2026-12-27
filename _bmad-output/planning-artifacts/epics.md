@@ -7204,6 +7204,26 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** nothing.
 
+### Story 11.39a: Let the replay gate A/B a second-call change
+
+**Added 2026-12-27** (`CC-261225-sda`; the owner's decision in the root session, found when `bmad-create-story` read the gate tool for Story 11.39). **Process tier:** Full (a release gate; code and documents only). **Where:** local, slice L15, after Story 11.38 and before the gate run of Story 11.39. **No live call, no key, no production read** in the story: the tool is built and tested offline with fictional recordings; its first live use is the owner's gate run of Story 11.39.
+
+**As the owner,**
+**I want** the Story 11.2 replay gate to test a change to the post-extraction (second) call, interleaved against the call as released,
+**So that** Story 11.39 and every later second-call change can pass AD-61 as its acceptance criterion says, instead of only a change to the main prompt.
+
+**Why:** today the tool compares two **main** prompts. A change to the second call makes `plan` refuse ("nothing to compare" without `--allow-identical-arms`), and `secondCallProblems` stops `plan`, `run`, `score` and `release` with `STOP AND ASK` (exit 5) as soon as a second-call fingerprint (`secondS`, `secondX`) differs from `extraction-fingerprints.ts`. The tool's own comment says it "does not gate a change to them". `release` prints only the main fingerprint.
+
+**Acceptance Criteria:**
+
+*   **Given** a gate set and a declared second-call candidate (a new option, never the default), **then** the run interleaves **arm A** (the second call as it stands on `origin/master`, read from the recorded text and schema) and **arm B** (the working tree) on the same posts and runs, with the main call identical in both arms; the recording stores the second-call events of each arm per run with their types, and the report gives, per arm, lost events and schedules, output-cap hits, rejections (Gemini 400) and the requests used, as for the main call.
+*   **And** `STOP AND ASK` for a second-call fingerprint that differs from the record is released **only** for a candidate declared this way and only for `secondS` and `secondX`; a difference in the main or the tier fingerprint, an arm A that is not the last gate, labels not frozen or edited, and a stale post still stop the tool. Without the option nothing changes (the existing tests pass unmodified).
+*   **And** `release` prints the new `secondS` and `secondX` fingerprints and the reference line to record, next to the main one, and refuses `--record` for a second-call candidate until the verdict is `PASS` or an owner-accepted `OWNER DECISION`; the request ceiling of `plan` counts the second-call requests of both arms.
+*   **And** tests with fictional recordings cover: both arms, the two fingerprints, each refusal above, the ceiling, and a run that is resumed; `packages/domain` coverage stays at 100% for any pure function added there; no change to the main or tier fingerprints, to a prompt, a schema or a migration.
+*   **And** `docs/infrastructure/extraction-accuracy-eval.md` (the replay gate section and the verdict table) and the AD-61 paragraph of the architecture spine say that a second-call change is gated by this option, in one paragraph each.
+
+**Depends on:** Story 11.2 (done), Story 11.38 (done). **Blocks:** the gate run of Story 11.39 (its code can be written first).
+
 ### Story 11.39: Add the Public Service type, set from the post-extraction call, through the replay gate
 
 **Added 2026-12-25** (`CC-261225-sda`). **Process tier:** Full (GraphQL schema change; post-extraction prompt and schema change). **Where:** local (the replay gate runs real posts with images on the owner's key); slice L15, after Story 11.38.
@@ -7218,11 +7238,11 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** the post-extraction call (arms S and X) gains the field and wording chosen by Story 11.38 (planned: a required boolean `publicService`); a pure function in `packages/domain` adds `PUBLIC_SERVICE` to `types` when the field is true and **removes no type**; the field is a matching input and is never exposed (the `event-matching-inputs-not-exposed` ratchet lists it). `packages/domain` stays at 100% coverage.
 *   **And** the register: `apps/backend/src/schema/events.graphql` gains the member in the same position; `pnpm codegen` in `apps/backend`, then `apps/web`, regenerates and commits both files; `apps/web/locales/en.json` and `id.json` gain `EventType.PUBLIC_SERVICE` ("Public Service" / "Layanan Publik"); `compose-highlight.ts` gains a row (planned ladder `free`, `inclusions`; a test pins every existing type's output unchanged) and `TYPE_PRECEDENCE` a position; `compute-display-flags.ts` is unchanged and a test pins that a `PUBLIC_SERVICE` event follows the default rule; no migration, `eventTypeEnum` is not edited. [AD-44 Rule 6]
 *   **And** the AI-filter prompt holds the value (`AI_FILTER_HELD_ENUM_VALUES`); `build-filter-extraction-request.test.ts` passes with its ceiling unchanged; the web lists hold it through `HELD_INPUT_ENUM_VALUES`, with the test that fails when a list does not go through that constant (Story 11.27's pattern). Labels and display are not held; the display is **mixed**, the list query is unchanged.
-*   **(The gate) And** the candidate passes the Story 11.2 replay gate (AD-61) on the second call: interleaved A/B against production, six or more runs, the labelled set of Story 11.38 plus a fresh never-read set with labels written first, including multi-event posts. Gated: no lost events or schedules, zero output-cap hits, no Gemini 400, and the labelled public-service posts and controls answer as in Story 11.38. The second-call fingerprints (`secondS`, `secondX`) move and are recorded in `extraction-fingerprints.ts` with the ratchet literal and the request-lock fixtures in the same pull request, with the gate report attached; the main and tier fingerprints must not move (if one moves, stop and ask).
+*   **(The gate) And** (needs Story 11.39a: the tool of Story 11.2 does not test the second call without it; the code of this story is written first and the gate run waits for 11.39a) the candidate passes the Story 11.2 replay gate (AD-61) on the second call: interleaved A/B against production, six or more runs, the labelled set of Story 11.38 plus a fresh never-read set with labels written first, including multi-event posts. Gated: no lost events or schedules, zero output-cap hits, no Gemini 400, and the labelled public-service posts and controls answer as in Story 11.38. The second-call fingerprints (`secondS`, `secondX`) move and are recorded in `extraction-fingerprints.ts` with the ratchet literal and the request-lock fixtures in the same pull request, with the gate report attached; the main and tier fingerprints must not move (if one moves, stop and ask).
 *   **And** the PRD, AD-44 Rule 11 and `project-rules/backend-database.md` drop their `[PLANNED: Story 11.39]` marks; the golden corpus gains fictional fixtures (a SIM-service notice, a road closure, a vehicle-tax discount typed `PROMOTION` and `PUBLIC_SERVICE`, a town hall typed `CIVIC` only).
 *   **And** `pnpm --filter web build` passes (shared-types is consumed raw by Next; relative imports stay extensionless).
 
-**Depends on:** Story 11.38 with a qualifying verdict; Story 11.2 (done). **Deploy order:** one pull request (API, AI processor, web with the input hold); Story 11.40 lifts the hold after its deploy.
+**Depends on:** Story 11.38 with a qualifying verdict; Story 11.2 (done); **Story 11.39a for the gate run only.** **Deploy order:** one pull request (API, AI processor, web with the input hold); Story 11.40 lifts the hold after its deploy.
 
 ### Story 11.40: Offer the Public Service type in the web filters and the correction form
 

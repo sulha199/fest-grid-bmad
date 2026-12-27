@@ -2744,6 +2744,17 @@ This document defines the core architectural invariants for the FestDaily applic
         `result_data.imageCap` (the slide cap the request used) beside `imagesAvailable` and `imagesSent`. They reach a screen only as the
         moderator-only `Job.refresh` (AD-53 Rule 18), so the banner can name the missing images and a carousel longer than the preview cap
         gets its own line and no Retry; a job finished before Story 10.6a has neither and the banner shows the counts.
+    10. **Stored vendor data before any scrape (owner decision 2026-12-27).** Every re-extract reads what Apify or
+        Bright Data already delivered for the post before it asks for the post again (`stored-vendor-post.ts`): our copy
+        of the run's dataset (`scraper_actor_runs.raw_output`), then, for a run with no copy, the vendor's dataset. A
+        caption found there is used instead of fetching one (held on the job as in Rule 9, never written to `posts`),
+        and image links found there that are still live are saved through `saveRefreshedPostImages`. A scrape is made
+        only for slides the stored data cannot give, and its caption is used only when no stored data has one; the
+        cooldown and the lease apply to a scrape only. The AD-34 gate comes first: a post of an account that is not
+        scraped has no dataset read for it. This replaces "the caption is missing" as a reason to fetch in Rules 5 and
+        9. **The re-extract bridge** (`docs/infrastructure/9-reextract-bridge.md`) is a second caller of the preview
+        and of Apply: a moderator's AI session writes the extraction itself from the images, with no Gemini call, and
+        a GitHub Actions workflow runs it as that moderator.
 *   **Gotcha, recorded because it bit this work:** drizzle/postgres.js stores a jsonb column
     written from a JS object as a jsonb **string** holding the JSON (`events.links`,
     `manual_extraction_jobs.request_payload`). Raw SQL over such a column must unwrap it

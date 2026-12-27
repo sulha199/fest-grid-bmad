@@ -28,7 +28,7 @@ How an AI session with no database credentials works the moderator queues. Skill
 
 **Audit and undo.** `reviewed_by_moderator_id` holds the invoking moderator, so the database does not tell an AI decision from a manual one. The record of AI decisions is the workflow's run history (run name, and the decisions in the log), which GitHub keeps for the repository's log retention only. In the app, a payload delete, a resolved report and a classification have no undo button; the rows are kept, so SQL can put them back. A hidden event is restored in Moderator Items or with `restoreEvent`; its registration phone numbers are not brought back.
 
-**Not covered.** Re-extract, actor run replay and payload reprocessing need the scraper and AI services and stay in Moderator Tools. Link blocks and permanent event deletion are not offered.
+**Not covered.** Actor run replay and payload reprocessing need the scraper and AI services and stay in Moderator Tools. Re-extract has its own bridge (`9-reextract-bridge.md`). Link blocks and permanent event deletion are not offered.
 
 **Side effects on a runner.** No email or queue service is configured there: a location edit sends no moderator alert, and a classification starts no first scrape (the daily batch does).
 
