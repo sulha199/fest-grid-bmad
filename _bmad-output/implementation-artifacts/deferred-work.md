@@ -1826,3 +1826,9 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `packages/ui/src/a11y/coming-soon-support.tsx` writes its own label strings (`hintOff`, `loadError`) that differ from `apps/web/locales/en.json`; the a11y suites do not test the shipped words.
 - `ComingSoon.tsx` (sign-out while `open` stays true in the parent): if the parent ignores `onOpenChange(false)` and another account signs in, the popup reopens with a second `coming_soon_opened`; the parent contract should say it must close.
 - Privacy text: the retention line says the entry goes with "your account is deleted", but section 8 says there is no self-service account deletion; re-check the wording with the first surface (Story 16.8).
+
+## Deferred from: quick-dev of fix-infinite-scroll-observer-entries (2026-12-27)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-infinite-scroll-observer-entries.md`
+  summary: `useInfiniteScroll` loads again only when the observer reports a change, so a list can stall while its sentinel stays in range after a load (or after an intersection ignored mid-fetch).
+  evidence: By code reading, not reproduced. The callback drops an intersection while `isFetchingNextPage` is true and the effect does not depend on it; `loadMoreBands` and `loadMoreMobileDay` in `WeeklyCalendarView.tsx` can reveal only local rows that do not push the sentinel out of range. Adding `isFetchingNextPage` to the dependencies alone would retry in a loop after a fetch error.

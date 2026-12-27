@@ -2744,6 +2744,17 @@ This document defines the core architectural invariants for the FestDaily applic
         `result_data.imageCap` (the slide cap the request used) beside `imagesAvailable` and `imagesSent`. They reach a screen only as the
         moderator-only `Job.refresh` (AD-53 Rule 18), so the banner can name the missing images and a carousel longer than the preview cap
         gets its own line and no Retry; a job finished before Story 10.6a has neither and the banner shows the counts.
+    10. **Stored vendor data before any scrape (owner decision 2026-12-27).** Every re-extract reads what Apify or
+        Bright Data already delivered for the post before it asks for the post again (`stored-vendor-post.ts`): our copy
+        of the run's dataset (`scraper_actor_runs.raw_output`), then, for a run with no copy, the vendor's dataset. A
+        caption found there is used instead of fetching one (held on the job as in Rule 9, never written to `posts`),
+        and image links found there that are still live are saved through `saveRefreshedPostImages`. A scrape is made
+        only for slides the stored data cannot give, and its caption is used only when no stored data has one; the
+        cooldown and the lease apply to a scrape only. The AD-34 gate comes first: a post of an account that is not
+        scraped has no dataset read for it. This replaces "the caption is missing" as a reason to fetch in Rules 5 and
+        9. **The moderation bridge's `reextract` queue** (`docs/infrastructure/9-reextract-bridge.md`) is a second
+        caller of the preview and of Apply: a moderator's AI session writes the extraction itself from the images, with no Gemini call, and
+        a GitHub Actions workflow runs it as that moderator.
 *   **Gotcha, recorded because it bit this work:** drizzle/postgres.js stores a jsonb column
     written from a JS object as a jsonb **string** holding the JSON (`events.links`,
     `manual_extraction_jobs.request_payload`). Raw SQL over such a column must unwrap it
@@ -3236,7 +3247,9 @@ This document defines the core architectural invariants for the FestDaily applic
     queues (reports, default locations, account types, unprocessed payloads) use a second bridge,
     `moderation-bridge.yml`: a closed action list, an evidence hash, a per-run cap, a kill switch, writes only through
     the API's mutations, output encrypted to the caller; no reviewer is required unless the owner adds one, and the
-    database does not mark those decisions as AI (`docs/infrastructure/8-moderation-bridge.md`).
+    database does not mark those decisions as AI (`docs/infrastructure/8-moderation-bridge.md`). Its `reextract`
+    queue (2026-12-27, AD-40 Rule 10) is an on-request exception: a job and environment of its own, an encrypted
+    request in place of the action list, evidence hash and per-run cap, and the moderator is asked before apply.
 *   **Amended 2026-11-07 (FIND-120):** the apply-side reject path below is an amendment of this AD, not a new
     AD. Each amended rule carries its own dated note. **Amended 2026-11-07 (FIND-124):** the same for the floor
     override, a decision kind that merges a pair the floor refuses. **Amended 2026-11-11:** the same for the floor's
@@ -4262,7 +4275,7 @@ This document defines the core architectural invariants for the FestDaily applic
 
 ### AD-68: View History, "Not Interested" and Personalization Settings Are Owner-Only Records [PLANNED: Personalized Discovery, PRD 3.21 and 3.22; NOT YET BUILT]
 
-*   **Binds:** `event_views` (`user_id`, `event_id`, `last_viewed_at`, `read_level` 0 to 2), `event_not_interested` (`user_id`, `event_id`, `created_at`), both one row per pair with both FKs `ON DELETE CASCADE`; `user_settings.personalization_enabled` and `keep_view_history` (default true, also with no settings row); one writer module.
+*   **Binds:** `event_views` (`user_id`, `event_id`, `last_viewed_at`, `read_level` 0 to 2), `event_not_interested` (`user_id`, `event_id`, `created_at`), both one row per pair with both FKs `ON DELETE CASCADE`; `user_settings.personalization_enabled` (default **false**, also with no settings row; amended 2026-12-27, AD-76) and `keep_view_history` (default true, also with no settings row); one writer module.
 *   **Prevents:** two writers for one choice; cleared data coming back; data readable by another user or sent to analytics.
 *   **Rule:**
     1.  Every table of AD-64 to AD-68 enables row level security in its migration. Every mutation here uses `requireAuth` and the context user id (AD-7).
@@ -4280,8 +4293,8 @@ This document defines the core architectural invariants for the FestDaily applic
 *   **Binds:** `DISCOVERY_PERSONALIZATION_ENABLED` on the API and Notifier Lambdas; one PostHog flag; one impression event (AD-5).
 *   **Prevents:** profiles built before the legal review; a comparison with no control arm; story-by-story gating.
 *   **Rule:**
-    1.  The server switch is off by default. The API tells the web through a read-only `mySettings.personalizationAvailable`. Off means no personal build, no daily run for users and `source: DATE` for signed-in users; the Settings controls and "Not interested" are hidden. The anonymous bucket and view history are not under it. It is turned on only after the PRD's counsel review.
-    2.  The control arm is a PostHog flag read by the web, which then sends `personalized: false`, so "Not interested" still applies. If the flag has not loaded in 1 second, the page uses date order.
+    1.  The server switch is off by default. The API tells the web through a read-only `mySettings.personalizationAvailable`. Off means no personal build, no daily run for users and `source: DATE` for signed-in users; the Settings controls and "Not interested" are hidden. The anonymous bucket and view history are not under it. **(Amended 2026-12-27)** The owner turns it on. A personal build, a personal record and the daily run for a user need that user's recorded opt-in (AD-76).
+    2.  The control arm is a PostHog flag read by the web, which then sends `personalized: false`, so "Not interested" still applies. **(Amended 2026-12-27)** Date order is used only when the flag answers `control`; if it has not loaded in 1 second, an opted-in user gets the personal order.
     3.  An impression is 60% of a card for 1 second and carries `position` and `source` (`OWN | MERGED | ANONYMOUS | DATE`). Favorite and calendar events from Discovery carry the same two, and turning personalization off is an event. All ship in the same release as the personalized list. No id list is sent.
     4.  Speed budgets (PRD: 500 ms read, 2 s build, 95%) are server durations, checked from the request log lines as a story acceptance item.
     5.  The API is deployed before the web. Ratchet tests pin that `Query.discovery` runs the AD-64 pipeline and that every new table has row level security. Throttling of the public read beyond the input limits is deferred until traffic shows a need.
@@ -4363,6 +4376,15 @@ This document defines the core architectural invariants for the FestDaily applic
     2.  Feed uses `useRequireModerator()`, which already sends others to Discovery. This gate is on the page, not on the data: `Query.events` still answers a user's own `isFromSubscribedAccount`, which other features may use.
     3.  Scout replaces Feed in `navEntries`; Feed becomes a moderator entry of the user menu. The wizard's exit path depends on the role: `/feed` for a moderator, `/` for anyone else. The nav, gate and exit changes ship together, in the release that has a working Scout page.
     4.  The migration and the API are deployed before the web. No service, queue, Lambda or library is added.
+
+### AD-76: Consent Is a Recorded Fact [PLANNED: Epic 17, PRD FR167 and FR168; NOT YET BUILT]
+
+*   **Binds:** table `user_consents` (`user_id`, `kind` `TERMS | PERSONALIZATION`, `legal_version`, `accepted_at`, `withdrawn_at`), FK `ON DELETE CASCADE`, owner-only, row level security; `user_settings.personalization_enabled`.
+*   **Prevents:** use of a person's activity without a record that they agreed; a consent screen that the client alone enforces.
+*   **Rule:**
+    1.  The API decides whether the current legal version is accepted; the web only shows the screen.
+    2.  Terms acceptance is required; personalization consent is a separate, optional, unchecked choice with an 18+ confirmation. No birth date is stored.
+    3.  Turning personalization on writes a `PERSONALIZATION` consent; turning it off sets `withdrawn_at`. History of consents is kept, not overwritten.
 
 ## Related Documents
 

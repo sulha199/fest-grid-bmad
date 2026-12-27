@@ -54,3 +54,7 @@ Batch `s-C20-partb` runs the rest of slice C20 (`epic-11-12-execution-slices.md`
 
 - Fix both patches of `slice-ledgers/C20-review-2.md` in one fix session, with **no further review**; then the pipeline finishes part B. (owner, question of the root session)
 
+### Final merge of `origin/master` for part B, 2026-12-27 (owner)
+
+- Resolve by keeping both sides: `backlog.yaml` and `deferred-work.md` keep every new entry; `sprint-status.yaml` takes the later `last_updated`. (owner, question of the root session)
+
