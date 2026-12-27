@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { useSetNotInterestedMutation } from "@/generated/graphql"
 import { graphqlClient } from "@/lib/graphql-client"
-import { useDiscoveryListStore } from "@/lib/state/discovery-list-store"
+import { useDiscoveryListStore, visitGeneration } from "@/lib/state/discovery-list-store"
 
 /** The Undo toast stays at least this long (AC 14: at least 5 s); sonner also holds it while it has focus or the pointer is over it. */
 export const NOT_INTERESTED_TOAST_MS = 6000
@@ -19,13 +19,38 @@ export const NOT_INTERESTED_TOAST_MS = 6000
  * - "Urungkan": `setNotInterested(id, false)`, and only when it is stored does the card come back in place (`restore`). A failed Undo keeps the
  *   card hidden and shows the error toast.
  * - The two calls of one event run in order, so an Undo pressed while the save is still in flight cannot overtake it.
+ * - A second `markNotInterested` of an event whose save is still in flight (a double activation) returns the first call's promise: one toast, one
+ *   save (review 2026-12-27).
+ * - The toasts belong to the visit they were made in (`visitGeneration()`): after a sign-out, an account switch or a reset they are taken down, and
+ *   "Urungkan" or a late save answer of an older visit sends nothing, restores nothing and shows no error (review 2026-12-27).
  *
  * No analytics event, no id in any log or toast text (AD-69 rule 3).
  */
+/** The toasts of this flow that are up, with the visit each belongs to (module state, so a hook instance that unmounted still has them taken down). */
+const liveToasts = new Map<string | number, number>()
+let toastCounter = 0
+let seenGeneration = visitGeneration()
+// A `clear()` of the pinned store (sign-out, account switch, reset) ends the visit: its toasts go with it.
+useDiscoveryListStore.subscribe(() => {
+  const now = visitGeneration()
+  if (now === seenGeneration) return
+  seenGeneration = now
+  for (const [id, generation] of liveToasts) {
+    if (generation !== now) {
+      toast.dismiss(id)
+      liveToasts.delete(id)
+    }
+  }
+})
+
+/** The `data-testid` of the toast made for one dismissal (a counter, never an event id): `focusAfterDismiss` finds this toast's action by it. */
+export const notInterestedToastTestId = (n: number) => `not-interested-toast-${n}`
+
 export function useNotInterested() {
   const t = useTranslations("NotInterested")
   const { mutateAsync } = useSetNotInterestedMutation(graphqlClient)
   const tail = useRef(new Map<string, Promise<unknown>>())
+  const inFlight = useRef(new Map<string, Promise<boolean>>())
 
   const send = useCallback(
     (eventId: string, value: boolean): Promise<boolean> => {
@@ -50,31 +75,51 @@ export function useNotInterested() {
   )
 
   const undo = useCallback(
-    async (eventId: string) => {
+    async (eventId: string, generation: number) => {
+      // The toast outlived its visit (it is taken down on `clear()`, this is the guard for a click already on its way): another user's session.
+      if (generation !== visitGeneration()) return
       const stored = await send(eventId, false)
+      if (generation !== visitGeneration()) return
       if (stored) useDiscoveryListStore.getState().restore(eventId)
       else toast.error(t("undoFailed"))
     },
     [send, t],
   )
 
+  /**
+   * `onToast` is called synchronously with the `data-testid` of the Undo toast made for this call (not called for a repeated call).
+   */
   const markNotInterested = useCallback(
-    async (eventId: string): Promise<boolean> => {
-      const store = useDiscoveryListStore.getState()
-      const generation = store.viewer
-      store.dismiss(eventId)
+    (eventId: string, onToast?: (toastTestId: string) => void): Promise<boolean> => {
+      const running = inFlight.current.get(eventId)
+      if (running) return running
+      const generation = visitGeneration()
+      useDiscoveryListStore.getState().dismiss(eventId)
+      const testId = notInterestedToastTestId((toastCounter += 1))
       const toastId = toast(t("hiddenToast"), {
         duration: NOT_INTERESTED_TOAST_MS,
-        action: { label: t("undo"), onClick: () => void undo(eventId) },
+        testId,
+        action: { label: t("undo"), onClick: () => void undo(eventId, generation) },
+        onDismiss: () => liveToasts.delete(toastId),
+        onAutoClose: () => liveToasts.delete(toastId),
       })
-      const stored = await send(eventId, true)
-      if (!stored) {
-        // Only while the same visit is on (a sign-out meanwhile emptied the store): the card comes back and the error is told.
-        if (useDiscoveryListStore.getState().viewer === generation) useDiscoveryListStore.getState().restore(eventId)
-        toast.dismiss(toastId)
-        toast.error(t("saveFailed"))
-      }
-      return stored
+      liveToasts.set(toastId, generation)
+      onToast?.(testId)
+      const run = (async () => {
+        const stored = await send(eventId, true)
+        if (generation !== visitGeneration()) return stored // a later visit: its store was emptied, and its toasts are down
+        if (!stored) {
+          useDiscoveryListStore.getState().restore(eventId)
+          toast.dismiss(toastId)
+          toast.error(t("saveFailed"))
+        }
+        return stored
+      })()
+      inFlight.current.set(eventId, run)
+      void run.finally(() => {
+        if (inFlight.current.get(eventId) === run) inFlight.current.delete(eventId)
+      })
+      return run
     },
     [send, t, undo],
   )

@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event"
 import * as RadixDialog from "@radix-ui/react-dialog"
 import { AppShell } from "@festgrid/ui"
 import { EventDetailLoading } from "./EventDetailLoading"
-import { useDiscoveryListStore } from "@/lib/state/discovery-list-store"
+import { selectShownIds, useDiscoveryListStore } from "@/lib/state/discovery-list-store"
 import { DiscoveryList, DiscoverySource } from "@/generated/graphql"
 
 class MockResizeObserver {
@@ -2894,6 +2894,8 @@ describe("EventDetailWrapper", () => {
   })
 
   describe("Not interested in the detail menu (Story 15.8 AC 15)", () => {
+    beforeEach(() => useDiscoveryListStore.getState().clear())
+    afterEach(() => useDiscoveryListStore.getState().clear())
     const openMenu = async () => {
       expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
       fireEvent.click(await screen.findByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" }))
@@ -2926,9 +2928,17 @@ describe("EventDetailWrapper", () => {
       expect(screen.getAllByRole("menuitem")).toHaveLength(2)
     })
 
-    it("sends the mutation, shows the Undo toast and goes back to the Discovery list it came from", async () => {
+    // The page was opened from the Discovery list inside the app: the pinned list is in memory (a reload empties it).
+    const pinList = () => {
+      const store = useDiscoveryListStore.getState()
+      store.pin(DiscoveryList.Anytime, { ids: [currentMockEvent.id, "other"], source: DiscoverySource.Own, generatedAt: null }, { viewer: "u_1", day: "2026-12-27" })
+      store.setCurrentList(DiscoveryList.Anytime)
+    }
+
+    it("sends the mutation, shows the Undo toast and goes back to the Discovery list it came from, where the card is already gone", async () => {
       mockPersonalizationAvailable = true
       mockSearchParams = new URLSearchParams("fromList=discovery")
+      pinList()
       renderComponent()
       await openMenu()
       fireEvent.click(await screen.findByRole("menuitem", { name: "NotInterested.menuItem" }))
@@ -2936,6 +2946,39 @@ describe("EventDetailWrapper", () => {
       expect(mockSetNotInterestedCalls).toEqual([{ eventId: currentMockEvent.id, value: true }])
       expect(mockToast).toHaveBeenCalledWith("NotInterested.hiddenToast", expect.objectContaining({ action: expect.objectContaining({ label: "NotInterested.undo" }) }))
       expect(mockPosthogCapture).not.toHaveBeenCalledWith(expect.stringMatching(/interested/i), expect.anything())
+      // A dismissal made here is what the list shows when the user is back (the pinned store is shared).
+      const state = useDiscoveryListStore.getState()
+      expect(state.dismissedIds).toEqual([currentMockEvent.id])
+      expect(selectShownIds(state, DiscoveryList.Anytime, "u_1")).toEqual(["other"])
+    })
+
+    it("a double activation sends one save, shows one toast and goes back once (review 2026-12-27)", async () => {
+      mockPersonalizationAvailable = true
+      mockSearchParams = new URLSearchParams("fromList=discovery")
+      pinList()
+      renderComponent()
+      await openMenu()
+      const item = await screen.findByRole("menuitem", { name: "NotInterested.menuItem" })
+      act(() => {
+        fireEvent.click(item)
+        fireEvent.click(item)
+      })
+      await waitFor(() => expect(mockRouterBack).toHaveBeenCalled())
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(mockRouterBack).toHaveBeenCalledTimes(1)
+      expect(mockSetNotInterestedCalls).toHaveLength(1)
+      expect(mockToast).toHaveBeenCalledTimes(1)
+    })
+
+    it("fromList=discovery with no list in memory (a reload or a pasted link) stays on the page (review 2026-12-27)", async () => {
+      mockPersonalizationAvailable = true
+      mockSearchParams = new URLSearchParams("fromList=discovery")
+      renderComponent()
+      await openMenu()
+      fireEvent.click(await screen.findByRole("menuitem", { name: "NotInterested.menuItem" }))
+      await waitFor(() => expect(mockSetNotInterestedCalls).toHaveLength(1))
+      expect(mockToast).toHaveBeenCalled()
+      expect(mockRouterBack).not.toHaveBeenCalled()
     })
 
     it("with no list context (a direct link) the user stays and the toast shows", async () => {

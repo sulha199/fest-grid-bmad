@@ -484,8 +484,10 @@ export function HomeContent() {
                         ? () => {
                             // Read before the menu closes and the card leaves: where the focus goes next.
                             const slot = findDismissedCardSlot(findOpenMenuCard())
-                            void markNotInterested(event.id)
-                            focusAfterDismiss(slot)
+                            let toastTestId: string | undefined
+                            void markNotInterested(event.id, (id) => { toastTestId = id })
+                            // The toast of this dismissal (set synchronously above); a repeated call makes none, and focus then has no Tab shim.
+                            focusAfterDismiss(slot, toastTestId)
                           }
                         : undefined,
                     onClick: () => {

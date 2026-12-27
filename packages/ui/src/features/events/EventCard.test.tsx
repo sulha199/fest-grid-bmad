@@ -1493,6 +1493,19 @@ describe('EventCard: the Not interested three dots (Story 15.8 AC 13)', () => {
     expect(row(plain.container).className).toContain('pe-2.5');
     plain.unmount();
     const withDots = render(<EventCard {...props} onNotInterested={vi.fn()} />);
-    expect(row(withDots.container).className).toContain('pe-9');
+    expect(row(withDots.container).className).toContain('pe-11');
+    expect(row(withDots.container).className).not.toContain('pe-9');
+  });
+  it('keeps the end gap as wide as the 44 px hit area in every variant (poster, no image, prominent poster)', () => {
+    // pe-11 = 2.75rem = 44 px = the dots' min-w-11: no part of the target can sit over the meta text (review 2026-12-27).
+    for (const extra of [{}, { prominentPoster: true }, { posterImgSrc: 'https://example.test/p.jpg' }, { prominentPoster: true, posterImgSrc: 'https://example.test/p.jpg' }]) {
+      const { container, unmount } = render(<EventCard {...props} {...extra} onNotInterested={vi.fn()} />);
+      const row = container.querySelector('[data-event-card-link] > div:nth-child(2)') as HTMLElement;
+      expect(row.className).toContain('pe-11');
+      expect(container.querySelector('[data-event-card-link] [class*="aspect-[4/3]"]')).not.toBeNull();
+      const trigger = container.querySelector('[data-event-card-not-interested] button') as HTMLElement;
+      expect(trigger.className).toContain('min-w-11');
+      unmount();
+    }
   });
 });

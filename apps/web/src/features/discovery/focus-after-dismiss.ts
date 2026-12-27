@@ -2,12 +2,16 @@
  * Story 15.8 AC 14 (UX "Not interested"): when a card leaves the list, focus moves to the next card (the previous one when it was the last), and
  * "Urungkan" of the toast is the next tab stop after it. The toast lives in its own region at the end of the page, so the tab stop is made by hand:
  * one Tab from the focused card goes to the toast's action. The hook is removed at once on any other key, on blur or when the toast is gone.
+ * When no card is left, focus goes to the toast action, else the page heading (never to `body`).
  *
  * DOM only, no ids: the cards are found through `data-discovery-card` (the impression wrapper) and `data-event-card-link` (the card link).
  */
 const CARD = "[data-discovery-card]"
 const CARD_LINK = "[data-event-card-link]"
-const TOAST_ACTION = "[data-sonner-toast] button[data-button]"
+/** The action of ONE toast: the one `useNotInterested` made for this dismissal (its `data-testid`), never the first toast on the page. */
+const toastActionSelector = (toastTestId: string) => `[data-sonner-toast][data-testid="${toastTestId}"] button[data-button]`
+/** After this long the placement is checked once more: Radix returns focus to the menu trigger in its own `setTimeout(0)`, which can run after ours. */
+const RECLAIM_MS = 60
 
 /** The card wrapper that holds the open card menu (its trigger is the one with `aria-expanded="true"`), read before the menu closes. */
 export function findOpenMenuCard(root: ParentNode = document): HTMLElement | null {
@@ -25,31 +29,60 @@ export function findDismissedCardSlot(card: HTMLElement | null, root: ParentNode
 /**
  * Focus the card that takes the dismissed card's place (the next one; the previous one when it was the last) after the render that removes it,
  * and make the toast's action the next tab stop. The grid wraps each card in an item keyed by position, so the cards move between DOM nodes when one
- * leaves: the target is looked up again after the render, by its place in the order, never held as an element.
+ * leaves: the target is looked up again after the render, by its place in the order, never held as an element. `toastTestId` is the toast made for
+ * this card (`useNotInterested` passes it); without it there is no Tab shim.
  */
-export function focusAfterDismiss(slot: number | null, root: ParentNode = document): void {
+export function focusAfterDismiss(slot: number | null, toastTestId?: string): void {
   if (slot === null) return
-  window.setTimeout(() => {
-    const cards = Array.from(root.querySelectorAll<HTMLElement>(CARD))
-    const target = (cards[Math.min(slot, cards.length - 1)] ?? null)?.querySelector<HTMLElement>(CARD_LINK) ?? null
+  const toastAction = () => (toastTestId ? document.querySelector<HTMLElement>(toastActionSelector(toastTestId)) : null)
+  const findTarget = (): HTMLElement | null => {
+    const cards = Array.from(document.querySelectorAll<HTMLElement>(CARD))
+    const card = cards.length > 0 ? cards[Math.min(slot, cards.length - 1)] : undefined
+    const link = card?.querySelector<HTMLElement>(CARD_LINK)
+    if (link) return link
+    // No card left (every loaded card was dismissed, or only the dismissed one was shown): the toast action, else the page heading.
+    const action = toastAction()
+    if (action) return action
+    const heading = document.querySelector<HTMLElement>("h1")
+    if (heading && !heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1")
+    return heading
+  }
+
+  let current: HTMLElement | null = null
+  const cleanup = () => {
+    document.removeEventListener("keydown", onKeyDown, true)
+    document.removeEventListener("focusout", onFocusOut, true)
+    current = null
+  }
+  const onFocusOut = (event: FocusEvent) => {
+    if (event.target === current) cleanup()
+  }
+  const onKeyDown = (event: KeyboardEvent) => {
+    const holder = current
+    cleanup()
+    if (!holder || event.target !== holder) return
+    if (event.key !== "Tab" || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return
+    const action = toastAction()
+    if (!action || action === holder) return
+    event.preventDefault()
+    action.focus()
+  }
+  const place = () => {
+    const target = findTarget()
     if (!target) return
+    cleanup()
     target.focus()
-    const cleanup = () => {
-      target.removeEventListener("keydown", onKeyDown)
-      target.removeEventListener("blur", cleanup)
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Tab" || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) {
-        cleanup()
-        return
-      }
-      const action = document.querySelector<HTMLElement>(TOAST_ACTION)
-      cleanup()
-      if (!action) return
-      event.preventDefault()
-      action.focus()
-    }
-    target.addEventListener("keydown", onKeyDown)
-    target.addEventListener("blur", cleanup)
-  }, 0)
+    if (document.activeElement !== target || target.matches(`${CARD} ${CARD_LINK}`) === false) return
+    current = target
+    document.addEventListener("keydown", onKeyDown, true)
+    document.addEventListener("focusout", onFocusOut, true)
+  }
+
+  window.setTimeout(place, 0)
+  // Radix's own focus return to the trigger (a node that may now belong to the next card) can land after the placement above: place again only
+  // when focus sits on `body` or on a menu trigger, never when the user has already moved on.
+  window.setTimeout(() => {
+    const active = document.activeElement
+    if (!active || active === document.body || active.closest("[data-event-actions-menu]")) place()
+  }, RECLAIM_MS)
 }

@@ -8,6 +8,7 @@ import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { discoveryCardAnalytics, FROM_DISCOVERY } from "@/features/discovery/discovery-card-analytics"
 import { useLoginPrompt } from "@/components/providers/login-prompt-provider"
 import { useNotInterested } from "@/features/discovery/use-not-interested"
+import { canReturnToList } from "@/features/discovery/can-return-to-list"
 import { BottomBarSlot, EventActionPanel, EventActionsMenu, EventHeaderActions, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, getEventActionLiveEnd, getOpenRegistrationWindow, getRegistrationWindowStatus, RegistrationSheet, formatScheduleDateRange, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
 import { mapGraphQLEventToDetailViewProps, useEventDetailViewLabels, useEventActionPanelLabels, useRegistrationSheetLabels, useEventTiersSectionLabels, ResolvedInstagramEmbed } from "./mapper"
 import { buildEventTiersSection, buildFromPriceText, todayIsoInZone, pickEventTierZone } from "./event-tiers-section"
@@ -126,6 +127,8 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   // Story 15.8 AC 15: "Not interested" is offered to a signed-in user while the server switch is on (the same `getMySettings` read, one request per
   // user and key, as the Discovery list).
   const { markNotInterested } = useNotInterested()
+  // One return to the list per page, however often the item is activated (review 2026-12-27: a second `back()` can leave the list or the site).
+  const returnedToListRef = useRef(false)
   const mySettings = useGetMySettingsQuery(graphqlClient, undefined, { enabled: !!session })
   const labels = useEventDetailViewLabels()
   const panelLabels = useEventActionPanelLabels()
@@ -1441,8 +1444,12 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     kebabItems.push({
       label: tNotInterested("menuItem"),
       onClick: () => {
+        // A repeated activation gets the first call's answer (one save, one toast) and a ref lets only one of them go back. `back()` only when
+        // the list is really behind this page (a reload or a pasted link keeps `fromList=discovery` in the URL but has no list to return to).
         void markNotInterested(eventId).then((stored) => {
-          if (stored && fromDiscovery) router.back()
+          if (!stored || !fromDiscovery || returnedToListRef.current || !canReturnToList()) return
+          returnedToListRef.current = true
+          router.back()
         })
       },
       icon: <EyeOff aria-hidden="true" />,

@@ -4767,3 +4767,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Seen in Story 11.38 (2026-12-26). The clearing rules need a deletion period for the raw copies too, or they do not take effect."}
+
+  FIND-261227-aph:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "The card's three dots have no parity prototype frame and no visual-audit manifest entry (Story 15.8 AC 13, prototype half): needs a bmad-ux run",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events/EventCard, pkg:ui, cross:ux-tokens],
+     note: "Deferred from: Story 15.8, web part (2026-12-27). 1 finding (the prototype frame and manifest entry; the live card, tests and a11y cases are built). Owner decision 2026-12-27 (answered by the root under the owner's delegation): defer to a bmad-ux run that supplies a frame; design-artifacts is not edited here."}

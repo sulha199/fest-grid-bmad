@@ -442,12 +442,26 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
   // Story 15.8: a dismissed card leaves the list at once (the id stays pinned, so Undo puts it back in place); the server drops it on every read.
   const dismissedIds = useDiscoveryListStore((state) => state.dismissedIds)
   const pages = query.data?.pages
-  const allItems = useMemo(() => (pages ?? []).flatMap((page) => page.events.items), [pages])
+  // One card per id, first one kept: a page fetched while a dismissal was not yet stored can answer the card that was last shown once more (the
+  // continuation `offset` is lowered at once by `dismiss()`, the server's order changes only when the save lands), and the flat map of pages
+  // would show it twice (review 2026-12-27).
+  const allItems = useMemo(() => {
+    const seen = new Set<string>()
+    return (pages ?? []).flatMap((page) => page.events.items).filter((item) => (seen.has(item.id) ? false : (seen.add(item.id), true)))
+  }, [pages])
   const items = useMemo(
     () => (dismissedIds.length === 0 ? allItems : allItems.filter((item) => !dismissedIds.includes(item.id))),
     [allItems, dismissedIds],
   )
   const dismissedShown = allItems.length - items.length
+
+  // Every loaded card is dismissed but more pages exist: the list view would draw the empty state and no sentinel, so nothing would ask for the
+  // next page. Ask for it here (one at a time; `isFetchingNextPage` holds the next ask until this one is answered).
+  const { fetchNextPage: loadMore, hasNextPage: moreAvailable, isFetchingNextPage: loadingMore } = query
+  const nothingLeftToShow = items.length === 0 && allItems.length > 0
+  useEffect(() => {
+    if (enabled && nothingLeftToShow && moreAvailable && !loadingMore) void loadMore()
+  }, [enabled, nothingLeftToShow, moreAvailable, loadingMore, loadMore])
 
   return {
     queryKey,

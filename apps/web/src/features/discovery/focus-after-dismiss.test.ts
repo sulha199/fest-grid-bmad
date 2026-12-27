@@ -53,10 +53,11 @@ describe('focus after a card is dismissed', () => {
     const cards = build(2)
     const toast = document.createElement('div')
     toast.setAttribute('data-sonner-toast', '')
+    toast.setAttribute('data-testid', 'not-interested-toast-2')
     toast.innerHTML = '<button data-button="true">Undo</button>'
     document.body.appendChild(toast)
     cards[0]!.parentElement!.remove()
-    focusAfterDismiss(0)
+    focusAfterDismiss(0, 'not-interested-toast-2')
     vi.runAllTimers()
     const target = link(cards[1]!)
     target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }))
@@ -68,7 +69,7 @@ describe('focus after a card is dismissed', () => {
     const again = build(2)
     again[0]!.parentElement!.remove()
     document.body.appendChild(toast)
-    focusAfterDismiss(0)
+    focusAfterDismiss(0, 'not-interested-toast-2')
     vi.runAllTimers()
     const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
     link(again[1]!).dispatchEvent(event)
@@ -76,12 +77,79 @@ describe('focus after a card is dismissed', () => {
     expect(event.defaultPrevented).toBe(true)
   })
 
-  it('does nothing without a slot or without a card left', () => {
+  it('with one card left and it dismissed, focus goes to this toast action, else the page heading, never to body', () => {
+    vi.useFakeTimers()
+    const only = build(1)
+    only[0]!.parentElement!.remove()
+    const toast = document.createElement('div')
+    toast.setAttribute('data-sonner-toast', '')
+    toast.setAttribute('data-testid', 'not-interested-toast-9')
+    toast.innerHTML = '<button data-button="true">Undo</button>'
+    document.body.appendChild(toast)
+    focusAfterDismiss(0, 'not-interested-toast-9')
+    vi.runAllTimers()
+    expect(document.activeElement).toBe(toast.querySelector('button'))
+    toast.remove()
+    const h1 = document.createElement('h1')
+    h1.textContent = 'Discover'
+    document.body.appendChild(h1)
+    focusAfterDismiss(0, 'not-interested-toast-9')
+    vi.runAllTimers()
+    expect(document.activeElement).toBe(h1)
+    expect(h1.getAttribute('tabindex')).toBe('-1')
+  })
+
+  it('places focus again when Radix returns it to a menu trigger after the first placement', () => {
+    vi.useFakeTimers()
+    const cards = build(3)
+    cards[0]!.parentElement!.remove()
+    focusAfterDismiss(0)
+    vi.advanceTimersByTime(1)
+    expect(document.activeElement).toBe(link(cards[1]!))
+    // Radix's own focus return runs after ours and lands on a trigger (which node belongs to which card moved with the render).
+    cards[2]!.querySelector<HTMLElement>('[data-event-actions-menu]')!.focus()
+    expect(document.activeElement).not.toBe(link(cards[1]!))
+    vi.runAllTimers()
+    expect(document.activeElement).toBe(link(cards[1]!))
+  })
+
+  it('does not steal focus the user already moved elsewhere', () => {
+    vi.useFakeTimers()
+    const cards = build(3)
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    cards[0]!.parentElement!.remove()
+    focusAfterDismiss(0)
+    vi.advanceTimersByTime(1)
+    input.focus()
+    vi.runAllTimers()
+    expect(document.activeElement).toBe(input)
+  })
+
+  it('Tab goes to the action of the toast made for this card, not to an older toast', () => {
+    vi.useFakeTimers()
+    const cards = build(3)
+    const older = document.createElement('div')
+    older.setAttribute('data-sonner-toast', '')
+    older.setAttribute('data-testid', 'not-interested-toast-1')
+    older.innerHTML = '<button data-button="true">Undo older</button>'
+    const mine = document.createElement('div')
+    mine.setAttribute('data-sonner-toast', '')
+    mine.setAttribute('data-testid', 'not-interested-toast-2')
+    mine.innerHTML = '<button data-button="true">Undo mine</button>'
+    document.body.append(older, mine)
+    cards[0]!.parentElement!.remove()
+    focusAfterDismiss(0, 'not-interested-toast-2')
+    vi.runAllTimers()
+    link(cards[1]!).dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+    expect(document.activeElement).toBe(mine.querySelector('button'))
+  })
+
+  it('does nothing without a slot', () => {
     vi.useFakeTimers()
     build(1)[0]!.parentElement!.remove()
     expect(() => {
       focusAfterDismiss(null)
-      focusAfterDismiss(0)
       vi.runAllTimers()
     }).not.toThrow()
     expect(document.activeElement).toBe(document.body)

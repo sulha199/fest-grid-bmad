@@ -107,7 +107,7 @@ describe('useNotInterested (Story 15.8)', () => {
     expect(shown()).toEqual(['a', 'c'])
   })
 
-  it('a failed save after the visit ended (a sign-out emptied the store) leaves the empty store alone', async () => {
+  it('a failed save after the visit ended (a sign-out emptied the store) leaves the empty store alone and shows no error toast', async () => {
     api.saveDelayMs = 40
     api.answer = false
     const { result } = renderHook(() => useNotInterested(), { wrapper })
@@ -116,6 +116,64 @@ describe('useNotInterested (Story 15.8)', () => {
     act(() => useDiscoveryListStore.getState().clear())
     await act(async () => { await stored })
     expect(useDiscoveryListStore.getState().dismissedIds).toEqual([]) // the new visit stays as the clear left it
-    expect(toastMock.error).toHaveBeenCalled()
+    expect(toastMock.error).not.toHaveBeenCalled() // review 2026-12-27: the error belongs to the old visit
+  })
+
+  it('a double activation runs one save and one toast, and both calls get the first answer', async () => {
+    api.saveDelayMs = 40
+    const { result } = renderHook(() => useNotInterested(), { wrapper })
+    let first: Promise<boolean>
+    let second: Promise<boolean>
+    act(() => {
+      first = result.current.markNotInterested('b')
+      second = result.current.markNotInterested('b')
+    })
+    expect(second!).toBe(first!)
+    await act(async () => { await first })
+    expect(toastMock).toHaveBeenCalledTimes(1)
+    expect(calls).toHaveLength(1)
+    // Once answered, the same event can be marked again (after an Undo, say).
+    await act(async () => { await result.current.markNotInterested('b') })
+    expect(calls).toHaveLength(2)
+  })
+
+  it('two quick dismissals of different cards: two toasts, two saves, and Undo of the first brings back only the first', async () => {
+    const { result } = renderHook(() => useNotInterested(), { wrapper })
+    await act(async () => {
+      await Promise.all([result.current.markNotInterested('a'), result.current.markNotInterested('b')])
+    })
+    expect(shown()).toEqual(['c'])
+    expect(toastMock).toHaveBeenCalledTimes(2)
+    expect(calls.map((c) => c.value)).toEqual([true, true])
+    const undoFirst = (toastMock.mock.calls[0] as unknown as [string, { action: { onClick: () => void } }])[1].action
+    act(() => undoFirst.onClick())
+    await waitFor(() => expect(shown()).toEqual(['a', 'c']))
+  })
+
+  it('takes the Undo toast down when the visit ends (sign-out, account switch, reset) and sends nothing for a click already on its way', async () => {
+    const { result } = renderHook(() => useNotInterested(), { wrapper })
+    await act(async () => { await result.current.markNotInterested('b') })
+    const undo = (toastMock.mock.calls[0] as unknown as [string, { action: { onClick: () => void } }])[1].action
+    calls.length = 0
+    act(() => useDiscoveryListStore.getState().clear())
+    expect(toastMock.dismiss).toHaveBeenCalledWith('toast-1')
+    // The same user signs back in: the viewer key is the same, the visit is not.
+    act(() => useDiscoveryListStore.getState().pin(DiscoveryList.Anytime, { ids: ['a', 'b', 'c'], source: DiscoverySource.Own, generatedAt: null }, { viewer: 'u1', day: '2026-12-27' }))
+    await act(async () => { undo.onClick() })
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(calls).toEqual([]) // no setNotInterested(id, false) as the new session
+    expect(shown()).toEqual(['a', 'b', 'c'])
+    expect(toastMock.error).not.toHaveBeenCalled()
+  })
+
+  it('hands the caller the test id of its own toast, so focus can find that toast\'s action', () => {
+    const { result } = renderHook(() => useNotInterested(), { wrapper })
+    const ids: string[] = []
+    act(() => { void result.current.markNotInterested('a', (id) => ids.push(id)) })
+    act(() => { void result.current.markNotInterested('b', (id) => ids.push(id)) })
+    expect(ids).toHaveLength(2)
+    expect(new Set(ids).size).toBe(2)
+    expect(toastMock).toHaveBeenNthCalledWith(1, expect.any(String), expect.objectContaining({ testId: ids[0] }))
+    expect(ids.join('')).not.toMatch(/[ab]$/) // a counter, never an event id
   })
 })

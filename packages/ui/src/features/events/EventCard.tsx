@@ -397,8 +397,8 @@ export function EventCard({
           {statusBadge && <div className="absolute bottom-2 right-2 z-10">{statusBadge}</div>}
         </div>
 
-        {/* A reserved end gap keeps the meta line clear of the three dots, which are drawn over this row as a sibling of the link (below). */}
-        <div className={`flex flex-wrap items-center justify-between gap-1.5 ps-2.5 pt-2.5 pb-1 ${onNotInterested ? 'pe-9' : 'pe-2.5'}`}>
+        {/* A reserved end gap (pe-11 = 44 px, the full width of the dots' hit area) keeps the meta line clear of the three dots, which are drawn over this row as a sibling of the link (below). */}
+        <div className={`flex flex-wrap items-center justify-between gap-1.5 ps-2.5 pt-2.5 pb-1 ${onNotInterested ? 'pe-11' : 'pe-2.5'}`}>
           <div className="flex items-center gap-1.5 flex-wrap">
             <EventCardStatusBadge text={statusText} variant={statusVariant} textSizeClassName={EVENT_CARD_META_TEXT_SIZE_CLASS} />
             {/* Story 1.3k (AC6) — order: status, then repeat. */}

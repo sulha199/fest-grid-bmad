@@ -202,6 +202,35 @@ describe('useDiscoveryEvents (Story 15.7 AC 3)', () => {
     expect(discoveryCalls()[1]).toMatchObject({ offset: 0, input: { excludeIds: api.bucket } })
   })
 
+  it('Not interested: a page fetched before the save is stored shows the last card once, not twice (review 2026-12-27)', async () => {
+    api.bucket = range('b', 10)
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    await act(async () => { await result.current.fetchNextPage() })
+    await waitFor(() => expect(result.current.items).toHaveLength(20))
+    // d3 is dismissed (the offset drops to 9 at once) but the server has not stored the mark yet: it still answers its old order, d10 first.
+    act(() => useDiscoveryListStore.getState().dismiss('d3'))
+    await act(async () => { await result.current.fetchNextPage() })
+    expect(discoveryCalls()[2]).toMatchObject({ offset: 9 })
+    await waitFor(() => expect(result.current.items.length).toBeGreaterThan(19))
+    const ids = result.current.items.map((e) => e.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(ids.filter((id) => id === 'd10')).toHaveLength(1)
+    expect(result.current.totalCount).toBe(98)
+  })
+
+  it('Not interested: every loaded card dismissed while more pages exist loads the next page instead of showing the empty state (review 2026-12-27)', async () => {
+    api.bucket = range('b', 10)
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    expect(result.current.hasNextPage).toBe(true)
+    api.marked = [...api.bucket]
+    act(() => { for (const id of api.bucket) useDiscoveryListStore.getState().dismiss(id) })
+    // No scroll, no sentinel: the hook itself asks for the continuation.
+    await waitFor(() => expect(result.current.items.map((e) => e.id)).toEqual(range('d', 10)))
+    expect(discoveryCalls()[1]).toMatchObject({ offset: 0, input: { excludeIds: api.bucket } })
+  })
+
   it('ends when a continuation answer says hasMore false', async () => {
     api.dateOrder = range('d', 4)
     api.bucket = range('b', 10)

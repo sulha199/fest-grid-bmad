@@ -465,6 +465,9 @@ describe('HomeContent: the Discovery list (Story 15.7)', () => {
       region.appendChild(toastButton)
       document.body.appendChild(region)
       await dismissCard(0)
+      // The Tab shim goes to the action of the toast made for this dismissal, found by its test id (review 2026-12-27), not to the first toast.
+      const toastOptions = (toastMock.mock.calls.at(-1) as unknown as [string, { testId: string }])[1]
+      region.setAttribute('data-testid', toastOptions.testId)
       await waitFor(() => expect(screen.queryByText('Event a1')).toBeNull())
       const nextLink = screen.getByText('Event a2').closest('[data-event-card-link]') as HTMLElement
       await waitFor(() => expect(document.activeElement).toBe(nextLink))
