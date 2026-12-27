@@ -1798,3 +1798,9 @@ Not implemented here per this investigation's explicit scope (investigation only
 - A signed-in date continuation writes the whole `discovered_ids` array (up to 2,000 uuids) through `unnest / GROUP BY / LIMIT` on every scrolled page, even when every id is already in the record. Measure the row write with the 15.5 figures (same path as the round 1 entry on the settings read).
 - The control arm (`personalized: false`) and date continuations also record `discovered_ids`, so the next build demotes events the user saw only there. Documented as deliberate in Story 15.9; revisit if the control arm is used to measure ranking.
 - `Mutation.setNotInterested(true)` answers `false` and stores nothing for a soft-deleted event, while the reads resolve a merge loser to its winner; a client that holds a loser id must not treat `false` as success. Web batch: handle `false` as "not stored".
+
+## Deferred from: code review of story-16-3-tell-clients-when-the-event-catalogue-has-changed (2026-12-27)
+
+- The column test (`catalogue-version.columns.test.ts`) covers only the Scout fields, the default visibility leaves and the default order (readiness G1-5); visibility outside the field map (a post or account status, `posts.deleted_at`, a schedule-level soft delete) is not introspected, and the default-order check reads rendered SQL by regex. Whether AD-71 rule 5 needs more columns is a spine question for the owner.
+- Nothing enforces that `EVENT_SEARCH_RULES_VERSION` is raised when matching or ordering changes without a data change; Stories 13.2 and 13.4 own the bump, a fingerprint ratchet over the condition builders is a candidate.
+- The client contract of `Query.events.catalogueVersion` is not written down (Stories 16.9, 16.10): `null` should mean rebuild; store the version of the first page only. The read is an unindexed `sum(n)` on a public endpoint, so a stalled sweep lets the table grow with no alert; log the row count in the sweep.

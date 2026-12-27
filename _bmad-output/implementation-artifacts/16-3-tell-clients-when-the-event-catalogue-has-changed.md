@@ -9,7 +9,7 @@ baseline_commit: 989ba4a8f9ed7ca9ef8828c2adc23d4202c18542
 - Epic: 16 (Scout)
 - Story ID: 16.3
 - Story key: `16-3-tell-clients-when-the-event-catalogue-has-changed`
-- Status: review
+- Status: in-progress
 - Process tier: Full (migration, triggers, GraphQL schema)
 - Slice: C21 (batch `s-C21`), one story, one code pull request (backend only; this story has no web half)
 - Depends on: Story 16.1 (migration order only; `done`, migration A is `0115_good_masked_marvel`), the API pull request of Story 15.3 (`done`, the `history` branch of `Query.events` is on `master`), Story 16.4 (`done`, it exports `SCOUT_CONDITION_FIELDS`)
@@ -62,6 +62,18 @@ Source: `epics.md`, "Story 16.3" (the six criteria, kept in meaning; AC 1 to 6 b
 - [x] **Task 11: Time comparison** (AC 6) see "Cost evidence". Record the numbers and the commands in the Completion Notes.
 - [x] **Task 12: Documentation** (AC 7) `2-backend.md` (new section "Catalogue version (Story 16.3)"), `3-database.md` (RLS list line, new section "Event catalogue changes (Story 16.3)"), `architecture-diagram.md` (the sweep line).
 - [x] **Task 13: Verify** (AC 1 to 8) see the Verification Plan. Rebuild the dist of `packages/domain` and `packages/database` before the backend tests; run tests through the repo tooling (`run-check.ts`, `run-act-with-checks.ts`), not bare pnpm; compare with `mailbox-runner/test-baseline.json`.
+
+### Review Findings
+
+Code review 2026-12-27 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; all three read the four rule files). Acceptance Auditor: AC 1 to 8 met, migration SQL equals contracts 3.3. 0 decision-needed, 4 patch, 3 defer, 24 dismissed.
+
+- [ ] [Review][Patch] (medium) The base row is not recreated when the table is empty and nothing is folded: `HAVING count(*) > 0` skips the insert, so the doc comment of `compactCatalogueChanges` ("The base row is recreated if a seed emptied the table") and the test comment "the fold recreates the base row" are wrong for an empty fold. Harness consequence: on a database whose base row a seed removed, the first fold writes nothing, "before" counts 0 rows for the table, a test commits a write, the second fold then creates the base row and the ratchet reports a false 0 to 1 leak. Fix: insert the base row `(0, 0) ON CONFLICT DO NOTHING` before the "before" snapshot (harness) or inside the fold; correct the comment; make the test insert a fake row first and assert the base row comes back with the right sum. [apps/backend/src/lib/events/catalogue-version.ts:70-82, apps/backend/scripts/run-tests-with-row-count-ratchet.ts:105-115, apps/backend/src/lib/events/catalogue-version.test.ts:40-52]
+- [ ] [Review][Patch] (low) The test "two compactions at once over two connections keep the sum" asserts only `after >= before`, which a double-counted fold also satisfies, and its comment ("other test files write at the same time") contradicts `catalogue-version.writers.test.ts` ("one file at a time, so nothing else writes", exact `=== 1` deltas). Make the check able to fail (for example compare the base-row `n` plus the remaining rows of the test's own xids against what it inserted, or read `sum` inside a repeatable-read snapshot) and make the two comments agree with `--test-concurrency=1`. [apps/backend/src/lib/events/catalogue-version.test.ts:78-99]
+- [ ] [Review][Patch] (low) `measure-catalogue-trigger-cost.ts`: arguments are not validated (0, negative or NaN `writes` or `rounds` give NaN statistics), and the `finally` that re-enables the five triggers does one loop, so one failing `ALTER` leaves the rest disabled; re-enable each trigger separately and check `tgenabled` at the end. [apps/backend/scripts/measure-catalogue-trigger-cost.ts]
+- [ ] [Review][Patch] (nit) In `catalogue-version.columns.test.ts` the "named exception" JSDoc sits above `JOIN_KEYS` instead of the exception constant, and `findUncoveredColumns` is exported from a test file. [apps/backend/src/lib/events/catalogue-version.columns.test.ts]
+- [x] [Review][Defer] The column test covers only the Scout fields, the default visibility leaves and the default order (readiness G1-5). Visibility that sits outside the field map (for example `posts.deleted_at`, an account or post status, a schedule-level soft delete) is not introspected, so the docs' statement that only "other fields of the field map" are uncovered is narrower than the real gap; the default-order check reads rendered SQL by regex. Whether AD-71 rule 5 needs more columns is a spine question for the owner. — deferred, outside this story's contract
+- [x] [Review][Defer] Nothing enforces that `EVENT_SEARCH_RULES_VERSION` is raised when matching or ordering changes without a data change (a forgotten bump means a client keeps a stale list). Stories 13.2 and 13.4 own the bump; a fingerprint ratchet over the condition builders is a candidate. — deferred, belongs to Epic 13
+- [x] [Review][Defer] Client contract of `catalogueVersion` is not written down: `null` (failed read, `Query.discovery`, `history`) should mean "rebuild", and a client must store the version of the FIRST page only, since every page carries a value read before its own search. Also the read is an unindexed `sum(n)` on a public endpoint, so a stalled sweep lets the table grow with no alert. — deferred to Stories 16.9 and 16.10 (client use) and a sweep-log row count
 
 ## Dev Notes
 
