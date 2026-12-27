@@ -1,6 +1,6 @@
 /**
- * The re-extract bridge's contract: how the workflow inputs are read, and how the extraction payload travels. Pure (no database),
- * so a bad input fails before any connection is opened.
+ * The contract of the moderation bridge's `reextract` queue: how its request is read from the `decisions` input, and how the
+ * extraction payload travels. Pure (no database), so a bad input fails before any connection is opened.
  *
  * The inputs are PUBLIC (a workflow input of a public repository). Slugs are public page addresses and a shortcode is inside them;
  * the payload holds event names and a caption, so it travels encrypted: the export hands the caller a per-post key, derived from a
@@ -8,10 +8,10 @@
  */
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { ModerationBridgeInputError } from '../moderation-bridge/contract.js';
+import { ModerationBridgeInputError, parseRunTag } from '../contract.js';
 
-export const REEXTRACT_OPS = ['export', 'preview', 'apply'] as const;
-export type ReextractOp = (typeof REEXTRACT_OPS)[number];
+/** The queue of the moderation bridge this contract belongs to. */
+export const REEXTRACT_QUEUE = 'reextract';
 
 /** `auto` scrapes only for slides the stored data cannot give; `always` also looks for new slides; `never` uses stored data only. */
 export const RESCRAPE_MODES = ['auto', 'always', 'never'] as const;
@@ -20,11 +20,8 @@ export type RescrapeMode = (typeof RESCRAPE_MODES)[number];
 export const REEXTRACT_MAX_SLUGS = 10;
 const MIN_SECRET_LENGTH = 32;
 const MAX_PAYLOAD_BYTES = 5 * 1024 * 1024;
-
-export function parseOp(value: string | undefined): ReextractOp {
-  if (!REEXTRACT_OPS.includes(value as ReextractOp)) throw new ModerationBridgeInputError(`op must be one of: ${REEXTRACT_OPS.join(', ')}`);
-  return value as ReextractOp;
-}
+/** GitHub's limit on the inputs of one dispatch. */
+const MAX_REQUEST_BYTES = 65_536;
 
 export function parseRescrapeMode(value: string | undefined): RescrapeMode {
   if (!value) return 'auto';
@@ -72,4 +69,35 @@ export function openInput(sealed: string | undefined, key: Buffer, shortcode: st
   } catch {
     throw new ModerationBridgeInputError('payload could not be opened: seal it with the key of the export of this post');
   }
+}
+
+export type ReextractRequest =
+  | { op: 'export'; slugs: string[]; rescrape: RescrapeMode }
+  | { op: 'validate' | 'apply'; shortcode: string; payload: unknown };
+
+/** `export`: `{ slugs: "a,b", rescrape? }`. `validate` and `apply`: `{ shortcode, keyTag, payload }`. No other key. */
+export function parseReextractRequest(
+  op: 'export' | 'validate' | 'apply',
+  json: string | undefined,
+  secret: string | undefined,
+  runTag: string
+): ReextractRequest {
+  if (!json || Buffer.byteLength(json) > MAX_REQUEST_BYTES) throw new ModerationBridgeInputError('decisions is missing or too large');
+  let record: Record<string, unknown>;
+  try {
+    record = JSON.parse(json) as Record<string, unknown>;
+  } catch {
+    throw new ModerationBridgeInputError('decisions is not valid JSON');
+  }
+  const allowed = op === 'export' ? ['slugs', 'rescrape'] : ['shortcode', 'keyTag', 'payload'];
+  if (record === null || typeof record !== 'object' || Object.entries(record).some(([key, value]) => !allowed.includes(key) || typeof value !== 'string')) {
+    throw new ModerationBridgeInputError(`decisions of reextract ${op} takes the text keys: ${allowed.join(', ')}`);
+  }
+  const text = record as Record<string, string | undefined>;
+  if (op === 'export') {
+    derivePayloadKey(secret, runTag, 'check'); // fail before any scrape when the secret is missing
+    return { op, slugs: parseSlugs(text.slugs), rescrape: parseRescrapeMode(text.rescrape) };
+  }
+  const shortcode = parseShortcode(text.shortcode);
+  return { op, shortcode, payload: openInput(text.payload, derivePayloadKey(secret, parseRunTag(text.keyTag), shortcode), shortcode) };
 }

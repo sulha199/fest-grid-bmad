@@ -2752,8 +2752,8 @@ This document defines the core architectural invariants for the FestDaily applic
         only for slides the stored data cannot give, and its caption is used only when no stored data has one; the
         cooldown and the lease apply to a scrape only. The AD-34 gate comes first: a post of an account that is not
         scraped has no dataset read for it. This replaces "the caption is missing" as a reason to fetch in Rules 5 and
-        9. **The re-extract bridge** (`docs/infrastructure/9-reextract-bridge.md`) is a second caller of the preview
-        and of Apply: a moderator's AI session writes the extraction itself from the images, with no Gemini call, and
+        9. **The moderation bridge's `reextract` queue** (`docs/infrastructure/9-reextract-bridge.md`) is a second
+        caller of the preview and of Apply: a moderator's AI session writes the extraction itself from the images, with no Gemini call, and
         a GitHub Actions workflow runs it as that moderator.
 *   **Gotcha, recorded because it bit this work:** drizzle/postgres.js stores a jsonb column
     written from a JS object as a jsonb **string** holding the JSON (`events.links`,
@@ -3247,7 +3247,9 @@ This document defines the core architectural invariants for the FestDaily applic
     queues (reports, default locations, account types, unprocessed payloads) use a second bridge,
     `moderation-bridge.yml`: a closed action list, an evidence hash, a per-run cap, a kill switch, writes only through
     the API's mutations, output encrypted to the caller; no reviewer is required unless the owner adds one, and the
-    database does not mark those decisions as AI (`docs/infrastructure/8-moderation-bridge.md`).
+    database does not mark those decisions as AI (`docs/infrastructure/8-moderation-bridge.md`). Its `reextract`
+    queue (2026-12-27, AD-40 Rule 10) is an on-request exception: a job and environment of its own, an encrypted
+    request in place of the action list, evidence hash and per-run cap, and the moderator is asked before apply.
 *   **Amended 2026-11-07 (FIND-120):** the apply-side reject path below is an amendment of this AD, not a new
     AD. Each amended rule carries its own dated note. **Amended 2026-11-07 (FIND-124):** the same for the floor
     override, a decision kind that merges a pair the floor refuses. **Amended 2026-11-11:** the same for the floor's

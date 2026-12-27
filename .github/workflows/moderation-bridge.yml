@@ -11,6 +11,10 @@ run-name: Moderation Bridge ${{ inputs.op }} ${{ inputs.queue }} tag=${{ inputs.
 #   op validate : every check on a set of decisions, writes nothing (environment `moderation-read`).
 #   op apply    : runs the decisions through the API's own mutations (environment `moderation-write`).
 #
+#   queue reextract (moderator-reextract-event, docs/infrastructure/9-reextract-bridge.md): a job of its own, in the environment
+#   `reextract`, because it alone needs the vendor tokens and may write events. `decisions` carries the request: the event slugs
+#   (export) or the sealed payload of one post (validate, apply).
+#
 # THE REPO IS PUBLIC. Inputs show on the run page and in the log, so they hold ids, codes and hashes only. The
 # evidence holds names and user text, so the output is encrypted to the caller's one-run public key; the log gets
 # counts and that sealed block, and the job summary counts.
@@ -22,7 +26,10 @@ run-name: Moderation Bridge ${{ inputs.op }} ${{ inputs.queue }} tag=${{ inputs.
 #      MODERATION_APPLY_DISABLED = `false` (apply refuses unless it is exactly `false` or `0`); optional variable
 #      MODERATION_PER_RUN_CAP (default 25, at most 100); secret GEOAPIFY_API_KEY (location corrections).
 #      A required reviewer is the owner's choice: with one, every apply run waits for a click.
-# The two database roles: docs/infrastructure/8-moderation-bridge.md.
+#   3. Environment `reextract`: deployment branches `master`; secrets REEXTRACT_DATABASE_URL, REEXTRACT_SEAL_SECRET (32 or
+#      more random characters), APIFY_API_TOKEN, BRIGHTDATA_API_TOKEN, GEOAPIFY_API_KEY; variable REEXTRACT_APPLY_DISABLED
+#      = `false` (apply refuses unless it is exactly `false` or `0`).
+# The database roles: docs/infrastructure/8-moderation-bridge.md and 9-reextract-bridge.md.
 
 on:
   workflow_dispatch:
@@ -36,7 +43,7 @@ on:
         description: The moderation queue
         required: true
         type: choice
-        options: [reports, default-locations, account-types, unprocessed-payloads, ghost-posts]
+        options: [reports, default-locations, account-types, unprocessed-payloads, ghost-posts, reextract]
       run_tag:
         description: Unique tag of this run (letters, digits, hyphens)
         required: true
@@ -54,11 +61,11 @@ on:
         required: false
         type: string
       decisions:
-        description: validate and apply. JSON of ids, evidence hashes and action codes
+        description: validate and apply. JSON of ids, evidence hashes and action codes. reextract, every op. Its request, content encrypted
         required: false
         type: string
       invoker_hash:
-        description: validate and apply. SHA-256 of the lowercased account email of the moderator
+        description: validate, apply and every reextract op. SHA-256 of the lowercased account email of the moderator
         required: false
         type: string
 
@@ -68,7 +75,7 @@ permissions:
 jobs:
   read:
     name: Read the queue or validate (read-only)
-    if: github.ref == 'refs/heads/master' && inputs.op != 'apply'
+    if: github.ref == 'refs/heads/master' && inputs.queue != 'reextract' && inputs.op != 'apply'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: moderation-read
@@ -122,7 +129,7 @@ jobs:
 
   apply:
     name: Apply the decisions (writes)
-    if: github.ref == 'refs/heads/master' && inputs.op == 'apply'
+    if: github.ref == 'refs/heads/master' && inputs.queue != 'reextract' && inputs.op == 'apply'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: moderation-write
@@ -194,3 +201,70 @@ jobs:
           MODERATION_APPLY_DISABLED: ${{ vars.MODERATION_APPLY_DISABLED }}
           MODERATION_PER_RUN_CAP: ${{ vars.MODERATION_PER_RUN_CAP }}
         run: pnpm exec tsx src/moderation-bridge.ts
+
+  reextract:
+    name: Re-extract a post
+    if: github.ref == 'refs/heads/master' && inputs.queue == 'reextract'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: reextract
+    # Its own group, never the one of `apply`: a run of up to an hour must not hold the other queues' writes.
+    concurrency:
+      group: moderation-bridge-reextract-${{ inputs.op == 'apply' && 'write' || inputs.run_tag }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # An approval can come days after the dispatch: never run code that `master` has moved past.
+      - name: Check this commit is still the head of master
+        if: inputs.op == 'apply'
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin master
+          if [ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]; then
+            echo "::error::master has moved since this run was dispatched. Dispatch it again."
+            exit 1
+          fi
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3.0.0
+        with:
+          run_install: false
+
+      # No `cache:` on purpose: this job holds credentials, and a restored cache is code this run did not fetch.
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: 'package.json'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Build the backend's workspace dependencies
+        run: pnpm --filter "backend^..." build
+
+      - name: Run
+        working-directory: apps/backend
+        env:
+          BACKEND_PORT: '4001'
+          DATABASE_URL: ${{ secrets.REEXTRACT_DATABASE_URL }}
+          REEXTRACT_SEAL_SECRET: ${{ secrets.REEXTRACT_SEAL_SECRET }}
+          APIFY_API_TOKEN: ${{ secrets.APIFY_API_TOKEN }}
+          BRIGHTDATA_API_TOKEN: ${{ secrets.BRIGHTDATA_API_TOKEN }}
+          GEOAPIFY_API_KEY: ${{ secrets.GEOAPIFY_API_KEY }}
+          REEXTRACT_APPLY_DISABLED: ${{ vars.REEXTRACT_APPLY_DISABLED }}
+          BRIDGE_OP: ${{ inputs.op }}
+          BRIDGE_QUEUE: ${{ inputs.queue }}
+          BRIDGE_RUN_TAG: ${{ inputs.run_tag }}
+          BRIDGE_PUBLIC_KEY: ${{ inputs.public_key }}
+          BRIDGE_DECISIONS: ${{ inputs.decisions }}
+          BRIDGE_INVOKER_HASH: ${{ inputs.invoker_hash }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::The 'reextract' environment has no REEXTRACT_DATABASE_URL secret."
+            exit 1
+          fi
+          pnpm exec tsx src/moderation-bridge.ts

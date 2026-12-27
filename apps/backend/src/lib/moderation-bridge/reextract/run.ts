@@ -1,19 +1,19 @@
 /**
- * Preview and Apply of the re-extract bridge: the payload the moderator's AI session wrote from the post's images goes through the
- * same extraction schema, month handling, preview (`buildReextractionPreview`) and AD-40 Apply as the app's re-extract. No model is
- * called here. Apply never deletes or notifies, and reuses the post's events by name and date.
+ * Preview and Apply of the moderation bridge's `reextract` queue: the payload the moderator's AI session wrote from the post's images goes through the
+ * same extraction schema, month handling, preview (`buildReextractionPreview`) and AD-40 Apply as the app's re-extract (the API's
+ * own `applyPostReextraction` mutation, as every write of the bridge). No model is called here. Apply never deletes or notifies, and reuses the post's events by name and date.
  */
 import { eq, inArray } from 'drizzle-orm';
 import { eventPosts, events, manualExtractionJobs, posts, schedules } from '@festgrid/database';
 import { decideIsFree } from '@festgrid/domain';
 import { applyMonthPrecision, pairPostEventsToItems, type GeminiEventPayload } from '@festgrid/domain/events';
 import type { ProcessingJobMessage } from '@festgrid/domain/posts';
-import { db } from '../../db/client.js';
-import { compileValidator } from '../../validation/validate.js';
-import { extractedEventSchema } from '../../validation/extracted-event.schema.js';
-import { buildReextractionPreview } from '../ai-processor/build-reextraction-preview.js';
-import { applyPostReextraction } from '../extraction/apply-post-reextraction.js';
-import { ModerationBridgeInputError } from '../moderation-bridge/contract.js';
+import { db } from '../../../db/client.js';
+import { compileValidator } from '../../../validation/validate.js';
+import { extractedEventSchema } from '../../../validation/extracted-event.schema.js';
+import { buildReextractionPreview } from '../../ai-processor/build-reextraction-preview.js';
+import { mutate } from '../apply.js';
+import { ModerationBridgeInputError } from '../contract.js';
 
 const validatePayload = compileValidator<Record<string, unknown>>(extractedEventSchema);
 
@@ -29,6 +29,12 @@ export interface ReextractPayload {
 }
 
 type PostRow = typeof posts.$inferSelect;
+
+const APPLY = `mutation($jobId: ID!) { applyPostReextraction(jobId: $jobId) { errorCode errorMessage summary {
+  groupingReason queuedForReview skippedDeleted
+  reused { slug eventName ordinal } created { slug eventName ordinal }
+  linkedToExisting { slug eventName } orphans { slug eventName }
+} } }`;
 
 async function loadPost(shortcode: string): Promise<PostRow> {
   const found = await db.select().from(posts).where(eq(posts.platformPostId, shortcode)).limit(2);
@@ -141,8 +147,10 @@ export async function applyReextraction(shortcode: string, payload: ReextractPay
     })
     .returning({ id: manualExtractionJobs.id });
 
-  const outcome = await applyPostReextraction(moderatorId, job.id);
-  if ('errorCode' in outcome) return { applied: false as const, errors: [`${outcome.errorCode} ${outcome.errorMessage}`] };
+  const { applyPostReextraction: outcome } = (await mutate(moderatorId, APPLY, { jobId: job.id })) as {
+    applyPostReextraction: { errorCode: string | null; errorMessage: string | null; summary: Record<string, unknown> | null };
+  };
+  if (outcome.errorCode) return { applied: false as const, errors: [`${outcome.errorCode} ${outcome.errorMessage}`] };
 
   const after = await db
     .select({ id: events.id, slug: events.slug, name: events.eventName })

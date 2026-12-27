@@ -31,7 +31,7 @@ export interface ModerationResult {
   detail?: string;
 }
 
-class MutationFailed extends Error {
+export class MutationFailed extends Error {
   constructor(
     readonly code: string,
     message: string
@@ -55,7 +55,8 @@ function apiSchema(): GraphQLSchema {
   return cachedSchema;
 }
 
-async function mutate(moderatorId: string, source: string, variableValues: Record<string, unknown>): Promise<void> {
+/** Runs one of the API's mutations in-process as the moderator. Every write of the bridge goes through here. */
+export async function mutate(moderatorId: string, source: string, variableValues: Record<string, unknown>): Promise<Record<string, unknown>> {
   const contextValue: GraphQLContext = { user: { userId: moderatorId, role: 'moderator' }, clientIp: { address: null, source: 'none' } };
   const result = await graphql({ schema: apiSchema(), source, variableValues, contextValue });
   const error = result.errors?.[0];
@@ -63,6 +64,7 @@ async function mutate(moderatorId: string, source: string, variableValues: Recor
     const code = typeof error.extensions?.code === 'string' ? error.extensions.code : 'INTERNAL';
     throw new MutationFailed(code, error.message);
   }
+  return (result.data ?? {}) as Record<string, unknown>;
 }
 
 const RESOLVE_REPORT = `mutation($id: ID!, $outcome: ReportOutcome!) { resolveReport(id: $id, outcome: $outcome) { id } }`;
@@ -95,7 +97,10 @@ async function execute(queue: ModerationQueue, moderatorId: string, item: Modera
   const { id } = item;
   if (queue === 'reports') {
     const reportIds = (item.evidence.reports as Array<{ reportId: string }>).map((report) => report.reportId);
-    if (decision.action === 'restore') return mutate(moderatorId, RESOLVE_REPORTS_FOR_EVENT, { eventId: id });
+    if (decision.action === 'restore') {
+      await mutate(moderatorId, RESOLVE_REPORTS_FOR_EVENT, { eventId: id });
+      return;
+    }
     if (decision.action === 'uphold-hide') await mutate(moderatorId, HIDE_EVENT, { id });
     const outcome = decision.action === 'dismiss' ? 'dismissed' : 'upheld';
     for (const reportId of reportIds) await mutate(moderatorId, RESOLVE_REPORT, { id: reportId, outcome });
@@ -121,7 +126,8 @@ async function execute(queue: ModerationQueue, moderatorId: string, item: Modera
       }
       return;
     }
-    return mutate(moderatorId, RESOLVE_LOCATION_CHANGE, { id, action: decision.action.toUpperCase() });
+    await mutate(moderatorId, RESOLVE_LOCATION_CHANGE, { id, action: decision.action.toUpperCase() });
+    return;
   }
 
   if (queue === 'account-types') {
@@ -142,7 +148,7 @@ async function execute(queue: ModerationQueue, moderatorId: string, item: Modera
     return;
   }
 
-  return mutate(moderatorId, DELETE_PAYLOAD, { payloadId: id });
+  await mutate(moderatorId, DELETE_PAYLOAD, { payloadId: id });
 }
 
 export interface ModerationRunInput {
