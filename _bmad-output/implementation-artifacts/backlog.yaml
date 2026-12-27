@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-26"
+last_updated: "2026-12-27"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -4834,6 +4834,20 @@ items:
      ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
      touches: [pkg:analytics],
      note: "PostHog flag discovery-personalization is test 100% since 2026-12-27."}
+
+  FIND-261227-s2r:
+    {type: finding, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: m,
+     title: "Terms acceptance is enforced by the consent screen only; the API does not refuse writes of an account that has not accepted",
+     ref: [planning-artifacts/epic-readiness/epic-17-readiness.md],
+     touches: [app:backend],
+     note: "Owner decision 2026-12-27 (D2): screen only at launch."}
+
+  FIND-261227-3mh:
+    {type: finding, status: backlog, created: 2026-12-27, impact: user-visible, effort: s,
+     title: "An event correction applies at once, with no per-user limit and no copy of the old values",
+     ref: [planning-artifacts/epic-readiness/epic-17-readiness.md],
+     touches: [web:events, app:backend],
+     note: "Owner 2026-12-27: the per-user limit goes into Story 17.3. Keeping the old values stays open."}
 
   FIND-261227-4lt:
     {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
