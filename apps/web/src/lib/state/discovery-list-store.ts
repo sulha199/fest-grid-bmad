@@ -114,6 +114,34 @@ const visit = {
   frozenPersonalized: null as { viewer: string; value: boolean } | null,
   /** Per `viewer + list`: bumped when a user refresh pins a new order or a rebuild replaces the upcoming ids. */
   epochs: new Map<string, number>(),
+  /** Story 15.9 review: `viewer:list` keys whose last batch answer added nothing or failed: not asked again until the list is pinned anew. */
+  batchGaveUp: new Set<string>(),
+  /** `viewer:list` keys with a batch call in flight (one at a time, whatever the number of hook instances). */
+  batchInFlight: new Set<string>(),
+  /** `viewer:list` keys whose current crossing of the threshold already sent its call; cleared when the remaining count rises above it. */
+  batchCrossingUsed: new Set<string>(),
+}
+
+/**
+ * The batch rules of one list (Story 15.9, AC 17 and 18) are kept here, with the visit, not in a hook instance: leaving the page and coming
+ * back, or a second hook instance, must not ask again. A new pin of the list (a user refresh) starts them over together with `nextBatchCalls`,
+ * one rule for the counter, the give-up and the crossing (review round, 2026-12-27).
+ */
+export const batchGuard = {
+  hasGivenUp: (viewer: string, list: DiscoveryList) => visit.batchGaveUp.has(`${viewer}:${list}`),
+  giveUp: (viewer: string, list: DiscoveryList) => void visit.batchGaveUp.add(`${viewer}:${list}`),
+  /** True when no call of this list is in flight; the caller must `release` it. */
+  begin: (viewer: string, list: DiscoveryList) => {
+    const key = `${viewer}:${list}`
+    if (visit.batchInFlight.has(key)) return false
+    visit.batchInFlight.add(key)
+    return true
+  },
+  release: (viewer: string, list: DiscoveryList) => void visit.batchInFlight.delete(`${viewer}:${list}`),
+  crossingUsed: (viewer: string, list: DiscoveryList) => visit.batchCrossingUsed.has(`${viewer}:${list}`),
+  useCrossing: (viewer: string, list: DiscoveryList) => void visit.batchCrossingUsed.add(`${viewer}:${list}`),
+  /** The remaining count is above the threshold again: the next crossing may ask. */
+  resetCrossing: (viewer: string, list: DiscoveryList) => void visit.batchCrossingUsed.delete(`${viewer}:${list}`),
 }
 
 export function visitGeneration(): number {
@@ -195,6 +223,11 @@ export const useDiscoveryListStore = create<DiscoveryListState & DiscoveryListAc
       const day = base.day ?? scope?.day ?? null
       const personalized = base.personalized ?? (scope ? (scope.personalized ?? true) : null)
       const timezone = base.timezone ?? scope?.timezone ?? null
+      // A new pin is a new order: its batch counter (below), give-up and crossing start over together.
+      if (viewer) {
+        visit.batchGaveUp.delete(`${viewer}:${list}`)
+        visit.batchCrossingUsed.delete(`${viewer}:${list}`)
+      }
       return {
         viewer,
         day,
@@ -267,8 +300,10 @@ export const useDiscoveryListStore = create<DiscoveryListState & DiscoveryListAc
       if (pinned.continuation.length > 0) return state
       const skip = new Set(pinned.entries.map((entry) => entry.id))
       const added = toEntries(ids, DiscoverySource.Own, skip)
-      if (added.length === 0) return state
-      return { lists: { ...state.lists, [list]: { ...pinned, entries: [...pinned.entries, ...added].slice(0, MAX_PINNED_ENTRIES) } } }
+      const entries = [...pinned.entries, ...added].slice(0, MAX_PINNED_ENTRIES)
+      // Nothing added (no new id, or the 1,000 cut leaves the same entries): the same state object, so nothing re-renders.
+      if (added.length === 0 || entries.length === pinned.entries.length) return state
+      return { lists: { ...state.lists, [list]: { ...pinned, entries } } }
     }),
   setCurrentList: (list) => set({ currentList: list }),
   dismiss: (eventId) =>
@@ -282,6 +317,9 @@ export const useDiscoveryListStore = create<DiscoveryListState & DiscoveryListAc
     visit.rebuildAskedFor = null
     visit.frozenPersonalized = null
     visit.epochs.clear()
+    visit.batchGaveUp.clear()
+    visit.batchInFlight.clear()
+    visit.batchCrossingUsed.clear()
     set({ ...EMPTY_STATE })
   },
 }))

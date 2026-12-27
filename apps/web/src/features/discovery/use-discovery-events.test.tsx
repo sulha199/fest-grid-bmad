@@ -5,7 +5,7 @@ import { setupServer } from 'msw/node'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { DiscoveryList, DiscoverySource } from '@/generated/graphql'
-import { useDiscoveryListStore, selectShownIds, bumpListEpoch } from '@/lib/state/discovery-list-store'
+import { useDiscoveryListStore, selectShownIds, bumpListEpoch, listEpoch, batchGuard, MAX_PINNED_ENTRIES } from '@/lib/state/discovery-list-store'
 import { useViewerLocationStore } from '@/lib/state/viewer-location-store'
 import { resetDiscoveryVisitForTests, useDiscoveryEvents } from './use-discovery-events'
 
@@ -55,6 +55,8 @@ const api = {
   marked: [] as string[],
   /** Story 15.9: the answer of `nextDiscoveryBatch`, or 'fail' for a GraphQL error. */
   batch: [] as string[] | 'fail',
+  /** Story 15.9 review: a gate the `nextDiscoveryBatch` answer waits for (a deterministic "answer lands later"). */
+  batchGate: null as null | Promise<void>,
 }
 
 const server = setupServer(
@@ -66,6 +68,7 @@ const server = setupServer(
       return HttpResponse.json({ data: { mySettings: { id: 's', hidePastEventsAfterDays: 0, pushNotificationsEnabled: false, keepViewHistory: true, personalizationAvailable: api.personalizationAvailable, createdAt: 'x', updatedAt: 'x' } } })
     }
     if (operation === 'nextDiscoveryBatch') {
+      if (api.batchGate) await api.batchGate
       if (api.batch === 'fail') return HttpResponse.json({ errors: [{ message: 'FORBIDDEN' }], data: null })
       return HttpResponse.json({ data: { nextDiscoveryBatch: api.batch } })
     }
@@ -124,7 +127,7 @@ beforeEach(() => {
   flagCalls.length = 0
   flagResult = { settled: true, variant: 'test' }
   mockSession = { user: { id: 'u1' } }
-  Object.assign(api, { bucket: range('b', 12), source: 'OWN', stale: false, dateOrder: range('d', 25), personalizationAvailable: true, refreshBucket: null, refreshFails: false, failFirst: false, failContinuation: false, refreshDelayMs: 0, idsDelayMs: 0, todayDelayMs: 0, settingsDelayMs: 0, marked: [], batch: [] })
+  Object.assign(api, { bucket: range('b', 12), source: 'OWN', stale: false, dateOrder: range('d', 25), personalizationAvailable: true, refreshBucket: null, refreshFails: false, failFirst: false, failContinuation: false, refreshDelayMs: 0, idsDelayMs: 0, todayDelayMs: 0, settingsDelayMs: 0, marked: [], batch: [], batchGate: null })
   tzState = { timezone: 'Asia/Jakarta', settled: true }
   useDiscoveryListStore.getState().clear()
   useViewerLocationStore.setState({ coordinate: null, permissionStatus: 'prompt' })
@@ -803,38 +806,65 @@ describe('review round 3: current list and the frozen arm', () => {
   })
 })
 
-describe('the next batch (Story 15.9 AC 17, 18, 22)', () => {
+describe('the next batch (Story 15.9 AC 17, 18, 19, 22)', () => {
   const batchCalls = () => requests.filter((r) => r.operation === 'nextDiscoveryBatch').map((r) => r.variables)
   const mountList = () => renderHook(() => useDiscoveryEvents({ list: DiscoveryList.Anytime }), { wrapper })
+  const pinnedList = () => useDiscoveryListStore.getState().lists.ANYTIME!
+  /** One macrotask: the effects and the `.then` of an answer that has already arrived have run. No wall-clock value is asserted after it. */
+  const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+  /** Every mutation of the client has answered (nothing in flight), then one flush for the `.then` that follows. */
+  const answered = async () => {
+    await waitFor(() => expect(queryClient.getMutationCache().getAll().every((m) => m.state.status !== 'pending')).toBe(true))
+    await flush()
+  }
+  const pinInfo = (ids: string[]) => ({ ids, source: DiscoverySource.Own, generatedAt: 'g' })
+  const gate = () => {
+    let open!: () => void
+    api.batchGate = new Promise<void>((resolve) => { open = resolve })
+    return open
+  }
 
   it('is sent once for the crossing with the pinned entries as excludeIds, and its ids are appended with source OWN', async () => {
     api.bucket = range('b', 40)
     api.batch = range('n', 5)
     const { result } = mountList()
     await waitFor(() => expect(result.current.items).toHaveLength(10))
+    await flush()
     // 30 of 40 remain: not yet.
     expect(batchCalls()).toHaveLength(0)
+    expect(pinnedList().nextBatchCalls).toBe(0)
     await act(async () => { await result.current.fetchNextPage() })
     await waitFor(() => expect(batchCalls()).toHaveLength(1))
     expect(batchCalls()[0]).toMatchObject({ list: 'ANYTIME', timezone: 'Asia/Jakarta', excludeIds: range('b', 40) })
     expect(batchCalls()[0]).not.toHaveProperty('latitude')
-    await waitFor(() => expect(useDiscoveryListStore.getState().lists.ANYTIME!.entries).toHaveLength(45))
-    const entries = useDiscoveryListStore.getState().lists.ANYTIME!.entries
-    expect(entries.slice(40).map((e) => [e.id, e.source])).toEqual(range('n', 5).map((id) => [id, DiscoverySource.Own]))
-    expect(useDiscoveryListStore.getState().lists.ANYTIME!.nextBatchCalls).toBe(1)
+    await waitFor(() => expect(pinnedList().entries).toHaveLength(45))
+    expect(pinnedList().entries.slice(40).map((e) => [e.id, e.source])).toEqual(range('n', 5).map((id) => [id, DiscoverySource.Own]))
+    expect(pinnedList().nextBatchCalls).toBe(1)
     expect(batchCalls()).toHaveLength(1)
+  })
+
+  it('a batch card is loaded by an ids call with limit 10 (AC 19)', async () => {
+    api.batch = ['n1', 'n2']
+    const { result } = mountList()
+    await waitFor(() => expect(pinnedList().entries).toHaveLength(14))
+    await act(async () => { await result.current.fetchNextPage() })
+    const last = discoveryCalls().at(-1)
+    expect(last).toMatchObject({ limit: 10, offset: 0, input: { list: 'ANYTIME', ids: ['b11', 'b12', 'n1', 'n2'] } })
+    await waitFor(() => expect(result.current.items.map((e) => e.id).slice(-2)).toEqual(['n1', 'n2']))
   })
 
   it('an empty answer changes nothing, shows nothing, is not asked again and the list goes on in date order', async () => {
     api.batch = []
     const { result } = mountList()
     await waitFor(() => expect(batchCalls()).toHaveLength(1))
-    await waitFor(() => expect(useDiscoveryListStore.getState().lists.ANYTIME!.nextBatchCalls).toBe(1))
+    await answered()
+    expect(batchGuard.hasGivenUp('u1', DiscoveryList.Anytime)).toBe(true)
     await act(async () => { await result.current.fetchNextPage() })
     await act(async () => { await result.current.fetchNextPage() })
     expect(batchCalls()).toHaveLength(1)
-    expect(useDiscoveryListStore.getState().lists.ANYTIME!.entries).toHaveLength(12)
-    expect(useDiscoveryListStore.getState().lists.ANYTIME!.continuation.length).toBeGreaterThan(0)
+    expect(pinnedList().nextBatchCalls).toBe(1)
+    expect(pinnedList().entries).toHaveLength(12)
+    expect(pinnedList().continuation.length).toBeGreaterThan(0)
     expect(result.current.status).toBe('success')
   })
 
@@ -842,30 +872,131 @@ describe('the next batch (Story 15.9 AC 17, 18, 22)', () => {
     api.batch = 'fail'
     const { result } = mountList()
     await waitFor(() => expect(batchCalls()).toHaveLength(1))
-    await waitFor(() => expect(useDiscoveryListStore.getState().lists.ANYTIME!.nextBatchCalls).toBe(1))
+    await answered()
+    expect(batchGuard.hasGivenUp('u1', DiscoveryList.Anytime)).toBe(true)
     await act(async () => { await result.current.fetchNextPage() })
     expect(batchCalls()).toHaveLength(1)
-    expect(useDiscoveryListStore.getState().lists.ANYTIME!.entries).toHaveLength(12)
+    expect(pinnedList().nextBatchCalls).toBe(1)
+    expect(pinnedList().entries).toHaveLength(12)
     expect(result.current.error).toBeNull()
   })
 
-  it('asks at most twice per visit: a second crossing asks again, a third never does', async () => {
+  it('"not asked again in this visit" survives leaving the page and coming back: a new hook instance does not ask (AC 18)', async () => {
+    api.batch = []
+    const first = mountList()
+    await waitFor(() => expect(batchCalls()).toHaveLength(1))
+    await answered()
+    first.unmount()
+    const second = mountList()
+    await waitFor(() => expect(second.result.current.status).toBe('success'))
+    await flush()
+    expect(batchCalls()).toHaveLength(1)
+    expect(pinnedList().nextBatchCalls).toBe(1)
+  })
+
+  it('a second hook instance cannot send a call while one is in flight', async () => {
+    const open = gate()
+    api.batch = ['n1']
+    mountList()
+    await waitFor(() => expect(batchCalls()).toHaveLength(1))
+    expect(batchGuard.begin('u1', DiscoveryList.Anytime)).toBe(false)
+    open()
+    await answered()
+    expect(batchGuard.begin('u1', DiscoveryList.Anytime)).toBe(true)
+    batchGuard.release('u1', DiscoveryList.Anytime)
+  })
+
+  it('once per crossing: a small answer that leaves the remaining count at or under 20 does not ask again (AC 17)', async () => {
+    api.batch = ['n1']
+    mountList()
+    await waitFor(() => expect(pinnedList().entries).toHaveLength(13))
+    await answered()
+    // 13 entries, 10 loaded: still 3 remain, so this is the same crossing.
+    expect(batchCalls()).toHaveLength(1)
+    expect(pinnedList().nextBatchCalls).toBe(1)
+    expect(batchGuard.hasGivenUp('u1', DiscoveryList.Anytime)).toBe(false)
+  })
+
+  it('asks at most twice per visit: a second crossing asks again, a third is stopped by the cap and not by a give-up', async () => {
     api.bucket = range('b', 12)
     api.batch = range('x', 40)
-    const { result } = mountList()
-    await waitFor(() => expect(batchCalls()).toHaveLength(1))
-    await waitFor(() => expect(useDiscoveryListStore.getState().lists.ANYTIME!.entries).toHaveLength(52))
-    // 52 entries, 10 loaded: 42 remain, above the threshold.
+    mountList()
+    await waitFor(() => expect(pinnedList().entries).toHaveLength(52))
+    await answered()
+    // 52 entries, 10 loaded: 42 remain, above the threshold: the crossing is open again.
     expect(batchCalls()).toHaveLength(1)
-    act(() => { useDiscoveryListStore.getState().markRequested(DiscoveryList.Anytime, 40) })
-    await waitFor(() => expect(batchCalls()).toHaveLength(2))
-    expect(batchCalls()[1].excludeIds).toHaveLength(52)
     api.batch = range('y', 60)
-    await waitFor(() => expect(useDiscoveryListStore.getState().lists.ANYTIME!.nextBatchCalls).toBe(2))
-    act(() => { useDiscoveryListStore.getState().markRequested(DiscoveryList.Anytime, 52) })
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    act(() => { useDiscoveryListStore.getState().markRequested(DiscoveryList.Anytime, 40) })
+    await waitFor(() => expect(pinnedList().entries).toHaveLength(112))
+    await answered()
     expect(batchCalls()).toHaveLength(2)
-    void result
+    expect(batchCalls()[1].excludeIds).toHaveLength(52)
+    expect(pinnedList().nextBatchCalls).toBe(2)
+    act(() => { useDiscoveryListStore.getState().markRequested(DiscoveryList.Anytime, 100) })
+    await flush()
+    expect(pinnedList().nextBatchCalls).toBe(2)
+    expect(batchCalls()).toHaveLength(2)
+    expect(batchGuard.hasGivenUp('u1', DiscoveryList.Anytime)).toBe(false)
+  })
+
+  it('a refresh (a new pin) starts the counter, the give-up and the crossing again, together (one rule)', async () => {
+    api.batch = []
+    mountList()
+    await waitFor(() => expect(batchCalls()).toHaveLength(1))
+    await answered()
+    expect(batchGuard.hasGivenUp('u1', DiscoveryList.Anytime)).toBe(true)
+    expect(pinnedList().nextBatchCalls).toBe(1)
+    act(() => useDiscoveryListStore.getState().pin(DiscoveryList.Anytime, pinInfo(range('c', 12))))
+    // The give-up and the crossing are open again, so the new order asks at once, and the counter restarted: 1, not 2.
+    await waitFor(() => expect(batchCalls()).toHaveLength(2))
+    await answered()
+    expect(pinnedList().nextBatchCalls).toBe(1)
+  })
+
+  it('with 1,000 entries pinned no call is claimed or sent', async () => {
+    api.bucket = range('b', MAX_PINNED_ENTRIES)
+    const { result } = mountList()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    act(() => { useDiscoveryListStore.getState().markRequested(DiscoveryList.Anytime, 990) })
+    await flush()
+    expect(pinnedList().entries).toHaveLength(MAX_PINNED_ENTRIES)
+    expect(pinnedList().nextBatchCalls).toBe(0)
+    expect(batchCalls()).toHaveLength(0)
+  })
+
+  it('an answer bumps the list epoch, so a continuation request already in flight does not count itself', async () => {
+    const open = gate()
+    api.batch = ['n1']
+    mountList()
+    await waitFor(() => expect(batchCalls()).toHaveLength(1))
+    const epochBefore = listEpoch('u1', DiscoveryList.Anytime)
+    open()
+    await waitFor(() => expect(pinnedList().entries).toHaveLength(13))
+    expect(listEpoch('u1', DiscoveryList.Anytime)).toBe(epochBefore + 1)
+  })
+
+  it('an answer that lands after a refresh replaced the order is dropped', async () => {
+    const open = gate()
+    api.batch = ['n1', 'n2']
+    mountList()
+    await waitFor(() => expect(batchCalls()).toHaveLength(1))
+    act(() => { bumpListEpoch('u1', DiscoveryList.Anytime) })
+    open()
+    await answered()
+    expect(pinnedList().entries).toHaveLength(12)
+    expect(batchGuard.hasGivenUp('u1', DiscoveryList.Anytime)).toBe(false)
+  })
+
+  it('an answer that lands after a sign-out (a new visit) writes nothing and gives nothing up', async () => {
+    const open = gate()
+    api.batch = ['n1', 'n2']
+    mountList()
+    await waitFor(() => expect(batchCalls()).toHaveLength(1))
+    act(() => useDiscoveryListStore.getState().clear())
+    open()
+    await answered()
+    expect(useDiscoveryListStore.getState().lists.ANYTIME?.entries.map((e) => e.id) ?? []).not.toContain('n1')
+    expect(batchGuard.hasGivenUp('u1', DiscoveryList.Anytime)).toBe(false)
   })
 
   it('sends the location only when it is granted', async () => {
@@ -875,10 +1006,19 @@ describe('the next batch (Story 15.9 AC 17, 18, 22)', () => {
     expect(batchCalls()[0]).toMatchObject({ latitude: -6.2, longitude: 106.8 })
   })
 
+  it.each(['denied', 'prompt'] as const)('sends no location when the permission is %s, whatever coordinate is stored', async (permissionStatus) => {
+    useViewerLocationStore.setState({ coordinate: { latitude: -6.2, longitude: 106.8 }, permissionStatus })
+    mountList()
+    await waitFor(() => expect(batchCalls()).toHaveLength(1))
+    expect(batchCalls()[0]).not.toHaveProperty('latitude')
+    expect(batchCalls()[0]).not.toHaveProperty('longitude')
+  })
+
   it('sends nothing for a signed-out visitor, with the switch off, for the control arm or with a date-order list', async () => {
     mockSession = null
     const out = mountList()
     await waitFor(() => expect(out.result.current.status).toBe('success'))
+    await flush()
     out.unmount()
     mockSession = { user: { id: 'u1' } }
     useDiscoveryListStore.getState().clear()
@@ -886,6 +1026,7 @@ describe('the next batch (Story 15.9 AC 17, 18, 22)', () => {
     api.personalizationAvailable = false
     const off = mountList()
     await waitFor(() => expect(off.result.current.status).toBe('success'))
+    await flush()
     off.unmount()
     api.personalizationAvailable = true
     useDiscoveryListStore.getState().clear()
@@ -893,6 +1034,7 @@ describe('the next batch (Story 15.9 AC 17, 18, 22)', () => {
     api.source = 'DATE'
     const date = mountList()
     await waitFor(() => expect(date.result.current.status).toBe('success'))
+    await flush()
     date.unmount()
     useDiscoveryListStore.getState().clear()
     queryClient.clear()
@@ -900,13 +1042,14 @@ describe('the next batch (Story 15.9 AC 17, 18, 22)', () => {
     flagResult = { settled: true, variant: 'control' }
     const control = mountList()
     await waitFor(() => expect(control.result.current.status).toBe('success'))
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await flush()
     expect(batchCalls()).toHaveLength(0)
   })
 
   it('a hook that is not enabled (a search or filter list) sends nothing', async () => {
     renderHook(() => useDiscoveryEvents({ list: DiscoveryList.Anytime, enabled: false }), { wrapper })
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await flush()
     expect(batchCalls()).toHaveLength(0)
+    expect(requests).toHaveLength(0)
   })
 })

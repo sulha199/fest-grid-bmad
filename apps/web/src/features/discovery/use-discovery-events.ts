@@ -19,6 +19,7 @@ import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { useViewerTimezoneState } from "@/features/events/use-viewer-timezone"
 import { useViewerLocationStore } from "@/lib/state/viewer-location-store"
 import {
+  batchGuard,
   bumpListEpoch,
   claimRebuildAsk,
   discoveryViewerKey,
@@ -455,26 +456,34 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
   const batchCalls = useDiscoveryListStore((state) => selectPinnedList(state, list, viewer)?.nextBatchCalls ?? 0)
   const batchMutation = useNextDiscoveryBatchMutation(graphqlClient)
   const batchMutate = batchMutation.mutateAsync
-  const batchInFlight = useRef(false)
-  // `viewer:list` of the visit (by generation) whose last batch answer added nothing: not retried in this visit.
-  const batchGaveUp = useRef(new Set<string>())
   const batchReady = enabled && ready && signedIn && personalizationAvailable && personalized && query.status === "success"
   const batchBusy = isRebuilding || isRefreshing
   useEffect(() => {
-    if (!batchReady || batchBusy || batchInFlight.current) return
-    if (batchRemaining === null || batchRemaining > NEXT_BATCH_REMAINING_THRESHOLD || batchCalls >= MAX_NEXT_BATCH_CALLS) return
-    const generation = visitGeneration()
-    const giveUpKey = `${generation}:${viewer}:${list}`
-    if (batchGaveUp.current.has(giveUpKey)) return
+    if (!batchReady || batchBusy) return
+    // The remaining count is above the threshold again (or the list has no bucket part): the next crossing may ask.
+    if (batchRemaining === null || batchRemaining > NEXT_BATCH_REMAINING_THRESHOLD) {
+      batchGuard.resetCrossing(viewer, list)
+      return
+    }
+    // Once per crossing: a small answer that leaves the count at or under the threshold is not a new crossing.
+    if (batchGuard.crossingUsed(viewer, list) || batchCalls >= MAX_NEXT_BATCH_CALLS || batchGuard.hasGivenUp(viewer, list)) return
     const store = useDiscoveryListStore.getState()
     const pinned = selectPinnedList(store, list, viewer)
-    if (!pinned || !store.claimNextBatchCall(list)) return
+    // Nothing can be added past the cut: no call is spent.
+    if (!pinned || pinned.entries.length >= MAX_PINNED_ENTRIES) return
+    if (!batchGuard.begin(viewer, list)) return
+    if (!store.claimNextBatchCall(list)) {
+      batchGuard.release(viewer, list)
+      return
+    }
+    batchGuard.useCrossing(viewer, list)
+    const generation = visitGeneration()
     const epoch = listEpoch(viewer, list)
-    batchInFlight.current = true
+    const coordinate = loaderContext.current.coordinate
     batchMutate({
       list,
       timezone,
-      excludeIds: pinned.entries.slice(0, MAX_PINNED_ENTRIES).map((entry) => entry.id),
+      excludeIds: pinned.entries.map((entry) => entry.id),
       ...(coordinate ? { latitude: coordinate.latitude, longitude: coordinate.longitude } : {}),
     })
       .then((result) => {
@@ -483,16 +492,17 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
         const before = selectPinnedList(useDiscoveryListStore.getState(), list, viewer)?.entries.length ?? 0
         useDiscoveryListStore.getState().appendBatch(list, result.nextDiscoveryBatch)
         const after = selectPinnedList(useDiscoveryListStore.getState(), list, viewer)?.entries.length ?? 0
-        if (after === before) batchGaveUp.current.add(giveUpKey)
+        if (after === before) batchGuard.giveUp(viewer, list)
+        // The entries grew: a slice or continuation request still in flight began under the old ones (a continuation would freeze `excludeIds`
+        // without the new ids) and must not count itself; `nextPageParam` asks again from the order that is pinned now.
+        else bumpListEpoch(viewer, list)
       })
       .catch(() => {
-        batchGaveUp.current.add(giveUpKey)
+        if (generation === visitGeneration()) batchGuard.giveUp(viewer, list)
       })
       .finally(() => {
-        batchInFlight.current = false
+        if (generation === visitGeneration()) batchGuard.release(viewer, list)
       })
-    // `coordinate` is read at the moment of the call only.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [batchReady, batchBusy, batchRemaining, batchCalls, viewer, list, batchMutate, timezone])
 
   // Story 15.8: a dismissed card leaves the list at once (the id stays pinned, so Undo puts it back in place); the server drops it on every read.

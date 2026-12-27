@@ -2,6 +2,7 @@ import { DiscoveryList, DiscoverySource } from '@/generated/graphql'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   MAX_PINNED_ENTRIES,
+  batchGuard,
   hasCountedImpression,
   markImpressionCounted,
   dismissedContinuationCount,
@@ -248,10 +249,30 @@ describe('discovery list store, the next batch (Story 15.9 AC 18, AC 22)', () =>
     expect(pinned.requestedCount).toBe(1)
   })
 
-  it('appendBatch cuts the entries at 1,000', () => {
+  it('appendBatch cuts the entries at 1,000: the first 990 keep their order, the tail is cut, the counters stay', () => {
     store().pin(DiscoveryList.Anytime, info(ids(990)), scope)
+    store().markRequested(DiscoveryList.Anytime, 7)
+    store().claimNextBatchCall(DiscoveryList.Anytime)
     store().appendBatch(DiscoveryList.Anytime, ids(50, 'n'))
-    expect(store().lists.ANYTIME!.entries).toHaveLength(MAX_PINNED_ENTRIES)
+    const pinned = store().lists.ANYTIME!
+    expect(pinned.entries).toHaveLength(MAX_PINNED_ENTRIES)
+    expect(pinned.entries.slice(0, 990).map((e) => e.id)).toEqual(ids(990))
+    expect(pinned.entries.slice(990).map((e) => e.id)).toEqual(ids(10, 'n'))
+    expect(pinned.entries.slice(990).every((e) => e.source === DiscoverySource.Own)).toBe(true)
+    expect(pinned.requestedCount).toBe(7)
+    expect(pinned.nextBatchCalls).toBe(1)
+  })
+
+  it('appendBatch returns the same state object when nothing is added (known ids only, or the list is already at 1,000)', () => {
+    store().pin(DiscoveryList.Anytime, info(ids(MAX_PINNED_ENTRIES)), scope)
+    const full = store().lists
+    store().appendBatch(DiscoveryList.Anytime, ['n1', 'n2'])
+    expect(store().lists).toBe(full)
+    store().clear()
+    store().pin(DiscoveryList.Anytime, info(['a', 'b']), scope)
+    const known = store().lists
+    store().appendBatch(DiscoveryList.Anytime, ['a', 'b'])
+    expect(store().lists).toBe(known)
   })
 
   it('appendBatch does nothing once the date continuation has begun, or for a list that is not pinned', () => {
@@ -270,5 +291,35 @@ describe('discovery list store, the next batch (Story 15.9 AC 18, AC 22)', () =>
     expect(store().claimNextBatchCall(DiscoveryList.Anytime)).toBe(false)
     expect(store().lists.ANYTIME!.nextBatchCalls).toBe(2)
     expect(store().claimNextBatchCall(DiscoveryList.Today)).toBe(false)
+    store().pin(DiscoveryList.Anytime, info(['a', 'b']), scope)
+    expect(store().lists.ANYTIME!.nextBatchCalls).toBe(0)
+    expect(store().claimNextBatchCall(DiscoveryList.Anytime)).toBe(true)
+  })
+
+  it('the batch guard is per viewer and list, a new pin of that list resets give-up and crossing, clear() resets all', () => {
+    const a = DiscoveryList.Anytime
+    store().pin(a, info(['a']), scope)
+    batchGuard.giveUp(scope.viewer, a)
+    batchGuard.useCrossing(scope.viewer, a)
+    batchGuard.giveUp(scope.viewer, DiscoveryList.Today)
+    expect(batchGuard.begin(scope.viewer, a)).toBe(true)
+    expect(batchGuard.begin(scope.viewer, a)).toBe(false)
+    batchGuard.release(scope.viewer, a)
+    expect(batchGuard.begin(scope.viewer, a)).toBe(true)
+    batchGuard.release(scope.viewer, a)
+    store().pin(a, info(['a', 'b']), scope)
+    expect(batchGuard.hasGivenUp(scope.viewer, a)).toBe(false)
+    expect(batchGuard.crossingUsed(scope.viewer, a)).toBe(false)
+    expect(batchGuard.hasGivenUp(scope.viewer, DiscoveryList.Today)).toBe(true)
+    batchGuard.useCrossing(scope.viewer, a)
+    batchGuard.resetCrossing(scope.viewer, a)
+    expect(batchGuard.crossingUsed(scope.viewer, a)).toBe(false)
+    batchGuard.begin(scope.viewer, a)
+    batchGuard.useCrossing(scope.viewer, a)
+    store().clear()
+    expect(batchGuard.hasGivenUp(scope.viewer, DiscoveryList.Today)).toBe(false)
+    expect(batchGuard.crossingUsed(scope.viewer, a)).toBe(false)
+    expect(batchGuard.begin(scope.viewer, a)).toBe(true)
+    batchGuard.release(scope.viewer, a)
   })
 })
