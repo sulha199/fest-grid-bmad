@@ -4767,3 +4767,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Seen in Story 11.38 (2026-12-26). The clearing rules need a deletion period for the raw copies too, or they do not take effect."}
+
+  FIND-261227-h3j:
+    {type: finding, status: backlog, created: 2026-12-27, impact: user-visible, effort: s,
+     title: "Infinite scroll can stall when the sentinel stays in range after a load, because the observer only reports changes",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui, web:events],
+     note: "Deferred from: quick-dev of fix-infinite-scroll-observer-entries (2026-12-27). 1 finding."}

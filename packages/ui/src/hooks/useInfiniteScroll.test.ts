@@ -238,4 +238,27 @@ describe('useInfiniteScroll', () => {
 
     expect(result.current.error).toBeNull();
   });
+
+  // Chrome can queue several observations into one callback when the main thread is busy,
+  // oldest first, so only the newest one describes the sentinel now.
+  it.each([
+    { batch: [false, true], calls: 1 },
+    { batch: [true, false], calls: 0 },
+  ])('uses the newest entry of a batched callback $batch', ({ batch, calls }) => {
+    const fetchNextPage = vi.fn();
+    const { result } = setup({ fetchNextPage });
+
+    act(() => {
+      result.current.sentinelRef(document.createElement('div'));
+    });
+
+    act(() => {
+      mockObserverInstance?.callback(
+        batch.map((isIntersecting) => ({ isIntersecting }) as IntersectionObserverEntry),
+        mockObserverInstance as unknown as IntersectionObserver
+      );
+    });
+
+    expect(fetchNextPage).toHaveBeenCalledTimes(calls);
+  });
 });
