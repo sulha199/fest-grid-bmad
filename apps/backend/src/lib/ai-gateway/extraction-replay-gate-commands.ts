@@ -229,6 +229,14 @@ async function prepareArms(args: GateArgs, deps: GateDeps): Promise<Arms> {
   if (args.secondCallCandidate && !preflight.identical) {
     throw new GateStop(`--second-call-candidate gates the second call only: the main prompt of the working tree (${preflight.hashB}) differs from the last gate's (${preflight.hashA}). Nothing was called. Stop and ask the owner.`);
   }
+  if (args.secondCallCandidate) {
+    // "Identical main" is the prompt hash AND the output limit: the shared main request is arm A's, so a different limit in the working tree would never be run.
+    const limitA = baseline.variant.maxOutputTokens ?? env.geminiMaxOutputTokens;
+    const limitB = armB.maxOutputTokens ?? env.geminiMaxOutputTokens;
+    if (limitA !== limitB) {
+      throw new GateStop(`--second-call-candidate gates the second call only: the main call's maxOutputTokens is ${limitB} in the working tree and ${limitA} at ${args.baselineRef}. Nothing was called. Stop and ask the owner.`);
+    }
+  }
   if (preflight.problems.length > 0) throw new GateRefusal(`the arms were refused before any call:\n${preflight.problems.join('\n')}`);
   return { baseline, armB, preflight, env };
 }

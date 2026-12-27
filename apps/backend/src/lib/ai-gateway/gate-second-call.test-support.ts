@@ -28,7 +28,8 @@ export const REF_EDITS = {
   systemX: "exports.POST_CALL_X_SYSTEM = exports.POST_CALL_X_SYSTEM + ' (fictional ref line, arm X)';",
   systemTier: "exports.POST_CALL_TIER_SYSTEM = exports.POST_CALL_TIER_SYSTEM + ' (fictional ref line, tier)';",
   schemaS: 'exports.buildPostCallSchemaS = ((original) => () => ({ ...original(), fictionalRefKey: true }))(exports.buildPostCallSchemaS);',
-  outputCap: 'exports.POST_CALL_OUTPUT_CAP = { ...exports.POST_CALL_OUTPUT_CAP, perItem: exports.POST_CALL_OUTPUT_CAP.perItem + 1 };',
+  // Every cap +1, whatever the keys are called (a renamed key cannot break this edit).
+  outputCap: 'exports.POST_CALL_OUTPUT_CAP = Object.fromEntries(Object.entries(exports.POST_CALL_OUTPUT_CAP).map(([name, value]) => [name, value + 1]));',
 } as const;
 
 /** The source with the edits appended (each on its own line). */
@@ -42,17 +43,24 @@ export interface FictionalRef {
   record: SecondCallCandidateRecord;
 }
 
+/**
+ * Rewrites one `name: { system: '..', schema: '..' }` entry of an `extraction-fingerprints.ts` text. Anchored at the line start and on the exact
+ * shape the production reader accepts (`readRecordedSecondCallFingerprints`), so a test can never pass against a shape the tool rejects.
+ */
+export function rewriteFingerprintEntry(source: string, name: string, print: string): string {
+  const [system, schema] = print.split('+') as [string, string];
+  const anchored = new RegExp(String.raw`^([ \t]*)${name}:\s*\{\s*system:\s*'[0-9a-f]+',\s*schema:\s*'[0-9a-f]+'\s*\}`, 'm');
+  if (!anchored.test(source)) throw new Error(`test support: no anchored ${name} entry in the fingerprints file`);
+  return source.replace(anchored, (_whole, indent: string) => `${indent}${name}: { system: '${system}', schema: '${schema}' }`);
+}
+
 /** Arm S and arm X as "released" (one fictional line each differs from the working tree); the main and tier calls are the working tree's. */
 export function fictionalRef(): FictionalRef {
   const changed = withRefEdits(readWorkingTree(POST_EXTRACTION_PROMPTS_FILE), REF_EDITS.systemS, REF_EDITS.systemX);
   const readAtRef: ReadAtRef = (ref, repoPath) => (repoPath === POST_EXTRACTION_PROMPTS_FILE ? changed : fromWorkingTree(ref, repoPath));
   const baseline = loadBaselineSecondCall(readAtRef, 'ref');
   const prints = secondCallPrintsOf(baseline);
-  const pair = (print: string): string => {
-    const [system, schema] = print.split('+') as [string, string];
-    return `{ system: '${system}', schema: '${schema}' }`;
-  };
-  const fingerprints = readWorkingTree(FINGERPRINTS_FILE).replace(/secondS:\s*\{[^}]*\}/, `secondS: ${pair(prints.secondS)}`).replace(/secondX:\s*\{[^}]*\}/, `secondX: ${pair(prints.secondX)}`);
+  const fingerprints = rewriteFingerprintEntry(rewriteFingerprintEntry(readWorkingTree(FINGERPRINTS_FILE), 'secondS', prints.secondS), 'secondX', prints.secondX);
   const own = secondCallPrintsOf(workingTreeSecondCall());
   return {
     readAtRef: (ref, repoPath) => (repoPath === FINGERPRINTS_FILE ? fingerprints : readAtRef(ref, repoPath)),

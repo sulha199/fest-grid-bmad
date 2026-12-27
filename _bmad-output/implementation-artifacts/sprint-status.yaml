@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-27T15:27:38Z
+last_updated: 2026-12-27T15:46:57Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2620,7 +2620,7 @@ development_status:
   11-37-label-a-sample-of-month-rule-pairs-before-reading-the-log-decide-the-switch-scan-stored-pairs: backlog
   # Added 2026-12-25 (CC-261225-sda, sprint-change-proposal-2026-12-25-public-service-event-type.md): the Public Service type, set from the post-extraction call.
   11-38-measure-how-precisely-the-post-extraction-call-can-tell-a-public-service-post-read-only-poc: done
-  11-39a-let-the-replay-gate-ab-a-second-call-change: in-progress
+  11-39a-let-the-replay-gate-ab-a-second-call-change: review
   11-39-add-the-public-service-type-set-from-the-post-extraction-call-through-the-replay-gate: in-progress
   11-40-offer-the-public-service-type-in-the-web-filters-and-the-correction-form: backlog
   epic-11-retrospective: optional

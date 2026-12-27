@@ -344,11 +344,17 @@ export async function runReplayGate(options: GateRunOptions): Promise<GateRunRes
     const events = structuredClone(parsed?.events ?? []) as unknown as GeminiEventPayload[];
     if (events.length === 0) return;
     let incomplete = false;
+    let fatal: unknown;
     const adapter: PostExtractionGeminiCall = async (request) => {
+      if (fatal !== undefined) throw fatal;
       const sampler = sampling ? startPeakSampler(options.memoryReader) : undefined;
       let result: PacedResult;
       try {
         result = await pace(apiKey, request as unknown as EvalRequest, `${number(postIndex)} second call`);
+      } catch (failure) {
+        // A thrown failure is a hard error, never a finished second call (the production call would swallow it as a failed part).
+        fatal = failure;
+        throw failure;
       } finally {
         if (sampler) notePeak(post.postId, 'call', sampler.stop());
       }
@@ -367,6 +373,7 @@ export async function runReplayGate(options: GateRunOptions): Promise<GateRunRes
     } finally {
       Object.assign(console, quiet);
     }
+    if (fatal !== undefined) throw fatal;
     const secondCall: GateSecondCall = { arm: outcome.arm, requests: outcome.requests, locations: outcome.locations, naming: outcome.naming, tiers: outcome.tiers, incomplete, events };
     upsert({ ...cell, secondCall });
     log(`${number(postIndex)} arm ${cell.arm} second call: ${outcome.requests} request(s), tiers ${outcome.tiers}${incomplete ? ' (incomplete: repeated on --resume)' : ''}`);
@@ -415,6 +422,8 @@ export async function runReplayGate(options: GateRunOptions): Promise<GateRunRes
       let fatal: unknown;
       const label = `${number(postIndex)} run ${cell.runIndex + 1} arm ${cell.arm} second call`;
       const adapter: PostExtractionGeminiCall = async (request) => {
+        // A hard error already seen: no further request is spent (the production call goes on to its next part after a failed one).
+        if (fatal !== undefined) throw fatal;
         let sent = request;
         if (cell.arm === 'A') {
           try {
@@ -434,6 +443,8 @@ export async function runReplayGate(options: GateRunOptions): Promise<GateRunRes
             rejections += 1;
             throw new Error('rejected (400)');
           }
+          // Any other thrown failure (a revoked key, a 404, a network reset) is a hard error like the main loop's, never a finished second call.
+          fatal = failure;
           throw failure;
         } finally {
           if (sampler) notePeak(post.postId, 'call', sampler.stop());
@@ -489,10 +500,12 @@ export async function runReplayGate(options: GateRunOptions): Promise<GateRunRes
         }
       }
       const pending = mainPending(post.postId, step.run);
-      if (builtPost.imagesSent !== post.images.length) {
-        if (pending) upsertMany((['A', 'B'] as const).map((arm) => ({ ...stamp(post, arm, step.run), outcome: 'unavailable' as const, reason: 'images-not-sent' })));
+      const imagesMissing = builtPost.imagesSent !== post.images.length;
+      if (imagesMissing && pending) {
+        upsertMany((['A', 'B'] as const).map((arm) => ({ ...stamp(post, arm, step.run), outcome: 'unavailable' as const, reason: 'images-not-sent' })));
         continue;
       }
+      // A stored main answer needs no images: its second call (caption only) is still repeated below.
       if (pending) {
         // One request for both arms (their main requests are identical, checked above); a 400 or any thrown failure is a hard error.
         const source = builtPost.requestA;
@@ -521,11 +534,18 @@ export async function runReplayGate(options: GateRunOptions): Promise<GateRunRes
           if (stoppedBy === 'complete' && unavailableStreak >= UNAVAILABLE_STREAK_LIMIT) stoppedBy = 'unavailable';
         } else {
           unavailableStreak = 0;
-          outcome = res.finishReason === 'MAX_TOKENS' ? 'capped' : parseLikePipeline(res.text, validatorOf('A')) === undefined ? 'invalid' : 'answered';
-          cells = (['A', 'B'] as const).map((arm) => ({ ...base, arm, outcome, text: res.text, ...(res.finishReason ? { finishReason: res.finishReason } : {}) }));
+          // Each arm's own validator classifies the one text (the second call and the scorer parse each arm's copy with its own).
+          cells = (['A', 'B'] as const).map((arm) => ({
+            ...base,
+            arm,
+            outcome: res.finishReason === 'MAX_TOKENS' ? ('capped' as const) : parseLikePipeline(res.text, validatorOf(arm)) === undefined ? ('invalid' as const) : ('answered' as const),
+            text: res.text,
+            ...(res.finishReason ? { finishReason: res.finishReason } : {}),
+          }));
+          outcome = cells[0]!.outcome;
         }
         upsertMany(cells);
-        log(`${label}: ${outcome === 'unavailable' ? `unavailable (${cells[0]!.reason})` : outcome}`);
+        log(`${label}: ${outcome === 'unavailable' ? `unavailable (${cells[0]!.reason})` : cells.map((c) => `${c.arm} ${c.outcome}`).join(', ')}`);
       }
 
       // The second call of each arm, in the step's alternating order, from the stored main answer (so a resume sends no new main request).
@@ -534,21 +554,29 @@ export async function runReplayGate(options: GateRunOptions): Promise<GateRunRes
       // What arm A's second call finished with, whether now or in an earlier session. Judged even when nothing is left to do (`toDo` empty):
       // a 400 on arm A is stored as a complete cell, so a `--resume` must meet the same hard error, never go on to a verdict.
       const finalOf = (arm: GateArm): GateSecondCall | undefined => done.get(arm) ?? cellOf(post.postId, arm, step.run)?.secondCall;
-      try {
-        for (const arm of toDo) {
-          if (stoppedBy !== 'complete') break;
-          const result = await runArmSecond(cellOf(post.postId, arm, step.run)!, post, step.postIndex);
-          done.set(arm, result);
-          save();
-          log(`${number(step.postIndex)} run ${step.run + 1} arm ${arm} second call: ${result.requests} request(s), tiers ${result.tiers}${result.incomplete ? ' (incomplete: repeated on --resume)' : ''}`);
+      // Arm B's second call with a 400, held until arm A's second call of the step has finished (see below).
+      let heldB: GateSecondCall | undefined;
+      for (const arm of toDo) {
+        if (stoppedBy !== 'complete') break;
+        let result = await runArmSecond(cellOf(post.postId, arm, step.run)!, post, step.postIndex);
+        // A 400 on arm B counts as a rejection only once arm A's second call of the step finished without one: until then it is stored
+        // incomplete (a stop before that repeats it on resume) and settled right after arm A is stored.
+        if (arm === 'B' && (result.rejections ?? 0) > 0) {
+          const a = finalOf('A');
+          if ((a === undefined || a.incomplete) && (a?.rejections ?? 0) === 0) {
+            heldB = result;
+            result = { ...result, incomplete: true };
+          }
         }
-      } finally {
-        // Stored even when a later arm threw (a hard error): arm A's finished second call is never lost and paid for again on resume.
-        const a = finalOf('A');
-        const b = finalOf('B');
-        // A 400 on arm B counts as a rejection only once arm A's second call of the step finished without one; until then it is repeated on resume.
-        if (b && done.has('B') && (b.rejections ?? 0) > 0 && (a === undefined || a.incomplete) && (a?.rejections ?? 0) === 0) done.set('B', { ...b, incomplete: true });
-        if (done.size > 0) upsertMany([...done].map(([arm, secondCall]) => ({ ...cellOf(post.postId, arm, step.run)!, secondCall })));
+        done.set(arm, result);
+        // Stored at once: a stop (a hard error, a kill) before the next arm never loses this arm's finished second call, which would be paid for again on resume.
+        upsertMany([{ ...cellOf(post.postId, arm, step.run)!, secondCall: result }]);
+        log(`${number(step.postIndex)} run ${step.run + 1} arm ${arm} second call: ${result.requests} request(s), tiers ${result.tiers}${result.incomplete ? ' (incomplete: repeated on --resume)' : ''}`);
+        if (arm === 'A' && heldB !== undefined && !result.incomplete && (result.rejections ?? 0) === 0) {
+          done.set('B', heldB);
+          upsertMany([{ ...cellOf(post.postId, 'B', step.run)!, secondCall: heldB }]);
+          heldB = undefined;
+        }
       }
       const armA = finalOf('A');
       if (armA && (armA.rejections ?? 0) > 0) throw new Error(`a second-call request of arm A was rejected (400) at ${number(step.postIndex)} run ${step.run + 1}: nothing to compare`);

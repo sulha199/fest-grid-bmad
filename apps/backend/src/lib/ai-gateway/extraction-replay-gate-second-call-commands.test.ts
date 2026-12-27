@@ -6,7 +6,8 @@ import { join, resolve } from 'node:path';
 import { FINGERPRINTS_FILE, REPO_ROOT, buildBaselineVariant, proveBaselineIsLastGate, type ReadAtRef } from './gate-baseline-variant.js';
 import { GateRefusal, buildSecondCallReference, executeGateCommand, parseGateArgs, secondCallRecordDifferences, type GateArgs, type GateDeps } from './extraction-replay-gate-commands.js';
 import { POST_EXTRACTION_PROMPTS_FILE, loadBaselineSecondCall, secondCallPrintsOf } from './gate-second-call-baseline.js';
-import { REF_EDITS, fictionalRef, fromWorkingTree, readWorkingTree, withRefEdits } from './gate-second-call.test-support.js';
+import { REF_EDITS, fictionalRef, fromWorkingTree, readWorkingTree, rewriteFingerprintEntry, withRefEdits } from './gate-second-call.test-support.js';
+import { loadGateSet, postKeyHashes } from './gate-files.js';
 import { EXTRACTION_FINGERPRINT_GATE_REFERENCE } from '../ai-processor/extraction-fingerprints.js';
 import { POST_CALL_S_SYSTEM, POST_CALL_TIER_SYSTEM, POST_CALL_X_SYSTEM } from '../ai-processor/post-extraction-prompts.js';
 import type { CallGemini } from './extraction-eval-run.js';
@@ -87,11 +88,7 @@ function refWith(editPrompts: (text: string) => string): ReadAtRef {
   const prompts = editPrompts(REF.readAtRef('ref', POST_EXTRACTION_PROMPTS_FILE));
   assert.notEqual(prompts, REF.readAtRef('ref', POST_EXTRACTION_PROMPTS_FILE), 'the test edit applied');
   const prints = secondCallPrintsOf(loadBaselineSecondCall((_r, p) => (p === POST_EXTRACTION_PROMPTS_FILE ? prompts : REF.readAtRef('ref', p)), 'ref'));
-  const pair = (print: string): string => `{ system: '${print.split('+')[0]}', schema: '${print.split('+')[1]}' }`;
-  const fingerprints = REF.readAtRef('ref', FINGERPRINTS_FILE)
-    .replace(/^( *)secondS:\s*\{[^}]*\}/m, `$1secondS: ${pair(prints.secondS)}`)
-    .replace(/^( *)secondX:\s*\{[^}]*\}/m, `$1secondX: ${pair(prints.secondX)}`)
-    .replace(/^( *)tier:\s*\{[^}]*\}/m, `$1tier: ${pair(prints.tier)}`);
+  const fingerprints = (['secondS', 'secondX', 'tier'] as const).reduce((text, name) => rewriteFingerprintEntry(text, name, prints[name]), REF.readAtRef('ref', FINGERPRINTS_FILE));
   return (ref, path) => (path === POST_EXTRACTION_PROMPTS_FILE ? prompts : path === FINGERPRINTS_FILE ? fingerprints : REF.readAtRef(ref, path));
 }
 
@@ -195,7 +192,7 @@ test('a difference in the main prompt, the tier call or the output caps still st
   });
   await withEnv(async (env) => {
     // The same caps with the keys in another order are the same caps (review patch): not a stop.
-    const reordered = 'exports.POST_CALL_OUTPUT_CAP = { tier: exports.POST_CALL_OUTPUT_CAP.tier, ...exports.POST_CALL_OUTPUT_CAP };';
+    const reordered = 'exports.POST_CALL_OUTPUT_CAP = Object.fromEntries(Object.entries(exports.POST_CALL_OUTPUT_CAP).reverse());';
     const outcome = await executeGateCommand(args(env, 'plan', [OPTION]), deps(env, { readAtRef: refWith((t) => withRefEdits(t, reordered)) }));
     assert.equal(outcome.exitCode, 0, output(env));
   });
@@ -440,4 +437,52 @@ test('secondCallRecordDifferences names each differing print, arm and call, and 
   assert.deepEqual(secondCallRecordDifferences(record, structuredClone(record)), []);
   const now = { ...structuredClone(record), A: { secondS: 'a1+zz', secondX: 'b1+b2' }, B: { secondS: 'c1+c2', secondX: 'yy+d2' } };
   assert.deepEqual(secondCallRecordDifferences(record, now), ['arm A secondS: recorded a1+a2, now a1+zz', 'arm B secondX: recorded d1+d2, now yy+d2']);
+});
+
+// Review round 2 (Story 11.39a): refusals of the option that had no test.
+
+test('the working tree\'s observed main fingerprint differing from the one recorded stops the tool (exit 5), not only a different main prompt hash', async () => {
+  await withEnv(async (env) => {
+    // The first read of the record (the proof of arm A's main prompt) is true; the candidate checks read a record whose main system print has moved.
+    let reads = 0;
+    const moved: ReadAtRef = (ref, path) => {
+      const text = REF.readAtRef(ref, path);
+      if (path !== FINGERPRINTS_FILE) return text;
+      reads += 1;
+      return reads === 1 ? text : text.replace(/^([ \t]*main:\s*\{\s*system:\s*')([0-9a-f])/m, (_m, lead: string, first: string) => `${lead}${first === '0' ? '1' : '0'}`);
+    };
+    const outcome = await executeGateCommand(args(env, 'plan', [OPTION]), deps(env, { readAtRef: moved }));
+    assert.equal(outcome.exitCode, 5, output(env));
+    assert.match(output(env), /gates the second call only: the main fingerprint of the working tree is/);
+  });
+});
+
+test('a different main maxOutputTokens between the last gate and the working tree stops the tool (exit 5) before any call', async () => {
+  await withEnv(async (env) => {
+    const called: string[] = [];
+    const other: ReadAtRef = (ref, path) => (path.endsWith('request-L1.json') ? REF.readAtRef(ref, path).replace(/("maxOutputTokens"\s*:\s*)(\d+)/, (_m, lead: string, n: string) => `${lead}${Number(n) + 1}`) : REF.readAtRef(ref, path));
+    assert.notEqual(other('ref', 'apps/backend/src/lib/ai-processor/__fixtures__/extraction-request-lock/request-L1.json'), REF.readAtRef('ref', 'apps/backend/src/lib/ai-processor/__fixtures__/extraction-request-lock/request-L1.json'), 'the test edit applied');
+    const outcome = await executeGateCommand(args(env, 'plan', [OPTION]), deps(env, { readAtRef: other, callGemini: async () => (called.push('x'), { text: '' }) }));
+    assert.equal(outcome.exitCode, 5, output(env));
+    assert.match(output(env), /the main call's maxOutputTokens is \d+ in the working tree and \d+ at origin\/master/);
+    assert.equal(called.length, 0);
+  });
+});
+
+test('a stale post still stops the tool under the option: score exits 5 with the count, run is refused before any request', async () => {
+  await withEnv(async (env) => {
+    await run(env, 'freeze');
+    placeCandidate(env);
+    const release = { releaseId: 'old', freezeId: 'another-freeze', date: '2026-11-01', postCount: 3, runs: 6, verdict: 'PASS', model: 'm', promptHashB: 'x', postKeyHashes: postKeyHashes(loadGateSet(env.set)), composer: { shown: 50, correct: 43, precision: 0.86 } };
+    writeFileSync(env.history, JSON.stringify({ version: 1, releases: [release] }));
+    env.lines.length = 0;
+    assert.equal((await run(env, 'score', [OPTION])).exitCode, 5, output(env));
+    assert.match(readFileSync(join(env.out, 'gate-report.md'), 'utf8'), /3 of 3 posts of this set were used by an earlier release/);
+    env.lines.length = 0;
+    const calls: string[] = [];
+    const result = await run(env, 'run', [OPTION, '--max-requests', '200'], { apiKey: 'test-key', callGemini: stub(calls) });
+    assert.equal(result.exitCode, 1, output(env));
+    assert.match(output(env), /3 of 3 posts of this set were used by an earlier release/);
+    assert.equal(calls.length, 0);
+  });
 });

@@ -407,3 +407,96 @@ test('second calls that all come back unavailable stop the run on the unavailabl
     assert.ok(h.calls.filter((c) => c.kind === 'main').length < 18, 'it did not go on through every post and run');
   });
 });
+
+// Review round 2 (Story 11.39a): the patches below each fail without their fix.
+
+const quietly = async (body: () => Promise<void>): Promise<void> => {
+  const saved = console.error;
+  console.error = () => undefined;
+  try {
+    await body();
+  } finally {
+    console.error = saved;
+  }
+};
+
+test('a failure that is not a counted 400 (a revoked key, a 404) of a second-call request is a hard error for either arm and is never stored as a finished second call', async () => {
+  for (const [failing, error] of [['A', '401 UNAUTHENTICATED bad key'], ['B', '401 UNAUTHENTICATED bad key'], ['A', '403 PERMISSION_DENIED API key revoked'], ['B', '404 NOT_FOUND model']] as const) {
+    await withDir(async (dir) => {
+      const h = harness((call, nth) => (call.kind === 'S' && call.post === 1 && call.arm === failing ? new Error(error) : defaultRespond(call, nth)));
+      await quietly(async () => {
+        await assert.rejects(() => runReplayGate(options(dir, h.callGemini)), new RegExp(error.split(' ')[0]!));
+      });
+      const kept = read(dir);
+      const cell = cellOf(kept, 'synthetic-001', failing, 0);
+      assert.equal(cell.outcome, 'answered', 'the shared main answer is kept');
+      assert.equal(cell.secondCall, undefined, `arm ${failing}'s second call is not stored as finished, so a resume repeats it`);
+    });
+  }
+});
+
+test('after a hard error of a second-call request no further request of that call is sent (no tier call after a failed X call)', async () => {
+  await withDir(async (dir) => {
+    // post 2 is the arm X post; arm B goes first in run 1: its X call fails with a 403, and the tier call that follows must not be sent
+    const h = harness((call, nth) => (call.kind === 'X' && call.post === 2 && call.arm === 'B' ? new Error('403 PERMISSION_DENIED API key revoked') : defaultRespond(call, nth)));
+    await quietly(async () => {
+      await assert.rejects(() => runReplayGate(options(dir, h.callGemini)), /PERMISSION_DENIED/);
+    });
+    assert.equal(h.calls.filter((c) => c.kind === 'tier' && c.post === 2).length, 0);
+  });
+  await withDir(async (dir) => {
+    // an unclassifiable arm A X request: arm B (first in this step) made its own tier call, arm A's must not follow
+    const wrongTree = { ...workingTreeSecondCall(), systemX: 'not the text the request carries' };
+    const h = harness();
+    await quietly(async () => {
+      await assert.rejects(() => runReplayGate(options(dir, h.callGemini, { secondCallCandidate: { baseline: REF.baseline, workingTree: wrongTree, fingerprints: REF.record } })), /system text the gate does not know/);
+    });
+    assert.equal(h.calls.filter((c) => c.kind === 'tier' && c.post === 2).length, 1, 'only arm B\'s tier call');
+  });
+});
+
+test('each arm\'s finished second call is in the recording FILE before the next arm\'s request is sent', async () => {
+  await withDir(async (dir) => {
+    let seen: GateCell | undefined;
+    // post 2 run 1 goes B first; when arm A's X request goes out, arm B's second call must already be on disk
+    const h = harness((call, nth) => {
+      if (call.kind === 'X' && call.post === 2 && call.arm === 'A' && seen === undefined) seen = cellOf(read(dir), 'synthetic-002', 'B', 0);
+      return defaultRespond(call, nth);
+    });
+    await runReplayGate(options(dir, h.callGemini, { runs: 1 }));
+    assert.ok(seen?.secondCall, 'arm B\'s second call was saved before arm A\'s request');
+    assert.equal(seen.secondCall.incomplete, false);
+  });
+});
+
+test('a stored main answer whose images cannot all be sent still gets its incomplete second call repeated on resume', async () => {
+  await withDir(async (dir) => {
+    let failing = true;
+    const respond: Respond = (call, nth) => (failing && call.kind === 'S' && call.arm === 'B' && call.post === 3 ? new Error('429 RESOURCE_EXHAUSTED Quota exceeded per minute') : defaultRespond(call, nth));
+    await runReplayGate(options(dir, harness(respond).callGemini, { runs: 1 }));
+    const before = read(dir);
+    assert.equal(cellOf(before, 'synthetic-003', 'B', 0).secondCall!.incomplete, true);
+    failing = false;
+    const posts = loadGateSet(SET).map((entry) => (entry.post.postId === 'synthetic-003' ? { ...entry, post: { ...entry.post, images: [...entry.post.images, 'not-a-file.png'] } } : entry));
+    const again = harness(respond);
+    await runReplayGate(options(dir, again.callGemini, { runs: 1, resume: before, posts }));
+    assert.deepEqual(again.calls.map((c) => `${c.kind}${c.arm}${c.post}`), ['SB3'], 'no main request, the second call is repeated');
+    assert.equal(cellOf(read(dir), 'synthetic-003', 'B', 0).secondCall!.incomplete, false);
+    assert.equal(cellOf(read(dir), 'synthetic-003', 'B', 0).outcome, 'answered', 'the stored main answer is not overwritten as unavailable');
+  });
+});
+
+test('the shared main answer is classified by each arm\'s own validator (arm B stricter than arm A: its cell is invalid, no second call is stored for it)', async () => {
+  await withDir(async (dir) => {
+    const strict = { ...PRODUCTION_EXTRACTION_VARIANT, validationSchema: { type: 'object', required: ['aKeyNoAnswerHas'] } } as unknown as GateRunOptions['armB'];
+    const h = harness();
+    await runReplayGate(options(dir, h.callGemini, { runs: 1, armB: strict }));
+    const rec = read(dir);
+    for (const post of ['synthetic-001', 'synthetic-002', 'synthetic-003']) {
+      assert.equal(cellOf(rec, post, 'A', 0).outcome, 'answered');
+      assert.equal(cellOf(rec, post, 'B', 0).outcome, 'invalid');
+      assert.equal(cellOf(rec, post, 'B', 0).secondCall, undefined);
+    }
+    assert.ok(!h.calls.some((c) => c.arm === 'B'), 'no second call was spent for the invalid arm');
+  });
+});

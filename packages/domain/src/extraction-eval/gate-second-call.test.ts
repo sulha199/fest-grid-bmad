@@ -70,7 +70,7 @@ test('parseGateRecording validates the optional capHits and rejections of a seco
   for (const bad of [{ capHits: -1 }, { capHits: 1.5 }, { capHits: '1' }, { rejections: -2 }, { rejections: null }, { rejections: 'x' }]) {
     assert.throws(() => parseGateRecording(withSecond({ ...second, ...bad }), 'r.json'), /cells\[0\]\.secondCall: capHits and rejections must be whole numbers/);
   }
-  assert.throws(() => parseGateRecording(withSecond('not an object'), 'r.json'), /cells\[0\]\.secondCall: capHits and rejections must be whole numbers/);
+  assert.throws(() => parseGateRecording(withSecond('not an object'), 'r.json'), /cells\[0\]\.secondCall needs incomplete \(true or false\) and events \(a list\)/);
 });
 
 const tally = (labelled: number, shown: number, correctShown: number) => ({ labelled, shown, correctShown });

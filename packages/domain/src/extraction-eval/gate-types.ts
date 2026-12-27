@@ -153,7 +153,10 @@ export function parseGateRecording(raw: unknown, source: string): GateRecording 
         // Story 11.39a: `capHits` and `rejections` are optional counts; when present they must be whole numbers of zero or more.
         const second = cell.secondCall;
         const bad = (value: unknown): boolean => value !== undefined && (typeof value !== 'number' || !Number.isInteger(value) || value < 0);
-        if (!isObject(second) || bad(second.capHits) || bad(second.rejections)) {
+        if (!isObject(second) || typeof second.incomplete !== 'boolean' || !Array.isArray(second.events)) {
+          // A hand-edited or truncated `secondCall: {}` must be refused, never scored as an answered cell with no events.
+          problems.push(`cells[${i}].secondCall needs incomplete (true or false) and events (a list)`);
+        } else if (bad(second.capHits) || bad(second.rejections)) {
           problems.push(`cells[${i}].secondCall: capHits and rejections must be whole numbers of zero or more when present`);
         }
       }
