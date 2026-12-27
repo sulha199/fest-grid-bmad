@@ -73,15 +73,20 @@ async function main(): Promise<void> {
   captureConsole();
   const { db } = await import('./db/client.js');
   const { runInReadOnlyTransaction, assertRoleBypassesRls } = await import('./lib/events/dedup-review-export.js');
-  const { listModerationItems } = await import('./lib/moderation-bridge/queues.js');
+  const { listModerationItems, listFinishedCancelledReportEventIds } = await import('./lib/moderation-bridge/queues.js');
 
   const head = { schemaVersion: 1, op, queue, runTag, generatedAt: new Date().toISOString() };
   if (listOptions) {
-    const items = await runInReadOnlyTransaction(db, async (tx) => {
+    const { items, finishedSkipped } = await runInReadOnlyTransaction(db, async (tx) => {
       await assertRoleBypassesRls(tx);
-      return listModerationItems(tx, queue, listOptions);
+      return {
+        items: await listModerationItems(tx, queue, listOptions),
+        // Only the report queue leaves finished events out; the session needs their ids so it does not close their escalations.
+        finishedSkipped: queue === 'reports' ? await listFinishedCancelledReportEventIds(tx) : [],
+      };
     });
-    await print([`moderation bridge: ${op} ${queue}: ${items.length} item(s)`, ...sealPayload({ ...head, items, logs: captured }, publicKey, runTag)]);
+    const leftOut = finishedSkipped.length > 0 ? `, ${finishedSkipped.length} finished event(s) left out` : '';
+    await print([`moderation bridge: ${op} ${queue}: ${items.length} item(s)${leftOut}`, ...sealPayload({ ...head, items, finishedSkipped, logs: captured }, publicKey, runTag)]);
     return;
   }
 

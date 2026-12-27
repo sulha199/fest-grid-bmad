@@ -139,7 +139,8 @@ export async function dispatchAndRead({ repo, workflow, inputs, title, runTag, p
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   run(process.argv.slice(2)).then(
     ({ out, runUrl, payload, summary }) => {
-      const counted = summary ?? (payload.items ? `${payload.items.length} item(s)` : JSON.stringify(payload.counts));
+      const leftOut = payload.finishedSkipped?.length ? `, ${payload.finishedSkipped.length} finished event(s) left out` : '';
+      const counted = summary ?? (payload.items ? `${payload.items.length} item(s)${leftOut}` : JSON.stringify(payload.counts));
       console.log(`${payload.op} ${payload.queue}: ${counted}\nresult: ${out}\nrun: ${runUrl}`);
     },
     (err) => {

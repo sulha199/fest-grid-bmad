@@ -14,7 +14,7 @@ How an AI session with no database credentials works the moderator queues. Skill
 
 | Queue | Actions |
 |---|---|
-| `reports` | `dismiss`, `restore`, `uphold`, `uphold-hide` |
+| `reports` | `dismiss`, `restore`, `uphold`, `uphold-hide`. A finished event (the last day any schedule covers is before today's UTC date) whose pending reports are all `cancelled` is left out: its reports stay pending, the export lists it in `finishedSkipped`, and `validate` and `apply` answer `not-pending` for it. `dangerous` and `personal` reports are reviewed whatever the date |
 | `default-locations` | `accept`, `revert`, `approve`, `reject`, `correct`, `set` |
 | `account-types` | `classify` |
 | `unprocessed-payloads` | `delete` (soft) |

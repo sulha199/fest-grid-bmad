@@ -27,7 +27,7 @@ import {
   type ModerationDecision,
   type ModerationQueue,
 } from './contract.js';
-import { listModerationItems } from './queues.js';
+import { listFinishedCancelledReportEventIds, listModerationItems } from './queues.js';
 import { runModerationDecisions } from './apply.js';
 import { parsePublicKey, sealPayload, SEAL_BEGIN, SEAL_END } from './seal.js';
 
@@ -195,6 +195,51 @@ test('moderation bridge queues and apply', async (t) => {
     assert.strictEqual((await decide('reports', event.id, { action: 'restore' })).outcome, 'applied');
     assert.strictEqual((await eventRow(event.id)).deletedAt, null);
     assert.strictEqual((await reportStatus(report.id)).status, 'dismissed');
+  });
+
+  await t.test('a finished event with only cancelled reports is left out; dangerous and personal ones are not', async () => {
+    const TODAY = '2030-06-15';
+    const onDates = async (start: string, end: string | null, reasons: Array<'cancelled' | 'dangerous' | 'personal'>) => {
+      const { event } = await mkEvent();
+      await db.update(schedules).set({ eventStartDate: start, eventEndDate: end }).where(eq(schedules.eventId, event.id));
+      for (const reason of reasons) await db.insert(reports).values({ eventId: event.id, reporterUserId: reporter.id, reason });
+      return event.id;
+    };
+    const moot = await onDates('2030-06-14', null, ['cancelled', 'cancelled']);
+    const personal = await onDates('2030-06-14', null, ['personal']);
+    const dangerous = await onDates('2030-06-14', null, ['cancelled', 'dangerous']);
+    const endsToday = await onDates('2030-06-01', TODAY, ['cancelled']);
+    const upcoming = await onDates('2030-07-01', null, ['cancelled']);
+    const unscheduled = await onDates('2030-06-14', null, ['cancelled']);
+    await db.delete(schedules).where(eq(schedules.eventId, unscheduled));
+    const ids = [moot, personal, dangerous, endsToday, upcoming, unscheduled];
+
+    const listed = await listModerationItems(db, 'reports', { ids, limit: 10, today: TODAY });
+    assert.deepStrictEqual(listed.map((item) => item.id).sort(), [personal, dangerous, endsToday, upcoming, unscheduled].sort());
+    const leftOut = await listFinishedCancelledReportEventIds(db, TODAY);
+    assert.deepStrictEqual(leftOut.filter((id) => ids.includes(id)), [moot]);
+    // Its reports are the oldest of these, and it still takes none of the limit.
+    assert.strictEqual((await listModerationItems(db, 'reports', { ids, limit: 5, today: TODAY })).length, 5);
+    assert.strictEqual((await db.select().from(reports).where(eq(reports.eventId, moot))).every((row) => row.status === 'pending'), true);
+    // The day before it finished it is an ordinary item.
+    assert.strictEqual((await listModerationItems(db, 'reports', { ids: [moot], limit: 1, today: '2030-06-14' })).length, 1);
+  });
+
+  await t.test('a decision for a finished, cancelled-only item is not applied', async () => {
+    const { event } = await mkEvent();
+    const report = await mkReport(event.id);
+    const [item] = await listModerationItems(db, 'reports', { ids: [event.id], limit: 1 });
+    await db.update(schedules).set({ eventStartDate: '2020-01-01' }).where(eq(schedules.eventId, event.id));
+    const [result] = await runModerationDecisions({
+      queue: 'reports',
+      decisions: [{ id: event.id, evidenceHash: item.evidenceHash, action: 'uphold-hide' }],
+      moderatorId: moderator.id,
+      mode: 'apply',
+      perRunCap: 5,
+    });
+    assert.strictEqual(result.reason, 'not-pending');
+    assert.strictEqual((await reportStatus(report.id)).status, 'pending');
+    assert.strictEqual((await eventRow(event.id)).deletedAt, null);
   });
 
   await t.test('evidence that changed after the export is refused', async () => {

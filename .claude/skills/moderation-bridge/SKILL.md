@@ -51,7 +51,7 @@ Escalate only what you cannot decide: the evidence is missing or contradicts its
 
 * **The user is in the session:** ask with `AskUserQuestion`, one question per item, with the post or event URL **inside the question text**, what you saw, your leaning, and the allowed actions as options. Apply their answers in a second run.
 * **Nobody is there:** open one issue per item (`gh api repos/{owner}/{repo}/issues -f title='Moderation escalation: <queue> <id>' -f 'labels[]=moderation-escalate' -f body='Reason: <code>'`), with a reason code only: `missing-evidence`, `conflicting-evidence`, `no-fitting-action`, `harm-risk` or `failed`. Re-list right before creating, so no item gets two. **The repository is public: no name, URL, caption or report text in an issue or comment**, and end each with the Claude Code footer.
-* An escalation issue whose item is no longer in a queue export that was not full is resolved: close it.
+* An escalation issue whose item is no longer in a queue export that was not full is resolved: close it. Not when its id is in the export's `finishedSkipped`: that report is still pending, only the event finished, so leave the issue open.
 
 ## Rules
 

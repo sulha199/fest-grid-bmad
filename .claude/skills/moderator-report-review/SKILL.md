@@ -7,6 +7,8 @@ description: 'Review the pending user reports on events (cancelled, dangerous, p
 
 First read `.claude/skills/moderation-bridge/SKILL.md` and follow its run, escalation and rules. Queue: `reports`. One item is one event with all its pending reports.
 
+**A finished event whose pending reports are all `cancelled` is not in the queue:** there is nothing left to decide. Over means the last day any schedule covers is before today's UTC date; an event with no schedule is never over. Its reports stay pending, and the export lists its id in `finishedSkipped`. Report the count. A finished event with a `dangerous` or `personal` report is still an item, because its page stays public; a `cancelled` report beside them is moot there, so decide by the others.
+
 | Action | Effect |
 |---|---|
 | `dismiss` | every pending report is dismissed; the event stays as it is |
