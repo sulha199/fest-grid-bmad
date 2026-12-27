@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.5
 - Story key: `16-5-show-one-coming-soon-popup-and-record-interest`
-- Status: in-progress (part A built, awaiting review; part B, Tasks 7 to 12, is a later batch)
+- Status: review (part A built and reviewed; part B, Tasks 7 to 12, built in batch `s-C20-partb`)
 - Process tier: Full (database write, GraphQL schema)
 - Slice: C20. **Two pull requests, API first** (contracts 12). **Part A** (batch `s-C20-parta`, second of three stories: 16.4, then the API half of this story, then 16.7) builds Tasks 1 to 6. **Part B** (a later batch, started only after the part A pull request is merged and its `deploy-infrastructure` job is green) builds Tasks 7 to 12. In part A the status after dev and after review is `in-progress`, because Tasks 7 to 12 stay unchecked; the story reaches `review` and `done` only with part B. (Source: `decisions/s-C20-parta.md`, section "Story 16.5".)
 - Depends on: 16.1 (done: table `feature_interests`, row level security, `COMING_SOON_FEATURES`, `FeatureInterestChange` and friends exist). Waits for nothing else.
@@ -60,21 +60,21 @@ Source: `epics.md`, "Story 16.5" (AC 1 to 5, kept in meaning); `scout-shared-con
   - [x] Add one own section "Feature interests API (Story 16.5)" to `docs/infrastructure/2-backend.md` (the two fields, the one-statement write, the refused ids, `setFeatureInterestRow` as the single writer, no lock) and extend the `feature_interests` line of `docs/infrastructure/3-database.md` ("Written by Story 16.5 through `setFeatureInterestRow`"); fix its sentence "no GraphQL field ... ships with them" only if it is now wrong. The architecture diagram and `high-level-overview.md` need no change (no service, queue, Lambda or library is added); state that in the Completion Notes.
   - [x] Verify: `pnpm --filter backend lint`, `pnpm --filter backend build` (`tsc`) and the named tests; `git diff --stat origin/master` lists only this story's files.
 
-### Part B (web, a later batch; unchecked until then)
+### Part B (web, batch `s-C20-partb`)
 
-- [ ] **Task 7: Start from a deployed API** (AC 6 to 10)
-  - [ ] Legal documents (AC 6): update `apps/web/content/legal/{terms,privacy}.{en,id}.md` as in Dev Notes "Legal documents", `lastUpdated` in all four files, in the part B pull request.
-  - [ ] Merge `origin/master`; confirm the part A pull request is merged and its `deploy-infrastructure` job is green before any call to the fields.
-- [ ] **Task 8: Move the `Switch`** (AC 10)
-  - [ ] Create `packages/ui/src/core/ui/switch.tsx` (same classes, `cn` from `../../lib/utils`), export it from `packages/ui/src/index.ts`, add `@radix-ui/react-switch` (the version `apps/web` uses) to `packages/ui/package.json`, run `pnpm install`, commit the lock file; make `apps/web/src/components/ui/switch.tsx` a re-export. Run the tests of the three users unchanged and `overlay-single-copy.ratchet.test.ts`.
-- [ ] **Task 9: `ComingSoonDialog`** (AC 7, 8)
-  - [ ] `packages/ui/src/core/coming-soon-dialog.tsx` and `.types.ts` (props of contracts 8.4, plus `className?`), export both from the index; add it to the three accessibility suites (`wcag-automated`, `wcag-keyboard`, `wcag-screen-reader` under `packages/ui/src/a11y`) the way the other dialogs are; `ph-no-capture` on the content.
-- [ ] **Task 10: Documents and the wrapper** (AC 9)
-  - [ ] `apps/web/src/features/coming-soon/feature-interests.graphql` (`getMyFeatureInterests`, `setFeatureInterest`), codegen, the wrapper component, a hook for the two calls, the analytics function file (one place that calls `capturePostHogEvent`), the `['feature-interests']` query key, the `interest?` override type.
-- [ ] **Task 11: Translations** (AC 10)
-  - [ ] `ComingSoon` in `en.json` and `id.json` (see "Translations").
-- [ ] **Task 12: Verify** (AC 7 to 10)
-  - [ ] `pnpm --filter @festgrid/ui test` and `lint`, `pnpm --filter web test`, `lint` and `build`. No `-preview` branch is needed (CLAUDE.md section 7): no page mounts the popup yet, so there is nothing to look at on a Vercel preview; the unit and accessibility tests are the check. Say so in the Completion Notes.
+- [x] **Task 7: Start from a deployed API** (AC 6 to 10)
+  - [x] Legal documents (AC 6): update `apps/web/content/legal/{terms,privacy}.{en,id}.md` as in Dev Notes "Legal documents", `lastUpdated` in all four files, in the part B pull request.
+  - [x] Merge `origin/master`; confirm the part A pull request is merged and its `deploy-infrastructure` job is green before any call to the fields.
+- [x] **Task 8: Move the `Switch`** (AC 10)
+  - [x] Create `packages/ui/src/core/ui/switch.tsx` (same classes, `cn` from `../../lib/utils`), export it from `packages/ui/src/index.ts`, add `@radix-ui/react-switch` (the version `apps/web` uses) to `packages/ui/package.json`, run `pnpm install`, commit the lock file; make `apps/web/src/components/ui/switch.tsx` a re-export. Run the tests of the three users unchanged and `overlay-single-copy.ratchet.test.ts`.
+- [x] **Task 9: `ComingSoonDialog`** (AC 7, 8)
+  - [x] `packages/ui/src/core/coming-soon-dialog.tsx` and `.types.ts` (props of contracts 8.4, plus `className?`), export both from the index; add it to the three accessibility suites (`wcag-automated`, `wcag-keyboard`, `wcag-screen-reader` under `packages/ui/src/a11y`) the way the other dialogs are; `ph-no-capture` on the content.
+- [x] **Task 10: Documents and the wrapper** (AC 9)
+  - [x] `apps/web/src/features/coming-soon/feature-interests.graphql` (`getMyFeatureInterests`, `setFeatureInterest`), codegen, the wrapper component, a hook for the two calls, the analytics function file (one place that calls `capturePostHogEvent`), the `['feature-interests']` query key, the `interest?` override type.
+- [x] **Task 11: Translations** (AC 10)
+  - [x] `ComingSoon` in `en.json` and `id.json` (see "Translations").
+- [x] **Task 12: Verify** (AC 7 to 10)
+  - [x] `pnpm --filter @festgrid/ui test` and `lint`, `pnpm --filter web test`, `lint` and `build`. No `-preview` branch is needed (CLAUDE.md section 7): no page mounts the popup yet, so there is nothing to look at on a Vercel preview; the unit and accessibility tests are the check. Say so in the Completion Notes.
 
 ## Dev Notes
 
@@ -94,7 +94,7 @@ Source: `epics.md`, "Story 16.5" (AC 1 to 5, kept in meaning); `scout-shared-con
 - `apps/backend/src/db/row-level-security.test.ts` (READ ONLY): already lists `feature_interests` with a seeded row.
 - `apps/backend/src/generated/resolvers-types.ts`, `apps/web/src/generated/graphql.ts` (UPDATE by codegen only).
 - `apps/web/content/legal/*.md` (UPDATE), `docs/infrastructure/2-backend.md` and `3-database.md` (UPDATE).
-- Part B files (READ at that time): `packages/ui/src/core/confirm-action-dialog.tsx` (the dialog pattern: capture the opener's focus, restore it in `onCloseAutoFocus`, `OVERLAY_MODAL_Z`), `upgrade-cta.tsx` (callbacks, no analytics inside), `apps/web/src/features/subscriptions/SubscriptionCapNoticeConnected.tsx` and `subscription-cap-analytics.ts` (the connected-wrapper and one-file-for-`capturePostHogEvent` pattern), `apps/web/src/components/ui/switch.tsx` and its three users.
+- Part B files (read in batch `s-C20-partb`): `packages/ui/src/core/confirm-action-dialog.tsx` (the dialog pattern: capture the opener's focus, restore it in `onCloseAutoFocus`, `OVERLAY_MODAL_Z`), `upgrade-cta.tsx` (callbacks, no analytics inside), `apps/web/src/features/subscriptions/SubscriptionCapNoticeConnected.tsx` and `subscription-cap-analytics.ts` (the connected-wrapper and one-file-for-`capturePostHogEvent` pattern), `apps/web/src/components/ui/switch.tsx` and its three users.
 
 ### The store, step by step
 
@@ -163,7 +163,7 @@ Namespace `ComingSoon` in `apps/web/locales/en.json` **and** `id.json` (always b
 
 - **Reusable component:** `ComingSoonDialog` and the moved `Switch` are created in **`packages/ui`** (`core`, presentational, no `next-intl`, no analytics, no data access). The web wrapper, queries, analytics and translations are `apps/web`.
 - **Reusable function or mechanism:** the closed list, the type guard and the scores are already in `packages/shared-types` (16.1). The store is database-coupled (Drizzle), so it lives in **`apps/backend`**, not `packages/domain`: `packages/domain` stays free of ORM and Node-only code (the store is not a pure mechanism, and only the backend writes the table). No Gate 3 "backend-only domain" note is needed.
-- **Dependency rules:** react-query only in `apps/web` (the wrapper); `zod` and `ajv`, Firebase, Playwright, zustand, nuqs are not touched; `@radix-ui/react-switch` is a UI primitive and may live in `packages/ui` and `apps/web` (the old file re-exports from `@festgrid/ui`, so `apps/web` keeps its dependency until a later cleanup removes it).
+- **Dependency rules:** react-query only in `apps/web` (the wrapper); `zod` and `ajv`, Firebase, Playwright, zustand, nuqs are not touched; `@radix-ui/react-switch` is a UI primitive and may live in `packages/ui` and `apps/web` (the old file re-exports from the subpath `@festgrid/ui/switch`, so `apps/web` keeps its dependency until a later cleanup removes it).
 - **Schema changes:** none (so the "Drizzle-kit generated migration" rule does not apply; if a migration seems needed, stop and ask).
 - **Query DSL rule (AD-1, AD-2):** this story retrieves no event collection, so no condition is built and no endpoint is added; `myFeatureInterests` returns ids of a user's own entries, not events.
 
@@ -275,7 +275,7 @@ State: **approved** (2026-12-26, by delegate: decider; source `decisions/s-C20-p
   - Query count: `setFeatureInterest` and `myFeatureInterests` each run one statement (`enableQueryDebug`, `getExecutedQueryCount`).
   - Two simultaneous `setFeatureInterest(true)` calls of one user give exactly one `CREATED` and one `UNCHANGED`, no error.
   - Unchanged and green: `auth-surface.ratchet.test.ts` (no allowlist edit), `row-level-security.test.ts`, `schema-consistency`, `codegen-consistency`, the row-count ratchet (tests delete the users they create).
-- [ ] Part B tests (later batch): `ComingSoonDialog` (type error without `featureId`; renders title, description, PRO badge only when asked; one `role="switch"` with `aria-checked` equal to `interested`; disabled and `aria-busy` while `loading`; disabled with the server value while `saving`; error text in a live region that exists before the text; focus in, trapped, Escape, overlay click, focus back to the opener and to `body` when it vanished; the three `a11y` suites); the wrapper with `msw` (opened once per opening across re-renders and status changes; `subscribed` only on `CREATED`; `unsubscribed` only on `REMOVED`; nothing on `UNCHANGED`, on a failed request or on a repeated tap; payload keys exactly `featureId`, `surface`, `interestScore`; the `interest` override does no network call; a failed save puts the switch back and shows the error; a save in flight at close completes silently; signed-out goes to the sign-in popup and sends nothing); the translations test (both files, every feature, same keys); the three `Switch` users' tests unchanged.
+- [x] Part B tests (batch `s-C20-partb`, done): `ComingSoonDialog` (type error without `featureId`; renders title, description, PRO badge only when asked; one `role="switch"` with `aria-checked` equal to `interested`; disabled and `aria-busy` while `loading`; disabled with the server value while `saving`; error text in a live region that exists before the text; focus in, trapped, Escape, overlay click, focus back to the opener and to `body` when it vanished; the three `a11y` suites); the wrapper with `msw` (opened once per opening across re-renders and status changes; `subscribed` only on `CREATED`; `unsubscribed` only on `REMOVED`; nothing on `UNCHANGED`, on a failed request or on a repeated tap; payload keys exactly `featureId`, `surface`, `interestScore`; the `interest` override does no network call; a failed save puts the switch back and shows the error; a save in flight at close completes silently; signed-out goes to the sign-in popup and sends nothing); the translations test (both files, every feature, same keys); the three `Switch` users' tests unchanged.
 - [x] E2E (Playwright): none in part A (no screen). Part B: none required; the first end-to-end path that opens the popup is Story 16.8 or 16.10. Say so in the Completion Notes.
 - [x] Time in tests: no test reads the real clock for an exact value (`created_at` is never asserted to a value).
 
@@ -283,8 +283,8 @@ State: **approved** (2026-12-26, by delegate: decider; source `decisions/s-C20-p
 
 - [x] Part A: `feature-interests.graphql`, store, two resolvers, tests, regenerated types, `Legal docs: no change in part A` with the reason, infrastructure docs
 - [x] Part A: `pnpm --filter backend lint`, `build` and the named tests pass; the row-count ratchet is green for the new files; codegen leaves no diff
-- [ ] Part B: `ComingSoonDialog`, the moved `Switch`, the wrapper with its three events, translations, tests, accessibility suites
-- [ ] Completion Notes record: the pre-coding choices as approved, the commands run with results (failures that are not this story's named), the legal documents decision, that the architecture diagram needed no change, and that no E2E applies yet
+- [x] Part B: `ComingSoonDialog`, the moved `Switch`, the wrapper with its three events, translations, tests, accessibility suites
+- [x] Completion Notes record: the pre-coding choices as approved, the commands run with results (failures that are not this story's named), the legal documents decision, that the architecture diagram needed no change, and that no E2E applies yet
 
 ## Out of Scope
 
@@ -297,16 +297,16 @@ State: **approved** (2026-12-26, by delegate: decider; source `decisions/s-C20-p
 
 ## Definition of Done
 
-- [ ] AC satisfaction (part A: AC 1 to 5 met; AC 6 to 10 with part B)
-- [ ] Required tests passing (part A backend files: passing; part B suites: later)
+- [x] AC satisfaction (AC 1 to 5 with part A, AC 6 to 10 with part B)
+- [x] Required tests passing (part A backend files; part B dialog, wrapper, translations, `Switch` and accessibility suites)
 - [x] Lint and type checks passing for the touched packages
-- [ ] Accessibility: part B, WCAG 2.2 AA suites of `packages/ui` include the dialog (focus, switch semantics, live region, contrast, reduced motion); part A: not applicable
+- [x] Accessibility: part B, WCAG 2.2 AA suites of `packages/ui` include the dialog (focus, switch semantics, live region, contrast, reduced motion); part A: not applicable
 - [x] Legal docs (part A): checked against `CLAUDE.md` section 8; part A changes no legal file (owner, 2026-12-26); part B updates the four files (Dev Notes)
 - [x] Architecture diagram: `Architecture diagram: no change` stated (no service, queue, Lambda, scraper, database, host or major library added)
 
 ## Completion Status
 
-- [ ] Implementation complete. Part A (Tasks 1 to 6, AC 1 to 5) is built and verified; the status stays `in-progress` after part A dev and review (owner's batch decision), because Tasks 7 to 12 (part B, AC 6 to 10) remain; `review` and `done` come with part B. The Pre-Coding Approval Gate is approved.
+- [x] Implementation complete. Part A (Tasks 1 to 6, AC 1 to 5) and part B (Tasks 7 to 12, AC 6 to 10) are built and verified. The story is in `review`; `done` follows the review of part B. The Pre-Coding Approval Gate is approved.
 
 Ultimate context engine analysis completed - comprehensive developer guide created.
 
@@ -361,7 +361,39 @@ Part A only (Tasks 1 to 6): schema file, then the store (one atomic statement pe
 - `docs/infrastructure/2-backend.md`, `docs/infrastructure/3-database.md`
 - `_bmad-output/implementation-artifacts/16-5-show-one-coming-soon-popup-and-record-interest.md` (this file)
 
+### Part B (batch `s-C20-partb`, `bmad-dev-story`, 2026-12-27, Claude Sonnet 5.5)
+
+Implementation plan: legal documents first (Task 7), then the `Switch` move (8), the presentational dialog with its tests and the three accessibility suites (9), the wrapper with its two GraphQL documents, hook and analytics file (10), translations (11), verification (12).
+
+Completion Notes:
+
+- Part B built (AC 6 to 10); status `review`. Part A was merged before (pull request 506) and its `deploy-infrastructure` job on `master` was green (root session, 2026-12-27).
+- **Legal docs (AC 6):** `privacy.en.md` and `privacy.id.md` changed in section 1 (what is stored: which feature and when), section 4 (purpose: to tell you when it is ready) and section 7 (kept until the switch is turned off, which deletes it, or until the account is deleted). `lastUpdated` is 2026-12-27 in all four files. The Terms already say 'Features marked "coming soon" are not available yet' (section 10), so they got no new sentence, only the date. The privacy text says "your account is deleted" and not "you delete your account", because the policy still says there is no self-service account deletion. The text does not mention notifications, the Scout page, filters or the bell. The PostHog events carry only a feature id, a surface and a score, so the existing wording on usage analytics covers them. The owner chose to change the documents now although no page opens the popup yet (owner, 2026-12-27). The privacy page test had the old date hard-coded and was updated to the new one.
+- **`Switch` move (AC 10):** `packages/ui/src/core/ui/switch.tsx` (exported from the index, and as the subpath `@festgrid/ui/switch`), `@radix-ui/react-switch` `^1.3.7` added to `packages/ui` (the lock file gets one importer entry, no new package version; `overlay-single-copy.ratchet.test.ts` is green). The old `apps/web/src/components/ui/switch.tsx` is a one-line re-export **of the subpath, not of the index**: `onboarding-notification-step.test.tsx` mocks `@festgrid/ui` with a partial mock, so a re-export from the index made `Switch` undefined there; the subpath keeps the three users and their tests unchanged. One deviation from "same classes": the root and the thumb gained `motion-reduce:transition-none` (AC 8, reduced motion); nothing else changed.
+- **Dialog (AC 7, 8):** `ComingSoonDialog` and its types, with `// @ts-expect-error` proof that `featureId` is required. While `loading` the switch is disabled, busy, shown as unchecked (Radix needs a boolean) with no On/Off word and no hint; while `saving` it is disabled and keeps the server value. The On/Off word is `aria-hidden`; the live region exists before its text. Focus return uses the opener captured in a layout effect, `document.body` when the opener is gone. Three accessibility suites got coming-soon cases (axe in six states, keyboard, screen reader) through `a11y/coming-soon-support.tsx`.
+- **Wrapper (AC 9):** `ComingSoon.tsx`, `use-feature-interest.ts` (query key `['feature-interests']`, cache updated from the server's answer), `coming-soon-analytics.ts` (the one file that calls `capturePostHogEvent`; `trackComingSoonChange` is what Story 16.11 reuses for the bell), `feature-interests.graphql`. Signed out: `requestLogin()` of `useLoginPrompt`, a refused sign-in closes the popup, nothing is fetched or sent. A repeated tap while a save is in flight is ignored. A failure after the dialog closed shows no error at the next opening. A read failure of the list shows the error status.
+- **Generated types:** `pnpm --filter web codegen` re-declared `FeatureInterestChange` as a union next to the schema enum (a build error); `apps/web/fix-codegen.js` now drops that duplicate like those of the other enums.
+- **Translations (AC 10):** namespace `ComingSoon` in `en.json` and `id.json` with the keys of "Translations"; a test lists `COMING_SOON_FEATURES` and fails when a feature has no title and description in both files. **For the owner to review:** the English texts and the Indonesian text of `scout_extra_filter` (title "Filter tersimpan tambahan segera hadir", description) and the Indonesian `hintOn`, `switchOn` ("Nyala"), `error` are mine; the rest comes from the approved mockup. Nothing mounts `scout_extra_filter` until Story 16.8.
+- **AD-74 rule 6:** no existing coming-soon message was moved; `git diff` shows no edit of the AI filter note or `UpgradeCta` files.
+- **Commands run (repo root, through `run-check.ts`, unfiltered):** `--kind lint` 8 of 8 pass; `--kind build` 8 of 8 pass (includes `pnpm --filter web build`); `--kind test`: 41 failures, **all** in `apps/infrastructure` (CDK stack and invariant-sweep tests that bundle Lambda assets in this sandbox, the same 41 as in part A; this story touches nothing there), none in web, backend, domain or ui. Also run on their own: `@festgrid/ui` `vitest` for the dialog, `Switch`, `overlay-single-copy.ratchet` and the four `a11y` suites (253 tests); `web` `vitest` for `features/coming-soon` (37 tests), the privacy and terms pages and the onboarding and notification-settings tests of the `Switch` users.
+- **No `-preview` branch** (CLAUDE.md section 7): no page mounts the popup yet, so there is nothing to look at on a Vercel preview. **No E2E:** the first end-to-end path that opens the popup is Story 16.8 or 16.10. **Architecture diagram: no change** (no service, queue, Lambda, scraper, database, host or major library added; `@radix-ui/react-switch` was already installed for `apps/web`). Infrastructure docs: no change in part B.
+
+Part B File List:
+
+- `apps/web/content/legal/privacy.en.md`, `privacy.id.md`, `terms.en.md`, `terms.id.md`
+- `apps/web/src/app/[locale]/privacy/page.test.tsx` (date in the test)
+- `packages/ui/src/core/ui/switch.tsx`, `switch.test.tsx` (new)
+- `packages/ui/src/core/coming-soon-dialog.tsx`, `coming-soon-dialog.types.ts`, `coming-soon-dialog.test.tsx` (new)
+- `packages/ui/src/a11y/coming-soon-support.tsx` (new), `wcag-automated.test.tsx`, `wcag-keyboard.test.tsx`, `wcag-screen-reader.test.tsx`
+- `packages/ui/src/index.ts`, `packages/ui/package.json`, `pnpm-lock.yaml`
+- `apps/web/src/components/ui/switch.tsx` (re-export)
+- `apps/web/src/features/coming-soon/feature-interests.graphql`, `ComingSoon.tsx`, `use-feature-interest.ts`, `coming-soon-analytics.ts`, `ComingSoon.test.tsx`, `coming-soon-analytics.test.ts`, `coming-soon-translations.test.ts` (new)
+- `apps/web/locales/en.json`, `apps/web/locales/id.json`
+- `apps/web/src/generated/graphql.ts` (codegen), `apps/web/fix-codegen.js`
+- `_bmad-output/implementation-artifacts/16-5-show-one-coming-soon-popup-and-record-interest.md` (this file)
+
 ## Change Log
 
+- 2026-12-27: Part B implemented (`bmad-dev-story`, batch `s-C20-partb`): legal documents, `Switch` move, `ComingSoonDialog`, web wrapper with three events, translations, tests. Status `review`.
 - 2026-12-26: Part A implemented (`bmad-dev-story`): schema, store, two resolvers, tests, regenerated types, infrastructure docs. Status stays `in-progress` (part B remains).
 - 2026-12-26: Story created (`bmad-create-story`, slice C20 part A). Epic readiness report used for Gate 1 and Gate 3; Gate 2 run for the web half (no gap).

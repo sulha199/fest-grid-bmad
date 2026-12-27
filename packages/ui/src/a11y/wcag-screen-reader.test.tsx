@@ -7,6 +7,8 @@
  * project-context.md "Accessibility" is still required before any conformance statement.
  */
 import React from 'react';
+import { comingSoonProps } from './coming-soon-support';
+import { ComingSoonDialog } from '../core/coming-soon-dialog';
 import { ContactSectionHarness, contactLabelsEn, contactLabelsId, phoneOption, whatsAppOption, FIXTURE_NUMBER } from './registration-contact-support';
 import { render, screen, cleanup, fireEvent, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -708,6 +710,27 @@ describe('screen reader: coming-soon AI button of the filter hub (Story 11.28)',
     expect(has(log, 'AI filters are coming soon.')).toBe(true);
     expect(has(log, 'button, Close')).toBe(true);
     expect(screen.getByRole('dialog')).toHaveAccessibleDescription('AI filters are coming soon.');
+  });
+});
+
+describe('screen reader: coming-soon popup (Story 16.5)', () => {
+  it('speaks the dialog with its description, the switch with its name, state and hint, and Close', async () => {
+    render(<ComingSoonDialog {...comingSoonProps({ interested: true })} />);
+    const dialog = screen.getByRole('dialog', { name: 'More filters are coming soon' });
+    expect(dialog).toHaveAccessibleDescription('You will be able to save more filters.');
+    const toggle = screen.getByRole('switch', { name: 'Tell me when it is ready' });
+    expect(toggle).toBeChecked();
+    expect(toggle).toHaveAccessibleDescription('We will tell you when it is ready.');
+    const log = await spoken(dialog, 40);
+    expect(has(log, 'switch, Tell me when it is ready')).toBe(true);
+    expect(has(log, 'button, Close')).toBe(true);
+    // the On/Off word is hidden from the reader, so the state is spoken once
+    expect(log.some((p) => p === 'On')).toBe(false);
+  });
+  it('speaks a failed save from the live region and keeps the switch on the server value', async () => {
+    render(<ComingSoonDialog {...comingSoonProps({ interestStatus: 'error', interested: false })} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Could not save. Try again.');
+    expect(screen.getByRole('switch')).not.toBeChecked();
   });
 });
 

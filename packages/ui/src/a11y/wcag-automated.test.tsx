@@ -8,6 +8,8 @@
  * the DOM", not "WCAG compliant".
  */
 import React from 'react';
+import { comingSoonProps } from './coming-soon-support';
+import { ComingSoonDialog } from '../core/coming-soon-dialog';
 import { ContactSectionHarness, contactLabelsId, phoneOption, whatsAppOption, FIXTURE_NUMBER } from './registration-contact-support';
 import { render, screen, cleanup, fireEvent, within, waitFor } from '@testing-library/react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
@@ -319,6 +321,22 @@ describe('WCAG automated ratchet', () => {
     });
     it('AI filter overlay (dialog)', async () => {
       render(<AIFilterOverlay isOpen onClose={vi.fn()} onSubmit={vi.fn()} labels={{ title: 'Search with AI', description: 'Describe what you are looking for', placeholder: 'e.g. music festivals this weekend', submit: 'Apply Filter', cancel: 'Cancel', errorTitle: 'Error occurred' }} />);
+      await expectNoViolations(document.body);
+    });
+  });
+
+  describe('coming-soon popup (Story 16.5): every state', () => {
+    const states: Array<[string, Parameters<typeof comingSoonProps>[0]]> = [
+      ['off', {}],
+      ['on', { interested: true }],
+      ['loading', { interestStatus: 'loading' }],
+      ['saving', { interestStatus: 'saving', interested: true }],
+      ['error', { interestStatus: 'error' }],
+      ['without the PRO badge', { showProBadge: false }],
+    ];
+    it.each(states)('%s', async (_name, over) => {
+      render(<ComingSoonDialog {...comingSoonProps(over)} />);
+      expect(screen.getByRole('dialog', { name: 'More filters are coming soon' })).toBeInTheDocument();
       await expectNoViolations(document.body);
     });
   });
