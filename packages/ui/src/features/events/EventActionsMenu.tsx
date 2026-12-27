@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { MoreVertical } from 'lucide-react';
+import { MoreHorizontal, MoreVertical } from 'lucide-react';
 
 import { cn } from '../../lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '../../core/ui/popover';
@@ -24,6 +24,8 @@ export interface EventActionsMenuProps {
   triggerLabel: string;
   /** Classes of the trigger (the caller's round-button look); the icon stays `aria-hidden`. */
   triggerClassName?: string;
+  /** Story 15.8 (mockup `kartu-titik-tiga`, option A): three dots in a row instead of a column. The card uses it; the kebabs keep the column. */
+  horizontal?: boolean;
   /** Story 15.7: told when the menu opens or closes (the page switches pull-to-refresh off while it is open). */
   onOpenChange?: (open: boolean) => void;
 }
@@ -52,7 +54,7 @@ export const PLAIN_OVERFLOW_TRIGGER_CLASS =
  * focus return to the trigger. This component keeps the WAI-ARIA menu button pattern the hand-rolled menu had: focus moves to the first
  * item on open, Arrow Up and Down, Home and End move between the items. Tab wraps from the last item to the first (and Shift+Tab back) through the focus loop of the Radix popover, which is why there is no Tab branch here: handling it twice would wrap twice.
  */
-export const EventActionsMenu: React.FC<EventActionsMenuProps> = ({ items, triggerLabel, triggerClassName, onOpenChange }) => {
+export const EventActionsMenu: React.FC<EventActionsMenuProps> = ({ items, triggerLabel, triggerClassName, horizontal = false, onOpenChange }) => {
   const [open, setOpenState] = React.useState(false);
   const setOpen = (next: boolean) => {
     setOpenState(next);
@@ -100,7 +102,7 @@ export const EventActionsMenu: React.FC<EventActionsMenuProps> = ({ items, trigg
           aria-expanded={open}
           className={cn('inline-flex items-center justify-center', triggerClassName)}
         >
-          <MoreVertical className="h-4 w-4" aria-hidden="true" />
+          {horizontal ? <MoreHorizontal className="h-4 w-4" aria-hidden="true" /> : <MoreVertical className="h-4 w-4" aria-hidden="true" />}
         </button>
       </PopoverTrigger>
       <PopoverContent

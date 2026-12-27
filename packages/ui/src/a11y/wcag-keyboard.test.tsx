@@ -1442,3 +1442,41 @@ describe('keyboard: Discovery list options (Story 15.7)', () => {
     expect(screen.getByRole('button', { name: 'List options' })).toHaveFocus();
   });
 });
+
+describe('keyboard: the card three dots (Story 15.8)', () => {
+  const renderCard = (onNotInterested = vi.fn()) =>
+    render(<EventCard eventName="Summer Music Festival" startDate="2999-08-15" href="/en/events/summer" onFavoriteToggle={vi.fn()} onNotInterested={onNotInterested} />);
+  it('Tab reaches the favorite, the card link and then the three dots, in that order', async () => {
+    const user = userEvent.setup();
+    renderCard();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Toggle favorite' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('link', { name: /Summer Music Festival/ })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'More actions for this event' })).toHaveFocus();
+  });
+  it('Enter opens the menu, focus lands on "Not interested", Enter picks it and closes the menu; Escape returns focus to the dots', async () => {
+    const user = userEvent.setup();
+    const pick = vi.fn();
+    renderCard(pick);
+    const trigger = screen.getByRole('button', { name: 'More actions for this event' });
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    const item = await screen.findByRole('menuitem', { name: 'Not interested' });
+    await vi.waitFor(() => expect(item).toHaveFocus());
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await vi.waitFor(() => expect(screen.getByRole('menuitem', { name: 'Not interested' })).toHaveFocus());
+    await user.keyboard('{Enter}');
+    expect(pick).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+  it('the three dots are box-less with a 44 px hit area, like the list options', () => {
+    renderCard();
+    const trigger = screen.getByRole('button', { name: 'More actions for this event' });
+    for (const c of ['min-h-11', 'min-w-11', 'bg-transparent', 'shadow-none']) expect(trigger.className).toContain(c);
+  });
+});

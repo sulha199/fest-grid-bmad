@@ -87,11 +87,10 @@ vi.mock("@festgrid/analytics", () => ({
   useFeatureFlagVariant: () => ({ settled: true, variant: null }),
 }))
 
+// Story 15.8: `toast(...)` itself is called by the Not interested flow (the Undo toast), so the mock is callable.
+const mockToast = vi.hoisted(() => Object.assign(vi.fn(() => "toast-id"), { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() }))
 vi.mock("sonner", () => ({
-  toast: {
-    success: vi.fn(),
-    error: vi.fn(),
-  },
+  toast: mockToast,
 }))
 
 let mockSession: any = null
@@ -217,7 +216,17 @@ const expandPoster = async () => {
 
 const api = graphql.link("*/api/graphql")
 
+// Story 15.8: the server switch as `getMySettings` says it, and the mutation calls the mocked server received.
+let mockPersonalizationAvailable = false
+const mockSetNotInterestedCalls: Array<{ eventId: string; value: boolean }> = []
 const handlers = [
+  api.query("getMySettings", () =>
+    HttpResponse.json({ data: { mySettings: { id: "s_1", hidePastEventsAfterDays: 0, pushNotificationsEnabled: false, keepViewHistory: true, personalizationAvailable: mockPersonalizationAvailable, createdAt: "x", updatedAt: "x" } } }),
+  ),
+  api.mutation("setNotInterested", ({ variables }) => {
+    mockSetNotInterestedCalls.push({ eventId: variables.eventId as string, value: variables.value as boolean })
+    return HttpResponse.json({ data: { setNotInterested: true } })
+  }),
   api.query("getEventBySlug", ({ query, variables }) => {
     return HttpResponse.json({
       data: {
@@ -433,6 +442,9 @@ describe("EventDetailWrapper", () => {
     currentMockMeRole = "user"
     mockSearchParams = new URLSearchParams()
     mockToggleFavoriteCount = 42
+    mockPersonalizationAvailable = false
+    mockSetNotInterestedCalls.length = 0
+    mockToast.mockClear()
     currentMockEmbedBySlugResult = { status: "NOT_RESOLVABLE_FROM_SLUG", html: null, durableImageUrl: null }
     currentMockEmbedForEventResult = null
     currentMockEmbedForEventDelayMs = 0
@@ -2879,6 +2891,62 @@ describe("EventDetailWrapper", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "EventDetailsPage.reportMenuItemLabel" }))
     expect(mockRequestLogin).not.toHaveBeenCalled()
     expect(await screen.findByRole("dialog")).toBeInTheDocument()
+  })
+
+  describe("Not interested in the detail menu (Story 15.8 AC 15)", () => {
+    const openMenu = async () => {
+      expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+      fireEvent.click(await screen.findByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" }))
+    }
+
+    it("adds the item after the existing ones for a signed-in user while the server switch is on", async () => {
+      mockPersonalizationAvailable = true
+      renderComponent()
+      await openMenu()
+      await waitFor(() =>
+        expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
+          "EventDetailsPage.correctDataMenuItemLabel",
+          "EventDetailsPage.reportMenuItemLabel",
+          "NotInterested.menuItem",
+        ]),
+      )
+    })
+
+    it("is not offered while the server switch is off, or to a signed-out visitor", async () => {
+      mockPersonalizationAvailable = false
+      const first = renderComponent()
+      await openMenu()
+      await waitFor(() => expect(screen.getAllByRole("menuitem")).toHaveLength(2))
+      expect(screen.queryByRole("menuitem", { name: "NotInterested.menuItem" })).toBeNull()
+      first.unmount()
+      mockPersonalizationAvailable = true
+      mockSession = null
+      renderComponent()
+      await openMenu()
+      expect(screen.getAllByRole("menuitem")).toHaveLength(2)
+    })
+
+    it("sends the mutation, shows the Undo toast and goes back to the Discovery list it came from", async () => {
+      mockPersonalizationAvailable = true
+      mockSearchParams = new URLSearchParams("fromList=discovery")
+      renderComponent()
+      await openMenu()
+      fireEvent.click(await screen.findByRole("menuitem", { name: "NotInterested.menuItem" }))
+      await waitFor(() => expect(mockRouterBack).toHaveBeenCalledTimes(1))
+      expect(mockSetNotInterestedCalls).toEqual([{ eventId: currentMockEvent.id, value: true }])
+      expect(mockToast).toHaveBeenCalledWith("NotInterested.hiddenToast", expect.objectContaining({ action: expect.objectContaining({ label: "NotInterested.undo" }) }))
+      expect(mockPosthogCapture).not.toHaveBeenCalledWith(expect.stringMatching(/interested/i), expect.anything())
+    })
+
+    it("with no list context (a direct link) the user stays and the toast shows", async () => {
+      mockPersonalizationAvailable = true
+      renderComponent()
+      await openMenu()
+      fireEvent.click(await screen.findByRole("menuitem", { name: "NotInterested.menuItem" }))
+      await waitFor(() => expect(mockSetNotInterestedCalls).toHaveLength(1))
+      expect(mockToast).toHaveBeenCalled()
+      expect(mockRouterBack).not.toHaveBeenCalled()
+    })
   })
 
   it("@modal route: the kebab sits at the right end of the modal header card; there is no Close button, Back closes it as in the prototype (layout fix L10, owner 2026-12-23)", async () => {

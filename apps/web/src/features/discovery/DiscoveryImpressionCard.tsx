@@ -35,7 +35,7 @@ export function DiscoveryImpressionCard({ eventId, children }: { eventId: string
   })
   // `h-full min-w-0`: the wrapper is the grid item now, so it must keep the equal row height and the shrink the card had as the item.
   return (
-    <div ref={ref} className="h-full min-w-0">
+    <div ref={ref} data-discovery-card="" className="h-full min-w-0">
       {children}
     </div>
   )

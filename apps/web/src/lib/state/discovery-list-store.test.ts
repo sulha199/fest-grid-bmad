@@ -4,6 +4,7 @@ import {
   MAX_PINNED_ENTRIES,
   hasCountedImpression,
   markImpressionCounted,
+  dismissedContinuationCount,
   selectCardContext,
   selectShownIds,
   useDiscoveryListStore,
@@ -173,5 +174,62 @@ describe('discovery list store (Story 15.7 AC 2)', () => {
     expect(hasCountedImpression('a')).toBe(true)
     store().clear()
     expect(hasCountedImpression('a')).toBe(false)
+  })
+})
+
+describe('Not interested: dismiss and restore (Story 15.8, contracts 4.2)', () => {
+  beforeEach(() => store().clear())
+
+  it('a dismissed id stays in entries but leaves the shown ids, and Undo puts it back in place', () => {
+    store().pin(DiscoveryList.Anytime, info(['a', 'b', 'c']), scope)
+    store().dismiss('b')
+    expect(store().lists.ANYTIME!.entries.map((e) => e.id)).toEqual(['a', 'b', 'c'])
+    expect(selectShownIds(store(), DiscoveryList.Anytime, 'u1')).toEqual(['a', 'c'])
+    store().restore('b')
+    expect(selectShownIds(store(), DiscoveryList.Anytime, 'u1')).toEqual(['a', 'b', 'c'])
+  })
+
+  it('one set for all lists; a repeat dismiss and a restore of an id that is not dismissed change nothing', () => {
+    store().pin(DiscoveryList.Anytime, info(['a', 'b']), scope)
+    store().pin(DiscoveryList.Today, info(['b', 'c']), scope)
+    store().dismiss('b')
+    const once = store().dismissedIds
+    store().dismiss('b')
+    expect(store().dismissedIds).toBe(once)
+    expect(selectShownIds(store(), DiscoveryList.Today, 'u1')).toEqual(['c'])
+    store().restore('zzz')
+    expect(store().dismissedIds).toBe(once)
+  })
+
+  it('a dismissed continuation card leaves the shown ids and counts for the offset correction (Undo lowers the count again)', () => {
+    store().pin(DiscoveryList.Anytime, info(['a']), scope)
+    store().appendContinuation(DiscoveryList.Anytime, ['d1', 'd2', 'd3'])
+    store().dismiss('d2')
+    store().dismiss('a')
+    expect(selectShownIds(store(), DiscoveryList.Anytime, 'u1')).toEqual(['d1', 'd3'])
+    expect(dismissedContinuationCount(store(), DiscoveryList.Anytime, 'u1')).toBe(1)
+    store().restore('d2')
+    expect(dismissedContinuationCount(store(), DiscoveryList.Anytime, 'u1')).toBe(0)
+    expect(dismissedContinuationCount(store(), DiscoveryList.Anytime, 'other')).toBe(0)
+  })
+
+  it('positions skip dismissed cards, and a dismissed card has no context', () => {
+    store().pin(DiscoveryList.Anytime, info(['a', 'b', 'c']), scope)
+    store().setCurrentList(DiscoveryList.Anytime)
+    store().dismiss('a')
+    expect(selectCardContext(store(), 'a', 'u1')).toBeNull()
+    expect(selectCardContext(store(), 'b', 'u1')).toMatchObject({ position: 1 })
+  })
+
+  it('a refresh or a rebuild of the same visit keeps the dismissed ids; clear and another viewer empty them', () => {
+    store().pin(DiscoveryList.Anytime, info(['a', 'b']), scope)
+    store().dismiss('a')
+    store().pin(DiscoveryList.Anytime, info(['b', 'c']), scope)
+    expect(store().dismissedIds).toEqual(['a'])
+    store().pin(DiscoveryList.Anytime, info(['x']), { viewer: 'u2', day: '2026-12-28' })
+    expect(store().dismissedIds).toEqual([])
+    store().dismiss('x')
+    store().clear()
+    expect(store().dismissedIds).toEqual([])
   })
 })

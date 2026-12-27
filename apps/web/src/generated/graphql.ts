@@ -2670,6 +2670,14 @@ export type RefreshDiscoveryBucketMutationVariables = Exact<{
 
 export type RefreshDiscoveryBucketMutation = { refreshDiscoveryBucket: { anytime: { ids: Array<string>, generatedAt: string | null, stale: boolean, source: DiscoverySource }, today: { ids: Array<string>, generatedAt: string | null, stale: boolean, source: DiscoverySource }, next7: { ids: Array<string>, generatedAt: string | null, stale: boolean, source: DiscoverySource } } };
 
+export type SetNotInterestedMutationVariables = Exact<{
+  eventId: string | number;
+  value: boolean;
+}>;
+
+
+export type SetNotInterestedMutation = { setNotInterested: boolean };
+
 export type SubmitCorrectionMutationVariables = Exact<{
   eventId: string | number;
   proposedData: ProposedEventCorrectionInput;
@@ -4140,6 +4148,29 @@ export const useRefreshDiscoveryBucketMutation = <
       {
     mutationKey: ['refreshDiscoveryBucket'],
     mutationFn: (variables?: RefreshDiscoveryBucketMutationVariables) => fetcher<RefreshDiscoveryBucketMutation, RefreshDiscoveryBucketMutationVariables>(client, RefreshDiscoveryBucketDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const SetNotInterestedDocument = new TypedDocumentString(`
+    mutation setNotInterested($eventId: ID!, $value: Boolean!) {
+  setNotInterested(eventId: $eventId, value: $value)
+}
+    `);
+
+export const useSetNotInterestedMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<SetNotInterestedMutation, TError, SetNotInterestedMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<SetNotInterestedMutation, TError, SetNotInterestedMutationVariables, TContext>(
+      {
+    mutationKey: ['setNotInterested'],
+    mutationFn: (variables?: SetNotInterestedMutationVariables) => fetcher<SetNotInterestedMutation, SetNotInterestedMutationVariables>(client, SetNotInterestedDocument, variables, headers)(),
     ...options
   }
     )};

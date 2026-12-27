@@ -1816,5 +1816,13 @@
     "building": "Building your list…",
     "nothingNew": "Nothing new yet",
     "refreshFailed": "Could not refresh. Try again."
+  },
+  "NotInterested": {
+    "menuItem": "Not interested",
+    "hiddenToast": "Hidden from Discovery",
+    "undo": "Undo",
+    "saveFailed": "Could not save. The event is back.",
+    "undoFailed": "Could not undo. Try again.",
+    "cardMenuLabel": "More actions for this event"
   }
 }

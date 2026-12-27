@@ -710,3 +710,16 @@ describe('Discovery list options and pull indicator (Story 15.7)', () => {
     await expectNoViolations(container);
   });
 });
+
+describe('Not interested: the card three dots and its menu item (Story 15.8)', () => {
+  const card = (onNotInterested = vi.fn()) => (
+    <EventCard eventName="Summer Music Festival" startDate="2999-08-15" prominentPoster imageUrl="https://example.com/p.jpg" onFavoriteToggle={vi.fn()} href="/en/events/summer" categories={['MUSIC']} locationName="Navy Pier" onNotInterested={onNotInterested} />
+  );
+  it('the card with the three dots (a sibling of the link), closed and with the menu open', async () => {
+    const { container } = render(card());
+    await expectNoViolations(container);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for this event' }));
+    expect(screen.getByRole('menuitem', { name: 'Not interested' })).toBeInTheDocument();
+    await expectNoViolations(document.body);
+  });
+});

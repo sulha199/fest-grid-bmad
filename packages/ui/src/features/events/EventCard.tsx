@@ -9,6 +9,7 @@
 // direct repro this is based on.
 import React, { useState, useEffect } from 'react';
 import { SolidIcon, LOCATION_DOT_ICON } from './SolidIcon';
+import { EventActionsMenu, PLAIN_OVERFLOW_TRIGGER_CLASS } from './EventActionsMenu';
 import { useScopedLocale, useEventTimezone, useHoverFocusTooltip } from '../../hooks';
 import { useLocationDisplayText } from './LocationNotSpecifiedLabel';
 import type { EventCardProps } from './EventCard.types';
@@ -108,6 +109,7 @@ export function EventCard({
   applicableDaysOfWeek,
   dummyDate,
   monthDate,
+  onNotInterested,
 }: EventCardProps) {
   const defaultLabels = {
     loading: 'Loading event details',
@@ -123,6 +125,8 @@ export function EventCard({
     statusUpcoming: 'Upcoming',
     statusThisMonth: 'This month',
     tillLabel: 'till',
+    notInterestedMenuItem: 'Not interested',
+    notInterestedCardMenuLabel: 'More actions for this event',
     ...labels,
     // BUG-049 review finding: set after the spread with `??`, not spread-after-default, so an
     // explicit `labels={{ nearbyBadge: undefined }}` still falls back to the formatter instead
@@ -367,6 +371,7 @@ export function EventCard({
 
       <RootTag
         {...interactiveProps}
+        data-event-card-link=""
         className="flex-1 flex flex-col text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         onPointerEnter={repeatBadgeTooltipHandlers.onPointerEnter}
         onPointerLeave={repeatBadgeTooltipHandlers.onPointerLeave}
@@ -392,7 +397,8 @@ export function EventCard({
           {statusBadge && <div className="absolute bottom-2 right-2 z-10">{statusBadge}</div>}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-1.5 px-2.5 pt-2.5 pb-1">
+        {/* A reserved end gap keeps the meta line clear of the three dots, which are drawn over this row as a sibling of the link (below). */}
+        <div className={`flex flex-wrap items-center justify-between gap-1.5 ps-2.5 pt-2.5 pb-1 ${onNotInterested ? 'pe-9' : 'pe-2.5'}`}>
           <div className="flex items-center gap-1.5 flex-wrap">
             <EventCardStatusBadge text={statusText} variant={statusVariant} textSizeClassName={EVENT_CARD_META_TEXT_SIZE_CLASS} />
             {/* Story 1.3k (AC6) — order: status, then repeat. */}
@@ -438,6 +444,23 @@ export function EventCard({
           <EventCardHighlightFooter highlight={highlight} highlightKind={highlightKind} />
         </div>
       </RootTag>
+
+      {onNotInterested && (
+        // Story 15.8 AC 13: the three dots at the right of the status-pill row, a SIBLING of the card link (never inside it: axe `nested-interactive`).
+        // The row starts where the media ends (`aspect-[4/3]`, `16/10` from a 300 px card, both in container units). The plain trigger is 44 px tall
+        // and the row's pill sits 10 px below its top, so the dots are drawn from the row's top and centre on the pill (mockup `kartu-titik-tiga`, A).
+        <div
+          data-event-card-not-interested=""
+          className="absolute end-0 z-30 top-[75cqw] [@container(min-width:300px)]:top-[62.5cqw]"
+        >
+          <EventActionsMenu
+            items={[{ label: defaultLabels.notInterestedMenuItem, onClick: onNotInterested }]}
+            triggerLabel={defaultLabels.notInterestedCardMenuLabel}
+            triggerClassName={PLAIN_OVERFLOW_TRIGGER_CLASS}
+            horizontal
+          />
+        </div>
+      )}
     </article>
   );
 }

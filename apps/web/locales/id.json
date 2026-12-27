@@ -1816,5 +1816,13 @@
     "building": "Menyusun daftar Anda…",
     "nothingNew": "Belum ada yang baru",
     "refreshFailed": "Tidak dapat menyegarkan. Coba lagi."
+  },
+  "NotInterested": {
+    "menuItem": "Tidak tertarik",
+    "hiddenToast": "Disembunyikan dari Temukan",
+    "undo": "Urungkan",
+    "saveFailed": "Tidak dapat menyimpan. Acara dikembalikan.",
+    "undoFailed": "Tidak dapat mengurungkan. Coba lagi.",
+    "cardMenuLabel": "Aksi lainnya untuk acara ini"
   }
 }

@@ -1763,6 +1763,13 @@ Not implemented here per this investigation's explicit scope (investigation only
 - A mark made while a build runs is not seen by that build's ranking (it is dropped at read time and by the next build); acceptable, noted.
 - `setNotInterested(value: false)` is not blocked by the switch and has no `NOT_FOUND`; a client cannot tell "no mark existed" from "removed".
 
+## Deferred from: Story 15.8, web part (2026-12-27)
+
+- The card's three dots have no parity prototype frame and no `packages/visual-audit` manifest entry: AC 13's sentence "the parity prototype of the card and its manifest entry get the three dots" is not done. The only design source is the PNG mockup `kartu-titik-tiga.png` (option A); the frames under `design-artifacts/UX-festgrid-run-1/prototypes/neobrutalism/frames/` are the owner's markup, generated unchanged and checked by `compare-frames.mjs`, and the prototype-parity skill forbids editing `design-artifacts/`. Owner, 2026-12-27 (asked in the dev session): defer to a `bmad-ux` run that supplies a frame; then add the entry (anchors: the dots box beside the status pill, its 44 px hit area) and record the geometry. Until then the dots are covered by the component tests, the three a11y suites and the geometry rule in `frontend-ui.md`. The three existing grid parity entries were re-run after the change: no new difference (the remaining 7 differences in this sandbox are the prototype's Font Awesome icons that cannot load offline).
+- `useNotInterested` keeps the Undo toast up while the save is in flight (the card leaves at once, AC 14) and takes it down on a failed save; between the two a user can press "Urungkan" and the Undo then waits for the save (calls are chained per event). No cancel of an in-flight save.
+- The title-row count (`totalCount`) is lowered by the dismissed cards that are on screen only; a dismissed card that was not loaded yet is not known to the client, and the next first call or refresh reads the server's own count.
+- Dismissed ids live in memory for the visit (`dismissedIds`): a mark made on another device, or a reload, shows through the server only. By design (contracts 4.2).
+
 ## Deferred from: Story 15.9 (2026-12-26)
 
 - The second batch of a visit is refused in practice: AD-66 rule 6 puts batches under the 30-minute rule, and the inline build, a refresh or a first batch has just claimed a slot. Decide from production figures whether batches need their own interval or budget (`exemption`, or a separate counter).

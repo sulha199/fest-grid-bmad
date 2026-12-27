@@ -56,6 +56,8 @@ export interface DiscoveryListState {
   /** Which list the page shows, so the detail page knows which pinned list to walk (the link carries nothing else). */
   currentList: DiscoveryList | null
   lists: Partial<Record<DiscoveryList, PinnedDiscoveryList>>
+  /** Story 15.8 (contracts 4.2): events the user marked Not interested in this visit, one set for all lists. They stay in `entries`/`continuation`. */
+  dismissedIds: string[]
 }
 
 export interface DiscoveryListActions {
@@ -66,6 +68,10 @@ export interface DiscoveryListActions {
   replaceUpcoming: (list: DiscoveryList, info: PinInfo) => void
   appendContinuation: (list: DiscoveryList, ids: string[]) => void
   setCurrentList: (list: DiscoveryList | null) => void
+  /** Story 15.8: the card leaves at once. The id stays in `entries`, so Undo puts it back in place and later slices do not shift. */
+  dismiss: (eventId: string) => void
+  /** Story 15.8: Undo. A no-op for an id that is not dismissed. */
+  restore: (eventId: string) => void
   /** Sign-out, an account switch (and Story 15.10's off and reset). */
   clear: () => void
 }
@@ -152,7 +158,7 @@ export function bumpListEpoch(viewer: string, list: DiscoveryList): number {
   return next
 }
 
-const EMPTY_STATE: DiscoveryListState = { viewer: null, day: null, personalized: null, timezone: null, currentList: null, lists: {} }
+const EMPTY_STATE: DiscoveryListState = { viewer: null, day: null, personalized: null, timezone: null, currentList: null, lists: {}, dismissedIds: [] }
 
 function toEntries(ids: string[], source: DiscoverySource, skip: Set<string> = new Set()): PinnedDiscoveryEntry[] {
   const seen = new Set(skip)
@@ -168,7 +174,7 @@ function toEntries(ids: string[], source: DiscoverySource, skip: Set<string> = n
 /**
  * Story 15.7 (AD-65 rule 4, contracts 4.2): the order of the Discovery list, pinned for the visit. The order lives here, the card data in
  * React Query under `['discovery', ...]`. In memory only, never persisted; emptied by `clear()` on sign-out and an account switch
- * (`discardCache` in the auth provider). Story 15.8 adds `dismissedIds`, `dismiss`, `restore`; Story 15.9 `nextBatchCalls`, `appendBatch`.
+ * (`discardCache` in the auth provider). Story 15.8 added `dismissedIds`, `dismiss`, `restore`; Story 15.9 adds `nextBatchCalls`, `appendBatch`.
  */
 export const useDiscoveryListStore = create<DiscoveryListState & DiscoveryListActions>()((set) => ({
   ...EMPTY_STATE,
@@ -186,6 +192,7 @@ export const useDiscoveryListStore = create<DiscoveryListState & DiscoveryListAc
         personalized,
         timezone,
         currentList: base.currentList,
+        dismissedIds: base.dismissedIds,
         lists: {
           ...base.lists,
           [list]: {
@@ -234,6 +241,10 @@ export const useDiscoveryListStore = create<DiscoveryListState & DiscoveryListAc
       return { lists: { ...state.lists, [list]: { ...pinned, continuation: [...pinned.continuation, ...added] } } }
     }),
   setCurrentList: (list) => set({ currentList: list }),
+  dismiss: (eventId) =>
+    set((state) => (state.dismissedIds.includes(eventId) ? state : { dismissedIds: [...state.dismissedIds, eventId] })),
+  restore: (eventId) =>
+    set((state) => (state.dismissedIds.includes(eventId) ? { dismissedIds: state.dismissedIds.filter((id) => id !== eventId) } : state)),
   clear: () => {
     countedImpressions.clear()
     visit.generation += 1
@@ -257,18 +268,29 @@ export function selectPinnedList(
   return state.lists[list] ?? null
 }
 
-function shownEntries(pinned: PinnedDiscoveryList): PinnedDiscoveryEntry[] {
-  return [...pinned.entries, ...pinned.continuation]
+function shownEntries(pinned: PinnedDiscoveryList, dismissed: readonly string[] = []): PinnedDiscoveryEntry[] {
+  const all = [...pinned.entries, ...pinned.continuation]
+  return dismissed.length === 0 ? all : all.filter((entry) => !dismissed.includes(entry.id))
 }
 
 /**
- * The ids in shown order: entries, then the continuation (Story 15.8 skips `dismissedIds`). Returns a stable empty array for another
+ * Story 15.8 (contracts 4.2): how many cards of the date continuation are dismissed. A dismissed continuation card leaves the server's date
+ * order, so the next continuation `offset` is lowered by this number (Undo raises it again, because the number falls).
+ */
+export function dismissedContinuationCount(state: DiscoveryListState, list: DiscoveryList, viewer: string | null | undefined): number {
+  const pinned = selectPinnedList(state, list, viewer)
+  if (!pinned || state.dismissedIds.length === 0) return 0
+  return pinned.continuation.filter((entry) => state.dismissedIds.includes(entry.id)).length
+}
+
+/**
+ * The ids in shown order: entries, then the continuation, without `dismissedIds` (Story 15.8). Returns a stable empty array for another
  * viewer's list. Not memoised: a selector that builds an array must be used with `useMemo` or a shallow comparison by the caller.
  */
 export function selectShownIds(state: DiscoveryListState, list: DiscoveryList, viewer: string | null | undefined): string[] {
   const pinned = selectPinnedList(state, list, viewer)
   if (!pinned) return NO_IDS
-  return shownEntries(pinned).map((entry) => entry.id)
+  return shownEntries(pinned, state.dismissedIds).map((entry) => entry.id)
 }
 
 /** Position (from 1, in the shown order of `currentList`) and source of an event, or null outside the pinned list of this viewer. */
@@ -280,7 +302,8 @@ export function selectCardContext(
   if (!state.currentList) return null
   const pinned = selectPinnedList(state, state.currentList, viewer)
   if (!pinned) return null
-  const index = shownEntries(pinned).findIndex((entry) => entry.id === eventId)
+  const shown = shownEntries(pinned, state.dismissedIds)
+  const index = shown.findIndex((entry) => entry.id === eventId)
   if (index < 0) return null
-  return { position: index + 1, source: shownEntries(pinned)[index]!.source }
+  return { position: index + 1, source: shown[index]!.source }
 }

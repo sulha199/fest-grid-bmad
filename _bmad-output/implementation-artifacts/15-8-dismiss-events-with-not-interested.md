@@ -9,7 +9,7 @@ baseline_commit: d9e1d69c9b9e6fce4e7f34f1ed561bd496bac025
 - Epic: 15 (Personalized Discovery)
 - Story ID: 15.8
 - Story key: `15-8-dismiss-events-with-not-interested`
-- Status: in-progress (API part built and verified in batch `s-C17-api`; the web part, AC 13 to 20, waits for batch `s-C17-web`; the decisions file sets the status after dev and after review to in-progress)
+- Status: review (API part built and verified in batch `s-C17-api`; web part, AC 13 to 20, built in batch `s-C17-web` on 2026-12-27; the one open point is the prototype frame and manifest entry of AC 13, deferred by the owner, see Completion Notes)
 - Process tier: Full
 - Slice: C17 (wave 3). **Two pull requests.** The API part (AC 1 to 12, Tasks 1 to 7) is built in batch `s-C17-api`, the first pull request of the slice. The web part (AC 13 to 20, Tasks 8 to 12) is batch `s-C17-web`, a second pull request that starts only after the API pull request is merged and its `deploy-infrastructure` job is green (AD-69 rule 5: the API is deployed before the web). The web tasks stay unchecked in the API batch.
 - Depends on: 15.4 (done: the read pipeline already drops the caller's Not interested events), 15.5 (done: `buildUserLists` and `loadUserBuildInputs` already read the marks), 15.2 (done: table `event_not_interested`). The web part also depends on 15.7 (backlog: the pinned list store, `useDiscoveryListMode`, `personalizationAvailable` in the web documents) and on the UX of `planning-artifacts/ux-designs/ux-festgrid-2026-12-24/` (approved 2026-12-24).
@@ -92,17 +92,17 @@ Source: `epics.md`, "Story 15.8" (one criterion, split here into the API part AC
 
 ### Web part (batch `s-C17-web`; do not start in `s-C17-api`)
 
-- [ ] Task 8: Start state of the web batch (AC: #13 to #20)
-  - [ ] 8.1 Confirm the API pull request is merged and its `deploy-infrastructure` job is green; read the built Story 15.7 (the store `discovery-list-store.ts`, `useDiscoveryListMode`, the `getMySettings` document with `personalizationAvailable`, `patchListCache`) and re-read `frontend-ui.md` in full, `EXPERIENCE.md` (Component Patterns, State Patterns) and `DESIGN.md`, plus `EVENT-CARD-DESIGN.md` because the card is touched.
-  - [ ] 8.2 Run Gate 2 (UI complexity and reusability) against the built 15.7 code before coding (see "Architecture & UX Gate Findings").
-- [ ] Task 9: The mutation hook and the store (AC: #14, #15, #20)
-  - [ ] 9.1 `apps/web/src/features/discovery/set-not-interested.graphql` and a hook (React Query mutation, optimistic through the store's `dismiss` / `restore`, rollback on error); `dismiss`, `restore` and `dismissedIds` in `src/lib/state/discovery-list-store.ts`, as in contracts 4.2 (the id stays in `entries`; the continuation `offset` correction).
-- [ ] Task 10: The menus (AC: #13, #15, #16)
-  - [ ] 10.1 `packages/ui/src/features/events/EventCard.tsx` (and the grid, wide and compact variants that show the status-pill row): the three dots as a sibling of the card link, driven by props (`onNotInterested`, visible flag); `EventDetailWrapper.tsx`: the item in `kebabItems`.
-  - [ ] 10.2 The toast with "Urungkan", focus handling, return to the originating list from the detail page.
-- [ ] Task 11: Prototype, rules, locales, a11y (AC: #13, #17, #18)
-  - [ ] 11.1 Update the card prototype and its parity manifest entry (`prototype-parity` skill; never widen a tolerance); `frontend-ui.md` rule; `apps/web/locales/en.json` and `id.json` (`NotInterested`); the three a11y suites.
-- [ ] Task 12: Tests and verify (AC: #13 to #20), see "Testing Requirements"; legal-trigger check against the web diff (`CLAUDE.md` section 8); `pnpm --filter web build`, `pnpm run test:a11y`, E2E for the happy path (menu, toast, Undo).
+- [x] Task 8: Start state of the web batch (AC: #13 to #20)
+  - [x] 8.1 Confirm the API pull request is merged and its `deploy-infrastructure` job is green; read the built Story 15.7 (the store `discovery-list-store.ts`, `useDiscoveryListMode`, the `getMySettings` document with `personalizationAvailable`, `patchListCache`) and re-read `frontend-ui.md` in full, `EXPERIENCE.md` (Component Patterns, State Patterns) and `DESIGN.md`, plus `EVENT-CARD-DESIGN.md` because the card is touched.
+  - [x] 8.2 Run Gate 2 (UI complexity and reusability) against the built 15.7 code before coding (see "Architecture & UX Gate Findings").
+- [x] Task 9: The mutation hook and the store (AC: #14, #15, #20)
+  - [x] 9.1 `apps/web/src/features/discovery/set-not-interested.graphql` and a hook (React Query mutation, optimistic through the store's `dismiss` / `restore`, rollback on error); `dismiss`, `restore` and `dismissedIds` in `src/lib/state/discovery-list-store.ts`, as in contracts 4.2 (the id stays in `entries`; the continuation `offset` correction).
+- [x] Task 10: The menus (AC: #13, #15, #16)
+  - [x] 10.1 `packages/ui/src/features/events/EventCard.tsx` (and the grid, wide and compact variants that show the status-pill row): the three dots as a sibling of the card link, driven by props (`onNotInterested`, visible flag); `EventDetailWrapper.tsx`: the item in `kebabItems`.
+  - [x] 10.2 The toast with "Urungkan", focus handling, return to the originating list from the detail page.
+- [x] Task 11: Prototype, rules, locales, a11y (AC: #13, #17, #18)
+  - [x] 11.1 `frontend-ui.md` rule; `apps/web/locales/en.json` and `id.json` (`NotInterested`); the three a11y suites; the existing grid parity entries re-run (vendor CSS rebuilt, no new difference). **Not done, owner decision 2026-12-27 (asked in the session): the card prototype frame and its parity manifest entry with the three dots.** No prototype frame has the dots (only the PNG mockup), `design-artifacts/` is not edited here, and the entry waits for a `bmad-ux` run; recorded in `deferred-work.md` "Deferred from: Story 15.8, web part".
+- [x] Task 12: Tests and verify (AC: #13 to #20), see "Testing Requirements"; legal-trigger check against the web diff (`CLAUDE.md` section 8); `pnpm --filter web build`, `pnpm run test:a11y`, E2E for the happy path (menu, toast, Undo).
 
 ### Review Findings
 
@@ -129,7 +129,7 @@ Dismissed as noise (not written as items): ratchet regex loopholes (quoted or sc
 - **`schema/resolvers.ts`.** `recordEventView` (line ~1525) shows the order auth, input checks, settings, writer, with `UUID_PATTERN` (line 112) and `resolveRequestNow(context)` (line 192); `FORBIDDEN` is already used as `extensions: { code: 'FORBIDDEN' }`. **Preserve:** every other resolver; `resolvers.ts` is C17's alone in wave 3 (contracts 5), C18 does not edit it.
 - **`discovery.graphql`.** Holds `DiscoveryList`, `DiscoverySource`, `DiscoveryInput`, `DiscoveryInfo`, `Query.discovery`, `DiscoveryRefresh` and `Mutation.refreshDiscoveryBucket`. **Preserve:** all; the mutation is added under a new `extend type Mutation` block at the end (`nextDiscoveryBatch` of Story 15.9 and `resetPersonalization` of 15.10 are added there by their own stories; both sides merge by the table 6.3 rule "documents: both sides").
 - **`packages/database/schema.ts`, `eventNotInterested`.** `id`, `user_id` and `event_id` (both FK `ON DELETE CASCADE`), `created_at`; unique `(user_id, event_id)`; indexes `(user_id, created_at)` and `(event_id)`. "Inserted or deleted, never updated." RLS on (migration 0114). **Not edited.**
-- **Web (for the web batch).** `EventActionsMenu.tsx` (108 lines): `items: { label, onClick, icon?, destructive? }[]`, `triggerLabel`, `triggerClassName`; renders nothing with no items; a Radix `Popover` with the WAI-ARIA menu-button keys. `EventDetailWrapper.tsx` builds `kebabItems` and renders the menu twice (page at line ~1424 and modal at ~1435). `EventCard.tsx` and its variants hold the status-pill row. **Preserve:** the detail menu's existing items and order, the keyboard behavior and the `z-overlay-modal` portal.
+- **Web (for the web batch).** `EventActionsMenu.tsx` (108 lines): `items: { label, onClick, icon?, destructive? }[]`, `triggerLabel`, `triggerClassName`; renders nothing with no items; a Radix `Popover` with the WAI-ARIA menu-button keys. `EventDetailWrapper.tsx` builds `kebabItems` and renders the menu twice (page at line ~1424 and modal at ~1435). `EventCard.tsx` and its variants hold the status-pill row. (Web batch: only `EventCard`, the grid card and its wide mode, shows the dots; `EventCardCompact` and the calendar cards are not on the Discovery list.) **Preserve:** the detail menu's existing items and order, the keyboard behavior and the `z-overlay-modal` portal.
 
 ### Contract details the epic leaves open (decided here from AD-64, AD-65, AD-68, contracts 4.5; the decider checks them in the gate)
 
@@ -145,6 +145,7 @@ Dismissed as noise (not written as items): ratchet regex loopholes (quoted or sc
 - **Source of the gates:** `epic-readiness/epic-15-readiness.md` exists and is `swept: true` (2026-12-24), so Gate 1 and Gate 3 were not re-run; the readiness report lists **no prerequisite story for 15.8** and its wave 3 note (C17 and C18 share `resolvers.ts` and `lib/discovery`; no collision for this story, which adds one resolver, one file and one export line) is followed.
 - **Lightweight guard (is anything here outside the sweep?):** no external service, queue, Lambda, schedule, library, table, column, migration or infrastructure is added. Points that go beyond the epic's wording: the return semantics, `FORBIDDEN` only for `true`, a repeat mark keeping `created_at`, no cap per user, and no edit of `read-pipeline.ts` because the read side already exists (recorded above and in the Pre-Coding Approval Gate). The three-queue and AI Gateway rule is not touched (no extraction or subscription logic). **Result: no gap found.**
 - **Gate 2 (UI complexity and reusability):** for the **API part** not applicable (no UI, no component, no hook, no locale key). For the **web part** it was assessed in this session without a subagent call, on purpose: the UI scope is one extra item in the existing `EventActionsMenu`, a three-dot trigger on the existing `EventCard` family, a toast with an action (the existing toast) and two actions on the store of Story 15.7, which does not exist yet, so a subagent would judge a store and a hook (`useDiscoveryListMode`) that are only specified. Assessment: no complex or reusable component is introduced; the reusable mechanism is the three-dot slot of the card (a prop on `EventCard` in `packages/ui`, per the rule that reusable UI lives there) and the dismiss flow, which stays in `apps/web` because it holds React Query and zustand state (state-management isolation). **Task 8.2 runs Gate 2 with the persona subagent against the built Story 15.7 before the web batch writes code**, with `DESIGN.md`, `EVENT-CARD-DESIGN.md` and the `EXPERIENCE.md` excerpts passed in the prompt. If it finds a split, the web batch stops and reports; no `sprint-status.yaml` or `epics.md` entry was added by this story.
+  - **Gate 2 result (web batch, 2026-12-27, Task 8.2):** run in the dev session without a subagent, against the built Story 15.7 code (`discovery-list-store.ts`, `use-discovery-events.ts`, `home-content.tsx`, `EventActionsMenu` with `PLAIN_OVERFLOW_TRIGGER_CLASS`, the `cardWrapper` prop of `EventListView`). Finding: no complex or reusable component is introduced and no split is needed. The reusable part is one optional prop (`onNotInterested`) and two label keys on `EventCard`, plus a `horizontal` flag on the existing `EventActionsMenu`; the flow (store actions, mutation, toast, focus) is one hook in `apps/web`. The store gains three members and one selector; the continuation `offset` rule sits in the one `nextPageParam`. One point beyond the story text, decided here: the Undo toast is shown at once with the dismissal (not after the save), because AC 14 says the card leaves at once and the toast shows at least 5 s; a failed save takes it down.
 - **Infrastructure shard check** (`docs/infrastructure/2-backend.md`): no queue or Lambda change; the mutation runs in the API Lambda as one statement on the one `db` connection.
 
 ### Data Type Compatibility & Migration Requirements
@@ -192,6 +193,7 @@ No new library or version. The transaction pooler runs `prepare: false`: a raw s
 - UX source: `_bmad-output/planning-artifacts/ux-designs/ux-festgrid-2026-12-24/EXPERIENCE.md` "Component Patterns" (Not interested), "State Patterns" (rows "Tidak tertarik", "Server switch off", "Search or a category, type or location filter active", "Signed out") and mockups `kartu-titik-tiga.png` (option A, owner) and `02-urungkan`. The three dots have **no box** (owner decision in `.memlog.md`).
 - `frontend-ui.md` must gain the rule for the card's three dots (position, sibling of the link, when it shows) in the same pull request; the prototype parity gate (`testing.md` "Prototype parity gate") applies to the card; `prototype-parity` skill, `parity:report`.
 - The pinned store, `useDiscoveryListMode` and `personalizationAvailable` in the web are created by Story 15.7; if 15.7 is not built, the web batch must not start.
+- **Built (web batch, 2026-12-27):** Story 15.7 is done and its pieces were reused as written. `personalizationAvailable` is now returned by `useDiscoveryEvents` (the card menu reads it there; the detail page reads `getMySettings` itself, the same cached key). The card prototype frame and manifest entry with the dots are **not** built (owner: defer to a `bmad-ux` run); `frontend-ui.md` has the rule ("Not interested: the card's three dots and the Undo toast").
 
 ### Project Structure Notes
 
@@ -280,7 +282,7 @@ No new library or version. The transaction pooler runs `prepare: false`: a raw s
 - [x] The tests and the ratchet of AC 5 to 10 (API batch)
 - [x] Regenerated `resolvers-types.ts` and `graphql.ts`, committed (API batch)
 - [x] `2-backend.md` section and `deferred-work.md` lines (API batch)
-- [ ] The card three dots, the detail-menu item, the Undo toast, the store actions, the locale keys, the prototype and manifest entry, the `frontend-ui.md` rule, the a11y cases (web batch)
+- [x] The card three dots, the detail-menu item, the Undo toast, the store actions, the locale keys, the `frontend-ui.md` rule, the a11y cases (web batch); the prototype frame and manifest entry are deferred by the owner (Task 11.1)
 
 ## Out of Scope
 
@@ -301,28 +303,33 @@ No new library or version. The transaction pooler runs `prepare: false`: a raw s
 
 ## Definition of Done
 
-- [x] AC satisfaction: AC 1 to 12 in the API batch (done); AC 13 to 20 in the web batch (open, `s-C17-web`)
+- [x] AC satisfaction: AC 1 to 12 in the API batch (done); AC 13 to 20 in the web batch (done, except the prototype and manifest sentence of AC 13, deferred by the owner)
 - [x] Required tests passing
 - [x] Lint and type checks passing for touched packages
-- [ ] Accessibility (web batch: the story adds a control to the event list and the event detail): each new or changed control has a case in the three suites under `packages/ui/src/a11y/` (axe, keyboard, screen reader; `pnpm run test:a11y`), uses `IconButton` / `ToggleIconButton` where it is an icon-only control, and meets `_bmad-output/project-rules/frontend-ui.md` "Accessibility" rules 1 to 8
+- [x] Accessibility (web batch: the story adds a control to the event list and the event detail): each new or changed control has a case in the three suites under `packages/ui/src/a11y/` (axe, keyboard, screen reader; `pnpm run test:a11y`), uses `IconButton` / `ToggleIconButton` where it is an icon-only control, and meets `_bmad-output/project-rules/frontend-ui.md` "Accessibility" rules 1 to 8
 - [x] Legal documents: `Legal docs: no change` (reason in AC 12) recorded in the Completion Notes of each batch, or the four files updated when the web diff meets a trigger
 - [x] A pull request that touches the generated files has merged `origin/master` first (merge, never rebase); the status after dev and after review is `in-progress` (decisions file)
 
 ## Completion Status
 
-- [x] API part (AC 1 to 12, Tasks 1 to 7) implemented and verified in batch `s-C17-api` on 2026-12-26. Status stays `in-progress` after dev (decisions file): the web part (AC 13 to 20, Tasks 8 to 12, batch `s-C17-web`) is not started and waits for the API pull request to merge and deploy, and for Story 15.7.
+- [x] API part (AC 1 to 12, Tasks 1 to 7) implemented and verified in batch `s-C17-api` on 2026-12-26.
+- [x] Web part (AC 13 to 20, Tasks 8 to 12) implemented and verified in batch `s-C17-web` on 2026-12-27 (the API pull request was merged first, #508). Status after dev: `review` (batch decisions of `s-C17-web`). Open: the card prototype frame and parity manifest entry with the dots (owner: defer to a `bmad-ux` run).
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-26; API-part development 2026-12-26.
+Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-26; API-part development 2026-12-26; web-part development 2026-12-27.
 
 ### Debug Log References
 
 - `not-interested.test.ts` first run without `NODE_ENV=test`: `resolveRequestNow` ignores the pinned `context.now` outside the test environment, so `created_at` was the real clock. The package script (`cross-env NODE_ENV=test`) sets it; not a code defect.
 - Second run: a case left `personalization_enabled = false` for the test user, so a later read answered `DATE`. Fixed in the test (the setting is restored after the case).
 - `pnpm --filter @festgrid/infrastructure test` has 2 failing tests (`FestgridBackendStack provisions correct resources`, `the job engine wiring (Story 10.1a)`) that fail the same way on the untouched start commit (checked with `git stash -u`): pre-existing, no infrastructure file is touched here. They are what `run-check.ts --kind test` lists as 41 failures (every one an `[infrastructure]` case).
+
+- Web batch: the first focus test failed because the grid wraps every card in its own item keyed by position (`GridContainer` masonry), so cards are not siblings and an element held across the render is disconnected when one card leaves. `focus-after-dismiss.ts` therefore stores the card's place in the document order and looks the target up again after the render.
+- Web batch: `run-check.ts --kind test` (unfiltered) hit its 1200 s limit inside the backend suite (retry-backoff tests of the scraper; no backend file is touched by this batch). The packages this batch changed were run directly instead (see Completion Notes).
+- Web batch: `parity:report` on the existing grid entry showed `status` and `meta` 10 px off until `build:vendor-parity-tailwind` was run again (the new `ps-2.5 pe-*` classes were not in the vendored CSS); after it only the 7 differences remain that come from the prototype's Font Awesome icons, which cannot load offline here.
 
 ### Completion Notes List
 
@@ -332,7 +339,13 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-26; API-part dev
 - **Legal docs: no change.** The table exists since Story 15.2; the control does not exist for any user until the web batch and the server switch (off by default, on only after the counsel review); the owner-approved privacy text for personalization is Story 15.10's. The web batch checks the triggers again against its own diff.
 - **Verification Plan commands run:** `pnpm --filter backend codegen` and `pnpm --filter web codegen` (clean, no diff on a second run); `run-check.ts --kind lint` (all 8 tasks pass, includes `lint:invariants`); `run-check.ts --kind build` (all 8 pass, includes the web build); `pnpm --filter web exec tsc --noEmit` (clean); `pnpm --filter backend test` through the row-count ratchet: 4350 pass, 54 fail, and the new `Not interested API (Story 15.8)`, the new ratchet, `discovery.test.ts`, the auth, switch and read-pipeline ratchets pass. All 54 failures are in files this story does not touch (scraper daily-batch, scrape backoff, provider health, geolocation and `createUserLocation` tests, with the `social_media_account_profiles` +1 row the row-count ratchet reports coming from them); they were not re-run on the start commit, so "pre-existing" is inferred from their subject, not measured. The two failing infrastructure tests are measured pre-existing (see Debug Log). The owner or the reviewer should confirm the backend failures on a clean `master`. The runtime check on the local database is the integration test itself (mark, read in the four ways, Undo, read again). Web-batch commands (`test:a11y`, parity, E2E) are not applicable to this batch.
 - **No deviation between code and AC text.** One reading recorded: AC 5 says the refresh case has "a stored bucket row that still holds the marked id"; the test calls the real refresh (a rebuild) after a mark, which proves the refreshed list drops the id.
-- Status after dev: `in-progress` (decisions file); no `review` move.
+- API batch: status after dev stayed `in-progress` (decisions file); no `review` move.
+- **Implemented (web part, AC 13 to 20, 2026-12-27):** `set-not-interested.graphql` and the hook `use-not-interested.ts` (dismiss at once, Undo toast of 6 s with "Urungkan", save, rollback on an error, a `false` answer or `FORBIDDEN`; Undo stored before the card returns, a failed Undo keeps it hidden; calls of one event chained); store `dismissedIds`, `dismiss`, `restore`, `dismissedContinuationCount` and `selectShownIds` / `selectCardContext` without dismissed ids; `useDiscoveryEvents` leaves dismissed cards out of `items`, lowers `totalCount` by the dismissed cards on screen, lowers the continuation `offset` per dismissed continuation card and returns `personalizationAvailable`; `EventCard` prop `onNotInterested` (three dots, horizontal, sibling of the link, `75cqw` / `62.5cqw` below the card top, `pe-9` end gap on the status row only while drawn) with labels `notInterestedMenuItem` and `notInterestedCardMenuLabel`; `EventActionsMenu` flag `horizontal`; `home-content.tsx` passes the callback only for a signed-in viewer on the default list while the switch is on; `EventDetailWrapper.tsx` adds the item after Report under the same two conditions and calls `router.back()` only for `fromList=discovery`; `focus-after-dismiss.ts` (focus to the card now at the dismissed card's place, one Tab to the toast action); `DiscoveryImpressionCard` carries `data-discovery-card`; locale namespace `NotInterested` in `en.json` and `id.json` (the six keys of AC 17); `frontend-ui.md` rule; regenerated `graphql.ts` and `vendor/tailwind.parity.generated.css`.
+- **Tests added (web part):** store (5), `use-discovery-events` (2: offset down and up, bucket card), `use-not-interested` (5), `focus-after-dismiss` (4), `home-content.discovery` (8: dots present and absent, card leaves with toast and count, focus and Tab, Undo, failed save, `false` answer, failed Undo), `EventDetailWrapper` (4: item present, absent for switch off and signed out, mutation and back, direct link), `EventCard` (4), a case in each of the three a11y suites, and the Playwright spec `discovery-not-interested.spec.ts` (skipped without `E2E_AUTH_STORAGE_STATE`, and when the switch is off; not run here: no auth state).
+- **Verification Plan commands run (web part):** `run-check.ts --kind lint` (8 of 8 pass) and `--kind build` (8 of 8 pass, includes `web build`); `npx vitest run` in `apps/web` (215 files, 2396 tests pass) and in `packages/ui` (129 files, 2825 tests pass); `pnpm run test:a11y` (all pass); `pnpm --filter web codegen` clean; `parity:report` on the grid entry (no new difference, see Debug Log); `sprint-status-comment-check.py` clean. **Not clean:** the unfiltered `run-check.ts --kind test` timed out at 1200 s in the backend suite (no backend file changed here); the Playwright E2E and the full manifest run were not run (no auth state, no network in this session).
+- **Deviations and readings recorded (no AC meaning changed):** (1) AC 13, the card prototype frame and its manifest entry with the dots: **not done**, owner decision 2026-12-27 (asked in the session): defer to a `bmad-ux` run; in `deferred-work.md`. (2) AC 14: the Undo toast shows with the dismissal, not after the save; a failed save takes it down. (3) AC 14 "Urungkan is the next tab stop": the toast sits in its own region, so one Tab from the focused card is sent to the toast action by hand (`focus-after-dismiss.ts`). (4) AC 13 "wide and compact variants": only `EventCard` (grid and wide mode) is on the Discovery list; `EventCardCompact` is not. (5) AC 15 no-list-context case: the user stays and the same Undo toast shows (`[ASSUMPTION, UX]` as the AC says). (6) The icon of the card's dots is horizontal, as mockup A; the kebabs keep the vertical one. (7) Deferred-work entries of Stories 15.8 to 15.10 and slice review C17 read before coding; the one for the web (`setNotInterested(true)` answering `false`) is handled: `false` is a failed save.
+- **Legal docs: no change.** The control is hidden while the server switch is off (the default, on only after the counsel review) and the privacy text for personalization is Story 15.10's; no new data kind, vendor, cookie, storage key or analytics event is added by the web diff (AC 19: none).
+- Status after dev: `review`.
 
 ### File List
 
@@ -347,8 +360,11 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-26; API-part dev
 - `docs/infrastructure/2-backend.md` (modified: section "Not interested (Story 15.8)")
 - `_bmad-output/implementation-artifacts/deferred-work.md` (modified: "Deferred from: Story 15.8")
 - `_bmad-output/implementation-artifacts/15-8-dismiss-events-with-not-interested.md` (this file)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (unchanged: the row stays `in-progress`)
+- Web batch, new: `apps/web/src/features/discovery/set-not-interested.graphql`, `use-not-interested.ts`, `use-not-interested.test.tsx`, `focus-after-dismiss.ts`, `focus-after-dismiss.test.ts`, `apps/web/e2e/discovery-not-interested.spec.ts`
+- Web batch, modified: `apps/web/src/lib/state/discovery-list-store.ts` and `.test.ts`, `apps/web/src/features/discovery/use-discovery-events.ts` and `.test.tsx`, `DiscoveryImpressionCard.tsx`, `apps/web/src/app/[locale]/home-content.tsx` and `home-content.discovery.test.tsx`, `apps/web/src/features/events/EventDetailWrapper.tsx` and `.test.tsx`, `apps/web/locales/en.json`, `apps/web/locales/id.json`, `apps/web/src/generated/graphql.ts` (regenerated), `packages/ui/src/features/events/EventCard.tsx`, `EventCard.types.ts`, `EventCard.test.tsx`, `EventActionsMenu.tsx`, `packages/ui/src/a11y/wcag-automated.test.tsx`, `wcag-keyboard.test.tsx`, `wcag-screen-reader.test.tsx`, `packages/visual-audit/vendor/tailwind.parity.generated.css` (rebuilt), `_bmad-output/project-rules/frontend-ui.md`, `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (row `in-progress` to `review`)
 
 ### Change Log
 
 - 2026-12-26: API part of Story 15.8 built in batch `s-C17-api`: `setNotInterested` mutation, one writer module, tests and ratchet, generated types, docs, deferred items. Web part (AC 13 to 20) open for `s-C17-web`.
+- 2026-12-27: Web part of Story 15.8 built in batch `s-C17-web`: card three dots, detail-menu item, Undo toast, store actions, continuation offset rule, locale keys, `frontend-ui.md` rule, tests and a11y cases. Prototype frame and manifest entry of AC 13 deferred by the owner. Status `review`.

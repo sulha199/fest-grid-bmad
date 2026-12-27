@@ -1,12 +1,13 @@
 "use client"
 
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
-import { useGetEventBySlugQuery, useGetInstagramEmbedBySlugQuery, useGetInstagramEmbedForEventQuery, useGetRelatedEventIdsQuery, useGetEventsQuery, useToggleFavoriteMutation, useSetCalendarAdditionsMutation, useResolveScheduleTimezoneMutation, useMeQuery, useGetMySubscriptionsQuery, useSubscribeToAccountMutation, useRemoveSubscriptionMutation, SoftDeleteAction } from "@/generated/graphql"
+import { useGetEventBySlugQuery, useGetInstagramEmbedBySlugQuery, useGetInstagramEmbedForEventQuery, useGetRelatedEventIdsQuery, useGetEventsQuery, useToggleFavoriteMutation, useSetCalendarAdditionsMutation, useResolveScheduleTimezoneMutation, useMeQuery, useGetMySettingsQuery, useGetMySubscriptionsQuery, useSubscribeToAccountMutation, useRemoveSubscriptionMutation, SoftDeleteAction } from "@/generated/graphql"
 import { graphqlClient } from "@/lib/graphql-client"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { discoveryCardAnalytics, FROM_DISCOVERY } from "@/features/discovery/discovery-card-analytics"
 import { useLoginPrompt } from "@/components/providers/login-prompt-provider"
+import { useNotInterested } from "@/features/discovery/use-not-interested"
 import { BottomBarSlot, EventActionPanel, EventActionsMenu, EventHeaderActions, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, getEventActionLiveEnd, getOpenRegistrationWindow, getRegistrationWindowStatus, RegistrationSheet, formatScheduleDateRange, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
 import { mapGraphQLEventToDetailViewProps, useEventDetailViewLabels, useEventActionPanelLabels, useRegistrationSheetLabels, useEventTiersSectionLabels, ResolvedInstagramEmbed } from "./mapper"
 import { buildEventTiersSection, buildFromPriceText, todayIsoInZone, pickEventTierZone } from "./event-tiers-section"
@@ -23,7 +24,7 @@ import { useTranslations, useLocale } from "next-intl"
 import { usePostHog } from "@festgrid/analytics"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
-import { ChevronLeft, ChevronRight, Flag, Home, PencilLine } from "lucide-react"
+import { ChevronLeft, ChevronRight, EyeOff, Flag, Home, PencilLine } from "lucide-react"
 import { EventPageHeader, MODAL_LOADING_REGION_CLASS, MODAL_SCROLL_REGION_CLASS, PAGE_BODY_TOP_PADDING_CLASS, PAGE_HEADER_ROW_CLASS, PAGE_HEADER_SCROLL_PADDING, PAGE_HEADER_SELECTOR, PAGE_NAV_BUTTON_CLASS, PAGE_ROUND_BUTTON_CLASS } from "./EventPageHeader"
 import { CorrectionDialog } from "./correction-dialog"
 import { ReportDialog } from "./report-dialog"
@@ -121,6 +122,11 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   const viewerTimezone = useViewerTimezoneState()
   const posthog = usePostHog()
   const t = useTranslations("EventDetailsPage")
+  const tNotInterested = useTranslations("NotInterested")
+  // Story 15.8 AC 15: "Not interested" is offered to a signed-in user while the server switch is on (the same `getMySettings` read, one request per
+  // user and key, as the Discovery list).
+  const { markNotInterested } = useNotInterested()
+  const mySettings = useGetMySettingsQuery(graphqlClient, undefined, { enabled: !!session })
   const labels = useEventDetailViewLabels()
   const panelLabels = useEventActionPanelLabels()
   const sheetLabels = useRegistrationSheetLabels()
@@ -1429,6 +1435,20 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     { label: t("correctDataMenuItemLabel"), onClick: openFromKebab(() => setIsCorrectionDialogOpen(true)), icon: <PencilLine aria-hidden="true" /> },
     { label: t("reportMenuItemLabel"), onClick: openFromKebab(() => setIsReportDialogOpen(true)), icon: <Flag aria-hidden="true" />, destructive: true },
   ]
+  // Story 15.8 AC 15: first in the list of items? No: after the existing ones, so their order and keyboard behaviour stay. It sends the mutation, then
+  // returns to the list the page was opened from (`fromList=discovery`), where the card is already gone; with no list context the user stays.
+  if (session && eventId && mySettings.data?.mySettings?.personalizationAvailable === true) {
+    kebabItems.push({
+      label: tNotInterested("menuItem"),
+      onClick: () => {
+        void markNotInterested(eventId).then((stored) => {
+          if (stored && fromDiscovery) router.back()
+        })
+      },
+      icon: <EyeOff aria-hidden="true" />,
+      destructive: false,
+    })
+  }
   const showKebab = !isPending && !error && !!mappedProps
   const pageKebab = showKebab ? <EventActionsMenu items={kebabItems} triggerLabel={t("moreActionsButtonLabel")} triggerClassName={PAGE_ROUND_BUTTON_CLASS} /> : null
   // Owner prototype 2026-12-20: on phones Share and Favorite sit in the floating header (the bar is status + CTA); from `lg` the side card has them.

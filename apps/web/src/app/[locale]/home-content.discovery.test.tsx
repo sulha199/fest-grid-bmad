@@ -32,7 +32,7 @@ vi.mock('@festgrid/analytics', () => ({
   capturePostHogEvent: vi.fn(),
   useFeatureFlagVariant: () => ({ settled: true, variant: 'test' }),
 }))
-const toastMock = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn() }))
+const toastMock = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn() }))
 vi.mock('sonner', () => ({ toast: toastMock }))
 vi.mock('@/lib/graphql-client', async () => {
   const { GraphQLClient } = await import('graphql-request')
@@ -83,13 +83,13 @@ const item = (id: string, favorited = false) => ({
   durableThumbnailUrl: null, location: null, locationKeywords: null, types: ['FESTIVAL'], categories: ['MUSIC'], highlight: null, schedules: [],
 })
 const bucket = ['a1', 'a2', 'a3']
-const api = { calls: [] as Array<{ op: string; variables: any }>, refreshOrder: bucket, refreshFails: false, order: bucket, favoriteFails: false }
+const api = { calls: [] as Array<{ op: string; variables: any }>, refreshOrder: bucket, refreshFails: false, order: bucket, favoriteFails: false, personalizationAvailable: true, notInterested: 'ok' as 'ok' | 'false' | 'error' }
 
 const server = setupServer(
   graphql.operation(async ({ query, variables }) => {
     const op = /(query|mutation)\s+(\w+)/.exec(query)![2]!
     api.calls.push({ op, variables })
-    if (op === 'getMySettings') return HttpResponse.json({ data: { mySettings: { id: 's', hidePastEventsAfterDays: 0, pushNotificationsEnabled: false, keepViewHistory: true, personalizationAvailable: true, createdAt: 'x', updatedAt: 'x' } } })
+    if (op === 'getMySettings') return HttpResponse.json({ data: { mySettings: { id: 's', hidePastEventsAfterDays: 0, pushNotificationsEnabled: false, keepViewHistory: true, personalizationAvailable: api.personalizationAvailable, createdAt: 'x', updatedAt: 'x' } } })
     if (op === 'me') return HttpResponse.json({ data: { me: { id: 'u', timezone: 'Asia/Jakarta' } } })
     if (op === 'refreshDiscoveryBucket') {
       if (api.refreshFails) return HttpResponse.json({ errors: [{ message: 'budget' }], data: null })
@@ -102,6 +102,11 @@ const server = setupServer(
       return HttpResponse.json({ data: { events: { items: api.order.map((id) => item(id)), hasMore: false, totalCount: 3, discovery: { ids: api.order, generatedAt: 'g1', stale: false, source: 'OWN' } } } })
     }
     if (op === 'getEvents') return HttpResponse.json({ data: { events: { items: [item('f1')], hasMore: false, totalCount: 1 } } })
+    if (op === 'setNotInterested') {
+      if (api.notInterested === 'error' && variables.value === true) return HttpResponse.json({ errors: [{ message: 'no', extensions: { code: 'FORBIDDEN' } }], data: null })
+      if (api.notInterested === 'error') return HttpResponse.json({ errors: [{ message: 'no' }], data: null })
+      return HttpResponse.json({ data: { setNotInterested: api.notInterested !== 'false' } })
+    }
     if (op === 'toggleFavorite') {
       if (api.favoriteFails) return HttpResponse.json({ errors: [{ message: 'no' }], data: null })
       return HttpResponse.json({ data: { toggleFavorite: { eventId: variables.eventId, isFavorited: true, favoriteCount: 1 } } })
@@ -133,7 +138,7 @@ async function openMenuAndRefresh() {
 
 beforeEach(() => {
   api.calls = []
-  Object.assign(api, { refreshOrder: bucket, refreshFails: false, order: bucket, favoriteFails: false })
+  Object.assign(api, { refreshOrder: bucket, refreshFails: false, order: bucket, favoriteFails: false, personalizationAvailable: true, notInterested: 'ok' })
   urlState.values = {}
   urlState.defaults = {}
   mockSession = { user: { id: 'u1' } }
@@ -390,5 +395,125 @@ describe('HomeContent: the Discovery list (Story 15.7)', () => {
     server.use(graphql.query('getDiscovery', () => HttpResponse.json({ errors: [{ message: 'boom' }], data: null })))
     renderPage()
     expect(await screen.findByText(enMessages.DiscoveryPage.errorState)).toBeInTheDocument()
+  })
+
+  describe('Not interested (Story 15.8 AC 13, 14, 20)', () => {
+    const cardMenu = (index: number) => screen.getAllByRole('button', { name: 'More actions for this event' })[index]!
+    async function dismissCard(index: number) {
+      fireEvent.click(cardMenu(index))
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Not interested' }))
+    }
+    const undoAction = () => (toastMock.mock.calls.at(-1)![1] as { action: { label: string; onClick: () => void }; duration: number }).action
+
+    it('a signed-in viewer on the default list has three dots on each card, a sibling of the card link, with one item', async () => {
+      renderPage()
+      await screen.findByText('Event a1')
+      await waitFor(() => expect(screen.getAllByRole('button', { name: 'More actions for this event' })).toHaveLength(3))
+      const dots = cardMenu(0)
+      const link = dots.closest('article')!.querySelector('[data-event-card-link]')!
+      expect(link.contains(dots)).toBe(false)
+      fireEvent.click(dots)
+      expect(await screen.findAllByRole('menuitem')).toHaveLength(1)
+    })
+
+    it('shows no dots for a signed-out visitor, with the server switch off, or off the default list', async () => {
+      mockSession = null
+      const first = renderPage()
+      await screen.findByText('Event a1')
+      expect(screen.queryByRole('button', { name: 'More actions for this event' })).toBeNull()
+      first.unmount()
+      mockSession = { user: { id: 'u1' } }
+      api.personalizationAvailable = false
+      useDiscoveryListStore.getState().clear()
+      resetDiscoveryVisitForTests()
+      const second = renderPage()
+      await screen.findByText('Event a1')
+      await waitFor(() => expect(ops('getMySettings').length).toBeGreaterThan(0))
+      expect(screen.queryByRole('button', { name: 'More actions for this event' })).toBeNull()
+      second.unmount()
+      api.personalizationAvailable = true
+      urlState.values = { q: 'rock' }
+      renderPage()
+      await screen.findByText('Event f1')
+      expect(screen.queryByRole('button', { name: 'More actions for this event' })).toBeNull()
+    })
+
+    it('the card leaves at once, the toast offers Urungkan for at least 5 s, and the save is sent', async () => {
+      renderPage()
+      await screen.findByText('Event a1')
+      await waitFor(() => expect(screen.getAllByRole('button', { name: 'More actions for this event' })).toHaveLength(3))
+      await dismissCard(1)
+      await waitFor(() => expect(screen.queryByText('Event a2')).toBeNull())
+      expect(screen.getAllByText(/^Event a\d$/).map((n) => n.textContent)).toEqual(['Event a1', 'Event a3'])
+      expect(toastMock).toHaveBeenCalledWith('Hidden from Discovery', expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) }))
+      expect((toastMock.mock.calls.at(-1)![1] as { duration: number }).duration).toBeGreaterThanOrEqual(5000)
+      await waitFor(() => expect(ops('setNotInterested')).toHaveLength(1))
+      expect(ops('setNotInterested')[0]!.variables).toEqual({ eventId: 'a2', value: true })
+      expect(screen.getByTestId('discovery-event-count')).toHaveTextContent('2')
+      // No analytics event for Not interested, and no id in any capture.
+      expect(mockPosthog.capture).not.toHaveBeenCalledWith(expect.stringMatching(/interested/i), expect.anything())
+    })
+
+    it('focus moves to the next card, and one Tab goes on to the toast action', async () => {
+      renderPage()
+      await screen.findByText('Event a1')
+      await waitFor(() => expect(screen.getAllByRole('button', { name: 'More actions for this event' })).toHaveLength(3))
+      const toastButton = document.createElement('button')
+      toastButton.setAttribute('data-button', 'true')
+      const region = document.createElement('div')
+      region.setAttribute('data-sonner-toast', '')
+      region.appendChild(toastButton)
+      document.body.appendChild(region)
+      await dismissCard(0)
+      await waitFor(() => expect(screen.queryByText('Event a1')).toBeNull())
+      const nextLink = screen.getByText('Event a2').closest('[data-event-card-link]') as HTMLElement
+      await waitFor(() => expect(document.activeElement).toBe(nextLink))
+      fireEvent.keyDown(nextLink, { key: 'Tab' })
+      expect(document.activeElement).toBe(toastButton)
+      region.remove()
+    })
+
+    it('Urungkan sends the Undo and the card returns in place', async () => {
+      renderPage()
+      await screen.findByText('Event a1')
+      await waitFor(() => expect(screen.getAllByRole('button', { name: 'More actions for this event' })).toHaveLength(3))
+      await dismissCard(1)
+      await waitFor(() => expect(screen.queryByText('Event a2')).toBeNull())
+      await act(async () => { undoAction().onClick() })
+      await waitFor(() => expect(screen.getAllByText(/^Event a\d$/).map((n) => n.textContent)).toEqual(['Event a1', 'Event a2', 'Event a3']))
+      expect(ops('setNotInterested').map((c) => c.variables.value)).toEqual([true, false])
+    })
+
+    it('a failed save returns the card and shows the error toast (a FORBIDDEN answer does the same)', async () => {
+      api.notInterested = 'error'
+      renderPage()
+      await screen.findByText('Event a1')
+      await waitFor(() => expect(screen.getAllByRole('button', { name: 'More actions for this event' })).toHaveLength(3))
+      await dismissCard(0)
+      await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('Could not save. The event is back.'))
+      expect(await screen.findByText('Event a1')).toBeInTheDocument()
+    })
+
+    it('the answer false (nothing stored) is a failed save too', async () => {
+      api.notInterested = 'false'
+      renderPage()
+      await screen.findByText('Event a1')
+      await waitFor(() => expect(screen.getAllByRole('button', { name: 'More actions for this event' })).toHaveLength(3))
+      await dismissCard(2)
+      await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('Could not save. The event is back.'))
+      expect(await screen.findByText('Event a3')).toBeInTheDocument()
+    })
+
+    it('a failed Undo keeps the card hidden and shows the error toast', async () => {
+      renderPage()
+      await screen.findByText('Event a1')
+      await waitFor(() => expect(screen.getAllByRole('button', { name: 'More actions for this event' })).toHaveLength(3))
+      await dismissCard(1)
+      await waitFor(() => expect(ops('setNotInterested')).toHaveLength(1))
+      api.notInterested = 'error'
+      await act(async () => { undoAction().onClick() })
+      await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('Could not undo. Try again.'))
+      expect(screen.queryByText('Event a2')).toBeNull()
+    })
   })
 })

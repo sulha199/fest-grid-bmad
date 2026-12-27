@@ -21,6 +21,7 @@ import {
   bumpListEpoch,
   claimRebuildAsk,
   discoveryViewerKey,
+  dismissedContinuationCount,
   freezePersonalized,
   getFrozenPersonalized,
   getVisitDay,
@@ -167,19 +168,37 @@ function nextPageParam(
   // A request that began under an older order answered no cards and counted nothing: ask again from the order that is pinned now.
   const wasStale = (lastPage as DiscoveryPage).staleRequest === true
   // `hasMore` is read from continuation answers only; a first page or an ids slice from a bucket says false and is ignored.
+  // Story 15.8: a dismissed continuation card has left the server's date order, so the offset is lowered by one for each (Undo raises it).
+  const dismissedInContinuation = dismissedContinuationCount(useDiscoveryListStore.getState(), list, viewer)
   if (lastParam.kind === "continuation" && !wasStale) {
     return lastPage.events.hasMore
-      ? { kind: "continuation", offset: lastParam.offset + DISCOVERY_PAGE_SIZE, excludeIds: lastParam.excludeIds }
+      ? {
+          kind: "continuation",
+          // The continuation cards loaded so far, less those that left the server's order (a dismissed card; Undo puts it back). Not
+          // `lastParam.offset + 10`: it would keep the correction of a card whose Undo came later.
+          offset: Math.max(0, pinned.continuation.length - dismissedInContinuation),
+          excludeIds: lastParam.excludeIds,
+        }
       : undefined
   }
   if (pinned.entries.length === 0) {
     // The date-order first page is the first page of the continuation.
-    if (wasStale) return { kind: "continuation", offset: pinned.continuation.length, excludeIds: [] }
-    return lastPage.events.hasMore ? { kind: "continuation", offset: DISCOVERY_PAGE_SIZE, excludeIds: [] } : undefined
+    if (wasStale) return { kind: "continuation", offset: Math.max(0, pinned.continuation.length - dismissedInContinuation), excludeIds: [] }
+    return lastPage.events.hasMore
+      ? {
+          kind: "continuation",
+          offset: dismissedInContinuation === 0 ? DISCOVERY_PAGE_SIZE : Math.max(0, pinned.continuation.length - dismissedInContinuation),
+          excludeIds: [],
+        }
+      : undefined
   }
   if (pinned.requestedCount < pinned.entries.length) return { kind: "ids", from: pinned.requestedCount }
   // The continuation starts: `excludeIds` is the pinned entries, frozen now and copied to every later page.
-  return { kind: "continuation", offset: pinned.continuation.length, excludeIds: pinned.entries.map((entry) => entry.id) }
+  return {
+    kind: "continuation",
+    offset: Math.max(0, pinned.continuation.length - dismissedInContinuation),
+    excludeIds: pinned.entries.map((entry) => entry.id),
+  }
 }
 
 function sameIds(a: string[], b: string[]): boolean {
@@ -420,15 +439,22 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
     }
   }, [enabled, ready, firstLoaded, list, viewer, signedIn, personalizationAvailable, personalized, mutate, timezone, coordinate, queryClient, queryKey])
 
+  // Story 15.8: a dismissed card leaves the list at once (the id stays pinned, so Undo puts it back in place); the server drops it on every read.
+  const dismissedIds = useDiscoveryListStore((state) => state.dismissedIds)
   const pages = query.data?.pages
-  const items = useMemo(() => (pages ?? []).flatMap((page) => page.events.items), [pages])
+  const allItems = useMemo(() => (pages ?? []).flatMap((page) => page.events.items), [pages])
+  const items = useMemo(
+    () => (dismissedIds.length === 0 ? allItems : allItems.filter((item) => !dismissedIds.includes(item.id))),
+    [allItems, dismissedIds],
+  )
+  const dismissedShown = allItems.length - items.length
 
   return {
     queryKey,
     data: query.data,
     items,
     /** The count of the time window (the title row), from the first answer. */
-    totalCount: pages?.[0]?.events.totalCount,
+    totalCount: pages?.[0]?.events.totalCount === undefined ? undefined : Math.max(0, pages[0]!.events.totalCount - dismissedShown),
     status: query.status,
     error: query.error,
     fetchNextPage: query.fetchNextPage,
@@ -438,5 +464,7 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
     isBuilding: isRebuilding || isRefreshing,
     isRefreshing,
     refreshDiscovery,
+    /** Story 15.8: the server switch (AD-69 rule 1) as `getMySettings` says it; false for a signed-out viewer and while the read is pending. */
+    personalizationAvailable,
   }
 }

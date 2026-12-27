@@ -970,3 +970,16 @@ describe('screen reader: Discovery list options and pull indicator (Story 15.7)'
     if (phase === 'armed') expect(has(log, 'Slide up to cancel')).toBe(true);
   });
 });
+
+describe('screen reader: the card three dots (Story 15.8)', () => {
+  it('speaks one named button with a popup menu beside the card link, then the open menu with its one item', async () => {
+    const { container } = render(<EventCard eventName="Summer Music Festival" startDate="2999-08-15" href="/en/events/summer" onNotInterested={() => undefined} />);
+    let log = await spoken(container, 40);
+    expect(log.some((p) => p.startsWith('button, More actions for this event') && p.includes('has popup menu'))).toBe(true);
+    expect(has(log, 'graphics-document')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for this event' }));
+    log = await spoken(document.body, 80);
+    expect(log.some((p) => p.startsWith('menu') && p.includes('More actions for this event'))).toBe(true);
+    expect(has(log, 'menuitem, Not interested')).toBe(true);
+  });
+});

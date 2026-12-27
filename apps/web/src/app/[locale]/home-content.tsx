@@ -17,6 +17,8 @@ import { useRouter } from "@/i18n/navigation"
 import { useDiscoveryEvents, asEventListItems } from "@/features/discovery/use-discovery-events"
 import { useDiscoveryListMode } from "@/features/discovery/use-discovery-list-mode"
 import { DiscoveryImpressionCard } from "@/features/discovery/DiscoveryImpressionCard"
+import { useNotInterested } from "@/features/discovery/use-not-interested"
+import { findDismissedCardSlot, findOpenMenuCard, focusAfterDismiss } from "@/features/discovery/focus-after-dismiss"
 import { discoveryCardAnalytics } from "@/features/discovery/discovery-card-analytics"
 import { useSearchParams } from "next/navigation"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
@@ -96,6 +98,8 @@ export function HomeContent() {
   const { isDiscoveryList, list: discoveryList } = useDiscoveryListMode()
   const discovery = useDiscoveryEvents({ list: discoveryList, enabled: isDiscoveryList })
   const tRefresh = useTranslations('DiscoveryRefresh')
+  const tNotInterested = useTranslations('NotInterested')
+  const { markNotInterested } = useNotInterested()
   const [menuOpenRaw, setMenuOpen] = useState(false)
   const menuOpen = isDiscoveryList && menuOpenRaw
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -430,6 +434,8 @@ export function HomeContent() {
                   typeLabels,
                   dayOfWeekLabels,
                   favoriteToggle: tEventCard('favoriteToggle'),
+                  notInterestedMenuItem: tNotInterested('menuItem'),
+                  notInterestedCardMenuLabel: tNotInterested('cardMenuLabel'),
                   tillLabel: tEventCard('tillLabel'),
                   statusEnded: tEventCard('statusEnded'),
                   statusHappeningNow: tEventCard('statusHappeningNow'),
@@ -472,6 +478,16 @@ export function HomeContent() {
                       }
                       toggleFavorite({ eventId: event.id })
                     },
+                    // Story 15.8 AC 13: only a signed-in viewer on the default list while the server switch is on (contracts 4.5 "control hidden").
+                    onNotInterested:
+                      isDiscoveryList && session && discovery.personalizationAvailable
+                        ? () => {
+                            // Read before the menu closes and the card leaves: where the focus goes next.
+                            const slot = findDismissedCardSlot(findOpenMenuCard())
+                            void markNotInterested(event.id)
+                            focusAfterDismiss(slot)
+                          }
+                        : undefined,
                     onClick: () => {
                       if (isDiscoveryList) {
                         // Story 15.7: nothing but `fromList=discovery` (no id, no filters); the order is in the pinned store.

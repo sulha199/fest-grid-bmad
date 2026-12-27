@@ -50,6 +50,8 @@ const api = {
   idsDelayMs: 0,
   todayDelayMs: 0,
   settingsDelayMs: 0,
+  /** Story 15.8: the ids the server drops (the caller's Not interested marks), from every date-order read. */
+  marked: [] as string[],
 }
 
 const server = setupServer(
@@ -81,7 +83,7 @@ const server = setupServer(
         return HttpResponse.json({ data: { events: { items: input.ids.map(item), hasMore: false, totalCount: 99, discovery: { ids: [], generatedAt: null, stale: false, source: api.source } } } })
       }
       if (input.excludeIds) {
-        const pool = api.dateOrder.filter((id) => !input.excludeIds.includes(id))
+        const pool = api.dateOrder.filter((id) => !input.excludeIds.includes(id) && !api.marked.includes(id))
         const slice = pool.slice(offset, offset + limit)
         return HttpResponse.json({ data: { events: { items: slice.map(item), hasMore: offset + limit < pool.length, totalCount: 99, discovery: { ids: [], generatedAt: null, stale: false, source: 'DATE' } } } })
       }
@@ -112,7 +114,7 @@ beforeEach(() => {
   flagCalls.length = 0
   flagResult = { settled: true, variant: 'test' }
   mockSession = { user: { id: 'u1' } }
-  Object.assign(api, { bucket: range('b', 12), source: 'OWN', stale: false, dateOrder: range('d', 25), personalizationAvailable: true, refreshBucket: null, refreshFails: false, failFirst: false, refreshDelayMs: 0, idsDelayMs: 0, todayDelayMs: 0, settingsDelayMs: 0 })
+  Object.assign(api, { bucket: range('b', 12), source: 'OWN', stale: false, dateOrder: range('d', 25), personalizationAvailable: true, refreshBucket: null, refreshFails: false, failFirst: false, refreshDelayMs: 0, idsDelayMs: 0, todayDelayMs: 0, settingsDelayMs: 0, marked: [] })
   tzState = { timezone: 'Asia/Jakarta', settled: true }
   useDiscoveryListStore.getState().clear()
   useViewerLocationStore.setState({ coordinate: null, permissionStatus: 'prompt' })
@@ -163,6 +165,41 @@ describe('useDiscoveryEvents (Story 15.7 AC 3)', () => {
     const cont2 = discoveryCalls()[3]
     expect(cont2).toMatchObject({ offset: 10, input: { excludeIds: api.bucket } }) // frozen: same ids, offset counts within the continuation
     expect(selectShownIds(useDiscoveryListStore.getState(), DiscoveryList.Anytime, 'u1')).toHaveLength(12 + 20)
+  })
+
+  it('Not interested: a dismissed continuation card lowers the next offset by one, Undo raises it, and the card leaves items and the count (Story 15.8)', async () => {
+    api.bucket = range('b', 10)
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    await act(async () => { await result.current.fetchNextPage() })
+    expect(discoveryCalls()[1]).toMatchObject({ offset: 0, input: { excludeIds: api.bucket } }) // the first continuation page
+    await waitFor(() => expect(result.current.items).toHaveLength(20))
+    // A card of the continuation is dismissed: it is out of the items and the count, and the server's date order is one shorter.
+    api.marked = ['d3']
+    act(() => useDiscoveryListStore.getState().dismiss('d3'))
+    expect(result.current.items.map((e) => e.id)).not.toContain('d3')
+    expect(result.current.items).toHaveLength(19)
+    expect(result.current.totalCount).toBe(98)
+    await act(async () => { await result.current.fetchNextPage() })
+    expect(discoveryCalls()[2]).toMatchObject({ offset: 9, input: { excludeIds: api.bucket } })
+    await waitFor(() => expect(result.current.items).toHaveLength(29)) // d11 to d20 (the server's order is one shorter), no card twice
+    // Undo: the card is back in place and the offset is the full count again.
+    api.marked = []
+    act(() => useDiscoveryListStore.getState().restore('d3'))
+    expect(result.current.items.map((e) => e.id)).toContain('d3')
+    expect(result.current.totalCount).toBe(99)
+    await act(async () => { await result.current.fetchNextPage() })
+    expect(discoveryCalls()[3]).toMatchObject({ offset: 20 }) // the 20 loaded continuation cards are all back in the server's order
+  })
+
+  it('Not interested: a dismissed card of the bucket part does not change the continuation offset (the id stays in entries)', async () => {
+    api.bucket = range('b', 10)
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    act(() => useDiscoveryListStore.getState().dismiss('b2'))
+    await act(async () => { await result.current.fetchNextPage() })
+    // `excludeIds` still holds the dismissed id (it stays in entries), and the date order is not shortened.
+    expect(discoveryCalls()[1]).toMatchObject({ offset: 0, input: { excludeIds: api.bucket } })
   })
 
   it('ends when a continuation answer says hasMore false', async () => {
