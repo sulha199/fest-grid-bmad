@@ -4666,3 +4666,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: slice review of C17, round 1 (2026-12-27). 5 findings."}
+
+  FIND-261227-ung:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Shared on-demand budget starved by next batches, discovered write cost per scroll page, control arm recorded, setNotInterested false on a merge loser",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: slice review of C17, round 2 (2026-12-27). 4 findings."}
