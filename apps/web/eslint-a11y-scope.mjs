@@ -7,6 +7,7 @@ import jsxA11y from "eslint-plugin-jsx-a11y";
 export const a11yFiles = [
   "src/components/layout/**/*.{ts,tsx}",
   "src/features/events/**/*.{ts,tsx}",
+  "src/features/discovery/**/*.{ts,tsx}",
   "src/app/[[]locale]/home-content.tsx",
   "src/app/[[]locale]/favorites/favorites-content.tsx",
   "src/app/[[]locale]/feed/feed-content.tsx",

@@ -38,6 +38,11 @@ export interface EventDiscoveryPanelProps extends Omit<FilterHubProps, 'labels' 
    */
   hideViewSwitcher?: boolean;
   /**
+   * Story 15.7: told whenever the filter drawer opens or closes (its state is private), so the page can switch the pull-to-refresh gesture off
+   * while the drawer is open. Optional: the widget embed and the other pages pass nothing.
+   */
+  onFilterDrawerOpenChange?: (open: boolean) => void;
+  /**
    * The page's `<h1>`, rendered right below the header card and above the results, as in the prototype frames (owner, 2026-12-22: the title
    * sits under the header, not above it). The panel owns the spacing (17 / 26 px under the header, 16 / 20 px above the list); pass the heading
    * element only, with its text styles (`text-lg sm:text-2xl font-bold tracking-tight`).

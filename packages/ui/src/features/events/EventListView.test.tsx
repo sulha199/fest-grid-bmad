@@ -105,6 +105,24 @@ describe('EventListView', () => {
     expect(screen.getByText('No events found')).toBeInTheDocument();
   });
 
+  it('wraps each card with cardWrapper when given (Story 15.7), and renders as before without it', () => {
+    render(
+      <EventListView
+        status="success"
+        events={mockEvents}
+        emptyState={<div>Empty</div>}
+        getCardProps={() => ({})}
+        cardWrapper={(event, card) => <div data-testid={`wrap-${event.id}`}>{card}</div>}
+        sentinelRef={vi.fn()}
+        isFetchingNextPage={false}
+        loadingMoreLabel="Loading more..."
+        endOfListLabel="End"
+      />
+    );
+    expect(screen.getByTestId('wrap-1')).toHaveTextContent('Summer Fest');
+    expect(screen.getByTestId('wrap-2')).toHaveTextContent('Winter Fest');
+  });
+
   it('renders success grid and derives schedules correctly (main schedule, then fallback)', () => {
     render(
       <EventListView

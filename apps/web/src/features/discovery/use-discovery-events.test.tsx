@@ -1,0 +1,459 @@
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { delay, graphql, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
+import { DiscoveryList, DiscoverySource } from '@/generated/graphql'
+import { useDiscoveryListStore, selectShownIds } from '@/lib/state/discovery-list-store'
+import { useViewerLocationStore } from '@/lib/state/viewer-location-store'
+import { resetDiscoveryVisitForTests, useDiscoveryEvents } from './use-discovery-events'
+
+// ---- seams: who is signed in, the viewer zone, the flag ----
+let mockSession: { user: { id: string } } | null = null
+vi.mock('@/components/providers/auth-session-provider', () => ({
+  useAuthSession: () => ({ session: mockSession, isLoading: false }),
+}))
+vi.mock('@/features/events/use-viewer-timezone', () => ({
+  useViewerTimezoneState: () => ({ timezone: 'Asia/Jakarta', settled: true }),
+}))
+let flagResult = { settled: true, variant: 'test' as string | null }
+const flagCalls: Array<{ key: string; options: { timeoutMs: number; enabled?: boolean } }> = []
+vi.mock('@festgrid/analytics', () => ({
+  useFeatureFlagVariant: (key: string, options: { timeoutMs: number; enabled?: boolean }) => {
+    flagCalls.push({ key, options })
+    return options.enabled === false ? { settled: true, variant: null } : flagResult
+  },
+}))
+
+// ---- the fake API ----
+interface Recorded { operation: string; variables: any }
+const requests: Recorded[] = []
+const item = (id: string) => ({
+  id, eventName: `Event ${id}`, slug: `event-${id}`, isFavorited: false, favoriteCount: 0, imageUrl: null,
+  durableImageUrl: null, durableThumbnailUrl: null, location: null, locationKeywords: null, types: null, categories: null,
+  highlight: null, schedules: [],
+})
+const range = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix}${i + 1}`)
+
+const api = {
+  bucket: range('b', 12),
+  source: 'OWN' as string,
+  stale: false,
+  dateOrder: range('d', 25),
+  personalizationAvailable: true,
+  refreshBucket: null as null | { ids: string[]; source: string; stale: boolean },
+  refreshFails: false,
+  failFirst: false,
+  refreshDelayMs: 0,
+}
+
+const server = setupServer(
+  graphql.operation(async ({ query, variables }) => {
+    const operation = /(query|mutation)\s+(\w+)/.exec(query)![2]!
+    requests.push({ operation, variables })
+    if (operation === 'getMySettings') {
+      return HttpResponse.json({ data: { mySettings: { id: 's', hidePastEventsAfterDays: 0, pushNotificationsEnabled: false, keepViewHistory: true, personalizationAvailable: api.personalizationAvailable, createdAt: 'x', updatedAt: 'x' } } })
+    }
+    if (operation === 'me') {
+      return HttpResponse.json({ data: { me: { id: 'u', timezone: 'Asia/Jakarta' } } })
+    }
+    if (operation === 'refreshDiscoveryBucket') {
+      if (api.refreshDelayMs) await delay(api.refreshDelayMs)
+      if (api.refreshFails) return HttpResponse.json({ errors: [{ message: 'budget' }], data: null })
+      const info = (api.refreshBucket ?? { ids: api.bucket, source: api.source, stale: false })
+      const one = { ids: info.ids, generatedAt: 'g2', stale: info.stale, source: info.source }
+      return HttpResponse.json({ data: { refreshDiscoveryBucket: { anytime: one, today: one, next7: one } } })
+    }
+    if (operation === 'getDiscovery') {
+      if (api.failFirst && !variables.input.ids && !variables.input.excludeIds) {
+        return HttpResponse.json({ errors: [{ message: 'boom' }], data: null })
+      }
+      const { input, limit, offset } = variables
+      if (input.ids) {
+        return HttpResponse.json({ data: { events: { items: input.ids.map(item), hasMore: false, totalCount: 99, discovery: { ids: [], generatedAt: null, stale: false, source: api.source } } } })
+      }
+      if (input.excludeIds) {
+        const pool = api.dateOrder.filter((id) => !input.excludeIds.includes(id))
+        const slice = pool.slice(offset, offset + limit)
+        return HttpResponse.json({ data: { events: { items: slice.map(item), hasMore: offset + limit < pool.length, totalCount: 99, discovery: { ids: [], generatedAt: null, stale: false, source: 'DATE' } } } })
+      }
+      const bucketed = api.source !== 'DATE' && input.personalized !== false
+      if (bucketed) {
+        return HttpResponse.json({ data: { events: { items: api.bucket.slice(0, limit).map(item), hasMore: false, totalCount: 99, discovery: { ids: api.bucket, generatedAt: 'g1', stale: api.stale, source: api.source } } } })
+      }
+      const slice = api.dateOrder.slice(offset, offset + limit)
+      return HttpResponse.json({ data: { events: { items: slice.map(item), hasMore: offset + limit < api.dateOrder.length, totalCount: 99, discovery: { ids: [], generatedAt: null, stale: api.stale, source: 'DATE' } } } })
+    }
+    return HttpResponse.json({ data: {} })
+  }),
+)
+
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+afterAll(() => server.close())
+
+let queryClient: QueryClient
+function wrapper({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+}
+const discoveryCalls = () => requests.filter((r) => r.operation === 'getDiscovery').map((r) => r.variables)
+const count = (operation: string) => requests.filter((r) => r.operation === operation).length
+
+beforeEach(() => {
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  requests.length = 0
+  flagCalls.length = 0
+  flagResult = { settled: true, variant: 'test' }
+  mockSession = { user: { id: 'u1' } }
+  Object.assign(api, { bucket: range('b', 12), source: 'OWN', stale: false, dateOrder: range('d', 25), personalizationAvailable: true, refreshBucket: null, refreshFails: false, failFirst: false, refreshDelayMs: 0 })
+  useDiscoveryListStore.getState().clear()
+  useViewerLocationStore.setState({ coordinate: null, permissionStatus: 'prompt' })
+  resetDiscoveryVisitForTests()
+})
+afterEach(() => {
+  cleanup()
+  queryClient.clear()
+})
+
+const mount = (opts?: Parameters<typeof useDiscoveryEvents>[0]) =>
+  renderHook(() => useDiscoveryEvents({ list: DiscoveryList.Anytime, ...opts }), { wrapper })
+
+describe('useDiscoveryEvents (Story 15.7 AC 3)', () => {
+  it('the first call has limit 10, offset 0, the list and personalized, and no ids', async () => {
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    const [first] = discoveryCalls()
+    expect(first).toMatchObject({ limit: 10, offset: 0, timezone: 'Asia/Jakarta', input: { list: 'ANYTIME', personalized: true } })
+    expect(first.input.ids).toBeUndefined()
+    expect(first.input.excludeIds).toBeUndefined()
+    expect(result.current.items).toHaveLength(10)
+    expect(result.current.totalCount).toBe(99)
+    expect(result.current.queryKey[0]).toBe('discovery')
+    const pinned = useDiscoveryListStore.getState().lists.ANYTIME!
+    expect(pinned.entries).toHaveLength(12)
+    expect(pinned.requestedCount).toBe(10)
+    expect(useDiscoveryListStore.getState().currentList).toBe('ANYTIME')
+  })
+
+  it('later pages send the next slice of the pinned ids, then the continuation with frozen excludeIds', async () => {
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    expect(result.current.hasNextPage).toBe(true)
+
+    await act(async () => { await result.current.fetchNextPage() })
+    const slice = discoveryCalls()[1]
+    expect(slice).toMatchObject({ limit: 10, offset: 0, input: { list: 'ANYTIME', ids: ['b11', 'b12'] } })
+    expect(useDiscoveryListStore.getState().lists.ANYTIME!.requestedCount).toBe(12) // advanced by the ids sent
+
+    await act(async () => { await result.current.fetchNextPage() })
+    const cont1 = discoveryCalls()[2]
+    expect(cont1).toMatchObject({ limit: 10, offset: 0, input: { list: 'ANYTIME', excludeIds: api.bucket } })
+    expect(cont1.input.ids).toBeUndefined()
+    expect(result.current.items.slice(12, 22).map((e) => e.id)).toEqual(range('d', 10))
+
+    await act(async () => { await result.current.fetchNextPage() })
+    const cont2 = discoveryCalls()[3]
+    expect(cont2).toMatchObject({ offset: 10, input: { excludeIds: api.bucket } }) // frozen: same ids, offset counts within the continuation
+    expect(selectShownIds(useDiscoveryListStore.getState(), DiscoveryList.Anytime, 'u1')).toHaveLength(12 + 20)
+  })
+
+  it('ends when a continuation answer says hasMore false', async () => {
+    api.dateOrder = range('d', 4)
+    api.bucket = range('b', 10)
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    await act(async () => { await result.current.fetchNextPage() })
+    await waitFor(() => expect(result.current.items).toHaveLength(14))
+    await waitFor(() => expect(result.current.hasNextPage).toBe(false))
+  })
+
+  it('a DATE first answer is the first page of the continuation: no entries, no excludeIds, offset advances by 10', async () => {
+    api.source = 'DATE'
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    const pinned = useDiscoveryListStore.getState().lists.ANYTIME!
+    expect(pinned.entries).toEqual([])
+    expect(pinned.continuation).toHaveLength(10)
+    expect(result.current.hasNextPage).toBe(true)
+    await act(async () => { await result.current.fetchNextPage() })
+    const second = discoveryCalls()[1]
+    expect(second).toMatchObject({ offset: 10, input: { list: 'ANYTIME' } })
+    expect(second.input.excludeIds).toBeUndefined()
+    expect(second.input.ids).toBeUndefined()
+  })
+
+  it('does not refetch on its own: a second mount of the hook reuses the cache', async () => {
+    const first = mount()
+    await waitFor(() => expect(first.result.current.status).toBe('success'))
+    first.unmount()
+    const second = mount()
+    await waitFor(() => expect(second.result.current.status).toBe('success'))
+    expect(discoveryCalls()).toHaveLength(1)
+  })
+
+  it('an unfinished first call shows the failure through status and keeps nothing pinned', async () => {
+    api.failFirst = true
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('error'))
+    expect(useDiscoveryListStore.getState().lists.ANYTIME).toBeUndefined()
+  })
+
+  it('sends the location only when the permission is granted and a coordinate exists', async () => {
+    useViewerLocationStore.setState({ coordinate: { latitude: -7.8, longitude: 110.4 }, permissionStatus: 'prompt' })
+    const denied = mount()
+    await waitFor(() => expect(denied.result.current.status).toBe('success'))
+    expect(discoveryCalls()[0].input.latitude).toBeUndefined()
+    denied.unmount()
+    queryClient.clear(); requests.length = 0; useDiscoveryListStore.getState().clear(); resetDiscoveryVisitForTests()
+
+    useViewerLocationStore.setState({ coordinate: { latitude: -7.8, longitude: 110.4 }, permissionStatus: 'granted' })
+    const granted = mount()
+    await waitFor(() => expect(granted.result.current.status).toBe('success'))
+    expect(discoveryCalls()[0].input).toMatchObject({ latitude: -7.8, longitude: 110.4 })
+  })
+})
+
+describe('the rebuild after a stale answer (AC 3)', () => {
+  it('asks once per visit, applies the new ids after the shown cards and keeps the cards on screen', async () => {
+    api.stale = true
+    api.refreshBucket = { ids: ['n1', 'n2', 'b1', 'n3'], source: 'OWN', stale: false }
+    const { result, rerender } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    await waitFor(() => expect(count('refreshDiscoveryBucket')).toBe(1))
+    await waitFor(() => expect(result.current.isBuilding).toBe(false))
+    const pinned = useDiscoveryListStore.getState().lists.ANYTIME!
+    expect(pinned.entries.map((e) => e.id).slice(0, 10)).toEqual(range('b', 10)) // cards already shown never move
+    expect(pinned.entries.slice(10).map((e) => e.id)).toEqual(['n1', 'n2', 'n3'])
+    expect(result.current.items.map((e) => e.id)).toEqual(range('b', 10))
+    rerender()
+    expect(count('refreshDiscoveryBucket')).toBe(1)
+    // The refresh mutation carries the viewer zone and no position without permission.
+    expect(requests.find((r) => r.operation === 'refreshDiscoveryBucket')!.variables).toEqual({ timezone: 'Asia/Jakarta' })
+  })
+
+  it('shows the building state while it runs', async () => {
+    api.stale = true
+    api.refreshDelayMs = 300
+    const { result } = mount()
+    await waitFor(() => expect(result.current.isBuilding).toBe(true))
+    await waitFor(() => expect(result.current.isBuilding).toBe(false))
+  })
+
+  it('a refused or failed rebuild is silent: the old list stays and nothing throws', async () => {
+    api.stale = true
+    api.refreshFails = true
+    const { result } = mount()
+    await waitFor(() => expect(count('refreshDiscoveryBucket')).toBe(1))
+    await waitFor(() => expect(result.current.isBuilding).toBe(false))
+    expect(result.current.status).toBe('success')
+    expect(useDiscoveryListStore.getState().lists.ANYTIME!.entries).toHaveLength(12)
+  })
+
+  it('a refusal that answers a DATE list changes nothing', async () => {
+    api.stale = true
+    api.refreshBucket = { ids: [], source: 'DATE', stale: true }
+    const { result } = mount()
+    await waitFor(() => expect(count('refreshDiscoveryBucket')).toBe(1))
+    await waitFor(() => expect(result.current.isBuilding).toBe(false))
+    expect(useDiscoveryListStore.getState().lists.ANYTIME!.entries).toHaveLength(12)
+  })
+
+  it('a signed-out visitor never calls the mutation', async () => {
+    mockSession = null
+    api.source = 'ANONYMOUS'
+    api.stale = true
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    expect(count('refreshDiscoveryBucket')).toBe(0)
+    expect(count('getMySettings')).toBe(0)
+  })
+
+  it('does not ask when personalization is not available', async () => {
+    api.stale = true
+    api.personalizationAvailable = false
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    expect(count('refreshDiscoveryBucket')).toBe(0)
+  })
+})
+
+describe('the control arm (AC 12)', () => {
+  it.each([
+    ['control', true, 'control', false],
+    ['no answer in time', true, null, false],
+    ['test', true, 'test', true],
+  ])('%s: personalized %s', async (_name, settled, variant, expected) => {
+    flagResult = { settled, variant }
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    expect(discoveryCalls()[0].input.personalized).toBe(expected)
+    expect(flagCalls.at(-1)).toMatchObject({ key: 'discovery-personalization', options: { timeoutMs: 1000, enabled: true } })
+  })
+
+  it('the control arm reads the date order and never asks for a rebuild', async () => {
+    flagResult = { settled: true, variant: 'control' }
+    api.stale = true
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    expect(useDiscoveryListStore.getState().lists.ANYTIME!.entries).toEqual([])
+    expect(count('refreshDiscoveryBucket')).toBe(0)
+  })
+
+  it('waits for the flag: no list request until it settles', async () => {
+    flagResult = { settled: false, variant: null }
+    const { result, rerender } = mount()
+    await waitFor(() => expect(count('getMySettings')).toBe(1))
+    expect(count('getDiscovery')).toBe(0)
+    flagResult = { settled: true, variant: 'test' }
+    rerender()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+  })
+
+  it('a flag that settles later does not change the first call already sent', async () => {
+    flagResult = { settled: true, variant: 'control' }
+    const { result, rerender } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    flagResult = { settled: true, variant: 'test' }
+    rerender()
+    expect(discoveryCalls()).toHaveLength(1)
+    expect(discoveryCalls()[0].input.personalized).toBe(false)
+    expect(result.current.queryKey[1]).toMatchObject({ personalized: false })
+  })
+
+  it('a signed-out visitor never waits for or reads the flag', async () => {
+    mockSession = null
+    flagResult = { settled: false, variant: null }
+    api.source = 'ANONYMOUS'
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    expect(flagCalls.every((c) => c.options.enabled === false)).toBe(true)
+    expect(discoveryCalls()[0].input.personalized).toBe(true)
+  })
+
+  it('does not read the flag while personalization is not available (switch off)', async () => {
+    api.personalizationAvailable = false
+    flagResult = { settled: false, variant: null }
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    expect(flagCalls.every((c) => c.options.enabled === false)).toBe(true)
+  })
+})
+
+describe('refreshDiscovery (AC 6)', () => {
+  it('applies new ids from the top and reports changed', async () => {
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    await act(async () => { await result.current.fetchNextPage() })
+    api.refreshBucket = { ids: ['n1', ...range('b', 11)], source: 'OWN', stale: false }
+    api.bucket = ['n1', ...range('b', 11)]
+    let outcome: string | undefined
+    await act(async () => { outcome = await result.current.refreshDiscovery() })
+    expect(outcome).toBe('changed')
+    expect(count('refreshDiscoveryBucket')).toBe(1)
+    expect(result.current.items.map((e) => e.id)).toEqual(['n1', ...range('b', 9)]) // from the top, one page
+    const pinned = useDiscoveryListStore.getState().lists.ANYTIME!
+    expect(pinned.requestedCount).toBe(10)
+    expect(pinned.continuation).toEqual([])
+  })
+
+  it('reports unchanged only when the new order equals what is on screen', async () => {
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    let outcome: string | undefined
+    await act(async () => { outcome = await result.current.refreshDiscovery() })
+    expect(outcome).toBe('unchanged')
+    expect(result.current.items).toHaveLength(10)
+  })
+
+  it('a refused rebuild that returns the old list is still a normal answer', async () => {
+    api.refreshFails = true
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    let outcome: string | undefined
+    await act(async () => { outcome = await result.current.refreshDiscovery() })
+    expect(outcome).toBe('failed') // the mutation itself failed: the list is kept
+    expect(result.current.items).toHaveLength(10)
+    expect(result.current.isRefreshing).toBe(false)
+  })
+
+  it('a failed first call keeps the list and the pinned order', async () => {
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    api.failFirst = true
+    let outcome: string | undefined
+    await act(async () => { outcome = await result.current.refreshDiscovery() })
+    expect(outcome).toBe('failed')
+    expect(result.current.items).toHaveLength(10)
+    expect(useDiscoveryListStore.getState().lists.ANYTIME!.requestedCount).toBe(10)
+  })
+
+  it('signed out: refetches from the top with no mutation (the shared list)', async () => {
+    mockSession = null
+    api.source = 'ANONYMOUS'
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    await act(async () => { await result.current.refreshDiscovery() })
+    expect(count('refreshDiscoveryBucket')).toBe(0)
+    expect(count('getDiscovery')).toBe(2)
+  })
+
+  it('personalization off (DATE answer): refetches the date order, compares the first page', async () => {
+    api.source = 'DATE'
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    let outcome: string | undefined
+    await act(async () => { outcome = await result.current.refreshDiscovery() })
+    expect(outcome).toBe('unchanged')
+    api.dateOrder = ['z1', ...range('d', 24)]
+    await act(async () => { outcome = await result.current.refreshDiscovery() })
+    expect(outcome).toBe('changed')
+  })
+
+  it('a second refresh cannot start while one runs', async () => {
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    let outcomes: string[] = []
+    await act(async () => {
+      const a = result.current.refreshDiscovery()
+      const b = result.current.refreshDiscovery()
+      outcomes = await Promise.all([a, b])
+    })
+    expect(outcomes).toEqual(['unchanged', 'skipped'])
+  })
+
+  it('does not count against the rebuild once per visit', async () => {
+    api.stale = true
+    const { result } = mount()
+    await waitFor(() => expect(count('refreshDiscoveryBucket')).toBe(1))
+    await waitFor(() => expect(result.current.isBuilding).toBe(false))
+    await act(async () => { await result.current.refreshDiscovery() })
+    expect(count('refreshDiscoveryBucket')).toBe(2) // the user's own refresh; the stale answer after it is not a loop
+    await waitFor(() => expect(result.current.isBuilding).toBe(false))
+    expect(count('refreshDiscoveryBucket')).toBe(2)
+  })
+})
+
+describe('reading without a request (enabled: false, AC 9)', () => {
+  it('reads the cards of the pinned list from the cache and sends no request on mount', async () => {
+    const page = mount()
+    await waitFor(() => expect(page.result.current.status).toBe('success'))
+    requests.length = 0
+    const detail = renderHook(() => useDiscoveryEvents({ enabled: false }), { wrapper })
+    expect(detail.result.current.items.map((e) => e.id)).toEqual(range('b', 10))
+    expect(detail.result.current.hasNextPage).toBe(true)
+    await act(async () => { await detail.result.current.fetchNextPage() })
+    expect(discoveryCalls()).toHaveLength(1)
+    expect(discoveryCalls()[0].input.ids).toEqual(['b11', 'b12'])
+    expect(count('getMySettings')).toBe(0)
+    await waitFor(() => expect(detail.result.current.items).toHaveLength(12))
+  })
+})
+
+describe('the source of the pinned entries', () => {
+  it('keeps the source of the answer that gave the ids', async () => {
+    api.source = DiscoverySource.Merged
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    expect(useDiscoveryListStore.getState().lists.ANYTIME!.entries[0]!.source).toBe('MERGED')
+  })
+})

@@ -81,6 +81,8 @@ vi.mock("@festgrid/analytics", () => ({
     capture: mockPosthogCapture,
   }),
   capturePostHogEvent: (...args: unknown[]) => mockCapturePostHogEvent(...args),
+  // Story 15.7: the navigation hook reads the Discovery list through `useDiscoveryEvents` (no request here: `enabled: false`).
+  useFeatureFlagVariant: () => ({ settled: true, variant: null }),
 }))
 
 vi.mock("sonner", () => ({

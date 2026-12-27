@@ -2496,6 +2496,9 @@ export enum WidgetTheme {
 
 
 
+
+
+
 /**
  * Whether the events of a source post may be a partial list (AD-50): COMPLETE, IN_PROGRESS (a stepped extraction is still adding
  * events), or PARTIAL (it ended without reading every slide and will not be finished).
@@ -2645,6 +2648,27 @@ export type MeQueryVariables = Exact<{ [key: string]: never; }>;
 
 
 export type MeQuery = { me: { id: string, email: string, role: string, timezone: string | null } };
+
+export type GetDiscoveryQueryVariables = Exact<{
+  input: DiscoveryInput;
+  limit?: number | null | undefined;
+  offset?: number | null | undefined;
+  timezone?: string | null | undefined;
+}>;
+
+
+export type GetDiscoveryQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, eventName: string, slug: string, isFavorited: boolean, favoriteCount: number, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, highlight: string | null, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, datePrecision: DatePrecision, id: string, isMainSchedule: boolean, eventStartDate: string, eventStartTime: string | null, eventEndDate: string | null, eventEndTime: string | null, ticketPrice: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }>, discovery: { ids: Array<string>, generatedAt: string | null, stale: boolean, source: DiscoverySource } | null } };
+
+export type DiscoveryInfoFieldsFragment = { ids: Array<string>, generatedAt: string | null, stale: boolean, source: DiscoverySource };
+
+export type RefreshDiscoveryBucketMutationVariables = Exact<{
+  timezone?: string | null | undefined;
+  latitude?: number | null | undefined;
+  longitude?: number | null | undefined;
+}>;
+
+
+export type RefreshDiscoveryBucketMutation = { refreshDiscoveryBucket: { anytime: { ids: Array<string>, generatedAt: string | null, stale: boolean, source: DiscoverySource }, today: { ids: Array<string>, generatedAt: string | null, stale: boolean, source: DiscoverySource }, next7: { ids: Array<string>, generatedAt: string | null, stale: boolean, source: DiscoverySource } } };
 
 export type SubmitCorrectionMutationVariables = Exact<{
   eventId: string | number;
@@ -3184,7 +3208,7 @@ export type RegisterFcmTokenMutation = { registerFcmToken: boolean };
 export type GetMySettingsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetMySettingsQuery = { mySettings: { id: string, hidePastEventsAfterDays: number, pushNotificationsEnabled: boolean, keepViewHistory: boolean, createdAt: string, updatedAt: string } };
+export type GetMySettingsQuery = { mySettings: { id: string, hidePastEventsAfterDays: number, pushNotificationsEnabled: boolean, keepViewHistory: boolean, personalizationAvailable: boolean, createdAt: string, updatedAt: string } };
 
 export type RemoveSubscriptionMutationVariables = Exact<{
   id: string | number;
@@ -3345,6 +3369,14 @@ export class TypedDocumentString<TResult, TVariables>
     return this.value;
   }
 }
+export const DiscoveryInfoFieldsFragmentDoc = new TypedDocumentString(`
+    fragment DiscoveryInfoFields on DiscoveryInfo {
+  ids
+  generatedAt
+  stale
+  source
+}
+    `, {"fragmentName":"DiscoveryInfoFields"});
 export const JobProgressFieldsFragmentDoc = new TypedDocumentString(`
     fragment JobProgressFields on Job {
   id
@@ -3989,6 +4021,125 @@ export const useMeQuery = <
       {
     queryKey: variables === undefined ? ['me'] : ['me', variables],
     queryFn: fetcher<MeQuery, MeQueryVariables>(client, MeDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const GetDiscoveryDocument = new TypedDocumentString(`
+    query getDiscovery($input: DiscoveryInput!, $limit: Int, $offset: Int, $timezone: String) {
+  events: discovery(
+    input: $input
+    limit: $limit
+    offset: $offset
+    timezone: $timezone
+  ) {
+    items {
+      id
+      eventName
+      slug
+      isFavorited
+      favoriteCount
+      imageUrl
+      durableImageUrl
+      durableThumbnailUrl
+      location
+      locationKeywords
+      types
+      categories
+      highlight
+      schedules {
+        stage
+        isDisplay
+        displayStartDate
+        displayEndDate
+        displayIsDummy
+        datePrecision
+        id
+        isMainSchedule
+        eventStartDate
+        eventStartTime
+        eventEndDate
+        eventEndTime
+        ticketPrice
+        timezone
+        timezoneStatus
+        applicableDaysOfWeek
+        locationDetails {
+          coordinates {
+            lat
+            lng
+          }
+        }
+      }
+    }
+    hasMore
+    totalCount
+    discovery {
+      ids
+      generatedAt
+      stale
+      source
+    }
+  }
+}
+    `);
+
+export const useGetDiscoveryQuery = <
+      TData = GetDiscoveryQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: GetDiscoveryQueryVariables,
+      options?: Omit<UseQueryOptions<GetDiscoveryQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetDiscoveryQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<GetDiscoveryQuery, TError, TData>(
+      {
+    queryKey: ['getDiscovery', variables],
+    queryFn: fetcher<GetDiscoveryQuery, GetDiscoveryQueryVariables>(client, GetDiscoveryDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const RefreshDiscoveryBucketDocument = new TypedDocumentString(`
+    mutation refreshDiscoveryBucket($timezone: String, $latitude: Float, $longitude: Float) {
+  refreshDiscoveryBucket(
+    timezone: $timezone
+    latitude: $latitude
+    longitude: $longitude
+  ) {
+    anytime: bucket(list: ANYTIME) {
+      ...DiscoveryInfoFields
+    }
+    today: bucket(list: TODAY) {
+      ...DiscoveryInfoFields
+    }
+    next7: bucket(list: NEXT_7_DAYS) {
+      ...DiscoveryInfoFields
+    }
+  }
+}
+    fragment DiscoveryInfoFields on DiscoveryInfo {
+  ids
+  generatedAt
+  stale
+  source
+}`);
+
+export const useRefreshDiscoveryBucketMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<RefreshDiscoveryBucketMutation, TError, RefreshDiscoveryBucketMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<RefreshDiscoveryBucketMutation, TError, RefreshDiscoveryBucketMutationVariables, TContext>(
+      {
+    mutationKey: ['refreshDiscoveryBucket'],
+    mutationFn: (variables?: RefreshDiscoveryBucketMutationVariables) => fetcher<RefreshDiscoveryBucketMutation, RefreshDiscoveryBucketMutationVariables>(client, RefreshDiscoveryBucketDocument, variables, headers)(),
     ...options
   }
     )};
@@ -7035,6 +7186,7 @@ export const GetMySettingsDocument = new TypedDocumentString(`
     hidePastEventsAfterDays
     pushNotificationsEnabled
     keepViewHistory
+    personalizationAvailable
     createdAt
     updatedAt
   }

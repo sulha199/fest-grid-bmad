@@ -1,0 +1,21 @@
+# Story 15.7 (AD-66 rule 5, contracts 3): ask for a rebuild. One build makes three lists; the client selects the one it shows.
+fragment DiscoveryInfoFields on DiscoveryInfo {
+  ids
+  generatedAt
+  stale
+  source
+}
+
+mutation refreshDiscoveryBucket($timezone: String, $latitude: Float, $longitude: Float) {
+  refreshDiscoveryBucket(timezone: $timezone, latitude: $latitude, longitude: $longitude) {
+    anytime: bucket(list: ANYTIME) {
+      ...DiscoveryInfoFields
+    }
+    today: bucket(list: TODAY) {
+      ...DiscoveryInfoFields
+    }
+    next7: bucket(list: NEXT_7_DAYS) {
+      ...DiscoveryInfoFields
+    }
+  }
+}

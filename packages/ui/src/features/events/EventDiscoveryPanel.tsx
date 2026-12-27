@@ -25,6 +25,7 @@ export function EventDiscoveryPanel({
   onFilterChange,
   views,
   hideViewSwitcher = false,
+  onFilterDrawerOpenChange,
   pageHeading,
   className = '',
   isAuthenticated,
@@ -65,6 +66,10 @@ export function EventDiscoveryPanel({
   const [columnsParam, setColumnsParam] = useQueryState('cols', parseAsString.withDefault('2'));
   const columns: GridColumns = columnsParam === '1' ? 1 : 2;
   const [drawerOpen, setDrawerOpen] = React.useState(false);
+  // Story 15.7: the page switches pull-to-refresh off while the drawer is open.
+  React.useEffect(() => {
+    onFilterDrawerOpenChange?.(drawerOpen);
+  }, [drawerOpen, onFilterDrawerOpenChange]);
   // Same query keys as `FilterHub` (the URL is the single source of truth), read here for the active-filter badge and the Reset button.
   const [selectedTypes, setSelectedTypes] = useQueryState('types', parseAsArrayOf(parseAsString).withDefault([]));
   const [selectedCategories, setSelectedCategories] = useQueryState('categories', parseAsArrayOf(parseAsString).withDefault([]));

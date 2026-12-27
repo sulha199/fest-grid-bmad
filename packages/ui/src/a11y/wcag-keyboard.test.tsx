@@ -6,6 +6,8 @@
  * keyboard pass in project-context.md "Accessibility").
  */
 import React from 'react';
+import { DiscoveryTitleRow } from '../features/events/DiscoveryTitleRow';
+import { EventActionsMenu as ListOptionsMenu, PLAIN_OVERFLOW_TRIGGER_CLASS } from '../features/events/EventActionsMenu';
 import { ContactSectionHarness, phoneOption, whatsAppOption } from './registration-contact-support';
 import { render, screen, cleanup, fireEvent, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -1406,5 +1408,37 @@ describe('keyboard: Scout location dialog (Story 16.7)', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(spy).toHaveBeenLastCalledWith(false);
     expect(opener).toHaveFocus();
+  });
+});
+
+const listOptions = <ListOptionsMenu items={[{ label: 'Refresh', onClick: () => undefined }]} triggerLabel="List options" triggerClassName={PLAIN_OVERFLOW_TRIGGER_CLASS} />;
+
+describe('keyboard: Discovery list options (Story 15.7)', () => {
+  it('the three dots open the menu with Enter, focus lands on "Refresh", Escape closes it and returns focus to the trigger', async () => {
+    const user = userEvent.setup();
+    render(<DiscoveryTitleRow title="Discover Events" summary="All events" actions={listOptions} />);
+    const trigger = screen.getByRole('button', { name: 'List options' });
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    const item = await screen.findByRole('menuitem', { name: 'Refresh' });
+    await vi.waitFor(() => expect(item).toHaveFocus());
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+  it('the trigger is box-less with a 44 px hit area', () => {
+    render(listOptions);
+    const trigger = screen.getByRole('button', { name: 'List options' });
+    expect(trigger.className).toContain('min-h-11');
+    expect(trigger.className).toContain('min-w-11');
+    expect(trigger.className).toContain('bg-transparent');
+    expect(trigger.className).toContain('shadow-none');
+    expect(trigger.className).not.toMatch(/\bborder\b/);
+  });
+  it('the trigger is reachable by Tab in the title row after the summary', async () => {
+    const user = userEvent.setup();
+    render(<DiscoveryTitleRow title="Discover Events" summary="All events" actions={listOptions} />);
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'List options' })).toHaveFocus();
   });
 });

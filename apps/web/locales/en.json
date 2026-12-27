@@ -1806,5 +1806,15 @@
     "reasonDeviceFailed": "Your position is not available. Choose another place.",
     "reasonNoPlace": "Search an address or pick a point on the map.",
     "reasonResolving": "Finding the address of this place."
+  },
+  "DiscoveryRefresh": {
+    "listMenuLabel": "List options",
+    "refreshItem": "Refresh",
+    "pullStart": "Keep pulling to refresh",
+    "pullArmed": "Release to refresh",
+    "pullCancelHint": "Slide up to cancel",
+    "building": "Building your list…",
+    "nothingNew": "Nothing new yet",
+    "refreshFailed": "Could not refresh. Try again."
   }
 }

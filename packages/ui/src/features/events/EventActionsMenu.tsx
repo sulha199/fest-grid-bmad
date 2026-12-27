@@ -22,12 +22,21 @@ export interface EventActionsMenuProps {
   triggerLabel: string;
   /** Classes of the trigger (the caller's round-button look); the icon stays `aria-hidden`. */
   triggerClassName?: string;
+  /** Story 15.7: told when the menu opens or closes (the page switches pull-to-refresh off while it is open). */
+  onOpenChange?: (open: boolean) => void;
 }
 
 // Prototype `neobrutalism/event-detail-timeline.html`: bold 12 px rows, a yellow hover, a thin rule between rows, an icon before the label.
 const ITEM_CLASS =
   'flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-popover-foreground transition-colors hover:bg-brand hover:text-brand-foreground focus-visible:bg-brand focus-visible:text-brand-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&:not(:last-child)]:border-b [&:not(:last-child)]:border-ink/15 [&_svg]:size-4 [&_svg]:shrink-0';
 const ITEM_DESTRUCTIVE_CLASS = 'text-red-700 dark:text-red-300';
+
+/**
+ * The plain three-dot trigger of a list (Story 15.7, owner): no box, no fill, no shadow, a 44 px hit area, the ink icon. The title row's
+ * "List options" and (Story 15.8) the card's three dots use this one class, so the two read as the same control.
+ */
+export const PLAIN_OVERFLOW_TRIGGER_CLASS =
+  'min-h-11 min-w-11 rounded-md bg-transparent text-foreground shadow-none hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 /**
  * The event's "More actions" kebab (Story 12.5, layout fix L8): moved out of `EventDetailView` so it can sit in the top header row.
@@ -37,8 +46,12 @@ const ITEM_DESTRUCTIVE_CLASS = 'text-red-700 dark:text-red-300';
  * focus return to the trigger. This component keeps the WAI-ARIA menu button pattern the hand-rolled menu had: focus moves to the first
  * item on open, Arrow Up and Down, Home and End move between the items. Tab wraps from the last item to the first (and Shift+Tab back) through the focus loop of the Radix popover, which is why there is no Tab branch here: handling it twice would wrap twice.
  */
-export const EventActionsMenu: React.FC<EventActionsMenuProps> = ({ items, triggerLabel, triggerClassName }) => {
-  const [open, setOpen] = React.useState(false);
+export const EventActionsMenu: React.FC<EventActionsMenuProps> = ({ items, triggerLabel, triggerClassName, onOpenChange }) => {
+  const [open, setOpenState] = React.useState(false);
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    onOpenChange?.(next);
+  };
   const menuRef = React.useRef<HTMLDivElement>(null);
 
   if (items.length === 0) return null;

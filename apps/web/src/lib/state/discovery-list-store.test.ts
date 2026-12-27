@@ -1,0 +1,149 @@
+import { DiscoveryList, DiscoverySource } from '@/generated/graphql'
+import { beforeEach, describe, expect, it } from 'vitest'
+import {
+  MAX_PINNED_ENTRIES,
+  selectCardContext,
+  selectShownIds,
+  useDiscoveryListStore,
+} from './discovery-list-store'
+
+const store = () => useDiscoveryListStore.getState()
+const scope = { viewer: 'u1', day: '2026-12-27' }
+const ids = (n: number, prefix = 'e') => Array.from({ length: n }, (_, i) => `${prefix}${i + 1}`)
+const info = (list: string[], source: DiscoverySource = DiscoverySource.Own) => ({ ids: list, source, generatedAt: '2026-12-27T00:00:00Z' })
+
+describe('discovery list store (Story 15.7 AC 2)', () => {
+  beforeEach(() => store().clear())
+
+  it('pin sets viewer and day on the first pin and stores entries with their source', () => {
+    store().pin(DiscoveryList.Anytime, info(['a', 'b']), scope)
+    expect(store().viewer).toBe('u1')
+    expect(store().day).toBe('2026-12-27')
+    expect(store().lists.ANYTIME).toEqual({
+      entries: [{ id: 'a', source: DiscoverySource.Own }, { id: 'b', source: DiscoverySource.Own }],
+      requestedCount: 0,
+      continuation: [],
+      generatedAt: '2026-12-27T00:00:00Z',
+    })
+  })
+
+  it('keeps the personalized flag of the first call of the visit (default true)', () => {
+    store().pin(DiscoveryList.Anytime, info(['a']), { ...scope, personalized: false })
+    store().pin(DiscoveryList.Today, info(['b']), { ...scope, personalized: true })
+    expect(store().personalized).toBe(false)
+    store().clear()
+    store().pin(DiscoveryList.Anytime, info(['a']), scope)
+    expect(store().personalized).toBe(true)
+  })
+
+  it('a second pin of the same visit keeps viewer and day and resets requestedCount and the continuation', () => {
+    store().pin(DiscoveryList.Anytime, info(ids(5)), scope)
+    store().markRequested(DiscoveryList.Anytime, 3)
+    store().appendContinuation(DiscoveryList.Anytime, ['d1'])
+    store().pin(DiscoveryList.Anytime, info(['x']), { viewer: 'u1', day: '2099-01-01' })
+    expect(store().day).toBe('2026-12-27')
+    expect(store().lists.ANYTIME).toMatchObject({ requestedCount: 0, continuation: [] })
+  })
+
+  it('cuts entries at 1,000 and drops duplicate ids', () => {
+    store().pin(DiscoveryList.Anytime, info([...ids(1200), 'e1']), scope)
+    expect(store().lists.ANYTIME!.entries).toHaveLength(MAX_PINNED_ENTRIES)
+    store().pin(DiscoveryList.Today, info(['a', 'a', 'b']), scope)
+    expect(store().lists.TODAY!.entries.map((e) => e.id)).toEqual(['a', 'b'])
+  })
+
+  it('pinning for another viewer replaces everything', () => {
+    store().pin(DiscoveryList.Anytime, info(['a']), scope)
+    store().pin(DiscoveryList.Today, info(['b']), { viewer: 'u2', day: '2026-12-28' })
+    expect(store().viewer).toBe('u2')
+    expect(store().lists.ANYTIME).toBeUndefined()
+  })
+
+  it('markRequested records how many entries became cards and never passes the entries', () => {
+    store().pin(DiscoveryList.Anytime, info(ids(5)), scope)
+    store().markRequested(DiscoveryList.Anytime, 3)
+    expect(store().lists.ANYTIME!.requestedCount).toBe(3)
+    store().markRequested(DiscoveryList.Anytime, 99)
+    expect(store().lists.ANYTIME!.requestedCount).toBe(5)
+    store().markRequested(DiscoveryList.Today, 2) // not pinned: no change, no throw
+    expect(store().lists.TODAY).toBeUndefined()
+  })
+
+  it('appendContinuation adds date-order ids after the entries, source DATE, no id twice', () => {
+    store().pin(DiscoveryList.Anytime, info(['a', 'b']), scope)
+    store().appendContinuation(DiscoveryList.Anytime, ['b', 'c', 'c', 'd'])
+    expect(store().lists.ANYTIME!.continuation).toEqual([{ id: 'c', source: DiscoverySource.Date }, { id: 'd', source: DiscoverySource.Date }])
+    store().appendContinuation(DiscoveryList.Anytime, ['c']) // nothing new: same state
+    expect(store().lists.ANYTIME!.continuation).toHaveLength(2)
+    store().appendContinuation(DiscoveryList.Today, ['z']) // not pinned
+    expect(store().lists.TODAY).toBeUndefined()
+  })
+
+  it('replaceUpcoming keeps the shown cards in place and replaces the rest without those already shown', () => {
+    store().pin(DiscoveryList.Anytime, info(['a', 'b', 'c', 'd']), scope)
+    store().markRequested(DiscoveryList.Anytime, 2)
+    store().appendContinuation(DiscoveryList.Anytime, ['k'])
+    store().replaceUpcoming(DiscoveryList.Anytime, { ids: ['x', 'a', 'k', 'y', 'b', 'x'], source: DiscoverySource.Merged, generatedAt: 'new' })
+    const pinned = store().lists.ANYTIME!
+    expect(pinned.entries).toEqual([
+      { id: 'a', source: DiscoverySource.Own },
+      { id: 'b', source: DiscoverySource.Own },
+      { id: 'x', source: DiscoverySource.Merged },
+      { id: 'y', source: DiscoverySource.Merged },
+    ])
+    expect(pinned.requestedCount).toBe(2)
+    expect(pinned.continuation).toEqual([{ id: 'k', source: DiscoverySource.Date }])
+    expect(pinned.generatedAt).toBe('new')
+  })
+
+  it('replaceUpcoming cuts the total at 1,000', () => {
+    store().pin(DiscoveryList.Anytime, info(ids(10)), scope)
+    store().markRequested(DiscoveryList.Anytime, 10)
+    store().replaceUpcoming(DiscoveryList.Anytime, info(ids(1500, 'n')))
+    expect(store().lists.ANYTIME!.entries).toHaveLength(MAX_PINNED_ENTRIES)
+    expect(store().lists.ANYTIME!.entries.slice(0, 10).map((e) => e.id)).toEqual(ids(10))
+    store().replaceUpcoming(DiscoveryList.Today, info(['q'])) // not pinned
+    expect(store().lists.TODAY).toBeUndefined()
+  })
+
+  it('selectShownIds returns entries then continuation', () => {
+    store().pin(DiscoveryList.Anytime, info(['a', 'b']), scope)
+    store().appendContinuation(DiscoveryList.Anytime, ['c'])
+    expect(selectShownIds(store(), DiscoveryList.Anytime, 'u1')).toEqual(['a', 'b', 'c'])
+  })
+
+  it('selectors return nothing for another viewer, for nobody and for a list never pinned', () => {
+    store().pin(DiscoveryList.Anytime, info(['a']), scope)
+    store().setCurrentList(DiscoveryList.Anytime)
+    expect(selectShownIds(store(), DiscoveryList.Anytime, 'u2')).toEqual([])
+    expect(selectShownIds(store(), DiscoveryList.Anytime, undefined)).toEqual([])
+    expect(selectShownIds(store(), DiscoveryList.Today, 'u1')).toEqual([])
+    expect(selectCardContext(store(), 'a', 'u2')).toBeNull()
+    expect(selectCardContext(store(), 'a', null)).toBeNull()
+  })
+
+  it('selectCardContext gives position from 1 and source in the shown order of the current list', () => {
+    store().pin(DiscoveryList.Anytime, { ids: ['a', 'b'], source: DiscoverySource.Merged, generatedAt: null }, scope)
+    store().appendContinuation(DiscoveryList.Anytime, ['c'])
+    expect(selectCardContext(store(), 'a', 'u1')).toBeNull() // no current list yet
+    store().setCurrentList(DiscoveryList.Anytime)
+    expect(selectCardContext(store(), 'a', 'u1')).toEqual({ position: 1, source: DiscoverySource.Merged })
+    expect(selectCardContext(store(), 'c', 'u1')).toEqual({ position: 3, source: DiscoverySource.Date })
+    expect(selectCardContext(store(), 'zzz', 'u1')).toBeNull()
+    store().setCurrentList(DiscoveryList.Today) // current list never pinned
+    expect(selectCardContext(store(), 'a', 'u1')).toBeNull()
+  })
+
+  it('clear empties everything including viewer, day and currentList', () => {
+    store().pin(DiscoveryList.Anytime, info(['a']), scope)
+    store().setCurrentList(DiscoveryList.Anytime)
+    store().clear()
+    expect(store()).toMatchObject({ viewer: null, day: null, personalized: null, currentList: null, lists: {} })
+  })
+
+  it('pin without a scope on an empty store leaves the viewer unset', () => {
+    store().pin(DiscoveryList.Anytime, info(['a']))
+    expect(store().viewer).toBeNull()
+    expect(selectShownIds(store(), DiscoveryList.Anytime, 'u1')).toEqual([])
+  })
+})

@@ -1806,5 +1806,15 @@
     "reasonDeviceFailed": "Posisimu belum tersedia. Pilih lokasi lain.",
     "reasonNoPlace": "Cari alamat atau pilih titik di peta.",
     "reasonResolving": "Mencari alamat tempat ini."
+  },
+  "DiscoveryRefresh": {
+    "listMenuLabel": "Opsi daftar",
+    "refreshItem": "Segarkan",
+    "pullStart": "Tarik terus untuk menyegarkan",
+    "pullArmed": "Lepas untuk menyegarkan",
+    "pullCancelHint": "Geser ke atas untuk batal",
+    "building": "Menyusun daftar Anda…",
+    "nothingNew": "Belum ada yang baru",
+    "refreshFailed": "Tidak dapat menyegarkan. Coba lagi."
   }
 }

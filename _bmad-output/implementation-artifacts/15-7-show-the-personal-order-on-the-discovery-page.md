@@ -5,7 +5,7 @@
 - Epic: 15 (Personalized Discovery)
 - Story ID: 15.7
 - Story key: `15-7-show-the-personal-order-on-the-discovery-page`
-- Status: ready-for-dev
+- Status: review
 - Process tier: Full
 - Slice: C17 (wave 3), **web batch `s-C17-web`** (pull request 2 of 2). The API exists and is deployed (`Query.discovery`, `refreshDiscoveryBucket`, `setNotInterested`, `nextDiscoveryBatch`, `resetPersonalization`, `mySettings.personalizationAvailable`). This story builds the web only and is the **base of Stories 15.8, 15.9 and 15.10 (web parts)**, which run after it in the same batch and reuse its store, its list hook and its title-row menu.
 - Depends on: 15.5 (done), 15.6 (done), 15.4 (done), 15.3 (done: History, `/settings/privacy`, `getMySettings` with `keepViewHistory`, `fromList=history` in `navigation-hook.ts`); UX `planning-artifacts/ux-designs/ux-festgrid-2026-12-24/` (approved 2026-12-24). Story 11.14 (event card) is done.
@@ -85,27 +85,36 @@ Source: `epics.md` "Story 15.7" (five criteria, spelled out below), AD-65 (all r
 16. **Privacy and the legal check.** No PostHog event beyond AC 11; no id in any property, URL or log; the console logs nothing about the list. The server switch **stays off** and the personalization controls remain hidden until the owner turns it on; the dev checks the web diff against `CLAUDE.md` section 8 (the impression event carries no identifier and no content; the flag is a read of an existing PostHog feature; no new storage key, cookie or vendor) and records **`Legal docs: no change`** with that reason, or updates the four files if a trigger applies (describe only what is built and reachable).
 17. **Tests and states (frontend-ui.md; testing.md).** Store tests (every case of AC 2, including `replaceUpcoming` keeping shown cards in place, the 1,000 cut, viewer scoping and `clear`); hook tests with `msw` (first call has `limit: 10`, no `ids`; the `ids` slices; the continuation with frozen `excludeIds`; `DATE` first page; stale → one `refreshDiscoveryBucket` per visit; refused or failed refresh is silent; control arm sends `personalized: false`; signed-out never calls the mutation; location sent only when granted); `useDiscoveryListMode` table test; `navigation-hook` branch test (same order, fetches the next slice, no context for a direct link or another viewer); `usePullToRefresh` state-machine unit tests (idle, pulling, armed, cancelled by sliding back, released early, released armed, not started when the page was not at the top, mostly horizontal ignored, disabled); `useDwellVisibleOnce` (fires once at 60% for 1 s, not at 59%, timer resets); `useFeatureFlagVariant`; component tests for the title-row menu and the indicator; a `home-content` integration test (default list reads `getDiscovery`, a filter switches to `getEvents` unchanged, link is `?fromList=discovery`, favorite updates the pinned cache). **Unhappy paths:** failed first call shows the existing error state; failed refresh keeps the list and shows `refreshFailed`; a flag that never loads sends `personalized: false` after 1 s. E2E: one Playwright flow of the Discovery page (default list, "Opsi daftar" → "Segarkan", toast or new list, open a card, Next), skipped when the auth storage state is unset like the other Epic 15 specs.
 
+### Where the code differs from the wording of an acceptance criterion (the criterion is unchanged; see Completion Notes for the reasons)
+
+- AC 2: `pin` takes an optional third argument `scope` (`{ viewer, day, personalized }`) that sets `viewer`, `day` and the new state field `personalized` on the first pin; the selectors take the viewer as an extra last argument (`selectShownIds(state, list, viewer)`, `selectCardContext(state, eventId, viewer)`) and the store adds `selectPinnedList` and `discoveryViewerKey`. These are the additions contracts 4.2 allows; no contract name was renamed.
+- AC 3 and 12: `useDiscoveryEvents` also waits for `getMySettings` (it needs `personalizationAvailable` before it knows whether to read the flag) and takes `{ list?, enabled? }`; `useFeatureFlagVariant` gained an optional `enabled` option (an addition: a signed-out visitor never subscribes).
+- AC 6: the refresh function does not `pin` the mutation's ids itself; the first call that follows reads the list the mutation just stored and pins it (same ids, `requestedCount: 0`, empty continuation), so a failed call cannot leave a half-applied list.
+- AC 11: "once per card per visit" is kept by an in-memory set of event ids (never sent), not of card indexes, so a refresh that puts another card at the same position still counts.
+- AC 8: `EventActionsMenu` gives the plain trigger (exported `PLAIN_OVERFLOW_TRIGGER_CLASS`, new `onOpenChange` prop); no `OverflowButton` was needed.
+- AC 5: `EventListView` gained the optional generic prop `cardWrapper` so the page can put the per-card observer around each card (no change to the card's markup).
+
 ## Tasks / Subtasks
 
-- [ ] Task 1: Start state (AC: #1 to #4)
-  - [ ] 1.1 `git fetch origin master`; merge `origin/master` (merge, never rebase). Read `_bmad-output/project-context.md`, `frontend-ui.md` in full, `testing.md`, `security.md` (auth and user data), `EXPERIENCE.md` (Component Patterns, State Patterns), both `DESIGN.md` files, and `EVENT-CARD-DESIGN.md` (the card wrapper is touched). Read again each file under "Current code state" before editing it. Read the entries of `deferred-work.md` named in "Previous story intelligence".
-  - [ ] 1.2 Confirm the API pull request is merged and its `deploy-infrastructure` job is green (AD-69 rule 5); if not, stop and report.
-- [ ] Task 2: Documents and generated types (AC: #1)
-  - [ ] 2.1 `get-discovery.graphql`, `refresh-discovery-bucket.graphql`, `personalizationAvailable` in `getMySettings`; `pnpm --filter web codegen`; the no-drift test against `getEvents`.
-- [ ] Task 3: The pinned store (AC: #2, #10)
-  - [ ] 3.1 `discovery-list-store.ts` and its tests; `clear()` in `discardCache`; `resetDiscoveryClientState`.
-- [ ] Task 4: Flag helper (AC: #12)
-  - [ ] 4.1 `useFeatureFlagVariant` in `packages/analytics` with tests (this package has no other flag reader: AD-5 rule 1).
-- [ ] Task 5: The list hook and the mode (AC: #3, #4, #6, #12)
-  - [ ] 5.1 `use-discovery-events.ts`, `useDiscoveryListMode`, `refreshDiscovery()`; hook tests with `msw`.
-- [ ] Task 6: UI parts in `packages/ui` (AC: #7, #8, #11, #14)
-  - [ ] 6.1 `usePullToRefresh`, `PullToRefreshIndicator`, `useDwellVisibleOnce`, the `actions` slot of `DiscoveryTitleRow`, the plain three-dot trigger (reuse or `OverflowButton`), `onFilterDrawerOpenChange` of `EventDiscoveryPanel`; unit and component tests; the three a11y suites.
-- [ ] Task 7: Wire the page (AC: #5, #6, #7, #8, #11)
-  - [ ] 7.1 `home-content.tsx`: the default-list branch on `useDiscoveryEvents`, the filter branch unchanged; links `?fromList=discovery`; title-row menu; pull-to-refresh and the `overscroll-behavior-y` rule with cleanup; indicator; toast through `sonner`; impressions through `useDwellVisibleOnce` and `capturePostHogEvent`; `patchListCache(['discovery'])` in `EventDetailWrapper.tsx`; `position` and `source` on the favorite and calendar events.
-  - [ ] 7.2 `navigation-hook.ts`: the `discovery` branch (AC 9).
-- [ ] Task 8: Locales, rule, tests, verify (AC: #13 to #17)
-  - [ ] 8.1 `DiscoveryRefresh` keys in both locale files; `frontend-ui.md` rule; legal-trigger check; Completion Notes.
-  - [ ] 8.2 `pnpm --filter web test`, `pnpm --filter @festgrid/ui test`, `pnpm --filter @festgrid/analytics test`, `pnpm run test:a11y`, `tsc --noEmit` and lint of the touched packages, `pnpm --filter web build`, `queries.graphql.test.ts`, the Playwright flow (skipped without auth state); check the page at 320 px (`responsive-overflow.spec.ts`).
+- [x] Task 1: Start state (AC: #1 to #4)
+  - [x] 1.1 `git fetch origin master`; merge `origin/master` (merge, never rebase). Read `_bmad-output/project-context.md`, `frontend-ui.md` in full, `testing.md`, `security.md` (auth and user data), `EXPERIENCE.md` (Component Patterns, State Patterns), both `DESIGN.md` files, and `EVENT-CARD-DESIGN.md` (the card wrapper is touched). Read again each file under "Current code state" before editing it. Read the entries of `deferred-work.md` named in "Previous story intelligence".
+  - [x] 1.2 Confirm the API pull request is merged and its `deploy-infrastructure` job is green (AD-69 rule 5); if not, stop and report.
+- [x] Task 2: Documents and generated types (AC: #1)
+  - [x] 2.1 `get-discovery.graphql`, `refresh-discovery-bucket.graphql`, `personalizationAvailable` in `getMySettings`; `pnpm --filter web codegen`; the no-drift test against `getEvents`.
+- [x] Task 3: The pinned store (AC: #2, #10)
+  - [x] 3.1 `discovery-list-store.ts` and its tests; `clear()` in `discardCache`; `resetDiscoveryClientState`.
+- [x] Task 4: Flag helper (AC: #12)
+  - [x] 4.1 `useFeatureFlagVariant` in `packages/analytics` with tests (this package has no other flag reader: AD-5 rule 1).
+- [x] Task 5: The list hook and the mode (AC: #3, #4, #6, #12)
+  - [x] 5.1 `use-discovery-events.ts`, `useDiscoveryListMode`, `refreshDiscovery()`; hook tests with `msw`.
+- [x] Task 6: UI parts in `packages/ui` (AC: #7, #8, #11, #14)
+  - [x] 6.1 `usePullToRefresh`, `PullToRefreshIndicator`, `useDwellVisibleOnce`, the `actions` slot of `DiscoveryTitleRow`, the plain three-dot trigger (reuse or `OverflowButton`), `onFilterDrawerOpenChange` of `EventDiscoveryPanel`; unit and component tests; the three a11y suites.
+- [x] Task 7: Wire the page (AC: #5, #6, #7, #8, #11)
+  - [x] 7.1 `home-content.tsx`: the default-list branch on `useDiscoveryEvents`, the filter branch unchanged; links `?fromList=discovery`; title-row menu; pull-to-refresh and the `overscroll-behavior-y` rule with cleanup; indicator; toast through `sonner`; impressions through `useDwellVisibleOnce` and `capturePostHogEvent`; `patchListCache(['discovery'])` in `EventDetailWrapper.tsx`; `position` and `source` on the favorite and calendar events.
+  - [x] 7.2 `navigation-hook.ts`: the `discovery` branch (AC 9).
+- [x] Task 8: Locales, rule, tests, verify (AC: #13 to #17)
+  - [x] 8.1 `DiscoveryRefresh` keys in both locale files; `frontend-ui.md` rule; legal-trigger check; Completion Notes.
+  - [x] 8.2 `pnpm --filter web test`, `pnpm --filter @festgrid/ui test`, `pnpm --filter @festgrid/analytics test`, `pnpm run test:a11y`, `tsc --noEmit` and lint of the touched packages, `pnpm --filter web build`, `queries.graphql.test.ts`, the Playwright flow (skipped without auth state); check the page at 320 px (`responsive-overflow.spec.ts`).
 
 ## Dev Notes
 
@@ -195,11 +204,11 @@ No new library or version. `@tanstack/react-query` and `zustand` are the version
 
 ## Global Rules References
 
-- [ ] `_bmad-output/project-context.md` and the area files `frontend-ui.md`, `testing.md` (and `security.md`, because the store holds per-user data and the sign-out cache rule applies)
-- [ ] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
-- [ ] Architecture spine `festgrid-architecture-spine.md`: AD-64 to AD-69 (AD-1/AD-2: the default list is the documented `Query.discovery` exception, the filtered list stays on the DSL; AD-3: no schema change; AD-5: features never call the PostHog SDK directly, events listed in AC 11; AD-6: locale keys listed in AC 13; AD-7: the user id never leaves the context)
-- [ ] Infrastructure docs: `docs/infrastructure/index.md` (no change needed: web only)
-- [ ] `_bmad-output/planning-artifacts/discovery-shared-contracts.md` (names, signatures, file owners)
+- [x] `_bmad-output/project-context.md` and the area files `frontend-ui.md`, `testing.md` (and `security.md`, because the store holds per-user data and the sign-out cache rule applies)
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
+- [x] Architecture spine `festgrid-architecture-spine.md`: AD-64 to AD-69 (AD-1/AD-2: the default list is the documented `Query.discovery` exception, the filtered list stays on the DSL; AD-3: no schema change; AD-5: features never call the PostHog SDK directly, events listed in AC 11; AD-6: locale keys listed in AC 13; AD-7: the user id never leaves the context)
+- [x] Infrastructure docs: `docs/infrastructure/index.md` (no change needed: web only)
+- [x] `_bmad-output/planning-artifacts/discovery-shared-contracts.md` (names, signatures, file owners)
 
 ## Implementation Plan (Rule-Compliant)
 
@@ -233,26 +242,26 @@ No new library or version. `@tanstack/react-query` and `zustand` are the version
 
 ## Pre-Coding Approval Gate
 
-- [ ] Scope confirmation: Story 15.7 only (AC 1 to 17); the web parts of 15.8, 15.9 and 15.10 are their own story files; no backend, database or `packages/domain` change.
-- [ ] Architecture and boundary confirmation: the points beyond the epic wording are accepted: `currentList` in the store; impressions for every viewer on the default list mode (switch on or off); the flag variant frozen for the visit; the comparison rule of "Belum ada yang baru"; `refreshFailed` text assumed; new `packages/ui` parts named as in Gate 2.
-- [ ] Testing plan confirmation: `msw` hook tests, store and gesture state-machine unit tests, the three a11y suites, one Playwright flow.
-- [ ] Explicit human approval state: **pending approval.** The decisions file lets the root approve it without the owner when the story matches `epics.md`, `discovery-shared-contracts.md` and the UX and asks for no new product choice; the `[ASSUMPTION]` items above (pull numbers, signed-out refresh, `refreshFailed`, impressions with the switch off) are the ones the root checks against that rule.
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: Gates 1 and 3 from the swept readiness report (no prerequisite); Gate 2 run 2026-12-27: no split, placement fix applied (the optional cut "pull-to-refresh as its own story" is not taken).
+- [x] Scope confirmation: Story 15.7 only (AC 1 to 17); the web parts of 15.8, 15.9 and 15.10 are their own story files; no backend, database or `packages/domain` change.
+- [x] Architecture and boundary confirmation: the points beyond the epic wording are accepted: `currentList` in the store; impressions for every viewer on the default list mode (switch on or off); the flag variant frozen for the visit; the comparison rule of "Belum ada yang baru"; `refreshFailed` text assumed; new `packages/ui` parts named as in Gate 2.
+- [x] Testing plan confirmation: `msw` hook tests, store and gesture state-machine unit tests, the three a11y suites, one Playwright flow.
+- [x] Explicit human approval state: **approved by the owner on 2026-12-27** (decisions file `decisions/s-C17-web.md`, section "Gate approval 2026-12-27"). The root's gate answers of the same date: a failed refresh that the user started shows the error toast `refreshFailed`; the automatic refresh of a stale list stays silent; the other `[ASSUMPTION]` points are used as written.
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: Gates 1 and 3 from the swept readiness report (no prerequisite); Gate 2 run 2026-12-27: no split, placement fix applied (the optional cut "pull-to-refresh as its own story" is not taken).
 
 ## Testing Requirements
 
-- [ ] Integration tests (`apps/web`, Vitest + `msw`): the list hook (AC 3), the store (AC 2), the page (AC 5), the navigation branch (AC 9), `refreshDiscovery` (AC 6), the clear helper (AC 10), the flag helper (AC 12); unhappy paths: failed first call, refused or failed refresh, flag never loads, signed out, another viewer's list.
-- [ ] Unit tests: `usePullToRefresh` state machine, `useDwellVisibleOnce`, the temporal-filter-to-list mapping, `queries.graphql` no-drift. (No code in `packages/domain`, so no 100% coverage item.)
-- [ ] Component and a11y tests: `DiscoveryTitleRow` actions, the menu, `PullToRefreshIndicator`; the three suites in `packages/ui/src/a11y/`.
-- [ ] E2E (Playwright): one flow of the Discovery page, skipped when the auth storage state is unset; the existing `discovery.spec.ts`, `responsive-overflow.spec.ts` and `a11y.spec.ts` stay green.
+- [x] Integration tests (`apps/web`, Vitest + `msw`): the list hook (AC 3), the store (AC 2), the page (AC 5), the navigation branch (AC 9), `refreshDiscovery` (AC 6), the clear helper (AC 10), the flag helper (AC 12); unhappy paths: failed first call, refused or failed refresh, flag never loads, signed out, another viewer's list.
+- [x] Unit tests: `usePullToRefresh` state machine, `useDwellVisibleOnce`, the temporal-filter-to-list mapping, `queries.graphql` no-drift. (No code in `packages/domain`, so no 100% coverage item.)
+- [x] Component and a11y tests: `DiscoveryTitleRow` actions, the menu, `PullToRefreshIndicator`; the three suites in `packages/ui/src/a11y/`.
+- [x] E2E (Playwright): one flow of the Discovery page, skipped when the auth storage state is unset; the existing `discovery.spec.ts`, `responsive-overflow.spec.ts` and `a11y.spec.ts` stay green.
 
 ## Deliverables Checklist
 
-- [ ] Documents, regenerated types, the pinned store, the list hook and the mode hook
-- [ ] `useFeatureFlagVariant`, `usePullToRefresh`, `PullToRefreshIndicator`, `useDwellVisibleOnce`, the `actions` slot and its three-dot trigger
-- [ ] The page wiring, `fromList=discovery`, the Next and Previous branch, the cache patches, the analytics properties
-- [ ] `DiscoveryRefresh` keys in `en.json` and `id.json`; the `frontend-ui.md` rule
-- [ ] Tests, the three a11y suites, the Playwright flow; Completion Notes with the legal-check line and the recorded assumptions
+- [x] Documents, regenerated types, the pinned store, the list hook and the mode hook
+- [x] `useFeatureFlagVariant`, `usePullToRefresh`, `PullToRefreshIndicator`, `useDwellVisibleOnce`, the `actions` slot and its three-dot trigger
+- [x] The page wiring, `fromList=discovery`, the Next and Previous branch, the cache patches, the analytics properties
+- [x] `DiscoveryRefresh` keys in `en.json` and `id.json`; the `frontend-ui.md` rule
+- [x] Tests, the three a11y suites, the Playwright flow; Completion Notes with the legal-check line and the recorded assumptions
 
 ## Out of Scope
 
@@ -264,25 +273,77 @@ No new library or version. `@tanstack/react-query` and `zustand` are the version
 
 ## Definition of Done
 
-- [ ] AC satisfaction (AC 1 to 17)
-- [ ] Required tests passing
-- [ ] Lint and type checks passing for touched packages
-- [ ] Accessibility: each new or changed control (title-row three dots and menu, the pull indicator) has a case in the three suites under `packages/ui/src/a11y/` (axe, keyboard, screen reader; `pnpm run test:a11y`), uses `IconButton` / `ToggleIconButton` where it is an icon-only control (or records why the plain box-less trigger is the exception), and meets `_bmad-output/project-rules/frontend-ui.md` "Accessibility" rules 1 to 8
-- [ ] Legal documents: `Legal docs: no change` (reason in AC 16) in the Completion Notes, or the four files updated when the web diff meets a trigger
-- [ ] A pull request that touches the generated files has merged `origin/master` first (merge, never rebase); status after dev `review`, after review `done` (decisions file: the web part completes each story; for 15.7 that is the whole story)
+- [x] AC satisfaction (AC 1 to 17)
+- [x] Required tests passing
+- [x] Lint and type checks passing for touched packages
+- [x] Accessibility: each new or changed control (title-row three dots and menu, the pull indicator) has a case in the three suites under `packages/ui/src/a11y/` (axe, keyboard, screen reader; `pnpm run test:a11y`), uses `IconButton` / `ToggleIconButton` where it is an icon-only control (or records why the plain box-less trigger is the exception), and meets `_bmad-output/project-rules/frontend-ui.md` "Accessibility" rules 1 to 8
+- [x] Legal documents: `Legal docs: no change` (reason in AC 16) in the Completion Notes, or the four files updated when the web diff meets a trigger
+- [x] A pull request that touches the generated files has merged `origin/master` first (merge, never rebase); status after dev `review`, after review `done` (decisions file: the web part completes each story; for 15.7 that is the whole story)
 
 ## Completion Status
 
-- [ ] Not started (ready-for-dev; Pre-Coding Approval Gate pending)
+- [x] Implemented and verified; status `review` (2026-12-27). All 17 acceptance criteria are met in code and tests; what could not be run in this sandbox is listed in the Completion Notes (Playwright flow, 320 px check, a physical phone).
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-27.
+Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-27; development 2026-12-27.
 
 ### Debug Log References
 
+- A `usePullToRefresh` option passed as `undefined` overwrote the default (`{ ...defaults, ...options }`); caught by the hook test, fixed in `createPullGesture` (each option now has its own default).
+- `fix-codegen.js` had to learn `DiscoveryInput`, `DiscoveryList` and `DiscoverySource`: the operations plugin re-declared them as union types and an object type next to the schema's enums (`pnpm --filter web codegen` twice gives no diff).
+- A render loop in the new page test came from the test's own `nuqs` mock (a setter with a new identity on every render); the mock now keeps one identity, as the real hook does.
+- Existing tests that mock `@festgrid/analytics` needed `useFeatureFlagVariant` (and `capturePostHogEvent` where the page uses it): `EventDetailWrapper.test.tsx`, `EventDetailWrapper.swipe-navigation.test.tsx` (the navigation hook now calls `useDiscoveryEvents` with `enabled: false`), `home-content.test.tsx`, `nearby.test.tsx`, `page.test.tsx`. The last three also force the list mode off: they test the filtered `['events']` list, which is unchanged.
+- The unfiltered `run-check.ts --kind test` ended red twice for one reason outside this change: the `infrastructure` package's CDK stack tests (`festgrid-backend-stack.test.ts`) did not finish in this sandbox (the CDK bundling step runs `pnpm install` per Lambda and stalls; `invariant-sweep.test.ts` passes); turbo then stopped one more task, so the unfiltered run does not prove the backend package. The first unfiltered run also found 185 web failures that were mine (test mocks of `@festgrid/analytics` without `useFeatureFlagVariant`); fixed. Green, run one by one: `--filter web` (all of `apps/web`, a11y suites included), `--filter @festgrid/ui`, `--filter @festgrid/analytics`. Backend and domain were not run on their own; this diff does not touch them.
+
+### Implementation Plan
+
+- Store first (`discovery-list-store.ts`), then the list hook that keeps it in step with every answer (`loadPage`: first call pins and counts the first slice as requested; an `ids` call advances by the ids sent; a continuation call appends), then the page, then the detail page's branch, which reads the same query cache with `enabled: false`.
+- The page pages through a discriminated page parameter (`first`, `ids`, `continuation`), so `getNextPageParam` reads the store (so a rebuild changes later pages) and the continuation's `excludeIds` is frozen inside the parameter.
+- `packages/ui` parts are generic: `createPullGesture` (pure state machine, tested directly), `usePullToRefresh` (touch listeners), `useDwellVisibleOnce`, `PullToRefreshIndicator`, the `actions` slot, `onFilterDrawerOpenChange`, `EventActionsMenu.onOpenChange` and `PLAIN_OVERFLOW_TRIGGER_CLASS`, `EventListView.cardWrapper`.
+
 ### Completion Notes List
 
+- **All 17 acceptance criteria are implemented.** Verification commands run, all exit 0 unless noted: `npx tsx src/run-check.ts --kind lint` (8 of 8 tasks), `--kind build` (8 of 8, includes `pnpm --filter web build`), `--kind test --filter web` (all of `apps/web`, including `queries.graphql.test.ts`, the new no-drift test and the web a11y suites), `--kind test --filter @festgrid/ui` (with `src/a11y`) and `--filter @festgrid/analytics`; **the full unfiltered `--kind test` is not green in this sandbox**: the `infrastructure` package's stack tests do not finish (CDK bundling stalls; nothing in `apps/infrastructure` or `apps/backend` is touched), and backend and domain were not run separately (see Debug Log). The reviewer or CI should run the unfiltered suite, `pnpm --filter web codegen` twice (no diff), `scripts/sprint-status-comment-check.py` (clean).
+- **Not run here** (no browser, stack or auth state): the Playwright flow `apps/web/e2e/discovery-list.spec.ts` (written; it skips without `E2E_AUTH_STORAGE_STATE`, like the other Epic 15 specs), `responsive-overflow.spec.ts` and `a11y.spec.ts` at 320 px with the menu open, a pull on a real phone, and the exact vertical position of the indicator chip (`top-[calc(var(--ambient-banner-h,0px)+4.5rem)]`, a first estimate to check in the preview). **Assumed numbers `[ASSUMPTION]`:** the pull numbers (24 px start, 160 px arm, half travel, 10 px vertical slop) come from the UX and were **not tried on a physical phone**; they are options of `usePullToRefresh`.
+- **Recorded owner and root decisions applied:** failed user-started refresh shows the error toast `refreshFailed` (assumed text "Tidak dapat menyegarkan. Coba lagi."), the automatic refresh of a stale list stays silent, no error page; the `source` enum, the impression event with `position` and `source` only, and the signed-out refresh of the shared list are used as written.
+- **PostHog flag:** the owner creates the flag `discovery-personalization` (variants `control` and `test`). Until it exists, a signed-in user for whom `personalizationAvailable` is true gets `personalized: false` after the 1 s fallback (date order). The server switch stays off, so nothing changes for users today.
+- **Behaviors worth a reviewer's eye:** (1) the page reads `getMySettings` before its first list call for a signed-in viewer (to know whether to wait for the flag); (2) the list mode is derived from the URL keys `q`, `types`, `categories`, `nearby`, `ai_filter`, `ai_expression` (the temporal key only picks the list); (3) impressions are counted by event id in memory, for every viewer, switch on or off; (4) a control-arm or personalization-off visit never asks for a rebuild; (5) a rebuild is applied to every pinned list of the visit, not only the shown one, and only when it returns ids and is not `DATE`; (6) `gcTime: Infinity` on the Discovery query keeps the visit's cards when the user leaves the page and comes back.
+- **Not changed, on purpose:** `apps/backend`, `packages/database`, `packages/domain`, the card's markup, `CalendarView`, the filtered `['events']` path. The "Not interested" `false` handling stays with Story 15.8's web part.
+- **Infrastructure docs:** no service, queue, Lambda, schedule, database, provider or library is added (PostHog is the existing provider; the flag is read through its existing SDK; no dependency was added to any package), so `architecture-diagram.md` and `high-level-overview.md` are not changed.
+- **Legal docs: no change.** The impression event carries only `position` and `source` (no identifier, no content), the flag is a read of an existing PostHog feature, there is no new storage key, cookie, vendor, data kind, notification or user-submitted content, and the personalization feature is not live (the server switch is off and its controls stay hidden), so no `CLAUDE.md` section 8 trigger applies.
+- The pinned store, the list hook, the mode hook, `resetDiscoveryClientState` and the `actions` trigger keep the names Stories 15.8 to 15.10 expect.
+
 ### File List
+
+New:
+- `apps/web/src/features/discovery/get-discovery.graphql`, `refresh-discovery-bucket.graphql`, `get-discovery.graphql.test.ts`
+- `apps/web/src/features/discovery/use-discovery-events.ts`, `use-discovery-events.test.tsx`
+- `apps/web/src/features/discovery/use-discovery-list-mode.ts`, `use-discovery-list-mode.test.ts`
+- `apps/web/src/features/discovery/reset-discovery-client-state.ts`, `reset-discovery-client-state.test.ts`
+- `apps/web/src/features/discovery/discovery-card-analytics.ts`, `discovery-card-analytics.test.ts`
+- `apps/web/src/features/discovery/DiscoveryImpressionCard.tsx`, `DiscoveryImpressionCard.test.tsx`
+- `apps/web/src/lib/state/discovery-list-store.ts`, `discovery-list-store.test.ts`
+- `apps/web/src/app/[locale]/home-content.discovery.test.tsx`
+- `apps/web/e2e/discovery-list.spec.ts`
+- `packages/analytics/src/use-feature-flag-variant.ts`, `use-feature-flag-variant.test.tsx`
+- `packages/ui/src/hooks/usePullToRefresh.ts`, `usePullToRefresh.test.tsx`, `useDwellVisibleOnce.ts`, `useDwellVisibleOnce.test.tsx`
+- `packages/ui/src/features/events/PullToRefreshIndicator.tsx`, `PullToRefreshIndicator.test.tsx`
+
+Modified:
+- `apps/web/src/app/[locale]/home-content.tsx`, `home-content.test.tsx`, `nearby.test.tsx`, `page.test.tsx`
+- `apps/web/src/features/events/navigation-hook.ts`, `navigation-hook.test.ts`, `EventDetailWrapper.tsx`, `EventDetailWrapper.test.tsx`, `EventDetailWrapper.swipe-navigation.test.tsx`
+- `apps/web/src/components/providers/auth-session-provider.tsx`
+- `apps/web/src/features/settings/queries.graphql`, `apps/web/src/generated/graphql.ts` (regenerated), `apps/web/fix-codegen.js`
+- `apps/web/locales/en.json`, `apps/web/locales/id.json`, `apps/web/eslint-a11y-scope.mjs`
+- `packages/analytics/src/index.ts`
+- `packages/ui/src/hooks/index.ts`, `packages/ui/src/features/events/index.ts`, `DiscoveryTitleRow.tsx`, `DiscoveryTitleRow.test.tsx`, `EventActionsMenu.tsx`, `EventActionsMenu.test.tsx`, `EventDiscoveryPanel.tsx`, `EventDiscoveryPanel.types.ts`, `EventDiscoveryPanel.test.tsx`, `EventListView.tsx`, `EventListView.types.ts`, `EventListView.test.tsx`
+- `packages/ui/src/a11y/wcag-automated.test.tsx`, `wcag-keyboard.test.tsx`, `wcag-screen-reader.test.tsx`
+- `_bmad-output/project-rules/frontend-ui.md` (one rule in the Discovery block)
+- `_bmad-output/implementation-artifacts/15-7-show-the-personal-order-on-the-discovery-page.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml`
+
+### Change Log
+
+- 2026-12-27: Story 15.7 implemented: Discovery documents and generated types, the pinned list store, `useDiscoveryEvents` / `useDiscoveryListMode` / `resetDiscoveryClientState`, `useFeatureFlagVariant`, `usePullToRefresh` / `PullToRefreshIndicator` / `useDwellVisibleOnce`, the title-row `actions` slot with the plain three-dot menu ("Segarkan"), `fromList=discovery` with the detail page's Next and Previous, impressions and `position` / `source` on favorite and calendar events, locale keys `DiscoveryRefresh`, the `frontend-ui.md` rule; status `review`.

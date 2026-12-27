@@ -5,6 +5,7 @@ import { useGetEventBySlugQuery, useGetInstagramEmbedBySlugQuery, useGetInstagra
 import { graphqlClient } from "@/lib/graphql-client"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
+import { discoveryCardAnalytics } from "@/features/discovery/discovery-card-analytics"
 import { useLoginPrompt } from "@/components/providers/login-prompt-provider"
 import { BottomBarSlot, EventActionPanel, EventActionsMenu, EventHeaderActions, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, getEventActionLiveEnd, getOpenRegistrationWindow, getRegistrationWindowStatus, RegistrationSheet, formatScheduleDateRange, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
 import { mapGraphQLEventToDetailViewProps, useEventDetailViewLabels, useEventActionPanelLabels, useRegistrationSheetLabels, useEventTiersSectionLabels, ResolvedInstagramEmbed } from "./mapper"
@@ -293,6 +294,8 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       posthog.capture(data.toggleFavorite.isFavorited ? "event_favorited" : "event_unfavorited", {
         eventId: variables.eventId,
         eventName: data.toggleFavorite.eventId ? typedCached?.eventBySlug?.eventName || "" : "",
+        // Story 15.7: position and source, only when this event is in the viewer's pinned Discovery list.
+        ...discoveryCardAnalytics(String(variables.eventId), session),
       })
       setLiveMessage(data.toggleFavorite.isFavorited ? t("favoriteSuccessAnnouncement") : t("unfavoriteSuccessAnnouncement"))
       
@@ -342,6 +345,8 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       // delta to the feed cache.
       patchListCache(["events"])
       patchListCache(["favoriteEvents"])
+      // Story 15.7: the pinned Discovery list's cached cards (pages shaped `page.events.items`, the `events` alias of `getDiscovery`).
+      patchListCache(["discovery"])
     },
   })
 
@@ -406,6 +411,8 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
         posthog.capture(result.isAddedToCalendar ? "event_added_to_calendar" : "event_removed_from_calendar", {
           eventId: variables.eventId,
           scheduleId: result.scheduleId,
+          // Story 15.7: position and source, only when this event is in the viewer's pinned Discovery list.
+          ...discoveryCardAnalytics(String(variables.eventId), session),
         })
       })
     },

@@ -1,0 +1,63 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import posthog from 'posthog-js';
+
+export interface FeatureFlagVariantResult {
+  /** True once the flags loaded or `timeoutMs` passed; never goes back to false for the same key. */
+  settled: boolean;
+  /** The variant name, or null (no such flag, no answer in time, or the SDK never loaded). */
+  variant: string | null;
+}
+
+/**
+ * Story 15.7 (AD-5 rule 1, AD-69 rule 2): the one place a feature reads a PostHog feature flag. A page that must not wait on analytics
+ * gives `timeoutMs`: with no answer by then it gets `{ settled: true, variant: null }` and goes on.
+ *
+ * `enabled: false` (an addition to the contract's options) never subscribes and answers `{ settled: true, variant: null }` at once: a caller that
+ * must not read the flag (a signed-out visitor, the server switch off) does not wait for it.
+ *
+ * The answer is frozen for the page's visit once `settled`: a later flag load (after the timeout) never changes it, so a list that was
+ * already requested is not requested again with another variant.
+ */
+export function useFeatureFlagVariant(key: string, options: { timeoutMs: number; enabled?: boolean }): FeatureFlagVariantResult {
+  const { timeoutMs, enabled = true } = options;
+  const [result, setResult] = useState<FeatureFlagVariantResult & { key: string }>({ key, settled: false, variant: null });
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let done = false;
+    let unsubscribe: (() => void) | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const finish = (variant: string | null) => {
+      if (done) return;
+      done = true;
+      if (timer) clearTimeout(timer);
+      unsubscribe?.();
+      setResult({ key, settled: true, variant });
+    };
+
+    timer = setTimeout(() => finish(null), timeoutMs);
+    try {
+      // Fires at once when the flags are already loaded, else when they arrive.
+      const off = posthog.onFeatureFlags(() => {
+        const value = posthog.getFeatureFlag(key);
+        finish(typeof value === 'string' ? value : null);
+      });
+      unsubscribe = typeof off === 'function' ? off : undefined;
+      if (done) unsubscribe?.();
+    } catch {
+      // The SDK is not initialised (no key in this environment): the timeout answers.
+    }
+
+    return () => {
+      done = true;
+      if (timer) clearTimeout(timer);
+      unsubscribe?.();
+    };
+  }, [key, timeoutMs, enabled]);
+
+  if (!enabled) return { settled: true, variant: null };
+  return result.key === key ? { settled: result.settled, variant: result.variant } : { settled: false, variant: null };
+}
