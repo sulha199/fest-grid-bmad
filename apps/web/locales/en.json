@@ -1621,6 +1621,27 @@
       "reconnecting": "Reconnecting. Showing the last known progress."
     }
   },
+  "ComingSoon": {
+    "proBadge": "PRO",
+    "switchLabel": "Tell me when it is ready",
+    "switchOn": "On",
+    "switchOff": "Off",
+    "hintOn": "We will tell you when it is ready.",
+    "hintOff": "Turn this on to be told when it is ready.",
+    "error": "Could not save. Try again.",
+    "loadError": "Could not load your choice. Close this and open it again.",
+    "close": "Close",
+    "features": {
+      "scout_extra_filter": {
+        "title": "More saved filters are coming soon",
+        "description": "You will be able to save more filters. Tell us if you want to hear when it is ready."
+      },
+      "scout_filter_notification": {
+        "title": "Filter notifications are coming soon",
+        "description": "You will be able to be told when a new event matches your filter."
+      }
+    }
+  },
   "SubscriptionCap": {
     "title": "You have reached your limit",
     "body": "{reserved, plural, =0 {You have {active, plural, one {# account} other {# accounts}} added. The limit is {cap}.} one {You have {active, plural, one {# account} other {# accounts}} added and # more being added. The limit is {cap}.} other {You have {active, plural, one {# account} other {# accounts}} added and # more being added. The limit is {cap}.}}",

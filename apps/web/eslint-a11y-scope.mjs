@@ -24,6 +24,8 @@ export const a11yFiles = [
   // Story 16.7: the connected Scout location dialog and the map sheet moved out of settings (rule 8: a new `apps/web` surface joins).
   "src/features/scout/**/*.{ts,tsx}",
   "src/features/locations/place-picker-map-sheet.tsx",
+  // Story 16.5 (review patch): the web side of the shared coming-soon popup (rule 8: a new `apps/web` surface with a dialog joins).
+  "src/features/coming-soon/**/*.{ts,tsx}",
   // Story 12.4a: the "Link blocks" tab of Moderator Tools (its files all start with `link-block`).
   "src/app/[[]locale]/moderator/tools/link-block*.{ts,tsx}",
 ];

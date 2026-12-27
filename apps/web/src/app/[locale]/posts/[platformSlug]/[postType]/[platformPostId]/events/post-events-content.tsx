@@ -150,12 +150,6 @@ export default function PostEventsContent({ postId, account }: PostEventsContent
     enabled: idSnapshotStatus === "success" && frozenIds.length > 0,
   })
 
-  const { sentinelRef } = useInfiniteScroll({
-    hasNextPage: !!hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  })
-
   type EventItem = GetEventsQuery["events"]["items"][number]
   const events = ((data?.pages || []).flatMap((page: GetEventsQuery) => page.events.items) ?? []).map(
     (event: EventItem) => ({
@@ -166,6 +160,13 @@ export default function PostEventsContent({ postId, account }: PostEventsContent
       })),
     })
   )
+
+  const { sentinelRef } = useInfiniteScroll({
+    hasNextPage: !!hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    progressKey: events.length,
+  })
 
   const listStatus =
     idSnapshotStatus === "pending" || (idSnapshotStatus === "success" && frozenIds.length > 0 && status === "pending")

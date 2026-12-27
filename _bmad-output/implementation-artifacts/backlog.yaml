@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-26"
+last_updated: "2026-12-27"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -4760,6 +4760,33 @@ items:
      touches: [app:backend],
      note: "Deferred from: slice review of C17, round 2 (2026-12-27). 4 findings."}
 
+  FIND-261227-ui5:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "A stalled save leaves the coming-soon popup switch disabled: graphqlClient has no request timeout",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: code review of story-16-5-show-one-coming-soon-popup-and-record-interest, part B (2026-12-27). 1 finding."}
+
+  FIND-261227-3na:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Coming-soon popup: stale list shown as ready while it revalidates, a tap cancels that refetch, and analytics ids are read after the await",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: code review of story-16-5-show-one-coming-soon-popup-and-record-interest, part B round 2 (2026-12-27). 2 findings."}
+
+  FIND-261227-c8a:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Coming-soon popup: failed save leaves stale switch, focus-restore flag and fallback gaps, unknown change silent, browser a11y cases and analytics wording due with Story 16.8",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: slice review of C20 (Story 16.5 part B), round 1 (2026-12-27). 6 findings."}
+
+  FIND-261227-2zz:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Coming-soon popup: stale error for one render at reopen, silent failure after close, no retry on loadError, no-op focus leaves tabindex, a11y labels differ from shipped words",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: slice review of C20 (Story 16.5 part B), round 2 (2026-12-27). 7 findings."}
   FIND-261227-emq:
     {type: finding, status: backlog, created: 2026-12-27, impact: compliance, effort: s,
      parent: BUG-261225-kcu,
@@ -4769,8 +4796,55 @@ items:
      note: "Seen in Story 11.38 (2026-12-26). The clearing rules need a deletion period for the raw copies too, or they do not take effect."}
 
   FIND-261227-h3j:
-    {type: finding, status: backlog, created: 2026-12-27, impact: user-visible, effort: s,
+    {type: finding, status: done, created: 2026-12-27, fixed: 2026-12-27, impact: user-visible, effort: s,
      title: "Infinite scroll can stall when the sentinel stays in range after a load, because the observer only reports changes",
      ref: [implementation-artifacts/deferred-work.md],
      touches: [pkg:ui, web:events],
      note: "Deferred from: quick-dev of fix-infinite-scroll-observer-entries (2026-12-27). 1 finding."}
+
+  CC-261227-6ji:
+    {type: proposal, status: triaged, created: 2026-12-27, impact: compliance, effort: l,
+     title: "Public launch readiness: consent screen, opt-in personalization, sign-out reset, hardening",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     touches: [web:auth, web:settings, app:backend, pkg:database, pkg:analytics, cross:prd, cross:architecture]}
+
+  FIND-261227-skw:
+    {type: finding, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: m,
+     title: "Counsel review and data protection impact assessment of personalization are not done at launch",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     touches: [cross:process],
+     note: "Owner decision 2026-12-27: launch with opt-in first. PP 33/2026 sanctions from 2027-01-16."}
+
+  FIND-261227-9k2:
+    {type: finding, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: m,
+     title: "Analytics and session replay run for signed-out visitors without consent",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     touches: [pkg:analytics, app:backend]}
+
+  IDEA-261227-pej:
+    {type: idea, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: l,
+     title: "Self-service account deletion and data export",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     touches: [web:settings, app:backend],
+     note: "Until then requests arrive by email."}
+
+  IDEA-261227-lqy:
+    {type: idea, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: internal, effort: xs,
+     title: "Bring back the Discovery comparison group once there are enough users",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     touches: [pkg:analytics],
+     note: "PostHog flag discovery-personalization is test 100% since 2026-12-27."}
+
+  FIND-261227-s2r:
+    {type: finding, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: m,
+     title: "Terms acceptance is enforced by the consent screen only; the API does not refuse writes of an account that has not accepted",
+     ref: [planning-artifacts/epic-readiness/epic-17-readiness.md],
+     touches: [app:backend],
+     note: "Owner decision 2026-12-27 (D2): screen only at launch."}
+
+  FIND-261227-3mh:
+    {type: finding, status: backlog, created: 2026-12-27, impact: user-visible, effort: s,
+     title: "An event correction applies at once, with no per-user limit and no copy of the old values",
+     ref: [planning-artifacts/epic-readiness/epic-17-readiness.md],
+     touches: [web:events, app:backend],
+     note: "Owner 2026-12-27: the per-user limit goes into Story 17.3. Keeping the old values stays open."}

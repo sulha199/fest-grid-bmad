@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-lastUpdated: 2026-12-26
+lastUpdated: 2026-12-27
 ---
 
 This policy explains what personal data FestDaily ("we", "us") collects, why, who receives it and what choices you have. It is written with Indonesia's Law No. 27 of 2022 on Personal Data Protection in mind. Our [Terms of Service](/terms) apply to your use of FestDaily.
@@ -8,7 +8,7 @@ This policy explains what personal data FestDaily ("we", "us") collects, why, wh
 ## 1. Data you give us
 
 - **Account.** When you sign in with Google we receive your name, email address and profile picture link. We never receive your Google password.
-- **Your choices and activity.** Favorites, events added to your calendar, followed accounts (moderators only), account votes, saved locations (name, coordinates and radius), reports, corrections, links to posts you send us for AI-assisted correction, widgets and their domains, settings, and AI filters you saved earlier, including the text you typed (creating new ones is paused).
+- **Your choices and activity.** Favorites, events added to your calendar, followed accounts (moderators only), account votes, saved locations (name, coordinates and radius), reports, corrections, links to posts you send us for AI-assisted correction, widgets and their domains, settings, and AI filters you saved earlier, including the text you typed (creating new ones is paused). When you ask to be told when an announced feature is ready, we store which feature it is and when you asked.
 - **Viewed history.** While "Keep viewing history" is on (it is on by default), we record which events you open and a reading level for each one (0 when you open it, 1 after you leave it open on screen for at least 5 seconds, 2 after 10 seconds on screen; never the exact time), so you can find them again on the Viewed history page. Other users cannot see it, and the Viewed history page is left out of session replay, but the usage analytics described in section 2 can still record that you opened an event page. You can turn it off on the Privacy settings page and delete it there or on the Viewed history page.
 - **Time zone.** Taken from your browser when you are signed in.
 - **Gemini API key (moderators only).** Stored encrypted. We show you only its last four characters.
@@ -33,6 +33,7 @@ If your post, number, name or image appears and you want it removed, write to <f
 ## 4. Why we use data
 
 - To provide the Service you ask for: sign-in, your lists and settings, showing and filtering events, and your viewed history.
+- To tell you when a feature you asked about is ready.
 - To send moderators push notifications about new events from accounts they follow and about extraction jobs they started, and emails about their API key quota.
 - To keep the Service secure and prevent abuse.
 - To understand how the Service is used and improve it.
@@ -72,6 +73,7 @@ You can block or delete these in your browser. Sign-in may then stop working.
 
 - Account data is kept while you have an account.
 - Items you remove, such as a favorite, a followed account, a saved location or an API key, are deactivated and may remain in our database until you ask us to delete them.
+- A request to be told when an announced feature is ready is kept until you turn its switch off, which deletes it, or until your account is deleted.
 - Viewed history entries are deleted 90 days after you last opened the event, together with their reading level. "Clear all" deletes the stored entries at once. Turning the history off stops new entries. This does not depend on any other setting.
 - Registration contact entries are deleted one day after the event ends.
 - Stored text of posts linked to events is deleted 30 days after the last of those events ends. Section 3 names the text that has no automatic deletion period.

@@ -524,9 +524,11 @@ interface ComingSoonDialogProps {
   open: boolean; onOpenChange(open: boolean): void;
   title: string; description: string; showProBadge?: boolean;
   interested: boolean;                       // what the server holds
-  interestStatus: 'loading' | 'ready' | 'saving' | 'error';
+  interestStatus: 'loading' | 'ready' | 'saving' | 'error' | 'loadError';   // 'loadError': the stored list could not be read (switch stays disabled); 'error': a save failed
   onInterestedChange(next: boolean): void;
-  labels: { proBadge: string; switchLabel: string; switchOn: string; switchOff: string; hintOn: string; hintOff: string; error: string; close: string };
+  labels: { proBadge: string; switchLabel: string; switchOn: string; switchOff: string; hintOn: string; hintOff: string; error: string; loadError: string; close: string };
+  returnFocusTo?: React.RefObject<HTMLElement | null>;   // the element to give focus back to on close (the wrapper passes the one focused when the popup was asked for, before any sign-in)
+  className?: string;
 }
 // packages/ui/src/features/scout/ScoutLocationDialog.tsx (16.7)
 interface ScoutLocationDialogProps {

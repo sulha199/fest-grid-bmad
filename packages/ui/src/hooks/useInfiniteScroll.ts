@@ -5,6 +5,10 @@ import type { UseInfiniteScrollOptions, UseInfiniteScrollResult } from './useInf
 
 /**
  * A reusable infinite scroll hook that attaches an IntersectionObserver to a sentinel element.
+ *
+ * The observer only reports changes, so a sentinel that stays in range after a load would never ask again. When
+ * `progressKey` has changed and nothing is in flight, the hook observes the sentinel again to get its current state.
+ * A failed or empty load leaves the key unchanged, so it does not make the hook ask again by itself.
  * 
  * @param options - Configuration options for the hook.
  * @returns An object containing a callback ref to attach to the sentinel element, and any error from fetching.
@@ -16,6 +20,7 @@ import type { UseInfiniteScrollOptions, UseInfiniteScrollResult } from './useInf
  *   fetchNextPage,
  *   hasNextPage,
  *   isFetchingNextPage,
+ *   progressKey: items.length,
  * });
  * 
  * return (
@@ -33,6 +38,7 @@ export function useInfiniteScroll({
   fetchNextPage,
   hasNextPage,
   isFetchingNextPage,
+  progressKey,
   rootMargin = '200px',
   threshold = 0,
 }: UseInfiniteScrollOptions): UseInfiniteScrollResult {
@@ -46,6 +52,9 @@ export function useInfiniteScroll({
     fetchNextPageRef.current = fetchNextPage;
     isFetchingNextPageRef.current = isFetchingNextPage;
   }, [fetchNextPage, isFetchingNextPage]);
+
+  const observerRef = useRef<IntersectionObserver | null>(null);
+  const checkedProgressKeyRef = useRef(progressKey);
 
   // We use a callback ref so that we immediately know when the underlying DOM node changes.
   const sentinelRef = useCallback((element: Element | null) => {
@@ -81,11 +90,25 @@ export function useInfiniteScroll({
     );
 
     observer.observe(node);
+    observerRef.current = observer;
 
     return () => {
       observer.disconnect();
+      observerRef.current = null;
     };
   }, [node, hasNextPage, rootMargin, threshold]);
+
+  useEffect(() => {
+    if (isFetchingNextPage || checkedProgressKeyRef.current === progressKey) {
+      return;
+    }
+    checkedProgressKeyRef.current = progressKey;
+    // Observing again makes the observer report the current state once, against the layout the new items produced.
+    if (node && observerRef.current) {
+      observerRef.current.unobserve(node);
+      observerRef.current.observe(node);
+    }
+  }, [progressKey, isFetchingNextPage, node]);
 
   return { sentinelRef, error };
 }
