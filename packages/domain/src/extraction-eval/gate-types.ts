@@ -26,8 +26,12 @@ export interface GateSecondCall {
   tiers: PostCallPartOutcome;
   /** A request could not be made (spent quota, request budget): a resume repeats this second call. */
   incomplete: boolean;
-  /** The events after the second call mutated its copy (`eventTiers`, `coreEventName`, `activityType`). */
+  /** The events after the second call mutated its copy (`eventTiers`, `coreEventName`, `activityType`, `types`). */
   events: GeminiEventPayload[];
+  /** Story 11.39a (a declared second-call candidate only): second-call requests that finished `MAX_TOKENS`. */
+  capHits?: number;
+  /** Story 11.39a (a declared second-call candidate only): second-call requests the model answered with a 400. */
+  rejections?: number;
 }
 
 export interface GateCell {
@@ -45,7 +49,7 @@ export interface GateCell {
   finishReason?: string;
   /** Why a cell is `unavailable` (never a caption): `images-not-sent`, `quota`, `rate-limit`, `budget`. */
   reason?: string;
-  /** Run 1 (`runIndex` 0) only. */
+  /** Run 1 (`runIndex` 0) only; with a declared second-call candidate, every run. */
   secondCall?: GateSecondCall;
 }
 
@@ -77,6 +81,19 @@ export interface GateArmFingerprint {
   maxOutputTokensB: number;
 }
 
+/** `system+schema` print of one second call (the ratchet's `fingerprintOf`). */
+export interface SecondCallFingerprints {
+  secondS: string;
+  secondX: string;
+}
+
+/** Story 11.39a: a recording made with `--second-call-candidate`: one shared main answer per post and run, and the two arms' second-call fingerprints. */
+export interface SecondCallCandidateRecord {
+  sharedMain: true;
+  A: SecondCallFingerprints;
+  B: SecondCallFingerprints;
+}
+
 export interface GateRecording {
   version: 1;
   freezeId: string;
@@ -98,6 +115,8 @@ export interface GateRecording {
   sizeLine?: string;
   /** Absent only in a recording of an older tool or a synthetic fixture. */
   armFingerprint?: GateArmFingerprint;
+  /** Present only for a declared second-call candidate (Story 11.39a). */
+  secondCallCandidate?: SecondCallCandidateRecord;
   cells: GateCell[];
   memory?: MemoryRecording;
 }
@@ -117,11 +136,31 @@ export function parseGateRecording(raw: unknown, source: string): GateRecording 
   if (raw.stageWrites !== 'on' && raw.stageWrites !== 'off') problems.push('stageWrites must be on or off');
   if (!isObject(raw.requests) || typeof raw.requests.total !== 'number' || !isObject(raw.requests.perDay)) problems.push('requests needs total and perDay');
   if (!Array.isArray(raw.secondCallProblems)) problems.push('secondCallProblems must be an array');
+  if (raw.secondCallCandidate !== undefined) {
+    const candidate = raw.secondCallCandidate;
+    const printsOf = (value: unknown): boolean => isObject(value) && typeof value.secondS === 'string' && typeof value.secondX === 'string';
+    if (!isObject(candidate) || candidate.sharedMain !== true || !printsOf(candidate.A) || !printsOf(candidate.B)) {
+      problems.push('secondCallCandidate needs sharedMain true and the secondS and secondX fingerprints of A and B');
+    }
+  }
   if (!Array.isArray(raw.cells)) problems.push('cells must be an array');
   else {
     raw.cells.forEach((cell: unknown, i) => {
       if (!isObject(cell) || typeof cell.postId !== 'string' || (cell.arm !== 'A' && cell.arm !== 'B') || typeof cell.runIndex !== 'number' || !GATE_OUTCOMES.includes(cell.outcome as GateOutcome)) {
         problems.push(`cells[${i}] needs postId, arm, runIndex and a known outcome`);
+      }
+      else if (cell.secondCall !== undefined) {
+        // Story 11.39a: `capHits` and `rejections` are optional counts; when present they must be whole numbers of zero or more.
+        const second = cell.secondCall;
+        const bad = (value: unknown): boolean => value !== undefined && (typeof value !== 'number' || !Number.isInteger(value) || value < 0);
+        if (!isObject(second) || typeof second.incomplete !== 'boolean' || !Array.isArray(second.events)) {
+          // A hand-edited or truncated `secondCall: {}` must be refused, never scored as an answered cell with no events.
+          problems.push(`cells[${i}].secondCall needs incomplete (true or false) and events (a list)`);
+        } else if (typeof second.requests !== 'number' || !Number.isFinite(second.requests) || second.events.some((event: unknown) => !isObject(event))) {
+          problems.push(`cells[${i}].secondCall: requests must be a finite number and every event an object`);
+        } else if (bad(second.capHits) || bad(second.rejections)) {
+          problems.push(`cells[${i}].secondCall: capHits and rejections must be whole numbers of zero or more when present`);
+        }
       }
     });
   }

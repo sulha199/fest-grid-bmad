@@ -83,3 +83,14 @@ export function composerCriterion(armB: ComposerTally, previousPrecision: number
   if (precision >= previousPrecision) return 'pass';
   return wilsonInterval(armB.correctShown, armB.shown).high < previousPrecision ? 'fail' : 'below, within noise';
 }
+
+/**
+ * Story 11.39a (owner 2026-12-27): for a declared second-call candidate the reference is arm A's precision on the same posts and runs, not the
+ * previous release's. Same function, same z, same three states, no new threshold. Arm A shows no card: arm B showing none while highlights are
+ * labelled is a `fail`, anything else a `pass`. `baseline set` cannot occur.
+ */
+export function composerVersusArmA(armA: ComposerTally, armB: ComposerTally): ComposerState {
+  const reference = composerPrecision(armA);
+  if (reference === null) return armB.shown === 0 && armB.labelled > 0 ? 'fail' : 'pass';
+  return composerCriterion(armB, reference);
+}

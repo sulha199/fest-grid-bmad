@@ -1833,6 +1833,17 @@ Not implemented here per this investigation's explicit scope (investigation only
   summary: `useInfiniteScroll` loads again only when the observer reports a change, so a list can stall while its sentinel stays in range after a load (or after an intersection ignored mid-fetch).
   evidence: By code reading, not reproduced. The callback drops an intersection while `isFetchingNextPage` is true and the effect does not depend on it; `loadMoreBands` and `loadMoreMobileDay` in `WeeklyCalendarView.tsx` can reveal only local rows that do not push the sentinel out of range. Adding `isFetchingNextPage` to the dependencies alone would retry in a loop after a fetch error.
 
+## Deferred from: code review of 11-39a-let-the-replay-gate-ab-a-second-call-change (2026-12-27)
+
+- Console muting during the second call hides retry and wait messages from the paced caller for up to the 10-minute timeout (`extraction-replay-gate-run.ts`). Operator progress only.
+- `plan` prints the request ceiling (660 for 22 posts and 6 runs) but does not compare it with the daily quota or estimate the number of days (`gate-plan.ts`).
+- The recording keeps fingerprints, not the SHA of `--baseline-ref`; a long gate can drift when `origin/master` moves. Needs a recording-shape change.
+
+## Deferred from: code review round 3 of 11-39a-let-the-replay-gate-ab-a-second-call-change (2026-12-27)
+
+- A `--resume` that only repeats incomplete second calls rebuilds each post (image server, fetch, blur) although the second call needs the caption only (`extraction-replay-gate-run.ts`). Operator time only.
+- The second-call `release` id is the main prompt hash plus 8-hex prefixes of `secondS` and `secondX`, and the `freezeId` duplicate guard does not refuse two candidates released on one day on different sets (`extraction-replay-gate-commands.ts`). The prefixes differ in practice.
+
 ## Deferred from: quick-dev of dedup-review-active-events-only (2026-12-27)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-dedup-review-active-events-only.md`
