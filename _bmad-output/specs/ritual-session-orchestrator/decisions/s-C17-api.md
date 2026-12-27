@@ -106,3 +106,7 @@ Start condition checked by the root on 2026-12-26: slices C15 and C16 are merged
 - The extra follow-up round was committed (`8bd0a22`), then the pipeline's test check stopped on one failing test (`profile-lookup-attempts-store.test.ts`, `budgetMs` 24999 instead of 25000; backlog FIND-261226-rh6). On the resume the pipeline treated Story 15.9 as finished: **the third review did not run and the test check was not repeated.** The end-of-slice review and CI on the pull request cover the follow-up commit. (root, a fact of the run, not an owner decision)
 
 - The owner accepted the end-of-slice review and CI as enough for the last fix of Story 15.9; no separate third review. (owner, 2026-12-26, question of the root session)
+
+## Story 15.10: after the third review, 2026-12-27 (owner)
+
+- Fix the three open items of "Review Findings (round 3)" in one small session, with no further review. The end-of-slice review and CI check the result. Story 15.10 stays `in-progress` (its web part is batch `s-C17-web`). (owner, 2026-12-27, question of the root session)
