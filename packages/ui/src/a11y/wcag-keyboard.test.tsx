@@ -1294,6 +1294,20 @@ describe('keyboard: coming-soon popup (Story 16.5)', () => {
   });
 });
 
+describe('keyboard: coming-soon popup after a failed read (Story 16.5 review patch)', () => {
+  it('with loadError, focus starts on Close (the switch is disabled) and Escape returns focus to the opener', async () => {
+    const user = userEvent.setup();
+    render(<ComingSoonHarness over={{ interestStatus: 'loadError' }} />);
+    const opener = screen.getByRole('button', { name: 'Open popup' });
+    await user.click(opener);
+    await screen.findByRole('dialog');
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus());
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+});
+
 describe('keyboard: coming-soon popup while saving (Story 16.5 review patch)', () => {
   it('a Space on the switch enters saving, and when saving ends focus is back on the switch', async () => {
     const user = userEvent.setup();

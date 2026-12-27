@@ -732,6 +732,16 @@ describe('screen reader: coming-soon popup (Story 16.5)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Could not save. Try again.');
     expect(screen.getByRole('switch')).not.toBeChecked();
   });
+  it.each(['loading', 'saving'] as const)('speaks the %s state as a busy, disabled switch with no On or Off word', async (status) => {
+    render(<ComingSoonDialog {...comingSoonProps({ interestStatus: status })} />);
+    const dialog = screen.getByRole('dialog');
+    const toggle = screen.getByRole('switch', { name: 'Tell me when it is ready' });
+    expect(toggle).toBeDisabled();
+    expect(toggle).toHaveAttribute('aria-busy', 'true');
+    const log = await spoken(dialog, 40);
+    expect(has(log, 'switch, Tell me when it is ready')).toBe(true);
+    expect(log.some((p) => p === 'On' || p === 'Off')).toBe(false);
+  });
   it('speaks a failed read from the live region and the switch is disabled', () => {
     render(<ComingSoonDialog {...comingSoonProps({ interestStatus: 'loadError' })} />);
     expect(screen.getByRole('status')).toHaveTextContent('Could not load your choice. Close this and try again.');
