@@ -48,7 +48,7 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | C12 Month rule in shadow | cloud | 11.35 | C10, C11 | after C10 (Story 11.30's core leg) and C11 part A are merged; ships dark (switch DEDUP_MONTH_PLACEHOLDER off, the decision used is identical to today); no prompt change; added 2026-12-23 by CC-261223-j4n |
 | L12 Month-only extraction release | local | 11.34 | L8, C11, L13 | starts only after L8 is merged and deployed (one prompt change at a time; not checked by the board), C11 part A is deployed and L13 has picked the name rule; one pull request with the gate report and the new main fingerprint; added 2026-12-23 by CC-261223-j4n |
 | L14 Month rule switch decision | local | 11.37 | C12, L12, L10 | waits for C12 deployed, L12 released, L10 decided and two to four weeks of shadow log with month items (not checked by the board); the owner labels before reading the log; the stored-pair scan needs a go-ahead per apply; added 2026-12-23 by CC-261223-j4n |
-| L15 Public Service type | local | 11.38, then 11.39, then 11.40 | nothing | can start now; 11.38 is a read-only POC (production read through the read-only route with the owner's go-ahead per step, labels first, Gemini on the owner's key); 11.39 starts only on a qualifying verdict and changes the second call through the replay gate (main and tier fingerprints must not move); 11.40 is a second, web-only pull request after 11.39's deploy; added 2026-12-25 by CC-261225-sda |
+| L15 Public Service type | local | 11.38, then 11.39a, then 11.39, then 11.40 | nothing | can start now; 11.38 is a read-only POC (production read through the read-only route with the owner's go-ahead per step, labels first, Gemini on the owner's key); 11.39 starts only on a qualifying verdict and changes the second call through the replay gate (main and tier fingerprints must not move); 11.40 is a second, web-only pull request after 11.39's deploy; added 2026-12-25 by CC-261225-sda |
 
 Notes:
 - **Status column:** as of 2026-12-16, for people. The program reads `where`, `needs` and the stories from the manifest and `sprint-status.yaml`, not this column; update it when a slice starts or ends.
@@ -334,9 +334,10 @@ slices:
   L15:
     where: local
     needs: []
-    note: added 2026-12-25 (CC-261225-sda); Story 11.38 is a read-only POC (go-ahead per production step, labels before results); Story 11.39 starts only on a qualifying verdict and moves the second-call fingerprints through the replay gate (main and tier must not move); Story 11.40 lifts the web input hold after 11.39's deploy (not checked by the board)
+    note: added 2026-12-25 (CC-261225-sda; Story 11.39a added 2026-12-27 because the replay gate tool must first learn to A/B a second-call change, code only and no live call, so the gate run of Story 11.39 waits for it and its code does not); Story 11.38 is a read-only POC (go-ahead per production step, labels before results); Story 11.39 starts only on a qualifying verdict and moves the second-call fingerprints through the replay gate (main and tier must not move); Story 11.40 lifts the web input hold after 11.39's deploy (not checked by the board)
     steps:
       - { story: "11.38" }
+      - { story: "11.39a" }
       - { story: "11.39" }
       - { story: "11.40" }
   C13:
