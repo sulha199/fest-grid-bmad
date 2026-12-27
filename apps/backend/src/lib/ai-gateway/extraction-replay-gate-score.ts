@@ -121,7 +121,9 @@ export function scoreRecording(input: ScoreInputs): ScoreResult {
       const first = cellOf(recording.cells, post.postId, arm, 0);
       // The events the composer reads: the first-look answer after the production second call (tiers, names), else the answer as given.
       const mainEvents = first?.outcome === 'answered' ? ((views[index]!.cells.find((c) => c.arm === arm && c.runIndex === 0)?.events ?? []) as ScorableEvent[]) : [];
-      const finalEvents = first?.secondCall?.events ?? (mainEvents as unknown as GeminiEventPayload[]);
+      const secondView = candidate === undefined ? undefined : views[index]!.cells.find((c) => c.arm === arm && c.runIndex === 0);
+      // A candidate run reads the second call's events only through the same view the loss criteria use: an incomplete, capped or rejected cell feeds none.
+      const finalEvents = candidate === undefined ? (first?.secondCall?.events ?? (mainEvents as unknown as GeminiEventPayload[])) : ((secondView?.outcome === 'answered' ? (secondView.events ?? []) : []) as unknown as GeminiEventPayload[]);
       const modelEvents = (first?.outcome === 'answered' ? finalEvents : []) as GeminiEventPayload[];
       const lines = deriveCardLines(modelEvents, { caption: post.caption, stageWrites });
       const { matches } = matchEvents(post.events, modelEvents as unknown as ScorableEvent[]);

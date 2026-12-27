@@ -282,8 +282,13 @@ export function secondCallRecordDifferences(recorded: SecondCallCandidateRecord,
 }
 
 /** The refusal text for a second call that is not the one a recording was made with: which print differs, and which side moved. */
-function secondCallEditedMessage(recorded: SecondCallCandidateRecord, now: SecondCallCandidateRecord, baselineRef: string, lead: string): string {
+export function secondCallEditedMessage(recorded: SecondCallCandidateRecord, now: SecondCallCandidateRecord, baselineRef: string, lead: string): string {
   const differences = secondCallRecordDifferences(recorded, now);
+  if (differences.length === 0) {
+    // The four prints agree: another field of the candidate record differs (for example `sharedMain`), so the record's shape changed.
+    const fields = [...new Set([...Object.keys(recorded), ...Object.keys(now)])].filter((k) => JSON.stringify((recorded as unknown as Record<string, unknown>)[k]) !== JSON.stringify((now as unknown as Record<string, unknown>)[k]));
+    return `${lead}: the four second-call fingerprints agree but the record's shape differs (field ${fields.map((f) => `"${f}"`).join(', ') || 'unknown'}). Use the tool version the run was made with.`;
+  }
   const armAOnly = differences.every((d) => d.startsWith('arm A'));
   return `${lead}: ${differences.join('; ')}. ${
     armAOnly
@@ -557,11 +562,12 @@ async function score(args: GateArgs, deps: GateDeps): Promise<GateCommandResult>
 export function buildSecondCallReference(current: string, gateText: string): string {
   const parts = current.split('; ');
   const rest = parts.slice(1).join('; ');
-  const tierAt = rest.indexOf('tier call');
+  // The tier clause starts at a clause boundary (the start or ", "), the way the main clause is matched: words inside another clause do not count.
+  const tierAt = rest.search(/(?:^|, )tier call\b/);
   if (!/^main\b/.test(parts[0]!) || tierAt < 0) {
     throw new GateRefusal('EXTRACTION_FINGERPRINT_GATE_REFERENCE is not in the shape "main ...; second call ..., tier call ...": the tool cannot build the new reference line from it. Nothing was printed; write the line by hand or fix the shape first.');
   }
-  return `${parts[0]}; second call arms S and X: ${gateText}, ${rest.slice(tierAt)}`;
+  return `${parts[0]}; second call arms S and X: ${gateText}, ${rest.slice(tierAt).replace(/^, /, '')}`;
 }
 
 /** `release`: prints what the owner pastes into extraction-fingerprints.ts; only for a PASS, or an OWNER DECISION the owner accepted. Edits no repository file. */

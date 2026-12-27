@@ -73,6 +73,15 @@ test('parseGateRecording validates the optional capHits and rejections of a seco
   assert.throws(() => parseGateRecording(withSecond('not an object'), 'r.json'), /cells\[0\]\.secondCall needs incomplete \(true or false\) and events \(a list\)/);
 });
 
+test('parseGateRecording refuses a second call whose requests is not a finite number or whose events are not objects (review patch)', () => {
+  const second = { arm: 'S', requests: 1, locations: 'ok', naming: 'ok', tiers: 'none', incomplete: false, events: [{ eventName: 'x' }] };
+  const withSecond = (secondCall: unknown) => ({ ...validRecording, cells: [{ ...validRecording.cells[0]!, secondCall }] });
+  assert.doesNotThrow(() => parseGateRecording(withSecond(second), 'r.json'));
+  for (const bad of [{ requests: '2' }, { requests: Number.NaN }, { requests: Infinity }, { requests: undefined }, { events: ['x'] }, { events: [null] }]) {
+    assert.throws(() => parseGateRecording(withSecond({ ...second, ...bad }), 'r.json'), /requests must be a finite number and every event an object/);
+  }
+});
+
 const tally = (labelled: number, shown: number, correctShown: number) => ({ labelled, shown, correctShown });
 
 test('composerVersusArmA: arm B not below arm A passes', () => {

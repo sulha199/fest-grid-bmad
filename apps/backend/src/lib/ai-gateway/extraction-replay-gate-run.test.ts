@@ -180,6 +180,18 @@ test('a 400 on arm B after arm A answered the same post is rejected and the run 
   });
 });
 
+test('without --second-call-candidate a thrown failure of a second-call request (a 400 included) is swallowed as a failed part and the run goes on, as on origin/master (review patch, AC 2)', async () => {
+  for (const error of ['400 INVALID_ARGUMENT bad schema', '401 UNAUTHENTICATED bad key']) {
+    await withDir(async (dir) => {
+      const h = harness((call) => (call.kind === 'second' ? new Error(error) : { text: ANSWERS[call.post]!, finishReason: 'STOP' }));
+      const result = await runReplayGate(options(dir, h.callGemini));
+      assert.equal(result.stoppedBy, 'complete');
+      assert.ok(h.calls.some((c) => c.kind === 'second'), 'second calls were attempted');
+      assert.ok(read(dir).cells.every((c) => c.outcome === 'answered' || c.outcome === 'invalid'), 'no cell became a rejection or a hard stop');
+    });
+  }
+});
+
 test('a 400 on arm A, or on arm B before arm A answered, aborts with the partial recording kept (a bad key too)', async () => {
   await withDir(async (dir) => {
     const h = harness((call) => (call.kind === 'A' && call.post === 2 ? new Error('400 INVALID_ARGUMENT') : { text: call.kind === 'second' ? '{}' : ANSWERS[call.post]!, finishReason: 'STOP' }));

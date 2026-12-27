@@ -500,3 +500,16 @@ test('the shared main answer is classified by each arm\'s own validator (arm B s
     assert.ok(!h.calls.some((c) => c.arm === 'B'), 'no second call was spent for the invalid arm');
   });
 });
+
+test('a 400 on arm B\'s second call is counted at once when arm A has no second call to wait for (its cell is invalid); it is not held for ever (review patch)', async () => {
+  await withDir(async (dir) => {
+    const strict = { ...buildBaselineVariant(fromWorkingTree, 'ref').variant, validationSchema: { type: 'object', required: ['aKeyNoAnswerHas'] } } as unknown as GateRunOptions['armA'];
+    const h = harness((call, nth) => (call.kind === 'S' && call.arm === 'B' && call.post === 1 ? new Error('400 INVALID_ARGUMENT bad schema') : defaultRespond(call, nth)));
+    const result = await runReplayGate(options(dir, h.callGemini, { runs: 1, armA: strict }));
+    assert.equal(result.stoppedBy, 'complete');
+    const cell = cellOf(read(dir), 'synthetic-001', 'B', 0);
+    assert.equal(cell.secondCall!.rejections, 1);
+    assert.equal(cell.secondCall!.incomplete, false, 'settled, so a resume does not pay for it again');
+    assert.equal(cellOf(read(dir), 'synthetic-001', 'A', 0).outcome, 'invalid');
+  });
+});

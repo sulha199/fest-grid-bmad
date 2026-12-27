@@ -344,17 +344,13 @@ export async function runReplayGate(options: GateRunOptions): Promise<GateRunRes
     const events = structuredClone(parsed?.events ?? []) as unknown as GeminiEventPayload[];
     if (events.length === 0) return;
     let incomplete = false;
-    let fatal: unknown;
     const adapter: PostExtractionGeminiCall = async (request) => {
-      if (fatal !== undefined) throw fatal;
+      // Without --second-call-candidate this is exactly the call as on origin/master: a thrown failure (a 400 included) is swallowed by the
+      // production call as a failed part and the run goes on (AC 2). Only the option's own loop turns a non-400 failure into a hard error.
       const sampler = sampling ? startPeakSampler(options.memoryReader) : undefined;
       let result: PacedResult;
       try {
         result = await pace(apiKey, request as unknown as EvalRequest, `${number(postIndex)} second call`);
-      } catch (failure) {
-        // A thrown failure is a hard error, never a finished second call (the production call would swallow it as a failed part).
-        fatal = failure;
-        throw failure;
       } finally {
         if (sampler) notePeak(post.postId, 'call', sampler.stop());
       }
@@ -373,7 +369,6 @@ export async function runReplayGate(options: GateRunOptions): Promise<GateRunRes
     } finally {
       Object.assign(console, quiet);
     }
-    if (fatal !== undefined) throw fatal;
     const secondCall: GateSecondCall = { arm: outcome.arm, requests: outcome.requests, locations: outcome.locations, naming: outcome.naming, tiers: outcome.tiers, incomplete, events };
     upsert({ ...cell, secondCall });
     log(`${number(postIndex)} arm ${cell.arm} second call: ${outcome.requests} request(s), tiers ${outcome.tiers}${incomplete ? ' (incomplete: repeated on --resume)' : ''}`);
@@ -563,7 +558,8 @@ export async function runReplayGate(options: GateRunOptions): Promise<GateRunRes
         // incomplete (a stop before that repeats it on resume) and settled right after arm A is stored.
         if (arm === 'B' && (result.rejections ?? 0) > 0) {
           const a = finalOf('A');
-          if ((a === undefined || a.incomplete) && (a?.rejections ?? 0) === 0) {
+          // Only when arm A still has a second call to run in this step; an arm A with none (its cell is not `answered`) settles it at once.
+          if ((a === undefined || a.incomplete) && (a?.rejections ?? 0) === 0 && needsSecond(cellOf(post.postId, 'A', step.run))) {
             heldB = result;
             result = { ...result, incomplete: true };
           }

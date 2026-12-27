@@ -156,6 +156,8 @@ export function parseGateRecording(raw: unknown, source: string): GateRecording 
         if (!isObject(second) || typeof second.incomplete !== 'boolean' || !Array.isArray(second.events)) {
           // A hand-edited or truncated `secondCall: {}` must be refused, never scored as an answered cell with no events.
           problems.push(`cells[${i}].secondCall needs incomplete (true or false) and events (a list)`);
+        } else if (typeof second.requests !== 'number' || !Number.isFinite(second.requests) || second.events.some((event: unknown) => !isObject(event))) {
+          problems.push(`cells[${i}].secondCall: requests must be a finite number and every event an object`);
         } else if (bad(second.capHits) || bad(second.rejections)) {
           problems.push(`cells[${i}].secondCall: capHits and rejections must be whole numbers of zero or more when present`);
         }

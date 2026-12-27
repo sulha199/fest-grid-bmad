@@ -79,10 +79,14 @@ export function loadBaselineSecondCall(readAtRef: ReadAtRef, ref: string): Secon
   const builder = (name: string): ((...names: string[][]) => unknown) => {
     const value = exported[name];
     if (typeof value !== 'function') throw new SecondCallBaselineError(`${POST_EXTRACTION_PROMPTS_FILE} at ${ref}: ${name} is missing or not a function`);
-    return (...args) => JSON.parse(JSON.stringify((value as (...a: string[][]) => unknown)(...args)));
+    return (...args) => {
+      const built = (value as (...a: string[][]) => unknown)(...args);
+      if (typeof built !== 'object' || built === null) throw new SecondCallBaselineError(`${POST_EXTRACTION_PROMPTS_FILE} at ${ref}: ${name} did not return a schema object`);
+      return JSON.parse(JSON.stringify(built));
+    };
   };
   const caps = exported.POST_CALL_OUTPUT_CAP;
-  if (typeof caps !== 'object' || caps === null || Object.values(caps).some((v) => typeof v !== 'number')) {
+  if (typeof caps !== 'object' || caps === null || Array.isArray(caps) || Object.values(caps).some((v) => typeof v !== 'number')) {
     throw new SecondCallBaselineError(`${POST_EXTRACTION_PROMPTS_FILE} at ${ref}: POST_CALL_OUTPUT_CAP is missing or not numbers`);
   }
   return {

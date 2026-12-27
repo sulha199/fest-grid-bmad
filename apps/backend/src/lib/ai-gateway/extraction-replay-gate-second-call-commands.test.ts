@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { FINGERPRINTS_FILE, REPO_ROOT, buildBaselineVariant, proveBaselineIsLastGate, type ReadAtRef } from './gate-baseline-variant.js';
-import { GateRefusal, buildSecondCallReference, executeGateCommand, parseGateArgs, secondCallRecordDifferences, type GateArgs, type GateDeps } from './extraction-replay-gate-commands.js';
+import { GateRefusal, buildSecondCallReference, executeGateCommand, parseGateArgs, secondCallEditedMessage, secondCallRecordDifferences, type GateArgs, type GateDeps } from './extraction-replay-gate-commands.js';
 import { POST_EXTRACTION_PROMPTS_FILE, loadBaselineSecondCall, secondCallPrintsOf } from './gate-second-call-baseline.js';
 import { REF_EDITS, fictionalRef, fromWorkingTree, readWorkingTree, rewriteFingerprintEntry, withRefEdits } from './gate-second-call.test-support.js';
 import { loadGateSet, postKeyHashes } from './gate-files.js';
@@ -437,6 +437,19 @@ test('secondCallRecordDifferences names each differing print, arm and call, and 
   assert.deepEqual(secondCallRecordDifferences(record, structuredClone(record)), []);
   const now = { ...structuredClone(record), A: { secondS: 'a1+zz', secondX: 'b1+b2' }, B: { secondS: 'c1+c2', secondX: 'yy+d2' } };
   assert.deepEqual(secondCallRecordDifferences(record, now), ['arm A secondS: recorded a1+a2, now a1+zz', 'arm B secondX: recorded d1+d2, now yy+d2']);
+});
+
+test('secondCallEditedMessage names the differing field when the four prints agree, and the tier words inside another clause are not the tier clause (review patch)', () => {
+  const record = { sharedMain: true as const, A: { secondS: 'a', secondX: 'b' }, B: { secondS: 'c', secondX: 'd' } };
+  const other = { ...structuredClone(record), sharedMain: false } as unknown as typeof record;
+  const message = secondCallEditedMessage(record, other, 'origin/master', 'lead');
+  assert.match(message, /^lead: the four second-call fingerprints agree but the record's shape differs \(field "sharedMain"\)/);
+  assert.ok(!/Only arm A differs/.test(message));
+  // "tier call" inside the second-call clause is not the tier clause: the real one (after the boundary) is kept
+  assert.equal(
+    buildSecondCallReference('main x: g; second call v4 (no tier call here) arms S and X, tier call v3: f', 'GATE'),
+    'main x: g; second call arms S and X: GATE, tier call v3: f'
+  );
 });
 
 // Review round 2 (Story 11.39a): refusals of the option that had no test.

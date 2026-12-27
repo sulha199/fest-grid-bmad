@@ -59,6 +59,16 @@ test('the loader refuses a file with an import, a syntax error and a missing or 
   assert.throws(() => load(`${source}\nexports.POST_CALL_OUTPUT_CAP = { cap: 'x' };`), SecondCallBaselineError);
 });
 
+test('the loader refuses a builder that returns no schema object and an output cap that is an array, with the named error (review patch)', () => {
+  const source = read(POST_EXTRACTION_PROMPTS_FILE);
+  const load = (text: string) => loadBaselineSecondCall(() => text, 'ref');
+  assert.throws(() => load(`${source}
+exports.POST_CALL_OUTPUT_CAP = [1, 2];`), SecondCallBaselineError);
+  const broken = load(`${source}
+exports.buildPostCallSchemaS = () => undefined;`);
+  assert.throws(() => broken.buildSchemaS([]), (error: Error) => error instanceof SecondCallBaselineError && /did not return a schema object/.test(error.message));
+});
+
 test('the fingerprint reader reads secondS, secondX and tier, and throws on a text it cannot read', () => {
   const recorded = readRecordedSecondCallFingerprints(read(FINGERPRINTS_FILE));
   assert.deepEqual(recorded.secondS, EXTRACTION_FINGERPRINTS.secondS);
