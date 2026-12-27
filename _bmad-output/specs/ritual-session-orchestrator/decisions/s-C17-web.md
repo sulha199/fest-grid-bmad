@@ -53,3 +53,7 @@ The API half (batch `s-C17-api`, pull request 508) is merged and deployed (2026-
 - Question: Code review of Story 15.7 found one decision. For every signed-in user the first Discovery list request waits for the `getMySettings` answer (to know whether a control arm exists), even though the personalization server switch is off today. AC 12 says the first request is not delayed when the switch is off; the story file records the wait as a deviation. How should it be handled?
 - Answer: Accept the wait
 - Request: 1339fb77-1409-4906-855e-ef58467f28d5
+
+## HOLD 2026-12-27: rows of Stories 11.39 and 11.39a
+
+- The follow-up step of Story 15.7 was held because the row of Story 11.39 went `backlog` to `in-progress` and a row for Story 11.39a appeared. Checked: both equal `origin/master`; they are another session's claim and new row, brought in by a merge of master. Accepted with `--accept-held 11.39a,11.39` under the owner's rule of 2026-12-24 (applied by the root).
