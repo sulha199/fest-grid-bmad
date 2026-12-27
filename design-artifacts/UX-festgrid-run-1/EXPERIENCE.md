@@ -669,7 +669,38 @@ one bordered list. Each row is one link: date, name, second line, chevron.
   page. Not drawn.
 - **Names only:** neither the box nor a row shows or words an activity type (AD-60 Rule 5).
 - **Controls:** the box and the rows hold no other control (A-5); each target is at least 44 px high.
-- **Not designed yet:** the group page, the dark theme and the desktop width.
+- **Not designed yet:** the dark theme and the desktop width. The group page is the next section.
+
+### Planned: Epic 13 group page [PLANNED: Story 13.4; not yet built]
+
+*Added 2026-12-27: the owner asked to record the design shown in chat. Reference screenshot with fictional data:
+`prototypes/neobrutalism/group-page-series-programme-activity.png` (drawn on the app's own header and tab bar; layout
+only, not a parity contract; the tokens and the rules above win).*
+
+The page a group box of the detail page opens. It lists the group's **active** members; every member is reachable
+(PRD 3.20).
+
+- **Shell:** the app header and the bottom tab bar, as on an account page. No filter bar, no view tabs, and no back or
+  share button of its own.
+- **Title block:** a kind tag, the group name as the `h1`, and one line.
+
+| Group | Tag (ID / EN) | Line |
+|---|---|---|
+| Series | "SERI" / "SERIES" | "N lokasi" (or "N jadwal" at one place) and the date range |
+| Programme | "PROGRAM" / "PROGRAMME" | "N acara" and the date range |
+| Activity group | "ACARA & KEGIATAN" / "EVENT & ACTIVITIES" | "N kegiatan pendukung" and the date range |
+
+- **Series:** a two-option control "Tanggal | Terdekat" / "Date | Nearest" (date first; the look of the Card and Calendar
+  view tabs), then one list. A row: day and month, place, weekday and time, distance. The nearest row is green and also
+  says "terdekat" / "nearest". "Terdekat" orders by distance. When the user's location is unknown there is no control,
+  no distance and no green row. `[ASSUMPTION]` The same when every occurrence is at one place.
+- **Programme:** one list per day under a day heading, by start time. A row: time, event name, place.
+- **Activity group:** "Acara utama" / "Main event" with the main event's row on brand yellow, then "Kegiatan pendukung"
+  / "Side activities" by date. A row: day and month, name, place and time.
+- **Names only:** no activity type is shown or worded (AD-60 Rule 5).
+- **Controls:** each row is one link with no control inside (A-5), at least 44 px high. The series control carries one
+  state signal (project accessibility rules).
+- **Not designed yet:** the empty state (no active member), loading and error, the dark theme and the desktop width.
 
 ### Soft Delete with Undo (Notification Toast)
 
