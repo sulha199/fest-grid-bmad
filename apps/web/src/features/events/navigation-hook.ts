@@ -9,7 +9,7 @@ import { buildEventsQueryCondition } from "@festgrid/domain/events"
 import { useViewerTimezone } from "@/features/events/use-viewer-timezone"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { selectHistoryEntriesFor, useHistoryOrderStore } from "@/features/history/history-order-store"
-import { useDiscoveryEvents } from "@/features/discovery/use-discovery-events"
+import { useDiscoveryEvents, asEventListItems } from "@/features/discovery/use-discovery-events"
 import { discoveryViewerKey, selectPinnedList, useDiscoveryListStore } from "@/lib/state/discovery-list-store"
 
 const FAVORITES_PAGE_SIZE = 10;
@@ -210,7 +210,7 @@ export function useListNavigationForEvent(currentEventId: string, isModal: boole
 
   type EventItem = GetEventsQuery['events']['items'][number];
   const items: EventItem[] = isDiscoveryContext
-    ? (discovery.items as EventItem[])
+    ? asEventListItems(discovery.items)
     : isHistoryContext
     ? historyEntries
     : isFavoritesContext

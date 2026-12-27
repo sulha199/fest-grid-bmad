@@ -5,7 +5,7 @@ import { useGetEventBySlugQuery, useGetInstagramEmbedBySlugQuery, useGetInstagra
 import { graphqlClient } from "@/lib/graphql-client"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
-import { discoveryCardAnalytics } from "@/features/discovery/discovery-card-analytics"
+import { discoveryCardAnalytics, FROM_DISCOVERY } from "@/features/discovery/discovery-card-analytics"
 import { useLoginPrompt } from "@/components/providers/login-prompt-provider"
 import { BottomBarSlot, EventActionPanel, EventActionsMenu, EventHeaderActions, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, getEventActionLiveEnd, getOpenRegistrationWindow, getRegistrationWindowStatus, RegistrationSheet, formatScheduleDateRange, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
 import { mapGraphQLEventToDetailViewProps, useEventDetailViewLabels, useEventActionPanelLabels, useRegistrationSheetLabels, useEventTiersSectionLabels, ResolvedInstagramEmbed } from "./mapper"
@@ -96,6 +96,8 @@ const getServerNowSnapshot = (): number | null => null
 export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, isModal = false }) => {
   const router = useRouter()
   const searchParams = useSearchParams()
+  // Story 15.7: `position` and `source` only when this page was opened from the Discovery list.
+  const fromDiscovery = searchParams?.get("fromList") === FROM_DISCOVERY
   const queryClient = useQueryClient()
   const { session } = useAuthSession()
   const { requestLogin } = useLoginPrompt()
@@ -294,8 +296,8 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       posthog.capture(data.toggleFavorite.isFavorited ? "event_favorited" : "event_unfavorited", {
         eventId: variables.eventId,
         eventName: data.toggleFavorite.eventId ? typedCached?.eventBySlug?.eventName || "" : "",
-        // Story 15.7: position and source, only when this event is in the viewer's pinned Discovery list.
-        ...discoveryCardAnalytics(String(variables.eventId), session),
+        // Story 15.7: position and source, only when this page was opened from the Discovery list.
+        ...discoveryCardAnalytics(String(variables.eventId), session, fromDiscovery),
       })
       setLiveMessage(data.toggleFavorite.isFavorited ? t("favoriteSuccessAnnouncement") : t("unfavoriteSuccessAnnouncement"))
       
@@ -411,8 +413,8 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
         posthog.capture(result.isAddedToCalendar ? "event_added_to_calendar" : "event_removed_from_calendar", {
           eventId: variables.eventId,
           scheduleId: result.scheduleId,
-          // Story 15.7: position and source, only when this event is in the viewer's pinned Discovery list.
-          ...discoveryCardAnalytics(String(variables.eventId), session),
+          // Story 15.7 AC 11 names added-to-calendar only (not removed): position and source when opened from Discovery.
+          ...(result.isAddedToCalendar ? discoveryCardAnalytics(String(variables.eventId), session, fromDiscovery) : {}),
         })
       })
     },

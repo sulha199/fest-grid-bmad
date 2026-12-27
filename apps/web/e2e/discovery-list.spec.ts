@@ -27,14 +27,13 @@ test.describe('Discovery list (personal order)', () => {
     await page.locator('article').first().click();
     await expect(page).toHaveURL(/\/events\/[^?]+\?fromList=discovery$/);
 
-    // Next walks the same list (it is there when the list has a second card).
+    // Next walks the same list. The assertion is unconditional: a Discovery list with fewer than two cards is a broken fixture, not a pass.
     const next = page.getByRole('button', { name: /next/i }).first();
-    if (await next.isEnabled().catch(() => false)) {
-      const before = page.url();
-      await next.click();
-      await expect(page).not.toHaveURL(before);
-      await expect(page).toHaveURL(/\?fromList=discovery$/);
-    }
+    await expect(next).toBeEnabled();
+    const before = page.url();
+    await next.click();
+    await expect(page).not.toHaveURL(before);
+    await expect(page).toHaveURL(/\?fromList=discovery$/);
   });
 
   test('a search switches to the old list: no list options menu', async ({ page }) => {

@@ -191,4 +191,19 @@ describe('EventActionsMenu', () => {
     fireEvent.click(screen.getAllByRole('menuitem')[0]!);
     expect(onOpenChange).toHaveBeenLastCalledWith(false);
   });
+
+  it('a brand item is a bordered brand row, not the shared plain row (Story 15.7, UX mockup 03)', () => {
+    render(<EventActionsMenu items={[{ label: 'Refresh', onClick: () => undefined, brand: true }]} triggerLabel="List options" />);
+    fireEvent.click(screen.getByRole('button', { name: 'List options' }));
+    const item = screen.getByRole('menuitem', { name: 'Refresh' });
+    for (const c of ['border-2', 'border-ink', 'bg-brand', 'rounded-md']) expect(item.className).toContain(c);
+  });
+
+  it('tells its owner it closed when it unmounts while open (a filter turns the list mode off)', () => {
+    const onOpenChange = vi.fn();
+    const { unmount } = render(<EventActionsMenu items={twoItems()} triggerLabel="More actions" onOpenChange={onOpenChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    unmount();
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+  });
 });

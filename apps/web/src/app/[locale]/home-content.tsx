@@ -95,7 +95,8 @@ export function HomeContent() {
   const { isDiscoveryList, list: discoveryList } = useDiscoveryListMode()
   const discovery = useDiscoveryEvents({ list: discoveryList, enabled: isDiscoveryList })
   const tRefresh = useTranslations('DiscoveryRefresh')
-  const [menuOpen, setMenuOpen] = useState(false)
+  const [menuOpenRaw, setMenuOpen] = useState(false)
+  const menuOpen = isDiscoveryList && menuOpenRaw
   const [drawerOpen, setDrawerOpen] = useState(false)
 
   const [view] = useQueryState('view', parseAsString.withDefault('card'))
@@ -161,8 +162,8 @@ export function HomeContent() {
     onSuccess: (data, variables) => {
       posthog.capture(data.toggleFavorite.isFavorited ? "event_favorited" : "event_unfavorited", {
         eventId: variables.eventId,
-        // Story 15.7: position and source, only when this event is in the viewer's pinned Discovery list.
-        ...discoveryCardAnalytics(String(variables.eventId), session),
+        // Story 15.7: position and source, only on the default Discovery list, for an event in the viewer's pinned list.
+        ...discoveryCardAnalytics(String(variables.eventId), session, isDiscoveryList),
       })
     }
   })
@@ -330,8 +331,10 @@ export function HomeContent() {
   const { refreshDiscovery } = discovery
   const handleRefresh = useCallback(async () => {
     const outcome = await refreshDiscovery()
-    if (outcome === 'unchanged') {
+    if (outcome === 'unchanged' || outcome === 'unchangedCollapsed') {
       toast(tRefresh('nothingNew'))
+      // The loaded pages shrank to the first one: bring the viewer back to the top of what is left.
+      if (outcome === 'unchangedCollapsed') window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' })
     } else if (outcome === 'failed') {
       toast.error(tRefresh('refreshFailed'))
     } else if (outcome === 'changed') {
@@ -341,6 +344,7 @@ export function HomeContent() {
 
   // Off while a menu or the filter drawer is open, on the filtered list, and while a refresh or a rebuild runs.
   const pull = usePullToRefresh({
+    // `menuOpen` is ignored outside the list mode: the menu is not rendered there, so a stale `true` must not outlive it.
     enabled: isDiscoveryList && !menuOpen && !drawerOpen && !discovery.isBuilding,
     onRefresh: () => {
       void handleRefresh()
@@ -380,7 +384,7 @@ export function HomeContent() {
             actions={
               isDiscoveryList ? (
                 <EventActionsMenu
-                  items={[{ label: tRefresh('refreshItem'), onClick: () => void handleRefresh() }]}
+                  items={[{ label: tRefresh('refreshItem'), onClick: () => void handleRefresh(), brand: true }]}
                   triggerLabel={tRefresh('listMenuLabel')}
                   triggerClassName={PLAIN_OVERFLOW_TRIGGER_CLASS}
                   onOpenChange={setMenuOpen}

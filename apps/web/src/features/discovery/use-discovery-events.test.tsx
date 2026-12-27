@@ -14,8 +14,9 @@ let mockSession: { user: { id: string } } | null = null
 vi.mock('@/components/providers/auth-session-provider', () => ({
   useAuthSession: () => ({ session: mockSession, isLoading: false }),
 }))
+let tzState = { timezone: 'Asia/Jakarta', settled: true }
 vi.mock('@/features/events/use-viewer-timezone', () => ({
-  useViewerTimezoneState: () => ({ timezone: 'Asia/Jakarta', settled: true }),
+  useViewerTimezoneState: () => tzState,
 }))
 let flagResult = { settled: true, variant: 'test' as string | null }
 const flagCalls: Array<{ key: string; options: { timeoutMs: number; enabled?: boolean } }> = []
@@ -46,6 +47,7 @@ const api = {
   refreshFails: false,
   failFirst: false,
   refreshDelayMs: 0,
+  idsDelayMs: 0,
 }
 
 const server = setupServer(
@@ -71,6 +73,7 @@ const server = setupServer(
       }
       const { input, limit, offset } = variables
       if (input.ids) {
+        if (api.idsDelayMs) await delay(api.idsDelayMs)
         return HttpResponse.json({ data: { events: { items: input.ids.map(item), hasMore: false, totalCount: 99, discovery: { ids: [], generatedAt: null, stale: false, source: api.source } } } })
       }
       if (input.excludeIds) {
@@ -105,7 +108,8 @@ beforeEach(() => {
   flagCalls.length = 0
   flagResult = { settled: true, variant: 'test' }
   mockSession = { user: { id: 'u1' } }
-  Object.assign(api, { bucket: range('b', 12), source: 'OWN', stale: false, dateOrder: range('d', 25), personalizationAvailable: true, refreshBucket: null, refreshFails: false, failFirst: false, refreshDelayMs: 0 })
+  Object.assign(api, { bucket: range('b', 12), source: 'OWN', stale: false, dateOrder: range('d', 25), personalizationAvailable: true, refreshBucket: null, refreshFails: false, failFirst: false, refreshDelayMs: 0, idsDelayMs: 0 })
+  tzState = { timezone: 'Asia/Jakarta', settled: true }
   useDiscoveryListStore.getState().clear()
   useViewerLocationStore.setState({ coordinate: null, permissionStatus: 'prompt' })
   resetDiscoveryVisitForTests()
@@ -274,6 +278,91 @@ describe('the rebuild after a stale answer (AC 3)', () => {
     const { result } = mount()
     await waitFor(() => expect(result.current.status).toBe('success'))
     expect(count('refreshDiscoveryBucket')).toBe(0)
+  })
+})
+
+describe('review round: rebuild and refresh races', () => {
+  it('the chip clears when a dependency changes while the rebuild runs (no cancelled guard leaves it up)', async () => {
+    api.stale = true
+    api.refreshDelayMs = 200
+    const { result, rerender } = mount()
+    await waitFor(() => expect(result.current.isBuilding).toBe(true))
+    tzState = { timezone: 'Asia/Makassar', settled: true }
+    rerender()
+    await waitFor(() => expect(result.current.isBuilding).toBe(false), { timeout: 2000 })
+    expect(count('refreshDiscoveryBucket')).toBe(1)
+  })
+
+  it('a user refresh cannot start while the automatic rebuild runs (one mutation, no false error)', async () => {
+    api.stale = true
+    api.refreshDelayMs = 300
+    const { result } = mount()
+    await waitFor(() => expect(result.current.isBuilding).toBe(true))
+    let outcome: string | undefined
+    await act(async () => { outcome = await result.current.refreshDiscovery() })
+    expect(outcome).toBe('skipped')
+    expect(count('refreshDiscoveryBucket')).toBe(1)
+    await waitFor(() => expect(result.current.isBuilding).toBe(false))
+  })
+
+  it('a slice that was in flight when the user refreshed never lands on the re-pinned list', async () => {
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    api.idsDelayMs = 300
+    api.bucket = ['n1', ...range('b', 11)]
+    api.refreshBucket = { ids: api.bucket, source: 'OWN', stale: false }
+    let late: Promise<unknown> | undefined
+    act(() => { late = result.current.fetchNextPage() })
+    await act(async () => { await result.current.refreshDiscovery() })
+    await act(async () => { await late })
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    const pinned = useDiscoveryListStore.getState().lists.ANYTIME!
+    expect(pinned.requestedCount).toBe(10) // the late slice would have set 12
+    expect(pinned.entries.map((e) => e.id)).toEqual(['n1', ...range('b', 11)])
+    expect(result.current.items.map((e) => e.id)).toEqual(['n1', ...range('b', 9)])
+  })
+
+  it('an unchanged order after pages were loaded reports unchangedCollapsed (the page scrolls back up)', async () => {
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    await act(async () => { await result.current.fetchNextPage() })
+    let outcome: string | undefined
+    await act(async () => { outcome = await result.current.refreshDiscovery() })
+    expect(outcome).toBe('unchangedCollapsed')
+    expect(result.current.items).toHaveLength(10)
+  })
+
+  it('two empty lists are unchanged, not changed', async () => {
+    api.source = 'DATE'
+    api.dateOrder = []
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    let outcome: string | undefined
+    await act(async () => { outcome = await result.current.refreshDiscovery() })
+    expect(outcome).toBe('unchanged')
+  })
+})
+
+describe('the visit day and zone (review round)', () => {
+  it('the day is frozen only once the viewer zone has settled', async () => {
+    tzState = { timezone: 'Etc/GMT+12', settled: false }
+    const { result, rerender } = mount()
+    rerender()
+    expect(discoveryCalls()).toHaveLength(0)
+    tzState = { timezone: 'Etc/GMT-14', settled: true }
+    rerender()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    const expected = new Intl.DateTimeFormat('en-CA', { timeZone: 'Etc/GMT-14' }).format(new Date())
+    expect(useDiscoveryListStore.getState().day).toBe(expected)
+    expect(useDiscoveryListStore.getState().timezone).toBe('Etc/GMT-14')
+  })
+
+  it('the detail page builds the page key from the pinned store, even when its own zone differs', async () => {
+    const page = mount()
+    await waitFor(() => expect(page.result.current.status).toBe('success'))
+    tzState = { timezone: 'Etc/GMT-14', settled: true }
+    const detail = renderHook(() => useDiscoveryEvents({ enabled: false }), { wrapper })
+    expect(detail.result.current.items.map((e) => e.id)).toEqual(range('b', 10))
   })
 })
 

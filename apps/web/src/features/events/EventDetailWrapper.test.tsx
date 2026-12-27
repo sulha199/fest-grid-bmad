@@ -6,6 +6,8 @@ import userEvent from "@testing-library/user-event"
 import * as RadixDialog from "@radix-ui/react-dialog"
 import { AppShell } from "@festgrid/ui"
 import { EventDetailLoading } from "./EventDetailLoading"
+import { useDiscoveryListStore } from "@/lib/state/discovery-list-store"
+import { DiscoveryList, DiscoverySource } from "@/generated/graphql"
 
 class MockResizeObserver {
   observe() {}
@@ -2182,6 +2184,50 @@ describe("EventDetailWrapper", () => {
 
     // Success message is announced
     expect(screen.getByText("EventDetailsPage.favoriteSuccessAnnouncement")).toBeInTheDocument()
+  })
+
+  describe("the Discovery list (Story 15.7 AC 5 and 11)", () => {
+    const pinForViewer = () => {
+      const store = useDiscoveryListStore.getState()
+      store.clear()
+      store.pin(DiscoveryList.Anytime, { ids: ["evt_0", "evt_1"], source: DiscoverySource.Merged, generatedAt: null }, { viewer: "u_1", day: "d" })
+      store.setCurrentList(DiscoveryList.Anytime)
+    }
+    afterEach(() => useDiscoveryListStore.getState().clear())
+
+    it("adds position and source to event_favorited when the page was opened from Discovery", async () => {
+      pinForViewer()
+      mockSearchParams = new URLSearchParams("fromList=discovery")
+      renderComponent()
+      fireEvent.click((await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))[0])
+      await waitFor(() =>
+        expect(mockPosthogCapture).toHaveBeenCalledWith("event_favorited", expect.objectContaining({ eventId: "evt_1", position: 2, source: "MERGED" })),
+      )
+    })
+
+    it("adds nothing when the event is in the pinned list but the page was opened from elsewhere", async () => {
+      pinForViewer()
+      mockSearchParams = new URLSearchParams()
+      renderComponent()
+      fireEvent.click((await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))[0])
+      await waitFor(() => expect(mockPosthogCapture).toHaveBeenCalledWith("event_favorited", expect.anything()))
+      const payload = mockPosthogCapture.mock.calls.find(([name]) => name === "event_favorited")![1]
+      expect(payload).not.toHaveProperty("position")
+      expect(payload).not.toHaveProperty("source")
+    })
+
+    it("a favorite change also patches the cached cards of the pinned list under ['discovery']", async () => {
+      queryClient.setQueryData(["discovery", { viewer: "u_1" }], {
+        pages: [{ events: { items: [{ id: "evt_1", isFavorited: false, favoriteCount: 0 }] } }],
+        pageParams: [],
+      })
+      renderComponent()
+      fireEvent.click((await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))[0])
+      await waitFor(() => {
+        const data = queryClient.getQueryData<any>(["discovery", { viewer: "u_1" }])
+        expect(data.pages[0].events.items[0]).toMatchObject({ isFavorited: true })
+      })
+    })
   })
 
   // Story 12.4 part B (B-AC1, AC 12): the page (`events/[slug]/page.tsx`) and the intercepted `@modal` route both render this wrapper from

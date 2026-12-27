@@ -15,6 +15,8 @@ describe('resolveDiscoveryListMode (Story 15.7 AC 4)', () => {
     ['a type', { types: ['FESTIVAL'] }, false, DiscoveryList.Anytime],
     ['a category', { categories: ['MUSIC'] }, false, DiscoveryList.Anytime],
     ['a location filter', { nearby: 'current' }, false, DiscoveryList.Anytime],
+    ['a saved location filter', { nearby: 'loc-1' }, false, DiscoveryList.Anytime],
+    ['nearby=off (everywhere) is no filter', { nearby: 'off' }, true, DiscoveryList.Anytime],
     ['an AI filter', { aiFilter: '{}' }, false, DiscoveryList.Anytime],
     ['an AI expression', { aiExpression: '{}' }, false, DiscoveryList.Anytime],
     ['a filter and a time filter', { q: 'x', temporal: DiscoveryList.Today }, false, DiscoveryList.Today],

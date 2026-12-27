@@ -40,6 +40,8 @@ export interface PinScope {
   day: string
   /** The `personalized` the first call of this visit sent (the control arm sends false); the detail page needs it to find the same cache key. */
   personalized?: boolean
+  /** The viewer zone of the visit's first call (part of the cache key), so the detail page builds the page's key. */
+  timezone?: string
 }
 
 export interface DiscoveryListState {
@@ -49,6 +51,8 @@ export interface DiscoveryListState {
   day: string | null
   /** `personalized` of the visit's first call (part of the cache key); null until the first pin. */
   personalized: boolean | null
+  /** The zone of the visit's first call (part of the cache key); null until the first pin. */
+  timezone: string | null
   /** Which list the page shows, so the detail page knows which pinned list to walk (the link carries nothing else). */
   currentList: DiscoveryList | null
   lists: Partial<Record<DiscoveryList, PinnedDiscoveryList>>
@@ -66,7 +70,21 @@ export interface DiscoveryListActions {
   clear: () => void
 }
 
-const EMPTY_STATE: DiscoveryListState = { viewer: null, day: null, personalized: null, currentList: null, lists: {} }
+/**
+ * Cards whose impression was already counted in this visit (in memory, never sent anywhere; scrolling back never counts again). Not part of the
+ * React state, but emptied by `clear()` with it: a user switch, a sign-out and a reset of the Discovery state start a new count.
+ */
+const countedImpressions = new Set<string>()
+
+export function hasCountedImpression(eventId: string): boolean {
+  return countedImpressions.has(eventId)
+}
+
+export function markImpressionCounted(eventId: string): void {
+  countedImpressions.add(eventId)
+}
+
+const EMPTY_STATE: DiscoveryListState = { viewer: null, day: null, personalized: null, timezone: null, currentList: null, lists: {} }
 
 function toEntries(ids: string[], source: DiscoverySource, skip: Set<string> = new Set()): PinnedDiscoveryEntry[] {
   const seen = new Set(skip)
@@ -93,10 +111,12 @@ export const useDiscoveryListStore = create<DiscoveryListState & DiscoveryListAc
       const viewer = base.viewer ?? scope?.viewer ?? null
       const day = base.day ?? scope?.day ?? null
       const personalized = base.personalized ?? (scope ? (scope.personalized ?? true) : null)
+      const timezone = base.timezone ?? scope?.timezone ?? null
       return {
         viewer,
         day,
         personalized,
+        timezone,
         currentList: base.currentList,
         lists: {
           ...base.lists,
@@ -120,6 +140,8 @@ export const useDiscoveryListStore = create<DiscoveryListState & DiscoveryListAc
     set((state) => {
       const pinned = state.lists[list]
       if (!pinned) return state
+      // Once the date continuation has begun, new entries would sit ahead of it in the shown order and move cards already shown.
+      if (pinned.continuation.length > 0) return state
       const kept = pinned.entries.slice(0, pinned.requestedCount)
       const skip = new Set([...kept, ...pinned.continuation].map((entry) => entry.id))
       const rest = toEntries(info.ids, info.source, skip)
@@ -144,7 +166,10 @@ export const useDiscoveryListStore = create<DiscoveryListState & DiscoveryListAc
       return { lists: { ...state.lists, [list]: { ...pinned, continuation: [...pinned.continuation, ...added] } } }
     }),
   setCurrentList: (list) => set({ currentList: list }),
-  clear: () => set({ ...EMPTY_STATE }),
+  clear: () => {
+    countedImpressions.clear()
+    set({ ...EMPTY_STATE })
+  },
 }))
 
 const NO_IDS: string[] = []

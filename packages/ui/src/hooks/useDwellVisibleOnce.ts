@@ -32,34 +32,49 @@ export function useDwellVisibleOnce(
   useEffect(() => {
     if (!enabled || !node || firedRef.current || typeof IntersectionObserver === 'undefined') return undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let qualifies = false;
     const stop = () => {
       if (timer !== undefined) clearTimeout(timer);
       timer = undefined;
+    };
+    const hidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+
+    // A card taller than the viewport can never show `threshold` of its height: it counts as seen when `threshold` of the viewport is covered.
+    const viewportHeight = typeof window === 'undefined' ? 0 : window.innerHeight;
+    const cardHeight = node.getBoundingClientRect().height;
+    const needed = cardHeight > 0 && viewportHeight > 0 ? Math.min(threshold, (threshold * viewportHeight) / cardHeight) : threshold;
+
+    const start = () => {
+      if (timer !== undefined || hidden()) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        if (firedRef.current || hidden()) return;
+        firedRef.current = true;
+        observer.disconnect();
+        callbackRef.current();
+      }, dwellMs);
     };
 
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[entries.length - 1];
         if (!entry || firedRef.current) return;
-        if (entry.intersectionRatio >= threshold) {
-          if (timer === undefined) {
-            timer = setTimeout(() => {
-              timer = undefined;
-              if (firedRef.current) return;
-              firedRef.current = true;
-              observer.disconnect();
-              callbackRef.current();
-            }, dwellMs);
-          }
-        } else {
-          stop();
-        }
+        qualifies = entry.intersectionRatio >= needed;
+        if (qualifies) start();
+        else stop();
       },
-      { threshold: [threshold] },
+      { threshold: needed >= threshold ? [threshold] : [needed, threshold] },
     );
+    // A hidden tab does not count: the timer is cleared and starts again from zero when the tab returns while the card still qualifies.
+    const onVisibility = () => {
+      if (hidden()) stop();
+      else if (qualifies) start();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     observer.observe(node);
     return () => {
       stop();
+      document.removeEventListener('visibilitychange', onVisibility);
       observer.disconnect();
     };
   }, [node, enabled, threshold, dwellMs]);

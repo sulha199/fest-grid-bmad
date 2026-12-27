@@ -285,6 +285,62 @@ describe('HomeContent: the Discovery list (Story 15.7)', () => {
     })
   })
 
+  it('"Segarkan" is a bordered brand row (UX mockup 03)', async () => {
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'List options' }))
+    const item = await screen.findByRole('menuitem', { name: 'Refresh' })
+    for (const c of ['border-2', 'border-ink', 'bg-brand']) expect(item.className).toContain(c)
+  })
+
+  it('a favorite on the default list carries position and source; on a filtered list it carries neither', async () => {
+    renderPage()
+    await screen.findByText('Event a1')
+    fireEvent.click((await screen.findAllByRole('button', { name: /favorite/i }))[1]!)
+    await waitFor(() =>
+      expect(mockPosthog.capture).toHaveBeenCalledWith('event_favorited', expect.objectContaining({ eventId: 'a2', position: 2, source: 'OWN' })),
+    )
+    cleanup()
+    mockPosthog.capture.mockClear()
+    // The store still holds the pinned list; a filtered list is not Discovery whatever the store says.
+    urlState.values.q = 'jazz'
+    renderPage()
+    await screen.findByText('Event f1')
+    fireEvent.click((await screen.findAllByRole('button', { name: /favorite/i }))[0]!)
+    await waitFor(() => expect(mockPosthog.capture).toHaveBeenCalledWith('event_favorited', expect.anything()))
+    const payload = mockPosthog.capture.mock.calls.find(([name]) => name === 'event_favorited')![1]
+    expect(payload).not.toHaveProperty('position')
+    expect(payload).not.toHaveProperty('source')
+  })
+
+  it('a menu that was open when a filter turned the list mode off does not keep the pull switched off on return', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    // A new element each time: the same element would bail out of the re-render and never read the changed URL.
+    const tree = () => (
+      <QueryClientProvider client={client}>
+        <NextIntlClientProvider locale="en" messages={enMessages}>
+          <HomeContent />
+        </NextIntlClientProvider>
+      </QueryClientProvider>
+    )
+    const view = render(tree())
+    await screen.findByText('Event a1')
+    fireEvent.click(await screen.findByRole('button', { name: 'List options' }))
+    urlState.values.q = 'jazz'
+    view.rerender(tree())
+    await screen.findByText('Event f1')
+    delete urlState.values.q
+    view.rerender(tree())
+    await screen.findByText('Event a1')
+    const touch = (type: string, y: number) => {
+      const e = new Event(type, { bubbles: true, cancelable: true }) as any
+      e.touches = type === 'touchend' ? [] : [{ clientX: 0, clientY: y }]
+      act(() => { window.dispatchEvent(e) })
+    }
+    touch('touchstart', 0)
+    touch('touchmove', 180)
+    await waitFor(() => expect(screen.getByTestId('pull-to-refresh-indicator')).toHaveAttribute('data-phase', 'armed'))
+  })
+
   it('shows the existing error state when the first call fails', async () => {
     server.use(graphql.query('getDiscovery', () => HttpResponse.json({ errors: [{ message: 'boom' }], data: null })))
     renderPage()

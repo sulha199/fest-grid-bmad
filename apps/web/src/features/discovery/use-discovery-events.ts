@@ -35,7 +35,8 @@ export type DiscoveryPageParam =
   | { kind: "ids"; from: number }
   | { kind: "continuation"; offset: number; excludeIds: string[] }
 
-type RefreshOutcome = "changed" | "unchanged" | "failed" | "skipped"
+/** `unchangedCollapsed`: the order is what was on screen, but the loaded pages shrank to the first one (the page scrolls back up). */
+type RefreshOutcome = "changed" | "unchanged" | "unchangedCollapsed" | "failed" | "skipped"
 
 interface LoaderContext {
   list: DiscoveryList
@@ -49,11 +50,17 @@ interface LoaderContext {
 // ---- per visit state (a full page load starts a new visit and resets both) ----
 let visitDay: string | null = null
 let rebuildAskedFor: string | null = null
+/**
+ * Bumped when a user refresh pins the new order. A request that started earlier (`fetchNextPage`, the first fetch) and ends later must not
+ * write its `markRequested` / `appendContinuation` onto the re-pinned list (`cancelQueries` does not stop its `queryFn`).
+ */
+let pinEpoch = 0
 
 /** For tests only: a new visit. */
 export function resetDiscoveryVisitForTests(): void {
   visitDay = null
   rebuildAskedFor = null
+  pinEpoch = 0
 }
 
 /** The viewer day of the page load, frozen for the visit (it is part of the cache key). */
@@ -77,9 +84,12 @@ const BUCKET_FIELD = {
 const EMPTY_PAGE: GetDiscoveryQuery = { events: { items: [], hasMore: false, totalCount: 0, discovery: null } } as unknown as GetDiscoveryQuery
 
 /** One request of a list; it also keeps the pinned store in step with what it returned (AD-65 rule 4). */
-async function loadPage(ctx: LoaderContext, param: DiscoveryPageParam): Promise<GetDiscoveryQuery> {
+async function loadPage(ctx: LoaderContext, param: DiscoveryPageParam, supersede = false): Promise<GetDiscoveryQuery> {
   const store = useDiscoveryListStore.getState()
   const { list } = ctx
+  const epoch = pinEpoch
+  // A request of an older order (a user refresh pinned a new one meanwhile) returns its cards but never touches the store.
+  const stale = () => !supersede && epoch !== pinEpoch
 
   if (param.kind === "first") {
     const response = await graphqlClient.request<GetDiscoveryQuery>(GetDiscoveryDocument, {
@@ -92,12 +102,14 @@ async function loadPage(ctx: LoaderContext, param: DiscoveryPageParam): Promise<
       offset: 0,
       timezone: ctx.timezone,
     })
+    if (stale()) return response
+    if (supersede) pinEpoch += 1
     const info = response.events.discovery
     const ids = info && info.source !== DiscoverySource.Date ? info.ids : []
     store.pin(
       list,
       { ids, source: info?.source ?? DiscoverySource.Date, generatedAt: info?.generatedAt ?? null },
-      { viewer: ctx.viewer, day: ctx.day, personalized: ctx.personalized },
+      { viewer: ctx.viewer, day: ctx.day, personalized: ctx.personalized, timezone: ctx.timezone },
     )
     if (ids.length > 0) {
       store.markRequested(list, Math.min(DISCOVERY_PAGE_SIZE, ids.length))
@@ -118,6 +130,7 @@ async function loadPage(ctx: LoaderContext, param: DiscoveryPageParam): Promise<
       offset: 0,
       timezone: ctx.timezone,
     })
+    if (stale()) return response
     // The client advances by the ids sent, not by the events returned: a short page is normal (AD-65 rule 2).
     useDiscoveryListStore.getState().markRequested(list, param.from + slice.length)
     return response
@@ -129,6 +142,7 @@ async function loadPage(ctx: LoaderContext, param: DiscoveryPageParam): Promise<
     offset: param.offset,
     timezone: ctx.timezone,
   })
+  if (stale()) return response
   useDiscoveryListStore.getState().appendContinuation(list, response.events.items.map((item) => item.id))
   return response
 }
@@ -188,7 +202,11 @@ export function useDiscoveryEvents({ list: listOption, enabled = true }: UseDisc
   const { session, isLoading: authLoading } = useAuthSession()
   const signedIn = !!session
   const viewer = discoveryViewerKey(session)
-  const { timezone, settled: timezoneSettled } = useViewerTimezoneState()
+  const { timezone: viewerTimezone, settled: timezoneSettled } = useViewerTimezoneState()
+  // The detail page (`enabled: false`) takes the zone of the visit from the pinned store, so its key is the page's key even when its own zone
+  // settles differently or later.
+  const storeTimezone = useDiscoveryListStore((state) => state.timezone)
+  const timezone = !enabled ? (storeTimezone ?? viewerTimezone) : viewerTimezone
 
   const storeDay = useDiscoveryListStore((state) => state.day)
   const storeCurrentList = useDiscoveryListStore((state) => state.currentList)
@@ -212,7 +230,8 @@ export function useDiscoveryEvents({ list: listOption, enabled = true }: UseDisc
   if (ready && (!frozen || frozen.viewer !== viewer)) setFrozen({ viewer, value: personalizedNow })
   const personalized = !enabled ? (storePersonalized ?? true) : frozen?.viewer === viewer ? frozen.value : personalizedNow
 
-  const day = !enabled ? (storeDay ?? getVisitDay(timezone)) : getVisitDay(timezone)
+  // The day is frozen only once the viewer's zone has settled (before that the zone is a guess); the query is off until then.
+  const day = !enabled ? (storeDay ?? (timezoneSettled ? getVisitDay(timezone) : "")) : timezoneSettled ? getVisitDay(timezone) : ""
   const queryKey = useMemo(
     () => ["discovery", { viewer, list, day, timezone, personalized }] as const,
     [viewer, list, day, timezone, personalized],
@@ -248,13 +267,14 @@ export function useDiscoveryEvents({ list: listOption, enabled = true }: UseDisc
   // ---- a rebuild asked for by the client: once per visit on a stale first answer (AD-65 rule 4, AD-66 rule 5) ----
   const refreshMutation = useRefreshDiscoveryBucketMutation(graphqlClient)
   const [isRebuilding, setIsRebuilding] = useState(false)
+  const rebuilding = useRef(false)
   const firstStale = query.data?.pages[0]?.events.discovery?.stale === true
   const mutate = refreshMutation.mutateAsync
   useEffect(() => {
     if (!enabled || !firstStale || !signedIn || !personalizationAvailable || !personalized) return
     if (rebuildAskedFor === viewer) return
     rebuildAskedFor = viewer
-    let cancelled = false
+    rebuilding.current = true
     setIsRebuilding(true)
     mutate({
       timezone,
@@ -272,11 +292,10 @@ export function useDiscoveryEvents({ list: listOption, enabled = true }: UseDisc
       })
       .catch(() => undefined)
       .finally(() => {
-        if (!cancelled) setIsRebuilding(false)
+        // Always cleared: a dependency change or a StrictMode double run must not leave the chip up and the pull off.
+        rebuilding.current = false
+        setIsRebuilding(false)
       })
-    return () => {
-      cancelled = true
-    }
     // `coordinate` is read at the moment of the call only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, firstStale, signedIn, personalizationAvailable, personalized, viewer, mutate, timezone])
@@ -285,7 +304,8 @@ export function useDiscoveryEvents({ list: listOption, enabled = true }: UseDisc
   const refreshing = useRef(false)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const refreshDiscovery = useCallback(async (): Promise<RefreshOutcome> => {
-    if (!enabled || !ready || refreshing.current) return "skipped"
+    // A second refresh cannot start while one runs or while the automatic rebuild of a stale list runs (AC 6).
+    if (!enabled || !ready || refreshing.current || rebuilding.current) return "skipped"
     refreshing.current = true
     setIsRefreshing(true)
     try {
@@ -307,15 +327,21 @@ export function useDiscoveryEvents({ list: listOption, enabled = true }: UseDisc
       }
       // The new ids are applied from the top by the first call that follows (it reads the list the mutation just stored and pins it with
       // `requestedCount: 0` and an empty continuation); nothing is pinned before it succeeds, so a failure keeps the list as it was.
-      const page = await loadPage({ ...loaderContext.current }, { kind: "first" })
+      const pagesBefore = queryClient.getQueryData<InfiniteData<GetDiscoveryQuery, DiscoveryPageParam>>(queryKey)?.pages.length ?? 0
+      const page = await loadPage({ ...loaderContext.current }, { kind: "first" }, true)
       await queryClient.cancelQueries({ queryKey })
       queryClient.setQueryData<InfiniteData<GetDiscoveryQuery, DiscoveryPageParam>>(queryKey, {
         pages: [page],
         pageParams: [{ kind: "first" }],
       })
       const shownAfter = selectShownIds(useDiscoveryListStore.getState(), list, viewer)
-      const same = compareCount > 0 && sameIds(shownBefore.slice(0, compareCount), shownAfter.slice(0, compareCount))
-      return same ? "unchanged" : "changed"
+      // Two empty lists are unchanged; a non-empty list is compared over the part that was on screen.
+      const same =
+        compareCount > 0
+          ? sameIds(shownBefore.slice(0, compareCount), shownAfter.slice(0, compareCount))
+          : shownBefore.length === 0 && shownAfter.length === 0
+      if (!same) return "changed"
+      return pagesBefore > 1 ? "unchangedCollapsed" : "unchanged"
     } catch {
       return "failed"
     } finally {

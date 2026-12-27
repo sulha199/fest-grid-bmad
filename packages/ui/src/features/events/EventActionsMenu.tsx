@@ -13,6 +13,8 @@ export interface EventActionsMenuItem {
   icon?: React.ReactNode;
   /** The destructive-looking entry (Report), drawn in the destructive colour. */
   destructive?: boolean;
+  /** Story 15.7 (UX mockup 03): a bordered `brand` row, as the list menu's "Refresh". */
+  brand?: boolean;
 }
 
 export interface EventActionsMenuProps {
@@ -29,6 +31,9 @@ export interface EventActionsMenuProps {
 // Prototype `neobrutalism/event-detail-timeline.html`: bold 12 px rows, a yellow hover, a thin rule between rows, an icon before the label.
 const ITEM_CLASS =
   'flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-popover-foreground transition-colors hover:bg-brand hover:text-brand-foreground focus-visible:bg-brand focus-visible:text-brand-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&:not(:last-child)]:border-b [&:not(:last-child)]:border-ink/15 [&_svg]:size-4 [&_svg]:shrink-0';
+// The list menu's one item (UX mockup 03 "Segarkan"): a bordered brand row inset in the panel, ink border, brand fill, ink text.
+const ITEM_BRAND_CLASS =
+  'mx-1.5 flex w-[calc(100%-0.75rem)] items-center gap-2.5 rounded-md border-2 border-ink bg-brand px-3 py-2.5 text-left text-xs font-bold text-brand-foreground transition-colors hover:bg-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0';
 const ITEM_DESTRUCTIVE_CLASS = 'text-red-700 dark:text-red-300';
 
 /**
@@ -53,6 +58,17 @@ export const EventActionsMenu: React.FC<EventActionsMenuProps> = ({ items, trigg
     onOpenChange?.(next);
   };
   const menuRef = React.useRef<HTMLDivElement>(null);
+  // A menu that unmounts while open (a filter turns the list mode off) must tell its owner it closed, or the owner's "a menu is open" stays true.
+  const openRef = React.useRef(false);
+  openRef.current = open;
+  const onOpenChangeRef = React.useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
+  React.useEffect(
+    () => () => {
+      if (openRef.current) onOpenChangeRef.current?.(false);
+    },
+    [],
+  );
 
   if (items.length === 0) return null;
 
@@ -105,7 +121,7 @@ export const EventActionsMenu: React.FC<EventActionsMenuProps> = ({ items, trigg
             key={item.label}
             type="button"
             role="menuitem"
-            className={cn(ITEM_CLASS, item.destructive && ITEM_DESTRUCTIVE_CLASS)}
+            className={item.brand ? ITEM_BRAND_CLASS : cn(ITEM_CLASS, item.destructive && ITEM_DESTRUCTIVE_CLASS)}
             onClick={() => {
               setOpen(false);
               item.onClick();

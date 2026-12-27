@@ -2,6 +2,8 @@ import { DiscoveryList, DiscoverySource } from '@/generated/graphql'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   MAX_PINNED_ENTRIES,
+  hasCountedImpression,
+  markImpressionCounted,
   selectCardContext,
   selectShownIds,
   useDiscoveryListStore,
@@ -82,17 +84,17 @@ describe('discovery list store (Story 15.7 AC 2)', () => {
   it('replaceUpcoming keeps the shown cards in place and replaces the rest without those already shown', () => {
     store().pin(DiscoveryList.Anytime, info(['a', 'b', 'c', 'd']), scope)
     store().markRequested(DiscoveryList.Anytime, 2)
-    store().appendContinuation(DiscoveryList.Anytime, ['k'])
     store().replaceUpcoming(DiscoveryList.Anytime, { ids: ['x', 'a', 'k', 'y', 'b', 'x'], source: DiscoverySource.Merged, generatedAt: 'new' })
     const pinned = store().lists.ANYTIME!
     expect(pinned.entries).toEqual([
       { id: 'a', source: DiscoverySource.Own },
       { id: 'b', source: DiscoverySource.Own },
       { id: 'x', source: DiscoverySource.Merged },
+      { id: 'k', source: DiscoverySource.Merged },
       { id: 'y', source: DiscoverySource.Merged },
     ])
     expect(pinned.requestedCount).toBe(2)
-    expect(pinned.continuation).toEqual([{ id: 'k', source: DiscoverySource.Date }])
+    expect(pinned.continuation).toEqual([])
     expect(pinned.generatedAt).toBe('new')
   })
 
@@ -145,5 +147,31 @@ describe('discovery list store (Story 15.7 AC 2)', () => {
     store().pin(DiscoveryList.Anytime, info(['a']))
     expect(store().viewer).toBeNull()
     expect(selectShownIds(store(), DiscoveryList.Anytime, 'u1')).toEqual([])
+  })
+  it('replaceUpcoming does nothing once the date continuation has begun (the shown order must not change)', () => {
+    store().pin(DiscoveryList.Anytime, info(['a', 'b']), scope)
+    store().markRequested(DiscoveryList.Anytime, 2)
+    store().appendContinuation(DiscoveryList.Anytime, ['k1', 'k2'])
+    store().setCurrentList(DiscoveryList.Anytime)
+    store().replaceUpcoming(DiscoveryList.Anytime, { ids: ['x', 'y'], source: DiscoverySource.Own, generatedAt: 'new' })
+    const pinned = store().lists.ANYTIME!
+    expect(pinned.entries.map((e) => e.id)).toEqual(['a', 'b'])
+    expect(selectShownIds(store(), DiscoveryList.Anytime, 'u1')).toEqual(['a', 'b', 'k1', 'k2'])
+    expect(pinned.generatedAt).not.toBe('new')
+  })
+
+  it('keeps the zone of the first call of the visit, for the detail page key', () => {
+    store().pin(DiscoveryList.Anytime, info(['a']), { ...scope, timezone: 'Asia/Jakarta' })
+    store().pin(DiscoveryList.Today, info(['b']), { ...scope, timezone: 'Asia/Makassar' })
+    expect(store().timezone).toBe('Asia/Jakarta')
+    store().clear()
+    expect(store().timezone).toBeNull()
+  })
+
+  it('clear forgets the counted impressions (a user switch or a reset starts a new count)', () => {
+    markImpressionCounted('a')
+    expect(hasCountedImpression('a')).toBe(true)
+    store().clear()
+    expect(hasCountedImpression('a')).toBe(false)
   })
 })

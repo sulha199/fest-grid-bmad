@@ -1,6 +1,6 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createPullGesture, PULL_TO_REFRESH_DEFAULTS, usePullToRefresh } from './usePullToRefresh';
+import { createPullGesture, isOverlayOpenOrTouched, PULL_TO_REFRESH_DEFAULTS, usePullToRefresh } from './usePullToRefresh';
 
 describe('createPullGesture (Story 15.7 AC 7: the state machine)', () => {
   const at = (x: number, y: number) => ({ x, y });
@@ -187,5 +187,39 @@ describe('usePullToRefresh (touch listeners)', () => {
     touch('touchmove', 200);
     touch('touchend', 200);
     expect(onRefresh).not.toHaveBeenCalled();
+  });
+
+  it('does not start, and never blocks the scroll, while a dialog is open (event modal, sign-in, location, registration sheet)', () => {
+    const onRefresh = vi.fn();
+    render(<Harness enabled onRefresh={onRefresh} />);
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    document.body.appendChild(dialog);
+    touch('touchstart', 0);
+    expect(touch('touchmove', 200).defaultPrevented).toBe(false);
+    touch('touchend', 200);
+    expect(onRefresh).not.toHaveBeenCalled();
+    dialog.remove();
+    touch('touchstart', 0);
+    touch('touchmove', 200);
+    touch('touchend', 200);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('isOverlayOpenOrTouched', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('is true for a touch inside a dialog or alert dialog, and while one is open anywhere', () => {
+    document.body.innerHTML = '<div role="alertdialog"><button id="in">x</button></div><p id="out">y</p>';
+    expect(isOverlayOpenOrTouched(document.getElementById('in'))).toBe(true);
+    expect(isOverlayOpenOrTouched(document.getElementById('out'))).toBe(true);
+  });
+
+  it('is false with no dialog, and ignores a dialog that stays mounted but hidden (the closed filter drawer)', () => {
+    document.body.innerHTML = '<div hidden><div role="dialog"></div></div><p id="out">y</p>';
+    expect(isOverlayOpenOrTouched(document.getElementById('out'))).toBe(false);
   });
 });

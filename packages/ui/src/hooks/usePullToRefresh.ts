@@ -112,6 +112,18 @@ export function createPullGesture(options: PullToRefreshOptions = {}) {
   };
 }
 
+const OVERLAY_SELECTOR = '[role="dialog"], [role="alertdialog"]';
+
+/**
+ * True while a modal overlay is open (the event modal, the sign-in prompt, the location dialog, the registration sheet: all Radix dialogs) or
+ * when the touch began inside one. A drag there scrolls that overlay; it must neither be blocked nor arm a refresh behind it (AC 7 rule 5).
+ * Elements with the `hidden` attribute (a closed drawer that stays mounted) do not count.
+ */
+export function isOverlayOpenOrTouched(target: EventTarget | null, doc: Document = document): boolean {
+  if (target instanceof Element && target.closest(OVERLAY_SELECTOR)) return true;
+  return Array.from(doc.querySelectorAll(OVERLAY_SELECTOR)).some((element) => !element.closest('[hidden]'));
+}
+
 export interface UsePullToRefreshParams extends PullToRefreshOptions {
   /** False switches the gesture off (a menu or the filter drawer is open, the list is not the default one, a refresh is running). */
   enabled: boolean;
@@ -142,7 +154,7 @@ export function usePullToRefresh({ enabled, onRefresh, ...options }: UsePullToRe
 
     const onStart = (event: TouchEvent) => {
       const touch = event.touches[0];
-      if (event.touches.length !== 1 || !touch) {
+      if (event.touches.length !== 1 || !touch || isOverlayOpenOrTouched(event.target)) {
         gesture.reset();
       } else {
         gesture.start({ x: touch.clientX, y: touch.clientY }, scrollTop());

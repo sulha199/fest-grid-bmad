@@ -3,15 +3,18 @@
 import type { ReactNode } from "react"
 import { useDwellVisibleOnce } from "@festgrid/ui"
 import { capturePostHogEvent } from "@festgrid/analytics"
-import { discoveryViewerKey, selectCardContext, useDiscoveryListStore } from "@/lib/state/discovery-list-store"
+import {
+  discoveryViewerKey,
+  hasCountedImpression,
+  markImpressionCounted,
+  selectCardContext,
+  useDiscoveryListStore,
+} from "@/lib/state/discovery-list-store"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
 
-/** Cards whose impression was already counted in this visit (in memory; scrolling back never counts again). Never sent anywhere. */
-const countedThisVisit = new Set<string>()
-
-/** For tests only (and a new visit). */
+/** For tests only: a new count (the same as the store's `clear()`). */
 export function resetDiscoveryImpressionsForTests(): void {
-  countedThisVisit.clear()
+  useDiscoveryListStore.getState().clear()
 }
 
 /**
@@ -22,11 +25,16 @@ export function resetDiscoveryImpressionsForTests(): void {
 export function DiscoveryImpressionCard({ eventId, children }: { eventId: string; children: ReactNode }) {
   const { session } = useAuthSession()
   const ref = useDwellVisibleOnce(() => {
-    if (countedThisVisit.has(eventId)) return
+    if (hasCountedImpression(eventId)) return
     const context = selectCardContext(useDiscoveryListStore.getState(), eventId, discoveryViewerKey(session))
     if (!context) return
-    countedThisVisit.add(eventId)
+    markImpressionCounted(eventId)
     capturePostHogEvent("discovery_card_impression", { position: context.position, source: context.source })
   })
-  return <div ref={ref}>{children}</div>
+  // `h-full min-w-0`: the wrapper is the grid item now, so it must keep the equal row height and the shrink the card had as the item.
+  return (
+    <div ref={ref} className="h-full min-w-0">
+      {children}
+    </div>
+  )
 }

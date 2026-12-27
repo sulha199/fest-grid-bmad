@@ -1,7 +1,7 @@
 import { DiscoveryList, DiscoverySource } from '@/generated/graphql'
 import { describe, expect, it } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
-import { useDiscoveryListStore } from '@/lib/state/discovery-list-store'
+import { hasCountedImpression, markImpressionCounted, useDiscoveryListStore } from '@/lib/state/discovery-list-store'
 import { resetDiscoveryClientState } from './reset-discovery-client-state'
 
 describe('resetDiscoveryClientState (Story 15.7 AC 10)', () => {
@@ -16,5 +16,10 @@ describe('resetDiscoveryClientState (Story 15.7 AC 10)', () => {
     expect(useDiscoveryListStore.getState()).toMatchObject({ viewer: null, lists: {} })
     expect(queryClient.getQueryData(['discovery', { viewer: 'u1' }])).toBeUndefined()
     expect(queryClient.getQueryData(['events', {}])).toEqual({ pages: [] })
+  })
+  it('also forgets the counted impressions', () => {
+    markImpressionCounted('a')
+    resetDiscoveryClientState(new QueryClient())
+    expect(hasCountedImpression('a')).toBe(false)
   })
 })

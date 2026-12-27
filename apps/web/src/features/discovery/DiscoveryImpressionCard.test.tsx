@@ -69,4 +69,24 @@ describe('DiscoveryImpressionCard (Story 15.7 AC 11)', () => {
     dwell()
     expect(capture).toHaveBeenCalledWith('discovery_card_impression', { position: 1, source: 'ANONYMOUS' })
   })
+  it('counts the card again after the Discovery state is reset (a user switch starts a new count)', () => {
+    const repin = () => {
+      const store = useDiscoveryListStore.getState()
+      store.pin(DiscoveryList.Anytime, { ids: ['a'], source: DiscoverySource.Own, generatedAt: null }, { viewer: 'u1', day: 'd' })
+      store.setCurrentList(DiscoveryList.Anytime)
+    }
+    const first = render(<DiscoveryImpressionCard eventId="a"><p>card</p></DiscoveryImpressionCard>)
+    dwell()
+    first.unmount()
+    useDiscoveryListStore.getState().clear()
+    repin()
+    render(<DiscoveryImpressionCard eventId="a"><p>card</p></DiscoveryImpressionCard>)
+    dwell()
+    expect(capture).toHaveBeenCalledTimes(2)
+  })
+
+  it('the wrapper keeps the grid item sizing (h-full min-w-0)', () => {
+    const { container } = render(<DiscoveryImpressionCard eventId="a"><p>card</p></DiscoveryImpressionCard>)
+    expect(container.firstElementChild).toHaveClass('h-full', 'min-w-0')
+  })
 })
