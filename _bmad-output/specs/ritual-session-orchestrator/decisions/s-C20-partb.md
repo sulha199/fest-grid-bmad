@@ -45,3 +45,8 @@ Batch `s-C20-partb` runs the rest of slice C20 (`epic-11-12-execution-slices.md`
 - Answer: Leave as action items
 - Request: 4a66516b-402e-4556-aeb2-316311b55c09#2
 - Source: _bmad-output/specs/ritual-session-orchestrator/root-consultant-spec.md#11.1 Follow-up round (the reviewer never applies patches)
+
+### Story 16.5 after the second review 2026-12-27 (owner)
+
+- Fix every open patch of "Review Findings (round 2)" (5 lines: the four code and test items and the story-text item) in one fix session, with **no further story review**, then mark Story 16.5 `done` in the story file and `sprint-status.yaml`. The end-of-slice review and CI check the result. (owner, question of the root session)
+
