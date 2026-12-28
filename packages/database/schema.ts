@@ -8,6 +8,7 @@ import { POST_ACCOUNT_ROLES } from '@festgrid/domain/posts';
 import { EVENT_DETAIL_LEVELS } from '@festgrid/domain/events';
 import { POST_GROUPING_REASONS, AI_IMAGE_INPUT_VALUES, MANUAL_EXTRACTION_JOB_STATUSES } from '@festgrid/domain/posts';
 import type { ManualExtractionRequestPayload } from '@festgrid/domain/posts';
+import type { ConsentKind } from '@festgrid/domain/consent';
 
 const generateSlug = () => randomBytes(6).toString('hex');
 
@@ -160,9 +161,11 @@ export const userSettings = pgTable('user_settings', {
   jobsLastOpenedAt: timestamp('jobs_last_opened_at', { withTimezone: true }).defaultNow().notNull(),
   // When this user was last sent a job notice group (a push or, for a moderator, the mail of the same group): the merge-window state.
   lastJobPushAt: timestamp('last_job_push_at', { withTimezone: true }),
-  // Story 15.2 (AD-68, PRD FR151/FR152): Personalized Discovery settings. Both default true, also for a user with no row at all:
-  // the one reader is readDiscoverySettings (apps/backend/src/lib/user-settings), whose DISCOVERY_SETTINGS_DEFAULTS mirrors these two defaults.
-  personalizationEnabled: boolean('personalization_enabled').default(true).notNull(),
+  // Story 15.2 (AD-68, PRD FR151/FR152): Personalized Discovery settings. `keep_view_history` defaults true; since Story 17.1 `personalization_enabled`
+  // defaults FALSE (AD-68: personalization is opt-in), also for a user with no row at all: the one reader is readDiscoverySettings
+  // (apps/backend/src/lib/user-settings), whose DISCOVERY_SETTINGS_DEFAULTS mirrors these two defaults. It becomes true only through the one
+  // transaction function of lib/discovery/personalization-controls.ts, which records the consent (user_consents).
+  personalizationEnabled: boolean('personalization_enabled').default(false).notNull(),
   keepViewHistory: boolean('keep_view_history').default(true).notNull(),
   ...timestamps,
 });
@@ -1081,6 +1084,31 @@ export const eventCatalogueChanges = pgTable('event_catalogue_changes', {
   xactId: bigint('xact_id', { mode: 'number' }).primaryKey(),
   n: bigint('n', { mode: 'number' }).notNull().default(1),
 });
+
+// Story 17.1 (AD-76, AD-68; Epic 17): the consent record. Server-only (RLS on, no policy). The CHECK constraints, the `WHERE` of the unique index
+// and row level security are hand-written in the Story 17.1 migration (drizzle-kit 0.21 drops them); the unique index is declared below as a
+// builder-level approximation, as `scoutFilters` does. Only `apps/backend/src/lib/consent/consent-store.ts` writes this table.
+
+/**
+ * AD-76 rule 3: one row per accepted kind (`TERMS`, `PERSONALIZATION`) and legal version. History is kept: a withdrawal sets `withdrawn_at`, a new
+ * acceptance adds a row. No `created_at`/`updated_at` and no soft delete: `accepted_at` and `withdrawn_at` are the record; the table lives as long
+ * as the account (both FKs cascade). Never returned by an API (the API answers two booleans).
+ */
+export const userConsents = pgTable('user_consents', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  // CHECK (kind IN ('TERMS','PERSONALIZATION')), mirrored by CONSENT_KINDS in packages/domain.
+  kind: text('kind').$type<ConsentKind>().notNull(),
+  // CHECK (legal_version >= 1). The version of the legal documents (CURRENT_LEGAL_VERSION) the user accepted.
+  legalVersion: integer('legal_version').notNull(),
+  // The writer passes the request time; the default is a safety net.
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }).defaultNow().notNull(),
+  withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
+}, (t) => ({
+  // Builder-level approximations: the `WHERE` of the unique index is hand-written in the migration.
+  activeUniqueIdx: uniqueIndex('user_consents_user_kind_version_active_idx').on(t.userId, t.kind, t.legalVersion).where(sql`withdrawn_at IS NULL`),
+  userIdx: index('idx_user_consents_user_id').on(t.userId),
+}));
 
 export const calendarAdditions = pgTable('calendar_additions', {
   id: uuid('id').defaultRandom().primaryKey(),

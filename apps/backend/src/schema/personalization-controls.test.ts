@@ -4,7 +4,7 @@ import { createSchema, createYoga } from 'graphql-yoga';
 import * as fs from 'fs';
 import * as path from 'path';
 import { eq, inArray, isNull, and } from 'drizzle-orm';
-import { users, events, schedules, discoveryBuckets, eventNotInterested, userDiscoveryState, userSettings, eventViews, favorites, calendarAdditions } from '@festgrid/database';
+import { users, events, schedules, discoveryBuckets, eventNotInterested, userDiscoveryState, userSettings, userConsents, eventViews, favorites, calendarAdditions } from '@festgrid/database';
 import { activeOnly } from '@festgrid/graphql-select';
 import { resolvers } from './resolvers.js';
 import { db, enableQueryDebug, resetExecutedQueryCount, getExecutedQueryCount } from '../db/client.js';
@@ -55,9 +55,12 @@ test('Personalization switch and reset API (Story 15.10)', async (t) => {
   const [eventB] = await db.insert(events).values({ eventName: `${PREFIX}b`, location: 'Test City' }).returning();
   const mine = [eventA.id, eventB.id];
   for (const id of mine) await db.insert(schedules).values({ eventId: id, eventStartDate: '2036-05-12', isMainSchedule: true });
-  async function makeUser(label: string) {
+  // Story 17.1 (AD-68): personalization is off by default, also with no settings row. Most tests here are about a user whose switch is ON, so
+  // `makeUser` writes that row directly (a fixture, not the API; it goes with the user). `{ on: false }` makes a user with NO settings row.
+  async function makeUser(label: string, options: { on?: boolean } = {}) {
     const [user] = await db.insert(users).values({ email: `pc-1510-${label}-${Math.random()}@example.com`, name: `PC ${label}`, role: 'user' }).returning();
     createdUserIds.push(user.id);
+    if (options.on !== false) await db.insert(userSettings).values({ userId: user.id, personalizationEnabled: true });
     return user.id;
   }
   const me = await makeUser('me');
@@ -131,20 +134,31 @@ test('Personalization switch and reset API (Story 15.10)', async (t) => {
     await db.delete(userDiscoveryState).where(eq(userDiscoveryState.userId, userId));
     await db.delete(favorites).where(eq(favorites.userId, userId));
     await db.delete(calendarAdditions).where(eq(calendarAdditions.userId, userId));
+    await db.delete(userConsents).where(eq(userConsents.userId, userId));
     await db.update(userSettings).set({ personalizationEnabled: true }).where(eq(userSettings.userId, userId));
   };
 
-  await t.test('schema: the field defaults to true; null leaves it; false saves it; personalizationAvailable is not an input', async () => {
-    const first = await gql(MY);
-    assert.strictEqual(first.data.mySettings.personalizationEnabled, true);
-    const nulled = await gql(SET, { input: { personalizationEnabled: null, keepViewHistory: true } });
-    assert.strictEqual(nulled.data.updateUserSettings.personalizationEnabled, true);
-    const off = await gql(SET, { input: { personalizationEnabled: false } });
-    assert.strictEqual(off.data.updateUserSettings.personalizationEnabled, false);
-    assert.strictEqual((await gql(MY)).data.mySettings.personalizationEnabled, false);
-    const bad = await gql(SET, { input: { personalizationAvailable: true } });
-    assert.ok(bad.errors, 'personalizationAvailable is read-only');
-    await clearAll(me);
+  await t.test('schema: the field defaults to false (Story 17.1); null leaves it; on needs the 18+ confirmation; false saves it; personalizationAvailable is not an input', async () => {
+    const fresh = await makeUser('fresh', { on: false });
+    mockUser = { userId: fresh, role: 'user' };
+    try {
+      const first = await gql(MY);
+      assert.strictEqual(first.data.mySettings.personalizationEnabled, false, 'a new user reads off');
+      const nulled = await gql(SET, { input: { personalizationEnabled: null, keepViewHistory: true } });
+      assert.strictEqual(nulled.data.updateUserSettings.personalizationEnabled, false);
+      const refused = await gql(SET, { input: { personalizationEnabled: true } });
+      assert.strictEqual(refused.errors[0].extensions.code, 'CONSENT_REQUIRED');
+      assert.strictEqual((await gql(MY)).data.mySettings.personalizationEnabled, false, 'a refused call changes nothing');
+      const on = await gql(SET, { input: { personalizationEnabled: true, adultConfirmed: true } });
+      assert.strictEqual(on.data.updateUserSettings.personalizationEnabled, true);
+      const off = await gql(SET, { input: { personalizationEnabled: false } });
+      assert.strictEqual(off.data.updateUserSettings.personalizationEnabled, false);
+      assert.strictEqual((await gql(MY)).data.mySettings.personalizationEnabled, false);
+      const bad = await gql(SET, { input: { personalizationAvailable: true } });
+      assert.ok(bad.errors, 'personalizationAvailable is read-only');
+    } finally {
+      mockUser = { userId: me, role: 'user' };
+    }
   });
 
   await t.test('off: deletes the bucket in the same call, sets inputs_changed_at, serves DATE, refresh and next batch are not available; marks, record, history stay', async () => {
@@ -180,11 +194,11 @@ test('Personalization switch and reset API (Story 15.10)', async (t) => {
     await gql(SET, { input: { personalizationEnabled: false } });
     assert.strictEqual(await bucketOf(me), undefined, 'idempotent: a repeated off leaves no bucket');
     assert.strictEqual((await stateOf(me)).inputsChangedAt?.getTime(), markBefore, 'no change, no mark');
-    await gql(SET, { input: { personalizationEnabled: true } });
+    await gql(SET, { input: { personalizationEnabled: true, adultConfirmed: true } });
     const afterOn = (await stateOf(me)).inputsChangedAt!.getTime();
     assert.strictEqual(afterOn, mockNow.getTime(), 'a change sets the mark');
     mockNow = new Date(NOW.getTime() + 120_000);
-    await gql(SET, { input: { personalizationEnabled: true } });
+    await gql(SET, { input: { personalizationEnabled: true, adultConfirmed: true } });
     assert.strictEqual((await stateOf(me)).inputsChangedAt?.getTime(), afterOn, 'a repeat of on sets nothing');
     assert.strictEqual(await bucketOf(me), undefined, 'on builds nothing');
     // A change with an earlier `now` never moves inputs_changed_at back (AC 4).
@@ -205,13 +219,13 @@ test('Personalization switch and reset API (Story 15.10)', async (t) => {
     await db.update(userDiscoveryState).set({ onDemandCount: ON_DEMAND_DAILY_CAP - 1 }).where(eq(userDiscoveryState.userId, me));
     mockNow = at(10);
     await gql(SET, { input: { personalizationEnabled: false } });
-    await gql(SET, { input: { personalizationEnabled: true } });
+    await gql(SET, { input: { personalizationEnabled: true, adultConfirmed: true } });
     assert.strictEqual(await claimOnDemandBuild({ userId: me, now: at(20), exemption: 'ALLOWED' }), true, 'the change skips the 30 minutes');
     assert.strictEqual((await stateOf(me)).onDemandCount, ON_DEMAND_DAILY_CAP, 'the cap is now reached');
     // On again at +25 (after the claim at +20), claim at +55: 35 minutes after the last claim AND the inputs changed, so only the cap can refuse.
     mockNow = at(25);
     await gql(SET, { input: { personalizationEnabled: false } });
-    await gql(SET, { input: { personalizationEnabled: true } });
+    await gql(SET, { input: { personalizationEnabled: true, adultConfirmed: true } });
     assert.strictEqual(await claimOnDemandBuild({ userId: me, now: at(55), exemption: 'ALLOWED' }), false, 'the daily cap stands after turning on');
     // A reset at +60 leaves the budget columns alone: a claim at +100 (80 minutes after the last claim, inputs changed) is still refused by the cap.
     mockNow = at(60);
@@ -246,8 +260,9 @@ test('Personalization switch and reset API (Story 15.10)', async (t) => {
     const counted = getExecutedQueryCount();
     enableQueryDebug(false);
     await clearAll(me);
-    // getOrCreate (1), BEGIN (2), lock insert (3), lock select (4), settings read (5), update (6), bucket delete (7), mark (8), COMMIT (9): the debug counter counts BEGIN and COMMIT.
-    assert.strictEqual(counted, 9);
+    // BEGIN (1), lock insert (2), lock select (3), settings read (4), settings row insert that does nothing when the row exists (5), update (6), bucket delete (7),
+    // consent withdrawal (8, Story 17.1: one UPDATE, it matches nothing when no consent is active), mark (9), COMMIT (10): the debug counter counts BEGIN and COMMIT.
+    assert.strictEqual(counted, 10);
   });
 
   await t.test('hidePastEventsAfterDays that fails validation changes nothing, with personalizationEnabled: false', async () => {
@@ -291,7 +306,7 @@ test('Personalization switch and reset API (Story 15.10)', async (t) => {
   });
 
   await t.test('a settings row that does not exist throws inside the transaction: nothing is deleted or marked, the call does not return nothing', async () => {
-    const bare = await makeUser('bare');
+    const bare = await makeUser('bare', { on: false });
     await db.insert(discoveryBuckets).values({ userId: bare, anytimeIds: [eventA.id], todayIds: [], next7Ids: [], forDay: '2036-05-10', generatedAt: BUILT, builtBy: 'ON_DEMAND', algoVersion: 1 });
     assert.strictEqual((await settingOf(bare)), undefined, 'the user has no settings row');
     await assert.rejects(updateSettingsWithPersonalization({ userId: bare, now: NOW, fields: { personalizationEnabled: false } }), /settings row/);
@@ -309,7 +324,7 @@ test('Personalization switch and reset API (Story 15.10)', async (t) => {
       mockNow = new Date(NOW.getTime() + 1000);
       await gql(SET, { input: { personalizationEnabled: false } });
       mockNow = new Date(NOW.getTime() + 2000);
-      await gql(SET, { input: { personalizationEnabled: true } });
+      await gql(SET, { input: { personalizationEnabled: true, adultConfirmed: true } });
       assert.strictEqual(await bucketOf(me), undefined);
       mockNow = new Date(NOW.getTime() + 3000);
       const afterOn = await gql(DISCOVER, { input: { list: 'ANYTIME' } });

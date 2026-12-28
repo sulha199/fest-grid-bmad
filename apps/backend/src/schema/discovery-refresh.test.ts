@@ -123,7 +123,7 @@ test('Mutation.refreshDiscoveryBucket (Story 15.5)', async (t) => {
     const off = await gql(REFRESH, { tz: 'Asia/Jakarta' });
     assert.deepStrictEqual(off.data.refreshDiscoveryBucket.bucket, { ids: [], generatedAt: null, stale: false, source: 'DATE' });
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
-    await db.insert(userSettings).values({ userId, personalizationEnabled: false });
+    await db.insert(userSettings).values({ userId, personalizationEnabled: false }).onConflictDoUpdate({ target: userSettings.userId, set: { personalizationEnabled: false } });
     const userOff = await gql(REFRESH, { tz: 'Asia/Jakarta' });
     assert.deepStrictEqual(userOff.data.refreshDiscoveryBucket.bucket, { ids: [], generatedAt: null, stale: false, source: 'DATE' });
     assert.strictEqual(await readUserBucketRow(userId, 'ANYTIME'), null);

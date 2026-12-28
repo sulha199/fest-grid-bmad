@@ -1,5 +1,5 @@
 import { inArray } from 'drizzle-orm';
-import { events, schedules, users, discoveryBuckets } from '@festgrid/database';
+import { events, schedules, users, userSettings, discoveryBuckets } from '@festgrid/database';
 import { db } from '../../db/client.js';
 
 /**
@@ -12,9 +12,15 @@ export class DiscoveryFixtures {
   readonly userIds: string[] = [];
   readonly eventIds: string[] = [];
 
-  async user(label: string): Promise<string> {
+  /**
+   * Story 17.1 (AD-68): personalization is off by default, also with no settings row. Most Discovery tests need a user whose switch is ON, so by
+   * default this writes the `user_settings` row directly through the database (a fixture, not the API; it cascades with the user). Pass
+   * `{ settings: 'none' }` for a user with no settings row (reads off), or write the row yourself after it.
+   */
+  async user(label: string, options: { settings?: 'on' | 'none' } = {}): Promise<string> {
     const [row] = await db.insert(users).values({ email: `d155-${label}-${Math.random()}@example.com`, name: label, role: 'user' }).returning();
     this.userIds.push(row.id);
+    if (options.settings !== 'none') await db.insert(userSettings).values({ userId: row.id, personalizationEnabled: true });
     return row.id;
   }
 

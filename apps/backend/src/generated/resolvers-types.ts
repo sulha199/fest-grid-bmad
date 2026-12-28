@@ -35,6 +35,12 @@ export type AiEventFilter = {
   updatedAt: Scalars['String']['output'];
 };
 
+export type AcceptConsentInput = {
+  adultConfirmed?: InputMaybe<Scalars['Boolean']['input']>;
+  legalVersion: Scalars['Int']['input'];
+  personalization?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
 export type AccountType =
   | 'CURATOR_GUIDE'
   | 'ORGANIZER_VENUE_EVENT'
@@ -162,6 +168,13 @@ export type CastVoteInput = {
   accountId?: InputMaybe<Scalars['ID']['input']>;
   handleOrUrl?: InputMaybe<Scalars['String']['input']>;
   platform?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type ConsentStatus = {
+  __typename?: 'ConsentStatus';
+  legalVersion: Scalars['Int']['output'];
+  personalizationConsented: Scalars['Boolean']['output'];
+  termsAccepted: Scalars['Boolean']['output'];
 };
 
 export type Coordinates = {
@@ -956,6 +969,7 @@ export type ModeratorAccountProfileFilters = {
 
 export type Mutation = {
   __typename?: 'Mutation';
+  acceptConsent: ConsentStatus;
   acknowledgeJobEnded: Scalars['Boolean']['output'];
   addOutboundLinkBlock: OutboundLinkBlock;
   applyPostReextraction: ApplyPostReextractionResult;
@@ -1041,6 +1055,11 @@ export type Mutation = {
   updateUserTimezone: Scalars['Boolean']['output'];
   updateWidget: Widget;
   withdrawVote: AccountVote;
+};
+
+
+export type MutationAcceptConsentArgs = {
+  input: AcceptConsentInput;
 };
 
 
@@ -1612,6 +1631,7 @@ export type Query = {
   moderatorPendingItemCount: Scalars['Int']['output'];
   myAIEventFilters: Array<AiEventFilter>;
   myApiKeys: Array<ApiKey>;
+  myConsentStatus: ConsentStatus;
   myExtractionQuota: ExtractionQuota;
   myFeatureInterests: Array<Scalars['String']['output']>;
   myJobs: JobConnection;
@@ -2311,6 +2331,7 @@ export type UpdateUserLocationInput = {
 };
 
 export type UpdateUserSettingsInput = {
+  adultConfirmed?: InputMaybe<Scalars['Boolean']['input']>;
   hidePastEventsAfterDays?: InputMaybe<Scalars['Int']['input']>;
   keepViewHistory?: InputMaybe<Scalars['Boolean']['input']>;
   personalizationEnabled?: InputMaybe<Scalars['Boolean']['input']>;
@@ -2454,6 +2475,7 @@ export type DirectiveResolverFn<TResult = {}, TParent = {}, TContext = {}, TArgs
 /** Mapping between all available schema types and the resolvers types */
 export type ResolversTypes = ResolversObject<{
   AIEventFilter: ResolverTypeWrapper<AIEventFilterParent>;
+  AcceptConsentInput: AcceptConsentInput;
   AccountType: AccountType;
   AccountTypeClassificationReview: ResolverTypeWrapper<Omit<AccountTypeClassificationReview, 'account'> & { account: ResolversTypes['SocialMediaAccountProfile'] }>;
   AccountVote: ResolverTypeWrapper<AccountVoteParent>;
@@ -2473,6 +2495,7 @@ export type ResolversTypes = ResolversObject<{
   Boolean: ResolverTypeWrapper<Scalars['Boolean']['output']>;
   CalendarAdditionChangeInput: CalendarAdditionChangeInput;
   CastVoteInput: CastVoteInput;
+  ConsentStatus: ResolverTypeWrapper<ConsentStatus>;
   Coordinates: ResolverTypeWrapper<CoordinatesParent>;
   CoordinatesInput: CoordinatesInput;
   Correction: ResolverTypeWrapper<Correction>;
@@ -2661,6 +2684,7 @@ export type ResolversTypes = ResolversObject<{
 /** Mapping between all available schema types and the resolvers parents */
 export type ResolversParentTypes = ResolversObject<{
   AIEventFilter: AIEventFilterParent;
+  AcceptConsentInput: AcceptConsentInput;
   AccountTypeClassificationReview: Omit<AccountTypeClassificationReview, 'account'> & { account: ResolversParentTypes['SocialMediaAccountProfile'] };
   AccountVote: AccountVoteParent;
   ActorRunConnection: ActorRunConnection;
@@ -2676,6 +2700,7 @@ export type ResolversParentTypes = ResolversObject<{
   Boolean: Scalars['Boolean']['output'];
   CalendarAdditionChangeInput: CalendarAdditionChangeInput;
   CastVoteInput: CastVoteInput;
+  ConsentStatus: ConsentStatus;
   Coordinates: CoordinatesParent;
   CoordinatesInput: CoordinatesInput;
   Correction: Correction;
@@ -2890,6 +2915,13 @@ export type ApplyReextractionSummaryResolvers<ContextType = GraphQLContext, Pare
   queuedForReview?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   reused?: Resolver<Array<ResolversTypes['ApplyReextractionPlacedEvent']>, ParentType, ContextType>;
   skippedDeleted?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ConsentStatusResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['ConsentStatus'] = ResolversParentTypes['ConsentStatus']> = ResolversObject<{
+  legalVersion?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  personalizationConsented?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  termsAccepted?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -3296,6 +3328,7 @@ export type MeResolvers<ContextType = GraphQLContext, ParentType extends Resolve
 }>;
 
 export type MutationResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['Mutation'] = ResolversParentTypes['Mutation']> = ResolversObject<{
+  acceptConsent?: Resolver<ResolversTypes['ConsentStatus'], ParentType, ContextType, RequireFields<MutationAcceptConsentArgs, 'input'>>;
   acknowledgeJobEnded?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationAcknowledgeJobEndedArgs, 'jobId'>>;
   addOutboundLinkBlock?: Resolver<ResolversTypes['OutboundLinkBlock'], ParentType, ContextType, RequireFields<MutationAddOutboundLinkBlockArgs, 'input'>>;
   applyPostReextraction?: Resolver<ResolversTypes['ApplyPostReextractionResult'], ParentType, ContextType, RequireFields<MutationApplyPostReextractionArgs, 'jobId'>>;
@@ -3506,6 +3539,7 @@ export type QueryResolvers<ContextType = GraphQLContext, ParentType extends Reso
   moderatorPendingItemCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   myAIEventFilters?: Resolver<Array<ResolversTypes['AIEventFilter']>, ParentType, ContextType>;
   myApiKeys?: Resolver<Array<ResolversTypes['ApiKey']>, ParentType, ContextType>;
+  myConsentStatus?: Resolver<ResolversTypes['ConsentStatus'], ParentType, ContextType>;
   myExtractionQuota?: Resolver<ResolversTypes['ExtractionQuota'], ParentType, ContextType>;
   myFeatureInterests?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   myJobs?: Resolver<ResolversTypes['JobConnection'], ParentType, ContextType, RequireFields<QueryMyJobsArgs, 'first' | 'onlyEnded'>>;
@@ -3918,6 +3952,7 @@ export type Resolvers<ContextType = GraphQLContext> = ResolversObject<{
   ApplyReextractionEventRef?: ApplyReextractionEventRefResolvers<ContextType>;
   ApplyReextractionPlacedEvent?: ApplyReextractionPlacedEventResolvers<ContextType>;
   ApplyReextractionSummary?: ApplyReextractionSummaryResolvers<ContextType>;
+  ConsentStatus?: ConsentStatusResolvers<ContextType>;
   Coordinates?: CoordinatesResolvers<ContextType>;
   Correction?: CorrectionResolvers<ContextType>;
   DateRangeFilter?: DateRangeFilterResolvers<ContextType>;

@@ -48,7 +48,8 @@ content = content.replace(/export type CreateUserLocationInput = \{\r?\n\s+addre
 content = content.replace(/export type UpdateUserLocationInput = \{\r?\n\s+address\?\: string[\s\S]*?\};\r?\n/g, '');
 
 // Replace duplicate UpdateUserSettingsInput
-content = content.replace(/export type UpdateUserSettingsInput = \{\r?\n\s+hidePastEventsAfterDays\?\: number[\s\S]*?\};\r?\n/g, '');
+// Story 17.1: the duplicate lists its fields alphabetically, so `adultConfirmed` (optional) comes first.
+content = content.replace(/export type UpdateUserSettingsInput = \{\r?\n(?:\s+adultConfirmed\?\: boolean[^\n]*\r?\n)?\s+hidePastEventsAfterDays\?\: number[\s\S]*?\};\r?\n/g, '');
 
 // Replace duplicate CreateApiKeyInput and SubscribeToAccountInput
 content = content.replace(/export type CreateApiKeyInput = \{\r?\n\s+key\:\s+string[\s\S]*?\};\r?\n/g, '');

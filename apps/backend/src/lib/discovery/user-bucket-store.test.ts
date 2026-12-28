@@ -85,7 +85,7 @@ test('writeUserBucket and the store readers (Story 15.5, AC 6 and 17)', async (t
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'false';
     assert.strictEqual(await writeUserBucket({ userId, lists, generatedAt: T1, ...base }), 'REVOKED');
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
-    await db.insert(userSettings).values({ userId, personalizationEnabled: false });
+    await db.insert(userSettings).values({ userId, personalizationEnabled: false }).onConflictDoUpdate({ target: userSettings.userId, set: { personalizationEnabled: false } });
     assert.strictEqual(await writeUserBucket({ userId, lists, generatedAt: T1, ...base }), 'REVOKED');
     await db.update(userSettings).set({ personalizationEnabled: true }).where(eq(userSettings.userId, userId));
     await db.update(userDiscoveryState).set({ resetAt: T2 }).where(eq(userDiscoveryState.userId, userId));
@@ -132,7 +132,7 @@ test('writeUserBucket and the store readers (Story 15.5, AC 6 and 17)', async (t
     assert.strictEqual(await writeUserBucket({ userId, lists, generatedAt: T2, ...base }), 'WRITTEN', 'generatedAt at reset_at is written');
     await db.transaction(async (tx) => { await deleteUserBucket(tx, userId); });
     // Switch off while a build is running: the write after it is REVOKED.
-    await db.insert(userSettings).values({ userId, personalizationEnabled: false });
+    await db.insert(userSettings).values({ userId, personalizationEnabled: false }).onConflictDoUpdate({ target: userSettings.userId, set: { personalizationEnabled: false } });
     assert.strictEqual(await writeUserBucket({ userId, lists, generatedAt: new Date(T2.getTime() + 5000), ...base }), 'REVOKED');
     assert.strictEqual(await readUserBucketRow(userId, 'ANYTIME'), null);
   });

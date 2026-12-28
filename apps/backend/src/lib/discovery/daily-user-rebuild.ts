@@ -60,7 +60,7 @@ export async function selectDueFrequentUsers({ now, cap }: { now: Date; cap: num
       SELECT (${now.toISOString()}::timestamptz AT TIME ZONE
         CASE WHEN u.timezone IN (SELECT name FROM pg_timezone_names) THEN u.timezone ELSE 'Asia/Jakarta' END)::date AS today
     ) v
-    WHERE COALESCE(us.personalization_enabled, true)
+    WHERE COALESCE(us.personalization_enabled, false)
       AND (SELECT count(*) FROM unnest(s.open_days) d WHERE d >= v.today - 6 AND d <= v.today) >= 3
       AND (b.daily_run_at IS NULL OR b.daily_run_at < ${dueBefore}::timestamptz)
       AND NOT (s.daily_run_failure_day = ${utcDayOf(now)}::date AND s.daily_run_failure_count >= ${MAX_FAILURES_PER_DAY}::int)

@@ -1884,6 +1884,20 @@ Not implemented here per this investigation's explicit scope (investigation only
 - The version read has no timeout of its own and sits on the single `max: 1` connection before the search; the triggers are measured for one extraction write only, with no bulk case (backfill, pin repair, `mergeEvents`, cascade delete).
 - Minor: `xactId` typed `bigint({ mode: 'number' })`; `has_function_privilege` tested for `public` only (not `anon`, `authenticated`, `service_role`); the ordering test matches SQL text by regex; no test asks for `catalogueVersion` through an alias, a fragment or with `totalCount`.
 
+## Deferred from: Story 17.1 (2026-12-27)
+
+- The hot path trusts the flag, not the consent table: a future writer that sets `personalization_enabled` outside the one transaction function would bypass the consent. The single-writer ratchet (`user-consents-single-writer.ratchet.test.ts`) is the guard; if a second writer is ever needed, add a read of `user_consents` to `isPersonalizationOnFor`.
+- `PERSONALIZATION` consent stays active across a new legal version by design (accepting a version changes no choice); if counsel requires re-consent after a material change, a version bump would have to withdraw it, and Story 17.1a's screen would have to show the optional box again.
+- The status read and the accept use the request clock (`accepted_at`, `withdrawn_at`); two API Lambdas with a skew can order a withdrawal a few milliseconds before the acceptance it ends. No CHECK forbids it on purpose.
+- `acceptConsent(personalization: true)` is accepted while the server switch is off (nothing is built); decide with Story 17.1a whether the API should also refuse it, once the web hides the box with the switch off.
+
+## Deferred from: code review of story-17-1-require-consent-on-a-screen-after-the-first-sign-in (2026-12-27)
+
+- The single-writer ratchet of `user_consents` is a text scan: `.set(variable)` and files under `lib/test-support/` pass it.
+- "One active `PERSONALIZATION` row per user" is held by the discovery lock and a `NOT EXISTS`, not by an index.
+- `apps/web/fix-codegen.js` removes the duplicate `UpdateUserSettingsInput` by matching its first field; a new field sorting before `adultConfirmed` would break the match.
+- A soft-deleted user with a live session can still write a consent row (same as other mutations).
+
 ## Deferred from: code review of story-15-10-control-personalization-in-settings, web part (2026-12-27)
 
 - After the switch goes off or after a reset, `resetDiscoveryClientState` empties the pinned list and the `['discovery']` queries of the tab that made the change only (the store is in memory). A second tab of the same browser keeps showing the old personal order until it reloads or the user signs out. This follows from the design of Story 15.7's in-memory store; a `BroadcastChannel` or a refetch of `getMySettings` on focus would fix it (`FIND-261227-zew`).

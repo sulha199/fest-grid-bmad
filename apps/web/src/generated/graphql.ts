@@ -43,6 +43,12 @@ export type AiEventFilter = {
   updatedAt: Scalars['String']['output'];
 };
 
+export type AcceptConsentInput = {
+  adultConfirmed?: InputMaybe<Scalars['Boolean']['input']>;
+  legalVersion: Scalars['Int']['input'];
+  personalization?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
 export enum AccountType {
   CuratorGuide = 'CURATOR_GUIDE',
   OrganizerVenueEvent = 'ORGANIZER_VENUE_EVENT',
@@ -174,6 +180,13 @@ export type CastVoteInput = {
   accountId?: InputMaybe<Scalars['ID']['input']>;
   handleOrUrl?: InputMaybe<Scalars['String']['input']>;
   platform?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type ConsentStatus = {
+  __typename?: 'ConsentStatus';
+  legalVersion: Scalars['Int']['output'];
+  personalizationConsented: Scalars['Boolean']['output'];
+  termsAccepted: Scalars['Boolean']['output'];
 };
 
 export type Coordinates = {
@@ -994,6 +1007,7 @@ export type ModeratorAccountProfileFilters = {
 
 export type Mutation = {
   __typename?: 'Mutation';
+  acceptConsent: ConsentStatus;
   acknowledgeJobEnded: Scalars['Boolean']['output'];
   addOutboundLinkBlock: OutboundLinkBlock;
   applyPostReextraction: ApplyPostReextractionResult;
@@ -1079,6 +1093,11 @@ export type Mutation = {
   updateUserTimezone: Scalars['Boolean']['output'];
   updateWidget: Widget;
   withdrawVote: AccountVote;
+};
+
+
+export type MutationAcceptConsentArgs = {
+  input: AcceptConsentInput;
 };
 
 
@@ -1655,6 +1674,7 @@ export type Query = {
   moderatorPendingItemCount: Scalars['Int']['output'];
   myAIEventFilters: Array<AiEventFilter>;
   myApiKeys: Array<ApiKey>;
+  myConsentStatus: ConsentStatus;
   myExtractionQuota: ExtractionQuota;
   myFeatureInterests: Array<Scalars['String']['output']>;
   myJobs: JobConnection;
@@ -2371,6 +2391,7 @@ export type UpdateUserLocationInput = {
 };
 
 export type UpdateUserSettingsInput = {
+  adultConfirmed?: InputMaybe<Scalars['Boolean']['input']>;
   hidePastEventsAfterDays?: InputMaybe<Scalars['Int']['input']>;
   keepViewHistory?: InputMaybe<Scalars['Boolean']['input']>;
   personalizationEnabled?: InputMaybe<Scalars['Boolean']['input']>;

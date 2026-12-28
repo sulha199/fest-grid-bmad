@@ -539,6 +539,8 @@ test('View history API (Story 15.3)', async (t) => {
 
   await t.test('cross-story (15.3 + 15.5): what recordEventView writes is what the build reads; clear history empties both and turns the bucket stale; one 90-day cutoff', async () => {
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
+    // Story 17.1: personalization is off with no settings row, and the bucket writer rechecks it, so this user's switch is written ON (a fixture).
+    await db.insert(userSettings).values({ userId: me, personalizationEnabled: true });
     // Levels 0, 1 and 2 through the mutation: `a` stays at 0, `b` reaches 1, `c` reaches 2.
     assert.strictEqual((await record(a, 0)).data.recordEventView, true);
     assert.strictEqual((await record(b, 0)).data.recordEventView, true);
@@ -572,6 +574,7 @@ test('View history API (Story 15.3)', async (t) => {
     assert.strictEqual(await isRowStale(stored, { now: NOW, timezone: 'Asia/Jakarta' }), true, 'clear history marks the stored bucket stale');
     await db.delete(discoveryBuckets).where(eq(discoveryBuckets.userId, me));
     await db.delete(userDiscoveryState).where(eq(userDiscoveryState.userId, me));
+    await db.delete(userSettings).where(eq(userSettings.userId, me));
     await clean();
   });
 

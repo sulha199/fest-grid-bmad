@@ -67,8 +67,10 @@ test('the daily user rebuild (Story 15.12)', async (t) => {
     } finally { loud(); }
   };
   let scope = new DiscoveryFixtures();
-  async function frequent(label: string, extra: { timezone?: string | null; openDays?: string[]; lastOpenedAt?: string } = {}) {
-    const userId = await scope.user(label);
+  // Story 17.1: personalization is off by default (also with no settings row), so a frequent user who must be selected gets a row with it on.
+  // `settings: 'none'` leaves the user with no row (the default, off); the test writes any other row itself.
+  async function frequent(label: string, extra: { timezone?: string | null; openDays?: string[]; lastOpenedAt?: string; settings?: 'on' | 'none' } = {}) {
+    const userId = await scope.user(label, { settings: extra.settings });
     if (extra.timezone !== undefined) await db.update(users).set({ timezone: extra.timezone }).where(eq(users.id, userId));
     await db.insert(userDiscoveryState).values({
       userId,
@@ -134,13 +136,14 @@ test('the daily user rebuild (Story 15.12)', async (t) => {
     const badZone = await frequent('sel-bad-zone', { timezone: 'Not/AZone', lastOpenedAt: '2036-03-10T00:30:00Z' });
     const deleted = await frequent('sel-deleted');
     await db.update(users).set({ deletedAt: new Date('2036-03-09T00:00:00Z') }).where(eq(users.id, deleted));
-    const off = await frequent('sel-off');
+    const off = await frequent('sel-off', { settings: 'none' });
     await db.insert(userSettings).values({ userId: off, personalizationEnabled: false });
+    // Story 17.1: no settings row at all reads off, so it is not selected either.
+    const noRow = await frequent('sel-no-row', { settings: 'none' });
     const on = await frequent('sel-on-row', { lastOpenedAt: '2036-03-09T23:00:00Z' });
-    await db.insert(userSettings).values({ userId: on, personalizationEnabled: true });
     const neverOpened = await frequent('sel-never-opened');
     await db.execute(sql`UPDATE user_discovery_state SET last_opened_at = NULL WHERE user_id = ${neverOpened}::uuid`);
-    const all = [three, two, old, edge, pagoFuture, pagoThree, badZone, deleted, off, on, neverOpened];
+    const all = [three, two, old, edge, pagoFuture, pagoThree, badZone, deleted, off, noRow, on, neverOpened];
     assert.deepStrictEqual(await selectedAmong(all), [three, edge, pagoThree, badZone, on, neverOpened], 'newest last_opened_at first, a null one last (NULLS LAST, no filter on it)');
   });
 

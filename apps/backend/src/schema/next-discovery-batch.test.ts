@@ -102,7 +102,7 @@ test('Mutation.nextDiscoveryBatch (Story 15.9)', async (t) => {
     assert.deepStrictEqual(off.data.nextDiscoveryBatch, []);
     assert.strictEqual(queries, 0);
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
-    await db.insert(userSettings).values({ userId, personalizationEnabled: false });
+    await db.insert(userSettings).values({ userId, personalizationEnabled: false }).onConflictDoUpdate({ target: userSettings.userId, set: { personalizationEnabled: false } });
     const userOff = await gql(BATCH, { list: 'ANYTIME', tz: 'Asia/Jakarta' });
     assert.deepStrictEqual(userOff.data.nextDiscoveryBatch, []);
     assert.strictEqual(await state(userId), undefined, 'no slot spent');
