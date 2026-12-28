@@ -7,12 +7,13 @@ import { graphql, HttpResponse, delay } from 'msw';
 import { setupServer } from 'msw/node';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Toaster } from 'sonner';
+import { Toaster, toast } from 'sonner';
 import enMessages from '../../../../../locales/en.json';
 import idMessages from '../../../../../locales/id.json';
 import { PrivacyContent } from './privacy-content';
 import { DiscoveryList, DiscoverySource } from '@/generated/graphql';
 import { useDiscoveryListStore } from '@/lib/state/discovery-list-store';
+import { MY_SETTINGS_QUERY_KEY } from '@/features/history/use-keep-view-history';
 
 // Story 15.10 (AC 15 to 21): the personalization panel on the Privacy page.
 const capture = vi.hoisted(() => vi.fn());
@@ -32,17 +33,20 @@ vi.mock('@/lib/graphql-client', async () => {
   return { graphqlClient: new GraphQLClient('http://localhost:4000/graphql') };
 });
 
-const api = { available: true, enabled: true, failUpdate: false, failReset: false, resetAnswer: true, resetDelayMs: 0, updateDelayMs: 0 };
+const api = { available: true, enabled: true, failUpdate: false, failReset: false, resetAnswer: true, resetDelayMs: 0, updateDelayMs: 0, settingsDelayMs: 0 };
 const calls: string[] = [];
 
 const server = setupServer(
-  graphql.query('getMySettings', () => {
+  graphql.query('getMySettings', async () => {
     calls.push('getMySettings');
+    // The answer is fixed when the request starts (like a server read), so a slow one can end after a later save with the old value.
+    const enabledAtRequest = api.enabled;
+    if (api.settingsDelayMs) await delay(api.settingsDelayMs);
     return HttpResponse.json({
       data: {
         mySettings: {
           id: 's1', hidePastEventsAfterDays: 7, pushNotificationsEnabled: true, keepViewHistory: true,
-          personalizationEnabled: api.enabled, personalizationAvailable: api.available, createdAt: '2026-08-01', updatedAt: '2026-08-01',
+          personalizationEnabled: enabledAtRequest, personalizationAvailable: api.available, createdAt: '2026-08-01', updatedAt: '2026-08-01',
         },
       },
     });
@@ -75,10 +79,18 @@ afterEach(() => {
   cleanup();
   calls.length = 0;
   capture.mockClear();
-  Object.assign(api, { available: true, enabled: true, failUpdate: false, failReset: false, resetAnswer: true, resetDelayMs: 0, updateDelayMs: 0 });
+  Object.assign(api, { available: true, enabled: true, failUpdate: false, failReset: false, resetAnswer: true, resetDelayMs: 0, updateDelayMs: 0, settingsDelayMs: 0 });
   useDiscoveryListStore.getState().clear();
 });
 afterAll(() => server.close());
+
+// jsdom leaves focus on a disabled element. Put it on a stray button instead, so only the panel's restore effect can give it back.
+function moveFocusAway() {
+  const stray = document.createElement('button');
+  document.body.appendChild(stray);
+  stray.focus();
+  expect(stray).toHaveFocus();
+}
 
 let queryClient: QueryClient;
 function renderPage(messages: any = enMessages, locale = 'en') {
@@ -155,9 +167,13 @@ describe('the switch (AC 15, 19, 20)', () => {
   it('turning it off saves at once with no question, forgets the Discovery list, captures the event once with no properties, and returns focus', async () => {
     const user = userEvent.setup();
     renderPage();
+    api.updateDelayMs = 80;
     const sw = await personalSwitch();
     seedDiscoveryState();
     await user.click(sw);
+    // Focus is moved off the switch while the save runs, so only the restore effect can put it back.
+    await screen.findByText('Saving…');
+    moveFocusAway();
     await waitFor(() => expect(api.enabled).toBe(false));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(calls).toContain('updateUserSettings:{"personalizationEnabled":false}');
@@ -209,6 +225,7 @@ describe('saving state and blocking each other (AC 20, 21)', () => {
     const status = await screen.findByText('Saving…');
     expect(status).toHaveAttribute('role', 'status');
     expect(status).toHaveAttribute('aria-live', 'polite');
+    moveFocusAway();
     expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Reset personalization' })).toBeDisabled();
     await waitFor(() => expect(screen.queryByText('Saving…')).toBeNull());
@@ -249,11 +266,33 @@ describe('saving state and blocking each other (AC 20, 21)', () => {
     capture.mockImplementationOnce(() => {
       throw new Error('posthog down');
     });
+    const errorToast = vi.spyOn(toast, 'error');
     renderPage();
     await user.click(await personalSwitch());
     await waitFor(() => expect(capture).toHaveBeenCalledTimes(1));
+    // The save is over when the switch is enabled again; the error path (if the guard were missing) has run by then.
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).toBeEnabled());
+    expect(errorToast).not.toHaveBeenCalled();
     expect(screen.queryByText('Could not save. Try again.')).toBeNull();
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).not.toBeChecked());
+    errorToast.mockRestore();
+  });
+
+  it('a settings refetch that started before the save and ends after it cannot bring the old value back', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const sw = await personalSwitch();
+    api.settingsDelayMs = 300;
+    // A refetch (for example on window focus) starts while the value is still "on" and answers late with "on".
+    void queryClient.refetchQueries({ queryKey: MY_SETTINGS_QUERY_KEY });
+    await waitFor(() => expect(calls.filter((c) => c === 'getMySettings')).toHaveLength(2));
+    await user.click(sw);
+    await waitFor(() => expect(api.enabled).toBe(false));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).toBeEnabled());
+    // Wait past the late answer: the switch must still show the stored "off".
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).not.toBeChecked();
+    expect(queryClient.getQueryData<any>(MY_SETTINGS_QUERY_KEY).mySettings.personalizationEnabled).toBe(false);
   });
 
   it('a client step that throws after a stored reset still ends in the "reset" toast, not the error', async () => {
@@ -307,6 +346,7 @@ describe('the reset (AC 17, 20)', () => {
     await user.click(await screen.findByRole('button', { name: 'Reset' }));
     // Blocking: the full-screen loader is up while the mutation runs.
     await waitFor(() => expect(screen.getByText('Resetting personalization…')).toBeInTheDocument());
+    moveFocusAway();
     expect(await screen.findByText('Personalization was reset')).toBeInTheDocument();
     expect(screen.queryByText('Resetting personalization…')).toBeNull();
     expect(calls).toContain('resetPersonalization');

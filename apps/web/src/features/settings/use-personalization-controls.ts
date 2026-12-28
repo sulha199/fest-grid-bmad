@@ -21,9 +21,9 @@ import { resetDiscoveryClientState } from '@/features/discovery/reset-discovery-
  */
 
 /** Runs a client-side step after the server has stored the change; a throw is swallowed (the stored change stands). */
-function afterStored(step: () => void): void {
+async function afterStored(step: () => void | Promise<void>): Promise<void> {
   try {
-    step()
+    await step()
   } catch {
     // Silent on purpose: the change is stored; the cache is refreshed by the next read.
   }
@@ -38,16 +38,18 @@ export function useSetPersonalizationEnabled(): (enabled: boolean) => Promise<vo
       const result = await mutateAsync({ input: { personalizationEnabled: enabled } })
       // The server has stored the value. A client-side step that throws must never turn this into "Could not save": each step is
       // guarded on its own, so one failure does not skip the next, and none reaches the caller.
-      afterStored(() => resetDiscoveryClientState(queryClient))
-      afterStored(() =>
+      await afterStored(() => resetDiscoveryClientState(queryClient))
+      await afterStored(async () => {
+        // A `getMySettings` refetch that started before the save would end after it and bring the old value back: cancel it first.
+        await queryClient.cancelQueries({ queryKey: MY_SETTINGS_QUERY_KEY })
         queryClient.setQueryData<GetMySettingsQuery>(MY_SETTINGS_QUERY_KEY, (old) =>
           old
             ? { ...old, mySettings: { ...old.mySettings, personalizationEnabled: result.updateUserSettings.personalizationEnabled } }
             : old,
-        ),
-      )
+        )
+      })
       // AD-69 rule 3, contracts 4.4: one event, no properties, only after the save of "off" succeeded.
-      if (!enabled) afterStored(() => capturePostHogEvent('personalization_turned_off'))
+      if (!enabled) await afterStored(() => capturePostHogEvent('personalization_turned_off'))
     },
     [mutateAsync, queryClient],
   )
@@ -61,6 +63,6 @@ export function useResetPersonalization(): () => Promise<void> {
     const answer = await mutateAsync({})
     // The server answers `true` or fails; anything else is not a stored reset.
     if (answer.resetPersonalization !== true) throw new Error('resetPersonalization was not applied')
-    afterStored(() => resetDiscoveryClientState(queryClient))
+    await afterStored(() => resetDiscoveryClientState(queryClient))
   }, [mutateAsync, queryClient])
 }

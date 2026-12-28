@@ -17,7 +17,7 @@ interface PersonalizationPanelProps {
  * Story 15.10 (AC 15, 17, 20): the personalization panel, the first child of the Privacy page, drawn only while the server switch says it is
  * available (`PrivacyContent` decides). The switch saves at once both ways (Non-Blocking: disabled while saving, focus given back); the reset
  * asks first through the shared `ConfirmActionDialog`, then runs under the `BlockingLoader` (Blocking: a destructive action) and ends in a toast.
- * `ph-no-capture` (AD-68 rule 8): nothing of this panel goes into session replay.
+ * `ph-no-capture` (AD-69; story AC 19 deviation: the Privacy page carries none, so the panel carries its own): nothing of this panel goes into session replay.
  */
 export function PersonalizationPanel({ enabled }: PersonalizationPanelProps) {
   const t = useTranslations("PersonalizationSettings")
