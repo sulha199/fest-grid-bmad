@@ -1,5 +1,5 @@
 ---
-title: 'Requeue stranded posts, truthful quota email, one retry for a truncated first answer'
+title: 'Requeue stranded posts, truthful quota email, two retries for a truncated first answer'
 type: 'bugfix'
 created: '2026-12-28'
 status: 'draft'
@@ -14,9 +14,9 @@ context:
 
 ## Intent
 
-**Problem:** (1) A post whose one auto-enqueue did not happen, or that gave up on a transient failure, is never picked up again (493 unextracted posts in prod, none with a retry due). (2) The warning email counts every unextracted post older than 3 days and says "quota exhausted". (3) A first Gemini answer cut off at the token limit ends the post: the log says `split_window`, nothing runs it.
+**Problem:** (1) A post whose one auto-enqueue did not happen, or that gave up on a transient failure, is never picked up again (493 unextracted posts in prod, none with a retry due). (2) The warning email counts every unextracted post older than 3 days and says "quota exhausted". (3) A first Gemini answer cut off at the token limit ends the post: the log says `split_window`, nothing runs it. In production 14 of 16 such answers were the model repeating one value (`BUG-261224-tqr`); 2 were long lists.
 
-**Approach:** (1) A requeue step in the AI Lambda's 5-minute tick, after the resume pass. (2) Count only posts held by a missing key or a key limit, inside the same window, and say only that. (3) Retry a cut-off first answer once with a larger `maxOutputTokens`, then give up.
+**Approach:** (1) A requeue step in the AI Lambda's 5-minute tick, after the resume pass. (2) Count only posts held by a missing key or a key limit, inside the same window, and say only that. (3) Retry a cut-off first answer with the same request; if it is cut again, once more with a larger `maxOutputTokens`; then give up.
 
 ## Boundaries & Constraints
 
@@ -26,7 +26,7 @@ context:
 - The requeue pauses 04:00-05:30 UTC so it cannot hold the daily discovery rebuild gate.
 - One summary log line per tick, counts only.
 - Email: a post counts when it is 3 to 14 days old, not extracted, no cursor, and either its reason is `rate_limited`, `quota_exhausted_daily` or `invalid_credential`, or no usable key exists for it and its reason is empty, `unavailable` or `timeout`. The text claims neither "quota exhausted" nor "daily".
-- The first extraction request stays byte-identical (8192 cap). Only the retry raises it, to `GEMINI_TRUNCATION_RETRY_MAX_OUTPUT_TOKENS` (32768; the model's documented limit is 65,536, thinking tokens included).
+- The first request and the first retry stay byte-identical (8192 cap). The cap rises to `GEMINI_TRUNCATION_RETRY_MAX_OUTPUT_TOKENS` (32768; the model's documented limit is 65,536, thinking tokens included) only when the recorded reason is `truncated` and the post has at least 2 attempts. A cut-off on that large request gives up.
 
 **Ask First:** a database migration (none is planned); any change to the extraction prompt or schema.
 
@@ -43,8 +43,9 @@ context:
 | Gave up, transient | First failure 25 h / 23 h ago | Ledger reset and enqueued / untouched | N/A |
 | Gave up, terminal | `truncated`, `blocked`, `bad_request` | Untouched | N/A |
 | Send fails | Queue send throws | Claim released | Recorded `unavailable`; the resume pass retries with backoff |
-| Truncated first answer | `MAX_TOKENS`, no earlier `truncated` reason | Reason `truncated`, retry due in 5 min | N/A |
-| Truncated retry | Recorded reason `truncated` | Request uses the large cap; on success the normal path | Cut off again: given up |
+| Truncated first answer | `MAX_TOKENS`, 0 earlier attempts | Reason `truncated`, retry due in 5 min | N/A |
+| First truncated retry | Reason `truncated`, 1 attempt | Same request (8192); cut again: retry due in 15 min | N/A |
+| Second truncated retry | Reason `truncated`, 2 attempts | Large cap; on success the normal path | Cut off again: given up |
 
 </frozen-after-approval>
 
@@ -68,12 +69,13 @@ context:
 - [ ] `apps/backend/src/lambdas/ai-processor.ts` -- run it after the resume pass; long-poll hint when it enqueued
 - [ ] `apps/backend/src/lib/notifications/get-users-with-stale-queued-posts.ts`, `send-quota-warning-emails.ts` -- new rule
 - [ ] `packages/domain/src/email/templates.ts`, `types.ts` -- truthful text (English is the only language of this template), `windowDays`
-- [ ] `packages/domain/src/retry/decide-retry.ts` -- hint `canRaiseOutputCap`: `truncated` becomes one `retry_later`
-- [ ] `apps/backend/src/lib/ai-processor/process-ai-job.ts` -- large cap on the retry, give up on the second cut-off, log the real decision
+- [ ] `packages/domain/src/retry/decide-retry.ts` -- `truncated` on the first-request path becomes `retry_later` until the large-cap request has been used
+- [ ] `apps/backend/src/lib/ai-processor/process-ai-job.ts` -- choose the cap from the ledger, give up on a cut-off large request, log the real decision and the cap used
 - [ ] `apps/backend/src/env.ts`, `apps/infrastructure/lib/festgrid-backend-stack.ts` (AI processor; window also on Notifier), `.github/workflows/ci.yml`, `turbo.json` -- the three variables
 - [ ] tests next to each file, on local Postgres with made-up data
 - [ ] `docs/infrastructure/2-backend.md` -- describe all three
 - [ ] `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` -- dated AD-52 amendment
+- [ ] `_bmad-output/implementation-artifacts/backlog.yaml` -- add the production evidence to the `BUG-261224-tqr` note
 
 **Acceptance Criteria:**
 - Given the tick runs twice, then no post is enqueued twice.
@@ -85,11 +87,13 @@ context:
 
 No migration: the 24 h rule reads `extraction_first_failure_at`, which the reset clears and the next failure sets again. A requeued post then follows the normal AD-52 retries (up to 5 attempts within 24 h).
 
-The truncation retry goes through the ledger and the resume pass, not inline, so one job still makes one main call and cannot run out of Lambda time.
+Truncation evidence (production logs, 50 days, plus 18 local calls): 14 of 16 cut-off answers were loops, 2 long lists. The one production-equivalent post was not cut in 4 of 4 reruns at 8192; at 32768 it looped once in 3 (32,751 tokens, 50 s). A larger cap alone does not fix a loop; a rerun usually does (small sample). The ladder 8192, 8192, 32768 covers both cases without a repetition detector, for one extra call on a long list. The root fix needs the replay gate and stays in `BUG-261224-tqr`.
 
-A chain (stepped extraction) started from a cut-off first answer would skip thumbnail, image rehost and title (they exist only on the first-request path) and cost at least two calls. A larger cap avoids both, and it is the only option for a one-image post.
+No chain (stepped extraction): it does not address loops, could not be tested, and a chain started from a cut-off first answer would skip thumbnail, image rehost and title.
 
-Known limit of the larger cap: code keeps at most 25 events per request (`PER_CALL_EVENT_CAP`), so a post of 2 to 6 images holding more than 25 events keeps 25. A chain gives each window its own 25. The existing `truncating to the configured cap of 25` log line shows when this happens.
+The rung is read from `extraction_attempts` and `extraction_failure_reason` (no migration). An earlier failure of another kind counts as an attempt, so such a post can reach the large cap one step sooner.
+
+The retries go through the ledger and the resume pass, not inline, so one job still makes one main call. Code keeps at most 25 events per request (`PER_CALL_EVENT_CAP`); the existing `truncating to the configured cap of 25` log line shows when this happens.
 
 ## Verification
 
