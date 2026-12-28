@@ -5,7 +5,7 @@
 - Epic: 17 (Public Launch Readiness)
 - Story ID: 17.1a
 - Story key: `17-1a-show-the-consent-screen-and-opt-in-on-the-web`
-- Status: review
+- Status: in-progress
 - Process tier: Full
 - Scope: **web and legal text.** The consent screen, the optional 18+ opt-in, the Settings confirmation, the flag rule (`!== "control"`), the sign-in links, and Terms and Privacy (English and Indonesian). No API, database or `packages/domain` change: the API is Story 17.1 (done, deployed; migrations 0117 and 0118 ran).
 - Depends on: 17.1 deployed (yes); the web parts of 15.7 to 15.10 merged (yes: web batch `s-C17-web` merged on 2026-12-28, so decision D9 of the Epic 17 readiness report, "build 17.1a without the Settings confirmation and the flag rule", **does not apply**: this story builds all of it).
@@ -87,6 +87,30 @@ Source: `epics.md` "Story 17.1a" (twelve criteria, spelled out and numbered here
 - [x] **Task 8: The legal text (AC 17).** Apply the draft with `git apply --3way`, resolve the Privacy conflict block, make the ten changes of AC 17 in both languages, set `lastUpdated` in the four files. Read the final text of both languages side by side before finishing; record `Legal docs: changed (this story owns the text)` and the `CURRENT_LEGAL_VERSION` reasoning in the Completion Notes.
 - [x] **Task 9: Tests (AC 19, 20, 21).** Component and hook tests (Testing Requirements), the three accessibility suites, one end-to-end spec `apps/web/e2e/consent-screen.spec.ts`.
 - [x] **Task 10: Docs and close-out (AC 22).** `frontend-ui.md` rule, PRD and AD-76 marks, `deferred-work.md` lines, Completion Notes (legal line, infrastructure-docs line, the exact test files and commands that ran, never a bare "tests pass"), one push to the `-preview` branch after `git fetch origin master` and a merge of `origin/master` (merge, never rebase), then read the Vercel preview URL from the status of the pushed commit. (Not pushed by this session: the pipeline pushes the branch after this step; the Vercel URL is read from the pushed commit's status afterwards: see Completion Notes.)
+
+### Review Findings
+
+Code review 2026-12-28 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; diff `origin/master...HEAD` without generated types). Rules read by each layer: project-context, frontend-ui (lines 1-62 or 1-70 only, not the whole file), security, testing.
+
+- [x] [Review][Decision] Analytics (PostHog identify, replay, autocapture) runs for a signed-in user before the Terms are accepted — only timezone, view record and the login follow-up wait (AC 10). Resolved by the owner 2026-12-28: keep as built, no code change. [auth-session-provider.tsx]
+- [ ] [Review][Patch] A `LEGAL_VERSION_MISMATCH` refetch leaves both boxes ticked, so one click accepts the new version unread; reset both boxes when `legalVersion` changes [consent-screen.tsx, use-accept-consent.ts]
+- [ ] [Review][Patch] The gate waiters treat "exempt path" as "signed out": a signed-in user going to `/terms` while `loading` or `pending` makes `requestLogin` answer `false` and skips the timezone save; resolve `false` only for a real sign-out [consent-gate-store.ts, consent-gate.tsx]
+- [ ] [Review][Patch] A successful accept followed by a throw in `resetDiscoveryClientState` or `invalidateQueries` shows "Could not save" and keeps the screen; run the client steps in their own try/catch and always set the status cache [use-accept-consent.ts:37]
+- [ ] [Review][Patch] An accept answer with `termsAccepted: false` leaves the screen with no message; treat it as `version-changed` [use-accept-consent.ts]
+- [ ] [Review][Patch] Focus is lost when Continue and the boxes are disabled while saving; return focus to Continue after a failed save [consent-screen.tsx]
+- [ ] [Review][Patch] The optional group's `min-h-24` placeholder can move Continue (taller group, or removed when the switch is off); put the group below the buttons' fixed position or reserve the real height (AC 3) [consent-screen.tsx]
+- [ ] [Review][Patch] No `prefers-reduced-motion` handling for the dialog animation and the loader spinner (AC 19) [consent-screen.tsx, dialog.tsx]
+- [ ] [Review][Patch] The a11y suites have no case for the error alert, the version notice or the Saving state, and one test title ("... and the alert shown") claims it (AC 19) [consent-screen-wcag-*.test.tsx]
+- [ ] [Review][Patch] "clicking a link does not tick the box" never clicks a link; click it and assert the box stays unticked [consent-gate.test.tsx]
+- [ ] [Review][Patch] `features/consent/**` and the login content are not in `eslint-a11y-scope.mjs` (frontend-ui Accessibility rule 8) [apps/web/eslint-a11y-scope.mjs]
+- [ ] [Review][Patch] A failed status read is retried when the user goes from an exempt path back to a normal page (`enabled` flips, errored query is stale); add `retryOnMount: false` (AC 8) [use-consent-status.ts]
+- [ ] [Review][Patch] `readConsentErrorCode` reads only `errors[0]`; use the first error that carries a consent code [consent-error.ts]
+- [ ] [Review][Patch] Another account signing in in another tab keeps the gate `answered` from the first account; reset the gate with `discardCache` in `forgetOtherAccount` [auth-session-provider.tsx]
+- [ ] [Review][Patch] `handleSignOut` has no `catch` (unhandled rejection) and `focusPageStart` leaves `tabindex="-1"` on `main`; remove it on blur [consent-screen.tsx, consent-gate.tsx]
+- [ ] [Review][Patch] Unused `dialog` variable in the Settings screen-reader case [consent-screen-wcag-screen-reader.test.tsx]
+- Note (not a finding): Story 17.2 edits the same single-line Usage analytics bullet of both Privacy files; expect a text conflict when the two merge (resolve by keeping both changes).
+- Not verified by this review: the factual claims in the legal text about the Discover list build (2,000 events, a week of days, prepared a day ahead, followed accounts unused) are not pinned by this diff; the owner's draft is their source.
+- Dismissed (11): control-arm bias of `!== "control"` (the owner's amended AD-69 rule 2, AC 14); status read with no timeout and no retry (AC 8 says so); `BlockingLoader` inside the dialog (recorded deviation, the overlay still blocks); 24 px link targets (AC 16 allows 24 px, 44 px alone on a line); `{}` variant of `getMySettings` (the prefix invalidation covers both); `CURRENT_LEGAL_VERSION` stays 1 (AC 17 decides it); view-record teardown on a raised version, hard-coded locale list, `fix-codegen.js` brittleness, real-clock sleeps in tests, `?? false` default without its own test, mocked e2e answers (all low, no consequence at a real call site).
 
 ## Dev Notes
 
