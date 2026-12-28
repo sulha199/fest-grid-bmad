@@ -31,13 +31,16 @@ export interface WriteExtractionAuditLogParams {
 // creation) so Story 3.6n/3.6o can target this exact row for their own
 // actualFaceDetectionCount/faceDetectionSkippedReason backfills without a second query --
 // this story itself never writes either of those two columns.
-export async function writeExtractionAuditLog(params: WriteExtractionAuditLogParams): Promise<{ id: string }> {
+export async function writeExtractionAuditLog(
+  params: WriteExtractionAuditLogParams,
+  executor: Pick<typeof db, 'insert'> = db
+): Promise<{ id: string }> {
   // Story 12.8 (AC 11, AD-29): the audit log holds no phone number. `expectedScheduleNames` is the only free text the model fills in it, so it
   // passes the contact scrub on the way in (the other fields are counts and ids).
   const eventsCompleteness = params.eventsCompleteness.map((entry) => ({
     ...entry,
     expectedScheduleNames: entry.expectedScheduleNames?.map((name) => scrubContactData(name).text) ?? null,
   }));
-  const [row] = await db.insert(extractionAuditLogs).values({ ...params, eventsCompleteness }).returning({ id: extractionAuditLogs.id });
+  const [row] = await executor.insert(extractionAuditLogs).values({ ...params, eventsCompleteness }).returning({ id: extractionAuditLogs.id });
   return row;
 }

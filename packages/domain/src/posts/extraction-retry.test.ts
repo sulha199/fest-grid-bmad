@@ -5,6 +5,7 @@ import {
   EXTRACTION_RETRY_BACKOFF_MINUTES,
   EXTRACTION_RETRY_WINDOW_MS,
   planExtractionFailure,
+  usesLargeOutputCap,
 } from "./extraction-retry.js";
 
 const now = new Date("2026-11-09T10:00:00.000Z");
@@ -108,5 +109,28 @@ describe("planExtractionFailure", () => {
 
   it("a negative attempts counter is treated as zero", () => {
     assert.equal(planExtractionFailure({ situation: "unavailable", attemptsBefore: -4, firstFailureAt: null, now }).attempts, 1);
+  });
+});
+
+describe("a cut-off answer: rerun, then the larger cap, then give up", () => {
+  it("the large cap comes only after two failures with a cut-off answer", () => {
+    assert.equal(usesLargeOutputCap({ failureReason: null, attempts: 0 }), false);
+    assert.equal(usesLargeOutputCap({ failureReason: "truncated", attempts: 1 }), false);
+    assert.equal(usesLargeOutputCap({ failureReason: "truncated", attempts: 2 }), true);
+    assert.equal(usesLargeOutputCap({ failureReason: "rate_limited", attempts: 2 }), false);
+  });
+
+  it("waits 5 then 15 minutes for the reruns, and ends after the large request is cut off", () => {
+    const rerun = (attemptsBefore: number, wholeRequestRerun: "available" | "spent") =>
+      planExtractionFailure({
+        situation: "truncated",
+        hint: { wholeRequestRerun, random: noJitter },
+        attemptsBefore,
+        firstFailureAt: attemptsBefore === 0 ? null : now,
+        now,
+      });
+    assert.equal(rerun(0, "available").nextAttemptAt?.getTime(), now.getTime() + minutes(5));
+    assert.equal(rerun(1, "available").nextAttemptAt?.getTime(), now.getTime() + minutes(15));
+    assert.equal(rerun(2, "spent").nextAttemptAt, null);
   });
 });

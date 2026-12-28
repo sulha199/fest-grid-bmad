@@ -1,9 +1,10 @@
 ---
-title: 'Requeue stranded posts, truthful quota email, two retries for a truncated first answer'
+title: 'Requeue stranded posts, truthful quota email, retries for a truncated answer, daily Claude re-read'
 type: 'bugfix'
 created: '2026-12-28'
-status: 'draft'
+status: 'in-progress'
 review_loop_iteration: 0
+baseline_commit: '9d70ebac6beb79c0ef346c2cfa97e764ec128013'
 context:
   - '{project-root}/_bmad-output/project-rules/backend-database.md'
   - '{project-root}/_bmad-output/project-rules/security.md'
@@ -18,6 +19,8 @@ context:
 
 **Approach:** (1) A requeue step in the AI Lambda's 5-minute tick, after the resume pass. (2) Count only posts held by a missing key or a key limit, inside the same window, and say only that. (3) Retry a cut-off first answer with the same request; if it is cut again, once more with a larger `maxOutputTokens`; then give up.
 
+**Added by the owner at approval (2026-12-28):** (4) a post still cut off after the retries, and (5) a post with more events than the per-post limit, are forwarded to a queue that the Claude re-extract skill works through once a day, from a Claude account of the owner's choice.
+
 ## Boundaries & Constraints
 
 **Always:**
@@ -28,9 +31,13 @@ context:
 - Email: a post counts when it is 3 to 14 days old, not extracted, no cursor, and either its reason is `rate_limited`, `quota_exhausted_daily` or `invalid_credential`, or no usable key exists for it and its reason is empty, `unavailable` or `timeout`. The text claims neither "quota exhausted" nor "daily".
 - The first request and the first retry stay byte-identical (8192 cap). The cap rises to `GEMINI_TRUNCATION_RETRY_MAX_OUTPUT_TOKENS` (32768; the model's documented limit is 65,536, thinking tokens included) only when the recorded reason is `truncated` and the post has at least 2 attempts. A cut-off on that large request gives up.
 
+- The Claude queue is computed from stored data (no migration): posts inside the same 14-day window, no chain in flight, not yet re-read by Claude, and either given up with `truncated`, or extracted while the model counted more events (`min_event_count`) than the limit (`MAX_EXTRACTED_EVENTS_PER_POST`) and more than were kept.
+- A Claude re-read leaves one `extraction_audit_logs` row with model `claude-reread`; that row takes the post out of the queue. A stranded post is then marked extracted (a curator account's caption is removed, as after any extraction).
+- The daily run applies a clean preview (valid, no orphans) without asking; anything else it skips with a marker and reports.
+
 **Ask First:** a database migration (none is planned); any change to the extraction prompt or schema.
 
-**Never:** touch older posts from the requeue; AWS or prod access; paid Gemini calls; change the daily gate's SQL, the stepped path or the prompt; post URLs, captions, account names, e-mail addresses or AWS account ids in the repo.
+**Never:** touch older posts from the requeue; AWS or prod access; paid Gemini calls; change the daily gate's SQL, the stepped path or the prompt; write the routine account's e-mail address in the repo; post URLs, captions, account names, e-mail addresses or AWS account ids in the repo.
 
 ## I/O & Edge-Case Matrix
 
@@ -46,6 +53,10 @@ context:
 | Truncated first answer | `MAX_TOKENS`, 0 earlier attempts | Reason `truncated`, retry due in 5 min | N/A |
 | First truncated retry | Reason `truncated`, 1 attempt | Same request (8192); cut again: retry due in 15 min | N/A |
 | Second truncated retry | Reason `truncated`, 2 attempts | Large cap; on success the normal path | Cut off again: given up |
+| Claude queue, stuck | Given up `truncated`, 2 days old | Listed; after apply: events written, post extracted, not listed again | N/A |
+| Claude queue, over limit | Extracted 10, model counted 30 | Listed; after apply not listed again | N/A |
+| Claude queue, excluded | Older than 14 days, chain in flight, all events kept, other give-up reason | Not listed | N/A |
+| Nothing to extract | Claude reads no event / cannot read the slides | Marker written; `no_events` also marks a stranded post extracted | `unreadable` leaves it unextracted |
 
 </frozen-after-approval>
 
@@ -63,25 +74,30 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `apps/backend/src/lib/posts/post-has-usable-key.ts` -- one SQL condition for "active subscriber with a valid Gemini key" (query builder, AD-31 ratchet), with a test that it agrees with `hasAvailableApiKeyForPost`
-- [ ] `apps/backend/src/lib/posts/requeue-stranded-extractions.ts` -- the requeue step and its log line
-- [ ] `apps/backend/src/lib/posts/enqueue-post-for-processing.ts` -- optional guard so the claim re-checks "still stranded" atomically
-- [ ] `apps/backend/src/lambdas/ai-processor.ts` -- run it after the resume pass; long-poll hint when it enqueued
-- [ ] `apps/backend/src/lib/notifications/get-users-with-stale-queued-posts.ts`, `send-quota-warning-emails.ts` -- new rule
-- [ ] `packages/domain/src/email/templates.ts`, `types.ts` -- truthful text (English is the only language of this template), `windowDays`
-- [ ] `packages/domain/src/retry/decide-retry.ts` -- `truncated` on the first-request path becomes `retry_later` until the large-cap request has been used
-- [ ] `apps/backend/src/lib/ai-processor/process-ai-job.ts` -- choose the cap from the ledger, give up on a cut-off large request, log the real decision and the cap used
-- [ ] `apps/backend/src/env.ts`, `apps/infrastructure/lib/festgrid-backend-stack.ts` (AI processor; window also on Notifier), `.github/workflows/ci.yml`, `turbo.json` -- the three variables
-- [ ] tests next to each file, on local Postgres with made-up data
-- [ ] `docs/infrastructure/2-backend.md` -- describe all three
-- [ ] `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` -- dated AD-52 amendment
-- [ ] `_bmad-output/implementation-artifacts/backlog.yaml` -- add the production evidence to the `BUG-261224-tqr` note
+- [x] `apps/backend/src/lib/posts/post-has-usable-key.ts` -- one SQL condition for "active subscriber with a valid Gemini key" (query builder, AD-31 ratchet), with a test that it agrees with `hasAvailableApiKeyForPost`
+- [x] `apps/backend/src/lib/posts/requeue-stranded-extractions.ts` -- the requeue step and its log line
+- [x] `apps/backend/src/lib/posts/enqueue-post-for-processing.ts` -- optional guard so the claim re-checks "still stranded" atomically
+- [x] `apps/backend/src/lambdas/ai-processor.ts` -- run it after the resume pass; long-poll hint when it enqueued
+- [x] `apps/backend/src/lib/notifications/get-users-with-stale-queued-posts.ts`, `send-quota-warning-emails.ts` -- new rule
+- [x] `packages/domain/src/email/templates.ts`, `types.ts` -- truthful text (English is the only language of this template), `windowDays`
+- [x] `packages/domain/src/retry/decide-retry.ts` -- `truncated` on the first-request path becomes `retry_later` until the large-cap request has been used
+- [x] `apps/backend/src/lib/ai-processor/process-ai-job.ts` -- choose the cap from the ledger, give up on a cut-off large request, log the real decision and the cap used
+- [x] `apps/backend/src/env.ts`, `apps/infrastructure/lib/festgrid-backend-stack.ts` (AI processor; window also on Notifier), `.github/workflows/ci.yml`, `turbo.json` -- the three variables
+- [x] tests next to each file, on local Postgres with made-up data
+- [x] `apps/backend/src/lib/moderation-bridge/reextract/` -- `pending.ts` (the queue), export by `pending: N`, marker and `no_events`/`unreadable` outcomes on apply
+- [x] `.claude/skills/moderator-reextract-event/` -- `--pending`, the daily queue mode; `moderation-bridge` skill and `moderation-bridge.yml` follow
+- [x] `apps/web/content/legal/` -- the Claude sentence also covers events our processing could not complete; `lastUpdated` only, no new legal version
+- [x] `_bmad-output/implementation-artifacts/findings-truncated-extraction-2026-12-28.md` -- the test findings (numbers only)
+- [x] `docs/infrastructure/2-backend.md`, `9-reextract-bridge.md` -- describe it all
+- [x] `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` -- dated AD-52 amendment
+- [x] `_bmad-output/implementation-artifacts/backlog.yaml` -- add the production evidence to the `BUG-261224-tqr` note
 
 **Acceptance Criteria:**
 - Given the tick runs twice, then no post is enqueued twice.
 - Given a post older than the window, then neither the requeue nor the email includes it.
 - Given the change, then the request-lock and fingerprint ratchets pass unchanged.
-- Legal docs: no change (same processing, same vendor, same e-mail type).
+- Legal docs: privacy text clarified (same vendor, same data, same purpose); legal version unchanged.
+- Given a post Claude has re-read, then the queue never lists it again.
 
 ## Design Notes
 

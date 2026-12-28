@@ -495,7 +495,7 @@ test('processAiJob orchestrator tests', async (t) => {
     assert.ok(requestLine?.includes('atRisk=max_tokens,output_near_limit'), 'the per-request line flags the truncation too');
     assert.ok(unparseable.includes('tail='), 'the tail of the response is logged');
     const decisionLine = info.mock.calls.map((c) => String(c.arguments[0])).find((l) => l.startsWith('[retry-decision]'));
-    assert.ok(decisionLine?.includes('situation=truncated') && decisionLine.includes('action=split_window'), 'the policy decision is logged');
+    assert.ok(decisionLine?.includes('situation=truncated') && decisionLine.includes('action=retry_later'), 'a cut-off answer is rerun, and the line says so');
   });
 
   await t.test('Case D3: an empty response (blocked) is logged with its finishReason and does not throw', async (t) => {

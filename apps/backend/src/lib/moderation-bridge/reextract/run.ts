@@ -14,6 +14,7 @@ import { extractedEventSchema } from '../../../validation/extracted-event.schema
 import { buildReextractionPreview } from '../../ai-processor/build-reextraction-preview.js';
 import { mutate } from '../apply.js';
 import { ModerationBridgeInputError } from '../contract.js';
+import { DISMISS_OUTCOMES, recordClaudeReread, type DismissOutcome } from './pending.js';
 
 const validatePayload = compileValidator<Record<string, unknown>>(extractedEventSchema);
 
@@ -26,6 +27,8 @@ export interface ReextractPayload {
   /** How many slides were read, for the preview's image note. */
   imagesRead?: number;
   imagesAvailable?: number;
+  /** Set, with no events, when the re-read found nothing to write: the post only leaves the pending queue. */
+  outcome?: DismissOutcome;
 }
 
 type PostRow = typeof posts.$inferSelect;
@@ -111,6 +114,23 @@ export async function previewReextraction(shortcode: string, payload: ReextractP
   return { valid: true as const, post, preview, pairing, existing };
 }
 
+/**
+ * A re-read that wrote no event (`payload.outcome`, with an empty `events` list): nothing to preview or apply, the post only leaves the
+ * pending queue (and, for `no_events`, is finished like any post that announces nothing). Writes only with `write`.
+ */
+export async function dismissReread(shortcode: string, payload: ReextractPayload, { write }: { write: boolean }) {
+  const outcome = payload.outcome;
+  if (outcome === undefined || !DISMISS_OUTCOMES.includes(outcome)) {
+    return { valid: false as const, errors: [`outcome must be one of: ${DISMISS_OUTCOMES.join(', ')}`] };
+  }
+  if (!Array.isArray(payload.events) || payload.events.length !== 0) {
+    return { valid: false as const, errors: ['a payload with an outcome carries an empty events list'] };
+  }
+  const post = await loadPost(shortcode);
+  const applied = write && (await recordClaudeReread(post, { eventCount: 0, dismissed: outcome }));
+  return { valid: true as const, dismissed: outcome, applied, postId: post.id };
+}
+
 export async function applyReextraction(shortcode: string, payload: ReextractPayload, moderatorId: string) {
   const result = await previewReextraction(shortcode, payload);
   if (!result.valid) return { applied: false as const, errors: result.errors };
@@ -151,6 +171,14 @@ export async function applyReextraction(shortcode: string, payload: ReextractPay
     applyPostReextraction: { errorCode: string | null; errorMessage: string | null; summary: Record<string, unknown> | null };
   };
   if (outcome.errorCode) return { applied: false as const, errors: [`${outcome.errorCode} ${outcome.errorMessage}`] };
+  // Takes the post out of the pending queue, and finishes one the automatic extraction never finished. The events are written by now,
+  // so a failure here is reported (`marked: false`) and never costs the caller the rollback data below.
+  let marked = false;
+  try {
+    marked = await recordClaudeReread(post, { eventCount: payload.events.length, groupingReason: payload.groupingReason });
+  } catch (error) {
+    console.warn(`[moderation-bridge:reextract] the post stays in the queue (${error instanceof Error ? error.name : 'error'})`);
+  }
 
   const after = await db
     .select({ id: events.id, slug: events.slug, name: events.eventName })
@@ -160,6 +188,7 @@ export async function applyReextraction(shortcode: string, payload: ReextractPay
   const beforeIds = new Set(before.map((b) => b.id));
   return {
     applied: true as const,
+    marked,
     summary: outcome.summary,
     events: after.map((a) => ({ slug: a.slug, name: a.name, isNew: !beforeIds.has(a.id) })),
     rollback: {

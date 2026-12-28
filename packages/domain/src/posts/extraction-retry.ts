@@ -12,6 +12,15 @@ export const EXTRACTION_RETRY_WINDOW_MS = 24 * 60 * 60 * 1000;
 /** The wait before retry n+1, in minutes, indexed by the failed attempt n (the AI Lambda ticks every 5 minutes). */
 export const EXTRACTION_RETRY_BACKOFF_MINUTES = [5, 15, 60, 240] as const;
 
+/**
+ * Whether the next request of a post gets the larger output cap. A cut-off answer is first rerun as it was (the usual cause is the model
+ * repeating one value, and a rerun rarely repeats it); only when the post has failed twice and was cut off again does the cap rise, for the
+ * answers that really are that long.
+ */
+export function usesLargeOutputCap(ledger: { failureReason: string | null; attempts: number }): boolean {
+  return ledger.failureReason === "truncated" && ledger.attempts >= 2;
+}
+
 export interface ExtractionFailureInput {
   situation: RetrySituation;
   hint?: RetryHint;

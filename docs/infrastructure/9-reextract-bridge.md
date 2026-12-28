@@ -6,11 +6,22 @@ How a moderator's AI session with no database or vendor credentials re-extracts 
 
 | Op | What it does | Writes |
 |---|---|---|
-| `export` | the post's caption, slide images and linked events | fresh image links on the post; vendor usage of a scrape |
+| `export` | the post's caption, slide images and linked events, by event slug or from the pending queue (`pending: 1` to `5`) | fresh image links on the post; vendor usage of a scrape |
 | `validate` | the preview: validates the payload and runs the app's re-extract preview and pairing | nothing |
 | `apply` | the preview again, then the API's `applyPostReextraction` mutation (AD-40: never deletes, never notifies) | events, schedules, the post's grouping and title |
 
 Every op is refused unless the invoker hash names a moderator.
+
+## The pending queue
+
+The posts the automatic extraction could not finish (`reextract/pending.ts`), computed from stored data, newest first. A post waits when it was created in the last `EXTRACTION_REQUEUE_WINDOW_DAYS` (14; repository variable), has no stepped extraction in flight, has not been re-read by Claude, and is either:
+
+- `stuck`: never extracted, given up with `truncated` (the answer was still cut off after the reruns of `2-backend.md`), or
+- `over_limit`: extracted, but the most events the model ever counted for it is above `MAX_EXTRACTED_EVENTS_PER_POST` (10) and above the events kept.
+
+Every `apply` of this bridge writes one `extraction_audit_logs` row with model `claude-reread`, which takes the post out of the queue; a never-extracted post is also marked extracted (a curator account's caption is removed). A payload with `"outcome": "no_events"` or `"unreadable"` and an empty `events` list writes no event: both leave the queue, `no_events` also marks the post extracted. Posts re-read this way get no thumbnail or image rehost, and no post-extraction call (location keywords, core name, activity type, tiers): only automatic processing does those.
+
+**The daily run** is the skill's "Daily queue run", started by a scheduled task of the Claude account the owner chooses. That account needs: access to this repository with permission to run the workflow, and its e-mail address belonging to a FestDaily moderator (every op is refused otherwise). No workflow schedule exists on the GitHub side. An unattended run also needs the `reextract` environment to have **no required reviewer** (see Setup): with one, every step waits for a click.
 
 ## Stored data first
 

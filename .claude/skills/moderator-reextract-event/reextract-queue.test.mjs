@@ -20,6 +20,8 @@ const open = (sealed, key, shortcode) => {
 test('arguments: each op takes only its own, and the required ones', () => {
   assert.equal(parseArgs(['export', '--queue', 'reextract', '--slugs', 'a', '--out', 'd']).slugs, 'a');
   assert.throws(() => parseArgs(['export', '--queue', 'reextract', '--out', 'd']));
+  assert.equal(parseArgs(['export', '--queue', 'reextract', '--pending', '3', '--out', 'd']).pending, '3');
+  assert.throws(() => parseArgs(['export', '--queue', 'reextract', '--slugs', 'a', '--pending', '3', '--out', 'd']));
   assert.throws(() => parseArgs(['validate', '--queue', 'reextract', '--slugs', 'a']));
   assert.throws(() => parseArgs(['delete', '--queue', 'reextract']));
 });
@@ -64,6 +66,8 @@ test('bridge.mjs hands the reextract queue over: one workflow, the request in `d
   assert.match(inputs.invoker_hash, /^[0-9a-f]{64}$/);
   assert.match(done.summary, /slugs not found: a/);
   assert.equal(done.out, join(directory, 'export.json'));
+  await run(['export', '--queue', 'reextract', '--pending', '3', '--exclude', 'a-b', '--out', directory], { env, ghCall, wait: async () => {} });
+  assert.deepEqual(JSON.parse(inputs.decisions), { pending: '3', exclude: 'a-b' });
 });
 
 test('the payload is sealed with the key of its post and carries the export caption and image counts', () => {
@@ -83,6 +87,7 @@ test('the payload is sealed with the key of its post and carries the export capt
     imagesAvailable: 3,
   });
   assert.throws(() => payloadRequest(exported, 'NOPE', { events: [] }));
+  assert.equal(open(payloadRequest(exported, 'ABC', { events: [], outcome: 'no_events' }).payload, key, 'ABC').outcome, 'no_events');
 });
 
 test('images are written to files and the summary names no caption', () => {
@@ -113,4 +118,14 @@ test('images are written to files and the summary names no caption', () => {
   const line = summarize(result);
   assert.match(line, /caption=run_output images=1\/2 scrape=no/);
   assert.doesNotMatch(line, /secret/);
+});
+
+test('the summary of a queue export says why each post waits, and of a dismissal what it did', () => {
+  const post = {
+    index: 1, shortcode: 'ABC', url: 'u', captionSource: 'post', slidesKnown: 1, rescrape: { done: false, result: 'not_needed' },
+    linkedEvents: [], images: [], waiting: { reason: 'over_limit', claimedEvents: 30, extractedEvents: 10 },
+  };
+  assert.match(summarize({ op: 'export', posts: [post], notFound: [], noPost: [] }), /waiting=over_limit claimed=30/);
+  assert.match(summarize({ op: 'export', posts: [], notFound: [], noPost: [] }), /no post is waiting/);
+  assert.match(summarize({ op: 'apply', valid: true, applied: true, dismissed: 'unreadable' }), /dismissed \(unreadable\)/);
 });
