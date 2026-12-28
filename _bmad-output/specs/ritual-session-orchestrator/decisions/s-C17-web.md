@@ -123,3 +123,9 @@ The API half (batch `s-C17-api`, pull request 508) is merged and deployed (2026-
 
 - Fix the 3 open items of "Review Findings (round 2)" in one small session, with no further story review, then set Story 15.10 to `done` in the story file and in `sprint-status.yaml`. Same handling as Stories 15.8 and 15.9; the end-of-slice review and CI check the result. (root, applying the owner's delegation of 2026-12-27; reported to the owner)
 - The end-of-slice review checks these 3 fixes in the code, first that a refetch in flight cannot bring the old switch value back. (root)
+
+## Slice review 2, 2026-12-28 (root, under the owner's delegation)
+
+- Fix the 2 open patch items of `slice-ledgers/C17-review-2.md` in one small session, with no third review. CI and the full test run check the result. (root, applying the owner's delegation of 2026-12-27; reported to the owner)
+- Item 1: the order a visit first shows stays for the whole visit (15.7: the visit is frozen). When the settings answer comes after the 3 s wait and a list is already pinned, the arm does not change, and the experiment flag is not read for that visit, so the visit is not counted in an arm it did not see. The server switch is off, so no user meets this today. (root)
+- Item 2: every favorite write goes through the `favorite-cache.ts` helpers. (root)
