@@ -86,7 +86,7 @@ Source: `epics.md` "Story 17.1a" (twelve criteria, spelled out and numbered here
 - [x] **Task 7: Locale keys (AC 18).** `apps/web/locales/en.json` and `id.json`: namespace `Consent` (new), keys in `Auth` and `PersonalizationSettings` (list below). The locale-parity test must stay green.
 - [x] **Task 8: The legal text (AC 17).** Apply the draft with `git apply --3way`, resolve the Privacy conflict block, make the ten changes of AC 17 in both languages, set `lastUpdated` in the four files. Read the final text of both languages side by side before finishing; record `Legal docs: changed (this story owns the text)` and the `CURRENT_LEGAL_VERSION` reasoning in the Completion Notes.
 - [x] **Task 9: Tests (AC 19, 20, 21).** Component and hook tests (Testing Requirements), the three accessibility suites, one end-to-end spec `apps/web/e2e/consent-screen.spec.ts`.
-- [x] **Task 10: Docs and close-out (AC 22).** `frontend-ui.md` rule, PRD and AD-76 marks, `deferred-work.md` lines, Completion Notes (legal line, infrastructure-docs line, the exact test files and commands that ran, never a bare "tests pass"), one push to the `-preview` branch after `git fetch origin master` and a merge of `origin/master` (merge, never rebase), then read the Vercel preview URL from the status of the pushed commit. (Push done at close-out; the Vercel URL is read from the pushed commit's status by the owner or the pipeline: see Completion Notes.)
+- [x] **Task 10: Docs and close-out (AC 22).** `frontend-ui.md` rule, PRD and AD-76 marks, `deferred-work.md` lines, Completion Notes (legal line, infrastructure-docs line, the exact test files and commands that ran, never a bare "tests pass"), one push to the `-preview` branch after `git fetch origin master` and a merge of `origin/master` (merge, never rebase), then read the Vercel preview URL from the status of the pushed commit. (Not pushed by this session: the pipeline pushes the branch after this step; the Vercel URL is read from the pushed commit's status afterwards: see Completion Notes.)
 
 ## Dev Notes
 
@@ -313,7 +313,7 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-28.
 - **Legal docs: changed (this story owns the text).** Terms and Privacy, both languages, started from the owner's private draft; `lastUpdated` 2026-12-28 in all four files. `CURRENT_LEGAL_VERSION` stays `1`: no user has accepted a version yet (the seeded fixtures use the constant) and every existing account sees the screen once anyway; a change to the documents after the first real acceptances must decide the constant again (`CLAUDE.md` section 8).
 - **Infrastructure docs:** `architecture-diagram.md` and `high-level-overview.md` not changed (no service, queue, Lambda, scraper, host or library added). **`design-artifacts/` is not edited here**: the next `bmad-ux` run records the screen.
 - **Docs reconciled:** `frontend-ui.md` (new rule "The consent screen and its gate", flag rule in the Discovery list rule, panel switch-on), PRD 3.24 and AD-76 marked built (server-side enforcement stays planned, `FIND-261227-s2r`), `deferred-work.md` ("Deferred from: Story 17.1a").
-- **Preview:** pushed to `claude/p-17.1a-preview` at close-out; the Vercel URL is read from the status of the pushed commit, not guessed. No `--merge`.
+- **Preview:** not pushed by this session; the pipeline pushes `claude/p-17.1a-preview` after this step, and the Vercel URL is read from the status of that pushed commit after the push, not guessed. `origin/master` was merged first (already up to date). No `--merge`.
 
 ### File List
 
