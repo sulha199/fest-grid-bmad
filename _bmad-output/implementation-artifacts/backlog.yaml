@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-27"
+last_updated: "2026-12-28"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -4935,3 +4935,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:settings],
      note: "Deferred from: slice review C17 (round 2) (2026-12-28). About 14 findings."}
+
+  IDEA-261228-fnh:
+    {type: idea, status: backlog, created: 2026-12-28, impact: user-visible, effort: m,
+     title: "Show the schedule rows on the list card of one event that has 2 or more different dates",
+     ref: [implementation-artifacts/backlog/IDEA-261228-fnh-list-card-shows-the-schedules-of-one-event.md],
+     touches: [web:events, pkg:ui],
+     note: "Owner chose it on 2026-12-28. Not an event group, so AD-63 does not change; proposed as separate from Epic 13."}
