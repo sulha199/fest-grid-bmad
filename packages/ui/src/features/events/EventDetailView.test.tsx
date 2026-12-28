@@ -680,7 +680,8 @@ describe('EventDetailView', () => {
       const ref = React.useRef<HTMLButtonElement>(null);
       return (
         <>
-          <button type="button" data-event-actions-menu="" aria-label="Kebab" />
+          <button type="button" data-event-actions-menu="" aria-label="List card dots behind the modal" />
+          <button type="button" data-event-detail-menu="" aria-label="Kebab" />
           {!openerGone && (
             <button ref={ref} type="button" onClick={() => setOpen(true)}>
               Open calendar dialog
@@ -696,7 +697,7 @@ describe('EventDetailView', () => {
               open,
               onOpenChange: setOpen,
               triggerRef: ref,
-              getFallbackFocus: () => document.querySelector<HTMLElement>('[data-event-actions-menu]'),
+              getFallbackFocus: () => document.querySelector<HTMLElement>('[data-event-detail-menu]'),
             }}
           />
         </>

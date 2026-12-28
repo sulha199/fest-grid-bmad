@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, EyeOff, X } from 'lucide-react';
 import { EventActionsMenu } from '@festgrid/ui';
 import { cn } from '@/lib/utils';
 import { EventPageHeader, PAGE_HEADER_ROW_CLASS, PAGE_NAV_BUTTON_CLASS, PAGE_ROUND_BUTTON_CLASS } from '../features/events/EventPageHeader';
@@ -8,13 +8,13 @@ import { EventPageHeader, PAGE_HEADER_ROW_CLASS, PAGE_NAV_BUTTON_CLASS, PAGE_ROU
  * The event page route's sticky header as `EventDetailWrapper` composes it: the real `EventPageHeader`, plain Previous
  * and Next buttons (layout fix L1: the row is outside the Carousel) with the page class and names, with and without list context. Shared by the axe and keyboard suites. It mirrors the
  * wrapper's markup by hand (same `aria-hidden` icons, same names); it does not model the wrapper's `disabled` and loading wiring,
- * which `EventDetailWrapper.test.tsx` covers.
+ * which `EventDetailWrapper.test.tsx` covers. `withNotInterested` adds the third item of Story 15.8 AC 15 (after Report, with the wrapper's icon).
  */
-export function PageHeaderHarness({ listContext, onBack = () => {}, withKebab = false }: { listContext: boolean; onBack?: () => void; withKebab?: boolean }) {
+export function PageHeaderHarness({ listContext, onBack = () => {}, withKebab = false, withNotInterested = false }: { listContext: boolean; onBack?: () => void; withKebab?: boolean; withNotInterested?: boolean }) {
   return (
     <div className="w-full">
       <EventPageHeader backLabel="Back to Events" onBack={onBack}
-        actions={withKebab ? <EventActionsMenu items={[{ label: 'Correct Data', onClick: () => {} }, { label: 'Report', onClick: () => {} }]} triggerLabel="More actions" triggerClassName={PAGE_ROUND_BUTTON_CLASS} /> : undefined}
+        actions={withKebab ? <EventActionsMenu items={[{ label: 'Correct Data', onClick: () => {} }, { label: 'Report', onClick: () => {} }, ...(withNotInterested ? [{ label: 'Not interested', onClick: () => {}, icon: <EyeOff aria-hidden="true" /> }] : [])]} triggerLabel="More actions" triggerClassName={PAGE_ROUND_BUTTON_CLASS} /> : undefined}
       >
         {listContext && (
           <>

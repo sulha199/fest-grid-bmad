@@ -200,6 +200,17 @@ describe('EventDiscoveryPanel', () => {
     expect(screen.getByTestId('card-view')).toBeInTheDocument();
   });
 
+  it('tells the page when the filter drawer opens and closes (Story 15.7), and works without the callback', () => {
+    const onOpenChange = vi.fn();
+    render(<EventDiscoveryPanel {...defaultProps} onFilterDrawerOpenChange={onOpenChange} />);
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+    const toggle = screen.getByTestId('filter-drawer-toggle');
+    fireEvent.click(toggle);
+    expect(onOpenChange).toHaveBeenLastCalledWith(true);
+    fireEvent.click(toggle);
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+  });
+
   it('renders pageHeading below the header card and above the results', () => {
     render(<EventDiscoveryPanel {...defaultProps} pageHeading={<h1>Discover</h1>} />);
     const header = screen.getByTestId('discovery-header');

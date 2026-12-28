@@ -1,0 +1,5 @@
+# Story 15.8 (AD-68 rule 2, contracts 3): mark an event Not interested (`value: true`) or take the mark back (Undo, `value: false`).
+# `true` in the answer means the stored state now equals the request; `false` only for `value: true` on a deleted or unknown event.
+mutation setNotInterested($eventId: ID!, $value: Boolean!) {
+  setNotInterested(eventId: $eventId, value: $value)
+}

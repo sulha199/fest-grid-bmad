@@ -43,6 +43,20 @@ describe('event page header (keyboard)', () => {
     expect(kebab).toHaveFocus();
   });
 
+  it('Not interested item (Story 15.8 AC 15): ArrowDown reaches it as the third item, Enter picks it and closes the menu, focus returns to the kebab', async () => {
+    const user = userEvent.setup();
+    render(<PageHeaderHarness listContext={false} withKebab withNotInterested />);
+    const kebab = screen.getByRole('button', { name: 'More actions' });
+    kebab.focus();
+    await user.keyboard('{Enter}');
+    await vi.waitFor(() => expect(screen.getByRole('menuitem', { name: 'Correct Data' })).toHaveFocus());
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    expect(screen.getByRole('menuitem', { name: 'Not interested' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await vi.waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    expect(kebab).toHaveFocus();
+  });
+
   it('with list context: Tab reaches Back, then Previous, then Next, in that order, and each has its name', async () => {
     const user = userEvent.setup();
     render(<PageHeaderHarness listContext />);

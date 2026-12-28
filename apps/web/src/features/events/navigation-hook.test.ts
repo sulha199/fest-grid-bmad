@@ -1,10 +1,12 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, waitFor, act } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { renderHook, waitFor, act, cleanup } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { useListNavigationForEvent } from './navigation-hook';
 import { useHistoryOrderStore, type HistoryOrderEntry } from '@/features/history/history-order-store';
+import { DiscoveryList, DiscoverySource } from '@/generated/graphql';
+import { useDiscoveryListStore } from '@/lib/state/discovery-list-store';
 
 // Story 3.6x (AC5) -- new `'post'` branch on `useListNavigationForEvent`, a structural sibling of
 // the pre-existing `'favorites'` branch (frozenFavoriteIds/favoriteIds URL param). Covers: context
@@ -13,7 +15,10 @@ import { useHistoryOrderStore, type HistoryOrderEntry } from '@/features/history
 // branches.
 
 let mockSearchParams = new URLSearchParams();
-vi.mock('@/features/events/use-viewer-timezone', () => ({ useViewerTimezone: () => 'Asia/Jakarta' }));
+vi.mock('@/features/events/use-viewer-timezone', () => ({
+  useViewerTimezone: () => 'Asia/Jakarta',
+  useViewerTimezoneState: () => ({ timezone: 'Asia/Jakarta', settled: true }),
+}));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => mockSearchParams,
 }));
@@ -48,11 +53,15 @@ function buildWrapper() {
 }
 
 describe('useListNavigationForEvent', () => {
+  // Mounted hooks of earlier tests would re-render on the Discovery store changes below and read the reset mocks.
+  afterEach(cleanup);
+
   beforeEach(() => {
     mockSearchParams = new URLSearchParams();
     mockRequest.mockReset();
     mockUserId = 'user-1';
     useHistoryOrderStore.getState().clear();
+    useDiscoveryListStore.getState().clear();
   });
 
   it('has no list context when fromList=post but postEventIds is empty', async () => {
@@ -205,6 +214,72 @@ describe('useListNavigationForEvent', () => {
 
       renderHook(() => useListNavigationForEvent('h1', true), { wrapper: buildWrapper() });
 
+      expect(mockRequest).not.toHaveBeenCalled();
+    });
+  });
+
+  // Story 15.7 (AC 9): `fromList=discovery` walks the pinned Discovery list, read from the same query cache as the page.
+  describe('fromList=discovery', () => {
+    const page = (ids: string[]) => ({ events: { items: makeEvents(ids), hasMore: false, totalCount: 99, discovery: null } });
+    const key = { viewer: 'user-1', list: 'ANYTIME', day: '2026-12-27', timezone: 'Asia/Jakarta', personalized: true };
+
+    function seed(shown: string[], pinnedIds: string[] = shown, requested = shown.length) {
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const store = useDiscoveryListStore.getState();
+      store.pin(DiscoveryList.Anytime, { ids: pinnedIds, source: DiscoverySource.Own, generatedAt: null }, { viewer: 'user-1', day: '2026-12-27', personalized: true });
+      store.markRequested(DiscoveryList.Anytime, requested);
+      store.setCurrentList(DiscoveryList.Anytime);
+      queryClient.setQueryData(['discovery', key], { pages: [page(shown)], pageParams: [{ kind: 'first' }] });
+      const wrapper = ({ children }: { children: React.ReactNode }) =>
+        React.createElement(NuqsTestingAdapter, null, React.createElement(QueryClientProvider, { client: queryClient }, children));
+      return wrapper;
+    }
+
+    it('walks the same order as the page for Next and Previous, with no request on mount and no id in the URL', () => {
+      mockSearchParams = new URLSearchParams('fromList=discovery');
+      const wrapper = seed(['d1', 'd2', 'd3']);
+      const { result } = renderHook(() => useListNavigationForEvent('d2', false), { wrapper });
+      expect(result.current.hasListContext).toBe(true);
+      expect(result.current.previous.target?.id).toBe('d1');
+      expect(result.current.next.target?.id).toBe('d3');
+      expect(mockRequest).not.toHaveBeenCalled();
+      expect(mockSearchParams.toString()).toBe('fromList=discovery');
+    });
+
+    it('fetches the next slice of the pinned ids at the end of the loaded cards', async () => {
+      mockSearchParams = new URLSearchParams('fromList=discovery');
+      const shown = Array.from({ length: 10 }, (_, i) => `d${i + 1}`);
+      const wrapper = seed(shown, [...shown, 'd11', 'd12']);
+      mockRequest.mockResolvedValue(page(['d11', 'd12']));
+      const { result } = renderHook(() => useListNavigationForEvent('d10', false), { wrapper });
+      let target: { id: string } | null | undefined;
+      await act(async () => {
+        const next = await result.current.requestNext();
+        target = next?.item;
+      });
+      expect(mockRequest).toHaveBeenCalledTimes(1);
+      expect(mockRequest.mock.calls[0]![1]).toMatchObject({ input: { list: 'ANYTIME', ids: ['d11', 'd12'] }, limit: 10, offset: 0 });
+      expect(target?.id).toBe('d11');
+    });
+
+    it('has no list context for a direct link (empty store) and sends no request', () => {
+      mockSearchParams = new URLSearchParams('fromList=discovery');
+      const { result } = renderHook(() => useListNavigationForEvent('d2', false), { wrapper: buildWrapper() });
+      expect(result.current.hasListContext).toBe(false);
+      expect(mockRequest).not.toHaveBeenCalled();
+    });
+
+    it("has no list context for another viewer's list or when the event is not in it", () => {
+      mockSearchParams = new URLSearchParams('fromList=discovery');
+      const wrapper = seed(['d1', 'd2']);
+      expect(renderHook(() => useListNavigationForEvent('zzz', false), { wrapper }).result.current.hasListContext).toBe(false);
+      mockUserId = 'user-2';
+      expect(renderHook(() => useListNavigationForEvent('d1', false), { wrapper }).result.current.hasListContext).toBe(false);
+    });
+
+    it('keeps the events query off for this context, also inside the modal', () => {
+      mockSearchParams = new URLSearchParams('fromList=discovery');
+      renderHook(() => useListNavigationForEvent('d1', true), { wrapper: seed(['d1']) });
       expect(mockRequest).not.toHaveBeenCalled();
     });
   });

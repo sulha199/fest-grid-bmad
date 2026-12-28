@@ -2,7 +2,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { EventActionsMenu } from './EventActionsMenu';
+import { EventActionsMenu, PLAIN_OVERFLOW_TRIGGER_CLASS } from './EventActionsMenu';
 
 // Story 12.5, layout fix L8: the menu moved out of EventDetailView; these are its former cases plus the new ones.
 const twoItems = () => [
@@ -11,6 +11,21 @@ const twoItems = () => [
 ];
 
 describe('EventActionsMenu', () => {
+  it('marks a list trigger data-event-actions-menu and the detail kebab data-event-detail-menu, never both', () => {
+    render(
+      <>
+        <EventActionsMenu items={twoItems()} triggerLabel="List dots" />
+        <EventActionsMenu items={twoItems()} triggerLabel="Detail kebab" detail />
+      </>,
+    );
+    const list = screen.getByRole('button', { name: 'List dots' });
+    const detail = screen.getByRole('button', { name: 'Detail kebab' });
+    expect(list).toHaveAttribute('data-event-actions-menu');
+    expect(list).not.toHaveAttribute('data-event-detail-menu');
+    expect(detail).toHaveAttribute('data-event-detail-menu');
+    expect(detail).not.toHaveAttribute('data-event-actions-menu');
+  });
+
   afterEach(cleanup);
 
   it('renders nothing without an item', () => {
@@ -172,5 +187,46 @@ describe('EventActionsMenu', () => {
     expect(correct.className).not.toContain('text-red-700');
     expect(correct.querySelector('[aria-hidden="true"]')).not.toBeNull();
     expect(screen.getByRole('menuitem', { name: 'Report' })).toBe(report);
+  });
+
+  it('the shared plain trigger (Story 15.7): no box, no fill, no shadow, a 44 px hit area, a named button with a menu', () => {
+    render(<EventActionsMenu items={twoItems()} triggerLabel="List options" triggerClassName={PLAIN_OVERFLOW_TRIGGER_CLASS} />);
+    const trigger = screen.getByRole('button', { name: 'List options' });
+    for (const c of ['min-h-11', 'min-w-11', 'bg-transparent', 'shadow-none']) expect(trigger.className).toContain(c);
+    expect(trigger.className).not.toMatch(/(^| )(border|border-\d|bg-card|bg-muted|shadow)( |$)/);
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+    expect(trigger.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('tells the page when it opens and closes (Story 15.7)', () => {
+    const onOpenChange = vi.fn();
+    render(<EventActionsMenu items={twoItems()} triggerLabel="More actions" onOpenChange={onOpenChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(onOpenChange).toHaveBeenLastCalledWith(true);
+    fireEvent.click(screen.getAllByRole('menuitem')[0]!);
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('a brand item is a bordered brand row, not the shared plain row (Story 15.7, UX mockup 03)', () => {
+    render(<EventActionsMenu items={[{ label: 'Refresh', onClick: () => undefined, brand: true }]} triggerLabel="List options" />);
+    fireEvent.click(screen.getByRole('button', { name: 'List options' }));
+    const item = screen.getByRole('menuitem', { name: 'Refresh' });
+    for (const c of ['border-2', 'border-ink', 'bg-brand', 'rounded-md']) expect(item.className).toContain(c);
+  });
+
+  it('a brand item\'s hover fill carries the highlight text token, a pair that token-contrast.test.ts checks (review round 2)', () => {
+    render(<EventActionsMenu items={[{ label: 'Refresh', onClick: () => undefined, brand: true }]} triggerLabel="List options" />);
+    fireEvent.click(screen.getByRole('button', { name: 'List options' }));
+    const item = screen.getByRole('menuitem', { name: 'Refresh' });
+    expect(item.className).toContain('hover:bg-highlight');
+    expect(item.className).toContain('hover:text-highlight-foreground');
+  });
+
+  it('tells its owner it closed when it unmounts while open (a filter turns the list mode off)', () => {
+    const onOpenChange = vi.fn();
+    const { unmount } = render(<EventActionsMenu items={twoItems()} triggerLabel="More actions" onOpenChange={onOpenChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    unmount();
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
   });
 });

@@ -219,7 +219,7 @@ interface PinnedDiscoveryList {
   requestedCount: number;                // how many entries were already loaded as cards
   continuation: PinnedDiscoveryEntry[];  // date-order cards after them, source DATE
   generatedAt: string | null;
-  nextBatchCalls: number;                // 0 to 2 (15.9)
+  nextBatchCalls: number;                // 0 to 2 (15.9), per visit and list: a refresh pin carries it over; clear() and a new viewer start at 0
 }
 interface DiscoveryListState {
   viewer: string | null;                 // user id or 'anonymous'
@@ -244,7 +244,7 @@ selectCardContext(state, eventId): { position: number; source: DiscoverySource }
 - 15.7 ships all of it except `dismissedIds`, `dismiss`, `restore` (15.8), and `nextBatchCalls`, `appendBatch` (15.9).
 - A dismissed id stays in `entries`, so Undo puts it back in place and later slices do not shift. A dismissed **continuation** card leaves the server's date order, so 15.8 lowers the next continuation `offset` by one (Undo raises it).
 - `entries` never passes 1,000, the limit of `excludeIds`: 600 stored and two batches of 200 just fit, but a rebuild in mid-visit adds to the cards already shown. `replaceUpcoming` and `appendBatch` cut the end; a cut event comes back in the date continuation.
-- `excludeIds` holds `entries` only and is frozen when the continuation starts. `hasMore` is read from continuation answers only: a first page from a bucket says `false`.
+- `excludeIds` holds `entries` only (never more than 1,000: with 1,000 entries pinned the client asks for no batch, so it never slices) and is frozen when the continuation starts. `hasMore` is read from continuation answers only: a first page from a bucket says `false`.
 - The client keeps the `source` of the first, refresh or batch answer (`OWN` for a batch). It does not read `source` from an `ids` call, whose server label cannot tell `MERGED`.
 - Links carry `fromList=discovery` and nothing else; `navigation-hook.ts` gets that branch from 15.7 and `fromList=history` from 15.3.
 

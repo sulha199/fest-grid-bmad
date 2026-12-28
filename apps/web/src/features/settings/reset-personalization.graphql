@@ -1,0 +1,4 @@
+# Story 15.10 (AC 16): deletes the user's Discover list, "not interested" choices and the discovered record. History, favorites and the calendar stay.
+mutation resetPersonalization {
+  resetPersonalization
+}

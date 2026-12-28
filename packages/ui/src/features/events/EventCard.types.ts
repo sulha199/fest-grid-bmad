@@ -43,6 +43,10 @@ export interface EventCardLabels {
   monthDateLabel?: (stage: string, month: string) => string | null;
   /** Story 11.33 part B: the full sentence read to a screen reader for a `month` row; `month` is the long month and year ("May 2027"). */
   monthDateSentence?: (month: string) => string;
+  /** Story 15.8: the one item of the card's three-dot menu. Default: "Not interested". */
+  notInterestedMenuItem?: string;
+  /** Story 15.8: the accessible name of the card's three dots. Default: "More actions for this event". */
+  notInterestedCardMenuLabel?: string;
   /** TILL sub-badge (masonry variant) prefix, e.g. "till 6:00 PM" or bare "till". Default: "till". */
   tillLabel?: string;
   /**
@@ -156,6 +160,12 @@ export interface EventCardProps {
 
   /** Callback when the favorite button is toggled. Must be provided to render the favorite control */
   onFavoriteToggle?: MouseEventHandler<HTMLButtonElement>;
+
+  /**
+   * Story 15.8 (UX "Not interested"): when given, the card draws three dots at the right of the status-pill row, a sibling of the card link, with one
+   * item (`labels.notInterestedMenuItem`). The caller decides who sees it (signed in, the default list, the server switch); absent: nothing is drawn.
+   */
+  onNotInterested?: () => void;
 
   /** Optional href to make the entire card a link */
   href?: string;
