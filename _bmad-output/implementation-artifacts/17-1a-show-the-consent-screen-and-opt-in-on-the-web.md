@@ -5,7 +5,7 @@
 - Epic: 17 (Public Launch Readiness)
 - Story ID: 17.1a
 - Story key: `17-1a-show-the-consent-screen-and-opt-in-on-the-web`
-- Status: in-progress
+- Status: review
 - Process tier: Full
 - Scope: **web and legal text.** The consent screen, the optional 18+ opt-in, the Settings confirmation, the flag rule (`!== "control"`), the sign-in links, and Terms and Privacy (English and Indonesian). No API, database or `packages/domain` change: the API is Story 17.1 (done, deployed; migrations 0117 and 0118 ran).
 - Depends on: 17.1 deployed (yes); the web parts of 15.7 to 15.10 merged (yes: web batch `s-C17-web` merged on 2026-12-28, so decision D9 of the Epic 17 readiness report, "build 17.1a without the Settings confirmation and the flag rule", **does not apply**: this story builds all of it).
@@ -93,21 +93,21 @@ Source: `epics.md` "Story 17.1a" (twelve criteria, spelled out and numbered here
 Code review 2026-12-28 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; diff `origin/master...HEAD` without generated types). Rules read by each layer: project-context, frontend-ui (lines 1-62 or 1-70 only, not the whole file), security, testing.
 
 - [x] [Review][Decision] Analytics (PostHog identify, replay, autocapture) runs for a signed-in user before the Terms are accepted — only timezone, view record and the login follow-up wait (AC 10). Resolved by the owner 2026-12-28: keep as built, no code change. [auth-session-provider.tsx]
-- [ ] [Review][Patch] A `LEGAL_VERSION_MISMATCH` refetch leaves both boxes ticked, so one click accepts the new version unread; reset both boxes when `legalVersion` changes [consent-screen.tsx, use-accept-consent.ts]
-- [ ] [Review][Patch] The gate waiters treat "exempt path" as "signed out": a signed-in user going to `/terms` while `loading` or `pending` makes `requestLogin` answer `false` and skips the timezone save; resolve `false` only for a real sign-out [consent-gate-store.ts, consent-gate.tsx]
-- [ ] [Review][Patch] A successful accept followed by a throw in `resetDiscoveryClientState` or `invalidateQueries` shows "Could not save" and keeps the screen; run the client steps in their own try/catch and always set the status cache [use-accept-consent.ts:37]
-- [ ] [Review][Patch] An accept answer with `termsAccepted: false` leaves the screen with no message; treat it as `version-changed` [use-accept-consent.ts]
-- [ ] [Review][Patch] Focus is lost when Continue and the boxes are disabled while saving; return focus to Continue after a failed save [consent-screen.tsx]
-- [ ] [Review][Patch] The optional group's `min-h-24` placeholder can move Continue (taller group, or removed when the switch is off); put the group below the buttons' fixed position or reserve the real height (AC 3) [consent-screen.tsx]
-- [ ] [Review][Patch] No `prefers-reduced-motion` handling for the dialog animation and the loader spinner (AC 19) [consent-screen.tsx, dialog.tsx]
-- [ ] [Review][Patch] The a11y suites have no case for the error alert, the version notice or the Saving state, and one test title ("... and the alert shown") claims it (AC 19) [consent-screen-wcag-*.test.tsx]
-- [ ] [Review][Patch] "clicking a link does not tick the box" never clicks a link; click it and assert the box stays unticked [consent-gate.test.tsx]
-- [ ] [Review][Patch] `features/consent/**` and the login content are not in `eslint-a11y-scope.mjs` (frontend-ui Accessibility rule 8) [apps/web/eslint-a11y-scope.mjs]
-- [ ] [Review][Patch] A failed status read is retried when the user goes from an exempt path back to a normal page (`enabled` flips, errored query is stale); add `retryOnMount: false` (AC 8) [use-consent-status.ts]
-- [ ] [Review][Patch] `readConsentErrorCode` reads only `errors[0]`; use the first error that carries a consent code [consent-error.ts]
-- [ ] [Review][Patch] Another account signing in in another tab keeps the gate `answered` from the first account; reset the gate with `discardCache` in `forgetOtherAccount` [auth-session-provider.tsx]
-- [ ] [Review][Patch] `handleSignOut` has no `catch` (unhandled rejection) and `focusPageStart` leaves `tabindex="-1"` on `main`; remove it on blur [consent-screen.tsx, consent-gate.tsx]
-- [ ] [Review][Patch] Unused `dialog` variable in the Settings screen-reader case [consent-screen-wcag-screen-reader.test.tsx]
+- [x] [Review][Patch] A `LEGAL_VERSION_MISMATCH` refetch leaves both boxes ticked, so one click accepts the new version unread; reset both boxes when `legalVersion` changes [consent-screen.tsx, use-accept-consent.ts] — fixed: both boxes reset when `legalVersion` changes and after a mismatch; focus to the required box; test in `consent-gate.test.tsx`
+- [x] [Review][Patch] The gate waiters treat "exempt path" as "signed out": a signed-in user going to `/terms` while `loading` or `pending` makes `requestLogin` answer `false` and skips the timezone save; resolve `false` only for a real sign-out [consent-gate-store.ts, consent-gate.tsx] — fixed: `signOuts` counter in the store, `false` only after `reset()`; the gate calls `reset()` for no session only; tests in the store and gate tests
+- [x] [Review][Patch] A successful accept followed by a throw in `resetDiscoveryClientState` or `invalidateQueries` shows "Could not save" and keeps the screen; run the client steps in their own try/catch and always set the status cache [use-accept-consent.ts:37] — fixed: client steps in their own try/catch, status cache always set; test with a throwing reset
+- [x] [Review][Patch] An accept answer with `termsAccepted: false` leaves the screen with no message; treat it as `version-changed` [use-accept-consent.ts] — fixed: `termsAccepted: false` answer is `version-changed` (notice, status read again); test
+- [x] [Review][Patch] Focus is lost when Continue and the boxes are disabled while saving; return focus to Continue after a failed save [consent-screen.tsx] — fixed: focus returns to Continue after a failed save; tests (gate and keyboard suite)
+- [x] [Review][Patch] The optional group's `min-h-24` placeholder can move Continue (taller group, or removed when the switch is off); put the group below the buttons' fixed position or reserve the real height (AC 3) [consent-screen.tsx] — fixed: invisible group of real height while settings are pending, Continue waits (3 s bound); tests
+- [x] [Review][Patch] No `prefers-reduced-motion` handling for the dialog animation and the loader spinner (AC 19) [consent-screen.tsx, dialog.tsx] — fixed: `motion-reduce:!animate-none` on the shared dialog overlay and content, `motion-reduce:animate-none` on the loader spinner; class tests (jsdom cannot run the media query)
+- [x] [Review][Patch] The a11y suites have no case for the error alert, the version notice or the Saving state, and one test title ("... and the alert shown") claims it (AC 19) [consent-screen-wcag-*.test.tsx] — fixed: error alert, version notice and Saving cases in the three suites; test title corrected
+- [x] [Review][Patch] "clicking a link does not tick the box" never clicks a link; click it and assert the box stays unticked [consent-gate.test.tsx] — fixed: the test now clicks both links (`fireEvent.click`, the browser default action)
+- [x] [Review][Patch] `features/consent/**` and the login content are not in `eslint-a11y-scope.mjs` (frontend-ui Accessibility rule 8) [apps/web/eslint-a11y-scope.mjs] — fixed: consent files and `login-content.tsx` in the a11y lint scope; `lint:a11y` clean
+- [x] [Review][Patch] A failed status read is retried when the user goes from an exempt path back to a normal page (`enabled` flips, errored query is stale); add `retryOnMount: false` (AC 8) [use-consent-status.ts] — fixed: `retryOnMount: false` alone does not stop it (the observer stays mounted); a failed read now also turns `enabled` off; test
+- [x] [Review][Patch] `readConsentErrorCode` reads only `errors[0]`; use the first error that carries a consent code [consent-error.ts] — fixed: first error with a consent code; new `consent-error.test.ts`
+- [x] [Review][Patch] Another account signing in in another tab keeps the gate `answered` from the first account; reset the gate with `discardCache` in `forgetOtherAccount` [auth-session-provider.tsx] — fixed: the gate reset moved into `discardCache`; test in `auth-session-provider.test.tsx`
+- [x] [Review][Patch] `handleSignOut` has no `catch` (unhandled rejection) and `focusPageStart` leaves `tabindex="-1"` on `main`; remove it on blur [consent-screen.tsx, consent-gate.tsx] — fixed: `main` loses `tabindex` on blur; `handleSignOut` catches and warns; tests
+- [x] [Review][Patch] Unused `dialog` variable in the Settings screen-reader case [consent-screen-wcag-screen-reader.test.tsx] — fixed: unused `dialog` variables removed from the screen-reader suite
 - Note (not a finding): Story 17.2 edits the same single-line Usage analytics bullet of both Privacy files; expect a text conflict when the two merge (resolve by keeping both changes).
 - Not verified by this review: the factual claims in the legal text about the Discover list build (2,000 events, a week of days, prepared a day ahead, followed accounts unused) are not pinned by this diff; the owner's draft is their source.
 - Dismissed (11): control-arm bias of `!== "control"` (the owner's amended AD-69 rule 2, AC 14); status read with no timeout and no retry (AC 8 says so); `BlockingLoader` inside the dialog (recorded deviation, the overlay still blocks); 24 px link targets (AC 16 allows 24 px, 44 px alone on a line); `{}` variant of `getMySettings` (the prefix invalidation covers both); `CURRENT_LEGAL_VERSION` stays 1 (AC 17 decides it); view-record teardown on a raised version, hard-coded locale list, `fix-codegen.js` brittleness, real-clock sleeps in tests, `?? false` default without its own test, mocked e2e answers (all low, no consequence at a real call site).
@@ -191,7 +191,8 @@ No new library or version. Radix `Dialog` (via the project's `@/components/ui/di
 ### Project Structure Notes
 
 - New: `apps/web/src/features/consent/{is-consent-exempt-path,use-consent-status,use-accept-consent,consent-gate,consent-screen,adult-confirmation-checkbox}.ts(x)` with tests, `queries.graphql`, `mutations.graphql`; `apps/web/src/lib/state/consent-gate-store.ts` (+ test); `apps/web/src/a11y/consent-screen-*` suites (support file, automated, keyboard, screen reader); `apps/web/e2e/consent-screen.spec.ts`.
-- Modified: `apps/web/src/app/[locale]/layout.tsx`, `components/providers/login-prompt-provider.tsx`, `auth-session-provider.tsx` (+ their tests), `app/[locale]/login/login-content.tsx`, `features/history/use-record-event-view.ts`, `features/settings/use-personalization-controls.ts`, `settings/privacy/personalization-panel.tsx`, `privacy-content.tsx`, `features/discovery/use-discovery-events.ts` (+ tests), `packages/ui/src/core/confirm-action-dialog.tsx` and `.types.ts` (+ test), `apps/web/locales/{en,id}.json`, `apps/web/src/generated/graphql.ts`, `apps/web/e2e/personalization-settings.spec.ts`, the four `apps/web/content/legal/*` files, `_bmad-output/project-rules/frontend-ui.md`, PRD 3.24, spine AD-76, `deferred-work.md`.
+- Follow-up round, also touched: `apps/web/src/features/consent/{consent-screen.tsx,use-accept-consent.ts,consent-gate.tsx,consent-error.ts,use-consent-status.ts,consent-gate.test.tsx}`, new `consent-error.test.ts`, `apps/web/src/lib/state/consent-gate-store{.ts,.test.ts}`, `apps/web/src/components/providers/auth-session-provider{.tsx,.test.tsx}`, `apps/web/src/components/ui/dialog.tsx`, `apps/web/eslint-a11y-scope.mjs`, `apps/web/src/a11y/consent-screen-{support.tsx,wcag-automated,wcag-keyboard,wcag-screen-reader}`, `packages/ui/src/core/blocking-loader{.tsx,.test.tsx}`.
+Modified: `apps/web/src/app/[locale]/layout.tsx`, `components/providers/login-prompt-provider.tsx`, `auth-session-provider.tsx` (+ their tests), `app/[locale]/login/login-content.tsx`, `features/history/use-record-event-view.ts`, `features/settings/use-personalization-controls.ts`, `settings/privacy/personalization-panel.tsx`, `privacy-content.tsx`, `features/discovery/use-discovery-events.ts` (+ tests), `packages/ui/src/core/confirm-action-dialog.tsx` and `.types.ts` (+ test), `apps/web/locales/{en,id}.json`, `apps/web/src/generated/graphql.ts`, `apps/web/e2e/personalization-settings.spec.ts`, the four `apps/web/content/legal/*` files, `_bmad-output/project-rules/frontend-ui.md`, PRD 3.24, spine AD-76, `deferred-work.md`.
 - Not edited, on purpose: `apps/backend`, `packages/database`, `packages/domain`, `packages/analytics`, `design-artifacts/`, the architecture diagram, `Query.events`, the readers of the personalization flag on the server.
 - Conflicts or variances: the epic writes "the follow-up dialog of the login prompt" (AC 10a: the follow-ups that open after `requestLogin()` resolves); the epic's box is shown "only while the server switch is on" and this story adds "and not yet consented" (design decisions).
 
@@ -311,7 +312,7 @@ No new library or version. Radix `Dialog` (via the project's `@/components/ui/di
 
 ## Completion Status
 
-- [ ] Not started. Ultimate context engine analysis completed - comprehensive developer guide created.
+- [x] Implemented and reviewed once; the follow-up round (15 review patches) is done. Ready for the second review.
 
 ## Dev Agent Record
 
@@ -328,7 +329,7 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-28.
   - `captureTimezone` is no longer called inside the auth handlers; they bump a counter and an effect of the same commit calls it, so the gate (a layout effect of that commit) has left `idle` first. The gate store is set in a layout effect for the same reason.
   - `getMySettings` is invalidated by the prefix `['getMySettings']` (AC 5 names `MY_SETTINGS_QUERY_KEY`, which is `['getMySettings', {}]`): the Discovery reader uses the key without variables, and the exact key would miss it.
   - `BlockingLoader` is drawn inside the dialog content (focus-trap safe); it covers the dialog, not the whole viewport, because the content is a transformed box.
-  - The optional-box space is a blank placeholder while `getMySettings` is pending (AC 3's "reserve the space"); recorded in `deferred-work.md`.
+  - The optional group is drawn invisibly at its real height while `getMySettings` is pending and "Continue" waits for the answer (at most 3 s) (AC 3's "reserve the space", changed in the follow-up round); recorded in `deferred-work.md`.
   - `fix-codegen.js` got one dedup line for `AcceptConsentInput` (the `acceptConsent` document makes the operations plugin re-declare it); codegen run twice, identical output (md5).
   - `is-consent-exempt-path.ts` keeps bare segment names, not quoted paths, because `login-gates.ratchet.test.ts` forbids a quoted login path outside two files.
   - AC 15 "privacy-content with no settings answer shows the switch off": the panel is drawn only when `personalizationAvailable` is true, which needs an answer, so the fallback is never visible; the change is the one-line `?? false` (no other `personalizationEnabled` default found in `apps/web/src`).
@@ -339,6 +340,23 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-28.
 - **Docs reconciled:** `frontend-ui.md` (new rule "The consent screen and its gate", flag rule in the Discovery list rule, panel switch-on), PRD 3.24 and AD-76 marked built (server-side enforcement stays planned, `FIND-261227-s2r`), `deferred-work.md` ("Deferred from: Story 17.1a").
 - **Preview:** not pushed by this session; the pipeline pushes `claude/p-17.1a-preview` after this step, and the Vercel URL is read from the status of that pushed commit after the push, not guessed. `origin/master` was merged first (already up to date). No `--merge`.
 
+### Follow-up round (2026-12-28): the 15 review patches
+
+- **Order and result:** all 15 `[Review][Patch]` lines are ticked, each with a short note. Only those items and other instances of their causes were touched; no AC, scope or architecture changed. The decision (analytics kept as built) is unchanged, no code touched it.
+- **Other instances fixed (same cause):**
+  - Patch 2 and 13 (the gate belongs to one account): `reset()` now lives in `discardCache`, so both sign-out and the other-account path use it.
+  - Patch 1 (a new text is never accepted unread): the same unticking happens for an accept answer with `termsAccepted: false` (patch 4) and for a changed `legalVersion` however it arrives (derived during render).
+  - Patch 3 (a throw after success): `invalidateQueries` has its own `.catch`, so a rejection cannot become an unhandled one.
+  - Patch 5 (lost focus): also the version-changed path (focus to the required box).
+  - Patch 7 (reduced motion): the shared dialog (so every dialog of the app) and `BlockingLoader`; both files are shared and the change only removes animation under the media query.
+  - Patch 8 and 14 (suite hygiene): the unused `dialog` variable also existed in the first screen-reader case; the suites reset the `graphqlClient` mock after each test.
+  - Patch 11: the proposed `retryOnMount: false` does not stop the refetch (the observer is not remounted; `enabled` flips). `useConsentStatus` also sets `enabled` false once the cache entry is in error; `retryOnMount: false` stays.
+  - Patch 6: the 3 s bound mirrors the Discovery reader's settings wait so a hanging settings read never disables "Continue" for good.
+- **Tests that fail without the fix:** `consent-gate.test.tsx` (new "review patches of round 2" block, the mismatch case, the link click case), `consent-gate-store.test.ts`, `consent-error.test.ts`, `auth-session-provider.test.tsx`, the three `src/a11y/consent-screen-*` suites (alert, version notice, Saving, pending group, focus), `blocking-loader.test.tsx`. Patch 10 (lint scope) has no unit test: `pnpm lint:a11y` over the new scope is the check, and it passes. Patch 7's tests check the classes only: jsdom has no `prefers-reduced-motion` layout.
+- **Not run in this session:** the Playwright specs and the browser checks (as before); the reduced-motion and no-shift behaviour should be looked at on the Vercel preview.
+- **Legal docs: no change** in this round.
+- **Commands that ran:** `npx vitest run` on `src/features/consent`, `src/lib/state/consent-gate-store.test.ts`, `src/components/providers`, `src/a11y/consent-screen` (web) and `src/core/blocking-loader` (ui); unfiltered `run-check.ts --kind lint` and `--kind build` passed; the unfiltered `--kind test` hit the runner's 20-minute limit inside `backend:test` (backend untouched by this round; the previous round's unfiltered run was green apart from the sandbox-only CDK env failures), so `--kind test --filter web` and `--filter @festgrid/ui` were run and passed (turbo reused its cache from the full run's web and ui tasks).
+
 ### File List
 
 New: `apps/web/src/features/consent/{queries.graphql,mutations.graphql,is-consent-exempt-path.ts(+test),consent-error.ts,use-consent-status.ts,use-accept-consent.ts,adult-confirmation-checkbox.tsx,consent-screen.tsx,consent-gate.tsx,consent-gate.test.tsx}`, `apps/web/src/lib/state/consent-gate-store.ts` (+ test), `apps/web/src/app/[locale]/login/login-content.test.tsx`, `apps/web/src/a11y/consent-screen-{support.tsx,wcag-automated.test.tsx,wcag-keyboard.test.tsx,wcag-screen-reader.test.tsx}`, `apps/web/e2e/consent-screen.spec.ts`.
@@ -346,5 +364,6 @@ Modified: `apps/web/src/app/[locale]/layout.tsx`, `login/login-content.tsx`, `se
 
 ### Change Log
 
+- 2026-12-28: Addressed code review findings, follow-up round: 15 patch items resolved (`bmad-dev-story`); status `review`.
 - 2026-12-28: Story implemented (`bmad-dev-story`): consent screen and gate, 18+ opt-in, Settings confirmation, flag rule, sign-in links, legal text, docs and tests; status `review`.
 - 2026-12-28: Story created (`bmad-create-story`) from `epics.md` "Story 17.1a", the Epic 17 readiness report (swept), the owner's decisions file for batch `p-17.1a`, Story 17.1's contract and the owner's private legal draft.

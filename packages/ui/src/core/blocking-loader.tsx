@@ -82,7 +82,7 @@ export function BlockingLoader({
       className="fixed inset-0 !mt-0 z-overlay-blocking flex items-center justify-center bg-black/50 outline-none"
     >
       <div className="flex flex-col items-center gap-4 text-white">
-        <Loader2 className="animate-spin h-10 w-10 text-white" aria-hidden="true" />
+        <Loader2 className="animate-spin motion-reduce:animate-none h-10 w-10 text-white" aria-hidden="true" />
         <div role="status" aria-live="polite" className="text-sm font-medium">
           {label || fallbackLabel}
         </div>

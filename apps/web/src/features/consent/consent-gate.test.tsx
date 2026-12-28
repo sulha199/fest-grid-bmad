@@ -11,7 +11,7 @@ import enMessages from '../../../locales/en.json'
 import idMessages from '../../../locales/id.json'
 import { ConsentGate } from './consent-gate'
 import { CONSENT_STATUS_QUERY_KEY } from './use-consent-status'
-import { useConsentGateStore } from '@/lib/state/consent-gate-store'
+import { useConsentGateStore, waitUntilConsentSettled } from '@/lib/state/consent-gate-store'
 import { useDiscoveryListStore } from '@/lib/state/discovery-list-store'
 import { DiscoveryList, DiscoverySource } from '@/generated/graphql'
 
@@ -19,6 +19,17 @@ import { DiscoveryList, DiscoverySource } from '@/generated/graphql'
 let mockSession: { user: { id: string } } | null = { user: { id: 'user-1' } }
 let mockPathname = '/'
 const signOut = vi.hoisted(() => vi.fn())
+const resetControl = vi.hoisted(() => ({ throws: false }))
+vi.mock('@/features/discovery/reset-discovery-client-state', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/discovery/reset-discovery-client-state')>()
+  return {
+    ...actual,
+    resetDiscoveryClientState: (...args: Parameters<typeof actual.resetDiscoveryClientState>) => {
+      if (resetControl.throws) throw new Error('reset failed')
+      return actual.resetDiscoveryClientState(...args)
+    },
+  }
+})
 vi.mock('@/components/providers/auth-session-provider', () => ({
   useAuthSession: () => ({ session: mockSession, isLoading: false }),
 }))
@@ -39,6 +50,9 @@ const api = {
   available: true,
   acceptError: null as null | 'LEGAL_VERSION_MISMATCH' | 'CONSENT_REQUIRED' | 'OTHER',
   acceptDelayMs: 0,
+  settingsDelayMs: 0,
+  /** What the accept answer says: false answers `termsAccepted: false` (the version moved on again). */
+  acceptAnswersAccepted: true,
 }
 const acceptInputs: any[] = []
 const statusCalls: string[] = []
@@ -51,8 +65,9 @@ const server = setupServer(
     if (api.statusFails) return HttpResponse.json({ errors: [{ message: 'boom' }] })
     return HttpResponse.json({ data: { myConsentStatus: api.status } })
   }),
-  graphql.query('getMySettings', () => {
+  graphql.query('getMySettings', async () => {
     settingsCalls.push('settings')
+    if (api.settingsDelayMs) await delay(api.settingsDelayMs)
     return HttpResponse.json({
       data: {
         mySettings: {
@@ -67,6 +82,7 @@ const server = setupServer(
     if (api.acceptDelayMs) await delay(api.acceptDelayMs)
     if (api.acceptError === 'OTHER') return HttpResponse.json({ errors: [{ message: 'boom' }] })
     if (api.acceptError) return HttpResponse.json({ errors: [{ message: 'no', extensions: { code: api.acceptError } }] })
+    if (!api.acceptAnswersAccepted) return HttpResponse.json({ data: { acceptConsent: { ...api.status, legalVersion: api.status.legalVersion + 1, termsAccepted: false } } })
     api.status = { ...api.status, termsAccepted: true, personalizationConsented: variables.input.personalization === true || api.status.personalizationConsented }
     return HttpResponse.json({ data: { acceptConsent: api.status } })
   }),
@@ -86,9 +102,10 @@ afterEach(() => {
   mockSession = { user: { id: 'user-1' } }
   mockPathname = '/'
   signOut.mockReset()
+  resetControl.throws = false
   Object.assign(api, {
     status: { legalVersion: 7, termsAccepted: false, personalizationConsented: false },
-    statusFails: false, statusDelayMs: 0, available: true, acceptError: null, acceptDelayMs: 0,
+    statusFails: false, statusDelayMs: 0, available: true, acceptError: null, acceptDelayMs: 0, settingsDelayMs: 0, acceptAnswersAccepted: true,
   })
 })
 afterAll(() => server.close())
@@ -198,7 +215,12 @@ describe('the screen (AC 1, 3, 12)', () => {
       expect(link.getAttribute('rel')).toContain('noopener')
       expect(link).toHaveTextContent('(opens in a new tab)')
     }
-    expect(requiredBox()).not.toBeChecked()
+    // Clicking a link inside the label opens the document and must not toggle the box. `fireEvent.click` runs the browser's own default
+    // action (jsdom skips the label activation for interactive content); user-event's pointer click toggles the box of any label it hits.
+    for (const link of [terms, privacy]) {
+      fireEvent.click(link)
+      expect(requiredBox()).not.toBeChecked()
+    }
   })
 
   it('Escape and an outside click do not close it', async () => {
@@ -316,6 +338,7 @@ describe('accepting (AC 4, 5, 6, 11)', () => {
     renderGate()
     await screenDialog()
     await user.click(requiredBox())
+    await waitFor(() => expect(continueButton()).toBeEnabled())
     await user.click(continueButton())
     await waitFor(() => expect(acceptInputs).toHaveLength(1))
     expect(acceptInputs[0].personalization).toBeNull()
@@ -368,12 +391,19 @@ describe('accepting (AC 4, 5, 6, 11)', () => {
     renderGate()
     await screenDialog()
     await user.click(requiredBox())
+    await user.click(await screen.findByRole('checkbox', { name: /I am 18 or older/ }))
     api.status = { ...api.status, legalVersion: 8 }
     await user.click(continueButton())
     expect(await screen.findByText('The terms were updated. Please read and accept them again.')).toBeInTheDocument()
     expect(screen.queryByText('Could not save. Try again.')).toBeNull()
     expect(statusCalls.length).toBe(2)
+    // The new text is not accepted unread: both boxes start unticked again and "Continue" waits for a new tick.
+    await waitFor(() => expect(requiredBox()).not.toBeChecked())
+    expect(optionalBox()).not.toBeChecked()
+    expect(continueButton()).toBeDisabled()
+    await waitFor(() => expect(requiredBox()).toHaveFocus())
     api.acceptError = null
+    await user.click(requiredBox())
     await user.click(continueButton())
     await waitFor(() => expect(acceptInputs.at(-1)).toMatchObject({ legalVersion: 8 }))
   })
@@ -400,5 +430,138 @@ describe('sign out (AC 7)', () => {
     await screenDialog()
     await user.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(signOut).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('review patches of round 2', () => {
+  it('a failed save puts focus back on "Continue"', async () => {
+    api.acceptError = 'OTHER'
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await user.click(requiredBox())
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+    await user.click(continueButton())
+    await screen.findByRole('alert')
+    await waitFor(() => expect(continueButton()).toHaveFocus())
+  })
+
+  it('an accept that succeeded still hides the screen when the client steps throw (no "Could not save")', async () => {
+    resetControl.throws = true
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await user.click(requiredBox())
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+    await user.click(continueButton())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.queryByText('Could not save. Try again.')).toBeNull()
+    expect(useConsentGateStore.getState().phase).toBe('answered')
+    warn.mockRestore()
+  })
+
+  it('an accept answer with termsAccepted false shows the version notice, reads the status again and keeps the screen', async () => {
+    api.acceptAnswersAccepted = false
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await user.click(requiredBox())
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+    await user.click(continueButton())
+    expect(await screen.findByText('The terms were updated. Please read and accept them again.')).toBeInTheDocument()
+    expect(statusCalls.length).toBe(2)
+    expect(screen.getByRole('dialog', { name: 'Before you continue' })).toBeInTheDocument()
+  })
+
+  it('"Continue" cannot move under the finger: it waits (disabled) while the settings answer is pending, and the optional group holds its real height', async () => {
+    api.settingsDelayMs = 150
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await user.click(requiredBox())
+    const placeholder = screen.getByTestId('consent-optional-placeholder')
+    expect(placeholder.className).toContain('invisible')
+    expect(placeholder).toHaveAttribute('aria-hidden', 'true')
+    expect(placeholder).toHaveTextContent('Optional: personalization')
+    expect(continueButton()).toBeDisabled()
+    await screen.findByRole('checkbox', { name: /I am 18 or older/ })
+    expect(continueButton()).toBeEnabled()
+  })
+
+  it('a failed settings read does not keep "Continue" disabled', async () => {
+    server.use(graphql.query('getMySettings', () => HttpResponse.json({ errors: [{ message: 'boom' }] })))
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await user.click(requiredBox())
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+    expect(optionalBox()).toBeNull()
+  })
+
+  it('a failed status read is not tried again when the user goes from an exempt page back to a normal one', async () => {
+    api.statusFails = true
+    const view = renderGate()
+    await waitFor(() => expect(useConsentGateStore.getState().phase).toBe('failed-open'))
+    mockPathname = '/terms'
+    view.rerender(tree())
+    await waitFor(() => expect(useConsentGateStore.getState().phase).toBe('idle'))
+    mockPathname = '/'
+    view.rerender(tree())
+    await new Promise((resolve) => setTimeout(resolve, 80))
+    expect(statusCalls).toHaveLength(1)
+  })
+
+  it('going to an exempt page while the status loads releases a waiter with true (it is not a sign-out)', async () => {
+    api.statusDelayMs = 100
+    const view = renderGate()
+    expect(useConsentGateStore.getState().phase).toBe('loading')
+    const waiter = waitUntilConsentSettled()
+    mockPathname = '/terms'
+    view.rerender(tree())
+    await expect(waiter).resolves.toBe(true)
+  })
+
+  it('a real sign-out while the screen is up releases a waiter with false', async () => {
+    const view = renderGate()
+    await screenDialog()
+    const waiter = waitUntilConsentSettled()
+    mockSession = null
+    view.rerender(tree())
+    await expect(waiter).resolves.toBe(false)
+  })
+
+  it('the overlay and the dialog box do not animate under prefers-reduced-motion (AC 19)', async () => {
+    renderGate()
+    const dialog = await screenDialog()
+    expect(dialog.className).toContain('motion-reduce:!animate-none')
+    const overlay = document.querySelector('[data-state="open"].fixed.inset-0') as HTMLElement
+    expect(overlay.className).toContain('motion-reduce:!animate-none')
+  })
+
+  it('"main" does not stay a tab stop after focus went there', async () => {
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await user.click(requiredBox())
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+    await user.click(continueButton())
+    const main = screen.getByTestId('page-main')
+    await waitFor(() => expect(main).toHaveFocus())
+    expect(main).toHaveAttribute('tabindex', '-1')
+    await user.tab()
+    expect(main).not.toHaveAttribute('tabindex')
+  })
+
+  it('a sign-out that fails does not throw and re-enables the button', async () => {
+    signOut.mockRejectedValueOnce(new Error('network'))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled())
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
   })
 })

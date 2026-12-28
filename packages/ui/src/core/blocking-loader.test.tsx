@@ -125,4 +125,10 @@ describe('BlockingLoader', () => {
     const { container } = render(<BlockingLoader active />);
     expect(container.firstElementChild).toHaveClass('fixed', 'inset-0', '!mt-0');
   });
+
+  it('stops the spinner under prefers-reduced-motion (the status text stays)', () => {
+    const { container } = render(<BlockingLoader active label="Saving..." />);
+    expect(container.querySelector('svg')).toHaveClass('animate-spin', 'motion-reduce:animate-none');
+    expect(screen.getByRole('status')).toHaveTextContent('Saving...');
+  });
 });

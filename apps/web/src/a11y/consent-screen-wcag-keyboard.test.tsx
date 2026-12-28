@@ -15,10 +15,14 @@ global.ResizeObserver = MockResizeObserver;
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, afterEach } from 'vitest';
-import { ConsentScreenHarness, SettingsConfirmHarness } from './consent-screen-support';
+import { graphqlClient } from '@/lib/graphql-client';
+import { ConsentScreenHarness, SettingsConfirmHarness, driveAccept } from './consent-screen-support';
 
 describe('keyboard: consent screen and Settings confirmation (Story 17.1a)', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.mocked(graphqlClient.request).mockReset();
+  });
 
   it('focus starts on the heading; Tab goes required box, Terms, Privacy, optional box, Continue (once enabled), Sign out, then stays inside; Escape does nothing', async () => {
     const user = userEvent.setup();
@@ -56,6 +60,20 @@ describe('keyboard: consent screen and Settings confirmation (Story 17.1a)', () 
     screen.getByRole('checkbox', { name: /I am 18 or older/ }).focus();
     await user.tab();
     expect(screen.getByRole('button', { name: 'Sign out' })).toHaveFocus();
+  });
+
+  it('after a failed save the alert is announced and focus is back on Continue (it was lost while the controls were disabled); a changed version puts it on the required box', async () => {
+    const user = userEvent.setup();
+    render(<ConsentScreenHarness />);
+    await driveAccept(user, 'error', { tickOptional: true });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save. Try again.');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toHaveFocus());
+    cleanup();
+
+    render(<ConsentScreenHarness />);
+    await driveAccept(user, 'version-mismatch');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The terms were updated.');
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /I accept the Terms of Service/ })).toHaveFocus());
   });
 
   it('Settings: the switch opens the confirmation, Confirm is disabled until the box is ticked with Space, Escape cancels and returns focus to the switch', async () => {

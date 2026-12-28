@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { BlockingLoader, Checkbox } from '@festgrid/ui'
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,9 @@ import { useGetMySettingsQuery } from '@/generated/graphql'
 import { AdultConfirmationCheckbox } from './adult-confirmation-checkbox'
 import { useAcceptConsent } from './use-accept-consent'
 
+/** How long the screen waits for the settings answer before it gives up on the optional group (the Discovery reader waits the same 3 s). */
+const SETTINGS_WAIT_MS = 3000
+
 interface ConsentScreenProps {
   /** The status the API answered: its `legalVersion` is the one sent back (AC 4). */
   legalVersion: number
@@ -21,8 +24,9 @@ interface ConsentScreenProps {
 /**
  * Story 17.1a (AC 1, 3 to 7, 12): the blocking consent screen. A Radix modal `Dialog` with no close button; Escape and an outside click do
  * nothing. The required box and "Continue" are drawn at once; the optional 18+ group is added below the required box when `getMySettings`
- * answers `personalizationAvailable` and the account has not consented yet (a space is held while that answer is pending, so "Continue"
- * does not move under the user's finger). `ph-no-capture`: the choice about personalization and age never goes to session replay.
+ * answers `personalizationAvailable` and the account has not consented yet. While that answer is pending the group is drawn invisibly at its
+ * real height and "Continue" waits (bounded to 3 s, like the Discovery reader), so nothing moves under the user's finger: the group neither
+ * grows nor disappears while "Continue" can be pressed. A raised legal version clears both boxes (nothing is accepted unread). `ph-no-capture`: the choice about personalization and age never goes to session replay.
  */
 export function ConsentScreen({ legalVersion, personalizationConsented }: ConsentScreenProps) {
   const t = useTranslations('Consent')
@@ -32,15 +36,37 @@ export function ConsentScreen({ legalVersion, personalizationConsented }: Consen
   const [adultChecked, setAdultChecked] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const titleRef = useRef<HTMLHeadingElement>(null)
+  const continueRef = useRef<HTMLButtonElement>(null)
   const { accept, isSaving, failure } = useAcceptConsent()
+
+  // A raised legal version (the status was read again after `LEGAL_VERSION_MISMATCH`) is a new text: both boxes start unticked again.
+  const [boxesVersion, setBoxesVersion] = useState(legalVersion)
+  if (boxesVersion !== legalVersion) {
+    setBoxesVersion(legalVersion)
+    setTermsChecked(false)
+    setAdultChecked(false)
+  }
 
   // The Discovery reader's own wait: the optional box needs the server switch, which only the settings answer carries.
   const settings = useGetMySettingsQuery(graphqlClient, {}, { staleTime: 5 * 60_000 })
-  const settingsPending = settings.status === 'pending' && !personalizationConsented
-  const showOptional = settings.data?.mySettings?.personalizationAvailable === true && !personalizationConsented
+  const [gaveUp, setGaveUp] = useState(false)
+  const settingsPending = settings.status === 'pending' && !personalizationConsented && !gaveUp
+  useEffect(() => {
+    if (!settingsPending) return
+    const timer = setTimeout(() => setGaveUp(true), SETTINGS_WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [settingsPending])
+  const available = settings.data?.mySettings?.personalizationAvailable === true
+  const showOptional = available && !personalizationConsented && !gaveUp
 
-  const handleContinue = () => {
-    void accept(legalVersion, showOptional && adultChecked)
+  const handleContinue = async () => {
+    const result = await accept(legalVersion, showOptional && adultChecked)
+    if (result === 'ok') return
+    // The controls were disabled while saving, which dropped focus: put it back (the required box when the boxes were cleared).
+    requestAnimationFrame(() => {
+      const target = result === 'version-changed' ? document.getElementById(termsId) : continueRef.current
+      target?.focus()
+    })
   }
 
   const handleSignOut = async () => {
@@ -48,6 +74,9 @@ export function ConsentScreen({ legalVersion, personalizationConsented }: Consen
     try {
       // The existing path: the `SIGNED_OUT` branch of `AuthSessionProvider` empties the cache and the gate resets itself.
       await getSupabaseBrowserClient().auth.signOut()
+    } catch (error) {
+      // The screen stays; the user can try again. Nothing the user chose is logged.
+      console.warn('Consent: sign out failed:', error)
     } finally {
       setSigningOut(false)
     }
@@ -96,10 +125,18 @@ export function ConsentScreen({ legalVersion, personalizationConsented }: Consen
           label={t.rich('termsLabel', { terms: link('/terms'), privacy: link('/privacy') })}
         />
 
-        {settingsPending && <div aria-hidden="true" data-testid="consent-optional-placeholder" className="min-h-24" />}
-        {showOptional && (
-          <div role="group" aria-labelledby={optionalGroupId} className="space-y-2 rounded-md border-2 border-dashed border-ink p-3">
-            <p id={optionalGroupId} className="font-mono text-xs font-bold uppercase">
+        {(settingsPending || showOptional) && (
+          // While the settings answer is pending the group is drawn invisibly and out of the tab order and the accessibility tree: it holds
+          // its real height, so showing it moves nothing.
+          <div
+            role={settingsPending ? undefined : 'group'}
+            aria-labelledby={settingsPending ? undefined : optionalGroupId}
+            aria-hidden={settingsPending || undefined}
+            inert={settingsPending || undefined}
+            data-testid={settingsPending ? 'consent-optional-placeholder' : undefined}
+            className={`space-y-2 rounded-md border-2 border-dashed border-ink p-3 ${settingsPending ? 'invisible' : ''}`}
+          >
+            <p id={settingsPending ? undefined : optionalGroupId} className="font-mono text-xs font-bold uppercase">
               {t('optionalGroupLabel')}
             </p>
             <AdultConfirmationCheckbox checked={adultChecked} onChange={setAdultChecked} disabled={isSaving} />
@@ -114,7 +151,13 @@ export function ConsentScreen({ legalVersion, personalizationConsented }: Consen
         )}
 
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button type="button" className="min-h-11" disabled={!termsChecked || isSaving} onClick={handleContinue}>
+          <Button
+            ref={continueRef}
+            type="button"
+            className="min-h-11"
+            disabled={!termsChecked || isSaving || settingsPending}
+            onClick={() => void handleContinue()}
+          >
             {t('continue')}
           </Button>
           <Button type="button" variant="outline" className="min-h-11" disabled={isSaving || signingOut} onClick={() => void handleSignOut()}>

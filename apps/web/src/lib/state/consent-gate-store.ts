@@ -8,18 +8,21 @@ export type ConsentGatePhase = 'idle' | 'loading' | 'pending' | 'answered' | 'fa
 
 export interface ConsentGateState {
   phase: ConsentGatePhase
+  /** Counts the real sign-outs (`reset()`), so a waiter can tell "the user signed out" from "the gate went idle on an exempt page". */
+  signOuts: number
 }
 
 export interface ConsentGateActions {
   setPhase: (phase: ConsentGatePhase) => void
-  /** A sign-out: back to `idle`. */
+  /** A real sign-out (or another account taking over the tab): back to `idle`, and waiters are told the user did not get through. */
   reset: () => void
 }
 
 export const useConsentGateStore = create<ConsentGateState & ConsentGateActions>()((set) => ({
   phase: 'idle',
+  signOuts: 0,
   setPhase: (phase) => set((state) => (state.phase === phase ? state : { phase })),
-  reset: () => set({ phase: 'idle' }),
+  reset: () => set((state) => ({ phase: 'idle', signOuts: state.signOuts + 1 })),
 }))
 
 /** The three side effects of AC 10 wait while the gate is `loading` or `pending`. */
@@ -28,17 +31,19 @@ export function isConsentWaiting(phase: ConsentGatePhase): boolean {
 }
 
 /**
- * Resolves `true` once the gate is not waiting (`idle`, `answered` or `failed-open`). Resolves `false` when the gate goes back to `idle`
- * while the screen was up (a sign-out) so the caller knows the user did not get through.
+ * Resolves once the gate is not waiting (`idle`, `answered` or `failed-open`). `true`: the user is through, or the gate is idle on an exempt page
+ * (nothing is shown there, so nothing to wait for). `false`: only a real sign-out (`reset()`) happened while waiting, so the caller knows the
+ * user did not get through.
  */
 export function waitUntilConsentSettled(): Promise<boolean> {
-  const current = useConsentGateStore.getState().phase
-  if (!isConsentWaiting(current)) return Promise.resolve(true)
+  const start = useConsentGateStore.getState()
+  if (!isConsentWaiting(start.phase)) return Promise.resolve(true)
+  const signOutsAtStart = start.signOuts
   return new Promise<boolean>((resolve) => {
     const unsubscribe = useConsentGateStore.subscribe((state) => {
       if (isConsentWaiting(state.phase)) return
       unsubscribe()
-      resolve(state.phase !== 'idle')
+      resolve(state.signOuts === signOutsAtStart)
     })
   })
 }

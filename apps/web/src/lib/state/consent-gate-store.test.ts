@@ -52,4 +52,22 @@ describe('consent gate store (Story 17.1a AC 9, 10)', () => {
     useConsentGateStore.getState().reset()
     await expect(out).resolves.toBe(false)
   })
+
+  it('resolves true when the gate only goes idle (an exempt page of a signed-in user), false only for a real sign-out (reset)', async () => {
+    useConsentGateStore.getState().setPhase('loading')
+    const exempt = waitUntilConsentSettled()
+    useConsentGateStore.getState().setPhase('idle')
+    await expect(exempt).resolves.toBe(true)
+
+    useConsentGateStore.getState().setPhase('pending')
+    const out = waitUntilConsentSettled()
+    useConsentGateStore.getState().reset()
+    await expect(out).resolves.toBe(false)
+
+    // A sign-out that happened before the wait started does not poison a later wait.
+    useConsentGateStore.getState().setPhase('loading')
+    const later = waitUntilConsentSettled()
+    useConsentGateStore.getState().setPhase('answered')
+    await expect(later).resolves.toBe(true)
+  })
 })

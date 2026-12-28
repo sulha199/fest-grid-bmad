@@ -37,6 +37,8 @@ interface AuthSessionContextType {
  */
 function discardCache(queryClient: QueryClient): void {
   void queryClient.cancelQueries();
+  // Story 17.1a: the consent gate belongs to the previous account too (a different account signing in in another tab has no `SIGNED_OUT`).
+  useConsentGateStore.getState().reset();
   // Story 15.3: the frozen History order is the previous user's too.
   useHistoryOrderStore.getState().clear();
   // Story 15.7: so is the pinned Discovery order (the cards go with the query cache below; their key carries the viewer).
@@ -167,7 +169,6 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
           // The one place all three ways out end: the navbar's signOut(), the automatic one when the API answers UNAUTHENTICATED
           // (graphql-client.ts) and a sign-out in another tab.
           lastUserId.current = null;
-          useConsentGateStore.getState().reset();
           discardCache(queryClient);
           setDropEpoch((n) => n + 1);
         }

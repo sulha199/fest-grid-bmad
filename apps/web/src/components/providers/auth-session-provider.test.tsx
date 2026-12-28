@@ -317,14 +317,19 @@ describe('AuthSessionProvider timezone capture', () => {
     const sessionOf = (id: string) => ({ access_token: id, user: { id } });
     await act(async () => authStateChangeCallback('SIGNED_IN', sessionOf('user-1')));
     queryClient.setQueryData(['mine'], 'of user-1');
+    useConsentGateStore.getState().setPhase('answered');
 
-    // Same account again, no sign-out in between (a token refresh or another tab): the cache stays.
+    // Same account again, no sign-out in between (a token refresh or another tab): the cache and the consent gate stay.
     await act(async () => authStateChangeCallback('SIGNED_IN', sessionOf('user-1')));
     expect(queryClient.getQueryData(['mine'])).toBe('of user-1');
+    expect(useConsentGateStore.getState().phase).toBe('answered');
 
     // A different account arrives without a SIGNED_OUT event here (sign-in finished in another tab): the cache goes.
     // (A SIGNED_OUT in this tab empties the cache by itself: auth-session-provider.signout.test.tsx.)
     await act(async () => authStateChangeCallback('SIGNED_IN', sessionOf('user-2')));
     expect(queryClient.getQueryData(['mine'])).toBeUndefined();
+    // Story 17.1a (review patch): the first account's `answered` gate is not the second account's.
+    expect(useConsentGateStore.getState().phase).toBe('idle');
+    useConsentGateStore.getState().reset();
   });
 });
