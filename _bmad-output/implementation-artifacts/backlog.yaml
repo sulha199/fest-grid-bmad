@@ -4913,7 +4913,7 @@ items:
      title: "Consent record: ratchet is a text scan, one-active-row not index-held, codegen fix is fragile, soft-deleted user can write",
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
-     note: "Deferred from: code review of story-17-1-require-consent-on-a-screen-after-the-first-sign-in (2026-12-27). 4 findings."}
+     note: "Deferred from: code review of story-17-1-require-consent-on-a-screen-after-the-first-sign-in (2026-12-27), 4 findings; and Deferred from: Story 17.1 (2026-12-27)."}
 
   FIND-261228-9tr:
     {type: finding, status: backlog, created: 2026-12-28, impact: internal, effort: s,

@@ -116,7 +116,7 @@ test('Consent record API (Story 17.1)', async (t) => {
     assert.strictEqual(await settingOf(me), undefined, 'a status read creates no settings row');
   });
 
-  await t.test('status: a TERMS row of a lower version is false, a withdrawn PERSONALIZATION row is false, active rows are true', async () => {
+  await t.test('status: an older TERMS version is not enough (pure rule), a withdrawn PERSONALIZATION row is false, active rows are true', async () => {
     const me = await makeUser('status-rows');
     as(me);
     // A lower version than the current one cannot be stored while the constant is 1, so the rule is checked on the pure function with a higher current version.
@@ -165,7 +165,6 @@ test('Consent record API (Story 17.1)', async (t) => {
     assert.strictEqual(older.errors[0].extensions.code, 'LEGAL_VERSION_MISMATCH');
     rows = await rowsOf(me);
     assert.strictEqual(rows.length, 1, 'a mismatch writes nothing');
-    // An older TERMS row (a previous version) stays when the current one is accepted: simulated with a row of a lower number than the constant.
     // A new version adds a row and keeps the old one: accept now, then the store records the next version (what a later release will do).
     await db.transaction((tx) => recordTermsAcceptance(tx, me, V + 1, LATER));
     rows = await rowsOf(me);
@@ -376,11 +375,11 @@ test('Consent record API (Story 17.1)', async (t) => {
     await accept({ personalization: false });
     const offCount = getExecutedQueryCount();
     enableQueryDebug(false);
-    // getOrCreate (1), BEGIN (2), lock insert (3), lock select (4), settings read (5), consent check (6), settings update (7), PERSONALIZATION insert (8),
-    // mark (9), TERMS insert (10), rows read (11), COMMIT (12).
+    // BEGIN (1), lock insert (2), lock select (3), settings read (4), consent check (5), settings row insert that does nothing when the row exists (6),
+    // settings update (7), PERSONALIZATION insert (8), mark (9), TERMS insert (10), rows read (11), COMMIT (12).
     assert.strictEqual(onCount, 12);
-    // getOrCreate (1), BEGIN (2), lock insert (3), lock select (4), settings read (5), settings update (6), bucket delete (7), withdrawal (8), mark (9),
-    // TERMS insert (10, an existing row: no write, still one statement), rows read (11), COMMIT (12).
+    // BEGIN (1), lock insert (2), lock select (3), settings read (4), settings row insert (5), settings update (6), bucket delete (7), withdrawal (8),
+    // mark (9), TERMS insert (10, an existing row: no write, still one statement), rows read (11), COMMIT (12).
     assert.strictEqual(offCount, 12);
   });
 });

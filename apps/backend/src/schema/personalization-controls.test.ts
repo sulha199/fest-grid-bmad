@@ -260,8 +260,8 @@ test('Personalization switch and reset API (Story 15.10)', async (t) => {
     const counted = getExecutedQueryCount();
     enableQueryDebug(false);
     await clearAll(me);
-    // getOrCreate (1), BEGIN (2), lock insert (3), lock select (4), settings read (5), update (6), bucket delete (7), consent withdrawal (8, Story 17.1: one
-    // UPDATE, it matches nothing when no consent is active), mark (9), COMMIT (10): the debug counter counts BEGIN and COMMIT.
+    // BEGIN (1), lock insert (2), lock select (3), settings read (4), settings row insert that does nothing when the row exists (5), update (6), bucket delete (7),
+    // consent withdrawal (8, Story 17.1: one UPDATE, it matches nothing when no consent is active), mark (9), COMMIT (10): the debug counter counts BEGIN and COMMIT.
     assert.strictEqual(counted, 10);
   });
 
