@@ -150,11 +150,13 @@ let mockRequestSpy = vi.fn().mockImplementation(async (document: any, variables:
     if (shouldRejectToggle) {
       throw new Error('toggleFavorite mutation failed');
     }
-    const item = mockEventsItems.find((e) => e.id === variables.eventId);
+    // The client is called with one object ({ document, variables }), so `variables` can be missing here.
+    const eventId = variables?.eventId ?? document?.variables?.eventId;
+    const item = mockEventsItems.find((e) => e.id === eventId);
     const nextFavorited = item ? !item.isFavorited : true;
     return {
       toggleFavorite: {
-        eventId: variables.eventId,
+        eventId,
         isFavorited: nextFavorited,
         favoriteCount: Math.max(0, (item?.favoriteCount ?? 0) + (nextFavorited ? 1 : -1)),
       },
@@ -627,5 +629,28 @@ describe('FeedContent - Story 9.4a (AI filter expression wiring)', () => {
 
     const secondQuery = mockRequestSpy.mock.calls[mockRequestSpy.mock.calls.length - 1][1]?.query;
     expect(secondQuery).not.toEqual(firstQuery);
+  });
+
+  it('a favorite written on the feed reaches the frozen Discovery card (slice review C17 round 2, item 2)', async () => {
+    mockEventsItems = [
+      {
+        id: 'evt-1', eventName: 'Event Feed 1', slug: 'event-feed-1', isFavorited: true, favoriteCount: 5, imageUrl: null, location: 'Location 1',
+        types: ['FESTIVAL'], categories: ['MUSIC'],
+        schedules: [{ id: 'evt-1-schedule', isMainSchedule: true, eventStartDate: new Date('2026-08-12T12:00:00Z').toISOString(), ticketPrice: '100' }],
+      },
+    ];
+    renderWithProviders();
+    await waitFor(() => expect(screen.getByText('Event Feed 1')).toBeInTheDocument());
+    // A Discovery card of the same event, frozen for the visit (it never refetches): the favorite written on this page must reach it.
+    lastQueryClient!.setQueryDefaults(['discovery'], { gcTime: Infinity });
+    lastQueryClient!.setQueryData(['discovery', { viewer: 'u1', list: 'ANYTIME' }], {
+      pages: [{ events: { items: [{ id: 'evt-1', isFavorited: true, favoriteCount: 5 }] } }],
+      pageParams: [],
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Remove from Favorites/ }));
+    await waitFor(() => {
+      const card = (lastQueryClient!.getQueryData(['discovery', { viewer: 'u1', list: 'ANYTIME' }]) as any).pages[0].events.items[0];
+      expect(card).toMatchObject({ isFavorited: false, favoriteCount: 4 }); // the server unfavorited it
+    });
   });
 });

@@ -805,14 +805,26 @@ describe('review round 3: current list and the frozen arm', () => {
     await waitFor(() => expect(getFrozenPersonalized(viewer)).toBe(false))
   })
 
-  it('a slow settings answer does not freeze the arm: a late answer with the control arm is honoured', async () => {
+  it('a settings answer that comes after the wait does not change the arm or the key of the visit (review 2 item 1)', async () => {
     api.settingsDelayMs = 300
     flagResult = { settled: true, variant: 'control' }
     const { result } = mount({ settingsTimeoutMs: 50 })
     await waitFor(() => expect(discoveryCalls().length).toBeGreaterThan(0))
-    expect(discoveryCalls()[0].input.personalized).toBe(true)
-    await waitFor(() => expect(discoveryCalls().some((call) => call.input.personalized === false)).toBe(true), { timeout: 3000 })
     await waitFor(() => expect(result.current.status).toBe('success'))
+    const keyBefore = JSON.stringify(result.current.queryKey)
+    expect(discoveryCalls()[0].input.personalized).toBe(true)
+    // The late answer arrives (personalizationAvailable: true) and must not turn the flag on or move the key.
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(result.current.status).toBe('success')
+    expect(JSON.stringify(result.current.queryKey)).toBe(keyBefore)
+    expect(discoveryCalls().every((call) => call.input.personalized === true)).toBe(true)
+    expect(flagCalls.every((c) => c.options.enabled === false)).toBe(true) // the flag is not read for this visit
+    expect(useDiscoveryListStore.getState().personalized).toBe(true)
+    // The detail page's Next and Previous read the cards that are shown, under the same key.
+    const detail = renderHook(() => useDiscoveryEvents({ enabled: false }), { wrapper })
+    expect(JSON.stringify(detail.result.current.queryKey)).toBe(keyBefore)
+    expect(detail.result.current.items.map((e) => e.id)).toEqual(result.current.items.map((e) => e.id))
+    expect(result.current.items.length).toBeGreaterThan(0)
   })
 })
 

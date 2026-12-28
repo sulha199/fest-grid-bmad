@@ -272,17 +272,26 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
   }, [settingsPending, settingsTimeoutMs])
   const settingsSettled = !settingsPending || settingsGaveUp
   const personalizationAvailable = settingsQuery.data?.mySettings?.personalizationAvailable === true
-  const flagWanted = enabled && signedIn && settingsSettled && personalizationAvailable
+  // A visit whose first request has been sent (the store holds this viewer's pin and its arm) keeps that arm for the whole visit: a settings
+  // answer that comes after the wait neither reads the flag nor changes the key (15.7: the visit is frozen; review 2 item 1).
+  const storeViewer = useDiscoveryListStore((state) => state.viewer)
+  const visitStarted = enabled && storeViewer === viewer && storePersonalized != null
+  // The flag read stays on once it began before the visit started (a flag that is still being read keeps its settled state); it is never begun
+  // after the first request has gone.
+  const flagLatch = useRef<string | null>(null)
+  const latchKey = `${viewer}:${visitGeneration()}`
+  const flagWanted = enabled && signedIn && settingsSettled && personalizationAvailable && (!visitStarted || flagLatch.current === latchKey)
+  if (flagWanted) flagLatch.current = latchKey
   const flag = useFeatureFlagVariant(DISCOVERY_FLAG_KEY, { timeoutMs: DISCOVERY_FLAG_TIMEOUT_MS, enabled: flagWanted })
   // Frozen for the visit (kept with the pinned store's visit state, emptied by its `clear()`): a late flag answer must not refetch the list
   // mid-visit, and leaving Discovery and coming back must not either (AC 12, AC 10). Once frozen, nothing waits for the flag again.
   const frozenPersonalized = getFrozenPersonalized(viewer)
-  const ready = enabled && !authLoading && timezoneSettled && settingsSettled && (flag.settled || frozenPersonalized !== undefined)
+  const ready = enabled && !authLoading && timezoneSettled && settingsSettled && (flag.settled || frozenPersonalized !== undefined || visitStarted)
   // `control`, or no answer in time, sends personalized: false; `test` sends the default.
   const personalizedNow = flagWanted ? flag.variant === "test" : true
-  // The arm is frozen from a real settings answer only: when the wait ended by timeout, a later answer may still say a control arm exists.
-  // Frozen in an effect (a render that is discarded must not freeze it), together with the visit day.
-  const settingsAnswered = !signedIn || settingsQuery.status !== "pending"
+  // The arm is frozen once the first request may go (also when the wait ended by timeout: a late answer then changes nothing for this visit),
+  // but not from a settings read that ended in an error: that visit sends the test arm without freezing it. Frozen in an effect (a render that is discarded must not freeze it), together with the visit day.
+  const settingsAnswered = !signedIn || settingsQuery.status !== "error"
   // A `clear()` with the page mounted and the viewer unchanged (personalization switched off or on, a reset on the Privacy page) starts a new visit:
   // the generation is a dependency of both freezing effects, so the arm and the day are frozen again and a late flag or the midnight change cannot
   // alter the query key mid-visit. The store's `clear()` also sets state, which re-renders this hook, so the value is read fresh.
@@ -290,7 +299,7 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
   useEffect(() => {
     if (ready && settingsAnswered && getFrozenPersonalized(viewer) === undefined) freezePersonalized(viewer, personalizedNow)
   }, [ready, settingsAnswered, viewer, personalizedNow, generation])
-  const personalized = !enabled ? (storePersonalized ?? true) : (frozenPersonalized ?? personalizedNow)
+  const personalized = !enabled ? (storePersonalized ?? true) : (frozenPersonalized ?? (visitStarted ? storePersonalized : personalizedNow))
 
   // The day is frozen only once the viewer's zone has settled (before that the zone is a guess); the query is off until then.
   const day = !enabled ? (storeDay ?? (timezoneSettled ? peekVisitDay(timezone) : "")) : timezoneSettled ? peekVisitDay(timezone) : ""
