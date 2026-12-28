@@ -4912,3 +4912,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:settings],
      note: "Deferred from: code review of story-15-10-control-personalization-in-settings, web part, round 2 (2026-12-28). 4 findings."}
+
+  FIND-261228-c7s:
+    {type: finding, status: backlog, created: 2026-12-28, impact: internal, effort: m,
+     title: "Slice C17 web review: analytics position drift after a dismissal, Undo after a refresh, continuation offset and empty-state edge cases, shared list view and card dots geometry, duplicated Privacy panel logic, wording and e2e a11y gaps",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:settings],
+     note: "Deferred from: slice review C17 (round 1) (2026-12-28). About 20 findings."}
