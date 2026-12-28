@@ -1,0 +1,306 @@
+# Story 17.1a: Show the consent screen and opt-in on the web
+
+## Story Details
+
+- Epic: 17 (Public Launch Readiness)
+- Story ID: 17.1a
+- Story key: `17-1a-show-the-consent-screen-and-opt-in-on-the-web`
+- Status: ready-for-dev
+- Process tier: Full
+- Scope: **web and legal text.** The consent screen, the optional 18+ opt-in, the Settings confirmation, the flag rule (`!== "control"`), the sign-in links, and Terms and Privacy (English and Indonesian). No API, database or `packages/domain` change: the API is Story 17.1 (done, deployed; migrations 0117 and 0118 ran).
+- Depends on: 17.1 deployed (yes); the web parts of 15.7 to 15.10 merged (yes: web batch `s-C17-web` merged on 2026-12-28, so decision D9 of the Epic 17 readiness report, "build 17.1a without the Settings confirmation and the flag rule", **does not apply**: this story builds all of it).
+- Blocks: the public announcement (go or no-go 2026-12-30): without this story there is no acceptance record.
+- Decisions file: `_bmad-output/specs/ritual-session-orchestrator/decisions/p-17.1a.md`, sections "For every story in this batch" and "Story 17.1a" (tracked source; the batch's disposable extract is not cited). The owner approved the readiness decisions D1 to D9 of Epic 17 (2026-12-27).
+- Working branch: `claude/p-17.1a-preview` (the web renders a new screen, so the owner looks at the Vercel preview before the code pull request is merged; `CLAUDE.md` section 7). Group commits into one push per round: each push to a `-preview` branch costs one deployment. No `--merge`.
+- Run beside it: Story 17.2 (edits only the one analytics-after-sign-out sentence of Privacy: leave that sentence as it is) and Story 17.3 (API only).
+
+## Story
+
+As a user,
+I want to accept the terms and choose personalization on a clear screen,
+so that I know what I agree to.
+
+## Acceptance Criteria
+
+Source: `epics.md` "Story 17.1a" (twelve criteria, spelled out and numbered here, plus the Gate 2 points), AD-76 (rules 1 to 4), AD-68, AD-69 rules 1 and 2 (amended 2026-12-27), PRD 3.21 and 3.24 (FR167, FR168), `epic-17-readiness.md` (G1-8, G1-9, G3-1, G3-2, G3-3, decisions D3, D8), the decisions file, the owner's legal draft (private, gitignored).
+
+### The screen and the gate
+
+1. **The blocking screen.** For a signed-in account whose `myConsentStatus.termsAccepted` is `false`, a screen blocks the app until it is answered. It is a Radix `Dialog` (`modal`, no close button, Escape and an outside click do nothing; focus moves to the heading and is trapped; `aria-labelledby` and `aria-describedby` set). It holds: a **required** checkbox, unchecked, "I accept the Terms of Service and have read the Privacy Policy" (both words link to `/terms` and `/privacy` through the locale-aware link, `target="_blank"`, with a screen-reader cue "(opens in a new tab)"); a "Continue" button, **disabled until the required box is ticked**; and "Sign out". The API decides (AD-76 rule 1): the web only shows what `myConsentStatus` says and never stores "accepted" itself.
+2. **Where it does not show.** The screen never covers `/terms`, `/privacy`, `/login`, the widget (`/widget/...`), `/go/...` and the other link pages (`/link-call`, `/link-rate-limited`, `/link-unavailable`, `/link-warning`), with or without the locale prefix. One pure function `isConsentExemptPath(pathname)` (apps/web, no React) holds the list; a test names every route above (positive) and an ordinary page, `/settings/privacy` and `/events/x` (negative; `/settings/privacy` is **not** exempt). The status query is also not run for a signed-out visitor.
+3. **The optional box.** The same screen has a second checkbox, **optional**, unchecked, in its own labelled group, visually apart from the required one: "I am 18 or older. Order the Discover list by my activity, including events I save (health events too)", with one line under it saying it can be changed later in Settings. It is shown **only while** `mySettings.personalizationAvailable` is `true` (the server switch) **and** `myConsentStatus.personalizationConsented` is `false` (a user who already consented, then accepts a new legal version, is not asked again: the consent stays active by design of Story 17.1, and `personalization: null` changes nothing). "Continue" does not depend on it. A tick sends `acceptConsent({ legalVersion, personalization: true, adultConfirmed: true })`; **no tick sends `personalization: null`, never `false`** (accepting terms must not write or withdraw a choice). The shown box also needs the settings answer: it waits for `getMySettings` like the Discovery reader does (the screen can draw the required part at once and adds the optional group when the answer arrives; it never moves the required box or "Continue" under the user's finger: reserve the space or add the group below them).
+4. **The legal version is echoed.** `acceptConsent` sends the `legalVersion` that `myConsentStatus` returned, never a web constant. A `LEGAL_VERSION_MISMATCH` answer refetches the status and shows the screen again with a short notice ("The terms were updated. Please read and accept them again."); nothing else is shown as an error for it.
+5. **Accepting.** "Continue" is a **Blocking** action (`BlockingLoader`, label "Saving..."): the screen's controls are disabled while the call runs; the loader clears on an error. On success: `myConsentStatus` cache is set to the answer, the Discovery client state is reset (`resetDiscoveryClientState`: pinned store `clear()`, then `['discovery']` queries removed, never `['events']`) and `getMySettings` is invalidated and refetched (`MY_SETTINGS_QUERY_KEY`), so that an opt-in shows without a reload (G1-8). Focus goes to the page's `main` landmark (or the document start), never `body` by accident.
+6. **An accept that fails.** An inline `role="alert"` message ("Could not save. Try again."), the checkboxes keep their state, "Continue" stays enabled for a retry. `CONSENT_REQUIRED` cannot happen from this screen (a tick sends `adultConfirmed: true`); if it comes anyway it is the same inline message. An `UNAUTHENTICATED` answer is handled by the existing force-logout of `graphql-client.ts` (do not re-handle it).
+7. **Sign out.** "Sign out" calls the existing sign-out path (`getSupabaseBrowserClient().auth.signOut()` like the navbar); it is **disabled while the accept call runs** and works while the status is still loading. After it the screen is gone (no session) and the cache is emptied by the existing `SIGNED_OUT` branch of `auth-session-provider.tsx` (do not add a second clearing).
+8. **When the status cannot be loaded, the app is not blocked** (owner, 2026-12-27, D8). The query runs once per page load: `retry: false`, `staleTime: Infinity`, no refetch on focus, reconnect or mount. A failed query puts the gate in `failed-open`; it is checked again on the next full page load, not on a timer and not on a route change. No toast, no error text.
+9. **The gate state** is one small zustand store (`apps/web/src/lib/state/consent-gate-store.ts`, interface-driven) with the states `idle` (signed out or exempt path: nothing to wait for), `loading`, `pending` (the screen is shown), `answered` and `failed-open`. The screen component writes it; the three waiting consumers (AC 10) read it. The status itself is Server State (React Query); the two boxes are local component state; nothing in URL state. A sign-out resets the store to `idle`.
+10. **Three things wait until the screen is answered** (G1-9), and none waits on a failed status: (a) the follow-up of the login prompt: `requestLogin()` of `LoginPromptProvider` resolves `true` only when the gate is `answered`, `failed-open` or `idle` (so the location popup, add-to-calendar dialog and other follow-up dialogs of 15.x open after the screen, never behind it; "Sign out" on the screen resolves it `false`); (b) the view record: `useRecordEventView` sends nothing while the gate is `loading` or `pending`, and starts (level 0 then the one further call) when it ends; (c) the time zone save: `captureTimezone` of `AuthSessionProvider` waits the same way (one call after the gate ends, not one per auth event). While the gate is `loading` for a signed-in user on a non-exempt path, these three wait as well (so a user who must consent never gets a record or a time zone first); the wait is bounded by the query's own failure (AC 8).
+11. **Existing accounts see the screen once; a new legal version asks again.** Both follow from `termsAccepted` (the API compares "at least the current version"); the web adds no version logic. Tests cover: an account with `termsAccepted: false` sees the screen; after accepting the status answer `true` hides it; a fresh status with `termsAccepted: false` again (the version was raised) shows it again.
+12. **`ph-no-capture`** is on the screen's root (the decision about personalization and age is not sent to session replay, as for the Privacy panel). **No new PostHog event** (AD-5: none is requested by the epic; none carries what a user typed or chose).
+
+### Settings and the flag
+
+13. **Settings: turning personalization on asks for the 18+ confirmation.** In `PersonalizationPanel` (`settings/privacy`), the switch going **on** opens the shared `ConfirmActionDialog` with the same checkbox text as AC 3 (one shared string, one small `AdultConfirmationCheckbox` in `apps/web/src/features/consent/`, used by the screen and the dialog) as its `children`; "Confirm" is **disabled until the box is ticked** (the shared dialog has no disabled-confirm prop today: add a generic optional `confirmDisabled?: boolean` to `ConfirmActionDialogProps` in `packages/ui`, with its test, that disables the confirm button only; nothing else changes). Confirm saves `updateUserSettings({ personalizationEnabled: true, adultConfirmed: true })` through `useSetPersonalizationEnabled` (which gets an optional `adultConfirmed` argument and passes it only for "on"); after the save the existing steps run (Discovery client state reset, `getMySettings` cache set). **Cancel leaves the switch off** and writes nothing; on a save error the switch stays off and the existing "Could not save. Try again." toast shows; focus returns to the switch afterwards. Turning **off** is unchanged (no dialog, no `adultConfirmed`), and still emits the existing `personalization_turned_off` event, nothing new.
+14. **The flag rule (AD-69 rule 2, amended).** In `use-discovery-events.ts`, `personalizedNow = flagWanted ? flag.variant === "test" : true` becomes `flag.variant !== "control"`: date order only when the flag answers `control`; a flag that does not load in time (`variant: null`, timeout) leaves an opted-in user on the personal order. The comments in the hook, `frontend-ui.md` (the Discovery list rule) and the tests that pin the old rule change with it; no other behaviour of the arm freeze or the settings wait changes.
+15. **The web fallback of `personalizationEnabled` is `false`.** `privacy-content.tsx` line `data?.mySettings?.personalizationEnabled ?? true` becomes `?? false` (AD-68: off by default, also with no answer; the deferred item "reconcile the default" of `deferred-work.md` is closed by this). Search `apps/web/src` for any other `personalizationEnabled` default and for test fixtures that rely on `true`; fix them.
+
+### Sign-in and text
+
+16. **The sign-in surface links both documents.** `LoginContent` (the `/login` page and the shared login prompt dialog, one component) shows, under the Google button, one sentence with links: "By signing in you will be asked to accept our Terms of Service and Privacy Policy." (not "you accept": acceptance happens on the screen). Links open `/terms` and `/privacy` in a new tab with the screen-reader cue; target size 44 px where they are alone on a line, never below 24 px (WCAG 2.5.8).
+17. **Terms and Privacy, English and Indonesian** (this story owns the legal text of the launch; `CLAUDE.md` section 8). Start from the owner's draft `private/legal-draft-personalization-2026-12-27.patch` with `private/legal-draft-review-notes-2026-12-27.md` (both gitignored and present in the checkout; **their content never goes into a committed document other than the four legal files themselves, a pull request text or this repo's chat-visible logs**). `git apply --3way` of the patch applies the Terms cleanly and leaves one conflict block in section 1 of both Privacy files; resolve it by keeping `master`'s current text and adding the draft's lines. Changes **to the draft** (the draft still says personalization is on by default):
+    1. Opt-in, off by default, 18+: every "(it is on by default)" about the personal order becomes "(it is off until you choose it)"; the "Viewed history" bullet keeps its own "on by default" (history is not under the opt-in).
+    2. The legal basis of the personal order is **consent**, withdrawn by turning personalization off (it replaces "legitimate interest"; the sentence "you can object at any time by turning it off" becomes "you can withdraw it at any time by turning it off").
+    3. Health: saved health events can raise more health events (health is not a neutral category); the opt-in text says so. The draft's sentence that no health view is inferred is re-read against that and corrected so it does not contradict it.
+    4. The consent record: Terms acceptance and the personalization opt-in are stored with the legal version and the time (and a withdrawal time); no birth date or age is stored; kept while the account exists (a permanent account deletion removes them with it); add it to the data collected in section 1 and to the retention list.
+    5. "Visitors who are not signed in all get the same order" is replaced by a true sentence: visitors who are not signed in get a general order without personal history, which can put events near a shared location first within a week.
+    6. **Terms section 13:** a material change is accepted again (the screen asks again); the sentence "If you keep using the Service after a change, you accept the new terms" is removed; an immaterial change (a typo, a clarification) only changes the date at the top.
+    7. The Terms also say that the personal order is for users who are 18 or older and who chose it.
+    8. The current location is sent with the request for the Discover list when the browser already allows it, to put nearby events first; it is not stored (draft text kept; check against `Query.discovery`: it is used when a list is built; say so exactly as built).
+    9. The sentence about analytics after sign-out is **Story 17.2's: leave it as it is.**
+    10. Describe only what is built: the Settings page switch and reset, the confirmation, and the withdrawal by turning off. No "request to delete your consent record", no counsel claim.
+    `lastUpdated` in all four files is the date of the change. The same sections exist in both languages; the Indonesian text prevails. `CURRENT_LEGAL_VERSION` **stays `1`**: no user has accepted a version yet (the seeded fixtures use the constant), and every existing account sees the screen once anyway; record this in the Completion Notes. A change to the documents after the first real acceptances must decide the constant again (`CLAUDE.md` section 8).
+18. **English and Indonesian strings, every one** (list in "i18n locale keys"); no string in a component; plurals and the sentence with two links use `t.rich` (no HTML in a message).
+
+### Quality
+
+19. **WCAG 2.2 AA with the three suites** (`frontend-ui.md` Accessibility rules 1 to 8): a case for the screen (required box, optional box, links, buttons, error alert, loading state) and for the Settings confirmation in `apps/web/src/a11y/` (axe, keyboard, virtual screen reader). Keyboard: Tab order is heading, required box, links, optional box, "Continue", "Sign out"; Tab never leaves the dialog; Escape does nothing. Screen reader: names, the two groups, the disabled state of "Continue", the alert. 320 px wide and 200% zoom: no clipped text (the Indonesian text is longer), 44 px targets; no animation of the overlay or the loader under `prefers-reduced-motion`.
+20. **The optional box is covered by component tests**, because CI leaves the server switch unset (so the end-to-end specs never draw it). The e2e spec uses mocked GraphQL answers (see Testing Requirements).
+21. **Every end-to-end spec that signs in still meets no screen**: the two fake-auth accounts carry `TERMS` rows at `CURRENT_LEGAL_VERSION` (Story 17.1). A run proves it (no spec edit is needed except `personalization-settings.spec.ts`, AC 13).
+22. **Docs and marks.** `frontend-ui.md` gets one rule "The consent screen and its gate" (route list, the store, the three waits, the failed-open rule, the flag rule, the Settings confirmation); the PRD 3.24 (FR167, FR168) and AD-76 `[PLANNED]` marks change to built (what stays planned: server-side enforcement of the terms, `FIND-261227-s2r`); `epics.md` Story 17.1a note is left alone. `design-artifacts/` is **not** edited here (the next `bmad-ux` run records the screen, as A-11 did): say so in the Completion Notes. `architecture-diagram.md` and `high-level-overview.md` are not changed (no service, queue, Lambda, scraper, host or library is added).
+
+## Tasks / Subtasks
+
+- [ ] **Task 1: Documents and generated types (AC 1, 4, 5).** `git fetch origin master` and merge it first (decisions: pull master before the pull request).
+  - [ ] 1.1 `apps/web/src/features/consent/queries.graphql` (`myConsentStatus { legalVersion termsAccepted personalizationConsented }`) and `mutations.graphql` (`acceptConsent(input: AcceptConsentInput!)` returning the same three fields). No user identifier is selected.
+  - [ ] 1.2 `pnpm --filter web codegen` twice (no diff after the second); commit `apps/web/src/generated/graphql.ts`; check `apps/web/fix-codegen.js` still removes the duplicate `UpdateUserSettingsInput` (deferred fragility: a new field sorting before `adultConfirmed` would break the match; no field is added here). The CI check "web GraphQL documents against the deployed API schema" must pass (the API is deployed).
+- [ ] **Task 2: The gate (AC 2, 8, 9, 10, 11).**
+  - [ ] 2.1 `apps/web/src/features/consent/is-consent-exempt-path.ts` and its test (every route of AC 2, with and without the locale prefix).
+  - [ ] 2.2 `apps/web/src/lib/state/consent-gate-store.ts` (zustand, five states, `waitUntilSettled(): Promise<boolean>` or a selector and a helper `runWhenConsentSettled(fn)`; reset on sign-out) and its test.
+  - [ ] 2.3 `useConsentStatus` (React Query over the generated hook, `enabled: !!session && !exempt`, `retry: false`, `staleTime: Infinity`, no refetch on focus, reconnect or mount) and `ConsentGate` (mounted inside `AuthSessionProvider` and `LoginPromptProvider`'s sibling position in `apps/web/src/app/[locale]/layout.tsx`, around `AppShellWrapper`'s children): decides the state, draws the screen or nothing.
+  - [ ] 2.4 The three waits: `LoginPromptProvider.requestLogin`, `useRecordEventView`, `captureTimezone` (AC 10), each with its test (a pending gate delays it; a failed-open gate does not; sign-out releases `requestLogin` with `false`).
+- [ ] **Task 3: The screen and the shared checkbox (AC 1, 3, 4, 5, 6, 7, 12, 19).** `apps/web/src/features/consent/consent-screen.tsx` (presentational parts and the accept hook `use-accept-consent.ts`), `adult-confirmation-checkbox.tsx` (shared by Task 5), built on `Checkbox`, `Dialog`, `BlockingLoader` from `@festgrid/ui` / `@/components/ui/dialog`. A link inside a checkbox label must not toggle the box and must keep the box's name clean (check the `Checkbox` markup of `packages/ui/src/core/checkbox.tsx`; if a link in its `label` breaks axe or toggles the box, put the links in the description line instead and keep the label as plain text).
+- [ ] **Task 4: The sign-in links (AC 16).** `login-content.tsx` sentence with two links; its tests (page and dialog variants).
+- [ ] **Task 5: The Settings confirmation (AC 13, 15).** `confirmDisabled` in `ConfirmActionDialog` (packages/ui, test), `personalization-panel.tsx`, `use-personalization-controls.ts` (the `adultConfirmed` argument), `privacy-content.tsx` fallback; update `personalization-panel.test.tsx`, `use-personalization-controls` tests and the e2e spec `personalization-settings.spec.ts` (the switch going on now opens the dialog: the spec ticks the box and confirms).
+- [ ] **Task 6: The flag rule (AC 14).** `use-discovery-events.ts` and the tests that pin `variant === "test"` (the table of `use-discovery-events.test.tsx` near the "personalized %s" cases, the control-arm cases and `home-content.discovery.test.tsx`): a `null` variant with `settled: true` (timeout) now answers `personalized: true`; `control` answers `false`; `test` answers `true`; not settled yet still waits (`ready` unchanged).
+- [ ] **Task 7: Locale keys (AC 18).** `apps/web/locales/en.json` and `id.json`: namespace `Consent` (new), keys in `Auth` and `PersonalizationSettings` (list below). The locale-parity test must stay green.
+- [ ] **Task 8: The legal text (AC 17).** Apply the draft with `git apply --3way`, resolve the Privacy conflict block, make the ten changes of AC 17 in both languages, set `lastUpdated` in the four files. Read the final text of both languages side by side before finishing; record `Legal docs: changed (this story owns the text)` and the `CURRENT_LEGAL_VERSION` reasoning in the Completion Notes.
+- [ ] **Task 9: Tests (AC 19, 20, 21).** Component and hook tests (Testing Requirements), the three accessibility suites, one end-to-end spec `apps/web/e2e/consent-screen.spec.ts`.
+- [ ] **Task 10: Docs and close-out (AC 22).** `frontend-ui.md` rule, PRD and AD-76 marks, `deferred-work.md` lines, Completion Notes (legal line, infrastructure-docs line, the exact test files and commands that ran, never a bare "tests pass"), one push to the `-preview` branch after `git fetch origin master` and a merge of `origin/master` (merge, never rebase), then read the Vercel preview URL from the status of the pushed commit.
+
+## Dev Notes
+
+### Planned-changes block and read-before-edit list
+
+- Epics 11 and 12 block of `project-context.md`: this story touches none of extraction, schedules, the list query (`Query.events`), the event card, registration, outbound links or geocoding. (`use-discovery-events.ts` reads `Query.discovery`, not `Query.events`; only its one rule changes.)
+- **Read before editing (in full):** `apps/web/src/app/[locale]/layout.tsx`; `components/providers/login-prompt-provider.tsx` and its test; `components/providers/auth-session-provider.tsx` (`captureTimezone`, the `SIGNED_OUT` branch) and its two tests; `app/[locale]/login/login-content.tsx` and its test; `features/history/use-record-event-view.ts` and its test; `features/settings/use-personalization-controls.ts`, `app/[locale]/settings/privacy/personalization-panel.tsx`, `privacy-content.tsx` and their tests; `features/discovery/use-discovery-events.ts` (lines 255 to 320) and its test; `features/discovery/reset-discovery-client-state.ts`; `packages/ui/src/core/checkbox.tsx`, `confirm-action-dialog.tsx` (+ `.types.ts`, tests); `packages/ui/src/core/blocking-loader.tsx`; `apps/web/e2e/personalization-settings.spec.ts` and the helpers it uses; `apps/web/src/a11y/personalization-panel-wcag-automated.test.tsx` and the `*-support.tsx` files (the pattern for a new a11y case); `apps/web/src/lib/state/pwa-install-store.ts` (the shape of a small store); `apps/web/content/legal/*` (all four, in full).
+
+### Current code state, what this story changes, what must be preserved
+
+- **`app/[locale]/layout.tsx`.** Providers: `PostHogProvider > ThemeProvider > QueryProvider > NuqsAdapter > AuthSessionProvider > LoginPromptProvider > ScopedLocaleProvider > ...AppShellWrapper(children, modal)`. **Changes:** mount `ConsentGate` (draws only the screen, renders no wrapper around the page) inside the providers, next to `SoftDeleteToaster`, so it sees the session, the query client, the locale and the theme. **Preserve:** the order of the existing providers, the static rendering (`setRequestLocale`), the widget and `/go/` pages (they live under the same layout: the exemption function is the only guard).
+- **`LoginPromptProvider.settle(true)`.** Today it refetches active queries and resolves `true` when the path is unchanged. **Change:** that resolution also waits for the gate (AC 10a). **Preserve:** the shared promise for callers asking while it is open, `false` on close or path change, the focus-return rules, the "session appears in another tab" effect.
+- **`AuthSessionProvider.captureTimezone`.** Called on the initial session and on every auth event with a session; a failure only warns. **Change:** it runs once the gate has settled (AC 10c). **Preserve:** `discardCache`, the `SIGNED_OUT` clearing, the PostHog identify and capture calls, `forgetOtherAccount`. Note: the provider sits **above** `ConsentGate`, so it must read the zustand store, not a React context from below.
+- **`useRecordEventView`.** Level 0 on open, one further call. **Change:** `enabled` also needs "gate not loading or pending" (AC 10b). **Preserve:** the foreground timing, `enabledRef` behaviour, fire-and-forget.
+- **`PersonalizationPanel` and `useSetPersonalizationEnabled`.** The switch saves at once both ways. **Change:** "on" goes through the dialog (AC 13). **Preserve:** the busy lock between switch and reset, focus return by ref, `ph-no-capture`, the reset flow, `personalization_turned_off` only after a saved off.
+- **`use-discovery-events.ts`.** The control arm is frozen for the visit; the settings wait ends after 3 s. **Change:** only the one rule (AC 14). **Preserve:** everything else, including `flagWanted` (signed in, settings settled, `personalizationAvailable`).
+- **`LoginContent`.** One component for the `/login` page and the dialog. **Change:** the sentence with links. **Preserve:** the popup flow, the error block, the waiting text.
+- **Legal files.** Today `lastUpdated: 2026-12-27` in the four files (written by stories after the draft's base: the patch's Privacy hunk for section 1 conflicts).
+
+### Architecture & UX Gate Findings
+
+- **Source of Gates 1 and 3:** `epic-readiness/epic-17-readiness.md` exists and is `swept: true` (2026-12-27), so they were **not** re-run. Cited: **G1-8** (reset discovery queries, pinned list and `getMySettings` after accepting: AC 5), **G1-9** (what waits for the screen: AC 10), **G3-1** (this story owns the launch legal text, 17.2 edits only its sentence: AC 17), **G3-2** (the screen is a new global piece of the app shell needed by this story only; the exempt routes; the status-failure rule: AC 2, 8), **G3-3** (seed rows exist since 17.1; the optional box is covered by component tests: AC 20, 21), decisions **D3**, **D8**, and **D9** (does not apply: the web batch merged). The report lists **no prerequisite story** for 17.1a.
+- **Gate 2 (UI complexity and reusability): No gap found** (persona Freya/Sally one-shot analysis, 2026-12-28, with the neobrutalist tokens and the shared primitives as input). Reasons recorded: the only real reuse is the 18+ wording, which is one string and the existing `Checkbox` (so a small app-level `AdultConfirmationCheckbox`, no `packages/ui` component); the consent screen is used once (no reuse case, it stays in `apps/web`); the gate is one query and one boolean in a zustand store, not a complex hook that deserves its own story (it is Task 2, first). The analysis's UX points are acceptance criteria 1, 3 to 7, 13 and 19 (focus, not dismissable, error state, sign-out while saving, links in a new tab, optional box grouped, Settings cancel and error, reduced motion, long Indonesian text).
+- **Lightweight guard (anything outside the sweep?):** checked against the real code. No new external service, table, Lambda, queue or library. One generic change outside `apps/web`: the `confirmDisabled` prop of `ConfirmActionDialog` in `packages/ui` (a core primitive, generic and tested). **Result: no gap found; no prerequisite story key was added** to `sprint-status.yaml` or `epics.md`.
+- **Infrastructure shard check:** frontend only, nothing in `docs/infrastructure/` changes.
+
+### Design decisions of this story (the gate checks them; not owner answers)
+
+- **The optional box shows only when the account has not consented** (`personalizationConsented: false`) as well as the switch being on. Reason: Story 17.1 kept the `PERSONALIZATION` consent active across a new legal version by design (deferred-work line); asking again would contradict "null changes nothing".
+- **A tick sends `personalization: true` with `adultConfirmed: true`; no tick sends `null`.** A decision not to opt in is not recorded as `false`.
+- **`acceptConsent(personalization: true)` while the switch is off** (deferred from 17.1, "decide with 17.1a"): the API stays as it is (accepted, nothing is built); the web simply never draws the box then. No API change here.
+- **The gate waits while `loading`** (the three side effects), not only while `pending`, so a user who must consent never gets a view record or a time zone first. The price is one request of delay for users who already accepted; the wait ends at the failure of the one query (AC 8).
+- **Status fetch: once per page load**, not per route change (D8: "checked again on the next page load").
+- **`CURRENT_LEGAL_VERSION` stays 1** (AC 17).
+- **`/settings/privacy` is not exempt:** the page is reachable only after the screen; the documents are public pages exempt as listed.
+
+### Data Type Compatibility & Migration Requirements
+
+- **Compatibility finding: no mismatch.** The API contract is in `apps/web/src/generated/graphql.ts` since Story 17.1 (`AcceptConsentInput`, `ConsentStatus`, `UpdateUserSettingsInput.adultConfirmed`); the web adds the two documents.
+- **Impacted fields/contracts:** `ConsentStatus { legalVersion: Int!, termsAccepted: Boolean!, personalizationConsented: Boolean! }` -> TypeScript `number`, `boolean`, `boolean`; `AcceptConsentInput { legalVersion: number, personalization?: boolean | null, adultConfirmed?: boolean | null }` (send `null` or omit the field for "no answer": use the same value in code and in tests); error codes `LEGAL_VERSION_MISMATCH` and `CONSENT_REQUIRED` in `extensions.code`, read from the `ClientError` response (as other web code reads `SUBSCRIPTION_CAP_REACHED`: reuse the existing error-code reader pattern, no new one).
+- **Required DB migration changes:** none. **Required TypeScript type changes:** the generated file only. **Backward compatibility and rollout:** the API is deployed first and its new fields are optional, so the web can ship at any time after 17.1; with a web older than this one, the Settings "on" switch is refused (`CONSENT_REQUIRED`), which this story fixes. A user already signed in with the page open sees the screen at the next page load.
+- **Verification checks:** both codegens clean after a second run; web `tsc --noEmit` (the test-file errors that exist today are not new: record the count before and after); `codegen-consistency` and the CI check of the web documents against the deployed schema.
+
+### State management and async loaders
+
+- **State management:** consent status = **Server State** (React Query); gate phase = **Client Global State** (zustand, ephemeral, read by `AuthSessionProvider` which sits above the screen); checkbox values and the inline error = local component state; **no URL State**. The Discovery client state reset reuses `resetDiscoveryClientState` (pinned zustand store + React Query removal).
+- **Async process:** "Continue" (the accept mutation) is a **Blocking** loader (`BlockingLoader`, localized label). The status read is **Non-Blocking** with no skeleton or spinner: nothing is drawn while it is `loading`; the app is not covered. The Settings save of "on" keeps the panel's existing Non-Blocking switch behaviour (disabled while saving); the confirm dialog's own button is disabled while its save runs.
+- **Analytics (AD-5):** no event is added; no existing event changes. `personalization_turned_off` stays as it is.
+
+### i18n locale keys (AD-6; `en` and `id`, both written)
+
+- New namespace **`Consent`**: `screenTitle` ("Before you continue" / "Sebelum melanjutkan"), `screenIntro` ("Please accept our terms to use FestDaily." / "Mohon setujui syarat kami untuk memakai FestDaily."), `termsLabel` (rich: "I accept the <terms>Terms of Service</terms> and have read the <privacy>Privacy Policy</privacy>" / "Saya menyetujui <terms>Syarat Layanan</terms> dan telah membaca <privacy>Kebijakan Privasi</privacy>"), `opensInNewTab` (sr-only: "(opens in a new tab)" / "(terbuka di tab baru)"), `optionalGroupLabel` ("Optional: personalization" / "Opsional: personalisasi"), `adultConfirmLabel` ("I am 18 or older. Order the Discover list by my activity, including events I save (health events too)" / "Saya berusia 18 tahun atau lebih. Urutkan daftar Temukan berdasarkan aktivitas saya, termasuk acara yang saya simpan (termasuk acara kesehatan)"; **one key, used by the screen and the Settings dialog**), `optionalHelp` ("You can change this later in Settings." / "Anda dapat mengubahnya nanti di Pengaturan."), `continue` ("Continue" / "Lanjutkan"), `signOut` ("Sign out" / "Keluar"), `saving` ("Saving..." / "Menyimpan..."), `acceptError` ("Could not save. Try again." / "Tidak dapat menyimpan. Coba lagi."), `versionChanged` ("The terms were updated. Please read and accept them again." / "Syarat telah diperbarui. Mohon baca dan setujui kembali.").
+- **`Auth`** (existing namespace): `legalNotice` (rich: "By signing in you will be asked to accept our <terms>Terms of Service</terms> and <privacy>Privacy Policy</privacy>." / Indonesian equivalent).
+- **`PersonalizationSettings`** (existing): `adultDialogTitle` ("Turn on personalization?" / "Aktifkan personalisasi?"), `adultDialogBody` ("This orders your Discover list by your activity. You can turn it off at any time." / "Ini mengurutkan daftar Temukan berdasarkan aktivitas Anda. Anda dapat mematikannya kapan saja."), `adultDialogConfirm` ("Turn on" / "Aktifkan"), `adultDialogCancel` ("Cancel" / "Batal"). The 18+ checkbox text is `Consent.adultConfirmLabel`.
+- Final wording of the Indonesian strings is the dev's to polish; the meaning above is fixed. A key used by two components has one owner namespace.
+
+### Package boundaries
+
+- **`apps/web`:** the gate, store, screen, hooks, strings, documents, tests. State management libraries (react-query, zustand) stay in `apps/web`; zod only in the web; nothing from `firebase-admin`. `packages/ui` has no `next-intl`, React Query or PostHog.
+- **`packages/ui`:** one generic prop, `confirmDisabled`, on the existing `ConfirmActionDialog` (no new component). The consent screen and `AdultConfirmationCheckbox` are used in one app and take their texts from `next-intl`, so they stay in `apps/web/src/features/consent/` (Gate 2 confirmed). No reusable function belongs in `packages/domain`: the exempt-path list is web routing, not business logic (`CURRENT_LEGAL_VERSION` and `evaluateConsentStatus` are already there and are not imported by the web: the API decides).
+- No cloud or external service: `SETUP_WALKTHROUGH.md` is not touched. No database change: no Drizzle migration. Event collection rule (AD-1/AD-2): nothing here returns events.
+- **Security (`security.md`):** the screen reads and writes only through the existing authenticated `graphqlClient`; no user id is sent or logged; no consent value goes to analytics or the console; the force-logout on `UNAUTHENTICATED` stays the only handler.
+
+### Previous story intelligence
+
+- **Story 17.1 (done):** "Names decided here" are the contract (`Query.myConsentStatus`, `Mutation.acceptConsent`, `ConsentStatus`, `AcceptConsentInput`, `UpdateUserSettingsInput.adultConfirmed`, `LEGAL_VERSION_MISMATCH`, `CONSENT_REQUIRED`): use them as they are. The API accepts `personalization: true` only with `adultConfirmed: true` or an existing active consent; an accept of terms only takes no discovery lock; `personalization: null` changes nothing; the fake-auth accounts have `TERMS` rows at the constant. Its Completion Notes record that the web `tsc --noEmit` shows errors in test files and e2e specs it did not touch: record the web baseline before you start. Deferred lines of 17.1 that concern this story: the optional box and the switch-off accept (decided above); `fix-codegen.js` fragility.
+- **Stories 15.7 to 15.10 web parts (merged 2026-12-28):** the flag arm freeze and the settings wait in `use-discovery-events.ts`, `resetDiscoveryClientState`, the panel and its a11y case, the `BlockingLoader` and `ConfirmActionDialog` usage. Their review rounds left deferred items (`deferred-work.md` "Deferred from: code review of story-15-10 ... web part, round 2", "slice review C17 (round 2)"): do not fix them here, but do not make them worse; the one that **is** closed here is "reconcile the default of `personalization_enabled`" (AC 15); the other legal item there, "add the Personalization Data text", is AC 17.
+- **Story 0.56:** CI rejects web documents that name fields the deployed API schema lacks: it is why this story could only start after 17.1 deployed.
+
+### Git intelligence
+
+Latest commits on `master`: `05b6ac2` (merge of PR 541, Story 17.1), `cc99876`, `798804a` (merge of PR 540, web batch `s-C17-web`), `92a31fe` (this batch's decisions). Commit style: `feat(consent): Story 17.1a, <short description>`; fixes `fix(17.1a): ...`; pipeline commits `pipeline(p-17.1a): ...`. Check `git log --oneline -5 origin/master` before the legal files: Stories 17.2 and 17.3 may land first (17.2 edits one Privacy sentence: merge, never overwrite).
+
+### Latest technical information
+
+No new library or version. Radix `Dialog` (via the project's `@/components/ui/dialog`) is the primitive; for a non-dismissable dialog, `onEscapeKeyDown` and `onInteractOutside` call `preventDefault()` and the content has no close button (check that the shared `DialogContent` draws a close "X" by default and hide it for this screen without editing the shared component for everyone: a prop or a class, decided by what the file offers). `@tanstack/react-query` v5: use `retry: false`, `refetchOnWindowFocus: false`, `refetchOnReconnect: false`, `refetchOnMount: false`, `staleTime: Infinity`. `next-intl` `t.rich` takes tag functions for the two links. The a11y virtual screen reader is `@guidepup/virtual-screen-reader` (already a devDependency).
+
+### Project Structure Notes
+
+- New: `apps/web/src/features/consent/{is-consent-exempt-path,use-consent-status,use-accept-consent,consent-gate,consent-screen,adult-confirmation-checkbox}.ts(x)` with tests, `queries.graphql`, `mutations.graphql`; `apps/web/src/lib/state/consent-gate-store.ts` (+ test); `apps/web/src/a11y/consent-screen-*` suites (support file, automated, keyboard, screen reader); `apps/web/e2e/consent-screen.spec.ts`.
+- Modified: `apps/web/src/app/[locale]/layout.tsx`, `components/providers/login-prompt-provider.tsx`, `auth-session-provider.tsx` (+ their tests), `app/[locale]/login/login-content.tsx`, `features/history/use-record-event-view.ts`, `features/settings/use-personalization-controls.ts`, `settings/privacy/personalization-panel.tsx`, `privacy-content.tsx`, `features/discovery/use-discovery-events.ts` (+ tests), `packages/ui/src/core/confirm-action-dialog.tsx` and `.types.ts` (+ test), `apps/web/locales/{en,id}.json`, `apps/web/src/generated/graphql.ts`, `apps/web/e2e/personalization-settings.spec.ts`, the four `apps/web/content/legal/*` files, `_bmad-output/project-rules/frontend-ui.md`, PRD 3.24, spine AD-76, `deferred-work.md`.
+- Not edited, on purpose: `apps/backend`, `packages/database`, `packages/domain`, `packages/analytics`, `design-artifacts/`, the architecture diagram, `Query.events`, the readers of the personalization flag on the server.
+- Conflicts or variances: the epic writes "the follow-up dialog of the login prompt" (AC 10a: the follow-ups that open after `requestLogin()` resolves); the epic's box is shown "only while the server switch is on" and this story adds "and not yet consented" (design decisions).
+
+### References
+
+- [Source: `_bmad-output/planning-artifacts/epics.md`, "Epic 17" and "Story 17.1a"]
+- [Source: `_bmad-output/planning-artifacts/epic-readiness/epic-17-readiness.md`, Gate 1 (G1-8, G1-9), Gate 3 (G3-1 to G3-3), "Owner decisions"]
+- [Source: `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, AD-76, AD-68, AD-69 rules 1 and 2]
+- [Source: PRD `prd.md` 3.21, 3.24 (FR167, FR168), Section 5 "Personalization Data"]
+- [Source: `_bmad-output/implementation-artifacts/17-1-require-consent-on-a-screen-after-the-first-sign-in.md`, "Names decided here", "Deferred items"]
+- [Source: `_bmad-output/implementation-artifacts/deferred-work.md`, "Deferred from: Story 17.1 (2026-12-27)", "Deferred from: code review of story-15-10 ... web part, round 2 (2026-12-28)", "Deferred from: slice review C17 (round 2) (2026-12-28)"]
+- [Source: `_bmad-output/project-rules/frontend-ui.md` (Accessibility, Loaders, Sign-in prompt, The Discovery list is a pinned personal order, The personalization panel), `security.md`, `testing.md`; `_bmad-output/project-context.md`]
+- [Source: `_bmad-output/specs/ritual-session-orchestrator/decisions/p-17.1a.md`, "For every story in this batch", "Story 17.1a"]
+- [Source: `CLAUDE.md` sections 6, 7, 8]
+
+## Global Rules References
+
+- [ ] `_bmad-output/project-context.md` and the area files `frontend-ui.md` (UI, accessibility, state, i18n), `security.md` (the web touches auth and user data), `testing.md` (time in tests, definition of done)
+- [ ] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
+- [ ] Architecture spine `festgrid-architecture-spine.md`: AD-76, AD-68, AD-69 (AD-5: no analytics event; AD-6: locale keys listed; AD-7: no user id in the web call; AD-1/AD-2: no event query)
+- [ ] Infrastructure docs: `docs/infrastructure/index.md` (no infrastructure change; the frontend shard is not touched)
+- [ ] `CLAUDE.md` sections 6 (status moves by the pipeline), 7 (preview branch `claude/p-17.1a-preview`), 8 (legal documents: this story owns the launch text and the `CURRENT_LEGAL_VERSION` reasoning)
+
+## Implementation Plan (Rule-Compliant)
+
+### File Change Plan
+
+- `apps/web/src/features/consent/*` (new), `apps/web/src/lib/state/consent-gate-store.ts` (new): the gate, the screen, the hooks, the shared checkbox, the exempt-path function, the documents.
+- `apps/web/src/app/[locale]/layout.tsx`: mounts `ConsentGate`.
+- `components/providers/login-prompt-provider.tsx`, `auth-session-provider.tsx`, `features/history/use-record-event-view.ts`: the three waits.
+- `app/[locale]/login/login-content.tsx`: the links.
+- `packages/ui/src/core/confirm-action-dialog.tsx` + types + test: `confirmDisabled`.
+- `settings/privacy/personalization-panel.tsx`, `privacy-content.tsx`, `features/settings/use-personalization-controls.ts`: the confirmation, the fallback.
+- `features/discovery/use-discovery-events.ts`: the flag rule.
+- `apps/web/locales/en.json`, `id.json`; `apps/web/src/generated/graphql.ts` (regenerated).
+- `apps/web/content/legal/{terms,privacy}.{en,id}.md`: the launch text.
+- Tests: unit and component tests next to each file; `apps/web/src/a11y/consent-screen-*`; `apps/web/e2e/consent-screen.spec.ts`; `personalization-settings.spec.ts`; the tests that pin the old flag rule.
+- Docs: `_bmad-output/project-rules/frontend-ui.md`, PRD 3.24, spine AD-76, `deferred-work.md`.
+- Not edited, on purpose: see "Project Structure Notes".
+
+### Rule Mapping
+
+- AD-76 rule 1 (the API decides) -> AC 1, 11; rule 2 (terms required; personalization separate, optional, 18+; no birth date) -> AC 1, 3, 13; rule 3 (on writes consent, off withdraws) -> AC 13 (web sends `adultConfirmed`), the existing off path; rule 4 (terms by the screen only at launch) -> AC 1, 8.
+- AD-68 (off by default also with no answer) -> AC 15; AD-69 rule 2 (control only on `control`) -> AC 14.
+- `frontend-ui.md` Loaders (Blocking for "Continue", Non-Blocking for the status read) -> AC 5; Accessibility 1 to 8 -> AC 19; State management (Server / Client Global / local) -> AC 9; i18n -> AC 18; Overlays on Radix primitives -> AC 1, 13; "Every sign-in gate is the popup" -> AC 10a (the prompt is untouched except the wait).
+- `security.md` (force logout on `UNAUTHENTICATED` stays the only handler) -> AC 6.
+- `testing.md` (unhappy path for new logic; time in tests) -> Testing Requirements.
+- `CLAUDE.md` section 8 -> AC 17; section 7 -> branch and preview; section 6 -> the status moves are the pipeline's.
+- Persistent rules: reusable UI in `packages/ui` (one generic prop; the rest is single-use and stays in the app: Gate 2); reusable function in `packages/domain` (none); cloud service (none); analytics events (none); locale keys (listed); state and loader categorized (above); Drizzle migration (none: no schema change).
+
+### Verification Plan
+
+- `pnpm --filter web test` on the touched files (list them in the notes), the three accessibility suites (`pnpm run test:a11y`), `pnpm --filter @festgrid/ui test` for `confirm-action-dialog`, `pnpm --filter web lint` (includes `lint:a11y`), `tsc --noEmit` for web and ui (record the web baseline first), web codegen twice with no diff, `next build` (the layout changes).
+- The end-to-end specs `consent-screen.spec.ts` and `personalization-settings.spec.ts` and a smoke of two signed-in specs that must not meet the screen (`E2E_FAKE_AUTH=1`); the axe run of the screen in light and dark, desktop and phone.
+- The Vercel preview of the pushed commit: the screen with a real new account if one can be made; the owner decides the merge.
+
+## Pre-Coding Approval Gate
+
+- [ ] Scope confirmation (web and legal text only; the design decisions above accepted: optional box only when not yet consented, `null` for no tick, the gate waits while `loading`, `CURRENT_LEGAL_VERSION` stays 1, `confirmDisabled` added to a shared dialog)
+- [ ] Architecture and boundary confirmation
+- [ ] Testing plan confirmation
+- [ ] Explicit human approval state (Default: pending approval). **Not delegated: only the owner answers it.** Already decided by the owner and **not** to be asked again: the readiness decisions D1 to D9; personalization on at launch with an off-by-default opt-in, no counsel review, age asked only in the opt-in; the legal basis is consent; Terms section 13 asks again for a material change; the legal text starts from the owner's draft; the sentence about analytics after sign-out is 17.2's; no `--merge` (the owner looks at the preview).
+- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted (Gates 1 and 3 from the swept readiness report: no prerequisite story; Gate 2: no gap found; the lightweight guard found none)
+
+## Testing Requirements
+
+- [ ] Unit and component tests (Vitest, Testing Library, next-intl test provider, real zustand stores, mocked `graphqlClient` as the neighbouring tests do):
+  - `is-consent-exempt-path`: each exempt route with and without a locale prefix; ordinary pages and `/settings/privacy` not exempt.
+  - gate store: every transition (idle, loading, pending, answered, failed-open), reset on sign-out.
+  - `ConsentGate` / screen: draws nothing for a signed-out visitor, for an exempt path, for `termsAccepted: true`, while loading; draws for `false`; "Continue" disabled until the box is ticked; links have `href`, `target`, the cue; the optional group is absent when `personalizationAvailable` is false, absent when `personalizationConsented` is true, present otherwise; a tick sends `personalization: true, adultConfirmed: true`, no tick sends `personalization: null`; `legalVersion` is the status' value; success hides the screen, resets the Discovery state and refetches `getMySettings` (assert the calls); `LEGAL_VERSION_MISMATCH` refetches and shows the notice; another failure shows the alert, keeps the boxes and re-enables "Continue" (**unhappy path**); "Sign out" calls the sign-out and is disabled while saving; Escape and an outside click do not close it; a status failure does not block and sets `failed-open` (**unhappy path**); `termsAccepted: false` again after an accept (a raised version) shows it again.
+  - The three waits: `requestLogin` resolves only after the gate ends, resolves `false` on sign-out, resolves at once on `failed-open` and when signed in with `answered`; `useRecordEventView` sends nothing while `loading` or `pending` and starts after; `captureTimezone` waits and runs once (the existing provider tests keep passing with an `idle` gate).
+  - Settings: "on" opens the dialog, "Confirm" disabled until ticked, sends `adultConfirmed: true`, cancel leaves the switch off and sends nothing, a save error leaves it off with the toast (**unhappy path**), "off" sends no dialog and no `adultConfirmed`; `confirmDisabled` in `ConfirmActionDialog`; `privacy-content` with no settings answer shows the switch off.
+  - Flag rule: `control` -> `personalized: false`; `test` -> true; `null` after the timeout -> true; not settled -> waits (replace the cases that pin `"test"`).
+  - `LoginContent`: both variants show the sentence and the two links.
+  - Locale parity (`en` and `id` have the same keys) stays green; no key is unused or missing.
+- [ ] Accessibility suites (`apps/web/src/a11y/`): axe, keyboard and virtual screen reader cases for the screen (with and without the optional group, the error state) and the Settings confirm dialog (AC 19).
+- [ ] E2E (Playwright, `apps/web/e2e/consent-screen.spec.ts`, skipped without the signed-in storage state): with `page.route` mocking `myConsentStatus` (`termsAccepted: false`) and `acceptConsent`, the screen appears on the home page, not on `/terms` or `/privacy`, "Continue" enables on the tick, accepting hides it, a second status answer of `termsAccepted: false` shows it again after a reload, "Sign out" signs out; axe on the screen. `personalization-settings.spec.ts` is updated for the dialog. The happy path and one unhappy path (accept fails) are covered.
+- [ ] Existing signed-in specs run with the fake-auth accounts and meet no screen (AC 21).
+
+## Deliverables Checklist
+
+- [ ] The consent screen, the gate store and the three waits
+- [ ] The optional 18+ box, the shared checkbox and the Settings confirmation (`confirmDisabled`)
+- [ ] The sign-in links, the flag rule, the `?? false` fallback
+- [ ] English and Indonesian strings; regenerated `graphql.ts`
+- [ ] The four legal files, both languages, `lastUpdated` set
+- [ ] The tests, the three accessibility suites and the e2e spec
+- [ ] `frontend-ui.md` rule, PRD and AD-76 marks, `deferred-work.md` lines
+- [ ] Completion Notes: legal line, infrastructure-docs line, the exact test files and commands that ran, the preview URL
+
+## Out of Scope
+
+- Any change to `apps/backend`, `packages/database` or `packages/domain` (Story 17.1 is done), including refusing `acceptConsent(personalization: true)` while the server switch is off.
+- Server-side enforcement of the Terms (refusing other writes of an account that has not accepted): backlog row `FIND-261227-s2r`.
+- The analytics identity reset on sign-out and the one Privacy sentence about it: **Story 17.2**.
+- The hardening items (17.3), the load test and plan limits (17.4).
+- Self-service deletion and export of consent records (`IDEA-261227-pej`); counsel review (`FIND-261227-skw`); consent for analytics of signed-out visitors (`FIND-261227-9k2`).
+- Editing `design-artifacts/` (the next `bmad-ux` run records the screen).
+- The deferred items of the web batch's reviews (second-tab reset, in-flight saves during a session change, and the rest listed in `deferred-work.md`), except the `personalization_enabled` default reconciliation closed by AC 15.
+- No gate found a blocking gap, so there is no prerequisite story key.
+
+### Deferred items (the dev adds these lines to `deferred-work.md` under "Deferred from: Story 17.1a")
+
+- Server-side enforcement of the terms is still the backlog row `FIND-261227-s2r`: a client that skips the screen can still call every other mutation.
+- The gate asks once per page load; a user who keeps a tab open across a legal version change sees the screen at the next page load only.
+- The screen is not in `design-artifacts/` yet (EXPERIENCE.md, DESIGN.md): the next `bmad-ux` run records it.
+
+## Definition of Done
+
+- [ ] AC satisfaction: AC 1 to 22
+- [ ] Required tests passing (the touched web and ui files, the three accessibility suites, the e2e specs that can run; the whole-suite proof is the CI of the pull request, which the owner merges after the preview)
+- [ ] Lint and type checks passing for touched packages (`web` including `lint:a11y`, `ui`)
+- [ ] Accessibility: the screen and the Settings dialog have a case in the three suites under `apps/web/src/a11y/` (axe, keyboard, screen reader; `pnpm run test:a11y`), icon-only controls use `IconButton` (none planned), and `frontend-ui.md` "Accessibility" rules 1 to 8 are met
+- [ ] Legal documents: both languages of both documents changed together, `lastUpdated` set in four files, the `CURRENT_LEGAL_VERSION` reasoning in the Completion Notes
+- [ ] Generated file committed; codegen clean on a second run
+- [ ] The pull request has merged `origin/master` first (merge, never rebase); the Vercel preview URL is read from the status of the pushed commit; no `--merge`
+
+## Completion Status
+
+- [ ] Not started. Ultimate context engine analysis completed - comprehensive developer guide created.
+
+## Dev Agent Record
+
+### Agent Model Used
+
+Claude Sonnet 5.5 (`claude-sonnet-5-5`): story creation 2026-12-28.
+
+### Debug Log References
+
+### Completion Notes List
+
+### File List
+
+### Change Log
+
+- 2026-12-28: Story created (`bmad-create-story`) from `epics.md` "Story 17.1a", the Epic 17 readiness report (swept), the owner's decisions file for batch `p-17.1a`, Story 17.1's contract and the owner's private legal draft.
