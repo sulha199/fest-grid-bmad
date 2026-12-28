@@ -4919,3 +4919,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:settings],
      note: "Deferred from: slice review C17 (round 1) (2026-12-28). About 20 findings."}
+
+  FIND-261228-wum:
+    {type: finding, status: backlog, created: 2026-12-28, impact: internal, effort: m,
+     title: "Slice C17 web review round 2: anonymous request in flight at first sign-in, empty state with no retry after a failed fetch, focus slot after Undo, favorite race with an in-flight page, dropped queued save, count and impression keys, pull jitter, missing browser and a11y suite coverage",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:settings],
+     note: "Deferred from: slice review C17 (round 2) (2026-12-28). About 14 findings."}
