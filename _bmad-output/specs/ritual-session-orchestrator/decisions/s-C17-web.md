@@ -118,3 +118,8 @@ The API half (batch `s-C17-api`, pull request 508) is merged and deployed (2026-
 - Question: Story 15.10 (Control personalization in Settings), review round 2 (last). The story (AC 15, AC 3, migration 0114, the page's `personalizationEnabled ?? true`, the test fixtures) says personalization is ON by default. The architecture spine AD-68, amended 2026-12-27 (AD-76, `festgrid-architecture-spine.md` line 4289), says `user_settings.personalization_enabled` default is **false**, also with no settings row, and backlog row FIND-261227-skw records 'launch with opt-in first'. The story header says the spine wins. The story never records this deviation. Which should the review record?
 - Answer: Keep true until Epic 17. Given by the root under the owner's delegation, not by the owner in person (the script words every answer as the owner's).
 - Request: 8ce24dba-c7a8-4475-a37d-954d60266ace
+
+## Story 15.10: after the second review, 2026-12-28 (root, under the owner's delegation)
+
+- Fix the 3 open items of "Review Findings (round 2)" in one small session, with no further story review, then set Story 15.10 to `done` in the story file and in `sprint-status.yaml`. Same handling as Stories 15.8 and 15.9; the end-of-slice review and CI check the result. (root, applying the owner's delegation of 2026-12-27; reported to the owner)
+- The end-of-slice review checks these 3 fixes in the code, first that a refetch in flight cannot bring the old switch value back. (root)

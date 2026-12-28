@@ -1887,3 +1887,10 @@ Not implemented here per this investigation's explicit scope (investigation only
 ## Deferred from: code review of story-15-10-control-personalization-in-settings, web part (2026-12-27)
 
 - After the switch goes off or after a reset, `resetDiscoveryClientState` empties the pinned list and the `['discovery']` queries of the tab that made the change only (the store is in memory). A second tab of the same browser keeps showing the old personal order until it reloads or the user signs out. This follows from the design of Story 15.7's in-memory store; a `BroadcastChannel` or a refetch of `getMySettings` on focus would fix it (`FIND-261227-zew`).
+
+## Deferred from: code review of story-15-10-control-personalization-in-settings, web part, round 2 (2026-12-28)
+
+- A save or reset in flight while the session changes resumes in the new visit: `resetDiscoveryClientState` clears the new visit's pinned list and `setQueryData` writes into a settings key without a user id; Story 15.8 flows compare `visitGeneration()`, `use-personalization-controls.ts` does not.
+- The panel is mounted conditionally; a failed or `personalizationAvailable: false` refetch of `getMySettings` during a save or reset replaces the page or removes the panel, losing focus and the blocking loader mid-work.
+- A reset whose answer is lost after the server applied it shows "Could not save" and leaves the client list unchanged until the next read.
+- Before the server switch is turned on: add the Personalization Data text (FR149, FR153) to `apps/web/content/legal/{terms,privacy}.{en,id}.md`, and reconcile the default of `personalization_enabled`: the spine (AD-68 amended, AD-76) says `false`, the column, the story and the web fallback say `true`; owner answer 2026-12-28: keep `true` until Epic 17.
