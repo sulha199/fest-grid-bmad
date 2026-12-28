@@ -118,7 +118,7 @@ export function createPullGesture(options: PullToRefreshOptions = {}) {
   };
 }
 
-const OVERLAY_SELECTOR = '[role="dialog"], [role="alertdialog"]';
+const OVERLAY_SELECTOR = '[role="dialog"], [role="alertdialog"], [role="menu"]';
 
 /**
  * True while a modal overlay is open (the event modal, the sign-in prompt, the location dialog, the registration sheet: all Radix dialogs) or

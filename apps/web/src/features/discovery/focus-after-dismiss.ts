@@ -86,3 +86,33 @@ export function focusAfterDismiss(slot: number | null, toastTestId?: string): vo
     if (!active || active === document.body || active.closest("[data-event-actions-menu]")) place()
   }, RECLAIM_MS)
 }
+
+/** True while keyboard focus sits inside a toast (the "Urungkan" button just activated); read before the toast goes away. */
+export function isFocusInToast(): boolean {
+  return !!document.activeElement?.closest("[data-sonner-toast]")
+}
+
+/** Where a restored card stands among the shown cards (the shown order of the store is the DOM order of the cards), or null when it is not shown. */
+export function findRestoredCardSlot(shownIds: readonly string[], eventId: string): number | null {
+  const index = shownIds.indexOf(eventId)
+  return index < 0 ? null : index
+}
+
+/**
+ * After a stored Undo (Story 15.8 AC 14, WCAG 2.4.3): the toast's action unmounted, so focus would fall to `body`. Move it to the restored card's
+ * link, or to the page heading when the card is not on the page (a refresh or rebuild dropped it). Placed after the render and once more after
+ * `RECLAIM_MS`, and only while focus is still on `body` or in a toast: never when the user has moved on.
+ */
+export function focusRestoredCard(slot: number | null): void {
+  const place = () => {
+    const active = document.activeElement
+    if (active && active !== document.body && !active.closest("[data-sonner-toast]")) return
+    const cards = Array.from(document.querySelectorAll<HTMLElement>(CARD))
+    const link = slot === null ? null : (cards[slot]?.querySelector<HTMLElement>(CARD_LINK) ?? null)
+    const heading = document.querySelector<HTMLElement>("h1")
+    if (!link && heading && !heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1")
+    ;(link ?? heading)?.focus()
+  }
+  window.setTimeout(place, 0)
+  window.setTimeout(place, RECLAIM_MS)
+}

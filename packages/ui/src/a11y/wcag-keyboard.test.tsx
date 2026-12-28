@@ -1499,7 +1499,7 @@ describe('keyboard: Scout location dialog (Story 16.7)', () => {
   });
 });
 
-const listOptions = <ListOptionsMenu items={[{ label: 'Refresh', onClick: () => undefined }]} triggerLabel="List options" triggerClassName={PLAIN_OVERFLOW_TRIGGER_CLASS} />;
+const listOptions = <ListOptionsMenu items={[{ label: 'Refresh', onClick: () => undefined, brand: true }]} triggerLabel="List options" triggerClassName={PLAIN_OVERFLOW_TRIGGER_CLASS} />;
 
 describe('keyboard: Discovery list options (Story 15.7)', () => {
   it('the three dots open the menu with Enter, focus lands on "Refresh", Escape closes it and returns focus to the trigger', async () => {

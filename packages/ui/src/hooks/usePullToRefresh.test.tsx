@@ -1,5 +1,6 @@
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { createPullGesture, isOverlayOpenOrTouched, PULL_TO_REFRESH_DEFAULTS, usePullToRefresh } from './usePullToRefresh';
 
 describe('createPullGesture (Story 15.7 AC 7: the state machine)', () => {
@@ -151,6 +152,24 @@ describe('usePullToRefresh (touch listeners)', () => {
     touch('touchend', 170);
     expect(onRefresh).toHaveBeenCalledTimes(1);
     expect(getByTestId('view').textContent).toBe('idle:0');
+  });
+
+  it('does not start a pull while a card three-dots menu (role="menu", no onOpenChange) is open', () => {
+    const onRefresh = vi.fn();
+    render(
+      <>
+        <Harness enabled onRefresh={onRefresh} />
+        <EventActionsMenu items={[{ label: 'Not interested', onClick: () => {} }]} triggerLabel="Card dots" horizontal />
+      </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Card dots' }));
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    touch('touchstart', 0);
+    touch('touchmove', 60);
+    touch('touchmove', 170);
+    touch('touchend', 170);
+    expect(onRefresh).not.toHaveBeenCalled();
+    expect(screen.getByTestId('view').textContent).toBe('idle:0');
   });
 
   it('does not refresh when released early or cancelled', () => {

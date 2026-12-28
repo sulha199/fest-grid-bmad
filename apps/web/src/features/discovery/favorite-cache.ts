@@ -1,7 +1,11 @@
 import type { QueryClient } from "@tanstack/react-query"
 
-/** The cards live under `['events']` (filtered lists, the calendar) and `['discovery']` (the pinned list). */
-const CARD_KEYS = [["events"], ["discovery"]] as const
+/**
+ * The cards live under `['events']` (filtered lists, the calendar, the feed), `['discovery']` (the pinned list) and `['favoriteEvents']` (the
+ * Favorites page). This file is the one place that writes a favorite into them: the list page (optimistic flip, rollback, confirm) and the
+ * detail page (`confirmFavorite`) both use it, so the two can never disagree about a card.
+ */
+const CARD_KEYS = [["events"], ["discovery"], ["favoriteEvents"]] as const
 
 interface CardLike {
   id: string
@@ -18,9 +22,10 @@ function mapCards(old: any, change: (item: CardLike) => CardLike): any {
   return old
 }
 
-function setFavorite(eventId: string, favorited: boolean, onlyWhen?: boolean) {
+function setFavorite(eventId: string, favorited: boolean, onlyWhen?: boolean, serverCount?: number) {
   return (item: CardLike): CardLike => {
     if (item.id !== eventId) return item
+    if (serverCount !== undefined) return { ...item, isFavorited: favorited, favoriteCount: serverCount }
     const current = !!item.isFavorited
     if (current === favorited || (onlyWhen !== undefined && current !== onlyWhen)) return item
     return { ...item, isFavorited: favorited, favoriteCount: Math.max(0, (item.favoriteCount ?? 0) + (favorited ? 1 : -1)) }
@@ -65,7 +70,10 @@ export function rollbackFavorite(queryClient: QueryClient, eventId: string, prev
   }
 }
 
-/** The server's answer wins: a page fetched while the toggle ran may have overwritten the optimistic flip, so make every card say what the server says. */
-export function confirmFavorite(queryClient: QueryClient, eventId: string, favorited: boolean): void {
-  for (const key of CARD_KEYS) queryClient.setQueriesData({ queryKey: key }, (old: any) => mapCards(old, setFavorite(eventId, favorited)))
+/**
+ * The server's answer wins: a page fetched while the toggle ran may have overwritten the optimistic flip, so make every card say what the server says.
+ * With the server's `favoriteCount` (the detail page has no optimistic flip in the lists) the count is set as it is; without it a ±1 is applied once.
+ */
+export function confirmFavorite(queryClient: QueryClient, eventId: string, favorited: boolean, favoriteCount?: number): void {
+  for (const key of CARD_KEYS) queryClient.setQueriesData({ queryKey: key }, (old: any) => mapCards(old, setFavorite(eventId, favorited, undefined, favoriteCount)))
 }

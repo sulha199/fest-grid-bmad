@@ -6,6 +6,7 @@ import { graphqlClient } from "@/lib/graphql-client"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { discoveryCardAnalytics, FROM_DISCOVERY } from "@/features/discovery/discovery-card-analytics"
+import { confirmFavorite } from "@/features/discovery/favorite-cache"
 import { useLoginPrompt } from "@/components/providers/login-prompt-provider"
 import { useNotInterested } from "@/features/discovery/use-not-interested"
 import { canReturnToList } from "@/features/discovery/can-return-to-list"
@@ -323,41 +324,9 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
         }
       })
 
-      // Sync whichever list (feed/home/favorites) the user opened this detail view
-      // from -- each list owns its own react-query cache entry, and none of them
-      // are otherwise touched by this mutation.
-      const patchListCache = (queryKeyPrefix: unknown[]) => {
-        queryClient.setQueriesData({ queryKey: queryKeyPrefix }, (old: unknown) => {
-          const typedOld = old as any
-          if (!typedOld?.pages) return typedOld
-          return {
-            ...typedOld,
-            pages: typedOld.pages.map((page: any) => {
-              if (!page?.events?.items) return page
-              return {
-                ...page,
-                events: {
-                  ...page.events,
-                  items: page.events.items.map((item: any) => {
-                    if (item.id !== variables.eventId) return item
-                    return { ...item, isFavorited: data.toggleFavorite.isFavorited, favoriteCount: data.toggleFavorite.favoriteCount }
-                  }),
-                },
-              }
-            }),
-          }
-        })
-      }
-
-      // `setQueriesData` matches by key PREFIX (no `exact: true` given), so the
-      // ["events"] filter already reaches both home's ["events", {...}] queries
-      // AND feed's ["events", "feed", {...}] queries in one call -- patching
-      // ["events", "feed"] separately would double-apply the favoriteCount
-      // delta to the feed cache.
-      patchListCache(["events"])
-      patchListCache(["favoriteEvents"])
-      // Story 15.7: the pinned Discovery list's cached cards (pages shaped `page.events.items`, the `events` alias of `getDiscovery`).
-      patchListCache(["discovery"])
+      // Sync every cached list (feed, home, favorites, the pinned Discovery list) through the one helper the list page uses too
+      // (`favorite-cache.ts`), with the server's own count: one mechanism, so the list behind an open modal and this page cannot diverge.
+      confirmFavorite(queryClient, String(variables.eventId), data.toggleFavorite.isFavorited, data.toggleFavorite.favoriteCount)
     },
   })
 
@@ -1315,7 +1284,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
           onOpenChange: setIsCalendarDialogOpen,
           triggerRef: calendarTriggerRef,
           // The opening control can be gone on close (the event ended, the panel variant swapped): focus goes to the header kebab.
-          getFallbackFocus: () => document.querySelector<HTMLElement>("[data-event-actions-menu]"),
+          getFallbackFocus: () => document.querySelector<HTMLElement>("[data-event-detail-menu]"),
         },
         // Ended event (owner, 2026-12-05): the notice above the title and a favorite and share row under it; the page route hides
         // both at lg, where the side card shows the ended state.
@@ -1429,7 +1398,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     // The menu item unmounts with the menu: the kebab is what a closed sign-in popup hands focus back to.
     if (!session) {
       // The event popup can sit on top of the event page: its kebab is the last one in the document.
-      const kebabs = document.querySelectorAll<HTMLElement>("[data-event-actions-menu]")
+      const kebabs = document.querySelectorAll<HTMLElement>("[data-event-detail-menu]")
       kebabs[kebabs.length - 1]?.focus()
     }
     openAfterSignIn(open)
@@ -1459,7 +1428,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     })
   }
   const showKebab = !isPending && !error && !!mappedProps
-  const pageKebab = showKebab ? <EventActionsMenu items={kebabItems} triggerLabel={t("moreActionsButtonLabel")} triggerClassName={PAGE_ROUND_BUTTON_CLASS} /> : null
+  const pageKebab = showKebab ? <EventActionsMenu items={kebabItems} triggerLabel={t("moreActionsButtonLabel")} triggerClassName={PAGE_ROUND_BUTTON_CLASS} detail /> : null
   // Owner prototype 2026-12-20: on phones Share and Favorite sit in the floating header (the bar is status + CTA); from `lg` the side card has them.
   const pageHeaderActions = (
     <>
@@ -1474,6 +1443,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       items={kebabItems}
       triggerLabel={t("moreActionsButtonLabel")}
       triggerClassName={PAGE_ROUND_BUTTON_CLASS}
+      detail
     />
   ) : null
 

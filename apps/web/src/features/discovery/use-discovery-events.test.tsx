@@ -5,7 +5,7 @@ import { setupServer } from 'msw/node'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { DiscoveryList, DiscoverySource } from '@/generated/graphql'
-import { useDiscoveryListStore, selectShownIds, bumpListEpoch, batchGuard, MAX_PINNED_ENTRIES } from '@/lib/state/discovery-list-store'
+import { useDiscoveryListStore, selectShownIds, bumpListEpoch, batchGuard, MAX_PINNED_ENTRIES, getFrozenPersonalized } from '@/lib/state/discovery-list-store'
 import { useViewerLocationStore } from '@/lib/state/viewer-location-store'
 import { resetDiscoveryVisitForTests, useDiscoveryEvents } from './use-discovery-events'
 
@@ -795,6 +795,16 @@ describe('review round 3: current list and the frozen arm', () => {
     expect(useDiscoveryListStore.getState().currentList).toBe(DiscoveryList.Anytime)
   })
 
+  it('a clear() with the page mounted and the viewer unchanged freezes the arm and the day again (a new visit)', async () => {
+    flagResult = { settled: true, variant: 'control' }
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    const viewer = (result.current.queryKey[1] as { viewer: string }).viewer
+    await waitFor(() => expect(getFrozenPersonalized(viewer)).toBe(false))
+    act(() => useDiscoveryListStore.getState().clear())
+    await waitFor(() => expect(getFrozenPersonalized(viewer)).toBe(false))
+  })
+
   it('a slow settings answer does not freeze the arm: a late answer with the control arm is honoured', async () => {
     api.settingsDelayMs = 300
     flagResult = { settled: true, variant: 'control' }
@@ -841,6 +851,24 @@ describe('the next batch (Story 15.9 AC 17, 18, 19, 22)', () => {
     expect(pinnedList().entries.slice(40).map((e) => [e.id, e.source])).toEqual(range('n', 5).map((id) => [id, DiscoverySource.Own]))
     expect(pinnedList().nextBatchCalls).toBe(1)
     expect(batchCalls()).toHaveLength(1)
+  })
+
+  it('Not interested (15.8) with the next batch (15.9): dismissed ids do not move the trigger and stay in excludeIds', async () => {
+    api.bucket = range('b', 40)
+    api.batch = range('n', 5)
+    const { result } = mountList()
+    await waitFor(() => expect(result.current.items).toHaveLength(10))
+    await flush()
+    api.marked = ['b1', 'b2', 'b3', 'b4', 'b5']
+    act(() => { for (const id of api.marked) useDiscoveryListStore.getState().dismiss(id) })
+    await flush()
+    expect(batchCalls()).toHaveLength(0) // 30 of 40 unrequested: dismissals alone do not start it
+    await act(async () => { await result.current.fetchNextPage() })
+    // The same crossing as without dismissals (20 unrequested): the count is of unrequested entries, which a dismissal cannot change.
+    await waitFor(() => expect(batchCalls()).toHaveLength(1))
+    expect(batchCalls()[0]).toMatchObject({ excludeIds: range('b', 40) }) // dismissed ids included: the server must not offer them again
+    await waitFor(() => expect(pinnedList().entries).toHaveLength(45))
+    expect(result.current.items.map((e) => e.id)).not.toContain('b1')
   })
 
   it('a batch card is loaded by an ids call with limit 10 (AC 19)', async () => {

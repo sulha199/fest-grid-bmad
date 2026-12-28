@@ -390,3 +390,27 @@ describe('locale keys (AC 18)', () => {
     for (const value of [...Object.values(en), ...Object.values(id)]) expect(String(value).length).toBeGreaterThan(0);
   });
 });
+
+describe('keyboard only (slice review C17, WCAG 2.1.1 and 2.4.3)', () => {
+  it('the switch is reached by Tab and toggled by Space; the reset button is the next stop, Enter opens the dialog, Tab stays inside it, Tab reaches Confirm and Escape returns focus to the button', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const sw = await personalSwitch();
+    const button = await resetButton();
+    sw.focus();
+    await user.keyboard(' ');
+    await waitFor(() => expect(api.enabled).toBe(false));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).not.toBeChecked());
+    button.focus();
+    await user.keyboard('{Enter}');
+    const dialog = await screen.findByRole('alertdialog', { name: 'Reset personalization?' });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    for (let i = 0; i < 4; i += 1) {
+      await user.tab();
+      expect(dialog.contains(document.activeElement)).toBe(true); // the focus never leaves the dialog
+    }
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+});

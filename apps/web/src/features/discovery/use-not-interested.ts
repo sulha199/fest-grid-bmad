@@ -1,11 +1,12 @@
 "use client"
 
-import { useCallback, useRef } from "react"
+import { useCallback } from "react"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { useSetNotInterestedMutation } from "@/generated/graphql"
 import { graphqlClient } from "@/lib/graphql-client"
-import { useDiscoveryListStore, visitGeneration } from "@/lib/state/discovery-list-store"
+import { selectShownIds, useDiscoveryListStore, visitGeneration } from "@/lib/state/discovery-list-store"
+import { findRestoredCardSlot, focusRestoredCard, isFocusInToast } from "./focus-after-dismiss"
 
 /** The Undo toast stays at least this long (AC 14: at least 5 s); sonner also holds it while it has focus or the pointer is over it. */
 export const NOT_INTERESTED_TOAST_MS = 6000
@@ -43,18 +44,25 @@ useDiscoveryListStore.subscribe(() => {
   }
 })
 
+/**
+ * "One save per event" and "the calls of one event run in order" hold across every hook instance (the list page and the event modal over it
+ * each mount one), so the maps are module state, keyed by the visit: after a `clear()` an old promise of the same event is never reused.
+ */
+const tail = new Map<string, Promise<unknown>>()
+const inFlight = new Map<string, Promise<boolean>>()
+const callKey = (generation: number, eventId: string) => `${generation}:${eventId}`
+
 /** The `data-testid` of the toast made for one dismissal (a counter, never an event id): `focusAfterDismiss` finds this toast's action by it. */
 export const notInterestedToastTestId = (n: number) => `not-interested-toast-${n}`
 
 export function useNotInterested() {
   const t = useTranslations("NotInterested")
   const { mutateAsync } = useSetNotInterestedMutation(graphqlClient)
-  const tail = useRef(new Map<string, Promise<unknown>>())
-  const inFlight = useRef(new Map<string, Promise<boolean>>())
 
   const send = useCallback(
     (eventId: string, value: boolean, generation: number): Promise<boolean> => {
-      const previous = tail.current.get(eventId) ?? Promise.resolve()
+      const key = callKey(generation, eventId)
+      const previous = tail.get(key) ?? Promise.resolve()
       const run = previous
         .catch(() => undefined)
         .then(async () => {
@@ -67,9 +75,9 @@ export function useNotInterested() {
             return false
           }
         })
-      tail.current.set(eventId, run)
+      tail.set(key, run)
       void run.then(() => {
-        if (tail.current.get(eventId) === run) tail.current.delete(eventId)
+        if (tail.get(key) === run) tail.delete(key)
       })
       return run
     },
@@ -82,8 +90,16 @@ export function useNotInterested() {
       if (generation !== visitGeneration()) return
       const stored = await send(eventId, false, generation)
       if (generation !== visitGeneration()) return
-      if (stored) useDiscoveryListStore.getState().restore(eventId)
-      else toast.error(t("undoFailed"))
+      if (stored) {
+        // A keyboard user activated "Urungkan": that button unmounts with the toast, so focus is handed to the restored card (never `body`).
+        const focusWasInToast = isFocusInToast()
+        const state = useDiscoveryListStore.getState()
+        state.restore(eventId)
+        if (focusWasInToast) {
+          const after = useDiscoveryListStore.getState()
+          focusRestoredCard(findRestoredCardSlot(after.currentList ? selectShownIds(after, after.currentList, after.viewer) : [], eventId))
+        }
+      } else toast.error(t("undoFailed"))
     },
     [send, t],
   )
@@ -93,9 +109,10 @@ export function useNotInterested() {
    */
   const markNotInterested = useCallback(
     (eventId: string, onToast?: (toastTestId: string) => void): Promise<boolean> => {
-      const running = inFlight.current.get(eventId)
-      if (running) return running
       const generation = visitGeneration()
+      const key = callKey(generation, eventId)
+      const running = inFlight.get(key)
+      if (running) return running
       useDiscoveryListStore.getState().dismiss(eventId)
       const testId = notInterestedToastTestId((toastCounter += 1))
       const toastId = toast(t("hiddenToast"), {
@@ -117,9 +134,9 @@ export function useNotInterested() {
         }
         return stored
       })()
-      inFlight.current.set(eventId, run)
+      inFlight.set(key, run)
       void run.finally(() => {
-        if (inFlight.current.get(eventId) === run) inFlight.current.delete(eventId)
+        if (inFlight.get(key) === run) inFlight.delete(key)
       })
       return run
     },

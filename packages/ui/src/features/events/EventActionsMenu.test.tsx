@@ -11,6 +11,21 @@ const twoItems = () => [
 ];
 
 describe('EventActionsMenu', () => {
+  it('marks a list trigger data-event-actions-menu and the detail kebab data-event-detail-menu, never both', () => {
+    render(
+      <>
+        <EventActionsMenu items={twoItems()} triggerLabel="List dots" />
+        <EventActionsMenu items={twoItems()} triggerLabel="Detail kebab" detail />
+      </>,
+    );
+    const list = screen.getByRole('button', { name: 'List dots' });
+    const detail = screen.getByRole('button', { name: 'Detail kebab' });
+    expect(list).toHaveAttribute('data-event-actions-menu');
+    expect(list).not.toHaveAttribute('data-event-detail-menu');
+    expect(detail).toHaveAttribute('data-event-detail-menu');
+    expect(detail).not.toHaveAttribute('data-event-actions-menu');
+  });
+
   afterEach(cleanup);
 
   it('renders nothing without an item', () => {

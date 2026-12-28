@@ -212,4 +212,44 @@ describe('useNotInterested (Story 15.8)', () => {
     expect(toastMock).toHaveBeenNthCalledWith(1, expect.any(String), expect.objectContaining({ testId: ids[0] }))
     expect(ids.join('')).not.toMatch(/[ab]$/) // a counter, never an event id
   })
+
+  it('two hook instances (the list page and the modal over it) share one save and one toast for the same event', async () => {
+    api.saveDelayMs = 40
+    const first = renderHook(() => useNotInterested(), { wrapper })
+    const second = renderHook(() => useNotInterested(), { wrapper })
+    let one!: Promise<boolean>
+    let two!: Promise<boolean>
+    act(() => {
+      one = first.result.current.markNotInterested('b')
+      two = second.result.current.markNotInterested('b')
+    })
+    await act(async () => { await Promise.all([one, two]) })
+    expect(toastMock).toHaveBeenCalledTimes(1)
+    expect(calls.filter((c) => c.value === true)).toHaveLength(1)
+  })
+
+  it('after a clear() (reset, switch) the same event is dismissed again with its own toast and save, not the old in-flight promise', async () => {
+    api.saveDelayMs = 40
+    const { result } = renderHook(() => useNotInterested(), { wrapper })
+    act(() => { void result.current.markNotInterested('b') })
+    act(() => useDiscoveryListStore.getState().clear())
+    act(() => useDiscoveryListStore.getState().pin(DiscoveryList.Anytime, { ids: ['a', 'b', 'c'], source: DiscoverySource.Own, generatedAt: null }, { viewer: 'u1', day: '2026-12-27' }))
+    await act(async () => { await result.current.markNotInterested('b') })
+    expect(toastMock).toHaveBeenCalledTimes(2)
+    expect(shown()).toEqual(['a', 'c'])
+    expect(calls.filter((c) => c.value === true).length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('a keyboard Undo (focus on the toast button) hands focus to the restored card link, not body', async () => {
+    document.body.innerHTML = '<h1>Discover</h1><div data-discovery-card><a href="#" data-event-card-link>a</a></div><div data-discovery-card><a href="#" data-event-card-link>b</a></div><div data-discovery-card><a href="#" data-event-card-link>c</a></div><li data-sonner-toast><button data-button id="undo">Urungkan</button></li>'
+    useDiscoveryListStore.getState().setCurrentList(DiscoveryList.Anytime)
+    const { result } = renderHook(() => useNotInterested(), { wrapper })
+    await act(async () => { await result.current.markNotInterested('b') })
+    const undo = (toastMock.mock.calls[0] as unknown as [string, { action: { onClick: () => void } }])[1].action
+    document.getElementById('undo')!.focus()
+    await act(async () => { undo.onClick() })
+    document.querySelector('[data-sonner-toast]')!.remove() // the toast unmounts with the activated button
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelectorAll('[data-event-card-link]')[1]))
+    document.body.innerHTML = ''
+  })
 })

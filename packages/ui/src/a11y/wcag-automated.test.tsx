@@ -710,7 +710,7 @@ describe('axe: the price section (Story 12.6 Part B)', () => {
 });
 
 const pullLabels = { pullStart: 'Keep pulling to refresh', pullArmed: 'Release to refresh', pullCancelHint: 'Slide up to cancel', building: 'Building your list…' };
-const listOptions = <ListOptionsMenu items={[{ label: 'Refresh', onClick: () => undefined }]} triggerLabel="List options" triggerClassName={PLAIN_OVERFLOW_TRIGGER_CLASS} />;
+const listOptions = <ListOptionsMenu items={[{ label: 'Refresh', onClick: () => undefined, brand: true }]} triggerLabel="List options" triggerClassName={PLAIN_OVERFLOW_TRIGGER_CLASS} />;
 
 describe('Discovery list options and pull indicator (Story 15.7)', () => {
   it('the title row with its actions slot (the plain three dots), closed and with the menu open', async () => {

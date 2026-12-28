@@ -283,16 +283,20 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
   // The arm is frozen from a real settings answer only: when the wait ended by timeout, a later answer may still say a control arm exists.
   // Frozen in an effect (a render that is discarded must not freeze it), together with the visit day.
   const settingsAnswered = !signedIn || settingsQuery.status !== "pending"
+  // A `clear()` with the page mounted and the viewer unchanged (personalization switched off or on, a reset on the Privacy page) starts a new visit:
+  // the generation is a dependency of both freezing effects, so the arm and the day are frozen again and a late flag or the midnight change cannot
+  // alter the query key mid-visit. The store's `clear()` also sets state, which re-renders this hook, so the value is read fresh.
+  const generation = visitGeneration()
   useEffect(() => {
     if (ready && settingsAnswered && getFrozenPersonalized(viewer) === undefined) freezePersonalized(viewer, personalizedNow)
-  }, [ready, settingsAnswered, viewer, personalizedNow])
+  }, [ready, settingsAnswered, viewer, personalizedNow, generation])
   const personalized = !enabled ? (storePersonalized ?? true) : (frozenPersonalized ?? personalizedNow)
 
   // The day is frozen only once the viewer's zone has settled (before that the zone is a guess); the query is off until then.
   const day = !enabled ? (storeDay ?? (timezoneSettled ? peekVisitDay(timezone) : "")) : timezoneSettled ? peekVisitDay(timezone) : ""
   useEffect(() => {
     if (enabled && timezoneSettled) getVisitDay(timezone)
-  }, [enabled, timezoneSettled, timezone])
+  }, [enabled, timezoneSettled, timezone, generation])
   const queryKey = useMemo(
     () => ["discovery", { viewer, list, day, timezone, personalized }] as const,
     [viewer, list, day, timezone, personalized],

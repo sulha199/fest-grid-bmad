@@ -8,6 +8,18 @@ const ids = (client: QueryClient, key: unknown[]) =>
   (client.getQueryData<any>(key)?.pages ?? []).flatMap((page: any) => page.events.items.map((i: any) => `${i.id}:${i.isFavorited}`))
 
 describe('favorite toggle cache (review round 3)', () => {
+  it('confirmFavorite with the server count sets the count as given in events, discovery and favoriteEvents (the detail page path), never a second ±1', () => {
+    const client = new QueryClient()
+    client.setQueryData(['discovery', { viewer: 'u1' }], pagesOf(['a']))
+    client.setQueryData(['events', 'feed', {}], pagesOf(['a']))
+    client.setQueryData(['favoriteEvents'], pagesOf(['a']))
+    confirmFavorite(client, 'a', true, 7)
+    confirmFavorite(client, 'a', true, 7)
+    for (const key of [['discovery', { viewer: 'u1' }], ['events', 'feed', {}], ['favoriteEvents']]) {
+      expect(client.getQueryData<any>(key).pages[0].events.items[0]).toMatchObject({ isFavorited: true, favoriteCount: 7 })
+    }
+  })
+
   it('flips one card in every cache and rolls back only that card', () => {
     const client = new QueryClient()
     client.setQueryData(['discovery', { viewer: 'u1' }], pagesOf(['a', 'b']))

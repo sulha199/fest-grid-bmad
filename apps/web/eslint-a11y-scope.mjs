@@ -15,6 +15,8 @@ export const a11yFiles = [
   "src/app/[[]locale]/history/history-content.tsx",
   "src/app/[[]locale]/settings/privacy/privacy-content.tsx",
   "src/app/[[]locale]/settings/privacy/keep-history-off-dialog.tsx",
+  // Story 15.10 (slice review C17): the personalization panel (switch, confirm dialog, status).
+  "src/app/[[]locale]/settings/privacy/personalization-panel.tsx",
   // Story 12.4 part B: the first-party "link no longer available" page served by `/go/[id]`.
   "src/app/[[]locale]/link-unavailable/**/*.{ts,tsx}",
   // Story 12.10 part B (B4.6, review patch): the three new first-party `/go/` pages and their shared components.

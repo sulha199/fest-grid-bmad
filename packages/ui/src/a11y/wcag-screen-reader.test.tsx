@@ -980,7 +980,7 @@ describe('screen reader: the app header', () => {
 });
 
 const pullLabels = { pullStart: 'Keep pulling to refresh', pullArmed: 'Release to refresh', pullCancelHint: 'Slide up to cancel', building: 'Building your list…' };
-const listOptions = <ListOptionsMenu items={[{ label: 'Refresh', onClick: () => undefined }]} triggerLabel="List options" triggerClassName={PLAIN_OVERFLOW_TRIGGER_CLASS} />;
+const listOptions = <ListOptionsMenu items={[{ label: 'Refresh', onClick: () => undefined, brand: true }]} triggerLabel="List options" triggerClassName={PLAIN_OVERFLOW_TRIGGER_CLASS} />;
 
 describe('screen reader: Discovery list options and pull indicator (Story 15.7)', () => {
   it('speaks the three dots as one named button with a popup menu, then the open menu with its one item', async () => {

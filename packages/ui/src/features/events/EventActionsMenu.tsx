@@ -28,6 +28,8 @@ export interface EventActionsMenuProps {
   horizontal?: boolean;
   /** Story 15.7: told when the menu opens or closes (the page switches pull-to-refresh off while it is open). */
   onOpenChange?: (open: boolean) => void;
+  /** The event page's own kebab: marked `data-event-detail-menu`, so the list's triggers (`data-event-actions-menu`) behind a modal are never matched by the detail's focus lookups. */
+  detail?: boolean;
 }
 
 // Prototype `neobrutalism/event-detail-timeline.html`: bold 12 px rows, a yellow hover, a thin rule between rows, an icon before the label.
@@ -54,7 +56,7 @@ export const PLAIN_OVERFLOW_TRIGGER_CLASS =
  * focus return to the trigger. This component keeps the WAI-ARIA menu button pattern the hand-rolled menu had: focus moves to the first
  * item on open, Arrow Up and Down, Home and End move between the items. Tab wraps from the last item to the first (and Shift+Tab back) through the focus loop of the Radix popover, which is why there is no Tab branch here: handling it twice would wrap twice.
  */
-export const EventActionsMenu: React.FC<EventActionsMenuProps> = ({ items, triggerLabel, triggerClassName, horizontal = false, onOpenChange }) => {
+export const EventActionsMenu: React.FC<EventActionsMenuProps> = ({ items, triggerLabel, triggerClassName, horizontal = false, onOpenChange, detail = false }) => {
   const [open, setOpenState] = React.useState(false);
   const setOpen = (next: boolean) => {
     setOpenState(next);
@@ -98,7 +100,7 @@ export const EventActionsMenu: React.FC<EventActionsMenuProps> = ({ items, trigg
           type="button"
           aria-label={triggerLabel}
           aria-haspopup="menu"
-          data-event-actions-menu=""
+          {...(detail ? { 'data-event-detail-menu': '' } : { 'data-event-actions-menu': '' })}
           aria-expanded={open}
           className={cn('inline-flex items-center justify-center', triggerClassName)}
         >
