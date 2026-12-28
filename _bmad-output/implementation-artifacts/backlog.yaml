@@ -4956,3 +4956,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: quick-dev of extraction-requeue (2026-12-28). 3 findings."}
+
+  IDEA-261228-fnh:
+    {type: idea, status: backlog, created: 2026-12-28, impact: user-visible, effort: m,
+     title: "Show the schedule rows on the list card of one event that has 2 or more different dates",
+     ref: [implementation-artifacts/backlog/IDEA-261228-fnh-list-card-shows-the-schedules-of-one-event.md],
+     touches: [web:events, pkg:ui],
+     note: "Owner chose it on 2026-12-28. Not an event group, so AD-63 does not change; proposed as separate from Epic 13."}
