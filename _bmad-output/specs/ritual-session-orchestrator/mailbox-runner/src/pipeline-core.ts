@@ -129,7 +129,7 @@ export interface PipelineState {
 /**
  * The early status checkpoint (pipeline-design.md, "Status PRs and master sync"): before a story's first dev step its row
  * goes to `in-progress` in a commit of its own and a small PR carries story file and row to master, so no other session
- * starts it. Needs `--push`. The PR is merged by hand, unless `mergeWhenGreen` is wired (a slice run does: ritual-run-slice).
+ * starts it. Needs `--push`. The PR is merged by hand, unless `mergeWhenGreen` is wired (the pipeline wires it in every run).
  */
 export interface ClaimDeps {
   /** The story's row on origin/master after a fetch; undefined when the row is not there. */
@@ -139,7 +139,7 @@ export interface ClaimDeps {
   /** Opens, or finds, the PR from origin/master that holds the story file and the row. */
   openPr(story: string, info: StoryInfo): Promise<StatusPrResult>;
   /**
-   * Slice runs: waits until the PR's required checks are green and merges it; resolves with the outcome and never rejects. The engine starts it
+   * Waits until the PR's required checks are green and merges it; resolves with the outcome and never rejects. The engine starts it
    * without waiting (dev goes on meanwhile), starts it again on a resume for a PR not yet merged, and waits for it before `DONE`.
    */
   mergeWhenGreen?(story: string, info: StoryInfo, pr: number): Promise<StatusPrMergeOutcome>;

@@ -1,5 +1,5 @@
 /**
- * Merges the early status PR once its required checks are green (owner's rule of 2026-12-20, slice runs only).
+ * Merges the early status PR once its required checks are green (owner's rule of 2026-12-28, every run with --push; from 2026-12-20 slice runs only).
  *
  * The repository has "Allow auto-merge" switched off (`ccr/auto_merge` answers 422 "Auto merge is not allowed for this
  * repository", seen 2026-12-20), so the script cannot hand the merge to GitHub. It waits itself: it reads the PR until GitHub
