@@ -4746,6 +4746,13 @@ items:
      touches: [app:backend],
      note: "Deferred from: code review of story-15-10-control-personalization-in-settings, round 2 (2026-12-26). 3 findings."}
 
+  FIND-261227-zew:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Personalization switch and reset clear only this tab's pinned list; another open tab keeps the old order",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:settings],
+     note: "Deferred from: code review of story-15-10-control-personalization-in-settings, web part (2026-12-27). 1 finding."}
+
   FIND-261227-p1c:
     {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
      title: "Personalization API seams across Stories 15.8 to 15.10: a mark can survive a reset, two settings maps, raw-Tx deleters exported, thin cross-story tests",
@@ -4795,6 +4802,12 @@ items:
      touches: [app:backend],
      note: "Seen in Story 11.38 (2026-12-26). The clearing rules need a deletion period for the raw copies too, or they do not take effect."}
 
+  FIND-261227-aph:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "The card's three dots have no parity prototype frame and no visual-audit manifest entry (Story 15.8 AC 13, prototype half): needs a bmad-ux run",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events/EventCard, pkg:ui, cross:ux-tokens],
+     note: "Deferred from: Story 15.8, web part (2026-12-27). 1 finding (the prototype frame and manifest entry; the live card, tests and a11y cases are built). Owner decision 2026-12-27 (answered by the root under the owner's delegation): defer to a bmad-ux run that supplies a frame; design-artifacts is not edited here."}
   FIND-261227-h3j:
     {type: finding, status: done, created: 2026-12-27, fixed: 2026-12-27, impact: user-visible, effort: s,
      title: "Infinite scroll can stall when the sentinel stays in range after a load, because the observer only reports changes",
@@ -4892,3 +4905,24 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: code review of story-16-3-tell-clients-when-the-event-catalogue-has-changed, round 3 (2026-12-27). 4 findings."}
+
+  FIND-261228-9tr:
+    {type: finding, status: backlog, created: 2026-12-28, impact: internal, effort: s,
+     title: "Personalization controls: in-flight save across a session change, conditional panel unmount mid-work, lost reset answer, legal text and opt-in default to reconcile before the server switch is on",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:settings],
+     note: "Deferred from: code review of story-15-10-control-personalization-in-settings, web part, round 2 (2026-12-28). 4 findings."}
+
+  FIND-261228-c7s:
+    {type: finding, status: backlog, created: 2026-12-28, impact: internal, effort: m,
+     title: "Slice C17 web review: analytics position drift after a dismissal, Undo after a refresh, continuation offset and empty-state edge cases, shared list view and card dots geometry, duplicated Privacy panel logic, wording and e2e a11y gaps",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:settings],
+     note: "Deferred from: slice review C17 (round 1) (2026-12-28). About 20 findings."}
+
+  FIND-261228-wum:
+    {type: finding, status: backlog, created: 2026-12-28, impact: internal, effort: m,
+     title: "Slice C17 web review round 2: anonymous request in flight at first sign-in, empty state with no retry after a failed fetch, focus slot after Undo, favorite race with an in-flight page, dropped queued save, count and impression keys, pull jitter, missing browser and a11y suite coverage",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:settings],
+     note: "Deferred from: slice review C17 (round 2) (2026-12-28). About 14 findings."}

@@ -53,6 +53,16 @@ describe('event page header (screen reader)', () => {
     expect(log.filter((p) => p.includes('graphics-document') || p.includes('img'))).toEqual([]);
   });
 
+  it('Not interested item (Story 15.8 AC 15): spoken once, as a menu item by name, after Report, with no icon spoken as a graphic', async () => {
+    const user = userEvent.setup();
+    render(<PageHeaderHarness listContext={false} withKebab withNotInterested />);
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    const log = await spoken(document.body);
+    const items = log.filter((p) => p.startsWith('menuitem'));
+    expect(items.map((p) => ['Correct Data', 'Report', 'Not interested'].find((n) => p.includes(n)))).toEqual(['Correct Data', 'Report', 'Not interested']);
+    expect(log.filter((p) => p.includes('graphics-document') || p.includes('img'))).toEqual([]);
+  });
+
   it('with list context: Back, Previous and Next are each spoken once as a button by name, and no icon is spoken as a graphic', async () => {
     const { container } = render(<PageHeaderHarness listContext />);
     // Previous and Next are disabled by the carousel when there is nothing to scroll to; a disabled button is spoken as such.

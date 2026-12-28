@@ -12,14 +12,17 @@ import { Switch } from "@/components/ui/switch"
 import { Link } from "@/i18n/navigation"
 import { useClearViewHistory, useSetKeepViewHistory } from "@/features/history/use-keep-view-history"
 import { KeepHistoryOffDialog, type KeepHistoryOffChoice } from "./keep-history-off-dialog"
+import { PersonalizationPanel } from "./personalization-panel"
 
 /**
  * Story 15.3 (AC 10, 11): the page `/settings/privacy` (sign-in, no role). The history panel (the "Keep viewing history" switch and a link
- * to the page) and the owner-approved history text of `EXPERIENCE.md`. Story 15.10 adds `personalization-panel.tsx` as the first child
- * of this page and changes its title; this file never reads `personalizationAvailable`.
+ * to the page) and the owner-approved history text of `EXPERIENCE.md`. Story 15.10 (AC 15): `personalization-panel.tsx` is the first child,
+ * drawn only while `mySettings.personalizationAvailable` (the server switch) is true, and the title is "Privasi dan personalisasi" then,
+ * "Privasi" otherwise (contracts section 7). The history panel stays for everyone; the panel gets its value from this one `getMySettings` read.
  */
 export function PrivacyContent() {
   const t = useTranslations("PrivacySettings")
+  const tp = useTranslations("PersonalizationSettings")
   const { session, isLoading: authLoading } = useAuthSession()
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isBlocking, setIsBlocking] = useState(false)
@@ -43,6 +46,8 @@ export function PrivacyContent() {
   const clearViewHistory = useClearViewHistory()
 
   const keep = data?.mySettings?.keepViewHistory ?? true
+  const personalizationAvailable = data?.mySettings?.personalizationAvailable === true
+  const personalizationEnabled = data?.mySettings?.personalizationEnabled ?? true
 
   const save = async (value: boolean) => {
     restoreFocusRef.current = true
@@ -123,7 +128,9 @@ export function PrivacyContent() {
   return (
     <PageContainer fullWidth={false}>
       <AppHeader />
-      <PageHeader title={t("title")} />
+      <PageHeader title={personalizationAvailable ? tp("pageTitle") : t("title")} />
+
+      {personalizationAvailable && <PersonalizationPanel enabled={personalizationEnabled} />}
 
       <section aria-labelledby="privacy-history-title" className="rounded-lg border-2 border-ink bg-card p-6 text-card-foreground shadow">
         <h2 id="privacy-history-title" className="text-lg font-semibold leading-none">{t("historyPanelTitle")}</h2>

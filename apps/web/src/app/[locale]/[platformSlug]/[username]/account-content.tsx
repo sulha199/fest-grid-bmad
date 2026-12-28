@@ -5,6 +5,7 @@ import { useTranslations, useLocale } from "next-intl";
 import { useInfiniteQuery, InfiniteData, useQueryClient } from "@tanstack/react-query";
 import { EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AccountAvatar, formatLocalizedNearbyBadgeDistance } from "@festgrid/ui";
 import { EventCategory, EventType, withoutHeldInputValues } from "@festgrid/shared-types";
+import { confirmFavorite } from "@/features/discovery/favorite-cache";
 import { GetEventsDocument, GetEventsQuery, useToggleFavoriteMutation } from "@/generated/graphql";
 import { graphqlClient } from "@/lib/graphql-client";
 import { useQueryState, parseAsString, parseAsArrayOf } from "nuqs";
@@ -212,6 +213,8 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
       }
     },
     onSuccess: (data, variables) => {
+      // The Discovery cards (frozen for the visit) and every other card cache say what the server says (`favorite-cache.ts`).
+      confirmFavorite(queryClient, String(variables.eventId), data.toggleFavorite.isFavorited)
       posthog.capture(data.toggleFavorite.isFavorited ? "event_favorited" : "event_unfavorited", {
         eventId: variables.eventId,
       });

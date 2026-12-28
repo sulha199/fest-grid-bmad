@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import type { DayOfWeek as DomainDayOfWeek } from '@festgrid/domain/events';
 import { EventCardLabels, EventCardProps } from './EventCard.types';
 
@@ -54,6 +54,11 @@ export interface EventListViewProps<TEvent extends EventListViewItem> {
   errorDetail?: string;
   emptyState: ReactNode;
   getCardProps: (event: TEvent) => Partial<EventCardProps>;
+  /**
+   * Story 15.7: wraps each rendered card (the page puts a per-card observer there). Generic: no analytics here. Omitted, the card renders
+   * as before.
+   */
+  cardWrapper?: (event: TEvent, card: ReactElement) => ReactNode;
   cardLabels?: EventCardLabels;
   sentinelRef: (node: Element | null) => void;
   isFetchingNextPage: boolean;

@@ -6,6 +6,8 @@
  * keyboard pass in project-context.md "Accessibility").
  */
 import React from 'react';
+import { DiscoveryTitleRow } from '../features/events/DiscoveryTitleRow';
+import { EventActionsMenu as ListOptionsMenu, PLAIN_OVERFLOW_TRIGGER_CLASS } from '../features/events/EventActionsMenu';
 import { ComingSoonHarness, comingSoonProps } from './coming-soon-support';
 import { ComingSoonDialog } from '../core/coming-soon-dialog';
 import { ContactSectionHarness, phoneOption, whatsAppOption } from './registration-contact-support';
@@ -1494,5 +1496,75 @@ describe('keyboard: Scout location dialog (Story 16.7)', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(spy).toHaveBeenLastCalledWith(false);
     expect(opener).toHaveFocus();
+  });
+});
+
+const listOptions = <ListOptionsMenu items={[{ label: 'Refresh', onClick: () => undefined, brand: true }]} triggerLabel="List options" triggerClassName={PLAIN_OVERFLOW_TRIGGER_CLASS} />;
+
+describe('keyboard: Discovery list options (Story 15.7)', () => {
+  it('the three dots open the menu with Enter, focus lands on "Refresh", Escape closes it and returns focus to the trigger', async () => {
+    const user = userEvent.setup();
+    render(<DiscoveryTitleRow title="Discover Events" summary="All events" actions={listOptions} />);
+    const trigger = screen.getByRole('button', { name: 'List options' });
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    const item = await screen.findByRole('menuitem', { name: 'Refresh' });
+    await vi.waitFor(() => expect(item).toHaveFocus());
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+  it('the trigger is box-less with a 44 px hit area', () => {
+    render(listOptions);
+    const trigger = screen.getByRole('button', { name: 'List options' });
+    expect(trigger.className).toContain('min-h-11');
+    expect(trigger.className).toContain('min-w-11');
+    expect(trigger.className).toContain('bg-transparent');
+    expect(trigger.className).toContain('shadow-none');
+    expect(trigger.className).not.toMatch(/\bborder\b/);
+  });
+  it('the trigger is reachable by Tab in the title row after the summary', async () => {
+    const user = userEvent.setup();
+    render(<DiscoveryTitleRow title="Discover Events" summary="All events" actions={listOptions} />);
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'List options' })).toHaveFocus();
+  });
+});
+
+describe('keyboard: the card three dots (Story 15.8)', () => {
+  const renderCard = (onNotInterested = vi.fn()) =>
+    render(<EventCard eventName="Summer Music Festival" startDate="2999-08-15" href="/en/events/summer" onFavoriteToggle={vi.fn()} onNotInterested={onNotInterested} />);
+  it('Tab reaches the favorite, the card link and then the three dots, in that order', async () => {
+    const user = userEvent.setup();
+    renderCard();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Toggle favorite' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('link', { name: /Summer Music Festival/ })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'More actions for this event' })).toHaveFocus();
+  });
+  it('Enter opens the menu, focus lands on "Not interested", Enter picks it and closes the menu; Escape returns focus to the dots', async () => {
+    const user = userEvent.setup();
+    const pick = vi.fn();
+    renderCard(pick);
+    const trigger = screen.getByRole('button', { name: 'More actions for this event' });
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    const item = await screen.findByRole('menuitem', { name: 'Not interested' });
+    await vi.waitFor(() => expect(item).toHaveFocus());
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await vi.waitFor(() => expect(screen.getByRole('menuitem', { name: 'Not interested' })).toHaveFocus());
+    await user.keyboard('{Enter}');
+    expect(pick).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+  it('the three dots are box-less with a 44 px hit area, like the list options', () => {
+    renderCard();
+    const trigger = screen.getByRole('button', { name: 'More actions for this event' });
+    for (const c of ['min-h-11', 'min-w-11', 'bg-transparent', 'shadow-none']) expect(trigger.className).toContain(c);
   });
 });

@@ -4,6 +4,7 @@ import React, { useMemo, useEffect } from 'react';
 import { useQueryState, parseAsString, parseAsBoolean } from 'nuqs';
 import { useTranslations, useLocale } from 'next-intl';
 import { useQueryClient } from '@tanstack/react-query';
+import { confirmFavorite } from "@/features/discovery/favorite-cache";
 import { useGetEventsForMyCalendarQuery, useToggleFavoriteMutation } from '@/generated/graphql';
 import { graphqlClient } from '@/lib/graphql-client';
 import { buildMyCalendarQueryCondition } from '@festgrid/domain/events';
@@ -251,6 +252,8 @@ export function MyCalendarContent() {
       }
     },
     onSuccess: (data, variables) => {
+      // The Discovery cards (frozen for the visit) and every other card cache say what the server says (`favorite-cache.ts`).
+      confirmFavorite(queryClient, String(variables.eventId), data.toggleFavorite.isFavorited)
       posthog.capture(data.toggleFavorite.isFavorited ? 'event_favorited' : 'event_unfavorited', {
         eventId: variables.eventId,
       });

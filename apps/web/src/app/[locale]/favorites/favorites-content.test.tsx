@@ -689,4 +689,19 @@ describe('FavoritesContent - Story 9.4a (AI filter expression wiring)', () => {
     const secondQuery = eventsCalls[eventsCalls.length - 1]?.query;
     expect(secondQuery).not.toEqual(firstQuery);
   });
+
+  it('a favorite removed on Favorites reaches the frozen Discovery card (slice review C17 round 2, item 2)', async () => {
+    renderWithProviders();
+    await waitFor(() => expect(screen.getByText('Event evt-1')).toBeInTheDocument());
+    // A Discovery card of the same event, frozen for the visit (it never refetches): the favorite written on this page must reach it.
+    lastQueryClient!.setQueryData(['discovery', { viewer: 'u1', list: 'ANYTIME' }], {
+      pages: [{ events: { items: [{ id: 'evt-1', isFavorited: true, favoriteCount: 5 }] } }],
+      pageParams: [],
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: /^Remove from Favorites/ })[0]);
+    await waitFor(() => {
+      const card = (lastQueryClient!.getQueryData(['discovery', { viewer: 'u1', list: 'ANYTIME' }]) as any).pages[0].events.items[0];
+      expect(card).toMatchObject({ isFavorited: false, favoriteCount: 4 });
+    });
+  });
 });

@@ -1,5 +1,6 @@
 "use client"
 
+import { confirmFavorite } from "@/features/discovery/favorite-cache"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useTranslations, useLocale } from "next-intl"
 import { useInfiniteQuery, useQuery, InfiniteData, useQueryClient } from "@tanstack/react-query"
@@ -514,28 +515,8 @@ export function FavoritesContent() {
                         return next
                       })
 
-                      // Adjust favoriteCount in cache using server's confirmed result
-                      queryClient.setQueriesData({ queryKey: ["favoriteEvents"] }, (old: any) => {
-                        if (!old) return old
-                        return {
-                          ...old,
-                          pages: old.pages.map((page: any) => ({
-                            ...page,
-                            events: {
-                              ...page.events,
-                              items: page.events.items.map((item: any) =>
-                                item.id === event.id
-                                  ? {
-                                      ...item,
-                                      isFavorited: isFavoritedOnServer,
-                                      favoriteCount: Math.max(0, (item.favoriteCount ?? 0) + (isFavoritedOnServer ? 1 : -1))
-                                    }
-                                  : item
-                              ),
-                            },
-                          })),
-                        }
-                      })
+                      // Every card cache (`favoriteEvents`, `events`, the frozen `discovery` list) says what the server says
+                      confirmFavorite(queryClient, event.id, isFavoritedOnServer)
 
                       if (!isFavoritedOnServer) {
                         toast(t("pendingRemovalToastMessage"), {

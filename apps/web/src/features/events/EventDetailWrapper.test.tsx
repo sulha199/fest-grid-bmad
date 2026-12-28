@@ -6,6 +6,8 @@ import userEvent from "@testing-library/user-event"
 import * as RadixDialog from "@radix-ui/react-dialog"
 import { AppShell } from "@festgrid/ui"
 import { EventDetailLoading } from "./EventDetailLoading"
+import { selectShownIds, useDiscoveryListStore } from "@/lib/state/discovery-list-store"
+import { DiscoveryList, DiscoverySource } from "@/generated/graphql"
 
 class MockResizeObserver {
   observe() {}
@@ -81,13 +83,14 @@ vi.mock("@festgrid/analytics", () => ({
     capture: mockPosthogCapture,
   }),
   capturePostHogEvent: (...args: unknown[]) => mockCapturePostHogEvent(...args),
+  // Story 15.7: the navigation hook reads the Discovery list through `useDiscoveryEvents` (no request here: `enabled: false`).
+  useFeatureFlagVariant: () => ({ settled: true, variant: null }),
 }))
 
+// Story 15.8: `toast(...)` itself is called by the Not interested flow (the Undo toast), so the mock is callable.
+const mockToast = vi.hoisted(() => Object.assign(vi.fn(() => "toast-id"), { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() }))
 vi.mock("sonner", () => ({
-  toast: {
-    success: vi.fn(),
-    error: vi.fn(),
-  },
+  toast: mockToast,
 }))
 
 let mockSession: any = null
@@ -213,7 +216,17 @@ const expandPoster = async () => {
 
 const api = graphql.link("*/api/graphql")
 
+// Story 15.8: the server switch as `getMySettings` says it, and the mutation calls the mocked server received.
+let mockPersonalizationAvailable = false
+const mockSetNotInterestedCalls: Array<{ eventId: string; value: boolean }> = []
 const handlers = [
+  api.query("getMySettings", () =>
+    HttpResponse.json({ data: { mySettings: { id: "s_1", hidePastEventsAfterDays: 0, pushNotificationsEnabled: false, keepViewHistory: true, personalizationAvailable: mockPersonalizationAvailable, createdAt: "x", updatedAt: "x" } } }),
+  ),
+  api.mutation("setNotInterested", ({ variables }) => {
+    mockSetNotInterestedCalls.push({ eventId: variables.eventId as string, value: variables.value as boolean })
+    return HttpResponse.json({ data: { setNotInterested: true } })
+  }),
   api.query("getEventBySlug", ({ query, variables }) => {
     return HttpResponse.json({
       data: {
@@ -429,6 +442,9 @@ describe("EventDetailWrapper", () => {
     currentMockMeRole = "user"
     mockSearchParams = new URLSearchParams()
     mockToggleFavoriteCount = 42
+    mockPersonalizationAvailable = false
+    mockSetNotInterestedCalls.length = 0
+    mockToast.mockClear()
     currentMockEmbedBySlugResult = { status: "NOT_RESOLVABLE_FROM_SLUG", html: null, durableImageUrl: null }
     currentMockEmbedForEventResult = null
     currentMockEmbedForEventDelayMs = 0
@@ -2182,6 +2198,50 @@ describe("EventDetailWrapper", () => {
     expect(screen.getByText("EventDetailsPage.favoriteSuccessAnnouncement")).toBeInTheDocument()
   })
 
+  describe("the Discovery list (Story 15.7 AC 5 and 11)", () => {
+    const pinForViewer = () => {
+      const store = useDiscoveryListStore.getState()
+      store.clear()
+      store.pin(DiscoveryList.Anytime, { ids: ["evt_0", "evt_1"], source: DiscoverySource.Merged, generatedAt: null }, { viewer: "u_1", day: "d" })
+      store.setCurrentList(DiscoveryList.Anytime)
+    }
+    afterEach(() => useDiscoveryListStore.getState().clear())
+
+    it("adds position and source to event_favorited when the page was opened from Discovery", async () => {
+      pinForViewer()
+      mockSearchParams = new URLSearchParams("fromList=discovery")
+      renderComponent()
+      fireEvent.click((await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))[0])
+      await waitFor(() =>
+        expect(mockPosthogCapture).toHaveBeenCalledWith("event_favorited", expect.objectContaining({ eventId: "evt_1", position: 2, source: "MERGED" })),
+      )
+    })
+
+    it("adds nothing when the event is in the pinned list but the page was opened from elsewhere", async () => {
+      pinForViewer()
+      mockSearchParams = new URLSearchParams()
+      renderComponent()
+      fireEvent.click((await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))[0])
+      await waitFor(() => expect(mockPosthogCapture).toHaveBeenCalledWith("event_favorited", expect.anything()))
+      const payload = mockPosthogCapture.mock.calls.find(([name]) => name === "event_favorited")![1]
+      expect(payload).not.toHaveProperty("position")
+      expect(payload).not.toHaveProperty("source")
+    })
+
+    it("a favorite change also patches the cached cards of the pinned list under ['discovery']", async () => {
+      queryClient.setQueryData(["discovery", { viewer: "u_1" }], {
+        pages: [{ events: { items: [{ id: "evt_1", isFavorited: false, favoriteCount: 0 }] } }],
+        pageParams: [],
+      })
+      renderComponent()
+      fireEvent.click((await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))[0])
+      await waitFor(() => {
+        const data = queryClient.getQueryData<any>(["discovery", { viewer: "u_1" }])
+        expect(data.pages[0].events.items[0]).toMatchObject({ isFavorited: true })
+      })
+    })
+  })
+
   // Story 12.4 part B (B-AC1, AC 12): the page (`events/[slug]/page.tsx`) and the intercepted `@modal` route both render this wrapper from
   // the same cached read. The server answers a marker `url` here on purpose: the mapper is a whitelist, so the rendered HTML carries the
   // opaque `/go/{id}` link and the host, never the destination.
@@ -2831,6 +2891,119 @@ describe("EventDetailWrapper", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "EventDetailsPage.reportMenuItemLabel" }))
     expect(mockRequestLogin).not.toHaveBeenCalled()
     expect(await screen.findByRole("dialog")).toBeInTheDocument()
+  })
+
+  describe("Not interested in the detail menu (Story 15.8 AC 15)", () => {
+    beforeEach(() => useDiscoveryListStore.getState().clear())
+    afterEach(() => useDiscoveryListStore.getState().clear())
+    const openMenu = async () => {
+      expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+      fireEvent.click(await screen.findByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" }))
+    }
+
+    it("adds the item after the existing ones for a signed-in user while the server switch is on", async () => {
+      mockPersonalizationAvailable = true
+      renderComponent()
+      await openMenu()
+      await waitFor(() =>
+        expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
+          "EventDetailsPage.correctDataMenuItemLabel",
+          "EventDetailsPage.reportMenuItemLabel",
+          "NotInterested.menuItem",
+        ]),
+      )
+    })
+
+    it("is not offered while the server switch is off, or to a signed-out visitor", async () => {
+      mockPersonalizationAvailable = false
+      const first = renderComponent()
+      await openMenu()
+      await waitFor(() => expect(screen.getAllByRole("menuitem")).toHaveLength(2))
+      expect(screen.queryByRole("menuitem", { name: "NotInterested.menuItem" })).toBeNull()
+      first.unmount()
+      mockPersonalizationAvailable = true
+      mockSession = null
+      renderComponent()
+      await openMenu()
+      expect(screen.getAllByRole("menuitem")).toHaveLength(2)
+    })
+
+    // The page was opened from the Discovery list inside the app: the pinned list is in memory (a reload empties it).
+    const pinList = () => {
+      const store = useDiscoveryListStore.getState()
+      store.pin(DiscoveryList.Anytime, { ids: [currentMockEvent.id, "other"], source: DiscoverySource.Own, generatedAt: null }, { viewer: "u_1", day: "2026-12-27" })
+      store.setCurrentList(DiscoveryList.Anytime)
+    }
+
+    it("sends the mutation, shows the Undo toast and goes back to the Discovery list it came from, where the card is already gone", async () => {
+      mockPersonalizationAvailable = true
+      mockSearchParams = new URLSearchParams("fromList=discovery")
+      pinList()
+      renderComponent()
+      await openMenu()
+      fireEvent.click(await screen.findByRole("menuitem", { name: "NotInterested.menuItem" }))
+      await waitFor(() => expect(mockRouterBack).toHaveBeenCalledTimes(1))
+      expect(mockSetNotInterestedCalls).toEqual([{ eventId: currentMockEvent.id, value: true }])
+      expect(mockToast).toHaveBeenCalledWith("NotInterested.hiddenToast", expect.objectContaining({ action: expect.objectContaining({ label: "NotInterested.undo" }) }))
+      expect(mockPosthogCapture).not.toHaveBeenCalledWith(expect.stringMatching(/interested/i), expect.anything())
+      // A dismissal made here is what the list shows when the user is back (the pinned store is shared).
+      const state = useDiscoveryListStore.getState()
+      expect(state.dismissedIds).toEqual([currentMockEvent.id])
+      expect(selectShownIds(state, DiscoveryList.Anytime, "u_1")).toEqual(["other"])
+    })
+
+    it("a double activation sends one save, shows one toast and goes back once (review 2026-12-27)", async () => {
+      mockPersonalizationAvailable = true
+      mockSearchParams = new URLSearchParams("fromList=discovery")
+      pinList()
+      renderComponent()
+      await openMenu()
+      const item = await screen.findByRole("menuitem", { name: "NotInterested.menuItem" })
+      act(() => {
+        fireEvent.click(item)
+        fireEvent.click(item)
+      })
+      await waitFor(() => expect(mockRouterBack).toHaveBeenCalled())
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(mockRouterBack).toHaveBeenCalledTimes(1)
+      expect(mockSetNotInterestedCalls).toHaveLength(1)
+      expect(mockToast).toHaveBeenCalledTimes(1)
+    })
+
+    it("does not go back when the user left the page while the save was still running (review round 2)", async () => {
+      mockPersonalizationAvailable = true
+      mockSearchParams = new URLSearchParams("fromList=discovery")
+      pinList()
+      renderComponent()
+      await openMenu()
+      fireEvent.click(await screen.findByRole("menuitem", { name: "NotInterested.menuItem" }))
+      window.history.pushState({}, "", "/en/somewhere-else") // the modal was closed or the user moved on before the answer
+      await waitFor(() => expect(mockSetNotInterestedCalls).toHaveLength(1))
+      await new Promise((resolve) => setTimeout(resolve, 80))
+      expect(mockRouterBack).not.toHaveBeenCalled()
+      window.history.pushState({}, "", "/")
+    })
+
+    it("fromList=discovery with no list in memory (a reload or a pasted link) stays on the page (review 2026-12-27)", async () => {
+      mockPersonalizationAvailable = true
+      mockSearchParams = new URLSearchParams("fromList=discovery")
+      renderComponent()
+      await openMenu()
+      fireEvent.click(await screen.findByRole("menuitem", { name: "NotInterested.menuItem" }))
+      await waitFor(() => expect(mockSetNotInterestedCalls).toHaveLength(1))
+      expect(mockToast).toHaveBeenCalled()
+      expect(mockRouterBack).not.toHaveBeenCalled()
+    })
+
+    it("with no list context (a direct link) the user stays and the toast shows", async () => {
+      mockPersonalizationAvailable = true
+      renderComponent()
+      await openMenu()
+      fireEvent.click(await screen.findByRole("menuitem", { name: "NotInterested.menuItem" }))
+      await waitFor(() => expect(mockSetNotInterestedCalls).toHaveLength(1))
+      expect(mockToast).toHaveBeenCalled()
+      expect(mockRouterBack).not.toHaveBeenCalled()
+    })
   })
 
   it("@modal route: the kebab sits at the right end of the modal header card; there is no Close button, Back closes it as in the prototype (layout fix L10, owner 2026-12-23)", async () => {

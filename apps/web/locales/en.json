@@ -1827,5 +1827,41 @@
     "reasonDeviceFailed": "Your position is not available. Choose another place.",
     "reasonNoPlace": "Search an address or pick a point on the map.",
     "reasonResolving": "Finding the address of this place."
+  },
+  "DiscoveryRefresh": {
+    "listMenuLabel": "List options",
+    "refreshItem": "Refresh",
+    "pullStart": "Keep pulling to refresh",
+    "pullArmed": "Release to refresh",
+    "pullCancelHint": "Slide up to cancel",
+    "building": "Building your list…",
+    "nothingNew": "Nothing new yet",
+    "refreshFailed": "Could not refresh. Try again."
+  },
+  "NotInterested": {
+    "menuItem": "Not interested",
+    "hiddenToast": "Hidden from Discovery",
+    "undo": "Undo",
+    "saveFailed": "Could not save. The event is back.",
+    "undoFailed": "Could not undo. Try again.",
+    "cardMenuLabel": "More actions for this event"
+  },
+  "PersonalizationSettings": {
+    "pageTitle": "Privacy and personalization",
+    "panelTitle": "Personalization",
+    "switchLabel": "Personalize the Discover order",
+    "switchHelp": "When off, the Discover list uses date order and your stored list is deleted.",
+    "usedLead": "Personalization:",
+    "usedText": "the Discovery order uses your favorites, calendar, events you read, events you marked not interested and saved locations. We do not use the accounts you follow and do not guess your religion or health. You can turn it off or reset it at any time.",
+    "resetButton": "Reset personalization",
+    "resetDialogTitle": "Reset personalization?",
+    "resetDialogBody": "This deletes your Discover list, your \"not interested\" choices and the record of discovered events. Favorites, calendar and viewing history are kept.",
+    "resetConfirm": "Reset",
+    "resetCancel": "Cancel",
+    "resetDone": "Personalization was reset",
+    "resetError": "Could not save. Try again.",
+    "saveError": "Could not save. Try again.",
+    "saving": "Saving…",
+    "resetting": "Resetting personalization…"
   }
 }

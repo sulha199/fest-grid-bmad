@@ -9,6 +9,8 @@ import { buildEventsQueryCondition } from "@festgrid/domain/events"
 import { useViewerTimezone } from "@/features/events/use-viewer-timezone"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { selectHistoryEntriesFor, useHistoryOrderStore } from "@/features/history/history-order-store"
+import { useDiscoveryEvents, asEventListItems } from "@/features/discovery/use-discovery-events"
+import { discoveryViewerKey, selectPinnedList, useDiscoveryListStore } from "@/lib/state/discovery-list-store"
 
 const FAVORITES_PAGE_SIZE = 10;
 // Story 3.6x (AC5) -- same page size convention as the favorites branch; the Post Collection
@@ -35,7 +37,14 @@ export function useListNavigationForEvent(currentEventId: string, isModal: boole
   // Story 15.3 (AC 9): the History page freezes the order it showed into an in-memory store (never a URL: no event id in any URL), so
   // Next and Previous walk exactly that list. The store holds one user's list; another user (or nobody) gets no list context.
   const isHistoryContext = fromList === 'history';
+  // Story 15.7 (AC 9, AD-65 rule 5): the Discovery page's pinned list. The link carries nothing but `fromList=discovery`; the order is in the
+  // store and the cards in the query cache, read here through the same hook as the page (`enabled: false`: no request on mount).
+  const isDiscoveryContext = fromList === 'discovery';
   const { session } = useAuthSession();
+  const discovery = useDiscoveryEvents({ enabled: false });
+  const hasPinnedDiscoveryList = useDiscoveryListStore((state) =>
+    state.currentList ? selectPinnedList(state, state.currentList, discoveryViewerKey(session)) !== null : false,
+  );
   const historyUserId = session?.user?.id;
   const historyEntries = useHistoryOrderStore((state) => selectHistoryEntriesFor(state, historyUserId));
 
@@ -84,7 +93,7 @@ export function useListNavigationForEvent(currentEventId: string, isModal: boole
     getNextPageParam: (lastPage, allPages) => {
       return lastPage.events.hasMore ? allPages.length * 10 : undefined
     },
-    enabled: shouldFetchList && !isFavoritesContext && !isHistoryContext,
+    enabled: shouldFetchList && !isFavoritesContext && !isHistoryContext && !isDiscoveryContext,
   })
 
   const {
@@ -200,7 +209,9 @@ export function useListNavigationForEvent(currentEventId: string, isModal: boole
   })
 
   type EventItem = GetEventsQuery['events']['items'][number];
-  const items: EventItem[] = isHistoryContext
+  const items: EventItem[] = isDiscoveryContext
+    ? asEventListItems(discovery.items)
+    : isHistoryContext
     ? historyEntries
     : isFavoritesContext
     ? (favoritesData?.pages || []).flatMap((page: GetEventsQuery) => page.events.items) ?? []
@@ -211,16 +222,18 @@ export function useListNavigationForEvent(currentEventId: string, isModal: boole
   const nav = useContextAwareListNavigation({
     items,
     currentId: currentEventId,
-    hasNextPage: isHistoryContext ? false : isFavoritesContext ? !!hasNextFavoritePage : isPostContext ? !!hasNextPostPage : !!hasNextPage,
-    isFetchingNextPage: isHistoryContext ? false : isFavoritesContext ? isFetchingNextFavoritePage : isPostContext ? isFetchingNextPostPage : isFetchingNextPage,
-    fetchNextPage: isHistoryContext ? noopFetchNextPage : isFavoritesContext ? fetchNextFavoritePage : isPostContext ? fetchNextPostPage : fetchNextPage,
+    hasNextPage: isDiscoveryContext ? !!discovery.hasNextPage : isHistoryContext ? false : isFavoritesContext ? !!hasNextFavoritePage : isPostContext ? !!hasNextPostPage : !!hasNextPage,
+    isFetchingNextPage: isDiscoveryContext ? discovery.isFetchingNextPage : isHistoryContext ? false : isFavoritesContext ? isFetchingNextFavoritePage : isPostContext ? isFetchingNextPostPage : isFetchingNextPage,
+    fetchNextPage: isDiscoveryContext ? discovery.fetchNextPage : isHistoryContext ? noopFetchNextPage : isFavoritesContext ? fetchNextFavoritePage : isPostContext ? fetchNextPostPage : fetchNextPage,
   })
 
   // We explicitly declare list context exists ONLY if:
   // 1. We are in the modal (always has list context) OR the URL carries filter context
   // AND
   // 2. The item was actually found in the list (nav.hasContext)
-  const isContextValidForRoute = isHistoryContext
+  const isContextValidForRoute = isDiscoveryContext
+    ? hasPinnedDiscoveryList
+    : isHistoryContext
     ? historyEntries.length > 0
     : isFavoritesContext
     ? frozenFavoriteIds.length > 0
