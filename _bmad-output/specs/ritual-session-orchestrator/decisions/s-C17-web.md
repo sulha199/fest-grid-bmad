@@ -112,3 +112,9 @@ The API half (batch `s-C17-api`, pull request 508) is merged and deployed (2026-
 
 - Story 15.10 keeps "on by default" as built. The permanent documents were amended on 2026-12-27 to "off by default" (AD-68, AD-76, PRD FR168) and they give that change to other stories: `epics.md` says "Story 17.1 makes the change" (API, column default, data migration; in progress in another session), and Story 17.1a changes the web (the consent screen and the 18+ confirmation in Settings) after the web parts of 15.7 to 15.10 are merged. Changing it here would do 17.1's work twice. This is not a new choice: the owner already decided opt-in first. (root, 2026-12-28; reported to the owner)
 - Gate, to record in the story file: the server switch `DISCOVERY_PERSONALIZATION_ENABLED` must not be turned on before Stories 17.1 and 17.1a are live. (root)
+
+### Relayed answer 2026-12-28 (owner)
+
+- Question: Story 15.10 (Control personalization in Settings), review round 2 (last). The story (AC 15, AC 3, migration 0114, the page's `personalizationEnabled ?? true`, the test fixtures) says personalization is ON by default. The architecture spine AD-68, amended 2026-12-27 (AD-76, `festgrid-architecture-spine.md` line 4289), says `user_settings.personalization_enabled` default is **false**, also with no settings row, and backlog row FIND-261227-skw records 'launch with opt-in first'. The story header says the spine wins. The story never records this deviation. Which should the review record?
+- Answer: Keep true until Epic 17. Given by the root under the owner's delegation, not by the owner in person (the script words every answer as the owner's).
+- Request: 8ce24dba-c7a8-4475-a37d-954d60266ace
