@@ -186,18 +186,57 @@ describe('the switch (AC 15, 19, 20)', () => {
     expect(calls.filter((c) => c === 'getMySettings')).toHaveLength(1);
   });
 
-  it('turning it on saves at once, forgets the Discovery list and captures nothing', async () => {
+  it('turning it on opens the 18+ confirmation; Confirm is disabled until the box is ticked, then it saves with adultConfirmed, forgets the Discovery list and captures nothing', async () => {
     const user = userEvent.setup();
     api.enabled = false;
     renderPage();
     const sw = await personalSwitch();
     seedDiscoveryState();
     await user.click(sw);
+    const dialog = await screen.findByRole('alertdialog', { name: 'Turn on personalization?' });
+    expect(calls.some((c) => c.startsWith('updateUserSettings'))).toBe(false);
+    const confirm = within(dialog).getByRole('button', { name: 'Turn on' });
+    expect(confirm).toBeDisabled();
+    await user.click(within(dialog).getByRole('checkbox', { name: /I am 18 or older/ }));
+    expect(confirm).toBeEnabled();
+    await user.click(confirm);
     await waitFor(() => expect(api.enabled).toBe(true));
-    expect(calls).toContain('updateUserSettings:{"personalizationEnabled":true}');
+    expect(calls).toContain('updateUserSettings:{"personalizationEnabled":true,"adultConfirmed":true}');
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).toBeChecked());
     expectDiscoveryForgotten();
     expect(capture).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).toHaveFocus());
+  });
+
+  it('Cancel leaves the switch off, writes nothing and gives focus back to the switch; the box starts unticked next time', async () => {
+    const user = userEvent.setup();
+    api.enabled = false;
+    renderPage();
+    const sw = await personalSwitch();
+    await user.click(sw);
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(within(dialog).getByRole('checkbox'));
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(calls.some((c) => c.startsWith('updateUserSettings'))).toBe(false);
+    expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).toHaveFocus();
+    await user.click(screen.getByRole('switch', { name: 'Personalize the Discover order' }));
+    expect(within(await screen.findByRole('alertdialog')).getByRole('checkbox')).not.toBeChecked();
+  });
+
+  it('a failed save of "on" keeps the switch off and shows the toast', async () => {
+    const user = userEvent.setup();
+    api.enabled = false;
+    api.failUpdate = true;
+    renderPage();
+    await user.click(await personalSwitch());
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(within(dialog).getByRole('checkbox'));
+    await user.click(within(dialog).getByRole('button', { name: 'Turn on' }));
+    expect(await screen.findByText('Could not save. Try again.')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).not.toBeChecked();
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Personalize the Discover order' })).toHaveFocus());
   });
 
   it('a failed save shows the error toast, keeps the switch and the list, captures nothing', async () => {

@@ -473,7 +473,8 @@ describe('the visit day and zone (review round)', () => {
 describe('the control arm (AC 12)', () => {
   it.each([
     ['control', true, 'control', false],
-    ['no answer in time', true, null, false],
+    // Story 17.1a AC 14 (AD-69 rule 2 amended): only `control` sends the date order; a flag that does not load in time keeps the personal order.
+    ['no answer in time', true, null, true],
     ['test', true, 'test', true],
   ])('%s: personalized %s', async (_name, settled, variant, expected) => {
     flagResult = { settled, variant }

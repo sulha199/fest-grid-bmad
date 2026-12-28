@@ -1,0 +1,404 @@
+import '@testing-library/jest-dom/vitest'
+import React from 'react'
+import { render, screen, waitFor, cleanup, act, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, it, expect, vi, beforeAll, afterEach, afterAll, beforeEach } from 'vitest'
+import { graphql, HttpResponse, delay } from 'msw'
+import { setupServer } from 'msw/node'
+import { NextIntlClientProvider } from 'next-intl'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import enMessages from '../../../locales/en.json'
+import idMessages from '../../../locales/id.json'
+import { ConsentGate } from './consent-gate'
+import { CONSENT_STATUS_QUERY_KEY } from './use-consent-status'
+import { useConsentGateStore } from '@/lib/state/consent-gate-store'
+import { useDiscoveryListStore } from '@/lib/state/discovery-list-store'
+import { DiscoveryList, DiscoverySource } from '@/generated/graphql'
+
+// Story 17.1a (AC 1 to 9, 11): the gate and the consent screen, against a mocked API (msw), as the neighbouring settings tests do.
+let mockSession: { user: { id: string } } | null = { user: { id: 'user-1' } }
+let mockPathname = '/'
+const signOut = vi.hoisted(() => vi.fn())
+vi.mock('@/components/providers/auth-session-provider', () => ({
+  useAuthSession: () => ({ session: mockSession, isLoading: false }),
+}))
+vi.mock('@/i18n/navigation', () => ({
+  usePathname: () => mockPathname,
+  Link: ({ children, href, ...rest }: any) => <a href={href} {...rest}>{children}</a>,
+}))
+vi.mock('@/lib/supabase/client', () => ({ getSupabaseBrowserClient: () => ({ auth: { signOut } }) }))
+vi.mock('@/lib/graphql-client', async () => {
+  const { GraphQLClient } = await import('graphql-request')
+  return { graphqlClient: new GraphQLClient('http://localhost:4000/graphql') }
+})
+
+const api = {
+  status: { legalVersion: 7, termsAccepted: false, personalizationConsented: false } as { legalVersion: number; termsAccepted: boolean; personalizationConsented: boolean },
+  statusFails: false,
+  statusDelayMs: 0,
+  available: true,
+  acceptError: null as null | 'LEGAL_VERSION_MISMATCH' | 'CONSENT_REQUIRED' | 'OTHER',
+  acceptDelayMs: 0,
+}
+const acceptInputs: any[] = []
+const statusCalls: string[] = []
+const settingsCalls: string[] = []
+
+const server = setupServer(
+  graphql.query('getMyConsentStatus', async () => {
+    statusCalls.push('status')
+    if (api.statusDelayMs) await delay(api.statusDelayMs)
+    if (api.statusFails) return HttpResponse.json({ errors: [{ message: 'boom' }] })
+    return HttpResponse.json({ data: { myConsentStatus: api.status } })
+  }),
+  graphql.query('getMySettings', () => {
+    settingsCalls.push('settings')
+    return HttpResponse.json({
+      data: {
+        mySettings: {
+          id: 's1', hidePastEventsAfterDays: 7, pushNotificationsEnabled: true, keepViewHistory: true,
+          personalizationEnabled: false, personalizationAvailable: api.available, createdAt: '2026-08-01', updatedAt: '2026-08-01',
+        },
+      },
+    })
+  }),
+  graphql.mutation('acceptConsent', async ({ variables }) => {
+    acceptInputs.push(variables.input)
+    if (api.acceptDelayMs) await delay(api.acceptDelayMs)
+    if (api.acceptError === 'OTHER') return HttpResponse.json({ errors: [{ message: 'boom' }] })
+    if (api.acceptError) return HttpResponse.json({ errors: [{ message: 'no', extensions: { code: api.acceptError } }] })
+    api.status = { ...api.status, termsAccepted: true, personalizationConsented: variables.input.personalization === true || api.status.personalizationConsented }
+    return HttpResponse.json({ data: { acceptConsent: api.status } })
+  }),
+)
+
+beforeAll(() => server.listen())
+beforeEach(() => {
+  useConsentGateStore.getState().reset()
+  useDiscoveryListStore.getState().clear()
+})
+afterEach(() => {
+  server.resetHandlers()
+  cleanup()
+  acceptInputs.length = 0
+  statusCalls.length = 0
+  settingsCalls.length = 0
+  mockSession = { user: { id: 'user-1' } }
+  mockPathname = '/'
+  signOut.mockReset()
+  Object.assign(api, {
+    status: { legalVersion: 7, termsAccepted: false, personalizationConsented: false },
+    statusFails: false, statusDelayMs: 0, available: true, acceptError: null, acceptDelayMs: 0,
+  })
+})
+afterAll(() => server.close())
+
+let queryClient: QueryClient
+function tree(messages: any = enMessages, locale = 'en') {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <NextIntlClientProvider locale={locale} messages={messages}>
+        <main data-testid="page-main">page</main>
+        <ConsentGate />
+      </NextIntlClientProvider>
+    </QueryClientProvider>
+  )
+}
+function renderGate(messages: any = enMessages, locale = 'en') {
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  return render(tree(messages, locale))
+}
+
+const screenDialog = () => screen.findByRole('dialog', { name: 'Before you continue' })
+const requiredBox = () => screen.getByRole('checkbox', { name: /I accept the Terms of Service/ })
+const optionalBox = () => screen.queryByRole('checkbox', { name: /I am 18 or older/ })
+const continueButton = () => screen.getByRole('button', { name: 'Continue' })
+
+describe('when the screen does not show', () => {
+  it('draws nothing for a signed-out visitor and never asks for the status', async () => {
+    mockSession = null
+    renderGate()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(statusCalls).toEqual([])
+    expect(useConsentGateStore.getState().phase).toBe('idle')
+  })
+
+  it.each(['/terms', '/en/privacy', '/id/login', '/widget/abc', '/go/abc', '/link-call'])('draws nothing on %s and does not ask', async (path) => {
+    mockPathname = path
+    renderGate()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(statusCalls).toEqual([])
+    expect(useConsentGateStore.getState().phase).toBe('idle')
+  })
+
+  it('draws nothing for an account that accepted, and the gate is answered', async () => {
+    api.status.termsAccepted = true
+    renderGate()
+    await waitFor(() => expect(useConsentGateStore.getState().phase).toBe('answered'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('draws nothing while the status loads (phase loading), then the screen', async () => {
+    api.statusDelayMs = 60
+    renderGate()
+    expect(useConsentGateStore.getState().phase).toBe('loading')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await screenDialog()
+    expect(useConsentGateStore.getState().phase).toBe('pending')
+  })
+
+  it('does not block the app when the status cannot be loaded (failed-open), and asks only once', async () => {
+    api.statusFails = true
+    renderGate()
+    await waitFor(() => expect(useConsentGateStore.getState().phase).toBe('failed-open'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    fireEvent.focus(window)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(statusCalls).toHaveLength(1)
+  })
+
+  it('a sign-out returns the gate to idle and removes the screen', async () => {
+    const view = renderGate()
+    await screenDialog()
+    mockSession = null
+    view.rerender(tree())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(useConsentGateStore.getState().phase).toBe('idle')
+  })
+})
+
+describe('the screen (AC 1, 3, 12)', () => {
+  it('is a modal dialog with no close button; the required box is unticked and "Continue" is disabled until it is ticked', async () => {
+    const user = userEvent.setup()
+    renderGate()
+    const dialog = await screenDialog()
+    expect(dialog).toHaveAttribute('aria-describedby')
+    expect(dialog.className).toContain('ph-no-capture')
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
+    expect(requiredBox()).not.toBeChecked()
+    expect(continueButton()).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Before you continue' })).toHaveFocus())
+    await user.click(requiredBox())
+    expect(continueButton()).toBeEnabled()
+  })
+
+  it('links both documents in a new tab with the screen-reader cue; clicking a link does not tick the box', async () => {
+    renderGate()
+    await screenDialog()
+    const terms = screen.getByRole('link', { name: /Terms of Service/ })
+    const privacy = screen.getByRole('link', { name: /Privacy Policy/ })
+    expect(terms).toHaveAttribute('href', '/terms')
+    expect(privacy).toHaveAttribute('href', '/privacy')
+    for (const link of [terms, privacy]) {
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link.getAttribute('rel')).toContain('noopener')
+      expect(link).toHaveTextContent('(opens in a new tab)')
+    }
+    expect(requiredBox()).not.toBeChecked()
+  })
+
+  it('Escape and an outside click do not close it', async () => {
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('dialog', { name: 'Before you continue' })).toBeInTheDocument()
+    const overlay = document.querySelector('[data-state="open"].fixed.inset-0') as HTMLElement
+    fireEvent.pointerDown(overlay)
+    fireEvent.click(overlay)
+    expect(screen.getByRole('dialog', { name: 'Before you continue' })).toBeInTheDocument()
+  })
+
+  it('draws the Indonesian text', async () => {
+    renderGate(idMessages, 'id')
+    expect(await screen.findByRole('dialog', { name: 'Sebelum melanjutkan' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Lanjutkan' })).toBeDisabled()
+  })
+})
+
+describe('the optional 18+ box (AC 3, 20)', () => {
+  it('is drawn when the server switch is on and the account has not consented', async () => {
+    renderGate()
+    await screenDialog()
+    expect(await screen.findByRole('checkbox', { name: /I am 18 or older/ })).not.toBeChecked()
+    expect(screen.getByRole('group', { name: 'Optional: personalization' })).toBeInTheDocument()
+    expect(screen.getByText('You can change this later in Settings.')).toBeInTheDocument()
+    expect(continueButton()).toBeDisabled()
+  })
+
+  it('is absent when the server switch is off', async () => {
+    api.available = false
+    renderGate()
+    await screenDialog()
+    await waitFor(() => expect(settingsCalls.length).toBeGreaterThan(0))
+    await waitFor(() => expect(screen.queryByTestId('consent-optional-placeholder')).toBeNull())
+    expect(optionalBox()).toBeNull()
+    expect(screen.queryByRole('group')).toBeNull()
+  })
+
+  it('is absent for an account that already consented (it accepts a new version without being asked again)', async () => {
+    api.status.personalizationConsented = true
+    renderGate()
+    await screenDialog()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(optionalBox()).toBeNull()
+  })
+
+  it('holds its space while the settings answer is pending, so "Continue" does not move later', async () => {
+    renderGate()
+    await screenDialog()
+    expect(screen.getByTestId('consent-optional-placeholder')).toBeInTheDocument()
+    await screen.findByRole('checkbox', { name: /I am 18 or older/ })
+    expect(screen.queryByTestId('consent-optional-placeholder')).toBeNull()
+  })
+
+  it('tab order is the required box, its links, the optional box, "Continue", "Sign out"', async () => {
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await screen.findByRole('checkbox', { name: /I am 18 or older/ })
+    await user.click(requiredBox())
+    await user.click(screen.getByRole('heading', { name: 'Before you continue' }))
+    const order: string[] = []
+    for (let i = 0; i < 6; i++) {
+      await user.tab()
+      const el = document.activeElement as HTMLElement
+      order.push(el.getAttribute('role') ?? (el.tagName === 'INPUT' ? `checkbox:${el.closest('label')?.textContent?.slice(0, 8)}` : el.tagName === 'A' ? `link:${el.textContent?.slice(0, 5)}` : (el.textContent ?? '')))
+    }
+    expect(order[0]).toMatch(/^checkbox:I accept/)
+    expect(order[1]).toMatch(/^link:Terms/)
+    expect(order[2]).toMatch(/^link:Priva/)
+    expect(order[3]).toMatch(/^checkbox:I am 18/)
+    expect(order[4]).toBe('Continue')
+    expect(order[5]).toBe('Sign out')
+  })
+})
+
+describe('accepting (AC 4, 5, 6, 11)', () => {
+  it('no tick of the optional box sends personalization null with the status\' legalVersion; the screen then hides, the Discovery state is reset and settings are read again; focus goes to main', async () => {
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await screen.findByRole('checkbox', { name: /I am 18 or older/ })
+    useDiscoveryListStore.getState().pin(DiscoveryList.Anytime, { ids: ['a'], source: DiscoverySource.Own, generatedAt: null }, { viewer: 'user-1', day: 'd' })
+    queryClient.setQueryData(['discovery', { viewer: 'user-1' }], { pages: [] })
+    queryClient.setQueryData(['events', {}], { pages: [] })
+    const settingsBefore = settingsCalls.length
+    await user.click(requiredBox())
+    await user.click(continueButton())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(acceptInputs).toEqual([{ legalVersion: 7, personalization: null, adultConfirmed: null }])
+    expect(useConsentGateStore.getState().phase).toBe('answered')
+    expect(useDiscoveryListStore.getState()).toMatchObject({ viewer: null, lists: {} })
+    expect(queryClient.getQueryData(['discovery', { viewer: 'user-1' }])).toBeUndefined()
+    expect(queryClient.getQueryData(['events', {}])).toEqual({ pages: [] })
+    await waitFor(() => expect(settingsCalls.length).toBeGreaterThan(settingsBefore))
+    await waitFor(() => expect(screen.getByTestId('page-main')).toHaveFocus())
+  })
+
+  it('a tick of the optional box sends personalization true with adultConfirmed true', async () => {
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await user.click(requiredBox())
+    await user.click(await screen.findByRole('checkbox', { name: /I am 18 or older/ }))
+    await user.click(continueButton())
+    await waitFor(() => expect(acceptInputs).toEqual([{ legalVersion: 7, personalization: true, adultConfirmed: true }]))
+  })
+
+  it('without the optional group a ticked state never leaks: personalization stays null', async () => {
+    api.available = false
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await user.click(requiredBox())
+    await user.click(continueButton())
+    await waitFor(() => expect(acceptInputs).toHaveLength(1))
+    expect(acceptInputs[0].personalization).toBeNull()
+  })
+
+  it('while the call runs the controls are disabled and a "Saving..." status shows', async () => {
+    api.acceptDelayMs = 100
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await user.click(requiredBox())
+    await user.click(continueButton())
+    expect(await screen.findByText('Saving...')).toBeInTheDocument()
+    expect(requiredBox()).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeDisabled()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('a failed accept shows the inline alert, keeps the boxes and lets the user retry (unhappy path)', async () => {
+    api.acceptError = 'OTHER'
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await user.click(requiredBox())
+    await user.click(await screen.findByRole('checkbox', { name: /I am 18 or older/ }))
+    await user.click(continueButton())
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save. Try again.')
+    expect(requiredBox()).toBeChecked()
+    expect(optionalBox()).toBeChecked()
+    expect(continueButton()).toBeEnabled()
+    api.acceptError = null
+    await user.click(continueButton())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(acceptInputs).toHaveLength(2)
+  })
+
+  it('CONSENT_REQUIRED is the same inline message', async () => {
+    api.acceptError = 'CONSENT_REQUIRED'
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await user.click(requiredBox())
+    await user.click(continueButton())
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save. Try again.')
+  })
+
+  it('LEGAL_VERSION_MISMATCH refetches the status, shows the notice (and nothing else as an error) and echoes the new version next time', async () => {
+    api.acceptError = 'LEGAL_VERSION_MISMATCH'
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await user.click(requiredBox())
+    api.status = { ...api.status, legalVersion: 8 }
+    await user.click(continueButton())
+    expect(await screen.findByText('The terms were updated. Please read and accept them again.')).toBeInTheDocument()
+    expect(screen.queryByText('Could not save. Try again.')).toBeNull()
+    expect(statusCalls.length).toBe(2)
+    api.acceptError = null
+    await user.click(continueButton())
+    await waitFor(() => expect(acceptInputs.at(-1)).toMatchObject({ legalVersion: 8 }))
+  })
+
+  it('a fresh status with termsAccepted false after an accept (a raised version) shows the screen again', async () => {
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await user.click(requiredBox())
+    await user.click(continueButton())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    act(() => {
+      queryClient.setQueryData(CONSENT_STATUS_QUERY_KEY, { myConsentStatus: { legalVersion: 8, termsAccepted: false, personalizationConsented: false } })
+    })
+    expect(await screenDialog()).toBeInTheDocument()
+    expect(requiredBox()).not.toBeChecked()
+  })
+})
+
+describe('sign out (AC 7)', () => {
+  it('calls the existing sign-out, also while the status settings are still loading', async () => {
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(signOut).toHaveBeenCalledTimes(1)
+  })
+})

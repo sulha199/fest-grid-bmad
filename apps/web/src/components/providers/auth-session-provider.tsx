@@ -9,6 +9,7 @@ import { Session, User, AuthChangeEvent } from '@supabase/supabase-js';
 import { usePostHog } from '@festgrid/analytics';
 import { useHistoryOrderStore } from '@/features/history/history-order-store';
 import { useDiscoveryListStore } from '@/lib/state/discovery-list-store';
+import { useConsentGateStore, waitUntilConsentSettled } from '@/lib/state/consent-gate-store';
 
 interface AuthSessionContextType {
   session: Session | null;
@@ -72,7 +73,10 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
   );
   const { mutateAsync: updateUserTimezone } = useUpdateUserTimezoneMutation(graphqlClient);
 
-  const captureTimezone = useCallback(async () => {
+  // Story 17.1a (AC 10c): the time zone is saved once the consent gate has ended, one call per wait (not one per auth event). The provider sits
+  // above the gate, so it reads the zustand store and not a context.
+  const timezoneWait = useRef<Promise<void> | null>(null)
+  const saveTimezone = useCallback(async () => {
     try {
       const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       await updateUserTimezone({ timezone });
@@ -80,6 +84,27 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
       console.warn('Timezone capture failed:', e);
     }
   }, [updateUserTimezone]);
+
+  const captureTimezone = useCallback((): Promise<void> => {
+    if (timezoneWait.current) return timezoneWait.current;
+    const run = (async () => {
+      // `false`: the gate went back to idle while waiting (a sign-out): nothing to save.
+      if (!(await waitUntilConsentSettled())) return;
+      await saveTimezone();
+    })().finally(() => {
+      timezoneWait.current = null;
+    });
+    timezoneWait.current = run;
+    return run;
+  }, [saveTimezone]);
+
+  // The auth handlers only ask; the call is made from an effect of the commit that carries the new session, so the gate (a layout effect of the
+  // same commit) has already moved from `idle` to `loading` when `captureTimezone` reads it.
+  const [timezoneAsks, setTimezoneAsks] = useState(0);
+  const askTimezone = useCallback(() => setTimezoneAsks((n) => n + 1), []);
+  useEffect(() => {
+    if (timezoneAsks > 0) void captureTimezone();
+  }, [timezoneAsks, captureTimezone]);
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
@@ -91,7 +116,7 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
       if (initialSession) {
         graphqlClient.setHeader('Authorization', `Bearer ${initialSession.access_token}`);
         localStorage.setItem('festgrid_has_session', 'true');
-        captureTimezone();
+        askTimezone();
       } else {
         graphqlClient.setHeader('Authorization', '');
       }
@@ -104,7 +129,7 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
       setSession(currentSession);
       if (currentSession) {
         graphqlClient.setHeader('Authorization', `Bearer ${currentSession.access_token}`);
-        captureTimezone();
+        askTimezone();
 
         if (event === 'SIGNED_IN') {
           // Identify in PostHog
@@ -142,6 +167,7 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
           // The one place all three ways out end: the navbar's signOut(), the automatic one when the API answers UNAUTHENTICATED
           // (graphql-client.ts) and a sign-out in another tab.
           lastUserId.current = null;
+          useConsentGateStore.getState().reset();
           discardCache(queryClient);
           setDropEpoch((n) => n + 1);
         }
@@ -152,7 +178,7 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
     return () => {
       subscription.unsubscribe();
     };
-  }, [posthog, captureTimezone, forgetOtherAccount, queryClient]);
+  }, [posthog, askTimezone, forgetOtherAccount, queryClient]);
 
   // Set up me query. Variables must be `undefined` (not `{}`) to share the ['me']
   // cache key with AppShellWrapper/useRequireModerator/EventDetailWrapper — passing

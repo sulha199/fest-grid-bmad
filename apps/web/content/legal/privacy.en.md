@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-lastUpdated: 2026-12-27
+lastUpdated: 2026-12-28
 ---
 
 This policy explains what personal data FestDaily ("we", "us") collects, why, who receives it and what choices you have. It is written with Indonesia's Law No. 27 of 2022 on Personal Data Protection in mind. Our [Terms of Service](/terms) apply to your use of FestDaily.
@@ -9,15 +9,17 @@ This policy explains what personal data FestDaily ("we", "us") collects, why, wh
 
 - **Account.** When you sign in with Google we receive your name, email address and profile picture link. We never receive your Google password.
 - **Your choices and activity.** Favorites, events added to your calendar, followed accounts (moderators only), account votes, saved locations (name, coordinates and radius), reports, corrections, links to posts you send us for AI-assisted correction, widgets and their domains, settings, and AI filters you saved earlier, including the text you typed (creating new ones is paused). When you ask to be told when an announced feature is ready, we store which feature it is and when you asked.
-- **Viewed history.** While "Keep viewing history" is on (it is on by default), we record which events you open and a reading level for each one (0 when you open it, 1 after you leave it open on screen for at least 5 seconds, 2 after 10 seconds on screen; never the exact time), so you can find them again on the Viewed history page. Other users cannot see it, and the Viewed history page is left out of session replay, but the usage analytics described in section 2 can still record that you opened an event page. You can turn it off on the Privacy settings page and delete it there or on the Viewed history page.
+- **Viewed history.** While "Keep viewing history" is on (it is on by default), we record which events you open and a reading level for each one (0 when you open it, 1 after you leave it open on screen for at least 5 seconds, 2 after 10 seconds on screen; never the exact time), so you can find them again on the Viewed history page. Other users cannot see it, and the Viewed history page is left out of session replay, but the usage analytics described in section 2 can still record that you opened an event page. You can turn it off on the Privacy settings page and delete it there or on the Viewed history page. These entries are also used to order your Discover list (section 4).
+- **Personal Discover order.** Personalization is off until you choose it, in a box on the screen you see after signing in or on the Privacy settings page, and only if you confirm that you are 18 or older. While it is on, we also store: the ordered lists of events we prepared for you; the events you marked "Not interested"; which events the Discover list has loaded for you; and on which recent days you opened that list.
+- **Your consent record.** When you accept the Terms of Service, and when you turn personalization on or off, we store which choice it was, the version of the documents at that time and the time (and the time you turned personalization off). We do not ask for or store your birth date or age; we store only that you confirmed you are 18 or older when you turned personalization on.
 - **Time zone.** Taken from your browser when you are signed in.
 - **Gemini API key (moderators only).** Stored encrypted. We show you only its last four characters.
 
 ## 2. Data collected automatically
 
-- **Usage analytics.** We use PostHog, also when you are not signed in. It records pages visited, clicks, device and browser details, IP address and the approximate location derived from it, and actions such as applying filters, including the words you search for. It may record a replay of your session. Contact numbers you reveal are excluded from analytics and replay. Once you sign in, this data is linked to your account identifier. It can stay linked on that browser after you sign out, until you clear the browser's storage. The same analytics run inside a FestDaily widget that another website embeds.
+- **Usage analytics.** We use PostHog, also when you are not signed in. It records pages visited, clicks, device and browser details, IP address and the approximate location derived from it, and actions such as applying filters, including the words you search for. It may record a replay of your session. Contact numbers you reveal are excluded from analytics and replay. Once you sign in, this data is linked to your account identifier. It can stay linked on that browser after you sign out, until you clear the browser's storage. The same analytics run inside a FestDaily widget that another website embeds. For the Discover list it records the position of a card you saw or saved and the kind of order it came from, not the content of your list, and that you turned personalization off. To measure whether the personal order helps, PostHog may place a signed-in user in a comparison group that sees date order instead.
 - **Abuse protection and logs.** Our servers keep technical logs. To limit abuse we keep a scrambled (keyed hash) form of your IP address for a few days.
-- **Your current location.** Only if you allow your browser to share it. It is used on your device to show distances. It is sent to our server when you filter events near your position, which we do not save, and when you use it to set a saved or default location: then we look up the address with Geoapify, keep the lookup result in a cache and, if you save it, store the location in your account.
+- **Your current location.** Only if you allow your browser to share it. It is used on your device to show distances. It is sent to our server when you filter events near your position, which we do not save, and with the request for the Discover list when your browser already allows it, to put nearby events first when a list is built, which we also do not save (a list prepared for you with it keeps its order), and when you use it to set a saved or default location: then we look up the address with Geoapify, keep the lookup result in a cache and, if you save it, store the location in your account.
 - **Notifications (moderators only).** If you turn on push notifications, we store your device's notification token.
 
 ## 3. Data from public social media posts
@@ -39,7 +41,17 @@ If your post, number, name or image appears and you want it removed, write to <f
 - To understand how the Service is used and improve it.
 - To meet legal obligations.
 
-We rely on performing our agreement with you, on our legitimate interests, on legal obligations and, where you give it (for example for location or push notifications), on your consent.
+**Personal Discover order.** For signed-in users who have turned personalization on, our servers order the Discover list, including its Today and Next 7 days filters, automatically:
+
+- We use your favorites, calendar additions, viewed history, events you marked "Not interested", saved locations, your current location when your browser allows it, which events you were already shown, and the categories and types of those events.
+- We do not use the accounts you follow, and we do not try to work out your age, gender, religion or political views. The religion and holiday categories do not raise other events in your list. Health is different: events about health that you save can raise other health events in your list, so the personal order can reflect your interest in health. This is why you choose it yourself and confirm that you are 18 or older.
+- The calculation runs on our own servers. No AI provider takes part in it and your list is not sent to anyone. If you opened the list often recently, we may prepare it once a day ahead of time.
+- It only changes the order in which public events are shown. Search and other filters do not use it.
+- You can turn it off or reset it on the Privacy settings page. When it is off, or if you never turned it on, the list is in date order.
+
+Visitors who are not signed in, and signed-in users who have not turned personalization on, get a general order without personal history. For a visitor it can put events near a location they share first within a week.
+
+For the personal order we rely on your consent, which you give by turning personalization on and can withdraw at any time by turning it off. In general we rely on performing our agreement with you, on our legitimate interests, on legal obligations and, where you give it (for example for location or push notifications), on your consent.
 
 ## 5. Who receives data
 
@@ -75,6 +87,8 @@ You can block or delete these in your browser. Sign-in may then stop working.
 - Items you remove, such as a favorite, a followed account, a saved location or an API key, are deactivated and may remain in our database until you ask us to delete them.
 - A request to be told when an announced feature is ready is kept until you turn its switch off, which deletes it, or until your account is deleted.
 - Viewed history entries are deleted 90 days after you last opened the event, together with their reading level. "Clear all" deletes the stored entries at once. Turning the history off stops new entries. This does not depend on any other setting.
+- Personal Discover order (only if you turned it on): a prepared list is replaced when it is rebuilt. Turning personalization off deletes your stored lists, but keeps your "Not interested" choices and the record of events shown, so they apply again if you turn it back on. "Reset personalization" deletes the stored lists, the "Not interested" choices and that record; it keeps favorites, calendar and viewed history. The record holds at most the newest 2,000 events. Of the days you opened the list we keep only a recent week, and the time you last opened it. Apart from this, these records have no automatic deletion period while you have an account.
+- Your consent record (the Terms acceptance and the personalization choice, with the document version and the time) is kept while you have an account; a permanent account deletion removes it with the account.
 - Registration contact entries are deleted one day after the event ends.
 - Stored text of posts linked to events is deleted 30 days after the last of those events ends. Section 3 names the text that has no automatic deletion period.
 - Database backups are deleted after 30 days.
@@ -90,7 +104,7 @@ Our providers process data outside Indonesia, including in the United States.
 
 ## 10. Your rights
 
-You may ask to access, correct, delete or receive a copy of your personal data, to restrict or object to its processing, and to withdraw consent. You can delete your viewed history yourself at any time (the Privacy settings page or the Viewed history page). There is no self-service account deletion or data export yet, so send your request to <festdailyapps@gmail.com> from your account's email address. We will answer within the time the law requires.
+You may ask to access, correct, delete or receive a copy of your personal data, to restrict or object to its processing, and to withdraw consent. You can delete your viewed history yourself at any time (the Privacy settings page or the Viewed history page), and turn off or reset the personal Discover order (the Privacy settings page). There is no self-service account deletion or data export yet, so send your request to <festdailyapps@gmail.com> from your account's email address. We will answer within the time the law requires.
 
 You may also complain to the competent data protection authority. Other laws that apply to you, such as the GDPR, may give you further rights.
 

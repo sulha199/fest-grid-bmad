@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { graphqlClient } from '@/lib/graphql-client'
 import { RecordEventViewDocument } from '@/generated/graphql'
+import { isConsentWaiting, useConsentGateStore } from '@/lib/state/consent-gate-store'
 
 /** Foreground seconds that raise the read level (AD-68 rule 3): level 1 at 5 s, level 2 at 10 s. Only the level is sent, never the time. */
 export const LEVEL_1_FOREGROUND_MS = 5_000
@@ -25,7 +26,11 @@ function sendLevel(eventId: string, level: 0 | 1 | 2): Promise<unknown> {
  * then at most one further call: level 2 once the page has been in the foreground for 10 seconds, or level 1 when the user leaves
  * after at least 5 foreground seconds. A hidden tab does not count. Each event id is its own visit (Next and Previous restart it).
  */
-export function useRecordEventView({ eventId, enabled }: UseRecordEventViewOptions): void {
+export function useRecordEventView({ eventId, enabled: enabledOption }: UseRecordEventViewOptions): void {
+  // Story 17.1a (AC 10b): nothing is sent while the consent gate reads the status (`loading`) or shows the screen (`pending`); the visit starts
+  // when it ends. A failed status read (`failed-open`) never waits.
+  const consentWaiting = useConsentGateStore((state) => isConsentWaiting(state.phase))
+  const enabled = enabledOption && !consentWaiting
   // The latest `enabled`, read when the visit ends: when the visit ends because the session ended (or the switch went off) `enabled` is
   // already false, and a level sent then would be unauthenticated (a "Session expired" toast and a second sign-out) or refused.
   const enabledRef = useRef(enabled)

@@ -1,0 +1,128 @@
+'use client'
+
+import { useId, useRef, useState } from 'react'
+import { useTranslations } from 'next-intl'
+import { BlockingLoader, Checkbox } from '@festgrid/ui'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Link } from '@/i18n/navigation'
+import { graphqlClient } from '@/lib/graphql-client'
+import { getSupabaseBrowserClient } from '@/lib/supabase/client'
+import { useGetMySettingsQuery } from '@/generated/graphql'
+import { AdultConfirmationCheckbox } from './adult-confirmation-checkbox'
+import { useAcceptConsent } from './use-accept-consent'
+
+interface ConsentScreenProps {
+  /** The status the API answered: its `legalVersion` is the one sent back (AC 4). */
+  legalVersion: number
+  personalizationConsented: boolean
+}
+
+/**
+ * Story 17.1a (AC 1, 3 to 7, 12): the blocking consent screen. A Radix modal `Dialog` with no close button; Escape and an outside click do
+ * nothing. The required box and "Continue" are drawn at once; the optional 18+ group is added below the required box when `getMySettings`
+ * answers `personalizationAvailable` and the account has not consented yet (a space is held while that answer is pending, so "Continue"
+ * does not move under the user's finger). `ph-no-capture`: the choice about personalization and age never goes to session replay.
+ */
+export function ConsentScreen({ legalVersion, personalizationConsented }: ConsentScreenProps) {
+  const t = useTranslations('Consent')
+  const termsId = useId()
+  const optionalGroupId = useId()
+  const [termsChecked, setTermsChecked] = useState(false)
+  const [adultChecked, setAdultChecked] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const { accept, isSaving, failure } = useAcceptConsent()
+
+  // The Discovery reader's own wait: the optional box needs the server switch, which only the settings answer carries.
+  const settings = useGetMySettingsQuery(graphqlClient, {}, { staleTime: 5 * 60_000 })
+  const settingsPending = settings.status === 'pending' && !personalizationConsented
+  const showOptional = settings.data?.mySettings?.personalizationAvailable === true && !personalizationConsented
+
+  const handleContinue = () => {
+    void accept(legalVersion, showOptional && adultChecked)
+  }
+
+  const handleSignOut = async () => {
+    setSigningOut(true)
+    try {
+      // The existing path: the `SIGNED_OUT` branch of `AuthSessionProvider` empties the cache and the gate resets itself.
+      await getSupabaseBrowserClient().auth.signOut()
+    } finally {
+      setSigningOut(false)
+    }
+  }
+
+  const cue = <span className="sr-only"> {t('opensInNewTab')}</span>
+  const link = (href: '/terms' | '/privacy') => (chunks: React.ReactNode) => (
+    <Link href={href} target="_blank" rel="noopener noreferrer" className="inline-block min-h-6 font-semibold underline underline-offset-2">
+      {chunks}
+      {cue}
+    </Link>
+  )
+
+  return (
+    <Dialog open modal>
+      <DialogContent
+        showCloseButton={false}
+        className="ph-no-capture max-h-[calc(100dvh-1rem)] sm:max-w-md"
+        data-testid="consent-screen"
+        onEscapeKeyDown={(event) => event.preventDefault()}
+        onInteractOutside={(event) => event.preventDefault()}
+        onPointerDownOutside={(event) => event.preventDefault()}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          titleRef.current?.focus()
+        }}
+        onCloseAutoFocus={(event) => event.preventDefault()}
+      >
+        <DialogTitle ref={titleRef} tabIndex={-1} className="text-xl outline-none">
+          {t('screenTitle')}
+        </DialogTitle>
+        <DialogDescription>{t('screenIntro')}</DialogDescription>
+
+        {failure === 'version-changed' && (
+          <p role="alert" className="text-sm font-semibold">
+            {t('versionChanged')}
+          </p>
+        )}
+
+        <Checkbox
+          id={termsId}
+          checked={termsChecked}
+          onChange={setTermsChecked}
+          disabled={isSaving}
+          className="min-h-11 w-full !items-start py-2"
+          label={t.rich('termsLabel', { terms: link('/terms'), privacy: link('/privacy') })}
+        />
+
+        {settingsPending && <div aria-hidden="true" data-testid="consent-optional-placeholder" className="min-h-24" />}
+        {showOptional && (
+          <div role="group" aria-labelledby={optionalGroupId} className="space-y-2 rounded-md border-2 border-dashed border-ink p-3">
+            <p id={optionalGroupId} className="font-mono text-xs font-bold uppercase">
+              {t('optionalGroupLabel')}
+            </p>
+            <AdultConfirmationCheckbox checked={adultChecked} onChange={setAdultChecked} disabled={isSaving} />
+            <p className="text-sm text-muted-foreground">{t('optionalHelp')}</p>
+          </div>
+        )}
+
+        {failure === 'failed' && (
+          <p role="alert" className="text-sm font-semibold text-destructive dark:text-red-400">
+            {t('acceptError')}
+          </p>
+        )}
+
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button type="button" className="min-h-11" disabled={!termsChecked || isSaving} onClick={handleContinue}>
+            {t('continue')}
+          </Button>
+          <Button type="button" variant="outline" className="min-h-11" disabled={isSaving || signingOut} onClick={() => void handleSignOut()}>
+            {t('signOut')}
+          </Button>
+        </div>
+        <BlockingLoader active={isSaving} label={t('saving')} />
+      </DialogContent>
+    </Dialog>
+  )
+}

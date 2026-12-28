@@ -1,6 +1,6 @@
 ---
 title: Terms of Service
-lastUpdated: 2026-12-27
+lastUpdated: 2026-12-28
 ---
 
 These terms are the agreement between you and FestDaily ("we", "us") for using the FestDaily website and web app (the "Service"). By using the Service you agree to them. Our [Privacy Policy](/privacy) explains how we handle your data. If you do not agree, do not use the Service.
@@ -11,6 +11,8 @@ FestDaily helps you find events announced in public social media posts. Event de
 
 FestDaily does not organize the listed events, does not sell tickets and does not process registrations or payments.
 
+The Discover list is ordered automatically. The personal order is for users who are 18 or older and who chose it: it is off until you turn it on, and then the order can depend on what you do on FestDaily; you can turn it off or reset it on the Privacy settings page, and the Privacy Policy explains what it uses. The order is not a recommendation or endorsement of any event and may not show every event that interests you first. We may change how it works and compare different orders.
+
 ## 2. Check the details with the organizer
 
 Dates, times, places, prices, links and contacts may be wrong, incomplete or out of date. Confirm them with the organizer or the original post before you travel, register or pay.
@@ -19,7 +21,7 @@ Registration links and WhatsApp or phone contacts lead to third parties that we 
 
 ## 3. Your account
 
-- You can browse without an account. Favorites, calendar, viewed history, saved locations and similar features require signing in with Google.
+- You can browse without an account. Favorites, calendar, viewed history, saved locations, the personal Discover order and similar features require signing in with Google.
 - Following social media accounts, adding a Google Gemini API key, push notifications and choosing posts by hand are for our moderators only.
 - Keep your Google account secure. You are responsible for what happens under your account.
 - If you are under 18, use the Service only with the permission of a parent or guardian.
@@ -88,7 +90,7 @@ We may remove content, or suspend or close an account, that breaks these terms o
 
 ## 13. Changes to these terms
 
-When we change these terms we update the date at the top of this page. If you keep using the Service after a change, you accept the new terms.
+When we change these terms in a material way, we ask you to accept them again on a screen before you continue to use the Service. For an immaterial change, such as a typo or a clarification, we only update the date at the top of this page.
 
 ## 14. Law and language
 

@@ -31,7 +31,7 @@ describe('privacy page', () => {
 
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1, name: 'Kebijakan Privasi' })).toBeInTheDocument();
-    expect(screen.getByText(/^Terakhir diperbarui: 27 Desember 2026$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Terakhir diperbarui: 28 Desember 2026$/)).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 }).length).toBeGreaterThan(5);
     expect(screen.getByRole('link', { name: 'Syarat Layanan' })).toHaveAttribute('href', '/terms');
     // The only channel for access, deletion and removal requests is clickable.
@@ -43,7 +43,7 @@ describe('privacy page', () => {
     render(await PrivacyPage(params('en')));
 
     expect(screen.getByRole('heading', { level: 1, name: 'Privacy Policy' })).toBeInTheDocument();
-    expect(screen.getByText(/^Last updated: December 27, 2026$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Last updated: December 28, 2026$/)).toBeInTheDocument();
     await expect(generateMetadata(params('en'))).resolves.toMatchObject({ title: en.Metadata.privacyTitle });
   });
 });

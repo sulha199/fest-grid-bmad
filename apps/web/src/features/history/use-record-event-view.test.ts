@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { renderHook } from '@testing-library/react'
+import { renderHook, act, cleanup } from '@testing-library/react'
+import { useConsentGateStore } from '@/lib/state/consent-gate-store'
 
 const request = vi.fn()
 vi.mock('@/lib/graphql-client', () => ({ graphqlClient: { request: (...args: unknown[]) => request(...args) } }))
@@ -20,7 +21,29 @@ describe('useRecordEventView', () => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
   })
   afterEach(() => {
+    cleanup()
     vi.useRealTimers()
+    useConsentGateStore.getState().reset()
+  })
+
+  describe('the consent gate (Story 17.1a AC 10b)', () => {
+    it.each(['loading', 'pending'] as const)('sends nothing while the gate is %s and starts the visit when it ends', async (phase) => {
+      useConsentGateStore.getState().setPhase(phase)
+      renderHook(() => useRecordEventView({ eventId: 'e1', enabled: true }))
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(levels()).toEqual([])
+
+      act(() => useConsentGateStore.getState().setPhase('answered'))
+      expect(levels()).toEqual([0])
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(levels()).toEqual([0, 2])
+    })
+
+    it('does not wait when the status read failed (failed-open)', () => {
+      useConsentGateStore.getState().setPhase('failed-open')
+      renderHook(() => useRecordEventView({ eventId: 'e1', enabled: true }))
+      expect(levels()).toEqual([0])
+    })
   })
 
   it('sends level 0 on open and level 2 at 10 foreground seconds, then nothing more on leaving', async () => {

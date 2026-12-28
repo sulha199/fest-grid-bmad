@@ -6,6 +6,7 @@ import { setupServer } from 'msw/node';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthSessionProvider } from './auth-session-provider';
 import { Session } from '@supabase/supabase-js';
+import { useConsentGateStore } from '@/lib/state/consent-gate-store';
 
 const { mockGetSession, mockOnAuthStateChange } = vi.hoisted(() => ({
   mockGetSession: vi.fn(),
@@ -114,6 +115,39 @@ describe('AuthSessionProvider timezone capture', () => {
         },
       };
     });
+  });
+
+  it('waits for the consent gate and saves the time zone once after it ends (Story 17.1a AC 10c)', async () => {
+    useConsentGateStore.getState().setPhase('pending');
+    renderWithProviders(
+      <AuthSessionProvider>
+        <div>Test</div>
+      </AuthSessionProvider>
+    );
+    // A later auth event while the screen is up does not add a second call.
+    await waitFor(() => expect(authStateChangeCallback).toBeDefined());
+    await act(async () => {
+      authStateChangeCallback('TOKEN_REFRESHED', (await mockGetSession()).data.session);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(updateUserTimezoneCallCount).toBe(0);
+
+    await act(async () => {
+      useConsentGateStore.getState().setPhase('answered');
+    });
+    await waitFor(() => expect(updateUserTimezoneCallCount).toBe(1));
+    useConsentGateStore.getState().reset();
+  });
+
+  it('does not wait on a failed status read (Story 17.1a AC 10c)', async () => {
+    useConsentGateStore.getState().setPhase('failed-open');
+    renderWithProviders(
+      <AuthSessionProvider>
+        <div>Test</div>
+      </AuthSessionProvider>
+    );
+    await waitFor(() => expect(updateUserTimezoneCallCount).toBeGreaterThan(0));
+    useConsentGateStore.getState().reset();
   });
 
   it('should capture timezone on initial session establishment', async () => {

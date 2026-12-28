@@ -30,12 +30,15 @@ async function afterStored(step: () => void | Promise<void>): Promise<void> {
 }
 
 /** Saves the switch. Throws only when the save itself fails (nothing is cleared and nothing is captured then); a failing client step after it is swallowed. */
-export function useSetPersonalizationEnabled(): (enabled: boolean) => Promise<void> {
+export function useSetPersonalizationEnabled(): (enabled: boolean, options?: { adultConfirmed?: boolean }) => Promise<void> {
   const queryClient = useQueryClient()
   const { mutateAsync } = useUpdateUserSettingsMutation(graphqlClient)
   return useCallback(
-    async (enabled: boolean) => {
-      const result = await mutateAsync({ input: { personalizationEnabled: enabled } })
+    async (enabled: boolean, options?: { adultConfirmed?: boolean }) => {
+      // Story 17.1a (AC 13): "on" carries the 18+ confirmation (the server refuses it otherwise); "off" never does.
+      const result = await mutateAsync({
+        input: enabled ? { personalizationEnabled: true, adultConfirmed: options?.adultConfirmed } : { personalizationEnabled: false },
+      })
       // The server has stored the value. A client-side step that throws must never turn this into "Could not save": each step is
       // guarded on its own, so one failure does not skip the next, and none reaches the caller.
       await afterStored(() => resetDiscoveryClientState(queryClient))

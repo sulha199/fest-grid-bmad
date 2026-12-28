@@ -4388,7 +4388,7 @@ This document defines the core architectural invariants for the FestDaily applic
     3.  Scout replaces Feed in `navEntries`; Feed becomes a moderator entry of the user menu. The wizard's exit path depends on the role: `/feed` for a moderator, `/` for anyone else. The nav, gate and exit changes ship together, in the release that has a working Scout page.
     4.  The migration and the API are deployed before the web. No service, queue, Lambda or library is added.
 
-### AD-76: Consent Is a Recorded Fact [PLANNED: Epic 17, PRD FR167 and FR168; NOT YET BUILT]
+### AD-76: Consent Is a Recorded Fact [BUILT: Story 17.1 (API) and Story 17.1a (web screen, Settings confirmation), 2026-12-28; still planned: server-side enforcement of the terms, `FIND-261227-s2r`]
 
 *   **Binds:** table `user_consents` (`user_id`, `kind` `TERMS | PERSONALIZATION`, `legal_version`, `accepted_at`, `withdrawn_at`), FK `ON DELETE CASCADE`, owner-only, row level security; `user_settings.personalization_enabled`.
 *   **Prevents:** use of a person's activity without a record that they agreed; a consent screen that the client alone enforces.

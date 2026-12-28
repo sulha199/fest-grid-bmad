@@ -549,7 +549,7 @@ Scout is a page where a signed-in user saves up to three filters once and then o
 *   **Feed for Moderators Only (FR166):** the Feed page (Section 3.7) leaves the main navigation and becomes an entry in the user menu for moderators. Its contents do not change. A user who is not a moderator has no entry and cannot use the page by its address; an old link leads to Discovery `[ASSUMPTION]`. Nothing in the app sends other users there, the onboarding wizard included (Section 3.11). These users no longer have a list of the events of the accounts they follow, and Scout does not replace it (Section 3.7).
 *   **Not in This Version:** a paid tier, more than 3 filters for free users, and sending notifications for a filter (Section 8.7).
 
-### 3.24 Consent at Sign-in and Public Launch (added 2026-12-27; FR167 to FR169) **[PLANNED: Epic 17; not yet built]**
+### 3.24 Consent at Sign-in and Public Launch (added 2026-12-27; FR167 to FR169) **[BUILT: FR167 and FR168 (Stories 17.1 and 17.1a, 2026-12-28); server-side enforcement of the terms stays planned (FIND-261227-s2r); FR169 is Story 17.2]**
 
 *   **Terms Acceptance (FR167):** a signed-in user accepts the Terms of Service and the Privacy Policy through a required checkbox on a screen after the first sign-in, before using the app. The legal version and time are recorded. A new legal version asks again.
 *   **Personalization Opt-in (FR168):** personalized discovery is opt-in, through an optional, unchecked box with an 18+ confirmation, recorded and withdrawable. No birth date is stored.
