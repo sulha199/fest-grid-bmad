@@ -374,13 +374,36 @@ export class FestgridBackendStack extends cdk.Stack {
           ]
         : []),
     ];
-    const grantSesSend = (fn: lambda.IFunction) =>
+    // In the sandbox a send to a verified recipient is also authorised against the RECIPIENT's identity
+    // (seen in production, 2026-12: AccessDenied on `identity/<recipient>`). Recipients are not known at
+    // synth time, so a second statement covers every identity of this account and region, for a send from
+    // our own From address only. Never grant `identity/*` without that condition.
+    const sesFromAddress = process.env.SES_FROM_EMAIL_ADDRESS;
+    const sesSendActions = ['ses:SendEmail', 'ses:SendRawEmail', 'ses:SendTemplatedEmail'];
+    const grantSesSend = (fn: lambda.IFunction) => {
       fn.addToRolePolicy(
         new iam.PolicyStatement({
-          actions: ['ses:SendEmail', 'ses:SendRawEmail', 'ses:SendTemplatedEmail'],
+          actions: sesSendActions,
           resources: sesSendIdentityArns,
         })
       );
+      if (sesFromAddress) {
+        fn.addToRolePolicy(
+          new iam.PolicyStatement({
+            actions: sesSendActions,
+            resources: [
+              this.formatArn({
+                service: 'ses',
+                resource: 'identity',
+                resourceName: '*',
+                arnFormat: cdk.ArnFormat.SLASH_RESOURCE_NAME,
+              }),
+            ],
+            conditions: { StringEquals: { 'ses:FromAddress': sesFromAddress } },
+          })
+        );
+      }
+    };
 
     // L_API
     const apiLambda = new nodejs.NodejsFunction(this, `ApiLambda-${stageName}`, {
