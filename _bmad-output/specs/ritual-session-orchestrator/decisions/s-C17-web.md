@@ -107,3 +107,8 @@ The API half (batch `s-C17-api`, pull request 508) is merged and deployed (2026-
 
 - Fix the 7 open items of "Review Findings (round 2)" in one small session, with no further story review, then set Story 15.9 to `done` in the story file and in `sprint-status.yaml`. Same handling as Story 15.8; the end-of-slice review and CI check the result. (root, applying the owner's delegation of 2026-12-27; reported to the owner)
 - The end-of-slice review checks these fixes in the code, first the call counter across a refresh, the batch that could be lost after a call in flight, and the order of a batch and a stale rebuild. (root)
+
+## Story 15.10: the personalization default, 2026-12-28 (root, under the owner's delegation)
+
+- Story 15.10 keeps "on by default" as built. The permanent documents were amended on 2026-12-27 to "off by default" (AD-68, AD-76, PRD FR168) and they give that change to other stories: `epics.md` says "Story 17.1 makes the change" (API, column default, data migration; in progress in another session), and Story 17.1a changes the web (the consent screen and the 18+ confirmation in Settings) after the web parts of 15.7 to 15.10 are merged. Changing it here would do 17.1's work twice. This is not a new choice: the owner already decided opt-in first. (root, 2026-12-28; reported to the owner)
+- Gate, to record in the story file: the server switch `DISCOVERY_PERSONALIZATION_ENABLED` must not be turned on before Stories 17.1 and 17.1a are live. (root)
