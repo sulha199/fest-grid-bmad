@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { findDismissedCardSlot, findOpenMenuCard, focusAfterDismiss } from './focus-after-dismiss'
+import { findDismissedCardSlot, findOpenMenuCard, focusAfterDismiss, focusRestoredCard } from './focus-after-dismiss'
 
 // Story 15.8 AC 14: focus goes to the card that takes the place of the dismissed one, and one Tab goes on to the toast action.
 function build(count: number) {
@@ -19,6 +19,7 @@ function build(count: number) {
 const link = (card: HTMLElement) => card.querySelector<HTMLElement>('[data-event-card-link]')!
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   vi.useRealTimers()
   document.body.innerHTML = ''
 })
@@ -143,6 +144,15 @@ describe('focus after a card is dismissed', () => {
     vi.runAllTimers()
     link(cards[1]!).dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
     expect(document.activeElement).toBe(mine.querySelector('button'))
+  })
+
+  it('a timer that fires after the DOM is gone does nothing', () => {
+    vi.useFakeTimers()
+    build(2)
+    focusAfterDismiss(0)
+    focusRestoredCard(0)
+    vi.stubGlobal('document', undefined) // what a torn-down test environment looks like to a pending timer
+    expect(() => vi.runAllTimers()).not.toThrow()
   })
 
   it('does nothing without a slot', () => {
