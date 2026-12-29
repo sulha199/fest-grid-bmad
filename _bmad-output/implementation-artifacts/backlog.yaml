@@ -4517,7 +4517,7 @@ items:
      title: "Privacy gaps the new Privacy Policy had to disclose: PostHog not reset on sign-out, no deletion period for some data, image opt-in mismatch, no Terms link at sign-in",
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:auth, pkg:analytics, app:backend, app:infrastructure],
-     note: "Deferred from: quick-dev review of user-menu-legal-pages (2026-12-25). 4 findings."}
+     note: "Deferred from: quick-dev review of user-menu-legal-pages (2026-12-25). 4 findings. First finding (PostHog not reset on sign-out) fixed by Story 17.2 (2026-12-29); the row stays open for the other 3."}
 
   FIND-261225-ikg:
     {type: finding, status: backlog, created: 2026-12-25,

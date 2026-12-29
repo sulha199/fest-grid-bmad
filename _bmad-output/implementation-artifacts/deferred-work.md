@@ -1515,6 +1515,7 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
   summary: PostHog is never reset on sign-out, so later activity in the same browser stays attributed to the account that signed out.
   evidence: `apps/web/src/components/providers/auth-session-provider.tsx` identifies the user but its `SIGNED_OUT` branch calls no `posthog.reset()`; the Privacy Policy now has to say so.
+  fixed by Story 17.2 (2026-12-29)
 - source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
   summary: Some personal data has no deletion period: raw scraper run output, captions of posts with no linked event or no event date, stored post images and server logs.
   evidence: nothing clears `scraper_actor_runs.raw_output`; `blank-expired-post-captions.ts` skips posts without a linked, dated event; the media bucket has no lifecycle rule and the log groups no retention in `festgrid-backend-stack.ts`.
@@ -1936,3 +1937,10 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - source_spec: `_bmad-output/implementation-artifacts/spec-extraction-requeue.md`
   summary: A post given up with `invalid_credential` is counted in the warning email but never requeued, so fixing the key alone does not process it.
   evidence: `get-users-with-stale-queued-posts.ts` counts the reason, `REQUEUE_TRANSIENT_SITUATIONS` does not hold it. Rare: a rejected key usually ends as `rate_limited` in the key loop.
+
+## Deferred from: Story 17.2 (2026-12-29)
+
+- A different account signing in through another tab without a `SIGNED_OUT` in this tab (`forgetOtherAccount`) is identified with `posthog.identify(newId)` while the old identity is still stored; it needs a reset or an alias decision before `identify`. Not one of the three sign-out paths. Register as a finding (`impact: compliance, effort: s`, touches `web:auth`, `pkg:analytics`).
+- A "was identified" guard so that a `SIGNED_OUT` for a browser with no session does not rotate an anonymous visitor's id (needs a flag kept in step with `identify`; harmless today).
+- Analytics before the Terms are accepted (identify, session replay and autocapture for a signed-in user, and for signed-out visitors): as built, owner decision 2026-12-28; row `FIND-261227-9k2`.
+- Deleting what PostHog already recorded for an account on account deletion: not part of this story.
