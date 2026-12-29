@@ -1991,3 +1991,11 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - The anonymous Discovery read misses its 500 ms budget under load: p95 519 ms at 20 requests in flight and 1.2 s at 50, about 45 reads a second (`docs/infrastructure/10-capacity-and-plan-limits.md`). Likely the database pooler or CPU, not proven. Not needed for a launch of about 100 people.
 - No AWS budget alarm, no alarm on Lambda throttles, dead-letter queues, API errors or latency, and no uptime check: nothing tells the owner that costs rise or that the API is down.
 
+
+## Deferred from: slice review C23 (round 1, Story 16.9) (2026-12-29)
+
+- An ID block after the first sends `id notIn <every held id>`, growing by up to 1,000 per block (block 6: 5,000 ids), with no cap and no test against the server's GraphQL limits (`use-scout-list-pages.ts`, `scout-list-requests.ts`). Decide a block cap.
+- Cold start with an expired or switched session: no `SIGNED_OUT`, so the previous account's device entry (with its user id) stays until the Scout page is opened; the Privacy text says it is removed on sign-out. Needs a check at provider start or a TTL.
+- Story 16.10 screen states: a failed or offline check on a fresh mount shows no cards although a valid held list exists; after the empty-slice bound the hook says `ready`, `events: []`, `hasNextPage: true`.
+- A background check refreshes the device position through `captureExplicit()`, which also updates the shared viewer-location store that Discover reads; the Privacy text does not name it. Owner call.
+- Low: the warmed query entry is not removed if a swap throws and old versions stay until `gcTime`; the clock-back rule differs between `canCheckScoutList` and `shouldRefreshDevicePosition`; `day` comes from an earlier `now` than the request conditions (one spurious `OTHER_DAY` across midnight); `setAnchorEventId(null)` runs on a one-minute short-circuit; `scout-list-test-harness.tsx` is production source by name.
