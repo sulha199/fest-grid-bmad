@@ -51,3 +51,7 @@ Start condition checked by the root on 2026-12-29: `resolve-slice` accepts C22; 
 
 - Pre-Coding Approval Gate of Story 16.6: approved as written. (owner, 2026-12-29, question of the root session)
 - On create, when the user is over the cap **and** the saved location is missing, the answer is `SCOUT_FILTER_CAP_REACHED`; the cap check runs before the saved-location check. (owner, 2026-12-29, question of the root session)
+
+### Story 16.6 after the second review, 2026-12-29 (owner)
+
+- Fix every open patch of "Review Findings (round 2)" (3 items) in one fix session, with **no further story review**, then mark Story 16.6 `done` in the story file and `sprint-status.yaml`. The end-of-slice review and CI check the result. (owner, 2026-12-29, question of the root session)
