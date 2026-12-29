@@ -1229,6 +1229,33 @@ test('FestgridBackendStack: DEDUP_MONTH_PLACEHOLDER is on the Ingestor, AI-proce
   }
 });
 
+// Story 16.6 (AD-73 rule 7, contracts 7.2): the Scout filter cap is read by the API Lambda only (it alone creates and restores filters), default '3'.
+test('FestgridBackendStack: MAX_SCOUT_FILTERS_FREE_USER is on the API Lambda only, default "3"', () => {
+  const original = process.env.MAX_SCOUT_FILTERS_FREE_USER;
+  const check = (stackId: string, expected: string) => {
+    // The line is not conditional on the stage (a prod synth needs the deploy variables), so the dev stack proves it.
+    const template = Template.fromStack(new FestgridBackendStack(new cdk.App(), stackId, { stageName: 'dev' }));
+    const carrying = Object.entries(template.findResources('AWS::Lambda::Function')).filter(
+      ([, resource]) => 'MAX_SCOUT_FILTERS_FREE_USER' in ((resource.Properties as { Environment?: { Variables?: Record<string, unknown> } }).Environment?.Variables ?? {}),
+    );
+    assert.strictEqual(carrying.length, 1, 'exactly one Lambda reads the cap');
+    assert.ok(carrying[0][0].startsWith('ApiLambda'), 'the API Lambda carries the cap');
+    const vars = (carrying[0][1].Properties as { Environment: { Variables: Record<string, unknown> } }).Environment.Variables;
+    assert.strictEqual(vars.MAX_SCOUT_FILTERS_FREE_USER, expected);
+  };
+  try {
+    delete process.env.MAX_SCOUT_FILTERS_FREE_USER;
+    check('TestStackScoutCapDefault', '3');
+    process.env.MAX_SCOUT_FILTERS_FREE_USER = '';
+    check('TestStackScoutCapEmpty', '3');
+    process.env.MAX_SCOUT_FILTERS_FREE_USER = '5';
+    check('TestStackScoutCapSet', '5');
+  } finally {
+    if (original === undefined) delete process.env.MAX_SCOUT_FILTERS_FREE_USER;
+    else process.env.MAX_SCOUT_FILTERS_FREE_USER = original;
+  }
+});
+
 // Story 15.2 (AD-69 rule 1): Personalized Discovery is off until the owner sets the repository variable DISCOVERY_PERSONALIZATION_ENABLED to
 // "true" and redeploys. Only the API Lambda (Query.discovery and its mutations) and the Notifier Lambda (the daily rebuild) carry it.
 test('FestgridBackendStack: DISCOVERY_PERSONALIZATION_ENABLED is on the API and Notifier Lambdas only, default "false"', () => {
