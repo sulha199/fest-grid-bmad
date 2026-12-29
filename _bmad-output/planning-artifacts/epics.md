@@ -8216,7 +8216,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** a signed-in account that has not accepted the current legal version, **then** a screen after sign-in blocks the app until it is answered. It has a **required** checkbox, unchecked ("I accept the Terms of Service and have read the Privacy Policy", both linked), with "Continue" disabled until it is ticked, and "Sign out" for a user who does not accept.
 *   **And** the screen does not cover `/terms`, `/privacy`, `/login`, the widget, `/go/` or the other link pages.
-*   **And** the same screen has an **optional** checkbox, unchecked and visually separate: "I am 18 or older. Order the Discover list by my activity, including events I save (health events too)". It is shown only while the server switch is on.
+*   **And** the same screen has an **optional** checkbox, unchecked and visually separate: "I am 18 or older. Show events that fit my interests first: order the Discover list by my activity, including events I save (health events too)" (benefit added by the owner, 2026-12-29). It is shown only while the server switch is on.
 *   **And** the follow-up dialog of the login prompt, the view record and the time zone save wait until the screen is answered.
 *   **And** when the consent status cannot be loaded, the app is not blocked; it is checked again on the next page load (owner, 2026-12-27).
 *   **And** after accepting, the discovery queries, the pinned list and `getMySettings` are reset, so that an opt-in shows without a reload.

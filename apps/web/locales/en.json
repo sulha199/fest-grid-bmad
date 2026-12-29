@@ -1875,7 +1875,7 @@
     "termsLabel": "I accept the <terms>Terms of Service</terms> and have read the <privacy>Privacy Policy</privacy>",
     "opensInNewTab": "(opens in a new tab)",
     "optionalGroupLabel": "Optional: personalization",
-    "adultConfirmLabel": "I am 18 or older. Order the Discover list by my activity, including events I save (health events too)",
+    "adultConfirmLabel": "I am 18 or older. Show events that fit my interests first: order the Discover list by my activity, including events I save (health events too)",
     "optionalHelp": "You can change this later in Settings.",
     "continue": "Continue",
     "signOut": "Sign out",
