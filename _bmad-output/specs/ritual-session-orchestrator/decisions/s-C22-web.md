@@ -44,3 +44,7 @@ Start condition checked by the root on 2026-12-29: Stories 16.6 and 16.7 are `do
 - A stored place whose saved-location id is `null` makes the user pick it again, or Save always fails. (deferred from Story 16.1's review)
 - The first caller of the coming-soon popup adds the browser-level a11y and popup scenarios, the switch-track contrast pair and the focus-back a11y case listed under "slice review of C20 (Story 16.5 part B)".
 - With the first surface of the popup, re-check the Privacy text: the three `coming_soon_*` analytics events in section 2, and the retention line that says the entry goes when the account is deleted while there is no self-service account deletion. (same entries)
+
+### Gate approval, 2026-12-29 (owner)
+
+- Pre-Coding Approval Gate of Story 16.8: approved as written, including: the bell is left out and built in Story 16.11 (contracts 8.4 edited), the `ChoiceChips` core primitive, the optional `footer` of `ResponsiveSheet`, no request on an unchanged edit, an `aria-disabled` Save, and the `test-scout-editor` fixture page. (owner, 2026-12-29, question of the root session)
