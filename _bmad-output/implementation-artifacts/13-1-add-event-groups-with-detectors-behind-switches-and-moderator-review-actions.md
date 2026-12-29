@@ -384,6 +384,24 @@ Pure planner in `packages/domain` (`planGroupAssignment`, fixed order ACTIVITY, 
 - `apps/backend/src/lib/event-groups/` (new: `event-group-writer.ts`, `event-group-writer.test.ts`, `event-group-writer.ratchet.test.ts`, `detect-event-groups.ts`, `detect-event-groups.test.ts`, `event-fact-sql.ts`, `read-event-groups.ts`)
 - `_bmad-output/implementation-artifacts/13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions.md`
 
+### Review Findings
+
+Code review of part A (2026-12-29), three layers (Blind Hunter, Edge Case Hunter, Acceptance Auditor), each read the four rule files.
+
+- [ ] [Review][Patch] `renameGroup`, `changeGroupKind` and `markGroupReviewed` take no write lock and their UPDATE has no `status = 'ACTIVE'` guard, so a concurrent dissolve is followed by a rename or review of a DISSOLVED group [apps/backend/src/lib/event-groups/event-group-writer.ts:236]
+- [ ] [Review][Patch] `createGroupWithMembers` does not re-check the plan under the lock: the group can be created without the event that triggered it, two concurrent activities of one main event can create two ACTIVE ACTIVITY groups for one anchor, and the loser event is marked evaluated with no group [apps/backend/src/lib/event-groups/event-group-writer.ts:109]
+- [ ] [Review][Patch] The `event-groups` evidence caps members at 20 with no truncation flag, so a wrong member past 20 can never be detached; add a flag or withhold detach and rename for such a group [apps/backend/src/lib/moderation-bridge/queues.ts]
+- [ ] [Review][Patch] The bridge offers `rename` for a member whose stored core name is over 120 characters or blank, and the mutation then fails with BAD_USER_INPUT; offer it only for a name `cleanName` accepts [apps/backend/src/lib/moderation-bridge/apply.ts]
+- [ ] [Review][Patch] `readEventGroups` with `ids: []` passes an empty array to `inArray`; return an empty page first [apps/backend/src/lib/event-groups/read-event-groups.ts]
+- [ ] [Review][Patch] The detector's SQL hard-codes `>= 0.75` instead of importing the domain constant, and the `needsReview=false` SQL repeats the review-source list; read both from the domain constants [apps/backend/src/lib/event-groups/detect-event-groups.ts]
+- [ ] [Review][Patch] The Definition of Done ticks "Required tests passing" while the Debug Log records 56 failures (46 in `apps/infrastructure`) not shown to be unrelated; confirm on a clean `origin/master` or untick [story file, Dev Agent Record]
+- [ ] [Review][Patch] Housekeeping: unused export `isAnyEventGroupDetectorOn` in `env.ts`; the AD-63 heading still says "PLANNED ... NOT YET BUILT"
+- [x] [Review][Defer] A group stays ACTIVE with a dead anchor, a stale window or one member after a merge or a soft delete outside the merge path [apps/backend/src/lib/event-groups/event-group-writer.ts:289] — deferred, accepted by the story (the merge role has no write on `event_groups`); repair belongs to Story 13.3 or part B
+- [x] [Review][Defer] An event past the daily cap, or with no day row or unsettled country, is marked or left unevaluated and nothing retries it [apps/backend/src/lib/event-groups/detect-event-groups.ts] — deferred, retry belongs to the Story 13.3 backfill
+- [x] [Review][Defer] An event that attaches to an existing group never raises its review state [apps/backend/src/lib/event-groups/event-group-writer.ts:153] — deferred, product call for part B
+
+Dismissed as noise or by design: 12 (among them the "promoted stub is never evaluated" claim, which is wrong: the enrich path returns `inserted: true` with the enriched event; the legal-docs and `ON DELETE` remarks on `reviewed_by_user_id`, which matches the other moderator columns; migration lock remarks; the status-row travel remark, which is the pipeline's job).
+
 ### Change Log
 
 - 2026-12-30: Story 13.1 part A built: tables and migration 0119, one group writer, four detectors behind instant-valued switches (all off), moderator mutations and reads, `event-groups` bridge queue and `moderator-group-review` skill, merge and dedup interaction, docs and regenerated GraphQL types.

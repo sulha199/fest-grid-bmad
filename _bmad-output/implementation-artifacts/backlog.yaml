@@ -5054,3 +5054,10 @@ items:
      touches: [app:infrastructure],
      note: "Deferred from: Story 17.4 capacity check (2026-12-29). 1 finding."}
 
+
+  FIND-261229-ea3:
+    {type: finding, status: backlog, created: 2026-12-29, impact: latent, effort: s,
+     title: "Event group leftovers: stale group after merge or soft delete, capped or unsettled events never re-evaluated, attach does not raise review",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-13-1 part A (2026-12-29). 3 findings."}
