@@ -29,3 +29,8 @@ Start condition checked by the root on 2026-12-29: `resolve-slice` accepts C22; 
 ## Story 16.6
 
 - Also read: `scout-shared-contracts.md`, headings "3. Database", "4. Shared types", "5. Domain" and "7. API"
+
+### Legal documents and legal version, 2026-12-29 (owner)
+
+- The Terms and Privacy documents (both languages) change with **Story 16.8**, the web pull request, not in this API pull request. Story 16.6 records `Legal docs: no change` in its Completion Notes with this reason, and the change is a task for Story 16.8. (owner, 2026-12-29, question of the root session)
+- `CURRENT_LEGAL_VERSION` is **not** raised for Scout filters; only the documents' `lastUpdated` changes, in Story 16.8. (owner, 2026-12-29, question of the root session)
