@@ -38,10 +38,14 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const resolvedParams = await params;
   const t = await getTranslations({ locale: resolvedParams.locale, namespace: 'Metadata' });
 
-  return buildPageMetadata({
-    title: t('defaultTitle'),
-    description: t('defaultDescription'),
-  });
+  return {
+    ...buildPageMetadata({
+      title: t('defaultTitle'),
+      description: t('defaultDescription'),
+    }),
+    // Google Search Console ownership proof. Public by design; removing it can drop the verification.
+    verification: { google: 'aDfoZPbhJprMGny1_AOCvYzywgeq5UlrpUyVjn4kqz4' },
+  };
 }
 
 export function generateStaticParams() {

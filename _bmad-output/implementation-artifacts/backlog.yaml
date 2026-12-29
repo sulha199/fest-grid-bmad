@@ -5040,3 +5040,17 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:system, pkg:ui],
      note: "Deferred from: slice review C22 (round 1, Story 16.8 web) (2026-12-29). 5 findings."}
+  FIND-261229-tpc:
+    {type: finding, status: backlog, created: 2026-12-29, impact: latent, effort: s,
+     title: "The Discovery read misses its 500 ms budget under load: p95 1.2 s at 50 in flight, about 45 a second",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: Story 17.4 capacity check (2026-12-29). 1 finding."}
+
+  FIND-261229-jvu:
+    {type: finding, status: backlog, created: 2026-12-29, impact: internal, effort: s,
+     title: "No alarm for AWS cost, API errors or latency, and no uptime check",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:infrastructure],
+     note: "Deferred from: Story 17.4 capacity check (2026-12-29). 1 finding."}
+

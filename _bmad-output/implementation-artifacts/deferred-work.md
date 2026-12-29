@@ -1986,3 +1986,8 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - A user id in a `user-limit:` key stays in the table until the 2-day prune; account deletion (today by email request) does not delete these rows. Folded into `IDEA-261227-pej` (self-service account deletion and export).
 - The limiter-error test cases of the two caps use an invalid user id (the helper throws before any query) rather than a stub that makes the database fail; `takeFixedWindowSlot` has no test seam for a database error.
 
+## Deferred from: Story 17.4 capacity check (2026-12-29)
+
+- The anonymous Discovery read misses its 500 ms budget under load: p95 519 ms at 20 requests in flight and 1.2 s at 50, about 45 reads a second (`docs/infrastructure/10-capacity-and-plan-limits.md`). Likely the database pooler or CPU, not proven. Not needed for a launch of about 100 people.
+- No AWS budget alarm, no alarm on Lambda throttles, dead-letter queues, API errors or latency, and no uptime check: nothing tells the owner that costs rise or that the API is down.
+
