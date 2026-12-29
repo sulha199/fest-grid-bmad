@@ -5054,3 +5054,9 @@ items:
      touches: [app:infrastructure],
      note: "Deferred from: Story 17.4 capacity check (2026-12-29). 1 finding."}
 
+  FIND-261229-4l6:
+    {type: finding, status: backlog, created: 2026-12-29, impact: latent, effort: s,
+     title: "Scout list leftovers: unbounded notIn on later ID blocks, device entry kept after a cold-start session change, state gaps for the 16.10 screen",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: slice review C23 (round 1, Story 16.9) (2026-12-29). 5 findings."}

@@ -9,6 +9,7 @@ import { Session, User, AuthChangeEvent } from '@supabase/supabase-js';
 import { usePostHog, resetPostHogIdentity } from '@festgrid/analytics';
 import { useHistoryOrderStore } from '@/features/history/history-order-store';
 import { useDiscoveryListStore } from '@/lib/state/discovery-list-store';
+import { useScoutListStore } from '@/lib/state/scout-list-store';
 import { useConsentGateStore, waitUntilConsentSettled } from '@/lib/state/consent-gate-store';
 
 interface AuthSessionContextType {
@@ -43,6 +44,8 @@ function discardCache(queryClient: QueryClient): void {
   useHistoryOrderStore.getState().clear();
   // Story 15.7: so is the pinned Discovery order (the cards go with the query cache below; their key carries the viewer).
   useDiscoveryListStore.getState().clear();
+  // Story 16.9: the Scout list (memory and the entry on the device) is the previous user's too.
+  useScoutListStore.getState().clear();
   queryClient.getMutationCache().clear();
   // No observer at all: nobody holds it. (`type: 'inactive'` would also match a query whose observer is merely disabled, e.g. a protected page.)
   queryClient.removeQueries({ predicate: (query) => query.getObserversCount() === 0 });
