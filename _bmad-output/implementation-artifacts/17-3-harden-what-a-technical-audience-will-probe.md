@@ -5,7 +5,7 @@
 - Epic: 17 (Public Launch Readiness)
 - Story ID: 17.3
 - Story key: `17-3-harden-what-a-technical-audience-will-probe`
-- Status: review
+- Status: done
 - Process tier: Light
 - Scope: **API and the web's response headers; no screen.** Four fixes: `frame-ancestors 'self'` on every page except the widget (`apps/web/next.config.ts`, delete the dead `apps/web/middleware.ts`); a "Not interested" mark cannot survive a reset (`apps/backend/src/lib/discovery/not-interested-writers.ts`); a per-user cap on `extractEventDataFromUrl` (5 in 24 hours); a per-user cap on `submitCorrection` (10 in 24 hours). Moderators are exempt from both caps. No GraphQL schema change, no database migration, no `packages/domain` change, no locale key, no analytics event.
 - Depends on: none. Stories 17.1, 17.1a and 17.2 are merged and deployed (build on `master` as it is). The merge-after-17.1 condition of `epics.md` ("Order") is met (owner, 2026-12-27).
@@ -362,6 +362,7 @@ Story created by Claude Sonnet 5.5 (`claude-sonnet-5-5`).
 - `apps/backend/src/schema/user-action-caps.test.ts` (new)
 - `apps/backend/src/schema/corrections.test.ts` (modified)
 - `apps/backend/src/schema/corrections.registration-options.test.ts` (modified)
+- `apps/backend/src/schema/schedule-date-precision.test.ts` (modified: user-budget snapshot and cleanup)
 - `_bmad-output/project-rules/security.md` (modified)
 - `docs/infrastructure/2-backend.md` (modified)
 - `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md` (modified)
@@ -374,3 +375,10 @@ Story created by Claude Sonnet 5.5 (`claude-sonnet-5-5`).
 
 - 2026-12-29: Story created (`bmad-create-story`), status `ready-for-dev`.
 - 2026-12-29: Implemented (`bmad-dev-story`): headers, Not-interested lock, two per-user caps, helper, prune, docs; status `review`.
+
+### Review Findings
+
+Code review of the Story 17.3 diff (`30d1b54..a06441c`), 2026-12-29. Layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor (none failed). 0 decision-needed, 2 patch, 0 defer, 13 dismissed.
+
+- [x] [Review][Patch] The "Prune" bullet in `docs/infrastructure/2-backend.md` lost its 4-space indent (now `*   **Prune:**` at top level), so the "Misconfiguration alert" bullet after it hangs under the wrong parent. Restore the nested indent. [docs/infrastructure/2-backend.md:49]
+- [x] [Review][Patch] The File List omits `apps/backend/src/schema/schedule-date-precision.test.ts`, which the diff modifies (user-budget snapshot and cleanup). Add it. [17-3 story file, File List]
