@@ -4963,3 +4963,10 @@ items:
      ref: [implementation-artifacts/backlog/IDEA-261228-fnh-list-card-shows-the-schedules-of-one-event.md],
      touches: [web:events, pkg:ui],
      note: "Owner chose it on 2026-12-28. Not an event group, so AD-63 does not change; proposed as separate from Epic 13."}
+
+  FIND-261229-2os:
+    {type: finding, status: backlog, created: 2026-12-29, impact: internal, effort: s,
+     title: "A numeric cap variable set to 0 or a non-number deploys and then throws at runtime",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, app:infrastructure],
+     note: "Deferred from: code review of story-16-6-save-scout-filters-for-the-account (2026-12-29). 1 finding."}

@@ -1928,3 +1928,7 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - source_spec: `_bmad-output/implementation-artifacts/spec-extraction-requeue.md`
   summary: A post given up with `invalid_credential` is counted in the warning email but never requeued, so fixing the key alone does not process it.
   evidence: `get-users-with-stale-queued-posts.ts` counts the reason, `REQUEUE_TRANSIENT_SITUATIONS` does not hold it. Rare: a rejected key usually ends as `rate_limited` in the key loop.
+
+## Deferred from: code review of story-16-6-save-scout-filters-for-the-account (2026-12-29)
+
+- `MAX_SCOUT_FILTERS_FREE_USER` set to `0` or a non-number in the repository variable deploys fine, and `parsePositiveInt` then throws at runtime on `myScoutFilters`, create and restore. No deploy-time check; the same pattern as the other numeric settings. A check in the CDK stack or the deploy step would cover all of them.

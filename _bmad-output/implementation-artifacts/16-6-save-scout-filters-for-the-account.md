@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.6
 - Story key: `16-6-save-scout-filters-for-the-account`
-- Status: review
+- Status: in-progress
 - Process tier: Full (database write, GraphQL schema, personal data)
 - Slice: C22, pull request 1 of 2 (batch `s-C22-api`, backend API only). Story 16.8 (web) is a second batch and pull request, started only after this one is merged and its `deploy-infrastructure` job is green. (Source: `decisions/s-C22-api.md`, "For every story in this batch".)
 - Depends on: 16.1 (done: table `scout_filters`, shared types), 16.4 (done: `@festgrid/domain/scout`: `validateScoutFilterParts`, `normalizeScoutFilterParts`, `evaluateScoutFilterCap`, `ScoutFilterCapReachedError`, `SCOUT_DELETED_FILTER_RETENTION_DAYS`), 16.5 API (done: enum `FeatureInterestChange` in the schema), Story 15.3 (done: the daily sweep step this one follows).
@@ -368,6 +368,18 @@ Claude Sonnet 5.5 (`bmad-dev-story`, batch `s-C22-api`)
 - `docs/infrastructure/architecture-diagram.md`
 - `_bmad-output/implementation-artifacts/16-6-save-scout-filters-for-the-account.md` (this file)
 - `_bmad-output/implementation-artifacts/sprint-status.yaml` (status)
+
+### Review Findings
+
+Code review 2026-12-29 (`bmad-code-review`, commit 14a1857 against 37d3f02; Blind Hunter, Edge Case Hunter, Acceptance Auditor; all three read the three backend rule files). No `decision-needed`.
+
+- [ ] [Review][Patch] A non-UUID `id` (`updateScoutFilter`, `deleteScoutFilter`) or `locationPreferenceId` reaches Postgres and fails with 22P02 `invalid input syntax for type uuid`; `toScoutFilterGraphQLError` returns it unmapped, so the caller gets an internal error that carries the client string instead of `NOT_FOUND` (an unknown id) or `NOT_FOUND` + `LOCATION_NOT_FOUND` (a location id). On create it also aborts the transaction. AC 2 and AC 6 say an unknown id gives `NOT_FOUND`, and AC 9 says no message holds a client string. Check the shape before any statement (the resolver or the store) and add tests with `'abc'` for all three arguments. [apps/backend/src/lib/scout/scout-filter-store.ts:80-84,128,157; apps/backend/src/schema/resolvers.ts:581,590]
+- [ ] [Review][Patch] `ScoutFilterUserGoneError` (user row gone, thrown by create and delete/restore) has no branch in `toScoutFilterGraphQLError`, so it surfaces as a masked generic error with no `extensions.code`. Map it to a fixed-sentence `GraphQLError` (for example `UNAUTHENTICATED` or `NOT_FOUND`; pick the one `subscribeToAccount` uses for the same case) and test it. [apps/backend/src/schema/resolvers.ts:280-294]
+- [ ] [Review][Patch] The test "a create runs the same statements every time (no Promise.all fan-out)" only counts the one-statement list query. Testing Requirements ask for the statement sequence of create, update, delete and restore (`enableQueryDebug`, `getExecutedQueryCount`); add those counts or rename the test. [apps/backend/src/schema/scout.test.ts:~1432-1442]
+- [ ] [Review][Patch] The sweep test calls `deleteExpiredScoutFilters({ now })` with a fixed future `now` (2027-03-01) against the shared database: it hard-deletes every other soft-deleted filter older than the cutoff, and its assertions are `deleted >= 2` and `deleted >= 5`, which would pass on an over-count (AC 11: the count returned equals the rows removed). Scope the assertion to the test's own rows (rows before and after for the test users) and assert the exact number; the last subtest only re-checks rows already removed. [apps/backend/src/lib/scout/delete-expired-scout-filters.test.ts:~19-56,293,312]
+- [x] [Review][Defer] `MAX_SCOUT_FILTERS_FREE_USER` set to `0` or a non-number in the repository variable deploys fine and then `parsePositiveInt` throws at runtime on list, create and restore; no deploy-time check (the same pattern as every other numeric setting) [apps/infrastructure/lib/festgrid-backend-stack.ts, apps/backend/src/env.ts] — deferred, pre-existing pattern.
+
+Dismissed as noise or by design (17): the update's location check outside a transaction (AC 5 says no lock; the read maps a gone location to `null`); a restored filter whose saved location was deleted comes back with `locationPreferenceId: null` (AC 6, the contract); `limit` from the session role against the locked row role (AC 3: role from the session, no extra statement); legal documents (owner, 2026-12-29: with Story 16.8; the Completion Notes say so); `interestChange` always `UNCHANGED` (AC 8, until Story 16.11); non-idempotent delete and restore (AC 8 names the state error); position reuse after the sweep (contracts 7.2 silent, no unique key); `batchSize` NaN and the loop with no deadline (internal call, the daily pattern of `deleteExpiredEventViews`); the stack test covers `dev` only (recorded AC variance in the Completion Notes); the two test files outside the File List's scope (they are listed); app clock in `updatedAt`; unbounded `types` / `categories` arrays (enum members, depth and complexity limits apply); and the rest of the reviewers' observations that restate the above.
 
 ## Change Log
 
