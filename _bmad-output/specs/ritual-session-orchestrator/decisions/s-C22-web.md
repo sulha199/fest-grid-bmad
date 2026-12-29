@@ -64,3 +64,11 @@ Start condition checked by the root on 2026-12-29: Stories 16.6 and 16.7 are `do
 ### Merge of master at the end of the run, 2026-12-29 (owner)
 
 - The five conflicts with `origin/master` (Stories 17.2 and 17.3) are resolved as follows: both privacy files keep both changes of the "Usage analytics" paragraph (the new sign-out sentences of 17.2 and the added `coming_soon` sentence of 16.8); `sprint-status.yaml` keeps 16.8 `done` and the later timestamp; `deferred-work.md` keeps both sides; the story file of 16.8 keeps the branch version (`master` holds only its early checkpoint). Lint, build and tests run again on the merged tree. (owner, 2026-12-29, question of the root session)
+
+## Run closed, 2026-12-29 (root)
+- Pipeline reached DONE: Story 16.8 `done`; slice review round 1 `patches` (8), all applied in the one fix round and not re-reviewed.
+- After the fix round: lint and build passed, and the full test suite passed (13 of 13 tasks) on the tree with `master` merged in (86ffef3). The browser (Playwright) scenarios were not run again after the fix round; CI on the pull request runs them.
+- `master` was merged twice more; the second time only `backlog.yaml` conflicted and both sides were kept (owner's rule of 2026-12-24, `decisions/s-C6-partb-api.md`). Tests were not run again after that last merge.
+- Not done: the comparison of the editor with mockup 01 by eye. No pull request yet.
+- Deferred: backlog rows `FIND-261229-yvn` and `FIND-261229-tvg`.
+- Usage: see the message of the commit that added this section.
