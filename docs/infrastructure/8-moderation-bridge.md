@@ -8,9 +8,9 @@ How an AI session with no database credentials works the moderator queues. Skill
 
 | Op | Environment | What it does |
 |---|---|---|
-| `export` | `moderation-read` | a queue's items with their evidence, in a `READ ONLY` transaction |
-| `validate` | `moderation-read` | every check on the decisions, no write |
-| `apply` | `moderation-write` | runs each decision through the API's own GraphQL mutation, as the invoking moderator |
+| `export` | `moderation` | a queue's items with their evidence, in a `READ ONLY` transaction |
+| `validate` | `moderation` | every check on the decisions, no write |
+| `apply` | `moderation` | runs each decision through the API's own GraphQL mutation, as the invoking moderator |
 
 | Queue | Actions |
 |---|---|
@@ -19,7 +19,7 @@ How an AI session with no database credentials works the moderator queues. Skill
 | `account-types` | `classify` |
 | `unprocessed-payloads` | `delete` (soft) |
 | `ghost-posts` | none, export only: a check for stored posts with no caption, no media and no permalink (`profile-page`: left by a vendor error item; `empty-permalink`: needs a look), with the number of events linked to each |
-| `reextract` | one post's extraction, on request or from the daily queue of posts processing could not finish (`9-reextract-bridge.md`): its own job and environment `reextract`, encrypted request, no action list, evidence hash or per-run cap |
+| `reextract` | one post's extraction, on request or from the daily queue of posts processing could not finish (`9-reextract-bridge.md`): its own job, encrypted request, no action list, evidence hash or per-run cap |
 
 **What bounds a decision.** The action list is closed. A decision carries the hash of the evidence it was made on and is refused when the item changed. A location correction can only copy a place of the account's own events. A run takes at most `MODERATION_PER_RUN_CAP` decisions (25, ceiling 100). `MODERATION_APPLY_DISABLED` switches writing off.
 
@@ -35,10 +35,10 @@ How an AI session with no database credentials works the moderator queues. Skill
 
 ## Setup, once (the owner)
 
-Create both environments before the workflow reaches `master`, each limited to `master`.
+Every moderator workflow (this one and the two of the dedup review) runs in **one** GitHub environment, `moderation`. Create it before the workflow reaches `master`, limited to `master`, with no required reviewer (owner, 2026-12-29: one would make every run wait for a click, the read-only ones too). Each job names only its own secrets; `apps/backend/src/moderation-environment.test.ts` pins that.
 
-1. `moderation-read`: secret `MODERATION_READONLY_DATABASE_URL`.
-2. `moderation-write`: secrets `MODERATION_APPLY_DATABASE_URL` and `GEOAPIFY_API_KEY`; variable `MODERATION_APPLY_DISABLED` = `false`; optional variable `MODERATION_PER_RUN_CAP`. A required reviewer is optional: with one, every apply waits for your click; without one, the skills write on their own.
+1. Secret `MODERATION_READONLY_DATABASE_URL`.
+2. Secrets `MODERATION_APPLY_DATABASE_URL` and `GEOAPIFY_API_KEY`; variable `MODERATION_APPLY_DISABLED` = `false`; optional variable `MODERATION_PER_RUN_CAP`. The skills write on their own.
 3. The two roles (run as the database owner; choose your own passwords):
 
 ```sql

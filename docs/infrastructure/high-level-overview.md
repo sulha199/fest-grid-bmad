@@ -48,7 +48,7 @@ graph TD
         GHA_Backup["Production DB Backup: nightly and manual pg_dump"]
         GHA_Restore["Production DB Restore Test: restores the newest dump after each backup"]
         GHA_DedupExport["Dedup Review Export: manual, read-only evidence JSON for the AI reviewer"]
-        GHA_DedupApply["Dedup Review Apply: manual; validate read-only, apply needs the owner's approval"]
+        GHA_DedupApply["Dedup Review Apply: manual; validate read-only, apply writes"]
         GHA_ExtractionEval["Extraction Accuracy Eval: non-blocking; replays a synthetic set, or scores a private labelled set live"]
     end
 
@@ -125,7 +125,7 @@ graph TD
     S3_Backup -- newest dump --> GHA_Restore
     GHA_Restore -- read-only row and object counts --> Supabase
     GHA_DedupExport -- read-only evidence queries, READ ONLY transaction --> Supabase
-    GHA_DedupApply -- validate: read-only; apply: guarded merges (rejects exist but are off until the owner switches them on), write role, approval --> Supabase
+    GHA_DedupApply -- validate: read-only; apply: guarded merges (rejects exist but are off until the owner switches them on), write role --> Supabase
     AI_Skill -- dispatches the export, reads its report from the job log --> GHA_DedupExport
     GHA_ExtractionEval -. live path only, when the secrets are set: reads the labelled set .-> S3_Labelled
     GHA_ExtractionEval -. live path only: paced extraction calls .-> Gemini
