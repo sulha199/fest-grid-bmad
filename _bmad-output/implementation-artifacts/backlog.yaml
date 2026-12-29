@@ -4984,3 +4984,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, pkg:ui],
      note: "Deferred from: code review of story 16-8-create-and-edit-a-filter, round 2 (2026-12-29). 2 findings."}
+
+  FIND-261229-tvg:
+    {type: finding, status: backlog, created: 2026-12-29, impact: internal, effort: s,
+     title: "Scout filter editor leftovers: unreadable stored rows cannot be deleted, open editor after sign-out, stale location issue, no keyword length guard, a11y nits",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system, pkg:ui],
+     note: "Deferred from: slice review C22 (round 1, Story 16.8 web) (2026-12-29). 5 findings."}

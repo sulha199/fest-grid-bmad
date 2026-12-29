@@ -1957,3 +1957,11 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 
 - `createScoutFilter` is not idempotent after an ambiguous failure (a network error after the server committed): Save stays live with the generic sentence and a retry can create a second filter and use up the free cap. Needs a client request key or a list re-check before a retry; an API-side decision (Story 16.6 contract), not a 16.8 patch.
 - The Terms of Service say a free account keeps "at most three" Scout filters (both languages) while the cap is the server setting `MAX_SCOUT_FILTERS_FREE_USER` and the web never holds the number. If the setting changes the Terms are wrong; no test ties them together.
+
+## Deferred from: slice review C22 (round 1, Story 16.8 web) (2026-12-29)
+
+- Unreadable stored filters (unknown `time` or place kind after a deploy skew, a picked place without label or coordinates) are left out of the list and only counted in `unreadableCount`, but the server still counts them toward the free cap; the user cannot open, edit or delete them from the web. Story 16.10 owns the list and should show a delete-only row for them.
+- An open editor survives a sign-out: Save then gets `UNAUTHENTICATED`, which `readScoutFilterError` maps to the generic sentence for good. Close the sheet or say "sign in".
+- `LOCATION_NOT_FOUND` server issue stays until the draft is edited, even when the refetch shows the saved place exists (race or replica lag); two reasons can stack and the status line shows only the first.
+- The keyword input has no `maxLength` or paste guard; `validateScoutFilterParts` spreads the whole string on every render (a multi-MB paste is slow).
+- Nits: `safeLabel` catch and fallback are dead with next-intl (a missing key returns the key path); `aria-invalid` on a `<button>` is not in the WAI-ARIA 1.2 role list; a problem text can be reached three ways (inline paragraph, status line, `aria-describedby`); `RADIUS_OUT_OF_RANGE` text hard-codes 1 and 50 km.
