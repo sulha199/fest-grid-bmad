@@ -44,7 +44,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
       description: t('defaultDescription'),
     }),
     // Google Search Console ownership proof. Public by design; removing it can drop the verification.
-    verification: { google: 'aDfoZPbhJprMGny1_AOCvYzywgeq5UlrpUyVjn4kqz4' },
+    verification: { google: 'KsElK4CTNooBstld9hgAtnTC2ABQbT5BdxXC2cS9RXs' },
   };
 }
 
