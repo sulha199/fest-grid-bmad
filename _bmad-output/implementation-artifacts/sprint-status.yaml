@@ -2622,7 +2622,7 @@ development_status:
   11-38-measure-how-precisely-the-post-extraction-call-can-tell-a-public-service-post-read-only-poc: done
   11-39a-let-the-replay-gate-ab-a-second-call-change: done
   11-39-add-the-public-service-type-set-from-the-post-extraction-call-through-the-replay-gate: done
-  11-40-offer-the-public-service-type-in-the-web-filters-and-the-correction-form: backlog
+  11-40-offer-the-public-service-type-in-the-web-filters-and-the-correction-form: in-progress
   epic-11-retrospective: optional
   epic-12: in-progress
   12-1-store-registration-links-in-their-own-table: done
