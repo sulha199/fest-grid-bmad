@@ -11,7 +11,7 @@ import { corrections, events, schedules, users } from '@festgrid/database';
 import { db } from '../../db/client.js';
 import { assertLocalDatabase } from '../test-support/assert-local-database.js';
 import { EXIT_OK, WRITER_ENV_VAR, runDataScript, type DataScriptConnection, type DataScriptIO, type PlannedUpdate } from './data-script-harness.js';
-import { LABELS_ENV_VAR, applyValueChange, definition, parseTaxonomyLabels } from './backfill-taxonomy-labels.js';
+import { LABELS_ENV_VAR, applyValueChange, definition, labelsFileAllowed, parseTaxonomyLabels } from './backfill-taxonomy-labels.js';
 
 /** Story 11.29 -- the definition and its whole flow, on the LOCAL database only, with made-up fixtures (name prefix, year 2034). */
 assertLocalDatabase();
@@ -59,6 +59,14 @@ test('applyValueChange keeps order, puts additions before OTHER, stops at six an
   const full = ['A', 'B', 'C', 'D', 'E', 'F', 'OTHER'];
   assert.deepStrictEqual(applyValueChange(full, { add: ['PARENTING'], replace: {} }, 6), { values: full, skippedAtCap: 1 });
   assert.deepStrictEqual(applyValueChange(['X'], EMPTY, 6).values, ['X']);
+});
+
+test('labelsFileAllowed refuses a file inside the repository unless it is under a private folder', () => {
+  const root = path.resolve(os.tmpdir(), 'repo');
+  assert.ok(labelsFileAllowed(path.join(os.tmpdir(), 'labels.json'), root));
+  assert.ok(labelsFileAllowed(path.join(root, 'private', '11-29', 'labels.json'), root));
+  assert.ok(!labelsFileAllowed(path.join(root, 'labels.json'), root));
+  assert.ok(!labelsFileAllowed(path.join(root, '..labels', 'labels.json'), root));
 });
 
 test('backfill-taxonomy-labels (local database)', async (t) => {

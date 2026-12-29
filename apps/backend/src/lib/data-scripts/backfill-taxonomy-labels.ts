@@ -34,10 +34,10 @@ import type { DataScriptDefinition, PlannedChange } from './data-script-harness.
 import { selectActiveEventIds } from './active-selector.js';
 import { jsonbOf } from './backfill-active-events-reread.js';
 import { buildHighlightFacts, sortStoredSchedules, type StoredScheduleFacts } from '../events/event-derived-fields-input.js';
-import { insideRepositoryUnprotected } from '../layer2/layer2-answer.js';
 
 export const LABELS_ENV_VAR = 'TAXONOMY_LABELS_FILE';
 const MAX_REAL_CATEGORIES = 6;
+const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..', '..');
 
 const ADDABLE_TYPES: readonly string[] = [EventType.ACTIVITY, EventType.PUBLIC_SERVICE];
 const ADDABLE_CATEGORIES: readonly string[] = [EventCategory.PARENTING, EventCategory.NATURE_AND_ADVENTURE];
@@ -135,11 +135,18 @@ export function applyValueChange(stored: readonly string[], change: ValueChange,
   return { values, skippedAtCap };
 }
 
+/** The labels file holds real event data: outside the repository, or under a git-ignored `private` folder. */
+export function labelsFileAllowed(file: string, repoRoot: string = REPO_ROOT): boolean {
+  const relative = path.relative(repoRoot, path.resolve(file));
+  const inside = relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+  return !inside || relative.split(path.sep).includes('private');
+}
+
 function readLabels(env: NodeJS.ProcessEnv = process.env): TaxonomyLabel[] {
   const configured = env[LABELS_ENV_VAR];
   if (!configured || configured.trim() === '') throw new Error(`Refused: set ${LABELS_ENV_VAR} to the labels file.`);
   const file = path.resolve(configured);
-  if (insideRepositoryUnprotected(file)) throw new Error('Refused: the labels file must be outside the repository or in a private folder.');
+  if (!labelsFileAllowed(file)) throw new Error('Refused: the labels file must be outside the repository or in a private folder.');
   if (!fs.existsSync(file)) throw new Error('Refused: the labels file does not exist.');
   return parseTaxonomyLabels(fs.readFileSync(file, 'utf8'));
 }
