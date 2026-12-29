@@ -17,5 +17,6 @@
   - [7. Event Dedup](./7-event-dedup.md)
   - [8. Moderation Bridge](./8-moderation-bridge.md)
   - [9. Re-extract (moderation bridge)](./9-reextract-bridge.md)
+  - [10. Capacity and plan limits](./10-capacity-and-plan-limits.md)
   - [CI pipeline](./ci-pipeline.md)
   - [Note for the Future](#note-for-the-future)
