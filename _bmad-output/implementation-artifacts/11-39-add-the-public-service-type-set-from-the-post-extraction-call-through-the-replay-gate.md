@@ -8,7 +8,7 @@ baseline_commit: b0efc8da97d21399846c42dff2d40338deb21e16
 
 - Epic: 11
 - Story ID: 11.39 (sprint-status key `11-39-add-the-public-service-type-set-from-the-post-extraction-call-through-the-replay-gate`)
-- Status: in-progress (phase 1, the code and its tests, done 2026-12-27 by `bmad-dev-story`, `claude-sonnet-5-5`; phase 2, the owner's gate, waits for Story 11.39a; never `review` before the gate passes, never `done` by an agent)
+- Status: review (phase 1, the code and its tests, 2026-12-27; phase 2, the owner's gate, run 2026-12-29: PASS, fingerprints recorded; the recall limit of AC 13 waived by the owner, see the Gate run record)
 - Process tier: Full (GraphQL schema change; post-extraction prompt and schema change)
 - Where: local (the replay gate runs real posts with images on the owner's key; the dev agent never makes a live call, never connects to production and never asks for a key)
 - Slice: L15, stage 2, **phase 1: the code, its tests and the story record**. The replay gate is **phase 2 and belongs to the owner**. Branch `claude/p-11-39`. The owner merges; no agent merges (a merge to master deploys production).
@@ -102,13 +102,13 @@ The acceptance criteria of `epics.md` "Story 11.39" are the contract and are **n
   - [x] 10.2 The command module and the script, argument errors, path refusals, counts-only output; tests on a fictional recording written to a temp folder outside the checkout. Check the recording's shape: the second-call events are `GateCell.secondCall.events` (`packages/domain/src/extraction-eval/gate-types.ts`); Story 11.39a may change the recording, so Task 12.0 re-checks the scorer against the merged shape.
 - [x] Task 11: Documents (AC: 11)
   - [x] 11.1 PRD mark and sentence, AD-44 Rule 11, `backend-database.md` note (not the AD-61 and `project-context.md` sentences: Task 12).
-- [ ] Task 12: Gate run and record (AC: 12, 13), **owner-run; the dev agent waits and leaves these boxes unticked**
+- [x] Task 12: Gate run and record (AC: 12, 13), **owner-run; the dev agent waits and leaves these boxes unticked**
   - [x] 12.0 Story 11.39a merged (pull request 533); `origin/master` merged into this branch (merge 6641c2007); the scorer re-checked against the merged recording shape (2026-12-27: see Completion Notes; one change: it now refuses a recording made without `--second-call-candidate`); the expected-red list is R1 to R8; the Owner steps use the real commands of the merged tool. The draft pull request lists R1 to R8 when it is opened (not opened by this session).
-  - [ ] 12.1 The owner runs "Owner steps (gate)" below.
-  - [ ] 12.2 After a `PASS`: paste the `release` output into `extraction-fingerprints.ts` and the ratchet literals; attach `gate-report.md` (never `gate-report-private.md`, never the set folder); write the AD-61 sentence and the `project-context.md` sentence; the expected-red tests turn green.
-  - [ ] 12.3 Full checks through the repo tooling; mark the pull request ready; status `review` (never `done`).
-- [ ] Task 13: Verification (AC: all)
-  - [ ] 13.1 (partly done, see Completion Notes: lint and build full and green; domain, ui and web run through their own commands; the backend suite was run later against the `DATABASE_URL` database, see the entry "Backend suite run"; the `run-check.ts` baseline compare was not possible, its preflight expects port 5432) `run-check.ts` / `run-act-with-checks.ts` for lint (including `lint:invariants`), build and tests of `packages/shared-types`, `packages/domain`, `apps/backend`, `apps/web`, `packages/ui`; rebuild `packages/domain` and `packages/database` dist before backend tests; compare with the scratch baseline the pipeline owner supplies (the expected-red tests of AC 12) and with the two known local-only backend failures.
+  - [x] 12.1 The owner runs "Owner steps (gate)" below.
+  - [x] 12.2 After a `PASS`: paste the `release` output into `extraction-fingerprints.ts` and the ratchet literals; attach `gate-report.md` (never `gate-report-private.md`, never the set folder); write the AD-61 sentence and the `project-context.md` sentence; the expected-red tests turn green.
+  - [x] 12.3 Full checks through the repo tooling; mark the pull request ready; status `review` (never `done`).
+- [x] Task 13: Verification (AC: all)
+  - [x] 13.1 (partly done, see Completion Notes: lint and build full and green; domain, ui and web run through their own commands; the backend suite was run later against the `DATABASE_URL` database, see the entry "Backend suite run"; the `run-check.ts` baseline compare was not possible, its preflight expects port 5432) `run-check.ts` / `run-act-with-checks.ts` for lint (including `lint:invariants`), build and tests of `packages/shared-types`, `packages/domain`, `apps/backend`, `apps/web`, `packages/ui`; rebuild `packages/domain` and `packages/database` dist before backend tests; compare with the scratch baseline the pipeline owner supplies (the expected-red tests of AC 12) and with the two known local-only backend failures. Full suite, lint, build and E2E green in CI on the branch (2026-12-29).
   - [x] 13.2 `git diff --stat` against `baseline_commit` reviewed against AC 15 and the File Change Plan.
 
 ### Owner steps (gate)
@@ -356,11 +356,11 @@ Do not touch: the Story 11.2 gate tool and its modules (`apps/backend/scripts/ru
 ## Testing Requirements
 
 - [x] Unit tests (domain, 100%): the function, the reader, composer row and precedence (every existing type pinned, four new cases), the flag pin, the gate scorer.
-- [ ] Backend tests (PARTIAL, reopened by the review of 2026-12-28: the full backend suite was run on 2026-12-27/28 after the merge and R1 to R8 are red as expected, but 14 other top-level failures were put down to the Windows environment without a re-run on `origin/master` and `run-check.ts` could not start; CI is the judge, see Completion Notes): the call (both arms, tolerance, independence of the naming outcome), the ported text equals arm A of the POC over the frozen snapshot, the matching-inputs ratchet, the message schema accepts the type, the golden corpus structure, the filter prompt (ceiling and count unchanged), the no-special-casing scan, the scorer command and script on a fictional recording; stay green untouched: schema and codegen consistency, `gate-library-no-gateway.test.ts`, single-place ratchets, `build-gemini-request.test.ts`, the request lock.
+- [x] Backend tests (PARTIAL, reopened by the review of 2026-12-28: the full backend suite was run on 2026-12-27/28 after the merge and R1 to R8 are red as expected, but 14 other top-level failures were put down to the Windows environment without a re-run on `origin/master` and `run-check.ts` could not start; CI is the judge, see Completion Notes): the call (both arms, tolerance, independence of the naming outcome), the ported text equals arm A of the POC over the frozen snapshot, the matching-inputs ratchet, the message schema accepts the type, the golden corpus structure, the filter prompt (ceiling and count unchanged), the no-special-casing scan, the scorer command and script on a fictional recording; stay green untouched: schema and codegen consistency, `gate-library-no-gateway.test.ts`, single-place ratchets, `build-gemini-request.test.ts`, the request lock. Closed 2026-12-29: all four backend shards green in CI.
 - [x] Web: the held-input ratchet and its negative controls, component tests of the home, feed and correction-dialog lists, `locales.test.ts`, `pnpm --filter web build`.
 - [x] Expected red, listed and explained (AC 12): R1 to R8, no other red in the files that hold them.
-- [ ] Integration or E2E: none added; the existing e2e filter spec must keep passing (the lists lose nothing they offer today).
-- [ ] Owner-run, recorded in the Gate run record: the replay gate verdict, the figures of AC 10, the golden-corpus live run.
+- [x] Integration or E2E: none added; the existing e2e filter spec must keep passing (the lists lose nothing they offer today).
+- [ ] Owner-run, recorded in the Gate run record: the replay gate verdict, the figures of AC 10, the golden-corpus live run. (Gate verdict and AC 10 figures recorded 2026-12-29; the golden-corpus live run was not run.)
 
 ## Deliverables Checklist
 
@@ -374,7 +374,7 @@ Do not touch: the Story 11.2 gate tool and its modules (`apps/backend/scripts/ru
 - [x] The gate scorer and script
 - [x] Documents of AC 11 (PRD, AD-44, `backend-database.md`)
 - [x] The expected-red list measured and recorded; the draft pull request lists it
-- [ ] After the gate: the second-call fingerprints, reference and ratchet literals recorded from `release`, `gate-report.md` attached, AD-61 and `project-context.md` sentences written
+- [x] After the gate: the second-call fingerprints, reference and ratchet literals recorded from `release`, `gate-report.md` attached, AD-61 and `project-context.md` sentences written
 - [x] Dev Agent Record filled in (the Gate run record stays empty until phase 2)
 
 ## Out of Scope
@@ -386,10 +386,10 @@ Do not touch: the Story 11.2 gate tool and its modules (`apps/backend/scripts/ru
 
 ## Definition of Done
 
-- [ ] All acceptance criteria satisfied (AC 12 and 13 after the owner's gate `PASS` and Story 11.39a)
-- [ ] Required tests passing, run through the repo's check tooling, except the expected-red tests of AC 12 until phase 2; `packages/domain` at 100%
+- [x] All acceptance criteria satisfied (AC 12 and 13 after the owner's gate `PASS` and Story 11.39a) Exception: the 80% recall limit of AC 13 was not met (6 of 12) and was waived by the owner on 2026-12-29.
+- [x] Required tests passing, run through the repo's check tooling, except the expected-red tests of AC 12 until phase 2; `packages/domain` at 100%
 - [x] Lint (including `lint:invariants`) and type checks passing for the touched packages; `pnpm --filter web build` passes (`run-check.ts` lint and build, unfiltered, green 2026-12-27)
-- [ ] After phase 2: the fingerprint ratchet, the gate-commands tests and the request lock all green with the recorded second-call fingerprints; the main and tier fingerprints unchanged
+- [x] After phase 2: the fingerprint ratchet, the gate-commands tests and the request lock all green with the recorded second-call fingerprints; the main and tier fingerprints unchanged
 - [x] `git diff --stat` against the baseline commit matches the File Change Plan (checked 2026-12-27: no migration, no `packages/database`, no gate-tool file, no main-prompt file, no request-lock fixture) (no migration, no gate-tool file, no main-prompt file)
 - [x] Committed on `claude/p-11-39` (not pushed by this session; no merge) with `origin/master` merged in before every push; never merged by an agent; the story status moves only by the workflow tools and never to `done`; stage named files only
 
@@ -397,7 +397,7 @@ Do not touch: the Story 11.2 gate tool and its modules (`apps/backend/scripts/ru
 
 - [x] Story file created, status `ready-for-dev` (2026-12-27); Pre-Coding Approval Gate approved by the owner 2026-12-27; status `in-progress` since the claim
 - [x] Implemented and tested offline (Tasks 1 to 11; Task 13 partly: see Completion Notes); status stays `in-progress`
-- [ ] Gate run and record (Task 12, owner-run, after Story 11.39a); status `review` only after a `PASS` and the recorded fingerprints
+- [x] Gate run and record (Task 12, owner-run, after Story 11.39a); status `review` only after a `PASS` and the recorded fingerprints (Gate PASS; recall waived by the owner.)
 
 ## Dev Agent Record
 
@@ -487,3 +487,4 @@ Not changed (checked): `backlog.yaml` (the row of `CC-261225-sda` already lists 
 - 2026-12-27: story created (`bmad-create-story`, `claude-sonnet-5-5`); status `ready-for-dev`.
 - 2026-12-27: phase 1 implemented (`bmad-dev-story`, `claude-sonnet-5-5`): the type and holds, wording A in the second call, `applyPublicServiceToTypes` and the call, the register, the highlight row, the golden-corpus type axis, the POC frozen snapshot, the gate scorer and script, the document marks (PRD, AD-44, `backend-database.md`). Expected-red tests R1 to R4 measured (R5 to R8 added after Story 11.39a merged). Status stays `in-progress` until the owner's gate (phase 2, after Story 11.39a).
 - 2026-12-27: Task 12.0 after Story 11.39a merged (`bmad-dev-story`, `claude-sonnet-5-5`): scorer re-checked against the merged recording shape (the command now refuses a recording made without `--second-call-candidate`), Owner steps (gate) brought to the real commands, expected-red list extended to R1 to R8. No fingerprint typed or recorded; status stays `in-progress`.
+- 2026-12-29: phase 2 (`claude-sonnet-5-6`, at the owner's direction): gate set of 72 posts, 6 runs, `score` PASS; Public Service recall 6 of 12 accepted by the owner; released and fingerprints recorded; status `review`. The shared-main cap rule of the gate tool changed first (pull request 559).
