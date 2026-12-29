@@ -9,6 +9,8 @@ export const a11yFiles = [
   "src/features/events/**/*.{ts,tsx}",
   "src/features/discovery/**/*.{ts,tsx}",
   "src/app/[[]locale]/home-content.tsx",
+  // The Terms / Privacy links at the end of the home page.
+  "src/features/legal/legal-footer.tsx",
   "src/app/[[]locale]/favorites/favorites-content.tsx",
   "src/app/[[]locale]/feed/feed-content.tsx",
   // Story 15.3: the viewed-history page and the Privacy settings page (`/settings/privacy`) with its three-button dialog.

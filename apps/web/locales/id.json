@@ -1731,6 +1731,7 @@
     "checkFailedUnknown": "Silakan coba periksa lagi sebentar lagi."
   },
   "Legal": {
+    "footerNav": "Informasi hukum",
     "lastUpdated": "Terakhir diperbarui: {date}"
   },
   "HistoryPage": {
