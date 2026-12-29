@@ -11,7 +11,7 @@ Written for the public announcement (Story 17.4). Figures are from 2026-12-29 an
 
 ## Load test of the Discovery read
 
-The web's own first request (10 events, anonymous), 100 requests in each pass, with a `{__typename}` request as a control that reads no data. It started at 10:45 UTC (17:45 in Jakarta) with no deploy running. It went straight to API Gateway; a visitor's browser goes through the web's `/api/graphql` route on Vercel first, which was not tested. Times are from a cloud container outside Indonesia, through a proxy.
+The web's own first request (10 events, anonymous), 100 requests in each pass, with a `{__typename}` request as a control that reads no data. It started at 10:45 UTC (17:45 in Jakarta) with no deploy running. That is not a quiet hour by the clock, but the site had not been announced, so real traffic was probably low (not measured). It went straight to API Gateway; a visitor's browser goes through the web's `/api/graphql` route on Vercel first, which was not tested. Times are from a cloud container outside Indonesia, through a proxy.
 
 | In flight | Read, first pass p50 / p95 | Read, second pass p50 / p95 | Control p50 / p95 | Reads a second (second pass) | Errors |
 |---|---|---|---|---|---|
@@ -23,7 +23,7 @@ The web's own first request (10 events, anonymous), 100 requests in each pass, w
 - **Reads stopped speeding up at about 45 a second,** while the control reached 481. The limit is most likely behind the Lambda, in the database: each API Lambda holds one pooler connection, and a Nano project gives the pooler 15 database connections to share. This is inferred, not measured. Each pass lasted a few seconds, so this is a burst rate.
 - **The API runs in `us-east-1`.** A visitor in Indonesia adds a long network round trip to each request. It was not measured.
 
-This run counted HTTP and GraphQL errors only. To rerun it, `apps/backend/scripts/load-test-discovery.ts` also fails an answer that is not the anonymous list.
+This run counted HTTP and GraphQL errors only. `apps/backend/scripts/load-test-discovery.ts` now also fails an answer that is not the anonymous list; a two-request check with it at 11:01 UTC got that list.
 
 ## Personal build
 
