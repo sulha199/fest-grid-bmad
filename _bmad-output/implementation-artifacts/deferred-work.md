@@ -1947,3 +1947,8 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - `apps/backend/src/schema/resolvers.ts` (`scoutFilterNulIssues`): only U+0000 is refused up front; a lone UTF-16 surrogate in the keyword or label may reach the driver and answers the generic `INTERNAL_SERVER_ERROR` instead of `BAD_USER_INPUT`. Nothing is written or leaked.
 - `apps/backend/src/lib/scout/delete-expired-scout-filters.ts`: the batch loop has no time budget, so a very large backlog could run into the Lambda timeout and skip the count log. Self-healing on the next run; the same pattern as `deleteExpiredEventViews`.
 - Dead story text: Completion Status line of the story file still says "Status review" while the header says `done`; the File List omits `backlog.yaml`, `deferred-work.md`, the ledger and the decisions file.
+
+## Deferred from: Story 16.8 (2026-12-29)
+
+- Adopt the core `ChoiceChips` primitive (`packages/ui/src/core/choice-chips.tsx`) in `FilterHub`'s category and type chips (and consider `MultiSelect`), so the app has one chip implementation instead of three. Not done in 16.8 on purpose: `FilterHub` is covered by prototype-parity gates and is outside the story's scope.
+- Dark theme: the `ring` token equals the yellow `brand` fill, so a focus ring drawn directly on a yellow control without a page-coloured offset would be invisible. Every current control uses `ring-offset-2` (so the ring is read against the page), and `token-contrast.test.ts` pins the `ring` on `brand` pair for the light theme only. Any future yellow control without an offset needs a different ring colour.

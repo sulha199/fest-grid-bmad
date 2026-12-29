@@ -1829,6 +1829,60 @@
     "reasonNoPlace": "Search an address or pick a point on the map.",
     "reasonResolving": "Finding the address of this place."
   },
+  "ScoutFilterEditor": {
+    "title": "Filter {number}",
+    "description": "Set the parts of this Scout filter. Changes apply when you save.",
+    "close": "Close",
+    "rule": "An event must match every part you fill in. Inside one part, one choice is enough.",
+    "keywordLabel": "Keyword",
+    "keywordPlaceholder": "Event name, performer, venue or #tag",
+    "timeLabel": "Time",
+    "time": {
+      "ANYTIME": "Anytime",
+      "TODAY": "Today",
+      "NEXT_7_DAYS": "Next 7 days",
+      "THIS_WEEKEND": "This weekend",
+      "THIS_MONTH": "This month"
+    },
+    "locationLabel": "Location",
+    "locationChoose": "Choose",
+    "typeLabel": "Type",
+    "categoryLabel": "Category",
+    "save": "Save filter",
+    "saving": "Saving the filter...",
+    "delete": "Delete",
+    "reason": {
+      "EMPTY_FILTER": "Fill in at least one part to save.",
+      "KEYWORD_INVALID": "The keyword needs at least one letter or number.",
+      "KEYWORD_TOO_LONG": "The keyword can have at most {max} characters.",
+      "RADIUS_OUT_OF_RANGE": "The distance must be between 1 and 50 km.",
+      "PLACE_INVALID": "The place is not valid. Choose it again.",
+      "LOCATION_SHAPE_INVALID": "The saved place of this filter was deleted. Choose another place.",
+      "LOCATION_NOT_FOUND": "That saved place no longer exists. Choose another place."
+    },
+    "saveError": {
+      "generic": "Could not save the filter. Try again.",
+      "notFound": "This filter no longer exists. Close this and open the list again."
+    },
+    "deleteError": "Could not delete the filter. Try again.",
+    "discard": {
+      "title": "Discard your changes?",
+      "description": "Your changes to this filter are not saved.",
+      "confirm": "Discard",
+      "cancel": "Keep editing"
+    },
+    "deletedToast": "Filter {number} deleted",
+    "undo": "Undo",
+    "restoreCap": "Could not bring the filter back: you can keep {cap, plural, one {# filter} other {# filters}}.",
+    "restoreError": "Could not bring the filter back. Try again.",
+    "location": {
+      "everywhere": "Everywhere",
+      "currentPosition": "My location now",
+      "savedGone": "Saved place deleted",
+      "saved": "Saved place",
+      "radius": "{km, number} km"
+    }
+  },
   "DiscoveryRefresh": {
     "listMenuLabel": "List options",
     "refreshItem": "Refresh",

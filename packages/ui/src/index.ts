@@ -6,6 +6,7 @@ export * from './core/count-badge';
 export * from './core/multi-select';
 export * from './core/checkbox';
 export * from './core/checkbox.types';
+export * from './core/choice-chips';
 export * from './core/blocking-loader';
 export * from './core/upgrade-cta';
 export * from './core/upgrade-cta.types';

@@ -25,6 +25,8 @@ import { FilterHub } from '../features/events/FilterHub';
 import { LocationFilterDialog } from '../features/events/LocationFilterDialog';
 import { ScoutLocationDialog } from '../features/scout/ScoutLocationDialog';
 import { scoutLocationLabels, exampleSaved } from '../features/scout/test-labels';
+import { ScoutFilterEditor } from '../features/scout/ScoutFilterEditor';
+import { editorProps, EditorHarness } from './scout-editor-support';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel } from '../features/events/EventActionPanel';
@@ -1566,5 +1568,67 @@ describe('keyboard: the card three dots (Story 15.8)', () => {
     renderCard();
     const trigger = screen.getByRole('button', { name: 'More actions for this event' });
     for (const c of ['min-h-11', 'min-w-11', 'bg-transparent', 'shadow-none']) expect(trigger.className).toContain(c);
+  });
+});
+
+describe('keyboard: Scout filter editor (Story 16.8)', () => {
+  it('focus enters the sheet; Tab order is close, keyword, time group, location row, type chips, category chips, Delete, Save; Escape closes and focus returns to the opener', async () => {
+    const user = userEvent.setup();
+    render(<EditorHarness />);
+    const opener = screen.getByRole('button', { name: 'Open editor' });
+    await user.click(opener);
+    const dialog = await screen.findByRole('dialog', { name: 'Filter 1' });
+    await vi.waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    const names: string[] = [(document.activeElement as HTMLElement).getAttribute('aria-label') ?? ''];
+    for (let i = 0; i < 12; i++) {
+      await user.tab();
+      expect(dialog).toContainElement(document.activeElement as HTMLElement);
+      const el = document.activeElement as HTMLElement;
+      names.push((el as HTMLInputElement).labels?.[0]?.textContent || el.getAttribute('aria-label') || el.textContent || '');
+    }
+    const text = names.join('|');
+    const order = ['Close', 'Keyword', 'Anytime', 'Choose', 'Concert', 'Music', 'Delete', 'Save filter'];
+    let from = 0;
+    for (const word of order) {
+      const at = text.indexOf(word, from);
+      expect(at, `${word} in ${text}`).toBeGreaterThanOrEqual(0);
+      from = at;
+    }
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+
+  it('the time group is one tab stop and the arrow keys move and choose', async () => {
+    const user = userEvent.setup();
+    render(<EditorHarness />);
+    await user.click(screen.getByRole('button', { name: 'Open editor' }));
+    await screen.findByRole('dialog');
+    screen.getByRole('radio', { name: 'Anytime' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('radio', { name: 'Today' })).toHaveFocus();
+    expect(screen.getByRole('radio', { name: 'Today' })).toBeChecked();
+  });
+
+  it('Space toggles a chip; Enter on Save presses it', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<ScoutFilterEditor {...editorProps({ onSave, value: { types: [], categories: [], keyword: 'jazz', time: null, location: null } })} />);
+    const chip = screen.getByRole('button', { name: 'Concert' });
+    chip.focus();
+    await user.keyboard(' ');
+    screen.getByRole('button', { name: 'Save filter' }).focus();
+    await user.keyboard('{Enter}');
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('Save is reachable by keyboard when off (aria-disabled), and Enter on it moves focus to the keyword input', async () => {
+    const user = userEvent.setup();
+    render(<ScoutFilterEditor {...editorProps({ issues: ['EMPTY_FILTER'] })} />);
+    const save = screen.getByRole('button', { name: 'Save filter' });
+    save.focus();
+    expect(save).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByLabelText('Keyword')).toHaveFocus();
   });
 });

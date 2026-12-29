@@ -2647,6 +2647,10 @@ export enum WidgetTheme {
 
 
 
+
+
+
+
 export type QueryActorRunsQueryVariables = Exact<{
   filters?: ActorRunFilters | null | undefined;
   first?: number | null | undefined;
@@ -3337,6 +3341,36 @@ export type MyReportsQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type MyReportsQuery = { myReports: Array<{ id: string, reason: ReportReason, status: ReportStatus, createdAt: string, event: { id: string, slug: string, eventName: string, imageUrl: string | null } }> };
 
+export type ScoutFilterFieldsFragment = { id: string, position: number, types: Array<EventType>, categories: Array<EventCategory>, keyword: string | null, time: ScoutTimeWindow | null, notificationRequested: boolean, createdAt: string, updatedAt: string, location: { kind: ScoutLocationKind, radiusMeters: number, locationPreferenceId: string | null, label: string | null, coordinates: { lat: number, lng: number } | null } | null };
+
+export type GetMyScoutFiltersQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type GetMyScoutFiltersQuery = { myScoutFilters: { limit: number | null, items: Array<{ id: string, position: number, types: Array<EventType>, categories: Array<EventCategory>, keyword: string | null, time: ScoutTimeWindow | null, notificationRequested: boolean, createdAt: string, updatedAt: string, location: { kind: ScoutLocationKind, radiusMeters: number, locationPreferenceId: string | null, label: string | null, coordinates: { lat: number, lng: number } | null } | null }> } };
+
+export type CreateScoutFilterMutationVariables = Exact<{
+  input: ScoutFilterInput;
+}>;
+
+
+export type CreateScoutFilterMutation = { createScoutFilter: { id: string, position: number, types: Array<EventType>, categories: Array<EventCategory>, keyword: string | null, time: ScoutTimeWindow | null, notificationRequested: boolean, createdAt: string, updatedAt: string, location: { kind: ScoutLocationKind, radiusMeters: number, locationPreferenceId: string | null, label: string | null, coordinates: { lat: number, lng: number } | null } | null } };
+
+export type UpdateScoutFilterMutationVariables = Exact<{
+  id: string | number;
+  input: ScoutFilterInput;
+}>;
+
+
+export type UpdateScoutFilterMutation = { updateScoutFilter: { id: string, position: number, types: Array<EventType>, categories: Array<EventCategory>, keyword: string | null, time: ScoutTimeWindow | null, notificationRequested: boolean, createdAt: string, updatedAt: string, location: { kind: ScoutLocationKind, radiusMeters: number, locationPreferenceId: string | null, label: string | null, coordinates: { lat: number, lng: number } | null } | null } };
+
+export type DeleteScoutFilterMutationVariables = Exact<{
+  id: string | number;
+  action: SoftDeleteAction;
+}>;
+
+
+export type DeleteScoutFilterMutation = { deleteScoutFilter: { interestChange: FeatureInterestChange, filter: { id: string, position: number, types: Array<EventType>, categories: Array<EventCategory>, keyword: string | null, time: ScoutTimeWindow | null, notificationRequested: boolean, createdAt: string, updatedAt: string, location: { kind: ScoutLocationKind, radiusMeters: number, locationPreferenceId: string | null, label: string | null, coordinates: { lat: number, lng: number } | null } | null } } };
+
 export type DeleteApiKeyMutationVariables = Exact<{
   id: string | number;
   action: SoftDeleteAction;
@@ -3674,6 +3708,29 @@ export const ApplyReextractionSummaryFieldsFragmentDoc = new TypedDocumentString
   }
 }
     `, {"fragmentName":"ApplyReextractionSummaryFields"});
+export const ScoutFilterFieldsFragmentDoc = new TypedDocumentString(`
+    fragment ScoutFilterFields on ScoutFilter {
+  id
+  position
+  types
+  categories
+  keyword
+  time
+  location {
+    kind
+    radiusMeters
+    locationPreferenceId
+    label
+    coordinates {
+      lat
+      lng
+    }
+  }
+  notificationRequested
+  createdAt
+  updatedAt
+}
+    `, {"fragmentName":"ScoutFilterFields"});
 export const QueryActorRunsDocument = new TypedDocumentString(`
     query queryActorRuns($filters: ActorRunFilters, $first: Int, $after: String) {
   queryActorRuns(filters: $filters, first: $first, after: $after) {
@@ -7410,6 +7467,193 @@ export const useMyReportsQuery = <
       {
     queryKey: variables === undefined ? ['myReports'] : ['myReports', variables],
     queryFn: fetcher<MyReportsQuery, MyReportsQueryVariables>(client, MyReportsDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const GetMyScoutFiltersDocument = new TypedDocumentString(`
+    query getMyScoutFilters {
+  myScoutFilters {
+    items {
+      ...ScoutFilterFields
+    }
+    limit
+  }
+}
+    fragment ScoutFilterFields on ScoutFilter {
+  id
+  position
+  types
+  categories
+  keyword
+  time
+  location {
+    kind
+    radiusMeters
+    locationPreferenceId
+    label
+    coordinates {
+      lat
+      lng
+    }
+  }
+  notificationRequested
+  createdAt
+  updatedAt
+}`);
+
+export const useGetMyScoutFiltersQuery = <
+      TData = GetMyScoutFiltersQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: GetMyScoutFiltersQueryVariables,
+      options?: Omit<UseQueryOptions<GetMyScoutFiltersQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetMyScoutFiltersQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<GetMyScoutFiltersQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['getMyScoutFilters'] : ['getMyScoutFilters', variables],
+    queryFn: fetcher<GetMyScoutFiltersQuery, GetMyScoutFiltersQueryVariables>(client, GetMyScoutFiltersDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const CreateScoutFilterDocument = new TypedDocumentString(`
+    mutation createScoutFilter($input: ScoutFilterInput!) {
+  createScoutFilter(input: $input) {
+    ...ScoutFilterFields
+  }
+}
+    fragment ScoutFilterFields on ScoutFilter {
+  id
+  position
+  types
+  categories
+  keyword
+  time
+  location {
+    kind
+    radiusMeters
+    locationPreferenceId
+    label
+    coordinates {
+      lat
+      lng
+    }
+  }
+  notificationRequested
+  createdAt
+  updatedAt
+}`);
+
+export const useCreateScoutFilterMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<CreateScoutFilterMutation, TError, CreateScoutFilterMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<CreateScoutFilterMutation, TError, CreateScoutFilterMutationVariables, TContext>(
+      {
+    mutationKey: ['createScoutFilter'],
+    mutationFn: (variables?: CreateScoutFilterMutationVariables) => fetcher<CreateScoutFilterMutation, CreateScoutFilterMutationVariables>(client, CreateScoutFilterDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const UpdateScoutFilterDocument = new TypedDocumentString(`
+    mutation updateScoutFilter($id: ID!, $input: ScoutFilterInput!) {
+  updateScoutFilter(id: $id, input: $input) {
+    ...ScoutFilterFields
+  }
+}
+    fragment ScoutFilterFields on ScoutFilter {
+  id
+  position
+  types
+  categories
+  keyword
+  time
+  location {
+    kind
+    radiusMeters
+    locationPreferenceId
+    label
+    coordinates {
+      lat
+      lng
+    }
+  }
+  notificationRequested
+  createdAt
+  updatedAt
+}`);
+
+export const useUpdateScoutFilterMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<UpdateScoutFilterMutation, TError, UpdateScoutFilterMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<UpdateScoutFilterMutation, TError, UpdateScoutFilterMutationVariables, TContext>(
+      {
+    mutationKey: ['updateScoutFilter'],
+    mutationFn: (variables?: UpdateScoutFilterMutationVariables) => fetcher<UpdateScoutFilterMutation, UpdateScoutFilterMutationVariables>(client, UpdateScoutFilterDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const DeleteScoutFilterDocument = new TypedDocumentString(`
+    mutation deleteScoutFilter($id: ID!, $action: SoftDeleteAction!) {
+  deleteScoutFilter(id: $id, action: $action) {
+    filter {
+      ...ScoutFilterFields
+    }
+    interestChange
+  }
+}
+    fragment ScoutFilterFields on ScoutFilter {
+  id
+  position
+  types
+  categories
+  keyword
+  time
+  location {
+    kind
+    radiusMeters
+    locationPreferenceId
+    label
+    coordinates {
+      lat
+      lng
+    }
+  }
+  notificationRequested
+  createdAt
+  updatedAt
+}`);
+
+export const useDeleteScoutFilterMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<DeleteScoutFilterMutation, TError, DeleteScoutFilterMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<DeleteScoutFilterMutation, TError, DeleteScoutFilterMutationVariables, TContext>(
+      {
+    mutationKey: ['deleteScoutFilter'],
+    mutationFn: (variables?: DeleteScoutFilterMutationVariables) => fetcher<DeleteScoutFilterMutation, DeleteScoutFilterMutationVariables>(client, DeleteScoutFilterDocument, variables, headers)(),
     ...options
   }
     )};

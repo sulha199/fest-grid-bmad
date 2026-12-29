@@ -37,6 +37,8 @@ import { CorrectionForm } from '../features/events/CorrectionForm';
 import { FilterHub } from '../features/events/FilterHub';
 import { ScoutLocationDialog } from '../features/scout/ScoutLocationDialog';
 import { scoutLocationLabels, exampleSaved } from '../features/scout/test-labels';
+import { ScoutFilterEditor } from '../features/scout/ScoutFilterEditor';
+import { editorProps } from './scout-editor-support';
 import { bodyTestLabels } from '../features/events/test-body-labels';
 import { AppHeader } from '../core/app-header';
 
@@ -1019,5 +1021,39 @@ describe('screen reader: the card three dots (Story 15.8)', () => {
     log = await spoken(document.body, 80);
     expect(log.some((p) => p.startsWith('menu') && p.includes('More actions for this event'))).toBe(true);
     expect(has(log, 'menuitem, Not interested')).toBe(true);
+  });
+});
+
+describe('screen reader: Scout filter editor (Story 16.8)', () => {
+  it('speaks the dialog name, the group names, the pressed chips, the radio state of time and the Save button with its reason', async () => {
+    render(<ScoutFilterEditor {...editorProps({ issues: ['EMPTY_FILTER'], value: { types: ['FESTIVAL' as never], categories: [], keyword: null, time: 'TODAY', location: null } })} />);
+    const dialog = await screen.findByRole('dialog', { name: 'Filter 1' });
+    const log = await spoken(dialog, 160);
+    expect(has(log, 'Filter 1')).toBe(true);
+    expect(log.some((p) => p.includes('radiogroup') && p.includes('Time'))).toBe(true);
+    expect(log.some((p) => p.startsWith('radio, Today') && p.includes('checked'))).toBe(true);
+    expect(log.some((p) => p.includes('group') && p.includes('Type'))).toBe(true);
+    expect(log.some((p) => p.startsWith('button, Festival') && p.includes('pressed'))).toBe(true);
+    expect(has(log, 'Save filter')).toBe(true);
+    expect(has(log, 'Fill in at least one part to save.')).toBe(true);
+    expect(log.some((p) => p.includes('graphics-document'))).toBe(false);
+    expect(screen.getByRole('button', { name: 'Save filter' })).toHaveAccessibleDescription('Fill in at least one part to save.');
+  });
+
+  it('the reason region exists before its text and changes in place', async () => {
+    const { rerender } = render(<ScoutFilterEditor {...editorProps()} />);
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent('');
+    rerender(<ScoutFilterEditor {...editorProps({ issues: ['EMPTY_FILTER'] })} />);
+    expect(status.isConnected).toBe(true);
+    expect(status).toHaveTextContent('Fill in at least one part to save.');
+  });
+
+  it('speaks a server error as an alert and the invalid keyword as invalid with its issue', async () => {
+    render(<ScoutFilterEditor {...editorProps({ saveError: 'Could not save the filter. Try again.', issues: ['KEYWORD_INVALID'], value: { types: [], categories: [], keyword: '#', time: null, location: null } })} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save the filter. Try again.');
+    const input = screen.getByLabelText('Keyword');
+    expect(input).toBeInvalid();
+    expect(input).toHaveAccessibleDescription('The keyword needs at least one letter or number.');
   });
 });

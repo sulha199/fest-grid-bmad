@@ -8,6 +8,7 @@ import { SHEET_EVENT_PATH, mockRegistrationSheetApi } from './registration-sheet
 import { settleLayout } from '@festgrid/visual-audit/page-overflow';
 import { openFilterDrawer } from './helpers/filters';
 import { removeLeftoverBlock } from './helpers/link-blocks';
+import { mockScoutApi, SCOUT_EDITOR_ROUTE } from './helpers/scout-editor';
 import { profileMenuTrigger } from './helpers/profile-menu';
 
 /**
@@ -511,6 +512,54 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         } finally {
           if (!removed) await removeLeftoverBlock(page, host);
         }
+      });
+    });
+  }
+}
+
+// Story 16.8 (AC 22): the Scout filter editor on its fixture page (served only with E2E_FAKE_AUTH=1; GraphQL answers made up): the sheet, the discard
+// dialog, the location dialog over the sheet and the cap popup, at phone and desktop width in both themes. Written without a browser in the session.
+for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
+  for (const theme of THEMES) {
+    test.describe(`scout filter editor (${vpName}, ${theme})`, () => {
+      const storageState = process.env.E2E_AUTH_USER_STORAGE_STATE;
+      test.skip(!storageState, 'Set E2E_FAKE_AUTH=1 to run the signed-in scenarios.');
+      test.use({ viewport, storageState: storageState as string });
+
+      test('sheet, discard dialog and location dialog over the sheet', async ({ page }) => {
+        await mockScoutApi(page);
+        await useTheme(page, theme);
+        await page.goto(SCOUT_EDITOR_ROUTE);
+        await expect(page.getByTestId('open-filter-1')).toBeEnabled({ timeout: 15000 });
+        await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^((?!dark).)*$/);
+        await page.getByTestId('open-filter-1').click();
+        const sheet = page.getByRole('dialog', { name: 'Filter 1' });
+        await expect(sheet.getByRole('button', { name: 'Save filter' })).toBeVisible();
+        await audit(page, `scout editor sheet ${vpName} ${theme}`);
+
+        await sheet.getByRole('button', { name: /^Choose/ }).click();
+        await expect(page.getByRole('dialog', { name: 'Choose event location' })).toBeVisible();
+        await audit(page, `scout editor location dialog over the sheet ${vpName} ${theme}`);
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog', { name: 'Choose event location' })).toBeHidden();
+
+        await sheet.getByLabel('Keyword').fill('Fictional Jazz Night');
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('alertdialog', { name: 'Discard your changes?' })).toBeVisible();
+        await audit(page, `scout editor discard dialog ${vpName} ${theme}`);
+      });
+
+      test('cap popup', async ({ page }) => {
+        await mockScoutApi(page, { capOnCreate: true });
+        await useTheme(page, theme);
+        await page.goto(SCOUT_EDITOR_ROUTE);
+        await page.getByTestId('open-new-filter').click();
+        const sheet = page.getByRole('dialog', { name: /^Filter \d/ });
+        await sheet.getByLabel('Keyword').fill('Fictional Fair');
+        await sheet.getByRole('button', { name: 'Save filter' }).click();
+        await expect(page.getByRole('dialog', { name: 'More saved filters are coming soon' })).toBeVisible();
+        await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^((?!dark).)*$/);
+        await audit(page, `scout editor cap popup ${vpName} ${theme}`);
       });
     });
   }

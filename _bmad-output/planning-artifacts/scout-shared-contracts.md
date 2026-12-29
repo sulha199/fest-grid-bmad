@@ -567,9 +567,14 @@ interface ScoutFilterEditorProps {
   locationSummary: string; onOpenLocation(): void;
   typeOptions: { value: EventType; label: string }[]; categoryOptions: { value: EventCategory; label: string }[];
   onSave(): void; onDelete?(): void;
-  bell?: ScoutBellProps;                     // absent for a new filter: there is no row to turn on yet
+  locationRowRef?: React.RefObject<HTMLButtonElement | null>;   // added by 16.8: the wrapper returns focus here after the location dialog closes
+  onCloseAutoFocus?(event: Event): void;     // added by 16.8: passed on to the sheet (the host decides where focus goes)
+  // bell?: ScoutBellProps;                  // NOT in 16.8 (owner gate, 2026-12-29): Story 16.11 adds `bell` with the button and ScoutBellProps; absent for a new filter
   labels: ScoutFilterEditorLabels;
 }
+// packages/ui/src/core/choice-chips.tsx (16.8): domain-agnostic chips. mode 'multi' = group of toggle buttons (aria-pressed), onChange in option order; mode 'single' = radiogroup of native radios.
+// packages/ui/src/core/responsive-sheet.tsx (16.8): optional `footer?: React.ReactNode`, a non-scrolling row after the body (Delete and Save stay visible).
+// ScoutFilterEditorConnected (apps/web, 16.8): props open, onOpenChange, filter: ScoutFilter | null, filterNumber, restoreFocusTo?. The draft is local; changes apply on Save (AD-18 does not apply).
 // ScoutFilterRow.tsx (16.10) and ScoutBellButton.tsx (16.11)
 interface ScoutFilterRowProps { number: number; title: string; detail: string; problem: string | null; onEdit(): void; bell?: ScoutBellProps; labels: { edit: string } }
 interface ScoutBellProps { requested: boolean; name: string; waitingText: string; onPress(): void }   // aria-pressed = requested
@@ -634,6 +639,9 @@ Types and categories use the existing `EventType` and `EventCategory`.
 | `auth-session-provider.tsx`, `lib/state/scout-list-store.ts` | 16.9 | nobody |
 | `navigation-hook.ts`, `EventDetailWrapper.tsx` | 16.10 | nobody |
 | `nav-entries.ts`, `profile-menu-entries.ts`, `AppShell.tsx`, `AppShellWrapper.tsx`, `wizard-registry.ts`, `feed-content.tsx` | 16.12 | 16.2 passes the zone in `feed-content.tsx` |
+| `apps/web/src/features/scout/describe-scout-location.ts` | 16.8 | 16.10 calls it for the place part of a row's text (`describe-scout-filter.ts` never writes a second one) |
+| `apps/web/src/features/scout/scout-filter-error.ts`, `map-scout-filter.ts`, `use-scout-filters.ts` | 16.8 | 16.9, 16.10, 16.11 read them |
+| `packages/ui/src/core/choice-chips.tsx`, the `footer` of `responsive-sheet.tsx` | 16.8 | later stories only add |
 | `docs/infrastructure/2-backend.md`, `3-database.md` | one own section per story | |
 
 No service, queue, Lambda or library is added, so the architecture diagram changes only where a sweep step is listed (16.3, 16.6).

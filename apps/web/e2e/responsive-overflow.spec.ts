@@ -49,7 +49,7 @@ function describeRoutes(title: string, routes: string[], options: { signedIn: bo
 }
 
 test.describe('signed out', () => {
-  describeRoutes('signed out', ['/en', '/en/login', EVENT_ROUTE, '/en/events/past-jazz-night-2025-fixed', '/en/events/upcoming-family-workshop-2027-fixed', '/en/test-swipe', ...(process.env.E2E_FAKE_AUTH === '1' ? ['/en/test-bottom-bar'] : [])]);
+  describeRoutes('signed out', ['/en', '/en/login', EVENT_ROUTE, '/en/events/past-jazz-night-2025-fixed', '/en/events/upcoming-family-workshop-2027-fixed', '/en/test-swipe', ...(process.env.E2E_FAKE_AUTH === '1' ? ['/en/test-bottom-bar', '/en/test-scout-editor'] : [])]);
 });
 
 test.describe('signed in', () => {

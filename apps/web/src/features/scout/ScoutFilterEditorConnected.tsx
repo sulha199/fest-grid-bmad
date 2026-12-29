@@ -1,0 +1,376 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useTranslations } from 'next-intl';
+import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { BlockingLoader, ScoutFilterEditor, useSoftDeleteWithUndo, ConfirmActionDialog, type ScoutFilterEditorLabels } from '@festgrid/ui';
+import { EventCategory, EventType, withoutHeldInputValues, type ScoutFilter, type ScoutFilterParts } from '@festgrid/shared-types';
+import { normalizeScoutFilterParts, validateScoutFilterParts, SCOUT_KEYWORD_MAX_LENGTH, type ScoutFilterIssue } from '@festgrid/domain/scout';
+import { useAuthSession } from '@/components/providers/auth-session-provider';
+import { graphqlClient } from '@/lib/graphql-client';
+import {
+  SoftDeleteAction,
+  useCreateScoutFilterMutation,
+  useDeleteScoutFilterMutation,
+  useGetMyLocationsQuery,
+  useUpdateScoutFilterMutation,
+  type GetMyScoutFiltersQuery,
+} from '@/generated/graphql';
+import { ComingSoon, useComingSoonFeatureText } from '@/features/coming-soon/ComingSoon';
+import { ScoutLocationDialogConnected } from './ScoutLocationDialogConnected';
+import { describeScoutLocation, isScoutSavedLocationGone } from './describe-scout-location';
+import { mapScoutFilter, toScoutFilterInput } from './map-scout-filter';
+import { readScoutFilterError } from './scout-filter-error';
+import { SCOUT_FILTERS_QUERY_KEY } from './use-scout-filters';
+
+export interface ScoutFilterEditorConnectedProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The filter to edit; `null` is a new one. */
+  filter: ScoutFilter | null;
+  filterNumber: number;
+  /** The control that opened the sheet: focus goes back to it on close (also on the cap path, where the popup opens). */
+  restoreFocusTo?: RefObject<HTMLElement | null>;
+}
+
+const EMPTY_PARTS: ScoutFilterParts = { types: [], categories: [], keyword: null, time: null, location: null };
+
+type CachedList = GetMyScoutFiltersQuery;
+type CachedFilter = CachedList['myScoutFilters']['items'][number];
+
+const partsOf = (filter: ScoutFilter | null): ScoutFilterParts =>
+  filter
+    ? { types: [...filter.types], categories: [...filter.categories], keyword: filter.keyword, time: filter.time, location: filter.location }
+    : EMPTY_PARTS;
+
+const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((v) => b.includes(v));
+
+/** "Changed" = the normalized draft differs from the normalized initial parts (lists as sets), not "a field was touched". */
+function partsDiffer(a: ScoutFilterParts, b: ScoutFilterParts): boolean {
+  const x = normalizeScoutFilterParts(a);
+  const y = normalizeScoutFilterParts(b);
+  if (!sameSet(x.types, y.types) || !sameSet(x.categories, y.categories) || x.keyword !== y.keyword || x.time !== y.time) return true;
+  return JSON.stringify(x.location) !== JSON.stringify(y.location);
+}
+
+/** Puts one filter into the cached list: replaces by id, else inserts; the list stays in `position` order. */
+function upsertCached(old: CachedList | undefined, item: CachedFilter): CachedList | undefined {
+  if (!old) return old;
+  const items = old.myScoutFilters.items.some((f) => f.id === item.id)
+    ? old.myScoutFilters.items.map((f) => (f.id === item.id ? item : f))
+    : [...old.myScoutFilters.items, item];
+  return { ...old, myScoutFilters: { ...old.myScoutFilters, items: [...items].sort((a, b) => a.position - b.position) } };
+}
+
+/**
+ * Wires `ScoutFilterEditor` to the app (Story 16.8, AD-73): the draft is local state, applied on Save (a form, not a list
+ * filter: AD-18 does not apply). It sends no analytics of its own; the only events of its flow come from `ComingSoon` on a
+ * cap refusal. No message, toast or log line holds a keyword, place, coordinate or id.
+ */
+export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterNumber, restoreFocusTo }: ScoutFilterEditorConnectedProps) {
+  const t = useTranslations('ScoutFilterEditor');
+  const tType = useTranslations('EventType');
+  const tCategory = useTranslations('EventCategory');
+  const queryClient = useQueryClient();
+  const { session } = useAuthSession();
+
+  const [baseline, setBaseline] = useState<ScoutFilterParts>(() => partsOf(filter));
+  const [draft, setDraft] = useState<ScoutFilterParts>(() => partsOf(filter));
+  const [serverIssues, setServerIssues] = useState<ScoutFilterIssue[]>([]);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [locationOpen, setLocationOpen] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const [capOpen, setCapOpen] = useState(false);
+  const [capPending, setCapPending] = useState(false);
+  const locationRowRef = useRef<HTMLButtonElement | null>(null);
+
+  // Every opening starts again from `filter` (during render, so the first frame of the sheet is never a stale draft).
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      const initial = partsOf(filter);
+      setBaseline(initial);
+      setDraft(initial);
+      setServerIssues([]);
+      setSaveError(null);
+    } else {
+      setLocationOpen(false);
+      setDiscardOpen(false);
+    }
+  }
+
+  const hasSession = !!session;
+  const savedQuery = useGetMyLocationsQuery(graphqlClient, {}, { enabled: open && hasSession });
+  const savedLocations = useMemo(
+    () => (savedQuery.data ? savedQuery.data.myLocations.map((l) => ({ id: l.id, name: l.name })) : null),
+    [savedQuery.data],
+  );
+
+  const { mutateAsync: createFilter } = useCreateScoutFilterMutation(graphqlClient);
+  const { mutateAsync: updateFilter } = useUpdateScoutFilterMutation(graphqlClient);
+  const { mutateAsync: deleteFilter } = useDeleteScoutFilterMutation(graphqlClient);
+
+  const invalidateList = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: SCOUT_FILTERS_QUERY_KEY });
+  }, [queryClient]);
+  const writeToList = useCallback(
+    (item: CachedFilter) => queryClient.setQueryData<CachedList>(SCOUT_FILTERS_QUERY_KEY, (old) => upsertCached(old, item)),
+    [queryClient],
+  );
+  const removeFromList = useCallback(
+    (id: string) =>
+      queryClient.setQueryData<CachedList>(SCOUT_FILTERS_QUERY_KEY, (old) =>
+        old ? { ...old, myScoutFilters: { ...old.myScoutFilters, items: old.myScoutFilters.items.filter((f) => f.id !== id) } } : old,
+      ),
+    [queryClient],
+  );
+
+  const { markPending } = useSoftDeleteWithUndo<string>();
+
+  // Issues: the one validator, plus a saved place that is gone (an id missing from the loaded list), plus the last server refusal.
+  const issues = useMemo(() => {
+    const found = validateScoutFilterParts(normalizeScoutFilterParts(draft));
+    const all = [...found, ...serverIssues];
+    if (isScoutSavedLocationGone(draft.location, savedLocations)) all.push('LOCATION_SHAPE_INVALID');
+    return [...new Set(all)];
+  }, [draft, serverIssues, savedLocations]);
+
+  const isDirty = useMemo(() => partsDiffer(draft, baseline), [draft, baseline]);
+
+  const changeDraft = (next: ScoutFilterParts) => {
+    setDraft(next);
+    setServerIssues([]);
+    setSaveError(null);
+  };
+
+  const busy = isSaving;
+  const handleOpenChange = (next: boolean) => {
+    if (next) {
+      onOpenChange(true);
+      return;
+    }
+    if (busy) return; // the sheet cannot be closed while a write runs
+    if (isDirty) {
+      setDiscardOpen(true);
+      return;
+    }
+    onOpenChange(false);
+  };
+
+  // The cap path: focus must be on the opener when the popup is asked for, and the sheet's focus trap would pull it back while the
+  // sheet is still mounted. So the sheet closes first; in the next commit (sheet gone) focus moves to the opener and the popup opens.
+  useEffect(() => {
+    if (open || !capPending) return;
+    setCapPending(false);
+    restoreFocusTo?.current?.focus();
+    setCapOpen(true);
+  }, [open, capPending, restoreFocusTo]);
+
+  const handleSave = async () => {
+    if (busy || issues.length > 0) return;
+    if (filter && !isDirty) {
+      onOpenChange(false); // nothing changed: no request
+      return;
+    }
+    setIsSaving(true);
+    setSaveError(null);
+    try {
+      const input = toScoutFilterInput(normalizeScoutFilterParts(draft));
+      const saved = filter
+        ? (await updateFilter({ id: filter.id, input })).updateScoutFilter
+        : (await createFilter({ input })).createScoutFilter;
+      writeToList(saved);
+      invalidateList();
+      onOpenChange(false);
+    } catch (err) {
+      const failure = readScoutFilterError(err);
+      if (failure.kind === 'cap' && !filter) {
+        invalidateList();
+        setCapPending(true);
+        onOpenChange(false);
+      } else if (failure.kind === 'invalid') {
+        setServerIssues(failure.issues);
+      } else if (failure.kind === 'location-gone') {
+        setServerIssues(['LOCATION_NOT_FOUND']);
+        void queryClient.invalidateQueries({ queryKey: ['getMyLocations'] });
+      } else if (failure.kind === 'not-found') {
+        setSaveError(t('saveError.notFound'));
+        invalidateList();
+      } else {
+        setSaveError(t('saveError.generic'));
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (busy || !filter) return;
+    setIsSaving(true);
+    setSaveError(null);
+    const target = filter;
+    try {
+      await deleteFilter({ id: target.id, action: SoftDeleteAction.Delete });
+      removeFromList(target.id);
+      onOpenChange(false);
+      markPending(
+        target.id,
+        async () => {
+          try {
+            const restored = await deleteFilter({ id: target.id, action: SoftDeleteAction.Restore });
+            writeToList(restored.deleteScoutFilter.filter);
+            invalidateList();
+          } catch (err) {
+            const failure = readScoutFilterError(err);
+            toast.error(failure.kind === 'cap' && failure.cap !== null ? t('restoreCap', { cap: failure.cap }) : t('restoreError'));
+            throw err;
+          }
+        },
+        { message: t('deletedToast', { number: filterNumber }), undoLabel: t('undo') },
+      );
+    } catch (err) {
+      const failure = readScoutFilterError(err);
+      if (failure.kind === 'not-found' || failure.kind === 'invalid-state') {
+        // Already gone elsewhere: close, refresh the list, no undo.
+        invalidateList();
+        onOpenChange(false);
+      } else {
+        setSaveError(t('deleteError'));
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const typeOptions = useMemo(
+    () => withoutHeldInputValues(Object.values(EventType), draft.types).map((value) => ({ value, label: safeLabel(tType, value) })),
+    [draft.types, tType],
+  );
+  const categoryOptions = useMemo(
+    () => withoutHeldInputValues(Object.values(EventCategory), draft.categories).map((value) => ({ value, label: safeLabel(tCategory, value) })),
+    [draft.categories, tCategory],
+  );
+
+  const labels: ScoutFilterEditorLabels = {
+    title: t('title', { number: filterNumber }),
+    description: t('description'),
+    close: t('close'),
+    rule: t('rule'),
+    keywordLabel: t('keywordLabel'),
+    keywordPlaceholder: t('keywordPlaceholder'),
+    timeLabel: t('timeLabel'),
+    time: {
+      ANYTIME: t('time.ANYTIME'),
+      TODAY: t('time.TODAY'),
+      NEXT_7_DAYS: t('time.NEXT_7_DAYS'),
+      THIS_WEEKEND: t('time.THIS_WEEKEND'),
+      THIS_MONTH: t('time.THIS_MONTH'),
+    },
+    locationLabel: t('locationLabel'),
+    locationChoose: t('locationChoose'),
+    typeLabel: t('typeLabel'),
+    categoryLabel: t('categoryLabel'),
+    save: t('save'),
+    saving: t('saving'),
+    delete: t('delete'),
+    reason: {
+      EMPTY_FILTER: t('reason.EMPTY_FILTER'),
+      KEYWORD_INVALID: t('reason.KEYWORD_INVALID'),
+      KEYWORD_TOO_LONG: t('reason.KEYWORD_TOO_LONG', { max: SCOUT_KEYWORD_MAX_LENGTH }),
+      RADIUS_OUT_OF_RANGE: t('reason.RADIUS_OUT_OF_RANGE'),
+      PLACE_INVALID: t('reason.PLACE_INVALID'),
+      LOCATION_SHAPE_INVALID: t('reason.LOCATION_SHAPE_INVALID'),
+      LOCATION_NOT_FOUND: t('reason.LOCATION_NOT_FOUND'),
+    },
+  };
+
+  const locationSummary = describeScoutLocation(
+    { location: draft.location, savedLocations },
+    {
+      everywhere: t('location.everywhere'),
+      currentPosition: t('location.currentPosition'),
+      savedGone: t('location.savedGone'),
+      saved: t('location.saved'),
+      radius: (km) => t('location.radius', { km }),
+    },
+  );
+
+  const capText = useComingSoonFeatureText('scout_extra_filter');
+
+  return (
+    <>
+      <ScoutFilterEditor
+        open={open}
+        onOpenChange={handleOpenChange}
+        filterNumber={filterNumber}
+        value={draft}
+        onChange={changeDraft}
+        issues={issues}
+        isNew={!filter}
+        isSaving={isSaving}
+        saveError={saveError}
+        locationSummary={locationSummary}
+        onOpenLocation={() => setLocationOpen(true)}
+        typeOptions={typeOptions}
+        categoryOptions={categoryOptions}
+        onSave={() => void handleSave()}
+        onDelete={filter ? () => void handleDelete() : undefined}
+        locationRowRef={locationRowRef}
+        onCloseAutoFocus={(event) => {
+          const target = restoreFocusTo?.current;
+          if (target) {
+            event.preventDefault();
+            target.focus();
+          }
+        }}
+        labels={labels}
+      />
+
+      {/* Siblings of the sheet, never children: each opens over it and Escape closes only the top layer. */}
+      <ScoutLocationDialogConnected
+        open={open && locationOpen}
+        onOpenChange={setLocationOpen}
+        value={draft.location}
+        onConfirm={(location) => changeDraft({ ...draft, location })}
+        restoreFocusTo={locationRowRef}
+      />
+
+      <ConfirmActionDialog
+        open={open && discardOpen}
+        title={t('discard.title')}
+        description={t('discard.description')}
+        confirmLabel={t('discard.confirm')}
+        cancelLabel={t('discard.cancel')}
+        confirmVariant="destructive"
+        onConfirm={() => {
+          setDiscardOpen(false);
+          onOpenChange(false);
+        }}
+        onCancel={() => setDiscardOpen(false)}
+      />
+
+      <BlockingLoader active={isSaving} label={t('saving')} labels={{ busyLabel: t('saving') }} />
+
+      <ComingSoon
+        featureId="scout_extra_filter"
+        surface="scout_filter_editor"
+        open={capOpen}
+        onOpenChange={setCapOpen}
+        title={capText.title}
+        description={capText.description}
+        showProBadge
+      />
+    </>
+  );
+}
+
+function safeLabel(translate: (key: string) => string, value: string): string {
+  try {
+    return translate(value) || value;
+  } catch {
+    return value;
+  }
+}

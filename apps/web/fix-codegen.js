@@ -75,6 +75,13 @@ content = content.replace(/export type SetAccountDefaultLocationInput = \{\r?\n\
 // Replace duplicate ReportSystemErrorInput
 content = content.replace(/export type ReportSystemErrorInput = \{\r?\n\s+context\?\: string[\s\S]*?\};\r?\n/g, '');
 
+// Story 16.8: the Scout filter documents take the input and select the two enums, so the operations plugin re-declares them
+// (the duplicate lists optional fields as `| null | undefined`, alphabetical).
+content = content.replace(/export type ScoutFilterInput = \{\r?\n\s+categories\?\: Array<EventCategory> \| null \| undefined;[\s\S]*?\};\r?\n/g, '');
+content = content.replace(/export type ScoutFilterLocationInput = \{\r?\n\s+coordinates\?\: CoordinatesInput \| null \| undefined;[\s\S]*?\};\r?\n/g, '');
+content = content.replace(/export type ScoutLocationKind =[\s\S]*?;\r?\n/g, '');
+content = content.replace(/export type ScoutTimeWindow =[\s\S]*?;\r?\n/g, '');
+
 // Replace duplicate EventLinkInput (Story 4.10: operations-plugin re-declaration of the schema input above)
 content = content.replace(/export type EventLinkInput = \{\r?\n\s+label\?\: string \| null \| undefined[\s\S]*?\};\r?\n/g, '');
 

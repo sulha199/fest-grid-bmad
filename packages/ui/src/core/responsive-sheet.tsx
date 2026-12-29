@@ -40,6 +40,7 @@ export function ResponsiveSheet({
   headerTone = 'brand',
   onCloseAutoFocus,
   onEscapeKeyDown,
+  footer,
   children,
   className,
 }: ResponsiveSheetProps) {
@@ -104,6 +105,18 @@ export function ResponsiveSheet({
           >
             {children}
           </div>
+          {/* Story 16.8: an optional footer (a form's Delete and Save). A sibling after the scrolling body, so it stays visible while the body scrolls. */}
+          {footer && (
+            <div
+              data-sheet-footer=""
+              role="presentation"
+              onKeyDown={stopKey}
+              onClick={stop}
+              className="shrink-0 border-t-2 border-ink bg-card px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3"
+            >
+              {footer}
+            </div>
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
