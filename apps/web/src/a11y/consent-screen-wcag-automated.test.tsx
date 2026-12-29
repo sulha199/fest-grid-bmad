@@ -26,9 +26,9 @@ describe('WCAG automated ratchet: consent screen and Settings confirmation (Stor
   });
 
   it.each([
-    ['with the optional group', { optionalGroup: true }],
-    ['without the optional group', { optionalGroup: false }],
-    ['already consented (no optional group)', { personalizationConsented: true }],
+    ['with the order question', { optionalGroup: true }],
+    ['without the order question', { optionalGroup: false }],
+    ['already consented (no order question)', { personalizationConsented: true }],
     ['in Indonesian', { locale: 'id' as const }],
   ])('the screen %s: zero axe violations; required box, links, buttons named', async (_name, props) => {
     render(<ConsentScreenHarness {...props} />);
@@ -39,11 +39,11 @@ describe('WCAG automated ratchet: consent screen and Settings confirmation (Stor
     expect(violations, '\n' + describeViolations(violations)).toEqual([]);
   });
 
-  it('the screen with both checkboxes ticked: zero axe violations', async () => {
+  it('the screen with the box ticked and "By my interests" chosen: zero axe violations', async () => {
     const user = userEvent.setup();
     render(<ConsentScreenHarness />);
     await user.click(await screen.findByRole('checkbox', { name: /I accept the Terms of Service/ }));
-    await user.click(await screen.findByRole('checkbox', { name: /I am 18 or older/ }));
+    await user.click(await screen.findByRole('radio', { name: /By my interests/ }));
     const violations = await wcagViolations(document.body);
     expect(violations, '\n' + describeViolations(violations)).toEqual([]);
   });
@@ -54,7 +54,7 @@ describe('WCAG automated ratchet: consent screen and Settings confirmation (Stor
   ])('%s: an alert is present and there are zero axe violations', async (_name, outcome, text) => {
     const user = userEvent.setup();
     render(<ConsentScreenHarness />);
-    await driveAccept(user, outcome, { tickOptional: true });
+    await driveAccept(user, outcome, { personal: true });
     expect(await screen.findByRole('alert')).toHaveTextContent(text);
     const violations = await wcagViolations(document.body);
     expect(violations, '\n' + describeViolations(violations)).toEqual([]);
@@ -69,12 +69,12 @@ describe('WCAG automated ratchet: consent screen and Settings confirmation (Stor
     expect(violations, '\n' + describeViolations(violations)).toEqual([]);
   });
 
-  it('the invisible group held while the settings answer is pending is out of the accessibility tree and axe is clean', async () => {
+  it('the invisible question held while the settings answer is pending is out of the accessibility tree and axe is clean', async () => {
     vi.mocked(graphqlClient.request).mockReturnValue(new Promise(() => undefined) as never);
     render(<ConsentScreenHarness settingsPending />);
     await screen.findByRole('dialog');
-    expect(screen.queryByRole('group')).toBeNull();
-    expect(screen.queryByRole('checkbox', { name: /I am 18 or older/ })).toBeNull();
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(screen.queryByRole('radio')).toBeNull();
     const violations = await wcagViolations(document.body);
     expect(violations, '\n' + describeViolations(violations)).toEqual([]);
   });

@@ -121,7 +121,12 @@ afterEach(() => {
   aiCalls.length = 0;
   mockAuthLoading = false;
 });
-afterAll(() => server.close());
+// Sonner removes a dismissed toast 200 ms later with a timer it does not clear on unmount. Let it fire while `window` still exists, or the
+// run fails with "window is not defined" after the last test.
+afterAll(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  server.close();
+});
 
 function renderWithProviders(ui: React.ReactElement) {
   const queryClient = new QueryClient({

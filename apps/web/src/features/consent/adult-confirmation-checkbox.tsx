@@ -13,8 +13,8 @@ interface AdultConfirmationCheckboxProps {
 }
 
 /**
- * Story 17.1a (AC 3, 13): the one wording of the 18+ confirmation, shared by the consent screen and the Settings confirmation dialog
- * (`Consent.adultConfirmLabel`). Nothing is stored here: the caller owns the value.
+ * Story 17.1a (AC 3, 13): the 18+ confirmation of the Settings confirmation dialog (`Consent.adultConfirmLabel`). The consent screen asks it as
+ * part of its order question (`PersonalOrderChoice`). Nothing is stored here: the caller owns the value.
  */
 export function AdultConfirmationCheckbox({ checked, onChange, disabled, id }: AdultConfirmationCheckboxProps) {
   const t = useTranslations('Consent')

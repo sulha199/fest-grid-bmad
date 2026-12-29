@@ -22,8 +22,8 @@ const MY_SETTINGS_PREFIX = ['getMySettings'] as const
 
 /**
  * Story 17.1a (AC 4 to 6): the accept call of the consent screen. `legalVersion` is the one the status answered, never a constant of the web.
- * `optIn` true sends `personalization: true` with `adultConfirmed: true`; false sends `personalization: null` (accepting the terms must
- * not write or withdraw a choice).
+ * `personalization` is the answer to the order question: `true` goes with `adultConfirmed: true`, `false` is an explicit no, and `null`
+ * means the question was not asked (accepting the terms alone must not write or withdraw a choice).
  *
  * Round 2 (review patches): only the accept call itself can show "Could not save". Once the API has answered `termsAccepted: true` the
  * client steps (Discovery reset, settings refetch) run in their own try/catch and the status cache is always set, so a throw in them never
@@ -45,7 +45,7 @@ export function useAcceptConsent() {
   )
 
   const accept = useCallback(
-    async (legalVersion: number, optIn: boolean): Promise<AcceptConsentResult> => {
+    async (legalVersion: number, personalization: boolean | null): Promise<AcceptConsentResult> => {
       setIsSaving(true)
       setFailure(null)
       const startedAt = useConsentGateStore.getState().signOuts
@@ -54,9 +54,7 @@ export function useAcceptConsent() {
         let answer: Awaited<ReturnType<typeof mutateAsync>>
         try {
           answer = await mutateAsync({
-            input: optIn
-              ? { legalVersion, personalization: true, adultConfirmed: true }
-              : { legalVersion, personalization: null, adultConfirmed: null },
+            input: { legalVersion, personalization, adultConfirmed: personalization === true ? true : null },
           })
         } catch (error) {
           if (superseded()) return 'superseded'
