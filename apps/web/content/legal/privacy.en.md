@@ -78,7 +78,7 @@ Moderators, and AI tools they run, can see reports, corrections and related info
 - A cookie that remembers your language.
 - PostHog analytics cookies and local storage.
 - Local storage for preferences such as the sidebar state and your answers to the install and location prompts.
-- Local storage for your Scout list: the ids of the events that match your filters, your account identifier, a fingerprint of the filters (not the filters themselves), the day and a version number. It holds no filter text and no place, it is removed when you sign out, and it is not kept at all while a filter uses your current location.
+- Local storage for your Scout list: the ids of the events that match your filters, your account identifier, a one-way fingerprint of the filters (not the filters themselves), the day and a version number. It holds no filter text and no place, it is removed when you sign out, and it is not kept at all while a filter uses your current location.
 - Service workers for push notifications and for caching the Instagram embed script.
 
 You can block or delete these in your browser. Sign-in may then stop working.

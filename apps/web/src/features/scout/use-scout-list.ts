@@ -9,6 +9,7 @@ import {
   deriveScoutListInputs,
   evaluateScoutEntry,
   isHeldScoutListCurrent,
+  isScoutPositionWaitOver,
   isUsableCoordinates,
   pickScoutAnchor,
   shouldRefreshDevicePosition,
@@ -132,8 +133,14 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
     }
     waitStartedAt.current ??= Date.now()
     const startedAt = waitStartedAt.current
+    const now = Date.now()
+    // The rule is the domain's (`isScoutPositionWaitOver`); this hook only sets the timer for what is left of it.
+    if (isScoutPositionWaitOver({ waitStartedAt: startedAt, now, waitMs: SCOUT_POSITION_WAIT_MS })) {
+      setWaitOver(true)
+      return
+    }
     // The delay is clamped to the limit, so a clock that moved back cannot stretch it; when the timer fires the wait is over, whatever the clock says now.
-    const timer = setTimeout(() => setWaitOver(true), Math.min(SCOUT_POSITION_WAIT_MS, Math.max(0, SCOUT_POSITION_WAIT_MS - (Date.now() - startedAt))))
+    const timer = setTimeout(() => setWaitOver(true), Math.min(SCOUT_POSITION_WAIT_MS, SCOUT_POSITION_WAIT_MS - (now - startedAt)))
     return () => clearTimeout(timer)
   }, [needsDevice])
 
@@ -212,6 +219,7 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
       // No usable filter: nothing to ask, nothing to show, nothing to keep (AC 7 of the procedure, step 1).
       if (inputs.usable.length === 0) {
         if (store.getState().userId !== null) store.getState().clear()
+        removeScoutListEntry() // an entry of this account on the disk goes too, even when memory holds nothing
         setShown(false)
         setStatus('ready')
         return
@@ -284,7 +292,6 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
 
       /** Replaces the list: one ID search, the card slices down to the anchor, then the swap in one step. */
       const rebuild = async (background: boolean): Promise<void> => {
-        const state = store.getState()
         try {
           const block = await readScoutIdBlock({ request, heldIds: [], now: new Date() })
           if (aborted()) return
@@ -295,17 +302,20 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
             setStatus('ready')
             return
           }
-          const anchor = background ? pickScoutAnchor(current.getTopVisibleEventId?.() ?? null, state.ids, block.ids) : null
+          // The top card and the ids held are read again whenever they matter (each slice, and just before the swap): the user may scroll while
+          // the reads run, and the swap must keep the card they are on now, not the one they were on when the search came back.
+          const pickAnchor = () => (background ? pickScoutAnchor(current.getTopVisibleEventId?.() ?? null, store.getState().ids, block.ids) : null)
           const loaded: ScoutListPage[] = []
           const params: number[] = []
-          let anchorId = anchor
+          let anchorId = pickAnchor()
+          let picked = anchorId // what the picking said when the cards of the anchor were last loaded
           if (block.ids.length > 0) {
             const order = new Map(block.ids.map((id, index) => [id, index] as const))
-            const anchorIndex = anchorId === null ? -1 : (order.get(anchorId) ?? -1)
             const loadStartedAt = Date.now()
             let runStart = 0 // the slice where the page being built starts (slices with no card are passed over into it)
             let passedOver = 0
             for (let from = 0; from < block.ids.length && loaded.length < MAX_ANCHOR_READS; from += SCOUT_CARD_PAGE_SIZE) {
+              if (from > 0) anchorId = pickAnchor()
               const page = await readScoutCardPage({ request, ids: block.ids, from, now: new Date() })
               if (aborted()) return
               if (page === null) {
@@ -324,7 +334,10 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
               params.push(runStart)
               runStart = next
               passedOver = 0
+              anchorId = pickAnchor() // the user may have scrolled during this read
+              picked = anchorId
               if (anchorId === null) break
+              const anchorIndex = order.get(anchorId) ?? -1
               if (anchorIndex < next) {
                 // The slice that holds the anchor (or comes after it): the anchor card, or the next card still present, is the anchor.
                 const found = items.find((item) => (order.get(item.id) ?? -1) >= anchorIndex)
@@ -346,6 +359,13 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
             anchorId = null
           }
           if (aborted()) return
+          // Once more just before the swap: a card the user has left is never the one kept in place; one not loaded gives the top of the list.
+          if (anchorId !== null) {
+            const latestAnchor = pickAnchor()
+            const isLoaded = latestAnchor !== null && loaded.some((page) => page.events.items.some((item) => item.id === latestAnchor))
+            // Unchanged since the slice was found (its card may have ended: then `anchorId` is the next card present); moved: the new one if loaded.
+            anchorId = latestAnchor === picked ? anchorId : isLoaded ? latestAnchor : null
+          }
           // Warm the future key first, so the swap is one render: the new order from the top, the anchor present, nothing blank in between.
           queryClient.setQueryData<InfiniteData<ScoutListPage, number>>(scoutListQueryKey(viewer, store.getState().listVersion + 1), {
             pages: loaded,
@@ -445,15 +465,41 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
       }
       // `null` never equals: it means "rebuild" (AD-71 rule 7).
       if (page.catalogueVersion !== null && page.catalogueVersion === state.catalogueVersion) {
-        const first: ScoutListPage = { events: { items: page.items } }
-        queryClient.setQueryData<InfiniteData<ScoutListPage, number>>(key, {
-          pages: cached ? [first, ...cached.pages.slice(1)] : [first],
-          pageParams: cached ? cached.pageParams : [0],
-        })
-        store.getState().markChecked(Date.now())
-        setShown(true)
-        setStatus('ready')
-        return
+        // A first page built by passing over empty slices spans several slices (`nextFrom`): the check reads them all again, by the same rule,
+        // so the cards of a later slice are not replaced by the empty first one, and the page keeps saying where the next page starts.
+        const firstPage = cached?.pages[0]
+        const spanEnd = firstPage?.nextFrom
+        let items = page.items
+        let sameVersion = true
+        if (spanEnd !== undefined) {
+          for (let from = SCOUT_CARD_PAGE_SIZE; from < spanEnd; from += SCOUT_CARD_PAGE_SIZE) {
+            let more
+            try {
+              more = await readScoutCardPage({ request: state.request ?? request, ids: state.ids, from, now: new Date() })
+            } catch {
+              fail()
+              return
+            }
+            if (aborted()) return
+            if (more === null) {
+              fail()
+              return
+            }
+            if (more.catalogueVersion === null || more.catalogueVersion !== state.catalogueVersion) sameVersion = false
+            items = [...items, ...more.items]
+          }
+        }
+        if (sameVersion) {
+          const first: ScoutListPage = spanEnd === undefined ? { events: { items } } : { events: { items }, nextFrom: spanEnd }
+          queryClient.setQueryData<InfiniteData<ScoutListPage, number>>(key, {
+            pages: cached ? [first, ...cached.pages.slice(1)] : [first],
+            pageParams: cached ? cached.pageParams : [0],
+          })
+          store.getState().markChecked(Date.now())
+          setShown(true)
+          setStatus('ready')
+          return
+        }
       }
       // Another version: on open the old cards are never drawn and the search comes first; on return it runs in the background.
       if (trigger === 'open' && !background) setShown(false)
@@ -540,6 +586,7 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
     events: shown ? pages.events : [],
     hasNextPage: shown && pages.hasNextPage,
     isFetchingNextPage: shown && pages.isFetchingNextPage,
+    nextPageError: shown && pages.nextPageError,
     fetchNextPage: pages.fetchNextPage,
     anchorEventId: shown ? anchorEventId : null,
     status: settledNow || shown ? status : 'waiting',

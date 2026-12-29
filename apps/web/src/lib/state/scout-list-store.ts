@@ -1,12 +1,12 @@
 import { create } from 'zustand'
 import type { Coordinates, ScoutFilter } from '@festgrid/shared-types'
-import type { ScoutPlaces } from '@festgrid/domain/scout'
+import { SCOUT_ID_BLOCK_SIZE, type ScoutPlaces } from '@festgrid/domain/scout'
 
 /** The one `localStorage` key of the Scout list (Story 16.9, contracts 8.2). Registered in the privacy policy (section 6). */
 export const SCOUT_LIST_STORAGE_KEY = 'festdaily_scout_list'
 
-/** The most ids one entry holds: the first ID-search block (`SCOUT_ID_BLOCK_SIZE`). */
-const MAX_ENTRY_IDS = 1000
+/** The most ids one entry holds: the first ID-search block. The one definition is the domain's (a second copy would drift). */
+export const MAX_ENTRY_IDS = SCOUT_ID_BLOCK_SIZE
 
 /**
  * What stays on the device, exactly these fields (contracts 8.2). It holds no filter, place, coordinate, radius, keyword or card: the filters
@@ -90,6 +90,10 @@ function storage(): Storage | null {
   }
 }
 
+const SHA256_HEX = /^[0-9a-f]{64}$/
+/** An event id as the server writes it (a UUID, or a plain token of at most 64 characters): nothing with spaces, quotes or other text. */
+const ENTRY_ID = /^[A-Za-z0-9_-]{1,64}$/
+
 /** Untrusted JSON in, a valid entry or `null` out. A value that does not parse, has another `v` or a wrong type is "no entry". */
 export function parseScoutListEntry(raw: unknown): ScoutListEntry | null {
   if (typeof raw !== 'string') return null
@@ -105,8 +109,10 @@ export function parseScoutListEntry(raw: unknown): ScoutListEntry | null {
   if (candidate.v !== 1) return null
   if (typeof userId !== 'string' || typeof filtersHash !== 'string' || typeof day !== 'string' || typeof catalogueVersion !== 'string') return null
   if (typeof hasMore !== 'boolean') return null
-  if (!Array.isArray(ids) || ids.length > MAX_ENTRY_IDS || !ids.every((id) => typeof id === 'string')) return null
-  return { v: 1, userId, filtersHash, day, catalogueVersion, ids: ids as string[], hasMore }
+  if (!SHA256_HEX.test(filtersHash)) return null
+  if (!Array.isArray(ids) || ids.length > MAX_ENTRY_IDS || !ids.every((id) => typeof id === 'string' && ENTRY_ID.test(id))) return null
+  // A hand-edited or foreign entry may repeat an id: one card per id, in the order held.
+  return { v: 1, userId, filtersHash, day, catalogueVersion, ids: [...new Set(ids as string[])], hasMore }
 }
 
 /**
@@ -132,8 +138,6 @@ export function removeScoutListEntry(): void {
     // blocked storage: the list lives in memory only
   }
 }
-
-const SHA256_HEX = /^[0-9a-f]{64}$/
 
 /**
  * SHA-256 hex of the key text (`crypto.subtle`). Without `crypto.subtle` (plain HTTP, an old browser) the key text itself stands in for it, in

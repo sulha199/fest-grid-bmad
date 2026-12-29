@@ -23,7 +23,8 @@ query getScoutEvents($limit: Int, $query: EventQueryConditionInput, $timezone: S
       durableImageUrl
       durableThumbnailUrl
       location
-      locationKeywords      types
+      locationKeywords
+      types
       categories
       highlight
       schedules {

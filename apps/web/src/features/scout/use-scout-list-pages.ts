@@ -20,6 +20,11 @@ export interface ScoutListPages {
   events: ScoutEventItem[]
   hasNextPage: boolean
   isFetchingNextPage: boolean
+  /**
+   * The last read of a next page threw (`hasNextPage` stays true: the cards are still there to be read). A scroll sentinel must not call
+   * `fetchNextPage` again by itself while this is set; only an explicit retry does, and the flag is false while that retry runs.
+   */
+  nextPageError: boolean
   fetchNextPage(): Promise<unknown>
   /** The card the last replacement kept in place: set for the render of the swap, cleared at the next change (the page keeps it on screen). */
   anchorEventId: string | null
@@ -65,7 +70,13 @@ async function loadScoutPage(from: number): Promise<ScoutListPage> {
     }
     if (cursor >= store().ids.length) return { events: { items: [] }, nextFrom: cursor } // nothing left: no next page
     const page = await readScoutCardPage({ request, ids: store().ids, from: cursor, now: new Date() })
-    if (stale() || page === null) return EMPTY_SCOUT_PAGE
+    if (stale()) return EMPTY_SCOUT_PAGE
+    if (page === null) {
+      // No filter can be used any more (nothing to ask): the list ends here. A page with no end signal would keep `hasNextPage` true, and a
+      // scroll sentinel in view would call again at once and get the same answer without any wait.
+      store().appendIds([], false)
+      return { events: { items: [] }, nextFrom: store().ids.length }
+    }
     if (page.catalogueVersion === null || page.catalogueVersion !== started.catalogueVersion) store().markReplaceOnReturn()
     cursor += SCOUT_CARD_PAGE_SIZE
     if (page.items.length > 0 || passedOver + 1 >= MAX_EMPTY_SLICES) return { events: { items: page.items }, nextFrom: cursor }
@@ -102,6 +113,7 @@ export function useScoutListPages(args: { userId: string | null; enabled: boolea
       events,
       hasNextPage: ownList && query.hasNextPage,
       isFetchingNextPage: ownList && query.isFetchingNextPage,
+      nextPageError: ownList && query.isFetchNextPageError && !query.isFetchingNextPage,
       fetchNextPage: () => (ownList ? query.fetchNextPage() : Promise.resolve()),
     },
   }

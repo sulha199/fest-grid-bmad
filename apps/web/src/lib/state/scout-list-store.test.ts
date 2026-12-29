@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SCOUT_ID_BLOCK_SIZE } from '@festgrid/domain/scout'
 import {
   hashScoutListKey,
+  MAX_ENTRY_IDS,
   parseScoutListEntry,
   peekScoutListHash,
   readScoutListEntry,
@@ -55,6 +57,9 @@ describe('parseScoutListEntry (AC 8: untrusted JSON)', () => {
     ['hasMore not a boolean', JSON.stringify({ ...validEntry, hasMore: 'yes' })],
     ['ids not an array', JSON.stringify({ ...validEntry, ids: 'e1' })],
     ['an id that is not a string', JSON.stringify({ ...validEntry, ids: ['e1', 2] })],
+    ['filtersHash that is not 64 lowercase hex characters', JSON.stringify({ ...validEntry, filtersHash: 'A'.repeat(64) })],
+    ['an id with text that is not an id', JSON.stringify({ ...validEntry, ids: ['e1', "x' or 1=1"] })],
+    ['an empty id', JSON.stringify({ ...validEntry, ids: [''] })],
     ['more than 1,000 ids', JSON.stringify({ ...validEntry, ids: Array.from({ length: 1001 }, (_, i) => `e${i}`) })],
   ])('treats %s as no entry', (_name, raw) => {
     expect(parseScoutListEntry(raw)).toBeNull()
@@ -63,6 +68,14 @@ describe('parseScoutListEntry (AC 8: untrusted JSON)', () => {
   it('accepts exactly 1,000 ids', () => {
     const ids = Array.from({ length: 1000 }, (_, i) => `e${i}`)
     expect(parseScoutListEntry(JSON.stringify({ ...validEntry, ids }))?.ids).toHaveLength(1000)
+  })
+
+  it('removes a repeated id, keeping the first place', () => {
+    expect(parseScoutListEntry(JSON.stringify({ ...validEntry, ids: ['e1', 'e2', 'e1'] }))?.ids).toEqual(['e1', 'e2'])
+  })
+
+  it('the entry cap is the domain block size (one definition, so a raised block size cannot reject every stored entry)', () => {
+    expect(MAX_ENTRY_IDS).toBe(SCOUT_ID_BLOCK_SIZE)
   })
 
   it('drops unknown fields', () => {

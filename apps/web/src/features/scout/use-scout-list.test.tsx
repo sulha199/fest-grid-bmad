@@ -205,7 +205,7 @@ describe('A. requests (AC 1 to 4)', () => {
 })
 
 describe('B. the entry on the device (AC 6 to 9)', () => {
-  it('writes exactly the eight fields and nothing of the filters', async () => {
+  it('writes exactly the seven fields and nothing of the filters', async () => {
     const { result } = mount()
     await ready(result)
     const entry = JSON.parse(stored()!)
@@ -260,12 +260,24 @@ describe('B. the entry on the device (AC 6 to 9)', () => {
     ['another account', { userId: 'user-b' }],
     ['other filters', { filtersHash: 'f'.repeat(64) }],
     ['another viewer day', { day: '2026-12-24' }],
-  ])('drops an entry of %s: the open goes on as no entry (one ID search)', async (_name, over) => {
+  ])('drops an entry of %s: the open goes on as no entry (one ID search), and the stale entry is gone at once', async (_name, over) => {
+    await seedEntry(over)
+    catalogue.failIds = true // the new list is never written, so only the drop can have removed the stale entry
+    const { result } = mount()
+    await waitFor(() => expect(result.current.status).toBe('error'))
+    expect(countOf(catalogue, 'ids')).toBe(1)
+    expect(stored()).toBeNull()
+  })
+
+  it.each([
+    ['another account', { userId: 'user-b' }],
+    ['other filters', { filtersHash: 'f'.repeat(64) }],
+    ['another viewer day', { day: '2026-12-24' }],
+  ])('an entry of %s is replaced by the new list of this account', async (_name, over) => {
     await seedEntry(over)
     const { result } = mount()
     await ready(result)
-    expect(countOf(catalogue, 'ids')).toBe(1)
-    expect(JSON.parse(stored()!).userId).toBe('user-a') // replaced by the new list
+    expect(JSON.parse(stored()!).userId).toBe('user-a')
   })
 
   it('treats a stored value that does not parse as no entry', async () => {
@@ -965,5 +977,81 @@ describe('G. round 2 of the code review (Story 16.9)', () => {
     expect(mockCapture).toHaveBeenCalledTimes(1)
     expect(result.current.problems.get('near')).toBe('DEVICE_POSITION_MISSING')
     expect(result.current.events).toHaveLength(20)
+  })
+})
+
+describe('H. round 1 of the slice review C23 (Story 16.9)', () => {
+  it('a check after a first page built by passing over empty slices keeps its cards and its nextFrom (AC 1, 4, 12)', async () => {
+    catalogue = newCatalogue(idRange(60))
+    catalogue.dropped = new Set(idRange(20))
+    const { result } = mount()
+    await ready(result)
+    expect(result.current.events.map((e) => e.id)).toEqual(idRange(20, 20))
+    expect(countOf(catalogue, 'cards')).toBe(2)
+    tick(61_000)
+    await visible()
+    await waitFor(() => expect(countOf(catalogue, 'cards')).toBe(4)) // slice 0 again, and the slice that was passed over into
+    await flush()
+    expect(countOf(catalogue, 'ids')).toBe(1) // a check, not a search
+    expect(result.current.events.map((e) => e.id)).toEqual(idRange(20, 20)) // the cards did not vanish
+    expect(result.current.hasNextPage).toBe(true)
+    await more(result)
+    expect(result.current.events.map((e) => e.id)).toEqual(idRange(40, 20)) // the next page starts at 40: no passed slice is read again
+    expect(countOf(catalogue, 'cards')).toBe(5)
+    expect(result.current.hasNextPage).toBe(false)
+  })
+
+  it('a card read that cannot be made at all ends the list, so a sentinel in view does not call again at once', async () => {
+    const real = requestModule.readScoutCardPage
+    vi.spyOn(requestModule, 'readScoutCardPage').mockImplementation(async (args) => (args.from === 0 ? real(args) : null))
+    const { result } = mount()
+    await ready(result)
+    expect(result.current.hasNextPage).toBe(true)
+    await more(result)
+    expect(result.current.hasNextPage).toBe(false)
+    expect(result.current.events).toHaveLength(20)
+  })
+
+  it('a failed next page sets nextPageError (the sentinel waits); an explicit retry clears it', async () => {
+    const { result } = mount()
+    await ready(result)
+    expect(result.current.nextPageError).toBe(false)
+    catalogue.failCards = true
+    await more(result)
+    expect(result.current.nextPageError).toBe(true)
+    expect(result.current.hasNextPage).toBe(true)
+    expect(result.current.events).toHaveLength(20)
+    catalogue.failCards = false
+    await more(result)
+    expect(result.current.nextPageError).toBe(false)
+    expect(result.current.events).toHaveLength(30)
+  })
+
+  it('the top card is read again during the loading: a scroll while the cards load moves the anchor with the user', async () => {
+    catalogue = newCatalogue(idRange(100))
+    let top = 'ev-3'
+    const { result } = mount({ top: () => top })
+    await ready(result)
+    catalogue.ids = ['new-0', ...catalogue.ids]
+    catalogue.version = 'v2'
+    const real = requestModule.readScoutCardPage
+    vi.spyOn(requestModule, 'readScoutCardPage').mockImplementation(async (args) => {
+      const page = await real(args)
+      top = 'ev-10' // the user scrolled on while this slice was read
+      return page
+    })
+    tick(61_000)
+    await visible()
+    await waitFor(() => expect(result.current.events[0]?.id).toBe('new-0'))
+    expect(result.current.anchorEventId).toBe('ev-10')
+  })
+
+  it('no usable filter removes an entry of this account that is on the device, though memory holds nothing', async () => {
+    await seedEntry()
+    expect(stored()).not.toBeNull()
+    const { result } = mount({ filters: [] })
+    await ready(result)
+    expect(stored()).toBeNull()
+    expect(requests()).toBe(0)
   })
 })
