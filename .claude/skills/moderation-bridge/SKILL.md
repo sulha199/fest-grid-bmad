@@ -42,7 +42,7 @@ The queues are `reports`, `default-locations`, `account-types` and `unprocessed-
 2. Export the queue with `--limit 50`. Items with an open escalation are not decided again. If all 50 are escalated, export once more with `--skip-ids`.
 3. Decide every other item with the queue skill's rubric. Look at all the evidence, and check what you can (open a source link when the network allows it). Each item ends as **decide** (an action you can justify from the evidence) or **escalate**.
 4. Write the decisions file and run `apply`. There is no need to ask first: the owner's standing instruction is that these skills decide. Use `validate` instead when the user asks for a dry run.
-5. Read each result. `stale-evidence` or `not-pending`: export again and decide again, once. `per-run-cap`: leave the rest for the next run. `failed:<code>`: do not retry; escalate it with the code. A run that is still `waiting` is waiting for the owner's approval: say so with its link, and do not dispatch it again.
+5. Read each result. `stale-evidence` or `not-pending`: export again and decide again, once. `per-run-cap`: leave the rest for the next run. `failed:<code>`: do not retry; escalate it with the code. A run that has not finished: give its link and do not dispatch it again (`waiting` means someone added a required reviewer to the environment).
 6. Escalate, then report.
 
 ## Escalating

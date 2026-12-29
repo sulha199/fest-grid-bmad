@@ -70,7 +70,7 @@ About 3 s per event on top of the run's setup: run long ones in the background (
 MODERATOR_EMAIL='<...>' node .claude/skills/moderation-bridge/bridge.mjs apply --queue reextract --export <scratchpad>/reextract/export.json --shortcode <shortcode> --payload <scratchpad>/payload.json --out <scratchpad>/apply.json
 ```
 
-A run still `waiting` is waiting for an approval in GitHub: give the user its link and do not dispatch it again. `master has moved` means dispatch once more.
+A run still `waiting` means someone added a required reviewer to the environment: give the user its link and do not dispatch it again. `master has moved` means dispatch once more.
 
 ## Step 5: report
 

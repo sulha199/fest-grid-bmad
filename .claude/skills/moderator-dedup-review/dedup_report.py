@@ -102,7 +102,7 @@ OPTION_DESCRIPTIONS = {
     LABEL_REJECT: REJECT_COST,
     LABEL_OVERRIDE: OVERRIDE_COST,
     LABEL_SKIP: 'Leave this pair as it is.',
-    LABEL_YES: 'Dispatch the live apply for exactly the pairs listed above. The owner still approves the run in the Actions tab.',
+    LABEL_YES: 'Dispatch the live apply for exactly the pairs listed above. The run starts at once: no approval step follows.',
     LABEL_NO: 'Dispatch nothing.',
 }
 OFFER_TOKENS = ('accept', 'reject', 'override')
@@ -1247,7 +1247,7 @@ def cmd_confirm(args):
     if clues:
         ordered = [i for i in accepts + rejects + overrides if i in clues]
         lines.append('Clues recorded (codes only, public): %s.' % '; '.join('%s (id %s): %s' % (', '.join('#%d' % n for n in numbers[i]), i[:8], ', '.join(clues[i])) for i in ordered))
-    lines.append('The owner still approves the run in the Actions tab.')
+    lines.append('The run starts at once: no approval step follows.')
     print(json.dumps({'header': 'Dispatch?', 'question': '\n'.join(lines), 'options': [{'label': label, 'description': OPTION_DESCRIPTIONS[label]} for label in (LABEL_YES, LABEL_NO)],
                       'accept': accepts, 'reject': rejects, 'override': overrides, 'decisions': decisions_text(index, accepts, rejects, overrides, clues)}, ensure_ascii=False))
     return 0

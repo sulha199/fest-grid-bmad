@@ -349,7 +349,7 @@ export interface DedupReviewCapVariables {
 
 /**
  * The caps for a run: the owner's variables (`DEDUP_REVIEW_PER_RUN_CAP`, `DEDUP_REVIEW_PER_DAY_CAP`,
- * `DEDUP_REVIEW_PER_DAY_REJECT_CAP` of `dedup-review-live`, FIND-126) over the defaults. A variable is exactly a positive
+ * `DEDUP_REVIEW_PER_DAY_REJECT_CAP` of `moderation`, FIND-126) over the defaults. A variable is exactly a positive
  * whole number written in digits (no sign, no space, no leading zero) and not above the code's ceiling; anything else
  * throws, naming the variable and never echoing its value, so a typo stops the run instead of quietly widening or
  * narrowing it. A missing or empty variable keeps the default.

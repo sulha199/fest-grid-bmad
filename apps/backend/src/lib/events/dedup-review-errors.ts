@@ -11,14 +11,14 @@ export class DedupReviewRoleError extends Error {}
 export class DedupReviewInvokerError extends Error {}
 
 /** What a run says when it holds a reject and the owner has not switched rejects on. Fixed text: no value of the run is in it. */
-export const REJECTS_DISABLED_MESSAGE = 'Rejects are switched off. The owner turns them on with the variable DEDUP_REVIEW_REJECT_ENABLED of the dedup-review-live environment.';
+export const REJECTS_DISABLED_MESSAGE = 'Rejects are switched off. The owner turns them on with the variable DEDUP_REVIEW_REJECT_ENABLED of the moderation environment.';
 
 /** A run holds a reject while the owner's reject switch (`DEDUP_REVIEW_REJECT_ENABLED`) is off: nothing was read or changed. */
 export class DedupReviewRejectsDisabledError extends Error {}
 
 /** What a run says when it holds an accept-override and the owner has not switched it on. Fixed text: no value of the run is in it. */
 export const FLOOR_OVERRIDE_DISABLED_MESSAGE =
-  'The floor override is switched off. The owner turns it on with the variable DEDUP_REVIEW_FLOOR_OVERRIDE_ENABLED of the dedup-review-live environment.';
+  'The floor override is switched off. The owner turns it on with the variable DEDUP_REVIEW_FLOOR_OVERRIDE_ENABLED of the moderation environment.';
 
 /** A run allows overrides while the owner's switch (`DEDUP_REVIEW_FLOOR_OVERRIDE_ENABLED`) is off: nothing was read or changed. */
 export class DedupReviewFloorOverrideDisabledError extends Error {}

@@ -9,6 +9,10 @@ approved live merge ran that day. C, the skill (`FIND-104`), is built (2026-11-0
 `implementation-artifacts/spec-find-104-moderator-dedup-review-skill.md`) and waits for its acceptance: one shadow run
 that the owner reviews, then live.
 
+**2026-12-29:** the environments `dedup-review` and `dedup-review-live` and the approval gate this record describes are
+gone: every moderator workflow runs in the one environment `moderation` with no required reviewer (AD-45, amendment of
+that date). The text below is the design as it was agreed.
+
 ## 1. Goal
 
 A repo skill, invoked daily from a Claude **cloud** session (no DB credentials), reviews the pending

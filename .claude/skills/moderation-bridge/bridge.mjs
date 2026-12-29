@@ -122,7 +122,7 @@ export async function dispatchAndRead({ repo, workflow, inputs, title, runTag, p
   }
   if (!found) throw new BridgeError(`no run named "${title}" appeared`);
   if (found.status !== 'completed') {
-    throw new BridgeError(`the run is still ${found.status} (an apply may be waiting for approval): ${found.html_url}. Do not dispatch it again.`);
+    throw new BridgeError(`the run is still ${found.status}: ${found.html_url}. Do not dispatch it again.`);
   }
 
   const { jobs } = JSON.parse(ghCall(['api', `repos/${repo}/actions/runs/${found.id}/jobs`]));

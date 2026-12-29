@@ -1,7 +1,7 @@
 name: Dedup Review Apply
 
-# Names the run after its mode, whether it is live, and the caller's tag, so the approver sees what they are
-# releasing (key=value, so a tag cannot pose as the flag) and a caller that dispatched this workflow can find
+# Names the run after its mode, whether it is live, and the caller's tag, so the run history shows what
+# each run was (key=value, so a tag cannot pose as the flag) and a caller that dispatched this workflow can find
 # its own run (dispatching returns no run id). A run that may hold rejects says `rejects=true` before the tag, and one
 # that may hold floor overrides says `override=true` after it (so a long tag cannot push either out of view); an
 # accept-only run's title is exactly as it always was, which the skill relies on to find its runs.
@@ -15,12 +15,12 @@ run-name: Dedup Review Apply mode=${{ inputs.mode }} live=${{ inputs.mode == 'ap
 # merges with no floor (FIND-124): off unless `allow_floor_override` is true and, for `apply`, the owner has set
 # DEDUP_REVIEW_FLOOR_OVERRIDE_ENABLED (setup step 3).
 #
-#   mode validate : every check in a READ ONLY snapshot, merges nothing. This is the shadow mode. It uses the
-#                   read-only secret of the `dedup-review` environment and needs no approval.
+#   mode validate : every check in a READ ONLY snapshot, merges nothing. This is the shadow mode. It reads only the
+#                   read-only secret.
 #   mode apply    : a dry run (the merges run and are rolled back) unless `live` is true, in which case they
-#                   commit. It uses the WRITE secret of the `dedup-review-live` environment, which requires
-#                   the owner's approval, so every apply run, a dry run included, waits for a click. That
-#                   click releases the credential; it is not a review of the decisions (the approver sees ids).
+#                   commit. It reads only the write secret.
+# Both jobs run in the environment `moderation`, the one environment of every moderator workflow. It has no required
+# reviewer (owner, 2026-12-29), so a dispatched run starts at once: no click stands between a dispatch and a merge.
 #
 # THE REPO IS PUBLIC. The dispatch inputs (run tag, decisions, invoker hash) show on the run page and in the
 # log, and step env blocks are printed in every run, so none of them may hold anything private. The invoker
@@ -30,54 +30,50 @@ run-name: Dedup Review Apply mode=${{ inputs.mode }} live=${{ inputs.mode == 'ap
 # merge ids, no more private than the public inputs). See scripts/dedup-review-apply-guard.sh.
 #
 # What protects the write credential is NOT the floor, the caps or the kill switch in the script (those bound
-# a mistaken or prompt-injected decision). It is: the environment's branch rule and required reviewer, a
-# reviewed `master`, who can approve, and the supply chain of this job. See AD-45 and
-# docs/infrastructure/7-event-dedup.md. TWO HONEST LIMITS: (1) if the AI session dispatches with a token that
-# belongs to the one required reviewer, it can approve its own run through the API, so the click only stops
-# anyone else; dispatch with a separate account that is not a reviewer to make the gate real. (2) The actions
+# a mistaken or prompt-injected decision). It is: the environment's branch rule, a reviewed `master`, who can
+# dispatch, and the supply chain of this job. See AD-45 and docs/infrastructure/7-event-dedup.md. TWO HONEST
+# LIMITS: (1) anyone who may dispatch a workflow here can start a live run; the floor, the caps and the owner's
+# variables are what bound it. (2) The actions
 # below are pinned by commit SHA (the trailing comment names the tag, for people), so a moved tag cannot
 # change this job, and a newer release is taken only by re-pinning by hand; `--ignore-scripts` stops
 # dependencies' lifecycle scripts only, not their code when it is built or imported.
 #
-# One-time setup (the owner does this in GitHub; nothing here can create it). Create the environments BEFORE
+# One-time setup (the owner does this in GitHub; nothing here can create it). Create the environment BEFORE
 # this file reaches master: a workflow that names a missing environment makes GitHub create it unprotected.
-#   1. Environment `dedup-review` (already used by the export): Deployment branches limited to `master`.
-#   2. New environment `dedup-review-live`: Deployment branches limited to `master`; Required reviewers: the
-#      owner. "Prevent self-review": ON if the AI session dispatches with a different account (recommended);
-#      OFF only if it dispatches with the owner's own token, in which case nobody could approve otherwise and
-#      the gate does not stop that session (limit 1 above).
-#   3. In `dedup-review-live`, the VARIABLE `DEDUP_REVIEW_APPLY_DISABLED` set to `false` (an environment
-#      variable, so only an admin edits it). The apply job refuses unless it is exactly `false` or `0`, so a
-#      deleted or misspelled variable stops apply. To switch apply off, set it to `true`: it applies to jobs
-#      that start afterwards; to stop a run that has started, cancel it (a live run that is cancelled before
-#      its commit rolls back). Rejects are OFF until you also set the VARIABLE `DEDUP_REVIEW_REJECT_ENABLED` to
-#      `true` or `1` here (unset, empty or anything else keeps them off, for a dry run as well as a live one;
-#      `validate` cannot see it and checks only `allow_rejects`). The skill's attended decision loop uses rejects
-#      (FIND-121): a reject cannot be undone in the app, so set it only if you accept that. The floor override is
-#      OFF until you set the VARIABLE `DEDUP_REVIEW_FLOOR_OVERRIDE_ENABLED` to `true` or `1` here, by the same rule
-#      (`validate` cannot see it and checks only `allow_floor_override`). It merges a pair the floor refuses, tier
-#      included, so turn it on only while an attended session runs, and off again after.
-#   4. In `dedup-review-live`, the SECRET `DEDUP_REVIEW_APPLY_DATABASE_URL`: the URL of the narrow role
-#      `dedup_review_apply` (BYPASSRLS, no DDL, update and insert only on the tables a merge changes; the script
-#      refuses a role that does not bypass row level security). It is not the owner role. The owner decided
-#      (2026-11-01) that this secret is created only once the actions below are pinned by commit SHA, which
-#      this change does. Rotating the role's password means updating this one secret.
-#   5. Optional caps (FIND-126), VARIABLES of `dedup-review-live`: DEDUP_REVIEW_PER_RUN_CAP (merges a run, default 10,
-#      ceiling 100), DEDUP_REVIEW_PER_DAY_CAP (AI merges plus rejects in 24 hours, default 25, ceiling 200) and
-#      DEDUP_REVIEW_PER_DAY_REJECT_CAP (rejects in 24 hours, default 10, ceiling 100). Each is a plain positive number
-#      (digits only); anything else, or a number above its ceiling, stops the run before any code is fetched. The
-#      ceilings are in the code (packages/domain/src/events/dedup-review-apply.ts), so changing one needs a reviewed
-#      PR. Override merges keep a fixed cap of 10 a run whatever the per-run cap is. `validate` cannot see
-#      `dedup-review-live`: to judge against the same caps, set the same variables in `dedup-review` too (apply's own
-#      always bind). The run name does not show the caps, so the approver cannot see them there.
+#   1. Environment `moderation` (shared with the export and moderation-bridge.yml): Deployment branches limited to
+#      `master`; no required reviewer.
+#   2. In it, the SECRET `DEDUP_REVIEW_READONLY_DATABASE_URL` (see dedup-review-export.yml).
+#   3. In it, the VARIABLE `DEDUP_REVIEW_APPLY_DISABLED` set to `false` (an environment variable, so only an admin
+#      edits it). The apply job refuses unless it is exactly `false` or `0`, so a deleted or misspelled variable
+#      stops apply. To switch apply off, set it to `true`: it applies to jobs that start afterwards; to stop a run
+#      that has started, cancel it (a live run that is cancelled before its commit rolls back). Rejects are OFF
+#      until you also set the VARIABLE `DEDUP_REVIEW_REJECT_ENABLED` to `true` or `1` (unset, empty or anything
+#      else keeps them off, for a dry run as well as a live one; `validate` does not read it and checks only
+#      `allow_rejects`). The skill's attended decision loop uses rejects (FIND-121): a reject cannot be undone in the
+#      app, so set it only if you accept that. The floor override is OFF until you set the VARIABLE
+#      `DEDUP_REVIEW_FLOOR_OVERRIDE_ENABLED` to `true` or `1`, by the same rule (`validate` does not read it and
+#      checks only `allow_floor_override`). It merges a pair the floor refuses, tier included, so turn it on only
+#      while an attended session runs, and off again after.
+#   4. In it, the SECRET `DEDUP_REVIEW_APPLY_DATABASE_URL`: the URL of the narrow role `dedup_review_apply`
+#      (BYPASSRLS, no DDL, update and insert only on the tables a merge changes; the script refuses a role that does
+#      not bypass row level security). It is not the owner role. The owner decided (2026-11-01) that this secret is
+#      created only once the actions below are pinned by commit SHA, which they are. Rotating the role's password
+#      means updating this one secret.
+#   5. Optional caps (FIND-126), VARIABLES: DEDUP_REVIEW_PER_RUN_CAP (merges a run, default 10, ceiling 100),
+#      DEDUP_REVIEW_PER_DAY_CAP (AI merges plus rejects in 24 hours, default 25, ceiling 200) and
+#      DEDUP_REVIEW_PER_DAY_REJECT_CAP (rejects in 24 hours, default 10, ceiling 100). Each is a plain positive
+#      number (digits only); anything else, or a number above its ceiling, stops the run before any code is fetched.
+#      The ceilings are in the code (packages/domain/src/events/dedup-review-apply.ts), so changing one needs a
+#      reviewed PR. Override merges keep a fixed cap of 10 a run whatever the per-run cap is. `validate` reads the
+#      same three variables, so it judges against the caps apply will use. The run name does not show the caps.
 #   6. No repository-level or organization-level secret OR variable may carry the names of the two database
-#      secrets, of DEDUP_REVIEW_APPLY_DISABLED, DEDUP_REVIEW_REJECT_ENABLED, DEDUP_REVIEW_FLOOR_OVERRIDE_ENABLED or the three cap variables: an outer one is visible to
-#      every job (a secret) or shows through when the environment's own is deleted (a variable).
+#      secrets, of DEDUP_REVIEW_APPLY_DISABLED, DEDUP_REVIEW_REJECT_ENABLED, DEDUP_REVIEW_FLOOR_OVERRIDE_ENABLED or the three cap variables:
+#      an outer one is visible to every job (a secret) or shows through when the environment's own is deleted (a variable).
 #   7. First run: dispatch `validate` with decisions `{"schemaVersion":1,"decisions":[]}` and your account's
-#      hash. Then, once the secret exists, one approved dry run (`apply`, `live` false): it also proves the
-#      write role bypasses row level security.
+#      hash. Then, once the secret exists, one dry run (`apply`, `live` false): it also proves the write role
+#      bypasses row level security.
 # The jobs only run from `master`; that is a convenience against an accidental dispatch from another ref, not a
-# security control (a branch can edit this file). The environments' branch rule in steps 1 and 2 is. A dispatch
+# security control (a branch can edit this file). The environment's branch rule in step 1 is. A dispatch
 # from another ref fails loudly in the first job instead of skipping everything.
 on:
   workflow_dispatch:
@@ -88,7 +84,7 @@ on:
         type: string
         default: ''
       mode:
-        description: 'validate: read-only checks, merges nothing. apply: a dry run unless live is true; waits for the owner''s approval.'
+        description: 'validate: read-only checks, merges nothing. apply: a dry run unless live is true.'
         required: true
         type: choice
         options:
@@ -137,8 +133,7 @@ jobs:
             exit 1
           fi
 
-      # These checks use no secret and run before the owner is asked to approve anything, so an approval is not
-      # spent on a run that cannot work.
+      # These checks use no secret and run before any job that holds a credential.
       - name: Check the inputs
         env:
           MODE: ${{ inputs.mode }}
@@ -207,7 +202,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/master' && inputs.mode == 'validate'
     timeout-minutes: 15
-    environment: dedup-review
+    environment: moderation
     # One group per run_tag, or per run when there is no tag: with a shared group GitHub keeps one pending run
     # and cancels older pending ones, which would silently drop a caller's run.
     concurrency:
@@ -246,7 +241,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DEDUP_REVIEW_READONLY_DATABASE_URL }}
         run: |
           if [ -z "$DATABASE_URL" ]; then
-            echo "::error::The 'dedup-review' environment has no DEDUP_REVIEW_READONLY_DATABASE_URL secret. See the setup steps at the top of this workflow."
+            echo "::error::The 'moderation' environment has no DEDUP_REVIEW_READONLY_DATABASE_URL secret. See the setup steps at the top of this workflow."
             exit 1
           fi
 
@@ -259,8 +254,7 @@ jobs:
           # Inputs reach the script through the environment, never interpolated into the shell text;
           # the script validates every one of them before it opens a database connection.
           DEDUP_REVIEW_INVOKER_HASH: ${{ inputs.invoker_hash }}
-          # Optional, FIND-126: the same cap variables as apply, read from the `dedup-review` environment so a validate
-          # judges against the caps apply will use (set them in both; apply's own are the ones that bind).
+          # Optional, FIND-126: the same cap variables as apply, so a validate judges against the caps apply will use.
           DEDUP_REVIEW_PER_RUN_CAP: ${{ vars.DEDUP_REVIEW_PER_RUN_CAP }}
           DEDUP_REVIEW_PER_DAY_CAP: ${{ vars.DEDUP_REVIEW_PER_DAY_CAP }}
           DEDUP_REVIEW_PER_DAY_REJECT_CAP: ${{ vars.DEDUP_REVIEW_PER_DAY_REJECT_CAP }}
@@ -285,42 +279,41 @@ jobs:
           bash scripts/dedup-review-apply-guard.sh "$RUNNER_TEMP/dedup-review-apply.out" "$rc" validate false "${ALLOW_FLOOR_OVERRIDE:-false}"
 
   apply:
-    name: Apply the decisions (dry run unless live; needs approval)
+    name: Apply the decisions (dry run unless live)
     needs: inputs
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/master' && inputs.mode == 'apply'
     timeout-minutes: 15
-    environment: dedup-review-live
+    environment: moderation
     # All apply runs share one group, so two cannot overlap. GitHub keeps one pending run and cancels an
-    # older pending one, and a run waiting for approval holds the slot (verified 2026-11-03, see the
-    # runbook); the caller treats a cancelled run as "dispatch again". The script's advisory lock is the real
+    # older pending one (verified 2026-11-03, see the runbook); the caller treats a cancelled run as "dispatch again". The script's advisory lock is the real
     # guard against two live runs.
     concurrency:
       group: dedup-review-apply-write
       cancel-in-progress: false
     steps:
-      # First, before the checkout, the install and the build: the switch and the secret need no code. (The
-      # approval has already happened by now, and `vars` is fixed when the job starts.)
+      # First, before the checkout, the install and the build: the switch and the secret need no code.
+      # (`vars` is fixed when the job starts.)
       - name: Check the credential and the kill switch
         env:
           DATABASE_URL: ${{ secrets.DEDUP_REVIEW_APPLY_DATABASE_URL }}
           DISABLED: ${{ vars.DEDUP_REVIEW_APPLY_DISABLED }}
         run: |
           if [ -z "$DATABASE_URL" ]; then
-            echo "::error::The 'dedup-review-live' environment has no DEDUP_REVIEW_APPLY_DATABASE_URL secret. See the setup steps at the top of this workflow."
+            echo "::error::The 'moderation' environment has no DEDUP_REVIEW_APPLY_DATABASE_URL secret. See the setup steps at the top of this workflow."
             exit 1
           fi
           # Fail closed: only an explicit false or 0 enables apply. A deleted or misspelled variable is empty.
           case "$DISABLED" in
             false | 0) ;;
             *)
-              echo "::error::Apply is switched off: the variable DEDUP_REVIEW_APPLY_DISABLED of the 'dedup-review-live' environment must be exactly false or 0 for apply to run (it is empty when missing)."
+              echo "::error::Apply is switched off: the variable DEDUP_REVIEW_APPLY_DISABLED of the 'moderation' environment must be exactly false or 0 for apply to run (it is empty when missing)."
               exit 1
               ;;
           esac
 
       # Rejects are off unless the owner set the variable: a run that allows them (dry or live) stops here before
-      # any code is fetched. The approval click is already spent by now, like the checks above.
+      # any code is fetched.
       - name: Check the reject switch
         env:
           ALLOW_REJECTS: ${{ inputs.allow_rejects }}
@@ -330,7 +323,7 @@ jobs:
             case "$REJECT_ENABLED" in
               true | 1) ;;
               *)
-                echo "::error::Rejects are switched off: the variable DEDUP_REVIEW_REJECT_ENABLED of the 'dedup-review-live' environment must be exactly true or 1 for a run that allows rejects (it is empty when missing)."
+                echo "::error::Rejects are switched off: the variable DEDUP_REVIEW_REJECT_ENABLED of the 'moderation' environment must be exactly true or 1 for a run that allows rejects (it is empty when missing)."
                 exit 1
                 ;;
             esac
@@ -347,7 +340,7 @@ jobs:
             case "$FLOOR_OVERRIDE_ENABLED" in
               true | 1) ;;
               *)
-                echo "::error::The floor override is switched off: the variable DEDUP_REVIEW_FLOOR_OVERRIDE_ENABLED of the 'dedup-review-live' environment must be exactly true or 1 for a run that allows overrides (it is empty when missing)."
+                echo "::error::The floor override is switched off: the variable DEDUP_REVIEW_FLOOR_OVERRIDE_ENABLED of the 'moderation' environment must be exactly true or 1 for a run that allows overrides (it is empty when missing)."
                 exit 1
                 ;;
             esac
@@ -365,7 +358,7 @@ jobs:
             name="$1"; value="$2"; ceiling="$3"
             if [ -n "$value" ]; then
               if ! printf '%s' "$value" | grep -Eq '^[1-9][0-9]{0,5}$' || [ "$value" -gt "$ceiling" ]; then
-                echo "::error::The variable $name of the 'dedup-review-live' environment must be a whole number from 1 to $ceiling, in digits only (or unset for the default)."
+                echo "::error::The variable $name of the 'moderation' environment must be a whole number from 1 to $ceiling, in digits only (or unset for the default)."
                 exit 1
               fi
             fi
@@ -379,8 +372,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # The commit was fixed when this run was dispatched, and the approval can come days later. Refuse to run
-      # code that `master` has since moved past (a fix to the floor, say).
+      # The commit was fixed when this run was dispatched, and the run can wait in its group. Refuse to run code
+      # that `master` has since moved past (a fix to the floor, say).
       - name: Check this commit is still the head of master
         run: |
           set -euo pipefail
