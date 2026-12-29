@@ -5,7 +5,7 @@
 - Epic: 17 (Public Launch Readiness)
 - Story ID: 17.2
 - Story key: `17-2-reset-analytics-on-sign-out`
-- Status: review
+- Status: done
 - Process tier: Small
 - Scope: **web and one Privacy sentence.** One new helper in `packages/analytics`, one call from the `SIGNED_OUT` branch of `AuthSessionProvider`, tests, and the one Privacy Policy sentence about the link that remains after sign-out (English and Indonesian). No API, database, `packages/domain`, GraphQL or locale-key change.
 - Depends on: none. Stories 17.1 and 17.1a are merged and deployed (build on `master` as it is). Story 17.3 (API only) runs beside it.
@@ -292,3 +292,12 @@ Story created by Claude Sonnet 5.5 (`claude-sonnet-5-5`).
 
 - 2026-12-29: Story created (`bmad-create-story`), status `ready-for-dev`.
 - 2026-12-29: Implemented (`bmad-dev-story`): helper, one call in the `SIGNED_OUT` branch, tests, Privacy sentence (EN and ID), rules, PRD and deferred-work notes. Status `review`.
+
+### Review Findings
+
+Code review 2026-12-29 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; 0 decision-needed, 1 patch, 3 defer, 11 dismissed).
+
+- [x] [Review][Patch] The account-switch finding (and the "Deferred from: Story 17.2" section) has no row on `backlog.yaml`; Deferred item 1 and the owner rule of 2026-12-29 say to register it (`impact: compliance, effort: s`, touches `web:auth`, `pkg:analytics`) [_bmad-output/implementation-artifacts/backlog.yaml]
+- [x] [Review][Defer] A different account signing in through another tab (no `SIGNED_OUT` here) is identified while the old PostHog identity is stored [apps/web/src/components/providers/auth-session-provider.tsx:136] — deferred, already Deferred item 1 of this story
+- [x] [Review][Defer] A session that expired while the browser was closed arrives as `INITIAL_SESSION` with no session, so the PostHog identity stays linked; the Privacy sentence is scoped to "when you sign out" and does not cover it [apps/web/src/components/providers/auth-session-provider.tsx:167] — deferred, out of the three sign-out paths of AC 2
+- [x] [Review][Defer] A `SIGNED_OUT` with no identified user, or in each of N open tabs, rotates the anonymous id again [apps/web/src/components/providers/auth-session-provider.tsx:171] — deferred, already Deferred item 2 of this story

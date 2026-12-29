@@ -4963,3 +4963,10 @@ items:
      ref: [implementation-artifacts/backlog/IDEA-261228-fnh-list-card-shows-the-schedules-of-one-event.md],
      touches: [web:events, pkg:ui],
      note: "Owner chose it on 2026-12-28. Not an event group, so AD-63 does not change; proposed as separate from Epic 13."}
+
+  FIND-261229-up5:
+    {type: finding, status: backlog, created: 2026-12-29, impact: compliance, effort: s,
+     title: "PostHog identity not reset on an account switch in another tab or an expired session at start",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:auth, pkg:analytics],
+     note: "Sections: Deferred from: Story 17.2 (2026-12-29); Deferred from: code review of 17-2-reset-analytics-on-sign-out (2026-12-29)."}
