@@ -58,6 +58,19 @@ describe('ChoiceChips multi', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('readOnly keeps the chips focusable (no `disabled`), marks aria-disabled and ignores clicks', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<ChoiceChips mode="multi" legend="Type" options={options} value={[]} onChange={onChange} readOnly />);
+    const chip = screen.getByRole('button', { name: 'Alpha' });
+    expect(chip).not.toBeDisabled();
+    expect(chip).toHaveAttribute('aria-disabled', 'true');
+    chip.focus();
+    await user.click(chip);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(chip).toHaveFocus();
+  });
+
   it('wraps and never truncates a long label', () => {
     render(<ChoiceChips mode="multi" legend="Type" options={options} value={[]} onChange={vi.fn()} />);
     expect(screen.getByRole('group', { name: 'Type' }).className).toContain('flex-wrap');
@@ -119,6 +132,18 @@ describe('ChoiceChips single', () => {
     expect(chosen.querySelector('svg')).not.toBeNull();
     expect(chosen.className).toContain('text-background');
     expect(screen.getByRole('radio', { name: 'Beta' }).nextElementSibling!.querySelector('svg')).toBeNull();
+  });
+
+  it('readOnly keeps the radios focusable and ignores changes', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<ChoiceChips mode="single" legend="Time" options={options} value="a" onChange={onChange} readOnly />);
+    const beta = screen.getByRole('radio', { name: 'Beta' });
+    expect(beta).not.toBeDisabled();
+    expect(beta).toHaveAttribute('aria-disabled', 'true');
+    await user.click(beta);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('radio', { name: 'Alpha' })).toBeChecked();
   });
 
   it('can be disabled', () => {

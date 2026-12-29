@@ -102,6 +102,13 @@ describe('ScoutFilterEditor sections', () => {
     expect(onOpenLocation).toHaveBeenCalledTimes(1);
   });
 
+  it('the location row is named "Location <summary> Choose": the browser specs find it by /^Location/, never /^Choose/', () => {
+    render(<ScoutFilterEditor {...props({ locationSummary: 'Test Hall · 8 km' })} />);
+    const row = screen.getByRole('button', { name: /^Location/ });
+    expect(row).toHaveAccessibleName(/^Location Test Hall · 8 km\s?Choose$/);
+    expect(screen.queryByRole('button', { name: /^Choose/ })).toBeNull();
+  });
+
   it('the location row ref is filled', () => {
     const ref = React.createRef<HTMLButtonElement>();
     render(<ScoutFilterEditor {...props({ locationRowRef: ref })} />);
@@ -218,9 +225,43 @@ describe('ScoutFilterEditor Save', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Saving the filter...');
     await user.click(save());
     expect(onSave).not.toHaveBeenCalled();
-    expect(screen.getByLabelText('Keyword')).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
+    expect(screen.getByLabelText('Keyword')).toHaveAttribute('readonly');
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveAttribute('aria-disabled', 'true');
     expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+  });
+
+  it('while saving nothing is natively disabled, so a focused control keeps focus (WCAG 2.4.3), and its actions do nothing', async () => {
+    const user = userEvent.setup();
+    const onDelete = vi.fn();
+    const onOpenLocation = vi.fn();
+    const onChange = vi.fn();
+    const value = { ...empty, keyword: 'jazz' };
+    const { rerender } = render(<ScoutFilterEditor {...props({ onDelete, onOpenLocation, onChange, value })} />);
+    const focusables = [
+      screen.getByLabelText('Keyword'),
+      screen.getByRole('radio', { name: 'Today' }),
+      screen.getByRole('button', { name: /Location/ }),
+      screen.getByRole('button', { name: 'Concert' }),
+      screen.getByRole('button', { name: 'Music' }),
+      screen.getByRole('button', { name: 'Delete' }),
+    ];
+    for (const el of focusables) {
+      el.focus();
+      expect(el).toHaveFocus();
+      rerender(<ScoutFilterEditor {...props({ onDelete, onOpenLocation, onChange, value, isSaving: true })} />);
+      expect(el).toHaveFocus();
+      expect(el).not.toBeDisabled();
+      rerender(<ScoutFilterEditor {...props({ onDelete, onOpenLocation, onChange, value })} />);
+    }
+    rerender(<ScoutFilterEditor {...props({ onDelete, onOpenLocation, onChange, value, isSaving: true })} />);
+    await user.click(screen.getByRole('button', { name: /Location/ }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Concert' }));
+    await user.click(screen.getByRole('radio', { name: 'Today' }));
+    await user.type(screen.getByLabelText('Keyword'), 'x');
+    expect(onOpenLocation).not.toHaveBeenCalled();
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('saveError is an alert, values stay and focus is not stolen', () => {

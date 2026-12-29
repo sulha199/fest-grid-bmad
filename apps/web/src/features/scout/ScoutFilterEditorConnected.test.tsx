@@ -72,6 +72,7 @@ let calls: Call[] = [];
 let failWith: { code: string; extra?: Record<string, unknown> } | 'network' | null = null;
 let deleteFailWith: typeof failWith = null;
 let restoreFailWith: typeof failWith = null;
+let deleteGate: Promise<void> | null = null;
 const count = (op: string) => calls.filter((c) => c.operation === op).length;
 
 function failure(f: NonNullable<typeof failWith>) {
@@ -101,8 +102,9 @@ const server = setupServer(
     if (failWith) return failure(failWith);
     return HttpResponse.json({ data: { updateScoutFilter: { ...raw(FILTER_A), keyword: variables.input.keyword, time: variables.input.time } } });
   }),
-  graphql.mutation('deleteScoutFilter', ({ variables }) => {
+  graphql.mutation('deleteScoutFilter', async ({ variables }) => {
     calls.push({ operation: 'deleteScoutFilter', variables });
+    if (variables.action === 'DELETE' && deleteGate) await deleteGate;
     const f = variables.action === 'RESTORE' ? restoreFailWith : deleteFailWith;
     if (f) return failure(f);
     return HttpResponse.json({ data: { deleteScoutFilter: { filter: raw(FILTER_A), interestChange: 'UNCHANGED' } } });
@@ -115,6 +117,7 @@ beforeEach(() => {
   failWith = null;
   deleteFailWith = null;
   restoreFailWith = null;
+  deleteGate = null;
   analytics.capture.mockClear();
   toasts.message.mockClear();
   toasts.error.mockClear();
@@ -147,8 +150,13 @@ function Harness({ filter }: { filter: ScoutFilter | null }) {
 }
 
 function renderEditor(filter: ScoutFilter | null) {
+  return renderEditorWith(filter);
+}
+
+function renderEditorWith(filter: ScoutFilter | null, seed?: (c: QueryClient) => void) {
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   client.setQueryData(['scout-filters'], { myScoutFilters: { items: [raw(FILTER_A), raw(FILTER_B)], limit: 3 } });
+  seed?.(client);
   onOpenChangeSpy.mockClear();
   return render(
     <QueryClientProvider client={client}>
@@ -285,6 +293,49 @@ describe('ScoutFilterEditorConnected: save', () => {
     await user.click(save());
     expect(await screen.findByRole('alert')).toHaveTextContent('This filter no longer exists. Close this and open the list again.');
     expect(client.getQueryState(['scout-filters'])?.isInvalidated).toBe(true);
+  });
+
+  it.each([['NOT_FOUND'], ['INVALID_STATE_TRANSITION']])('an update answered %s: the sheet says the filter is gone, Save is off and a second press sends nothing', async (code) => {
+    const user = userEvent.setup();
+    failWith = { code };
+    renderEditor(FILTER_A);
+    await user.type(keyword(), 'x');
+    await user.click(save());
+    expect(await screen.findByRole('alert')).toHaveTextContent('This filter no longer exists. Close this and open the list again.');
+    expect(save()).toHaveAttribute('aria-disabled', 'true');
+    expect(save()).toHaveAccessibleDescription('This filter no longer exists. Close this and open the list again.');
+    expect(client.getQueryState(['scout-filters'])?.isInvalidated).toBe(true);
+    await user.click(save());
+    expect(count('updateScoutFilter')).toBe(1);
+    // A new opening starts clean.
+    await user.keyboard('{Escape}');
+    await user.click(await screen.findByRole('button', { name: 'Discard' }));
+    await user.click(screen.getByRole('button', { name: 'Opener' }));
+    expect(save()).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('a cap answer to an update is not a create refusal: no popup, the generic sentence, the entries stay', async () => {
+    const user = userEvent.setup();
+    failWith = { code: 'SCOUT_FILTER_CAP_REACHED', extra: { cap: 3, activeCount: 3 } };
+    renderEditor(FILTER_A);
+    await user.type(keyword(), 'x');
+    await user.click(save());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save the filter. Try again.');
+    expect(screen.queryByRole('dialog', { name: 'More saved filters are coming soon' })).toBeNull();
+    expect(keyword()).toHaveValue('aaax');
+  });
+
+  it('a saved place the cached list does not know yet is not called deleted while the list refetches', async () => {
+    const user = userEvent.setup();
+    const filter: ScoutFilter = { ...FILTER_A, location: { kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-home', radiusMeters: 8000 } };
+    renderEditorWith(filter, (c) => c.setQueryData(['getMyLocations', {}], { myLocations: [] }));
+    // The stale cache says "no places"; the answer in flight has "Home".
+    expect(screen.getByRole('button', { name: /Location Saved place · 8 km/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Saved place deleted/ })).toBeNull();
+    expect(save()).not.toHaveAttribute('aria-disabled');
+    await waitFor(() => expect(screen.getByRole('button', { name: /Location.*Home · 8 km/ })).toBeInTheDocument());
+    await user.type(keyword(), 'x');
+    expect(save()).not.toHaveAttribute('aria-disabled');
   });
 
   it('any other error is a fixed sentence, the entries stay and no keyword is in the message', async () => {
@@ -435,6 +486,20 @@ describe('ScoutFilterEditorConnected: delete and undo', () => {
     toasts.message.mock.calls[0][1].action.onClick();
     await waitFor(() => expect(toasts.error).toHaveBeenCalledWith('Could not bring the filter back. Try again.'));
     spy.mockRestore();
+  });
+
+  it('while a delete runs the status and the loader say "Deleting the filter...", never "Saving"', async () => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    deleteGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    renderEditor(FILTER_A);
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(screen.getAllByText('Deleting the filter...').length).toBeGreaterThanOrEqual(2));
+    expect(screen.queryByText('Saving the filter...')).toBeNull();
+    release();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('a delete that fails leaves the sheet open with the error', async () => {

@@ -24,6 +24,8 @@ export interface ScoutFilterEditorLabels {
   save: string;
   /** The status text while a save runs ("Saving the filter..."). */
   saving: string;
+  /** The status text while a delete runs ("Deleting the filter..."): a destructive action never reads "Saving". */
+  deleting: string;
   delete: string;
   /** Why Save is off, one sentence per issue (the keyword-too-long one already holds its number). */
   reason: Record<ScoutFilterIssue, string>;
@@ -40,6 +42,10 @@ export interface ScoutFilterEditorProps {
   issues: ScoutFilterIssue[];
   isNew: boolean;
   isSaving: boolean;
+  /** What the running write is, so the status text names it. Default `save`. */
+  busyAction?: 'save' | 'delete';
+  /** Save is off for a reason the validator does not know (the filter is gone elsewhere); `saveError` says why. */
+  saveBlocked?: boolean;
   /** A fixed, translated sentence from the wrapper; shown as an alert above the footer. */
   saveError: string | null;
   /** The place part in words ("Everywhere", "Test Hall · 5 km"). */

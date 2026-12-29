@@ -20,7 +20,7 @@ const CheckMark = ({ on }: { on: boolean }) =>
   on ? <Check aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={3} /> : null;
 
 export function ChoiceChips<T extends string = string>(props: ChoiceChipsProps<T>) {
-  const { options, legend, disabled = false, className } = props;
+  const { options, legend, disabled = false, readOnly = false, className } = props;
   const groupName = React.useId();
   const wrap = cn('flex flex-wrap gap-2', className);
 
@@ -31,7 +31,7 @@ export function ChoiceChips<T extends string = string>(props: ChoiceChipsProps<T
         {options.map((option) => {
           const checked = option.value === value;
           return (
-            <label key={option.value} className={cn('relative', disabled && DISABLED_CLASS)}>
+            <label key={option.value} className={cn('relative', (disabled || readOnly) && DISABLED_CLASS)}>
               {/* Native radio: arrow keys move and choose, one tab stop. Visually hidden, the span below is the chip. */}
               <input
                 type="radio"
@@ -39,7 +39,10 @@ export function ChoiceChips<T extends string = string>(props: ChoiceChipsProps<T
                 value={option.value}
                 checked={checked}
                 disabled={disabled}
-                onChange={() => onChange(option.value)}
+                aria-disabled={readOnly || undefined}
+                onChange={() => {
+                  if (!readOnly) onChange(option.value);
+                }}
                 className="peer sr-only"
               />
               <span
@@ -47,7 +50,7 @@ export function ChoiceChips<T extends string = string>(props: ChoiceChipsProps<T
                   CHIP_CLASS,
                   checked ? ON_CLASS : OFF_CLASS,
                   'cursor-pointer peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background',
-                  disabled && 'cursor-not-allowed',
+                  (disabled || readOnly) && 'cursor-not-allowed',
                 )}
               >
                 <CheckMark on={checked} />
@@ -62,6 +65,7 @@ export function ChoiceChips<T extends string = string>(props: ChoiceChipsProps<T
 
   const { value, onChange } = props;
   const toggle = (optionValue: T) => {
+    if (readOnly) return;
     const next = new Set(value);
     if (next.has(optionValue)) next.delete(optionValue);
     else next.add(optionValue);
@@ -77,8 +81,9 @@ export function ChoiceChips<T extends string = string>(props: ChoiceChipsProps<T
             type="button"
             aria-pressed={pressed}
             disabled={disabled}
+            aria-disabled={readOnly || undefined}
             onClick={() => toggle(option.value)}
-            className={cn(CHIP_CLASS, RING_CLASS, pressed ? ON_CLASS : OFF_CLASS, disabled && DISABLED_CLASS)}
+            className={cn(CHIP_CLASS, RING_CLASS, pressed ? ON_CLASS : OFF_CLASS, (disabled || readOnly) && DISABLED_CLASS)}
           >
             <CheckMark on={pressed} />
             {option.label}

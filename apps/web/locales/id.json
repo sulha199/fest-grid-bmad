@@ -1850,6 +1850,7 @@
     "categoryLabel": "Kategori",
     "save": "Simpan filter",
     "saving": "Menyimpan filter...",
+    "deleting": "Menghapus filter...",
     "delete": "Hapus",
     "reason": {
       "EMPTY_FILTER": "Isi setidaknya satu bagian untuk menyimpan.",

@@ -8,6 +8,8 @@ interface ChoiceChipsBaseProps<T extends string> {
   /** The visible-or-spoken name of the group (a `role="group"` / `radiogroup` needs one). */
   legend: string;
   disabled?: boolean;
+  /** Inert but not removed from the tab order: changes are ignored and `aria-disabled` is set, so a focused chip keeps focus (use while a write runs). */
+  readOnly?: boolean;
   className?: string;
 }
 

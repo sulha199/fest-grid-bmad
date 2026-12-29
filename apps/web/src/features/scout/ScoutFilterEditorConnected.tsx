@@ -22,6 +22,7 @@ import { ScoutLocationDialogConnected } from './ScoutLocationDialogConnected';
 import { describeScoutLocation, isScoutSavedLocationGone } from './describe-scout-location';
 import { mapScoutFilter, toScoutFilterInput } from './map-scout-filter';
 import { readScoutFilterError } from './scout-filter-error';
+import { partsDiffer } from './scout-parts-differ';
 import { SCOUT_FILTERS_QUERY_KEY } from './use-scout-filters';
 
 export interface ScoutFilterEditorConnectedProps {
@@ -43,16 +44,6 @@ const partsOf = (filter: ScoutFilter | null): ScoutFilterParts =>
   filter
     ? { types: [...filter.types], categories: [...filter.categories], keyword: filter.keyword, time: filter.time, location: filter.location }
     : EMPTY_PARTS;
-
-const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((v) => b.includes(v));
-
-/** "Changed" = the normalized draft differs from the normalized initial parts (lists as sets), not "a field was touched". */
-function partsDiffer(a: ScoutFilterParts, b: ScoutFilterParts): boolean {
-  const x = normalizeScoutFilterParts(a);
-  const y = normalizeScoutFilterParts(b);
-  if (!sameSet(x.types, y.types) || !sameSet(x.categories, y.categories) || x.keyword !== y.keyword || x.time !== y.time) return true;
-  return JSON.stringify(x.location) !== JSON.stringify(y.location);
-}
 
 /** Puts one filter into the cached list: replaces by id, else inserts; the list stays in `position` order. */
 function upsertCached(old: CachedList | undefined, item: CachedFilter): CachedList | undefined {
@@ -80,6 +71,9 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
   const [serverIssues, setServerIssues] = useState<ScoutFilterIssue[]>([]);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [busyAction, setBusyAction] = useState<'save' | 'delete'>('save');
+  // The filter was deleted elsewhere (an update answered not-found or invalid-state): Save stays off, the sheet says why.
+  const [filterGone, setFilterGone] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [capOpen, setCapOpen] = useState(false);
@@ -96,6 +90,7 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
       setDraft(initial);
       setServerIssues([]);
       setSaveError(null);
+      setFilterGone(false);
     } else {
       setLocationOpen(false);
       setDiscardOpen(false);
@@ -130,13 +125,16 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
 
   const { markPending } = useSoftDeleteWithUndo<string>();
 
+  // A cached list can be stale while it refetches (a place added on another device): judge a saved id (issue and summary) only once it is fresh.
+  const knownLocations = savedQuery.isFetching ? null : savedLocations;
+
   // Issues: the one validator, plus a saved place that is gone (an id missing from the loaded list), plus the last server refusal.
   const issues = useMemo(() => {
     const found = validateScoutFilterParts(normalizeScoutFilterParts(draft));
     const all = [...found, ...serverIssues];
-    if (isScoutSavedLocationGone(draft.location, savedLocations)) all.push('LOCATION_SHAPE_INVALID');
+    if (isScoutSavedLocationGone(draft.location, knownLocations)) all.push('LOCATION_SHAPE_INVALID');
     return [...new Set(all)];
-  }, [draft, serverIssues, savedLocations]);
+  }, [draft, serverIssues, knownLocations]);
 
   const isDirty = useMemo(() => partsDiffer(draft, baseline), [draft, baseline]);
 
@@ -170,11 +168,12 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
   }, [open, capPending, restoreFocusTo]);
 
   const handleSave = async () => {
-    if (busy || issues.length > 0) return;
+    if (busy || filterGone || issues.length > 0) return;
     if (filter && !isDirty) {
       onOpenChange(false); // nothing changed: no request
       return;
     }
+    setBusyAction('save');
     setIsSaving(true);
     setSaveError(null);
     try {
@@ -195,8 +194,10 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
         setServerIssues(failure.issues);
       } else if (failure.kind === 'location-gone') {
         setServerIssues(['LOCATION_NOT_FOUND']);
-        void queryClient.invalidateQueries({ queryKey: ['getMyLocations'] });
-      } else if (failure.kind === 'not-found') {
+        void savedQuery.refetch(); // the query's own key, never a hand-written copy of it
+      } else if (filter && (failure.kind === 'not-found' || failure.kind === 'invalid-state')) {
+        // An update of a filter that is gone elsewhere: say so in the sheet, switch Save off, refresh the list.
+        setFilterGone(true);
         setSaveError(t('saveError.notFound'));
         invalidateList();
       } else {
@@ -209,6 +210,7 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
 
   const handleDelete = async () => {
     if (busy || !filter) return;
+    setBusyAction('delete');
     setIsSaving(true);
     setSaveError(null);
     const target = filter;
@@ -275,6 +277,7 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
     categoryLabel: t('categoryLabel'),
     save: t('save'),
     saving: t('saving'),
+    deleting: t('deleting'),
     delete: t('delete'),
     reason: {
       EMPTY_FILTER: t('reason.EMPTY_FILTER'),
@@ -288,7 +291,7 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
   };
 
   const locationSummary = describeScoutLocation(
-    { location: draft.location, savedLocations },
+    { location: draft.location, savedLocations: knownLocations },
     {
       everywhere: t('location.everywhere'),
       currentPosition: t('location.currentPosition'),
@@ -311,6 +314,8 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
         issues={issues}
         isNew={!filter}
         isSaving={isSaving}
+        busyAction={busyAction}
+        saveBlocked={filterGone}
         saveError={saveError}
         locationSummary={locationSummary}
         onOpenLocation={() => setLocationOpen(true)}
@@ -352,7 +357,7 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
         onCancel={() => setDiscardOpen(false)}
       />
 
-      <BlockingLoader active={isSaving} label={t('saving')} labels={{ busyLabel: t('saving') }} />
+      <BlockingLoader active={isSaving} label={busyAction === 'delete' ? t('deleting') : t('saving')} labels={{ busyLabel: t('saving') }} />
 
       <ComingSoon
         featureId="scout_extra_filter"

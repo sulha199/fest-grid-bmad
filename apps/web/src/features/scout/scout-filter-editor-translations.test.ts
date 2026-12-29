@@ -12,7 +12,7 @@ const flat = (tree: Tree, prefix = ''): string[] =>
 const NEEDED = [
   'title', 'description', 'close', 'rule', 'keywordLabel', 'keywordPlaceholder', 'timeLabel',
   'time.ANYTIME', ...SCOUT_TIME_WINDOWS.map((w) => `time.${w}`),
-  'locationLabel', 'locationChoose', 'typeLabel', 'categoryLabel', 'save', 'saving', 'delete',
+  'locationLabel', 'locationChoose', 'typeLabel', 'categoryLabel', 'save', 'saving', 'deleting', 'delete',
   'reason.EMPTY_FILTER', 'reason.KEYWORD_INVALID', 'reason.KEYWORD_TOO_LONG', 'reason.RADIUS_OUT_OF_RANGE', 'reason.PLACE_INVALID',
   'reason.LOCATION_SHAPE_INVALID', 'reason.LOCATION_NOT_FOUND',
   'saveError.generic', 'saveError.notFound', 'deleteError',

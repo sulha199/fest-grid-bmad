@@ -30,6 +30,8 @@ export function ScoutFilterEditor({
   onChange,
   issues,
   isSaving,
+  busyAction = 'save',
+  saveBlocked = false,
   saveError,
   locationSummary,
   onOpenLocation,
@@ -48,6 +50,7 @@ export function ScoutFilterEditor({
   const locationButtonId = `${ids}-location`;
   const locationIssueId = `${ids}-location-issue`;
   const reasonId = `${ids}-reason`;
+  const alertId = `${ids}-alert`;
 
   const keywordRef = React.useRef<HTMLInputElement | null>(null);
   const ownLocationRef = React.useRef<HTMLButtonElement | null>(null);
@@ -64,8 +67,9 @@ export function ScoutFilterEditor({
   const locationIssue = LOCATION_ISSUES.find((i) => issues.includes(i));
   // The reason of Save: EMPTY_FILTER first, then the field issues in the validator's order.
   const reasonIssue: ScoutFilterIssue | undefined = issues.includes('EMPTY_FILTER') ? 'EMPTY_FILTER' : issues[0];
-  const saveOff = isSaving || issues.length > 0;
-  const reasonText = isSaving ? labels.saving : reasonIssue ? labels.reason[reasonIssue] : '';
+  const saveOff = isSaving || saveBlocked || issues.length > 0;
+  const busyText = busyAction === 'delete' ? labels.deleting : labels.saving;
+  const reasonText = isSaving ? busyText : reasonIssue ? labels.reason[reasonIssue] : '';
   const reasonIsError = !isSaving && reasonIssue !== undefined && reasonIssue !== 'EMPTY_FILTER';
 
   const focusFirstInvalid = () => {
@@ -75,7 +79,7 @@ export function ScoutFilterEditor({
   const handleSave = () => {
     if (saveOff) {
       // aria-disabled, not disabled: the button stays focusable and a screen reader finds the reason. Pressing it only moves focus.
-      if (!isSaving) focusFirstInvalid();
+      if (!isSaving && reasonIssue) focusFirstInvalid();
       return;
     }
     onSave();
@@ -88,7 +92,7 @@ export function ScoutFilterEditor({
   const footer = (
     <div className="flex flex-col gap-2">
       {saveError && (
-        <p role="alert" className={cn(ERROR_TEXT_CLASS, 'rounded-md border-2 border-destructive bg-card p-2')}>
+        <p id={alertId} role="alert" className={cn(ERROR_TEXT_CLASS, 'rounded-md border-2 border-destructive bg-card p-2')}>
           {saveError}
         </p>
       )}
@@ -101,9 +105,11 @@ export function ScoutFilterEditor({
           <Button
             type="button"
             variant="outline"
-            disabled={isSaving}
-            onClick={onDelete}
-            className="h-11 shrink-0 border-destructive text-destructive hover:text-destructive dark:text-red-400 dark:hover:text-red-400"
+            aria-disabled={isSaving || undefined}
+            onClick={() => {
+              if (!isSaving) onDelete();
+            }}
+            className={cn('h-11 shrink-0 border-destructive text-destructive hover:text-destructive dark:text-red-400 dark:hover:text-red-400', isSaving && 'cursor-not-allowed opacity-60')}
           >
             {labels.delete}
           </Button>
@@ -111,7 +117,7 @@ export function ScoutFilterEditor({
         <Button
           type="button"
           aria-disabled={saveOff || undefined}
-          aria-describedby={reasonText ? reasonId : undefined}
+          aria-describedby={reasonText ? reasonId : saveBlocked && saveError ? alertId : undefined}
           onClick={handleSave}
           className={cn('h-11 min-w-0 flex-1 whitespace-normal', saveOff && 'cursor-not-allowed opacity-60 shadow-none')}
         >
@@ -145,7 +151,7 @@ export function ScoutFilterEditor({
             type="text"
             value={value.keyword ?? ''}
             placeholder={labels.keywordPlaceholder}
-            disabled={isSaving}
+            readOnly={isSaving}
             aria-invalid={keywordIssue ? true : undefined}
             aria-describedby={keywordIssue ? keywordIssueId : undefined}
             onChange={(event) => set({ keyword: event.target.value === '' ? null : event.target.value })}
@@ -167,7 +173,7 @@ export function ScoutFilterEditor({
             legend={labels.timeLabel}
             options={timeOptions}
             value={timeValue}
-            disabled={isSaving}
+            readOnly={isSaving}
             onChange={(next) => set({ time: next === 'ANYTIME' ? null : next })}
           />
         </div>
@@ -180,11 +186,13 @@ export function ScoutFilterEditor({
             ref={setLocationRef}
             id={locationButtonId}
             type="button"
-            disabled={isSaving}
+            aria-disabled={isSaving || undefined}
             aria-labelledby={`${locationLabelId} ${locationButtonId}`}
             aria-describedby={locationIssue ? locationIssueId : undefined}
             aria-invalid={locationIssue ? true : undefined}
-            onClick={onOpenLocation}
+            onClick={() => {
+              if (!isSaving) onOpenLocation();
+            }}
             className="ph-no-capture flex min-h-11 w-full items-center justify-between gap-3 rounded-md border-2 border-ink bg-card px-3 py-2 text-start text-sm font-semibold text-card-foreground shadow-sm ring-offset-background hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <span className="min-w-0 break-words">{locationSummary}</span>
@@ -206,7 +214,7 @@ export function ScoutFilterEditor({
             legend={labels.typeLabel}
             options={typeOptions}
             value={value.types}
-            disabled={isSaving}
+            readOnly={isSaving}
             onChange={(types) => set({ types })}
           />
         </div>
@@ -220,7 +228,7 @@ export function ScoutFilterEditor({
             legend={labels.categoryLabel}
             options={categoryOptions}
             value={value.categories}
-            disabled={isSaving}
+            readOnly={isSaving}
             onChange={(categories) => set({ categories })}
           />
         </div>

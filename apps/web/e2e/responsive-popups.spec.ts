@@ -366,7 +366,7 @@ const scenarios: PopupScenario[] = [
       await mockScoutApi(page);
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.getByTestId('open-new-filter').click();
-      await page.getByRole('dialog', { name: /^Filter \d/ }).getByRole('button', { name: /^Choose/ }).click();
+      await page.getByRole('dialog', { name: /^Filter \d/ }).getByRole('button', { name: /^Location/ }).click();
       return page.getByRole('dialog', { name: 'Choose event location' });
     },
   },

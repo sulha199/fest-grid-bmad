@@ -537,7 +537,7 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await expect(sheet.getByRole('button', { name: 'Save filter' })).toBeVisible();
         await audit(page, `scout editor sheet ${vpName} ${theme}`);
 
-        await sheet.getByRole('button', { name: /^Choose/ }).click();
+        await sheet.getByRole('button', { name: /^Location/ }).click();
         await expect(page.getByRole('dialog', { name: 'Choose event location' })).toBeVisible();
         await audit(page, `scout editor location dialog over the sheet ${vpName} ${theme}`);
         await page.keyboard.press('Escape');

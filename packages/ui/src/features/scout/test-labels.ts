@@ -61,6 +61,7 @@ export const scoutFilterEditorLabels: ScoutFilterEditorLabels = {
   categoryLabel: 'Category',
   save: 'Save filter',
   saving: 'Saving the filter...',
+  deleting: 'Deleting the filter...',
   delete: 'Delete',
   reason: {
     EMPTY_FILTER: 'Fill in at least one part to save.',

@@ -569,11 +569,13 @@ interface ScoutFilterEditorProps {
   onSave(): void; onDelete?(): void;
   locationRowRef?: React.RefObject<HTMLButtonElement | null>;   // added by 16.8: the wrapper returns focus here after the location dialog closes
   onCloseAutoFocus?(event: Event): void;     // added by 16.8: passed on to the sheet (the host decides where focus goes)
+  busyAction?: 'save' | 'delete';            // added by 16.8 (review round): what the running write is, so the status text says "Saving..." or "Deleting..." (default 'save'); `labels.deleting` is required
+  saveBlocked?: boolean;                     // added by 16.8 (review round): Save is off for a reason the validator does not know (the filter is gone elsewhere); `saveError` says why
   // bell?: ScoutBellProps;                  // NOT in 16.8 (owner gate, 2026-12-29): Story 16.11 adds `bell` with the button and ScoutBellProps; absent for a new filter
   labels: ScoutFilterEditorLabels;
 }
-// packages/ui/src/core/choice-chips.tsx (16.8): domain-agnostic chips. mode 'multi' = group of toggle buttons (aria-pressed), onChange in option order; mode 'single' = radiogroup of native radios.
-// packages/ui/src/core/responsive-sheet.tsx (16.8): optional `footer?: React.ReactNode`, a non-scrolling row after the body (Delete and Save stay visible).
+// packages/ui/src/core/choice-chips.tsx (16.8): domain-agnostic chips. mode 'multi' = group of toggle buttons (aria-pressed), onChange in option order; mode 'single' = radiogroup of native radios. `readOnly?` (review round) keeps the chips focusable (`aria-disabled`, changes ignored) for use while a write runs; `disabled` removes them from the tab order.
+// packages/ui/src/core/responsive-sheet.tsx (16.8): optional `footer?: React.ReactNode`, a non-scrolling row after the body (Delete and Save stay visible). The bottom safe-area inset is paid once: by the footer when there is one, else by the body.
 // ScoutFilterEditorConnected (apps/web, 16.8): props open, onOpenChange, filter: ScoutFilter | null, filterNumber, restoreFocusTo?. The draft is local; changes apply on Save (AD-18 does not apply).
 // ScoutFilterRow.tsx (16.10) and ScoutBellButton.tsx (16.11)
 interface ScoutFilterRowProps { number: number; title: string; detail: string; problem: string | null; onEdit(): void; bell?: ScoutBellProps; labels: { edit: string } }

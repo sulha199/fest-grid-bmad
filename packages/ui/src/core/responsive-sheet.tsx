@@ -101,7 +101,11 @@ export function ResponsiveSheet({
             role="presentation"
             onKeyDown={stopKey}
             onClick={stop}
-            className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+            // The bottom safe-area inset is paid once: by the body when there is no footer, by the footer when there is one.
+            className={cn(
+              'min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4',
+              !footer && 'pb-[max(1rem,env(safe-area-inset-bottom))]',
+            )}
           >
             {children}
           </div>
