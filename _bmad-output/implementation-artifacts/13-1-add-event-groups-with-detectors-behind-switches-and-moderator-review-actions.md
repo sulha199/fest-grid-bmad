@@ -317,6 +317,7 @@ Claude Sonnet 5.5
 
 - Detection reads `schedules.location_details` for the country code. Production holds it as a jsonb STRING (BUG-063 double encoding), so the SQL unwraps it; a first test run found `unsettled-country` for every fixture until it did.
 - Candidates stored before the detectors existed have no `series_key` (no backfill): the candidate mapper derives it in code with `buildSeriesKey`, so an older ACTIVITY anchor still links.
+- Final backend run: 4779 passed, 56 failed. Two failures were mine (the fixture file wrote `events.postId` and `schedules` outside the allowed helpers; fixed, both ratchets pass). The rest are in code this story does not touch and depend on this cloud session: the scraper target and backoff tests (`Invalid time value`), and the geolocation, saved-location and user-location resolvers (no geocoder key). I did not run them on a clean checkout.
 - Full-suite run: the only failures were the `explicit any` ratchet (two `any` in the new mapper type, fixed) and 46 `apps/infrastructure` stack tests that fail in this cloud session because production variables (`SUPABASE_URL`, `FIREBASE_*`, `SES_*`) are not set; `provisions correct resources` fails the same way on a clean checkout. The new switch test for the four variables passes.
 
 ### Implementation Plan

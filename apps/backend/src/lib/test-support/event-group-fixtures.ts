@@ -1,5 +1,7 @@
 import { eq, inArray, or } from 'drizzle-orm';
 import { db } from '../../db/client.js';
+import { insertEventWithPrimaryPost } from '../events/set-event-primary-post.js';
+import { refreshEventDerivedFields } from '../events/refresh-event-derived-fields.js';
 import { eventGroups, eventMerges, events, posts, schedules, socialMediaAccountProfiles, users } from '@festgrid/database';
 
 /**
@@ -44,9 +46,8 @@ export async function createGroupFixtures(label: string, accountCount = 2) {
       .values({ accountId: account.id, platform: 'instagram', postUrl: `https://instagram.com/p/grp-${suffix}-${ordinal}`, publishedAt: new Date('2026-01-01T00:00:00Z') })
       .returning();
     postIds.push(post.id);
-    const [event] = await db
-      .insert(events)
-      .values({
+    // The events.postId write ratchet allows the AD-30 helper only, so the primary post goes in through it.
+    const event = await insertEventWithPrimaryPost(db, {
         eventName: input.name,
         location: input.place ?? 'Stadion Rama',
         postId: post.id,
@@ -56,8 +57,8 @@ export async function createGroupFixtures(label: string, accountCount = 2) {
         detailLevel: input.detailLevel ?? 'full',
         organizerName: input.organizerName ?? null,
         ...(input.createdAt ? { createdAt: input.createdAt } : {}),
-      })
-      .returning();
+    });
+    if (!event) throw new Error('fixture event not inserted');
     eventIds.push(event.id);
     const date = input.date ?? '2026-06-10';
     await db.insert(schedules).values({
@@ -68,6 +69,7 @@ export async function createGroupFixtures(label: string, accountCount = 2) {
       locationDetails: input.countryCode === null ? null : ({ coordinates: { lat: 1, lng: 1 }, countryCode: input.countryCode ?? 'ID' } as never),
       locationResolution: (input.resolution === undefined ? 'kw1' : input.resolution) as never,
     });
+    await refreshEventDerivedFields(db, event.id);
     return event;
   }
 
