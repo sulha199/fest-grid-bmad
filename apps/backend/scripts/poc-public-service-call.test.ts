@@ -11,7 +11,8 @@ import { assertLocalDatabase } from '../src/lib/test-support/assert-local-databa
 import { DedupReviewRoleError } from '../src/lib/events/dedup-review-errors.js';
 import { assertRoleBypassesRls, runInReadOnlyTransaction } from '../src/lib/events/dedup-review-export.js';
 import { POST_CALL_S_SYSTEM, POST_CALL_X_SYSTEM, buildPostCallSchemaS, buildPostCallSchemaX, postCallMaxOutputTokens } from '../src/lib/ai-processor/post-extraction-prompts.js';
-import { EXTRACTION_FROZEN_MODEL } from '../src/lib/ai-processor/extraction-fingerprints.js';
+import { EXTRACTION_FROZEN_MODEL, PLACEHOLDER_EVENT_NAMES } from '../src/lib/ai-processor/extraction-fingerprints.js';
+import { fingerprintOf } from '../src/lib/ai-processor/extraction-fingerprint-check.js';
 import { RefusalError, UsageError, seededRandom } from './measure-core-name-dedup.js';
 import * as P from './poc-public-service-call.js';
 
@@ -229,40 +230,40 @@ test('replaceOnce throws when the text matches zero or two places', () => {
   assert.throws(() => P.replaceOnce('abab', 'ab', 'y'), /matched 2 places/);
 });
 
-test('arm P is the production text and schema byte for byte; A and B differ only by the listed substitutions; nothing shared is mutated', () => {
-  const frozen = { s: JSON.stringify(buildPostCallSchemaS()), x: JSON.stringify(buildPostCallSchemaX(['n1', 'n2'])), sText: POST_CALL_S_SYSTEM, xText: POST_CALL_X_SYSTEM };
+test('arm P is the frozen pre-Story-11.39 text and schema byte for byte; A and B differ only by the listed substitutions; nothing shared is mutated', () => {
+  const frozen = { s: JSON.stringify(P.buildFrozenPre1139SchemaS()), x: JSON.stringify(P.buildFrozenPre1139SchemaX(['n1', 'n2'])), sText: P.FROZEN_PRE_11_39_S_SYSTEM, xText: P.FROZEN_PRE_11_39_X_SYSTEM };
   const names = ['Event One', 'Event Two'];
   const pS = P.wordingFor('P', 'S', []);
   const pX = P.wordingFor('P', 'X', names);
-  assert.strictEqual(pS.systemInstruction, POST_CALL_S_SYSTEM);
-  assert.strictEqual(pX.systemInstruction, POST_CALL_X_SYSTEM);
-  assert.deepStrictEqual(pS.responseSchema, buildPostCallSchemaS());
-  assert.deepStrictEqual(pX.responseSchema, buildPostCallSchemaX(names));
+  assert.strictEqual(pS.systemInstruction, P.FROZEN_PRE_11_39_S_SYSTEM);
+  assert.strictEqual(pX.systemInstruction, P.FROZEN_PRE_11_39_X_SYSTEM);
+  assert.deepStrictEqual(pS.responseSchema, P.buildFrozenPre1139SchemaS());
+  assert.deepStrictEqual(pX.responseSchema, P.buildFrozenPre1139SchemaX(names));
 
   // A: undo the listed substitutions and the production text comes back
   const aS = P.wordingFor('A', 'S', []);
   const aX = P.wordingFor('A', 'X', names);
   const partS = aS.systemInstruction.slice(aS.systemInstruction.indexOf('PART "public service"'), aS.systemInstruction.indexOf('The six parts'));
   assert.ok(partS.includes('true when this post is an official notice') && partS.includes('ordinary commercial promotion'));
-  assert.strictEqual(aS.systemInstruction.replace(partS, '').replace('with six independent parts.', 'with five independent parts.').replace('The six parts', 'The five parts'), POST_CALL_S_SYSTEM);
+  assert.strictEqual(aS.systemInstruction.replace(partS, '').replace('with six independent parts.', 'with five independent parts.').replace('The six parts', 'The five parts'), P.FROZEN_PRE_11_39_S_SYSTEM);
   const lineX = aX.systemInstruction.split('\n').find((l) => l.startsWith('For each event of the list also return publicService:'))!;
   assert.ok(lineX.includes('ordinary commercial promotion'));
-  assert.strictEqual(aX.systemInstruction.replace(`${lineX}\n`, ''), POST_CALL_X_SYSTEM);
+  assert.strictEqual(aX.systemInstruction.replace(`${lineX}\n`, ''), P.FROZEN_PRE_11_39_X_SYSTEM);
   const schemaAS = JSON.parse(JSON.stringify(aS.responseSchema));
   assert.deepStrictEqual(schemaAS.properties.publicService, { type: 'BOOLEAN' });
   assert.strictEqual(schemaAS.required.at(-1), 'publicService');
   delete schemaAS.properties.publicService;
   schemaAS.required.pop();
-  assert.deepStrictEqual(schemaAS, buildPostCallSchemaS());
+  assert.deepStrictEqual(schemaAS, P.buildFrozenPre1139SchemaS());
   const schemaAX = JSON.parse(JSON.stringify(aX.responseSchema));
   assert.deepStrictEqual(schemaAX.properties.events.items.properties.publicService, { type: 'BOOLEAN' });
   assert.ok(schemaAX.properties.events.items.required.includes('publicService'));
   delete schemaAX.properties.events.items.properties.publicService;
   schemaAX.properties.events.items.required.pop();
-  assert.deepStrictEqual(schemaAX, buildPostCallSchemaX(names));
+  assert.deepStrictEqual(schemaAX, P.buildFrozenPre1139SchemaX(names));
 
   // B: the sentence of the seventh value comes out and the production text comes back; the enum gains `inform` last
-  for (const [arm, production, built] of [['S', POST_CALL_S_SYSTEM, P.wordingFor('B', 'S', [])] as const, ['X', POST_CALL_X_SYSTEM, P.wordingFor('B', 'X', names)] as const]) {
+  for (const [arm, production, built] of [['S', P.FROZEN_PRE_11_39_S_SYSTEM, P.wordingFor('B', 'S', [])] as const, ['X', P.FROZEN_PRE_11_39_X_SYSTEM, P.wordingFor('B', 'X', names)] as const]) {
     const at = built.systemInstruction.indexOf('inform: it is an official notice');
     assert.ok(at > 0, arm);
     const end = built.systemInstruction.indexOf('other: none of these', at);
@@ -275,10 +276,41 @@ test('arm P is the production text and schema byte for byte; A and B differ only
   assert.ok(!P.wordingFor('A', 'S', []).systemInstruction.includes('inform:'));
 
   // no mutation of the frozen constants or of the builders' output
-  assert.strictEqual(JSON.stringify(buildPostCallSchemaS()), frozen.s);
-  assert.strictEqual(JSON.stringify(buildPostCallSchemaX(['n1', 'n2'])), frozen.x);
-  assert.strictEqual(POST_CALL_S_SYSTEM, frozen.sText);
-  assert.strictEqual(POST_CALL_X_SYSTEM, frozen.xText);
+  assert.strictEqual(JSON.stringify(P.buildFrozenPre1139SchemaS()), frozen.s);
+  assert.strictEqual(JSON.stringify(P.buildFrozenPre1139SchemaX(['n1', 'n2'])), frozen.x);
+  assert.strictEqual(P.FROZEN_PRE_11_39_S_SYSTEM, frozen.sText);
+  assert.strictEqual(P.FROZEN_PRE_11_39_X_SYSTEM, frozen.xText);
+});
+
+test('the frozen snapshot is the pre-Story-11.39 second call: its two fingerprints are the recorded ones (hashed as the ratchet hashes them)', () => {
+  const names = [...PLACEHOLDER_EVENT_NAMES];
+  assert.strictEqual(fingerprintOf(P.FROZEN_PRE_11_39_S_SYSTEM, JSON.stringify(P.buildFrozenPre1139SchemaS(), null, 1)), '3bd6da4070ff18cb+159dd9255bc2d937');
+  assert.strictEqual(fingerprintOf(P.FROZEN_PRE_11_39_X_SYSTEM, JSON.stringify(P.buildFrozenPre1139SchemaX(names), null, 1)), 'fcab594fe65d8479+198d082ed20a5fa7');
+});
+
+test('the three wording hashes of the Story 11.38 record are reproduced from the snapshot', () => {
+  const hashes = Object.fromEntries(P.describeWordings().map((w) => [w.wording, w.sha256]));
+  assert.deepStrictEqual(hashes, {
+    P: '001c8b1563098fa11cae0edb2a85f2781dd1574157f924afa66b7948d660646d',
+    A: '354985b3f669a6edbab4c9248fee4d9f2e6763ad540729102bf11e97a017ab40',
+    B: '2e28269fed3be09b0f8ca4f894674c7b2497aee8a956a2763c1d994b9cdadd20',
+  });
+});
+
+test('the production second call of Story 11.39 equals arm A built over the snapshot, byte for byte, text and both schemas', () => {
+  const names = [...PLACEHOLDER_EVENT_NAMES];
+  const aS = P.wordingFor('A', 'S', []);
+  const aX = P.wordingFor('A', 'X', names);
+  assert.strictEqual(POST_CALL_S_SYSTEM, aS.systemInstruction);
+  assert.strictEqual(POST_CALL_X_SYSTEM, aX.systemInstruction);
+  assert.strictEqual(JSON.stringify(buildPostCallSchemaS(), null, 1), JSON.stringify(aS.responseSchema, null, 1));
+  assert.strictEqual(JSON.stringify(buildPostCallSchemaX(names), null, 1), JSON.stringify(aX.responseSchema, null, 1));
+  // and the new field is the last property and the last required name
+  assert.strictEqual(Object.keys(buildPostCallSchemaS().properties).at(-1), 'publicService');
+  assert.strictEqual(buildPostCallSchemaS().required.at(-1), 'publicService');
+  const item = buildPostCallSchemaX(names).properties.events.items;
+  assert.strictEqual(Object.keys(item.properties).at(-1), 'publicService');
+  assert.strictEqual(item.required.at(-1), 'publicService');
 });
 
 test('buildArmRequest: the production request shape for arm S and arm X, the output cap, the frozen model, no location', () => {

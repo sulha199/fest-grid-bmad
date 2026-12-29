@@ -859,6 +859,7 @@
     "FUNDRAISER": "Penggalangan Dana",
     "CIVIC": "Kemasyarakatan",
     "ACTIVITY": "Aktivitas",
+    "PUBLIC_SERVICE": "Layanan Publik",
     "OTHER": "Lainnya"
   },
   "EventCategory": {

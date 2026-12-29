@@ -188,3 +188,17 @@ test('rule 0: an event with no month row gets the same flags with an explicit da
   const explicit = plain.map((r) => ({ ...r, datePrecision: 'day' as const }));
   assert.deepStrictEqual(computeDisplayFlags({ rows: explicit }), computeDisplayFlags({ rows: plain }));
 });
+
+test('Story 11.39: a PUBLIC_SERVICE event follows the default rule (the type changes no flag)', () => {
+  const inputs: DisplayFlagRow[][] = [
+    [row('a', 'registration', '2027-03-01'), row('b', 'event', '2027-03-10'), row('c', 'announcement', '2027-03-12')],
+    [row('a', 'other'), row('b', 'other', '2027-03-11')],
+    [row('a', 'submission'), row('b', 'registration')],
+    [row('a', 'event', '2027-03-10', null, '2027-03-12'), row('b', 'event', '2027-03-20')],
+    [],
+  ];
+  for (const rows of inputs) {
+    assert.deepStrictEqual(computeDisplayFlags({ rows, types: ['PUBLIC_SERVICE'] }), computeDisplayFlags({ rows }));
+    assert.deepStrictEqual(computeDisplayFlags({ rows, types: ['PUBLIC_SERVICE', 'PROMOTION'] }), computeDisplayFlags({ rows, types: ['PROMOTION'] }));
+  }
+});

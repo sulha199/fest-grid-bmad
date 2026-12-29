@@ -552,6 +552,7 @@ export type EventType =
   | 'OTHER'
   | 'PERFORMANCE'
   | 'PROMOTION'
+  | 'PUBLIC_SERVICE'
   | 'SEMINAR'
   | 'WORKSHOP';
 

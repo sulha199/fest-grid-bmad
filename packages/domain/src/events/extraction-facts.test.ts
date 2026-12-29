@@ -9,6 +9,7 @@ import {
   normalizeActivityType,
   normalizeCoreEventName,
   normalizeParticipationMode,
+  normalizePublicService,
   normalizeRegistrationAudience,
   readEventNaming,
   readPrizeFacts,
@@ -24,6 +25,10 @@ test('closed-list normalizers return null for an unknown value', () => {
   assert.strictEqual(normalizeParticipationMode('MOVE'), null);
   assert.strictEqual(normalizeActivityType('NONE'), 'NONE');
   assert.strictEqual(normalizeActivityType('SOMETHING'), null);
+  // Story 11.39: only a JSON boolean is an answer; the string "true" is not true
+  assert.strictEqual(normalizePublicService(true), true);
+  assert.strictEqual(normalizePublicService(false), false);
+  for (const value of ['true', 'false', 1, 0, null, undefined, {}, []]) assert.strictEqual(normalizePublicService(value), null);
   assert.strictEqual(ACTIVITY_TYPES.length, 8);
 });
 

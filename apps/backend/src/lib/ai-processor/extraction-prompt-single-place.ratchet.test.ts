@@ -118,12 +118,20 @@ test('extraction prompt and schema live only in the production variant module (S
   });
 });
 
+/**
+ * Story 11.39 (owner, 2026-12-27, "pin a frozen copy"): the one named exception. The POC script of Story 11.38 builds its three wordings by exact
+ * substitution over the second call as it was BEFORE Story 11.39, so it holds a verbatim snapshot of that text (a constant pinned by a fingerprint
+ * test in `poc-public-service-call.test.ts`). It is read-only, never imported by production code and never sent as the production prompt.
+ */
+const FROZEN_COPY_EXCEPTIONS = ['apps/backend/scripts/poc-public-service-call.ts'];
+
 test('the frozen post-extraction prompts live only in post-extraction-prompts.ts and are covered by the eval workflow paths (Story 11.4)', async (t) => {
   const holding = (files: Array<{ path: string; source: string }>) =>
     files.filter((f) => POST_EXTRACTION_PROMPT_OPENINGS.some((re) => re.test(f.source))).map((f) => f.path);
 
   await t.test('only post-extraction-prompts.ts holds them (and the scan finds it)', () => {
-    assert.deepStrictEqual(holding(scanned).map(repoRelative), [repoRelative(POST_EXTRACTION_MODULE)]);
+    assert.deepStrictEqual(holding(scanned).map(repoRelative).filter((p) => !FROZEN_COPY_EXCEPTIONS.includes(p)), [repoRelative(POST_EXTRACTION_MODULE)]);
+    assert.deepStrictEqual(holding(scanned).map(repoRelative).filter((p) => FROZEN_COPY_EXCEPTIONS.includes(p)), FROZEN_COPY_EXCEPTIONS, 'the exception is still needed: remove it when the snapshot goes');
   });
 
   await t.test('negative control: a synthetic offender is found', () => {

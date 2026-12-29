@@ -340,6 +340,18 @@ describe('FeedContent', () => {
     await waitFor(() => expect(JSON.stringify(mockRequestSpy.mock.calls.at(-1)?.[1]?.query)).toContain(value));
   });
 
+  // Story 11.39: the web hold keeps PUBLIC_SERVICE out of the type list (Story 11.40 lifts it).
+  it('does not offer Public Service in the type list while the web hold is on', async () => {
+    renderWithProviders();
+    await waitFor(() => {
+      expect(screen.getByText('Event Feed 1')).toBeInTheDocument();
+    });
+    openFilterDrawer();
+    fireEvent.click(screen.getByRole('button', { name: /^Type/ }));
+    expect(await screen.findByRole('button', { name: 'Activity' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Public Service' })).not.toBeInTheDocument();
+  });
+
   it('asks a regular user with an empty feed to browse events, never to follow accounts', async () => {
     mockEventsItems = [];
 

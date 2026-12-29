@@ -44,6 +44,15 @@ export function normalizeActivityType(value: unknown): ActivityType | null {
   return member(ACTIVITY_TYPES, value);
 }
 
+/**
+ * Story 11.39: the second call's `publicService` answer. `true` or `false` only for a JSON boolean; anything else (the string
+ * `"true"`, a number, `undefined`) is `null`, never guessed. The field is a matching input: applied to the event's types and never
+ * stored or exposed (AD-60 Rule 5).
+ */
+export function normalizePublicService(value: unknown): boolean | null {
+  return typeof value === 'boolean' ? value : null;
+}
+
 /** A trimmed, whitespace-collapsed name of at most 120 characters; blank or not a string is `null`. */
 export function normalizeCoreEventName(value: unknown): string | null {
   if (typeof value !== 'string') return null;

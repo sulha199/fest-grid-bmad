@@ -27,6 +27,7 @@ export enum EventType {
   FUNDRAISER = 'FUNDRAISER',         // Charity events, galas, auctions (New)
   CIVIC = 'CIVIC',              // Town halls, public forums (New)
   ACTIVITY = 'ACTIVITY',          // Fun runs, mass workouts, hikes: take part, no ranked winners (Story 11.27)
+  PUBLIC_SERVICE = 'PUBLIC_SERVICE', // Notices of public services (vehicle-tax discount, mobile SIM service): set by code from the second call (Story 11.39)
   OTHER = 'OTHER'
 }
 
@@ -63,16 +64,20 @@ export enum EventCategory {
 
 // Story 11.27 (owner, 2026-12-23): types the main extraction prompt and schema do not offer; code sets them after the
 // post-extraction call (`applyParticipationModeToTypes` in packages/domain).
-export const CODE_DERIVED_EVENT_TYPES: readonly string[] = [EventType.ACTIVITY];
+// Story 11.39 (owner, 2026-12-25): `PUBLIC_SERVICE` joins them; code adds it from the second call's `publicService` answer
+// (`applyPublicServiceToTypes`), so the main prompt, schema and fingerprint do not move.
+export const CODE_DERIVED_EVENT_TYPES: readonly string[] = [EventType.ACTIVITY, EventType.PUBLIC_SERVICE];
 
 // Story 11.27 (deploy order): the web deploys 2.5 to 3 minutes BEFORE the API, so a new enum value must not be OFFERED as
 // an input (filter chip, correction option) until the API accepts it. Labels and display are never held. Every list in
 // apps/web and packages/ui that offers EventType or EventCategory values as an input reads this ONE constant through
 // `withoutHeldInputValues` (a source-scan ratchet in apps/web fails otherwise).
-// Story 11.28 (owner, 2026-12-24): the hold is LIFTED, so the constant is EMPTY. It stays as the one place the web's offering
+// History: Story 11.28 (owner, 2026-12-24) lifted the hold and the constant was EMPTY. It stays the one place the web's offering
 // lists read through, for the next value that needs a deploy-order hold; putting a value back is a deploy-order decision the
 // owner takes. It is NOT the AI-filter prompt's hold: see `AI_FILTER_HELD_ENUM_VALUES` below.
-export const HELD_INPUT_ENUM_VALUES: readonly string[] = [];
+// Now: Story 11.39 (owner, 2026-12-25) put the hold back for `PUBLIC_SERVICE` (the web must not offer it as an input before the
+// API serializes it). Story 11.40 lifts it after this story's deploy; labels and display are never held.
+export const HELD_INPUT_ENUM_VALUES: readonly string[] = [EventType.PUBLIC_SERVICE];
 
 /**
  * The values a list may offer as an input: `values` without the held ones, except any value in `keep` (a held value the
@@ -87,8 +92,10 @@ export function withoutHeldInputValues<T extends string>(values: readonly T[], k
 // Story 11.29 backfill has run and the follow-up story (backlog IDEA-261224-oac) re-enables the AI entry points. This is a
 // separate hold from `HELD_INPUT_ENUM_VALUES` (the web offering lists): lifting one never lifts the other. Read only by the
 // AI-filter prompt builder (apps/backend) and the AI-filter response transform (packages/domain).
+// Story 11.39 adds `PUBLIC_SERVICE` (lifted with the same follow-up, IDEA-261224-oac).
 export const AI_FILTER_HELD_ENUM_VALUES: readonly string[] = [
   EventType.ACTIVITY,
+  EventType.PUBLIC_SERVICE,
   EventCategory.PARENTING,
   EventCategory.NATURE_AND_ADVENTURE
 ];

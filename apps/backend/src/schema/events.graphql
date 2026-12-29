@@ -36,6 +36,7 @@ enum EventType {
   FUNDRAISER
   CIVIC
   ACTIVITY
+  PUBLIC_SERVICE
   OTHER
 }
 

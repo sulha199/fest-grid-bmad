@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from "vitest"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
 // Story 11.27 (AC 16, Pre-Coding Gate item e) held three values out of the correction dialog, except one the event already carried.
-// Story 11.28 lifted that hold (HELD_INPUT_ENUM_VALUES is empty): all three are offered and can be picked. The `keep` argument stays as the
-// mechanism for the next held value; today it is a no-op.
+// Story 11.28 lifted that hold (HELD_INPUT_ENUM_VALUES was empty): all three are offered and can be picked. Story 11.39 puts the hold back for
+// PUBLIC_SERVICE (Story 11.40 lifts it): the dialog does not offer it, except when the edited event already carries it (the `keep` argument).
 const captured: { typeOptions: { value: string }[]; categoryOptions: { value: string }[] } = { typeOptions: [], categoryOptions: [] }
 
 vi.mock("@festgrid/ui", async (importOriginal) => ({
@@ -37,7 +37,7 @@ function open(event: Record<string, unknown>) {
   )
 }
 
-describe("CorrectionDialog options (Story 11.28: the hold is lifted)", () => {
+describe("CorrectionDialog options (Story 11.28: the three values are offered; Story 11.39: PUBLIC_SERVICE is held)", () => {
   it("offers Activity, Parenting and Nature & Adventure when the event carries none of them, next to the old values", () => {
     open({ types: ["FESTIVAL"], categories: ["MUSIC"] })
     expect(captured.typeOptions.map((o) => o.value)).toEqual(expect.arrayContaining(["ACTIVITY", "COMPETITION"]))
@@ -46,7 +46,16 @@ describe("CorrectionDialog options (Story 11.28: the hold is lifted)", () => {
     expect(captured.categoryOptions).toHaveLength(25)
   })
 
-  it("offers each value once when the event already carries it (keep is a no-op while nothing is held)", () => {
+  it("does not offer PUBLIC_SERVICE unless the edited event already carries it", () => {
+    open({ types: ["FESTIVAL"], categories: ["MUSIC"] })
+    expect(captured.typeOptions.map((o) => o.value)).not.toContain("PUBLIC_SERVICE")
+    open({ types: ["PROMOTION", "PUBLIC_SERVICE"], categories: ["MUSIC"] })
+    expect(captured.typeOptions.map((o) => o.value)).toContain("PUBLIC_SERVICE")
+    expect(captured.typeOptions).toHaveLength(14)
+    expect(captured.typeOptions.filter((o) => o.value === "PUBLIC_SERVICE")).toHaveLength(1)
+  })
+
+  it("offers each value once when the event already carries it", () => {
     open({ types: ["ACTIVITY"], categories: ["PARENTING"] })
     expect(captured.typeOptions.filter((o) => o.value === "ACTIVITY")).toHaveLength(1)
     expect(captured.categoryOptions.filter((o) => o.value === "PARENTING")).toHaveLength(1)

@@ -485,11 +485,12 @@ test('Story 11.27: every type that existed before ACTIVITY composes the same out
     assert.strictEqual(card({ ...PIN_FACTS, types: [type] }), expected.card, `${type} card`);
     assert.deepStrictEqual(detail({ ...PIN_FACTS, types: [type] }), expected.detail, `${type} detail`);
   }
-  assert.strictEqual(Object.keys(PINNED_OUTPUT).length, TYPE_PRECEDENCE.length - 1);
+  // ACTIVITY (Story 11.27) and PUBLIC_SERVICE (Story 11.39) are the two types this table does not pin; each has its own tests.
+  assert.strictEqual(Object.keys(PINNED_OUTPUT).length, TYPE_PRECEDENCE.length - 2);
 });
 
 test('Story 11.27: ACTIVITY precedence sits after COMPETITION and before PERFORMANCE', () => {
-  assert.deepStrictEqual([...TYPE_PRECEDENCE], ['PROMOTION', 'COMPETITION', 'ACTIVITY', 'PERFORMANCE', 'SEMINAR', 'WORKSHOP', 'FUNDRAISER', 'FESTIVAL', 'EXHIBITION', 'MARKET', 'CIVIC', 'GATHERING', 'OTHER']);
+  assert.deepStrictEqual([...TYPE_PRECEDENCE], ['PROMOTION', 'COMPETITION', 'ACTIVITY', 'PERFORMANCE', 'SEMINAR', 'WORKSHOP', 'FUNDRAISER', 'FESTIVAL', 'EXHIBITION', 'MARKET', 'CIVIC', 'GATHERING', 'PUBLIC_SERVICE', 'OTHER']);
   assert.strictEqual(ruleTypeOf(['ACTIVITY', 'PERFORMANCE']), 'ACTIVITY');
   assert.strictEqual(ruleTypeOf(['ACTIVITY', 'COMPETITION']), 'COMPETITION');
   assert.strictEqual(ruleTypeOf(['ACTIVITY', 'PROMOTION']), 'PROMOTION');
@@ -511,4 +512,52 @@ test('Story 11.27: typed ACTIVITY and COMPETITION, the competition row wins', ()
   const both: Partial<HighlightFacts> = { types: ['ACTIVITY', 'COMPETITION'], inclusions: ['Jersey', 'Voucher kuliner'], prizes: [{ kind: 'MONEY', value: 'Rp 5.000.000', isTotal: true }] };
   assert.deepStrictEqual(detail(both), detail({ ...both, types: ['COMPETITION'] }));
   assert.strictEqual(card(both), 'Total hadiah: Rp 5.000.000');
+});
+
+// ---- Story 11.39: PUBLIC_SERVICE (gate A-1: ladder free, inclusions; precedence right before OTHER)
+// Recorded from the composer as it was BEFORE Story 11.39, for every type that existed: [card, detail, card with no prize, promo or free flag].
+const RECORDED_BEFORE_11_39: Record<string, [string | null, string[], string | null]> = {
+  PROMOTION: ['Diskon: 20%', ['Diskon: 20%', 'Hadiah: Rp 1.000.000', 'Gratis: Kaos', 'Gratis', 'Bintang tamu: Band X'], 'Gratis: Kaos'],
+  COMPETITION: ['Hadiah: Rp 1.000.000', ['Hadiah: Rp 1.000.000', 'Pendaftaran gratis', 'Diskon: 20%'], null],
+  ACTIVITY: ['Peserta dapat: Kaos', ['Peserta dapat: Kaos', 'Hadiah: Rp 1.000.000', 'Gratis', 'Diskon: 20%', 'Bersama: Band X'], 'Peserta dapat: Kaos'],
+  PERFORMANCE: ['Penampil: Band X', ['Penampil: Band X', 'Diskon: 20%', 'Gratis masuk', 'Hadiah: Rp 1.000.000', 'Termasuk: Kaos'], 'Penampil: Band X'],
+  SEMINAR: ['Pembicara: Band X', ['Pembicara: Band X', 'Dapat: Kaos', 'Gratis', 'Diskon: 20%', 'Hadiah: Rp 1.000.000'], 'Pembicara: Band X'],
+  WORKSHOP: ['Sudah termasuk: Kaos', ['Sudah termasuk: Kaos', 'Instruktur: Band X', 'Gratis', 'Diskon: 20%'], 'Sudah termasuk: Kaos'],
+  FUNDRAISER: ['Penampil: Band X', ['Penampil: Band X', 'Hadiah: Rp 1.000.000', 'Termasuk: Kaos', 'Diskon: 20%', 'Gratis masuk'], 'Penampil: Band X'],
+  FESTIVAL: ['Lineup: Band X', ['Lineup: Band X', 'Gratis masuk', 'Diskon: 20%', 'Hadiah: Rp 1.000.000', 'Termasuk: Kaos'], 'Lineup: Band X'],
+  EXHIBITION: ['Gratis masuk', ['Gratis masuk', 'Seniman: Band X', 'Diskon: 20%', 'Termasuk: Kaos'], 'Seniman: Band X'],
+  MARKET: ['Gratis masuk', ['Gratis masuk', 'Diskon: 20%', 'Hadiah: Rp 1.000.000', 'Hiburan: Band X', 'Termasuk: Kaos'], 'Hiburan: Band X'],
+  CIVIC: ['Gratis', ['Gratis', 'Narasumber: Band X', 'Dapat: Kaos'], 'Narasumber: Band X'],
+  GATHERING: ['Gratis masuk', ['Gratis masuk', 'Bersama: Band X', 'Hadiah: Rp 1.000.000', 'Diskon: 20%', 'Termasuk: Kaos'], 'Bersama: Band X'],
+  OTHER: ['Hadiah: Rp 1.000.000', ['Hadiah: Rp 1.000.000', 'Diskon: 20%', 'Penampil: Band X', 'Gratis', 'Termasuk: Kaos'], 'Penampil: Band X'],
+  "NONE": ['Hadiah: Rp 1.000.000', ['Hadiah: Rp 1.000.000', 'Diskon: 20%', 'Penampil: Band X', 'Gratis', 'Termasuk: Kaos'], 'Penampil: Band X'],
+};
+const RICH = { prizes: [{ kind: 'MONEY' as const, value: 'Rp 1.000.000' }], promos: [{ kind: 'PERCENT_OFF' as const, value: '20%' }], inclusions: ['Kaos'], isFree: true, performers: ['Band X'] };
+
+test('PUBLIC_SERVICE changes the output of no existing type (every type pinned to its recorded output)', () => {
+  assert.deepStrictEqual(new Set(Object.keys(RECORDED_BEFORE_11_39)), new Set([...TYPE_PRECEDENCE.filter((t) => t !== 'PUBLIC_SERVICE'), 'NONE']));
+  for (const [type, [cardOut, detailOut, bareOut]] of Object.entries(RECORDED_BEFORE_11_39)) {
+    const types = type === 'NONE' ? [] : [type];
+    assert.strictEqual(card({ ...RICH, types }), cardOut, type);
+    assert.deepStrictEqual(detail({ ...RICH, types }), detailOut, type);
+    assert.strictEqual(card({ inclusions: ['Kaos'], performers: ['Band X'], types }), bareOut, type);
+  }
+});
+
+test('PUBLIC_SERVICE: the row is free, then what is included; no prize or performer headlines a notice', () => {
+  assert.strictEqual(TYPE_PRECEDENCE.at(-1), 'OTHER');
+  assert.strictEqual(TYPE_PRECEDENCE.at(-2), 'PUBLIC_SERVICE');
+  assert.strictEqual(card({ types: ['PUBLIC_SERVICE'], isFree: true, inclusions: ['Layanan A'] }), 'Gratis');
+  assert.strictEqual(card({ types: ['PUBLIC_SERVICE'], inclusions: ['Layanan A'] }), 'Termasuk: Layanan A');
+  assert.strictEqual(card({ types: ['PUBLIC_SERVICE'], prizes: [{ kind: 'MONEY', value: 'Rp 1.000.000' }], performers: ['Tokoh X'] }), null);
+  assert.deepStrictEqual(detail({ types: ['PUBLIC_SERVICE'], isFree: true, inclusions: ['Layanan A'] }), ['Gratis', 'Termasuk: Layanan A']);
+});
+
+test('PUBLIC_SERVICE together with another type: PROMOTION wins (the promotion row), OTHER loses (the new row wins)', () => {
+  assert.strictEqual(ruleTypeOf(['PROMOTION', 'PUBLIC_SERVICE']), 'PROMOTION');
+  assert.strictEqual(ruleTypeOf(['PUBLIC_SERVICE', 'PROMOTION']), 'PROMOTION');
+  assert.strictEqual(ruleTypeOf(['OTHER', 'PUBLIC_SERVICE']), 'PUBLIC_SERVICE');
+  assert.strictEqual(ruleTypeOf(['CIVIC', 'PUBLIC_SERVICE']), 'CIVIC');
+  assert.strictEqual(card({ types: ['PROMOTION', 'PUBLIC_SERVICE'], promos: [{ kind: 'PERCENT_OFF', value: '20%' }], isFree: true }), 'Diskon: 20%');
+  assert.strictEqual(card({ types: ['OTHER', 'PUBLIC_SERVICE'], isFree: true, prizes: [] }), 'Gratis');
 });

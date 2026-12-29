@@ -30,14 +30,138 @@ import { DedupReviewRoleError } from '../src/lib/events/dedup-review-errors.js';
 import { describeUnexpectedFailure } from '../src/lib/events/dedup-review-failure.js';
 import type { DbExecutor } from '../src/lib/events/set-event-primary-post.js';
 import { EXTRACTION_FROZEN_MODEL } from '../src/lib/ai-processor/extraction-fingerprints.js';
-import {
-  POST_CALL_S_SYSTEM,
-  POST_CALL_X_SYSTEM,
-  buildPostCallSchemaS,
-  buildPostCallSchemaX,
-  postCallMaxOutputTokens,
-} from '../src/lib/ai-processor/post-extraction-prompts.js';
+import { postCallMaxOutputTokens } from '../src/lib/ai-processor/post-extraction-prompts.js';
 import { EXIT_FAILED, EXIT_OK, EXIT_REFUSED, RefusalError, UsageError, isAllowedOutputDirectory, seededRandom } from './measure-core-name-dedup.js';
+
+/* ----------------------------------------------------------------------------------------------------------------------------------- */
+/* The frozen pre-Story-11.39 second call (arms S and X)                                                                                  */
+/* ----------------------------------------------------------------------------------------------------------------------------------- */
+
+/*
+ * Story 11.39 (owner, 2026-12-27, "pin a frozen copy"): Story 11.39 put wording A into the production second call
+ * (`post-extraction-prompts.ts`). This script builds its three wordings by exact substitution over the text as it was BEFORE that story, so it
+ * pins a verbatim copy of that text and of both response schemas here, instead of importing the production constants. Arm P stays the old
+ * production wording, arms A and B stay repeatable and the Story 11.38 record stays valid. NEVER edit this block: a test pins its fingerprints
+ * (`3bd6da4070ff18cb+159dd9255bc2d937` for arm S, `fcab594fe65d8479+198d082ed20a5fa7` for arm X) and the three recorded wording hashes.
+ */
+
+export const FROZEN_PRE_11_39_S_SYSTEM = [
+  "You read ONE social media post that announces ONE event, and return ONE JSON object with five independent parts.",
+  "",
+  "PART \"locations\" - the items listed under \"Location items\":",
+  "For each item, give locationKeywords: 1 to 5 short place names that let someone find the location on a map, ordered from the MOST specific to the most general: first the place as named (venue, building, market, village), then its district, then its city or regency, then optionally the province. Use the location text first; when it does not state the wider area, you may take it from the event name, the hashtags or eventArea, but never invent a place those do not support. Each keyword is ONE place name, never a sentence, never a summary of several places (no \"various locations\", \"berbagai lokasi\"). Also give countryCode: the ISO 3166-1 alpha-2 code of the country the place is in. Most places are in the country with code \"ID\", but give the real country for a place elsewhere, and null when you cannot tell. Return every id.",
+  "",
+  "PART \"options\" - the options of the post:",
+  "You read ONE social media post about an event and list every option a person can choose to attend or take part (or, for a call to vendors or sponsors, to join as a tenant or a sponsor), exactly as the post states it. You are given the post caption and, for some events, the price text that an earlier step read from the whole post, including its images. The price text counts as stated by the post. Split it into its options.",
+  "Return one entry per distinct option; return an empty list when the post states no price and names fewer than two options. Two or more named variants of one activity (distances, packages, booth or stand sizes, time windows) are options even when the post states no price for them; a list of different activities or programme items is not. A single price with no named option is still ONE entry (a later step decides what to do with it). Never compute, convert, round or invent a price, and never split one price into several options.",
+  "For each entry:",
+  "- label: the option's name as written (\"UMUM 5K\", \"Early bird\", \"VIP\", \"Mahasiswa\"), at most 5 words; \"Tiket\" when the post names none.",
+  "- kind: VARIANT when options differ by what you take part in (distance, class, seat class, package size, booth or stand size); TIME_WINDOW when they differ by when you buy (early bird, presale, batch 1, regular, on the day); OTHER otherwise.",
+  "- audience: who may take this option. PUBLIC when the post puts no restriction on who can take it (this is the default); STUDENT (pelajar, mahasiswa, a named school or campus); CHILD (an age group under 18, \"anak\", \"kids\", a school grade); MEMBER (members, holders of a card, followers, a community); LOCAL_RESIDENT (a city, region or ID card of a place); GROUP (a team, group, pair or family price); VENDOR (a fee or slot for tenants, vendors, exhibitors or booth holders); SPONSOR (a sponsorship package or partner slot); OTHER when the post states a restriction that is none of these. Use OTHER, not PUBLIC, when you are unsure whether a restriction applies.",
+  "- conditions: a short copy of the condition stated for this option (\"khusus pelajar\", \"KTP DIY\", \"minimal 10 orang\", \"wajib order di venue\", \"10 pendaftar pertama\"), at most 80 characters; leave absent when none.",
+  "- price: only the amount as written, with its currency or unit (\"Rp 200.000\", \"IDR 35K\", \"Gratis\"), at most 20 characters and nothing after the amount (no words, no per-unit text: put \"per team\" in conditions); absent when the post gives no price for this option.",
+  "- opensOn and closesOn: YYYY-MM-DD, only when the post states the sales period of this option.",
+  "A discount or promotion is not an option: only a price someone actually pays. A fee for taking part (registration, entry, ticket, per team) is an option, and so is a booth, tenant or sponsorship fee. Never write a phone number, email address or personal name into any field.",
+  "",
+  "PART \"event naming\" - coreEventName and activityType:",
+  "You are given the name of the event, and the post's caption (it may be empty).",
+  "Return coreEventName: the name of the main event that stands on its own, without any activity, phase or side-programme words. Remove such parts as race pack collection, RPC, registration, ticket sale, early bird, technical meeting, BIB transfer, awarding, winner announcement, \"Day 2\", and a side activity held inside a bigger event (\"Zumba ... at <event>\", \"<event> - Music Performance\"). Keep what is part of the official name of the main event: the series or brand name, a number or edition, the year, and a distance class only when it is a different event. Copy the words as written; do not translate, expand or invent. When the name is already the main event, return it unchanged.",
+  "Also return activityType: NONE when the name is the main event itself, otherwise RACE_PACK_COLLECTION, REGISTRATION, TECHNICAL_MEETING, AWARDING, ANNOUNCEMENT, SIDE_ACTIVITY or OTHER.",
+  "Never write a phone number, email address or personal name into any field.",
+  "",
+  "PART \"registration audience\" - registrationAudience:",
+  "Return registrationAudience: whom the post asks to sign up, apply or take part, judged from its call to action and not from the event itself. PUBLIC when it invites visitors or participants to attend or register, or has no sign-up call (this is the default; a post that only mentions vendors or sponsors in passing, or promotes a vendor's own product, is PUBLIC). VENDOR when it asks tenants, vendors, exhibitors, sellers, UMKM or brands to apply for a booth or stand. SPONSOR when it asks sponsors or partners to join. MIXED when it addresses visitors or participants and also asks vendors or sponsors, or asks both vendors and sponsors.",
+  "",
+  "PART \"participation mode\" - participationMode:",
+  "Return participationMode: what the people who come to or take part in this event DO, judged from the event itself and not from the post's tone. compete: they compete to win or to be ranked or judged (contests, tournaments, battles, auditions, championships, an elite race with prize money). move: they take part by moving or making something together for the experience and not to win (fun runs, rides, walks, exercise sessions, a run or ride with distance categories, timing or finisher medals). enjoy: they watch or enjoy it (concerts, shows, exhibitions, screenings, festivals, a fair with many things). learn: they receive knowledge or a skill (talks, seminars, workshops, classes). spend: they buy or redeem offers (promotions, bazaars, markets, sales, discounts, openings with deals). other: none of these, or you cannot tell. Use compete only when winning or ranking is the point; a fun run or ride that has prizes or a timer is still move.",
+  "",
+  "The five parts do not depend on each other: return an empty list for a part that has nothing, and for activityType return NONE when the name is the main event itself.",
+].join('\n');
+
+export const FROZEN_PRE_11_39_X_SYSTEM = [
+  "You read ONE social media post that announces several events, and return ONE JSON object with two independent parts.",
+  "",
+  "PART \"locations\" - the items listed under \"Location items\":",
+  "For each item, give locationKeywords: 1 to 5 short place names that let someone find the location on a map, ordered from the MOST specific to the most general: first the place as named (venue, building, market, village), then its district, then its city or regency, then optionally the province. Use the location text first; when it does not state the wider area, you may take it from the event name, the hashtags or eventArea, but never invent a place those do not support. Each keyword is ONE place name, never a sentence, never a summary of several places (no \"various locations\", \"berbagai lokasi\"). Also give countryCode: the ISO 3166-1 alpha-2 code of the country the place is in. Most places are in the country with code \"ID\", but give the real country for a place elsewhere, and null when you cannot tell. Return every id.",
+  "",
+  "PART \"events\" - the naming of each event of the post, listed under \"Events of this post\":",
+  "You are given the names of the events of this post, as extracted from it, and the post's caption (it may be empty).",
+  "Return one entry for each event of the list, with event (the event name copied exactly from the list of events) and coreEventName: the name of the main event that stands on its own, without any activity, phase or side-programme words. Remove such parts as race pack collection, RPC, registration, ticket sale, early bird, technical meeting, BIB transfer, awarding, winner announcement, \"Day 2\", and a side activity held inside a bigger event (\"Zumba ... at <event>\", \"<event> - Music Performance\"). Keep what is part of the official name of the main event: the series or brand name, a number or edition, the year, and a distance class only when it is a different event. Copy the words as written; do not translate, expand or invent. When the name is already the main event, return it unchanged.",
+  "Also return activityType: NONE when the name is the main event itself, otherwise RACE_PACK_COLLECTION, REGISTRATION, TECHNICAL_MEETING, AWARDING, ANNOUNCEMENT, SIDE_ACTIVITY or OTHER.",
+  "Never write a phone number, email address or personal name into any field.",
+  "For each event of the list also return registrationAudience: whom the post asks to sign up, apply or take part, judged from its call to action and not from the event itself. PUBLIC when it invites visitors or participants to attend or register, or has no sign-up call (this is the default; a post that only mentions vendors or sponsors in passing, or promotes a vendor's own product, is PUBLIC). VENDOR when it asks tenants, vendors, exhibitors, sellers, UMKM or brands to apply for a booth or stand. SPONSOR when it asks sponsors or partners to join. MIXED when it addresses visitors or participants and also asks vendors or sponsors, or asks both vendors and sponsors.",
+  "For each event of the list also return participationMode: what the people who come to or take part in this event DO, judged from the event itself and not from the post's tone. compete: they compete to win or to be ranked or judged (contests, tournaments, battles, auditions, championships, an elite race with prize money). move: they take part by moving or making something together for the experience and not to win (fun runs, rides, walks, exercise sessions, a run or ride with distance categories, timing or finisher medals). enjoy: they watch or enjoy it (concerts, shows, exhibitions, screenings, festivals, a fair with many things). learn: they receive knowledge or a skill (talks, seminars, workshops, classes). spend: they buy or redeem offers (promotions, bazaars, markets, sales, discounts, openings with deals). other: none of these, or you cannot tell. Use compete only when winning or ranking is the point; a fun run or ride that has prizes or a timer is still move.",
+  "",
+  "The two parts do not depend on each other: return an empty list for a part that has nothing. Return one entry in events for every event of the list, and for activityType return NONE when the name is the main event itself.",
+].join('\n');
+
+const FROZEN_LOCATION_ITEM = {
+  type: 'OBJECT',
+  properties: { id: { type: 'STRING' }, locationKeywords: { type: 'ARRAY', items: { type: 'STRING' } }, countryCode: { type: 'STRING', nullable: true } },
+  required: ['id', 'locationKeywords'],
+};
+
+const FROZEN_ACTIVITY_TYPE_ENUM = ['NONE', 'RACE_PACK_COLLECTION', 'REGISTRATION', 'TECHNICAL_MEETING', 'AWARDING', 'ANNOUNCEMENT', 'SIDE_ACTIVITY', 'OTHER'];
+const FROZEN_REGISTRATION_AUDIENCE_ENUM = ['PUBLIC', 'VENDOR', 'SPONSOR', 'MIXED'];
+const FROZEN_PARTICIPATION_MODE_ENUM = ['compete', 'move', 'enjoy', 'learn', 'spend', 'other'];
+const FROZEN_TIER_KIND_ENUM = ['VARIANT', 'TIME_WINDOW', 'OTHER'];
+const FROZEN_TIER_AUDIENCE_ENUM = ['PUBLIC', 'STUDENT', 'CHILD', 'MEMBER', 'LOCAL_RESIDENT', 'GROUP', 'VENDOR', 'SPONSOR', 'OTHER'];
+
+/** The response schema of arm S. A fresh object per call (a caller may not mutate a shared one). */
+export function buildFrozenPre1139SchemaS() {
+  return {
+    type: 'OBJECT',
+    properties: {
+      locations: { type: 'ARRAY', items: FROZEN_LOCATION_ITEM },
+      options: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            label: { type: 'STRING' },
+            kind: { type: 'STRING', enum: [...FROZEN_TIER_KIND_ENUM] },
+            audience: { type: 'STRING', enum: [...FROZEN_TIER_AUDIENCE_ENUM] },
+            conditions: { type: 'STRING' },
+            price: { type: 'STRING' },
+            opensOn: { type: 'STRING' },
+            closesOn: { type: 'STRING' },
+          },
+          required: ['label', 'kind', 'audience'],
+        },
+      },
+      coreEventName: { type: 'STRING' },
+      activityType: { type: 'STRING', enum: [...FROZEN_ACTIVITY_TYPE_ENUM] },
+      registrationAudience: { type: 'STRING', enum: [...FROZEN_REGISTRATION_AUDIENCE_ENUM] },
+      participationMode: { type: 'STRING', enum: [...FROZEN_PARTICIPATION_MODE_ENUM] },
+    },
+    required: ['locations', 'options', 'coreEventName', 'activityType', 'registrationAudience', 'participationMode'],
+  };
+}
+
+/** The response schema of arm X: `event` is an enum of the event names of the post (each name once, in order). */
+export function buildFrozenPre1139SchemaX(eventNames: readonly string[]) {
+  return {
+    type: 'OBJECT',
+    properties: {
+      locations: { type: 'ARRAY', items: FROZEN_LOCATION_ITEM },
+      events: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            event: { type: 'STRING', enum: [...new Set(eventNames)] },
+            coreEventName: { type: 'STRING' },
+            activityType: { type: 'STRING', enum: [...FROZEN_ACTIVITY_TYPE_ENUM] },
+            registrationAudience: { type: 'STRING', enum: [...FROZEN_REGISTRATION_AUDIENCE_ENUM] },
+            participationMode: { type: 'STRING', enum: [...FROZEN_PARTICIPATION_MODE_ENUM] },
+          },
+          required: ['event', 'coreEventName', 'activityType', 'registrationAudience', 'participationMode'],
+        },
+      },
+    },
+    required: ['locations', 'events'],
+  };
+}
 
 /* ----------------------------------------------------------------------------------------------------------------------------------- */
 /* Constants                                                                                                                             */
@@ -322,7 +446,7 @@ export function drawSample(rows: readonly PostRow[], seed: number): SampledPost[
 }
 
 /* ----------------------------------------------------------------------------------------------------------------------------------- */
-/* The three wordings (built in memory from the frozen production constants)                                                              */
+/* The three wordings (built in memory from the frozen pre-Story-11.39 constants above)                                                              */
 /* ----------------------------------------------------------------------------------------------------------------------------------- */
 
 export type Wording = 'P' | 'A' | 'B';
@@ -360,8 +484,8 @@ export interface ArmWording {
 
 /** The system text and the response schema of one wording for one post arm; `names` are the event names of arm X. */
 export function wordingFor(wording: Wording, arm: 'S' | 'X', names: readonly string[]): ArmWording {
-  let systemInstruction = arm === 'S' ? POST_CALL_S_SYSTEM : POST_CALL_X_SYSTEM;
-  const responseSchema: SchemaNode = fresh(arm === 'S' ? buildPostCallSchemaS() : buildPostCallSchemaX(names));
+  let systemInstruction = arm === 'S' ? FROZEN_PRE_11_39_S_SYSTEM : FROZEN_PRE_11_39_X_SYSTEM;
+  const responseSchema: SchemaNode = fresh(arm === 'S' ? buildFrozenPre1139SchemaS() : buildFrozenPre1139SchemaX(names));
   const node: SchemaNode = arm === 'S' ? responseSchema : responseSchema.properties.events.items;
   const required: string[] = arm === 'S' ? responseSchema.required : node.required;
   if (wording === 'A') {

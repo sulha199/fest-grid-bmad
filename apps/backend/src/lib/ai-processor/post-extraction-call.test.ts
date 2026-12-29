@@ -460,3 +460,87 @@ test('storedPriceTexts replaces the arm S price line, drops blanks and repeats, 
   await runPostExtractionCall(x(), context(fakeCall((k) => answerX(k), without)));
   assert.deepEqual(withTexts.map((s) => s.contents), without.map((s) => s.contents));
 });
+
+const NAMING_OTHER = { ...NAMING, participationMode: 'other' };
+
+// Story 11.39: `publicService` is applied to the types and goes no further.
+
+test('publicService (arm S): true adds PUBLIC_SERVICE and removes no type; the field is never stored on the event', async () => {
+  const q = quiet();
+  try {
+    const events = [event('Event A', { types: ['PROMOTION', 'OTHER'] as GeminiEventPayload['types'] })];
+    const seen: Seen[] = [];
+    const result = await runPostExtractionCall(events, context(fakeCall(() => ({ locations: [], options: [], ...NAMING, participationMode: 'spend', publicService: true }), seen)));
+    assert.deepEqual(events[0].types, ['PROMOTION', 'OTHER', 'PUBLIC_SERVICE']);
+    assert.equal(result.naming, 'ok');
+    assert.ok(!('publicService' in events[0]), 'a matching input: not on the payload');
+    assert.ok(!JSON.stringify(events[0]).includes('publicService'));
+    assert.ok(!q.lines.join(' ').includes('publicService'), 'the log line is unchanged');
+    // the request itself asks for it
+    assert.match(seen[0].system as string, /PART "public service" - publicService:/);
+    assert.deepEqual((seen[0].schema as { required: string[] }).required.at(-1), 'publicService');
+  } finally {
+    q.restore();
+  }
+});
+
+test('publicService (arm X): per event, one true and one false; the other types are kept', async () => {
+  const q = quiet();
+  try {
+    const events = [event('Event A', { types: ['CIVIC'] as GeminiEventPayload['types'] }), event('Event B', { types: ['PROMOTION'] as GeminiEventPayload['types'] })];
+    const call = fakeCall((kind) =>
+      kind === 'X'
+        ? {
+            locations: [],
+            events: [
+              { event: 'Event A', ...NAMING, participationMode: 'other', publicService: false },
+              { event: 'Event B', ...NAMING, participationMode: 'spend', publicService: true },
+            ],
+          }
+        : { options: [] },
+    []);
+    await runPostExtractionCall(events, context(call));
+    assert.deepEqual(events[0].types, ['CIVIC']);
+    assert.deepEqual(events[1].types, ['PROMOTION', 'PUBLIC_SERVICE']);
+  } finally {
+    q.restore();
+  }
+});
+
+test('publicService: a missing or malformed field leaves the types and does not change the naming outcome; a type already there is not repeated', async () => {
+  const q = quiet();
+  try {
+    for (const bad of [undefined, null, 'true', 1, {}, []]) {
+      const events = [event('Event A', { types: ['PROMOTION'] as GeminiEventPayload['types'] })];
+      const answer = { locations: [], options: [], ...NAMING_OTHER, ...(bad === undefined ? {} : { publicService: bad }) };
+      const result = await runPostExtractionCall(events, context(fakeCall(() => answer, [])));
+      assert.deepEqual(events[0].types, ['PROMOTION'], String(bad));
+      assert.equal(result.naming, 'ok');
+    }
+    // with only publicService true and no naming field the outcome stays `failed`: the outcome counts the four naming fields only
+    const only = [event('Event A', { types: ['PROMOTION'] as GeminiEventPayload['types'] })];
+    const onlyResult = await runPostExtractionCall(only, context(fakeCall(() => ({ locations: [], options: [], publicService: true }), [])));
+    assert.equal(onlyResult.naming, 'failed');
+    assert.deepEqual(only[0].types, ['PROMOTION', 'PUBLIC_SERVICE'], 'the field is independent of the naming part');
+    const twice = [event('Event A', { types: ['PUBLIC_SERVICE'] as GeminiEventPayload['types'] })];
+    await runPostExtractionCall(twice, context(fakeCall(() => ({ locations: [], options: [], ...NAMING_OTHER, publicService: true }), [])));
+    assert.deepEqual(twice[0].types, ['PUBLIC_SERVICE']);
+    // an event with no types is given none by a false answer (the mode step may already turn undefined into an empty list)
+    const none = [event('Event A', { types: undefined })];
+    await runPostExtractionCall(none, context(fakeCall(() => ({ locations: [], options: [], ...NAMING_OTHER, publicService: false }), [])));
+    assert.deepEqual(none[0].types ?? [], []);
+  } finally {
+    q.restore();
+  }
+});
+
+test('publicService: a failed call leaves the types', async () => {
+  const q = quiet();
+  try {
+    const events = [event('Event A', { types: ['PROMOTION'] as GeminiEventPayload['types'] })];
+    await runPostExtractionCall(events, context(fakeCall(() => new Error('boom'), [])));
+    assert.deepEqual(events[0].types, ['PROMOTION']);
+  } finally {
+    q.restore();
+  }
+});
