@@ -2653,7 +2653,7 @@ development_status:
   epic-12-retrospective: optional
   # Added 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md, Part C): Event Groups.
   epic-13: backlog
-  13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions: backlog
+  13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions: in-progress
   13-2-hide-logistics-activities-behind-their-main-event-in-discovery-behind-a-switch-and-a-blind-check: backlog
   13-3-split-existing-multi-place-events-and-backfill-groups: backlog
   13-4-show-a-series-once-in-discovery-the-n-locations-card-the-group-page-and-the-part-of-label: backlog
