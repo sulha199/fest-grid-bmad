@@ -7003,6 +7003,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 ### Story 11.29: Backfill the type and categories of active events by a targeted re-read
 
+**Amended 2026-12-30 (owner):** the targets are labelled by hand (by Claude in the owner's session, with the earlier labelled sets as the pattern) and no model re-reads a post. The cue lists, the targets mode of the reader, the answers folder and the cost steps below are **dropped**; the write rule, the active-only scope, the written columns, the harness and the production steps stay. The story file is the current contract.
+
 **Added 2026-12-21** (backlog `CC-261221-kjd`, owner decision 4: existing events are backfilled, not left to expire). **Process tier:** Full (database write). **Where:** local; slice L9.
 
 **As a** visitor,

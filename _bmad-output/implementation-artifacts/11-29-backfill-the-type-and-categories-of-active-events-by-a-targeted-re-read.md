@@ -4,7 +4,7 @@
 
 - Epic: 11
 - Story ID: 11.29
-- Status: in-progress
+- Status: done
 - Process tier: **Full** (production database write).
 - Where: local, slice L9.
 
@@ -53,12 +53,37 @@ its answer files are dropped).
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Label the targets (23 events) and record the labels outside git (AC: 1)
-- [ ] Task 2: The data script and its tests (AC: 1 to 6)
-- [ ] Task 3: Documents and the `epics.md` text (AC: 8)
-- [ ] Task 4: Three-layer code review (AC: all)
-- [ ] Task 5: Production run and its record (AC: 7)
+- [x] Task 1: Label the targets (23 events) and record the labels outside git (AC: 1)
+- [x] Task 2: The data script and its tests (AC: 1 to 6)
+- [x] Task 3: Documents and the `epics.md` text (AC: 8)
+- [x] Task 4: Three-layer code review (AC: all)
+- [x] Task 5: Production run and its record (AC: 7)
 
 ## Production run record
 
-Not run yet.
+Run on 2026-12-30 (local time) by Claude in the owner's session, on the owner's order to go on to the apply.
+Code: commit `169928f42` of branch `claude/p-11-29` (run before the merge; the script is local and no Lambda imports it).
+
+| Step | Result |
+| --- | --- |
+| Targets (cue words of `epics.md` Story 11.29, read-only query) | 23 events: G1 12, G2 1, G3 2, G4 8; 27 source posts; none with a correction |
+| Labels | 23 entries, kept outside git; 20 with a change, 3 without; the owner was asked about one doubtful case and agreed |
+| Dry run (`backup_ro`), run again with the final code | planned 20, would-skip 0, fingerprint `f101fb3a18a4` both times |
+| Planned values | added `ACTIVITY` 12, `PUBLIC_SERVICE` 7, `PARENTING` 1, `NATURE_AND_ADVENTURE` 1; removed `COMPETITION` 12, `FAMILY_AND_KIDS` 1 |
+| Apply (writer credential from the AI processor Lambda, not printed) | applied 20, skipped-changed-since-plan 0; rollback and applied-rows files outside the repository |
+| Second dry run | planned 0, unchanged 23 |
+| Display-flag drift right after the apply | 1402 active events scanned, 0 drifted events, 0 drifted schedule rows (nothing left for the sweep) |
+| Stored values against the labels | 23 of 23 match |
+
+## Dev Agent Record
+
+- Review: three independent layers (blind, edge case, acceptance). No defect that writes outside the four
+  columns or loses a value. Fixed: events with a correction awaiting verification are skipped too; all label
+  values are checked against the enums; a label that only drops a replaced value is accepted; two document
+  fixes. Left as they are: the harness prints only the error class for a refused labels file (as for the
+  other scripts); the highlight's schedule rows are outside the per-row guard (drift checked after the apply);
+  duplicate stored values are not cleaned.
+- Tests: `backfill-taxonomy-labels.test.ts` 6 of 6 on a local database; type check, build and lint without errors.
+- Legal docs: no change (no new data, vendor or use).
+- Not done here: the toll-road notices still carry `PROMOTION` or `OTHER` (the write rule never removes them);
+  some targets look like duplicates of each other (dedup, not this story).
