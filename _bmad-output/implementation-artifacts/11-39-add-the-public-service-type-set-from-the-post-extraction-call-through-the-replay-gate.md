@@ -432,6 +432,9 @@ _Empty until phase 2. Fields: set sizes per group (positives, controls, hard neg
 - **The 6 positives not detected:** 3 where the main call returned no event in all 6 runs (video covers with no caption, so no second call was made and no type can be set); 2 that Story 11.38 also missed with the same wording (typed `CIVIC`, not `PUBLIC_SERVICE`); 1 flagged in 3 of 6 runs (the majority needs 4). Over the 9 positives that have an event, recall is 6 of 9 (67%), still below the limit.
 - Nothing was released, no fingerprint was recorded and the second-call text and schema were not edited. Per step 6 of the owner steps, a `FAIL` of these limits stops the story and goes back to the owner.
 
+- **Owner decision 2026-12-29 (after the figures were read):** the recall of 6 of 12 is accepted and the story goes on; AC 13's 80% recall limit is waived for this run only (the limit in the scorer is unchanged). The misses stay as known limits: no event from the main call (video covers with no caption), two notices typed `CIVIC`, one vehicle-tax call flagged in half the runs.
+- **Released 2026-12-29:** `release --second-call-candidate --record` (history outside the repository); `secondS`, `secondX` and the reference line were copied from the tool's output into `extraction-fingerprints.ts` and the ratchet literals. `gate-report.md` (counts only) is attached to pull request 537.
+
 ### Implementation Plan
 
 - Wording A was ported by mechanical substitution (constants `PUBLIC_SERVICE_NOTICE` / `PUBLIC_SERVICE_NOT_NOTICE` in `post-extraction-prompts.ts`, the POC's `NOTICE` / `NOT_NOTICE` words unchanged). The pre-change text and schema builders were copied into the POC script by a generated slice of `git show HEAD:...post-extraction-prompts.ts` (renamed `FROZEN_PRE_11_39_*`), not retyped; the snapshot's two fingerprints and the three wording hashes are pinned by tests, and the production text is proved equal to arm A built over the snapshot.
