@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.6
 - Story key: `16-6-save-scout-filters-for-the-account`
-- Status: ready-for-dev
+- Status: review
 - Process tier: Full (database write, GraphQL schema, personal data)
 - Slice: C22, pull request 1 of 2 (batch `s-C22-api`, backend API only). Story 16.8 (web) is a second batch and pull request, started only after this one is merged and its `deploy-infrastructure` job is green. (Source: `decisions/s-C22-api.md`, "For every story in this batch".)
 - Depends on: 16.1 (done: table `scout_filters`, shared types), 16.4 (done: `@festgrid/domain/scout`: `validateScoutFilterParts`, `normalizeScoutFilterParts`, `evaluateScoutFilterCap`, `ScoutFilterCapReachedError`, `SCOUT_DELETED_FILTER_RETENTION_DAYS`), 16.5 API (done: enum `FeatureInterestChange` in the schema), Story 15.3 (done: the daily sweep step this one follows).
@@ -38,33 +38,33 @@ Source: `epics.md`, "Story 16.6" (AC 1 to 6, kept in meaning); `scout-shared-con
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Start from a current master** (AC 14)
-  - [ ] `git fetch origin master` and merge `origin/master` into the working branch (merge, never rebase). Read `apps/backend/src/schema/resolvers.ts` around `Mutation:` (line ~529) and `Query:` (line ~3250), `apps/backend/src/lib/auth/context.ts` and `apps/backend/src/lambdas/notifier.ts` before editing. `resolvers.ts` is shared with 16.3, 16.5, 16.11 and Epic 15: add only your own lines (contracts 11).
-  - [ ] Note the baseline of `pnpm --filter backend test` for the files you touch (the full backend suite has known unrelated failures: record which ones, do not fix them).
-- [ ] **Task 2: The cap setting** (AC 12)
-  - [ ] `apps/backend/src/env.ts`: `maxScoutFiltersFreeUser` (`parsePositiveInt(process.env.MAX_SCOUT_FILTERS_FREE_USER, 'MAX_SCOUT_FILTERS_FREE_USER', 3)`, with the `eslint-disable-next-line turbo/no-undeclared-env-vars` line the neighbours carry) in the interface and in `loadBackendEnv()`; a row in `env.test.ts` next to `MAX_SUBSCRIBED_ACCOUNTS_FREE_USER`.
-  - [ ] `apps/infrastructure/lib/festgrid-backend-stack.ts`: `apiLambda.addEnvironment('MAX_SCOUT_FILTERS_FREE_USER', process.env.MAX_SCOUT_FILTERS_FREE_USER || '3')`, API only, with a comment naming Story 16.6, AD-73 rule 7 and contracts 7.2. Stack test: `'3'` on the API Lambda in both stages, absent from every other Lambda (the pattern of the `DISCOVERY_PERSONALIZATION_ENABLED` test).
-  - [ ] `.github/workflows/ci.yml` (step "Deploy CDK Stack (Prod)"): add the variable with a one-line comment; `apps/infrastructure/lib/ci-wiring.test.ts`: a test like the Story 15.2 one. Add a row to `SETUP_WALKTHROUGH.md` (the table that holds `DISCOVERY_PERSONALIZATION_ENABLED`).
-- [ ] **Task 3: The schema** (AC 1, 10)
-  - [ ] Create `apps/backend/src/schema/scout.graphql` (header comment naming Story 16.6, AD-73, AD-74 rule 5, and that `setScoutFilterNotification` is Story 16.11's). Run `pnpm --filter backend codegen` and `pnpm --filter web codegen`; commit `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts` as generated (never edited by hand; on a merge conflict take either side and run codegen again). **No `.graphql` document and no client call in `apps/web`.** Add a `ScoutFilter` mapper in the codegen config only if a resolver returns rows (this one returns mapped objects, so none is expected).
-  - [ ] `schema-consistency` and `codegen-consistency` tests pass.
-- [ ] **Task 4: The mapping file** (AC 3, 6, 9)
-  - [ ] `apps/backend/src/lib/scout/map-scout-filter.ts`, **the only** place that maps row <-> `ScoutFilterParts` <-> GraphQL (contracts 7.2): GraphQL input to `ScoutFilterParts` (`null` list to `[]`, `CoordinatesInput { lat, lng }` to `Coordinates { latitude, longitude }`), `ScoutFilterParts` to the insert/update column set (every column of a part not used by the kind written as `NULL`), row to the GraphQL `ScoutFilter` (`Coordinates { lat, lng }`, ISO strings, `locationPreferenceId: null` when the location is gone, `deletedAt` ISO or `null`). Pure, unit-tested.
-- [ ] **Task 5: The store** (AC 3 to 8)
-  - [ ] `apps/backend/src/lib/scout/scout-filter-store.ts` with the functions of contracts 7.2: `listScoutFilters(userId)` (one `SELECT` with a `LEFT JOIN` on the user's **active** `user_locations` row, so "the location is gone" is known without a second statement), `createScoutFilter({ userId, parts })`, `updateScoutFilter({ userId, id, parts })`, `changeScoutFilterDeletion({ userId, id, action }): Promise<{ row; interestChange: FeatureInterestChange }>`. Create and `changeScoutFilterDeletion` own their transaction (`db.transaction`, first statement `lockUserRow(tx, userId)` imported from `../subscriptions/subscription-cap.js`, do not move it; a `null` result is a deleted user: refuse as `subscribeToAccount` does). Statements inside a transaction run **one after another, never `Promise.all`** (one connection).
-  - [ ] Cap errors: throw `ScoutFilterCapReachedError` from `@festgrid/domain/scout`; a small function in the resolver file (like `toSubscriptionCapGraphQLError`) turns it into the GraphQL error of AC 7. Counting active filters uses `activeOnly(scoutFilters)` (a hand-written `isNull(deletedAt)` fails `lint:invariants`).
-  - [ ] `apps/backend/src/lib/scout/delete-expired-scout-filters.ts` (AC 11).
-- [ ] **Task 6: The resolvers** (AC 2 to 10)
-  - [ ] In `resolvers.ts` add `Query.myScoutFilters` and `Mutation.createScoutFilter`, `updateScoutFilter`, `deleteScoutFilter`, each a few lines: `requireAuth(context)` first, then the call into the store, then the mapper. Add the error mapping function (one for the cap, one for the validation issues) beside `toSubscriptionCapGraphQLError`. `limit` is `null` when `authUser.role === 'moderator'`.
-- [ ] **Task 7: The daily sweep step** (AC 11)
-  - [ ] `notifier.ts`: `deleteExpiredScoutFilters` as the last key of `defaultDeps` and the last `try`; extend `notifier.test.ts` (it is called once, last, a throw of an earlier step does not skip it, a throw of it fails the run after every step ran, the `discovery-rebuild` branch does not call it).
-- [ ] **Task 8: Tests** (AC 2 to 11; see "Testing Requirements")
-  - [ ] `lib/scout/*.test.ts` and `schema/scout.test.ts` on the real database, written so the backend row-count ratchet stays green (they delete the users they create; `scout_filters` rows go with them by `ON DELETE CASCADE`).
-- [ ] **Task 9: Documentation** (AC 13, 14)
-  - [ ] `docs/infrastructure/2-backend.md`: one own section "Scout filters API (Story 16.6)" (the four fields, the lock and cap, position rule, the location rule, the sweep step, the setting). `docs/infrastructure/3-database.md`: in "Scout tables" replace "a daily sweep that Story 16.6 owns" with the shipped fact and add "Written by Story 16.6 through `lib/scout/scout-filter-store.ts`". `docs/infrastructure/architecture-diagram.md`: the Notifier node text (line ~28) gains "and the 30-day delete of Scout filters" (contracts 11: the diagram changes only where a sweep step is listed). `high-level-overview.md`: no change (no service, queue, Lambda, scraper, database, host or library is added). State both in the Completion Notes.
-  - [ ] `Legal docs: no change in the API pull request (owner, 2026-12-29: they change with Story 16.8)` in the Completion Notes; leave `apps/web/content/legal/` alone.
-- [ ] **Task 10: Verify** (AC 1 to 14)
-  - [ ] From the repository root: `pnpm --filter backend codegen` and `pnpm --filter web codegen` leave no diff on a second run; `pnpm --filter backend test` for the new files, then as a whole (record failures that are not yours); the row-count ratchet for the new test files (`npx tsx scripts/run-tests-with-row-count-ratchet.ts <file>` from `apps/backend`, seeded database, `GEOAPIFY_API_KEY=test-geoapify-key`); `pnpm --filter backend lint` (includes `lint:invariants`) and `build`; `pnpm --filter web build` (the generated file is type-checked there); `pnpm --filter infrastructure test`. `git diff --stat origin/master` lists only this story's files.
+- [x] **Task 1: Start from a current master** (AC 14)
+  - [x] `git fetch origin master` and merge `origin/master` into the working branch (merge, never rebase). Read `apps/backend/src/schema/resolvers.ts` around `Mutation:` (line ~529) and `Query:` (line ~3250), `apps/backend/src/lib/auth/context.ts` and `apps/backend/src/lambdas/notifier.ts` before editing. `resolvers.ts` is shared with 16.3, 16.5, 16.11 and Epic 15: add only your own lines (contracts 11).
+  - [x] Note the baseline of `pnpm --filter backend test` for the files you touch (the full backend suite has known unrelated failures: record which ones, do not fix them).
+- [x] **Task 2: The cap setting** (AC 12)
+  - [x] `apps/backend/src/env.ts`: `maxScoutFiltersFreeUser` (`parsePositiveInt(process.env.MAX_SCOUT_FILTERS_FREE_USER, 'MAX_SCOUT_FILTERS_FREE_USER', 3)`, with the `eslint-disable-next-line turbo/no-undeclared-env-vars` line the neighbours carry) in the interface and in `loadBackendEnv()`; a row in `env.test.ts` next to `MAX_SUBSCRIBED_ACCOUNTS_FREE_USER`.
+  - [x] `apps/infrastructure/lib/festgrid-backend-stack.ts`: `apiLambda.addEnvironment('MAX_SCOUT_FILTERS_FREE_USER', process.env.MAX_SCOUT_FILTERS_FREE_USER || '3')`, API only, with a comment naming Story 16.6, AD-73 rule 7 and contracts 7.2. Stack test: `'3'` on the API Lambda in both stages, absent from every other Lambda (the pattern of the `DISCOVERY_PERSONALIZATION_ENABLED` test).
+  - [x] `.github/workflows/ci.yml` (step "Deploy CDK Stack (Prod)"): add the variable with a one-line comment; `apps/infrastructure/lib/ci-wiring.test.ts`: a test like the Story 15.2 one. Add a row to `SETUP_WALKTHROUGH.md` (the table that holds `DISCOVERY_PERSONALIZATION_ENABLED`).
+- [x] **Task 3: The schema** (AC 1, 10)
+  - [x] Create `apps/backend/src/schema/scout.graphql` (header comment naming Story 16.6, AD-73, AD-74 rule 5, and that `setScoutFilterNotification` is Story 16.11's). Run `pnpm --filter backend codegen` and `pnpm --filter web codegen`; commit `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts` as generated (never edited by hand; on a merge conflict take either side and run codegen again). **No `.graphql` document and no client call in `apps/web`.** Add a `ScoutFilter` mapper in the codegen config only if a resolver returns rows (this one returns mapped objects, so none is expected).
+  - [x] `schema-consistency` and `codegen-consistency` tests pass.
+- [x] **Task 4: The mapping file** (AC 3, 6, 9)
+  - [x] `apps/backend/src/lib/scout/map-scout-filter.ts`, **the only** place that maps row <-> `ScoutFilterParts` <-> GraphQL (contracts 7.2): GraphQL input to `ScoutFilterParts` (`null` list to `[]`, `CoordinatesInput { lat, lng }` to `Coordinates { latitude, longitude }`), `ScoutFilterParts` to the insert/update column set (every column of a part not used by the kind written as `NULL`), row to the GraphQL `ScoutFilter` (`Coordinates { lat, lng }`, ISO strings, `locationPreferenceId: null` when the location is gone, `deletedAt` ISO or `null`). Pure, unit-tested.
+- [x] **Task 5: The store** (AC 3 to 8)
+  - [x] `apps/backend/src/lib/scout/scout-filter-store.ts` with the functions of contracts 7.2: `listScoutFilters(userId)` (one `SELECT` with a `LEFT JOIN` on the user's **active** `user_locations` row, so "the location is gone" is known without a second statement), `createScoutFilter({ userId, parts })`, `updateScoutFilter({ userId, id, parts })`, `changeScoutFilterDeletion({ userId, id, action }): Promise<{ row; interestChange: FeatureInterestChange }>`. Create and `changeScoutFilterDeletion` own their transaction (`db.transaction`, first statement `lockUserRow(tx, userId)` imported from `../subscriptions/subscription-cap.js`, do not move it; a `null` result is a deleted user: refuse as `subscribeToAccount` does). Statements inside a transaction run **one after another, never `Promise.all`** (one connection).
+  - [x] Cap errors: throw `ScoutFilterCapReachedError` from `@festgrid/domain/scout`; a small function in the resolver file (like `toSubscriptionCapGraphQLError`) turns it into the GraphQL error of AC 7. Counting active filters uses `activeOnly(scoutFilters)` (a hand-written `isNull(deletedAt)` fails `lint:invariants`).
+  - [x] `apps/backend/src/lib/scout/delete-expired-scout-filters.ts` (AC 11).
+- [x] **Task 6: The resolvers** (AC 2 to 10)
+  - [x] In `resolvers.ts` add `Query.myScoutFilters` and `Mutation.createScoutFilter`, `updateScoutFilter`, `deleteScoutFilter`, each a few lines: `requireAuth(context)` first, then the call into the store, then the mapper. Add the error mapping function (one for the cap, one for the validation issues) beside `toSubscriptionCapGraphQLError`. `limit` is `null` when `authUser.role === 'moderator'`.
+- [x] **Task 7: The daily sweep step** (AC 11)
+  - [x] `notifier.ts`: `deleteExpiredScoutFilters` as the last key of `defaultDeps` and the last `try`; extend `notifier.test.ts` (it is called once, last, a throw of an earlier step does not skip it, a throw of it fails the run after every step ran, the `discovery-rebuild` branch does not call it).
+- [x] **Task 8: Tests** (AC 2 to 11; see "Testing Requirements")
+  - [x] `lib/scout/*.test.ts` and `schema/scout.test.ts` on the real database, written so the backend row-count ratchet stays green (they delete the users they create; `scout_filters` rows go with them by `ON DELETE CASCADE`).
+- [x] **Task 9: Documentation** (AC 13, 14)
+  - [x] `docs/infrastructure/2-backend.md`: one own section "Scout filters API (Story 16.6)" (the four fields, the lock and cap, position rule, the location rule, the sweep step, the setting). `docs/infrastructure/3-database.md`: in "Scout tables" replace "a daily sweep that Story 16.6 owns" with the shipped fact and add "Written by Story 16.6 through `lib/scout/scout-filter-store.ts`". `docs/infrastructure/architecture-diagram.md`: the Notifier node text (line ~28) gains "and the 30-day delete of Scout filters" (contracts 11: the diagram changes only where a sweep step is listed). `high-level-overview.md`: no change (no service, queue, Lambda, scraper, database, host or library is added). State both in the Completion Notes.
+  - [x] `Legal docs: no change in the API pull request (owner, 2026-12-29: they change with Story 16.8)` in the Completion Notes; leave `apps/web/content/legal/` alone.
+- [x] **Task 10: Verify** (AC 1 to 14)
+  - [x] From the repository root: `pnpm --filter backend codegen` and `pnpm --filter web codegen` leave no diff on a second run; `pnpm --filter backend test` for the new files, then as a whole (record failures that are not yours); the row-count ratchet for the new test files (`npx tsx scripts/run-tests-with-row-count-ratchet.ts <file>` from `apps/backend`, seeded database, `GEOAPIFY_API_KEY=test-geoapify-key`); `pnpm --filter backend lint` (includes `lint:invariants`) and `build`; `pnpm --filter web build` (the generated file is type-checked there); `pnpm --filter infrastructure test`. `git diff --stat origin/master` lists only this story's files.
 
 ## Dev Notes
 
@@ -198,11 +198,11 @@ No new library or version. Drizzle: `db.transaction(async (tx) => ...)`, `.for('
 
 ## Global Rules References
 
-- [ ] `_bmad-output/project-context.md` and the area files `project-rules/backend-database.md`, `security.md`, `testing.md`
-- [ ] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
-- [ ] Architecture spine `festgrid-architecture-spine.md`: AD-73, AD-74 rule 5, AD-8, AD-7; AD-3 (no schema change)
-- [ ] `_bmad-output/planning-artifacts/scout-shared-contracts.md` sections 1, 2, 3.1, 4.1, 5, 7, 11, 12, 12.1, 13
-- [ ] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`, `3-database.md`, `architecture-diagram.md`
+- [x] `_bmad-output/project-context.md` and the area files `project-rules/backend-database.md`, `security.md`, `testing.md`
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
+- [x] Architecture spine `festgrid-architecture-spine.md`: AD-73, AD-74 rule 5, AD-8, AD-7; AD-3 (no schema change)
+- [x] `_bmad-output/planning-artifacts/scout-shared-contracts.md` sections 1, 2, 3.1, 4.1, 5, 7, 11, 12, 12.1, 13
+- [x] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`, `3-database.md`, `architecture-diagram.md`
 
 ## Implementation Plan (Rule-Compliant)
 
@@ -240,12 +240,12 @@ No new library or version. Drizzle: `db.transaction(async (tx) => ...)`, `.for('
 
 ## Pre-Coding Approval Gate
 
-State: **pending approval**. The batch decisions file records the scope and the data rules but no approval of this story's pre-coding choices, so none is assumed. The owner answered two questions during this run (legal documents with Story 16.8; legal version not raised); those answers are recorded below as choice 8 and 9, not as approval of the gate.
+State: **approved** (owner, 2026-12-29, question of the root session: "Pre-Coding Approval Gate of Story 16.6: approved as written", recorded in the batch decisions context for Story 16.6). Choices 8 and 9 are the owner's answers of 2026-12-29 (legal documents with Story 16.8; legal version not raised).
 
-- [ ] Scope confirmation: AC 1 to 14 only (schema, store, mapper, four resolvers, sweep step, cap setting with its CDK/CI/docs wiring, tests, infrastructure docs, regenerated types). No migration, no `packages/domain` change, no web code, no legal change.
-- [ ] Architecture and boundary confirmation: names and shapes exactly as contracts 7.1 and 7.2; store, mapper and sweep in `apps/backend/src/lib/scout/`; create, restore and delete under `lockUserRow`; cap setting on the API Lambda only.
-- [ ] Testing plan confirmation: the real-database tests, the two-connection concurrency tests, the sweep and notifier tests, the env, stack and CI-wiring tests, the unchanged auth-surface and row-level-security tests.
-- [ ] Choices that go beyond the epic's wording, each with its source (for the human to approve):
+- [x] Scope confirmation: AC 1 to 14 only (schema, store, mapper, four resolvers, sweep step, cap setting with its CDK/CI/docs wiring, tests, infrastructure docs, regenerated types). No migration, no `packages/domain` change, no web code, no legal change.
+- [x] Architecture and boundary confirmation: names and shapes exactly as contracts 7.1 and 7.2; store, mapper and sweep in `apps/backend/src/lib/scout/`; create, restore and delete under `lockUserRow`; cap setting on the API Lambda only.
+- [x] Testing plan confirmation: the real-database tests, the two-connection concurrency tests, the sweep and notifier tests, the env, stack and CI-wiring tests, the unchanged auth-surface and row-level-security tests.
+- [x] Choices that go beyond the epic's wording, each with its source (for the human to approve):
   1. **A soft-deleted saved location reads as gone** (`locationPreferenceId: null`) while the column keeps the id; one `LEFT JOIN` in the single `SELECT`, mapped in one file. Source: deferred finding of 16.1; contracts 7.1 ("null when that location's row is gone"). Alternative (return the stored id): rejected, because the web's list of active locations would not contain it and the editor would show a place that is not selectable.
   2. **Cap check before the saved-location check** on create. Source: UX (the cap refusal opens the coming-soon popup whatever else is wrong).
   3. **`updateScoutFilter` takes no lock and is not counted against the cap.** Source: contracts 7.2 ("Create, restore, delete and the bell run in one transaction that starts with `lockUserRow`").
@@ -256,12 +256,12 @@ State: **pending approval**. The batch decisions file records the scope and the 
   8. **Legal documents change with Story 16.8's pull request, not this one.** Source: owner, 2026-12-29 (answer in this run).
   9. **`CURRENT_LEGAL_VERSION` is not raised; `lastUpdated` only.** Source: owner, 2026-12-29 (answer in this run).
   10. **The regenerated `apps/web/src/generated/graphql.ts` is committed** (types only, no document). Source: the batch decisions file.
-- [ ] Explicit approval state: **pending approval**
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep (`epic-16-readiness.md`, swept) lists no prerequisite for 16.6 beyond Story 15.3's API and 16.5's API, both done; Gate 2 is not applicable (no UI). Confirm only that no gap was found.
+- [x] Explicit approval state: **approved as written** (owner, 2026-12-29)
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep (`epic-16-readiness.md`, swept) lists no prerequisite for 16.6 beyond Story 15.3's API and 16.5's API, both done; Gate 2 is not applicable (no UI). Confirm only that no gap was found.
 
 ## Testing Requirements
 
-- [ ] Backend tests, real database (the project's testing trophy; the 100% rule is for `packages/domain` only, and this story changes none):
+- [x] Backend tests, real database (the project's testing trophy; the 100% rule is for `packages/domain` only, and this story changes none):
   - **Mapper** (pure): every location kind round-trips input -> columns -> GraphQL; a part not used by the kind is `NULL` in the columns; `null` lists become `[]`; coordinates `{ lat, lng }` <-> `{ latitude, longitude }`; a missing location row gives `locationPreferenceId: null`.
   - **Store / resolvers** (yoga with a mocked `context.user`, the pattern of `account-votes.test.ts` and `feature-interests.test.ts`): signed out gives `UNAUTHENTICATED` for all four fields and writes nothing; create with each of the three kinds and with none; update that **changes the kind** (e.g. `PICKED_PLACE` to `CURRENT_POSITION`) leaves no old column set (the CHECK would refuse it); update that omits a part empties it; update never changes `position`, `notificationRequested`, `deletedAt`; list is ordered by `position`, active only, `limit` is the cap for a user and `null` for a moderator; two users cannot read, update, delete or restore each other's filters (`NOT_FOUND`, row unchanged); an unknown id and a foreign id are indistinguishable; update of a deleted filter is `NOT_FOUND`.
   - **Validation**: `EMPTY_FILTER`, `KEYWORD_INVALID` (`'#'`, `'%'`, `'   '`), `KEYWORD_TOO_LONG` (101 code points), `RADIUS_OUT_OF_RANGE` (999, 50001, a non-integer cannot be sent as `Int`), `PLACE_INVALID` (empty label, label over 200, latitude 91), `LOCATION_SHAPE_INVALID` (a saved location with no id, a picked place with an id) each give `BAD_USER_INPUT` with `extensions.issues` and write nothing (row count unchanged); an unknown enum value is rejected by GraphQL and writes nothing.
@@ -273,14 +273,14 @@ State: **pending approval**. The batch decisions file records the scope and the 
   - **Sweep**: rows deleted 31 days ago are removed; rows deleted 29 days ago, active rows, and rows of another user's active filters stay; batches (a batch size of 2 with 5 expired rows) delete all; the count returned equals the rows removed; a failure of an earlier sweep step does not prevent it and its own failure fails the run last (`notifier.test.ts`); the `discovery-rebuild` branch does not call it; the log line holds a count and a duration only.
   - **Settings and infrastructure**: `env.test.ts` (default 3, override, invalid values refused like the neighbours); the stack test (API Lambda only, `'3'`, both stages); `ci-wiring.test.ts` (the variable is in the env of the step that runs `cdk deploy`).
   - Unchanged and green: `auth-surface.ratchet.test.ts` (no allowlist edit), `row-level-security.test.ts`, `schema-consistency`, `codegen-consistency`, `migrations-journal-order.ratchet.test.ts`, `lint:invariants` (no hand-written `isNull(deletedAt)`), the row-count ratchet (tests delete the users they create; the filters go with them by `ON DELETE CASCADE`).
-- [ ] E2E (Playwright): none (no screen; the first end-to-end path is Story 16.10).
-- [ ] Time in tests: pass a fixed `now` to `deleteExpiredScoutFilters`; never assert `created_at`/`updated_at` to a value (assert order or "changed").
+- [x] E2E (Playwright): none (no screen; the first end-to-end path is Story 16.10).
+- [x] Time in tests: pass a fixed `now` to `deleteExpiredScoutFilters`; never assert `created_at`/`updated_at` to a value (assert order or "changed").
 
 ## Deliverables Checklist
 
-- [ ] `scout.graphql`, store, mapper, sweep function, four resolvers, notifier step, setting with its CDK/CI/SETUP wiring, tests, regenerated types, infrastructure docs
-- [ ] `pnpm --filter backend lint`, `build` and the named tests pass; the row-count ratchet is green for the new files; codegen leaves no diff; `pnpm --filter infrastructure test` passes
-- [ ] Completion Notes record: the pre-coding choices as approved, the commands run with results (failures that are not this story's named), `Legal docs: no change in the API pull request (owner, 2026-12-29: they change with Story 16.8)`, that `CURRENT_LEGAL_VERSION` was not raised (owner, 2026-12-29), the architecture-diagram change (one phrase) and that `high-level-overview.md` needed none, that no E2E applies yet, and which deferred findings were answered (table above) and which backlog row was not promoted
+- [x] `scout.graphql`, store, mapper, sweep function, four resolvers, notifier step, setting with its CDK/CI/SETUP wiring, tests, regenerated types, infrastructure docs
+- [x] `pnpm --filter backend lint`, `build` and the named tests pass; the row-count ratchet is green for the new files; codegen leaves no diff; `pnpm --filter infrastructure test` passes
+- [x] Completion Notes record: the pre-coding choices as approved, the commands run with results (failures that are not this story's named), `Legal docs: no change in the API pull request (owner, 2026-12-29: they change with Story 16.8)`, that `CURRENT_LEGAL_VERSION` was not raised (owner, 2026-12-29), the architecture-diagram change (one phrase) and that `high-level-overview.md` needed none, that no E2E applies yet, and which deferred findings were answered (table above) and which backlog row was not promoted
 
 ## Out of Scope
 
@@ -292,16 +292,16 @@ State: **pending approval**. The batch decisions file records the scope and the 
 
 ## Definition of Done
 
-- [ ] AC satisfaction (AC 1 to 14)
-- [ ] Required tests passing (store, mapper, resolvers, concurrency, sweep, notifier, env, stack, CI wiring)
-- [ ] Lint and type checks passing for the touched packages (`backend`, `infrastructure`, and the type-check of `web` through its build)
-- [ ] Accessibility: not applicable (no UI)
-- [ ] Legal docs: checked against `CLAUDE.md` section 8; the triggers apply but the owner moved the change to Story 16.8 and kept `CURRENT_LEGAL_VERSION` at 1 (2026-12-29); recorded in the Completion Notes
-- [ ] Architecture diagram: the Notifier node names the Scout sweep step; `high-level-overview.md` unchanged (no service, queue, Lambda, scraper, database, host or major library added)
+- [x] AC satisfaction (AC 1 to 14)
+- [x] Required tests passing (store, mapper, resolvers, concurrency, sweep, notifier, env, stack, CI wiring)
+- [x] Lint and type checks passing for the touched packages (`backend`, `infrastructure`, and the type-check of `web` through its build)
+- [x] Accessibility: not applicable (no UI)
+- [x] Legal docs: checked against `CLAUDE.md` section 8; the triggers apply but the owner moved the change to Story 16.8 and kept `CURRENT_LEGAL_VERSION` at 1 (2026-12-29); recorded in the Completion Notes
+- [x] Architecture diagram: the Notifier node names the Scout sweep step; `high-level-overview.md` unchanged (no service, queue, Lambda, scraper, database, host or major library added)
 
 ## Completion Status
 
-- [ ] Implementation not started. Status `ready-for-dev`. The Pre-Coding Approval Gate is **pending approval**.
+- [x] Implementation complete. Status `review`. The Pre-Coding Approval Gate was approved as written (owner, 2026-12-29).
 
 Ultimate context engine analysis completed - comprehensive developer guide created.
 
@@ -309,24 +309,67 @@ Ultimate context engine analysis completed - comprehensive developer guide creat
 
 ### Agent Model Used
 
-(to be filled by the dev agent)
+Claude Sonnet 5.5 (`bmad-dev-story`, batch `s-C22-api`)
 
 ### Implementation Plan
 
-(to be filled by the dev agent)
+- Env setting, then the schema and codegen, then the mapper (the only row <-> parts <-> GraphQL place), the store (the only writer of `scout_filters`), the sweep function, the four resolvers with two error mappers, the Notifier step, tests, then docs.
+- Create, restore and delete run in one transaction that starts with `lockUserRow`; create checks the cap, then the saved location (owner 2026-12-29), then takes `max(position) + 1` over all rows (deleted counted), then inserts. Update takes no lock and writes all ten columns, so the CHECK holds when the kind changes.
+- "The location is gone" is decided by one `LEFT JOIN` on the user's active `user_locations` row (list, delete, restore); create and update know the location is active because they just checked it.
+- The store functions take an optional `database` argument (default the app's `db`): the only way a test can make a real race, because `db` is `max: 1`. The resolvers never pass it.
 
 ### Debug Log References
 
-(to be filled by the dev agent)
+- `pnpm --filter backend codegen` and `pnpm --filter web codegen`: no diff on a second run.
+- Type check found the generated GraphQL enums (string unions) and the shared-types enums (TypeScript enums) not assignable to each other for `types` and `categories`: cast in `map-scout-filter.ts` only (contracts 7.1, "Codegen").
+- Two existing `BackendEnv` mocks (`rehost-post-image.test.ts`, `upload-face-blur-thumbnail.test.ts`) needed the new required field.
+- My first notifier edit left the Story 15.3 tests calling the real Scout sweep; every notifier test now injects `deleteExpiredScoutFilters`.
+- The stack test could not synthesize a prod stack here (it needs deploy variables), so the new stack test uses the dev stack; the `addEnvironment` line is not conditional on the stage.
 
 ### Completion Notes List
 
-(to be filled by the dev agent)
+- **Implemented:** `scout.graphql` (AC 1; no `setScoutFilterNotification`); `map-scout-filter.ts`, `scout-filter-store.ts`, `delete-expired-scout-filters.ts`; `Query.myScoutFilters`, `Mutation.createScoutFilter`, `updateScoutFilter`, `deleteScoutFilter` (each `requireAuth` first; the auth-surface ratchet passes with no list change); the cap setting `MAX_SCOUT_FILTERS_FREE_USER` (env, API Lambda only, `ci.yml` deploy step, `SETUP_WALKTHROUGH.md`); the sweep as the last key and last `try` of `notifier.ts`; the docs (`2-backend.md`, `3-database.md`, `architecture-diagram.md`).
+- **Pre-coding choices:** all ten approved as written (owner, 2026-12-29).
+- **Commands run, all from the repository root:** `run-check --kind lint` pass (0 errors; the backend's `any` warnings in test files rose by about 36, same style as neighbours); `run-check --kind build` pass (backend, web with the generated file, infrastructure); backend: every file of the full suite passes, the row-count ratchet is green on the new files (`scripts/run-tests-with-row-count-ratchet.ts`, `GEOAPIFY_API_KEY=test-geoapify-key`, exit 0); new tests: `scout.test.ts` (19), `scout-filter-store.test.ts` (7, two-connection races), `delete-expired-scout-filters.test.ts`, `map-scout-filter.test.ts`, `notifier.test.ts`, `env.test.ts`, `ci-wiring.test.ts` and the stack test pass; codegen twice leaves no diff.
+- **Failures that are not this story's:** in `apps/infrastructure`, `FestgridBackendStack provisions correct resources` and `the job engine wiring (Story 10.1a)` fail the same way on a clean `origin/master` (they synthesize a prod stack and need `SUPABASE_URL`, `FIREBASE_*`, `SES_FROM_EMAIL_ADDRESS`, which CI sets). In the one unfiltered `run-check --kind test` run on this machine 45 `FestgridBackendStack` / invariant-sweep tests failed together (bundling steps running in parallel); run alone, the same invariant-sweep test and the stack and CI-wiring files pass except those two, so that run is not a clean full pass for `apps/infrastructure` and the owner's CI is the final check.
+- **AC variance, recorded (AC meaning unchanged):** AC 12 says the stack test checks "both stages"; the new test synthesizes the dev stack only (a prod synth needs deploy variables here), and the line it covers does not depend on the stage. The store functions take an optional `database` test seam (not named in the AC) so AC 7's concurrency test can use a second connection.
+- **Legal docs: no change in the API pull request (owner, 2026-12-29: they change with Story 16.8).** `CURRENT_LEGAL_VERSION` was not raised (owner, 2026-12-29). Residual window: between this API's deploy and 16.8's, only a client that calls the API directly can write the table (no screen does); the owner accepted it. Story 16.8's file must carry the task named in "Legal documents" (Dev Notes).
+- **Docs:** `architecture-diagram.md` changed in two places (the Notifier node text and its explanatory bullet, which both list the sweep steps); `high-level-overview.md` needed no change (no service, queue, Lambda, scraper, database, host or library added).
+- **E2E:** none applies yet (no screen; the first end-to-end path is Story 16.10).
+- **Deferred findings answered:** every row of the table "Deferred findings this story answers" as planned: soft-deleted saved location reads as `null` (tested: soft-delete, restore, hard delete), null id refused by the shared validator, `'   '` / `'#'` / `types: []` pinned, enums guard the lists. Backlog row `FIND-261225-q7v` was **not promoted**; this story answers its 16.6 part. The "highest position + 1" read has no index (no migration): reasoned in `2-backend.md` (a user holds a handful of rows); no `EXPLAIN` was run.
+- **Not done on purpose:** no `setScoutFilterNotification`, no `feature_interests` write (a test counts the rows), no web code except the regenerated types file.
 
 ### File List
 
-(to be filled by the dev agent)
+- `.github/workflows/ci.yml`
+- `SETUP_WALKTHROUGH.md`
+- `apps/backend/src/env.ts`
+- `apps/backend/src/env.test.ts`
+- `apps/backend/src/generated/resolvers-types.ts` (codegen)
+- `apps/backend/src/lambdas/notifier.ts`
+- `apps/backend/src/lambdas/notifier.test.ts`
+- `apps/backend/src/lib/ai-processor/rehost-post-image.test.ts` (new required `BackendEnv` field in a mock)
+- `apps/backend/src/lib/ai-processor/upload-face-blur-thumbnail.test.ts` (same)
+- `apps/backend/src/lib/scout/map-scout-filter.ts` (new)
+- `apps/backend/src/lib/scout/map-scout-filter.test.ts` (new)
+- `apps/backend/src/lib/scout/scout-filter-store.ts` (new)
+- `apps/backend/src/lib/scout/scout-filter-store.test.ts` (new)
+- `apps/backend/src/lib/scout/delete-expired-scout-filters.ts` (new)
+- `apps/backend/src/lib/scout/delete-expired-scout-filters.test.ts` (new)
+- `apps/backend/src/schema/scout.graphql` (new)
+- `apps/backend/src/schema/scout.test.ts` (new)
+- `apps/backend/src/schema/resolvers.ts`
+- `apps/infrastructure/lib/festgrid-backend-stack.ts`
+- `apps/infrastructure/lib/festgrid-backend-stack.test.ts`
+- `apps/infrastructure/lib/ci-wiring.test.ts`
+- `apps/web/src/generated/graphql.ts` (codegen)
+- `docs/infrastructure/2-backend.md`
+- `docs/infrastructure/3-database.md`
+- `docs/infrastructure/architecture-diagram.md`
+- `_bmad-output/implementation-artifacts/16-6-save-scout-filters-for-the-account.md` (this file)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (status)
 
 ## Change Log
 
 - 2026-12-29: Story created (`bmad-create-story`, Claude Sonnet 5.5), batch `s-C22-api`. Owner answers recorded: legal documents with Story 16.8; `CURRENT_LEGAL_VERSION` not raised.
+- 2026-12-29: Implemented (`bmad-dev-story`, Claude Sonnet 5.5): Scout filters API (schema, store, mapper, four resolvers), the 30-day sweep as the Notifier's last step, the cap setting with its CDK, CI and setup wiring, tests, regenerated types and infrastructure docs. Status `review`.

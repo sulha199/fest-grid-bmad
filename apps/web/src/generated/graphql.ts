@@ -1015,12 +1015,14 @@ export type Mutation = {
   clearAccountDefaultLocation: SocialMediaAccountProfile;
   clearViewHistory: Scalars['Boolean']['output'];
   createApiKey: ApiKey;
+  createScoutFilter: ScoutFilter;
   createUserLocation: UserLocation;
   createWidget: Widget;
   deleteAIEventFilter: AiEventFilter;
   deleteApiKey: ApiKey;
   deleteEventPermanently: Scalars['Boolean']['output'];
   deleteOutboundLinkBlock: OutboundLinkBlock;
+  deleteScoutFilter: ScoutFilterChange;
   deleteUnprocessedPayload: Scalars['Boolean']['output'];
   deleteUserLocation: UserLocation;
   deleteWidget: Widget;
@@ -1088,6 +1090,7 @@ export type Mutation = {
    */
   undoEventMerge: Event;
   unregisterFcmToken: Scalars['Boolean']['output'];
+  updateScoutFilter: ScoutFilter;
   updateUserLocation: UserLocation;
   updateUserSettings: UserSettings;
   updateUserTimezone: Scalars['Boolean']['output'];
@@ -1131,6 +1134,11 @@ export type MutationCreateApiKeyArgs = {
 };
 
 
+export type MutationCreateScoutFilterArgs = {
+  input: ScoutFilterInput;
+};
+
+
 export type MutationCreateUserLocationArgs = {
   input: CreateUserLocationInput;
 };
@@ -1159,6 +1167,12 @@ export type MutationDeleteEventPermanentlyArgs = {
 
 
 export type MutationDeleteOutboundLinkBlockArgs = {
+  action: SoftDeleteAction;
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationDeleteScoutFilterArgs = {
   action: SoftDeleteAction;
   id: Scalars['ID']['input'];
 };
@@ -1414,6 +1428,12 @@ export type MutationUndoEventMergeArgs = {
 
 export type MutationUnregisterFcmTokenArgs = {
   token: Scalars['String']['input'];
+};
+
+
+export type MutationUpdateScoutFilterArgs = {
+  id: Scalars['ID']['input'];
+  input: ScoutFilterInput;
 };
 
 
@@ -1680,6 +1700,7 @@ export type Query = {
   myJobs: JobConnection;
   myLocations: Array<UserLocation>;
   myReports: Array<Report>;
+  myScoutFilters: ScoutFilterList;
   mySettings: UserSettings;
   mySubscriptions: Array<Subscription>;
   myWidgets: Array<Widget>;
@@ -2168,6 +2189,71 @@ export enum ScheduleStage {
 export enum ScheduleTimezoneStatus {
   NeedsClarification = 'NEEDS_CLARIFICATION',
   Resolved = 'RESOLVED'
+}
+
+export type ScoutFilter = {
+  __typename?: 'ScoutFilter';
+  categories: Array<EventCategory>;
+  createdAt: Scalars['String']['output'];
+  deletedAt?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  keyword?: Maybe<Scalars['String']['output']>;
+  location?: Maybe<ScoutFilterLocation>;
+  notificationRequested: Scalars['Boolean']['output'];
+  position: Scalars['Int']['output'];
+  time?: Maybe<ScoutTimeWindow>;
+  types: Array<EventType>;
+  updatedAt: Scalars['String']['output'];
+};
+
+export type ScoutFilterChange = {
+  __typename?: 'ScoutFilterChange';
+  filter: ScoutFilter;
+  interestChange: FeatureInterestChange;
+};
+
+export type ScoutFilterInput = {
+  categories?: InputMaybe<Array<EventCategory>>;
+  keyword?: InputMaybe<Scalars['String']['input']>;
+  location?: InputMaybe<ScoutFilterLocationInput>;
+  time?: InputMaybe<ScoutTimeWindow>;
+  types?: InputMaybe<Array<EventType>>;
+};
+
+export type ScoutFilterList = {
+  __typename?: 'ScoutFilterList';
+  items: Array<ScoutFilter>;
+  limit?: Maybe<Scalars['Int']['output']>;
+};
+
+export type ScoutFilterLocation = {
+  __typename?: 'ScoutFilterLocation';
+  coordinates?: Maybe<Coordinates>;
+  kind: ScoutLocationKind;
+  label?: Maybe<Scalars['String']['output']>;
+  locationPreferenceId?: Maybe<Scalars['ID']['output']>;
+  radiusMeters: Scalars['Int']['output'];
+};
+
+export type ScoutFilterLocationInput = {
+  coordinates?: InputMaybe<CoordinatesInput>;
+  kind: ScoutLocationKind;
+  label?: InputMaybe<Scalars['String']['input']>;
+  locationPreferenceId?: InputMaybe<Scalars['ID']['input']>;
+  radiusMeters: Scalars['Int']['input'];
+};
+
+export enum ScoutLocationKind {
+  CurrentPosition = 'CURRENT_POSITION',
+  PickedPlace = 'PICKED_PLACE',
+  SavedLocation = 'SAVED_LOCATION'
+}
+
+export enum ScoutTimeWindow {
+  Next_7Days = 'NEXT_7_DAYS',
+  ThisMonth = 'THIS_MONTH',
+  ThisWeekend = 'THIS_WEEKEND',
+  Today = 'TODAY'
 }
 
 export type ScraperActorRun = {

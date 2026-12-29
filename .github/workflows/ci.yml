@@ -622,4 +622,6 @@ jobs:
           DEDUP_MONTH_PLACEHOLDER: ${{ vars.DEDUP_MONTH_PLACEHOLDER }}
           # Story 15.2 (AD-69): unset means off; "true" turns Personalized Discovery on (the stack's default is 'false'). Set it only after the counsel review of AD-69.
           DISCOVERY_PERSONALIZATION_ENABLED: ${{ vars.DISCOVERY_PERSONALIZATION_ENABLED }}
+          # Story 16.6 (AD-73 rule 7): the Scout filter cap for a user who is not a moderator; unset means the stack's default, 3. API Lambda only.
+          MAX_SCOUT_FILTERS_FREE_USER: ${{ vars.MAX_SCOUT_FILTERS_FREE_USER }}
         run: pnpm --filter infrastructure exec cdk deploy FestgridBackendStack-prod --require-approval never

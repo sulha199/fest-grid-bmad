@@ -10,6 +10,17 @@ import { buildOptimizedDrizzleSelect, buildDrizzleWhere, activeOnly, getRequeste
 import { requireAuth, requireModerator, type GraphQLContext } from '../lib/auth/context.js';
 import { setFeatureInterestRow, listFeatureInterestIds } from '../lib/feature-interests/feature-interest-store.js';
 import { assertSettableFeatureId } from '../lib/feature-interests/assert-settable-feature-id.js';
+import { ScoutFilterCapReachedError, normalizeScoutFilterParts, validateScoutFilterParts } from '@festgrid/domain/scout';
+import { scoutFilterInputToParts, scoutFilterRowToGraphQL } from '../lib/scout/map-scout-filter.js';
+import {
+  listScoutFilters,
+  createScoutFilter as createScoutFilterRow,
+  updateScoutFilter as updateScoutFilterRow,
+  changeScoutFilterDeletion,
+  ScoutFilterNotFoundError,
+  ScoutFilterLocationNotFoundError,
+  ScoutFilterStateTransitionError,
+} from '../lib/scout/scout-filter-store.js';
 import { buildEventAccountMatchCondition } from '../lib/events/event-account-match.js';
 import { buildEventFieldMap, buildEventListVisibilityConditions, buildDefaultEventDateOrder, eventListRowProjection, mainSchedulesOnly, flaggedOrNoFlaggedRowSql, pastRowRangeSql } from '../lib/events/event-list-conditions.js';
 import { deleteRegistrationPhonesOfEvent, removeLinkOptionsNotListed } from '../lib/events/registration-options.js';
@@ -260,6 +271,36 @@ function toSubscriptionCapGraphQLError(err: unknown): unknown {
     });
   }
   return err;
+}
+
+/**
+ * Story 16.6 (contracts 7.1): the Scout filter store's typed refusals become the GraphQL errors of the table. Every message is a fixed
+ * sentence (never a part of a filter, a place or an id); numbers and issue codes go in `extensions` only.
+ */
+function toScoutFilterGraphQLError(err: unknown): unknown {
+  if (err instanceof ScoutFilterCapReachedError) {
+    return new GraphQLError(err.message, { extensions: { code: 'SCOUT_FILTER_CAP_REACHED', activeCount: err.activeCount, cap: err.cap } });
+  }
+  if (err instanceof ScoutFilterLocationNotFoundError) {
+    return new GraphQLError(err.message, { extensions: { code: 'NOT_FOUND', issues: ['LOCATION_NOT_FOUND'] } });
+  }
+  if (err instanceof ScoutFilterNotFoundError) {
+    return new GraphQLError(err.message, { extensions: { code: 'NOT_FOUND' } });
+  }
+  if (err instanceof ScoutFilterStateTransitionError) {
+    return new GraphQLError(err.message, { extensions: { code: 'INVALID_STATE_TRANSITION' } });
+  }
+  return err;
+}
+
+/** Normalizes then validates the five parts of a create or update BEFORE any database statement; `BAD_USER_INPUT` + `issues` when not valid. */
+function prepareScoutFilterParts(input: Parameters<typeof scoutFilterInputToParts>[0]) {
+  const parts = normalizeScoutFilterParts(scoutFilterInputToParts(input));
+  const issues = validateScoutFilterParts(parts);
+  if (issues.length > 0) {
+    throw new GraphQLError('Scout filter is not valid', { extensions: { code: 'BAD_USER_INPUT', issues } });
+  }
+  return parts;
 }
 
 function formatSubscription(row: any): any {
@@ -527,6 +568,34 @@ export const resolvers: Resolvers = {
     },
   },
   Mutation: {
+    // Story 16.6 (AD-73 rules 6 to 8, contracts 7.1) -- the four Scout filter fields: signed in first, the owner is the session, never an argument.
+    createScoutFilter: async (_, { input }, context) => {
+      const authUser = requireAuth(context);
+      const parts = prepareScoutFilterParts(input);
+      try {
+        return scoutFilterRowToGraphQL(await createScoutFilterRow({ userId: authUser.userId, parts }));
+      } catch (err) {
+        throw toScoutFilterGraphQLError(err);
+      }
+    },
+    updateScoutFilter: async (_, { id, input }, context) => {
+      const authUser = requireAuth(context);
+      const parts = prepareScoutFilterParts(input);
+      try {
+        return scoutFilterRowToGraphQL(await updateScoutFilterRow({ userId: authUser.userId, id, parts }));
+      } catch (err) {
+        throw toScoutFilterGraphQLError(err);
+      }
+    },
+    deleteScoutFilter: async (_, { id, action }, context) => {
+      const authUser = requireAuth(context);
+      try {
+        const { row, activeSavedLocationId, interestChange } = await changeScoutFilterDeletion({ userId: authUser.userId, id, action });
+        return { filter: scoutFilterRowToGraphQL({ row, activeSavedLocationId }), interestChange };
+      } catch (err) {
+        throw toScoutFilterGraphQLError(err);
+      }
+    },
     // Story 16.5 (AD-74 rules 3 to 5) -- signed in; the user is the session, never an argument. Refuses unknown ids and the bell id. One statement.
     setFeatureInterest: async (_, { featureId, interested }: { featureId: string; interested: boolean }, context) => {
       const authUser = requireAuth(context);
@@ -3248,6 +3317,13 @@ export const resolvers: Resolvers = {
     },
   },
   Query: {
+    // Story 16.6 (AD-73) -- the caller's own ACTIVE filters by position, one SELECT. `limit` is the cap for a user and null for a moderator
+    // (the role comes from the session: no extra statement). `[]` for a user with none.
+    myScoutFilters: async (_, __, context) => {
+      const authUser = requireAuth(context);
+      const rows = await listScoutFilters(authUser.userId);
+      return { items: rows.map(scoutFilterRowToGraphQL), limit: authUser.role === 'moderator' ? null : loadBackendEnv().maxScoutFiltersFreeUser };
+    },
     // Story 16.5 (AD-74) -- the caller's own coming-soon entries, known ids only, in a fixed order. One SELECT.
     myFeatureInterests: async (_, __, context) => {
       const authUser = requireAuth(context);
