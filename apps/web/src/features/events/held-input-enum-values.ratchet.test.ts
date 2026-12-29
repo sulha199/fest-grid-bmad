@@ -43,28 +43,27 @@ export function mentionsHold(source: string, names: RegExp): boolean {
   return names.test(source)
 }
 
-describe("held input enum values (Story 11.27, lifted by Story 11.28, put back for PUBLIC_SERVICE by Story 11.39)", () => {
-  it("the web holds exactly PUBLIC_SERVICE until Story 11.40 lifts it after the Story 11.39 deploy", () => {
-    // Holding a value is a deploy-order decision the owner takes (the web deploys before the API); it is not an edit to make a test pass.
+describe("held input enum values (Story 11.27, lifted by Story 11.28, held for PUBLIC_SERVICE by Story 11.39, lifted by Story 11.40)", () => {
+  it("the web holds nothing (Story 11.40 lifted the PUBLIC_SERVICE hold after the Story 11.39 deploy)", () => {
+    // Putting a value back is a deploy-order decision the owner takes (the web deploys before the API); it is not an edit to make a test pass.
     expect(
       [...HELD_INPUT_ENUM_VALUES],
-      "HELD_INPUT_ENUM_VALUES holds PUBLIC_SERVICE (Story 11.39; Story 11.40 lifts it). Changing it is a deploy-order decision for the owner: do not edit this list to make a test pass.",
-    ).toEqual([EventType.PUBLIC_SERVICE])
+      "HELD_INPUT_ENUM_VALUES is empty (Story 11.40). Putting a value back is a deploy-order decision for the owner: do not edit this list to make a test pass.",
+    ).toEqual([])
   })
 
-  it("every type except the held one and every category is offered, in declaration order; `keep` releases a held value an edited event already carries", () => {
+  it("every type and every category is offered, in declaration order; `keep` adds nothing", () => {
     const types = Object.values(EventType)
     const categories = Object.values(EventCategory)
-    const offered = types.filter((type) => type !== EventType.PUBLIC_SERVICE)
     expect(types).toHaveLength(14)
     expect(categories).toHaveLength(25)
-    expect(withoutHeldInputValues(types)).toEqual(offered)
+    expect(withoutHeldInputValues(types)).toEqual(types)
     expect(withoutHeldInputValues(categories)).toEqual(categories)
     expect(withoutHeldInputValues(types, ["PUBLIC_SERVICE"])).toEqual(types)
-    expect(withoutHeldInputValues(types, ["ACTIVITY"])).toEqual(offered)
+    expect(withoutHeldInputValues(types, ["ACTIVITY"])).toEqual(types)
     expect(withoutHeldInputValues(categories, ["PARENTING"])).toEqual(categories)
     expect(withoutHeldInputValues(types)).toContain("ACTIVITY")
-    expect(withoutHeldInputValues(types)).not.toContain("PUBLIC_SERVICE")
+    expect(withoutHeldInputValues(types)).toContain("PUBLIC_SERVICE")
     expect(types[types.length - 1]).toBe("OTHER")
     expect(types[types.length - 2]).toBe("PUBLIC_SERVICE")
     expect(withoutHeldInputValues(categories)).toEqual(expect.arrayContaining(["PARENTING", "NATURE_AND_ADVENTURE"]))

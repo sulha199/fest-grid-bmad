@@ -6,6 +6,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import enMessages from '../../../../../locales/en.json';
 import AccountContent from './account-content';
+import { openFilterDrawer } from '@/test-utils/filter-drawer';
 
 const mockRouterPush = vi.fn();
 const mockPosthogCapture = vi.fn();
@@ -249,6 +250,21 @@ const renderWithProviders = (ui: React.ReactElement) => {
 
     const call = mockRequestSpy.mock.calls.find((args: any) => args[1]?.limit === 10);
     expect(call?.[1].timezone).toEqual(expect.any(String));
+  });
+
+  // Story 11.40: the Story 11.39 web hold on PUBLIC_SERVICE is lifted; the account page offers the type and a pick reaches the query.
+  it('offers Public Service in the type list and a pick reaches the list query as PUBLIC_SERVICE', async () => {
+    renderWithProviders(
+      <AccountContent platformSlug="ig" profile={defaultProfile} />
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Account Event 1')).toBeInTheDocument();
+    });
+    openFilterDrawer();
+    fireEvent.click(screen.getByRole('button', { name: /^Type/ }));
+    mockRequestSpy.mockClear();
+    fireEvent.click(await screen.findByRole('button', { name: 'Public Service' }));
+    await waitFor(() => expect(JSON.stringify(mockRequestSpy.mock.calls.at(-1)?.[1])).toContain('PUBLIC_SERVICE'));
   });
 
   it('never renders the account profile avatar URL inside an event card image slot (Story 3.7c AC2)', async () => {
