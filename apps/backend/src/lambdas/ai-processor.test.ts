@@ -35,6 +35,10 @@ test('ai-processor lambda poll-and-drain branch', async (t) => {
   const originalCallGeminiSeam = callGeminiSeam;
   const originalMarkPostExtractedSeam = markPostExtractedSeam;
   const originalQueueUrl = process.env.AI_PROCESSING_QUEUE_URL;
+  // The tick's requeue pass would take other tests' and the seed's posts from the shared database: switched off here (it has its own
+  // tests); it still logs its line, which shows the tick runs it.
+  const originalRequeueLimit = process.env.EXTRACTION_REQUEUE_BATCH_LIMIT;
+  process.env.EXTRACTION_REQUEUE_BATCH_LIMIT = '0';
   // An empty receive consults the queue depth: stub it as drained so no test reaches the real SQS client.
   setGetQueueDepth(async () => 0);
 
@@ -45,6 +49,18 @@ test('ai-processor lambda poll-and-drain branch', async (t) => {
     setCallGeminiSeam(originalCallGeminiSeam);
     setMarkPostExtractedSeam(originalMarkPostExtractedSeam);
     process.env.AI_PROCESSING_QUEUE_URL = originalQueueUrl;
+    if (originalRequeueLimit === undefined) delete process.env.EXTRACTION_REQUEUE_BATCH_LIMIT;
+    else process.env.EXTRACTION_REQUEUE_BATCH_LIMIT = originalRequeueLimit;
+  });
+
+  await t.test('every tick runs the requeue pass', async (st) => {
+    const info = st.mock.method(console, 'info', () => {});
+    process.env.AI_PROCESSING_QUEUE_URL = 'https://sqs.mock-ai-processing-queue';
+    setReceiveSqsMessages(async () => []);
+
+    await handler({ jobType: 'poll-and-drain' } as any, {} as any);
+
+    assert.ok(info.mock.calls.some((call) => String(call.arguments[0]).startsWith('[requeue-stranded] ')));
   });
 
   await t.test('polls AI_PROCESSING_QUEUE_URL and forwards each message to processAiJob', async () => {

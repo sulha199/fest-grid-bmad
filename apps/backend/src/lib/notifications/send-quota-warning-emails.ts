@@ -35,6 +35,7 @@ export async function sendQuotaWarningEmails(
         userName,
         queuedPostCount: user.queuedPostCount,
         queuedDays: thresholdDays,
+        windowDays: env.extractionRequeueWindowDays,
         apiKeyManagementUrl,
       });
 

@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-27"
+last_updated: "2026-12-28"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -4364,7 +4364,7 @@ items:
      title: "Main extraction can repeat one slideRoles value until the output cap, losing the whole answer",
      ref: [implementation-artifacts/11-27-add-the-activity-type-and-the-parenting-and-nature-and-adventure-categories-through-the-replay-gate.md],
      touches: [app:backend],
-     note: "Seen in Story 11.27 gates, in the production prompt too. A maxItems limit made a multi-event post collapse; any change needs the replay gate."}
+     note: "11.27 gates, production prompt too. A maxItems limit collapsed a multi-event post; changes need the replay gate. 2026-12-28: 14 of 16 cut-off prod answers were repeats; reruns added, cause not fixed."}
 
   IDEA-261224-td8:
     {type: idea, status: backlog, created: 2026-12-24,
@@ -4935,3 +4935,31 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:settings],
      note: "Deferred from: slice review C17 (round 2) (2026-12-28). About 14 findings."}
+
+  FIND-261228-oyi:
+    {type: finding, status: backlog, created: 2026-12-28, impact: internal, effort: s,
+     title: "The extraction prompt allows 10 events per post while the stepped path's code cap is 25 per request",
+     ref: [implementation-artifacts/findings-truncated-extraction-2026-12-28.md, apps/backend/src/lib/ai-processor/build-gemini-request.ts],
+     touches: [app:backend, cross:ai-extraction],
+     note: "MAX_EXTRACTED_EVENTS_PER_POST is 10 and not set in CDK; the prompt quotes it. Changing the prompt needs the replay gate."}
+
+  FIND-261228-89q:
+    {type: finding, status: backlog, created: 2026-12-28, impact: user-visible, effort: s,
+     title: "A post first finished by the daily Claude re-read gets no thumbnail or image rehost",
+     ref: [implementation-artifacts/findings-truncated-extraction-2026-12-28.md, apps/backend/src/lib/moderation-bridge/reextract/pending.ts],
+     touches: [app:backend, web:posts],
+     note: "Only the first automatic request rehosts the image and uploads the thumbnail (processAiJob)."}
+
+  FIND-261228-71d:
+    {type: finding, status: backlog, created: 2026-12-28, impact: internal, effort: s,
+     title: "Requeue review leftovers: no second call for re-read events, truncation history lost after a passing fault, invalid_credential counted but never requeued",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: quick-dev of extraction-requeue (2026-12-28). 3 findings."}
+
+  IDEA-261228-fnh:
+    {type: idea, status: backlog, created: 2026-12-28, impact: user-visible, effort: m,
+     title: "Show the schedule rows on the list card of one event that has 2 or more different dates",
+     ref: [implementation-artifacts/backlog/IDEA-261228-fnh-list-card-shows-the-schedules-of-one-event.md],
+     touches: [web:events, pkg:ui],
+     note: "Owner chose it on 2026-12-28. Not an event group, so AD-63 does not change; proposed as separate from Epic 13."}

@@ -1924,3 +1924,15 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - The screen is not in `design-artifacts/` yet (EXPERIENCE.md, DESIGN.md): the next `bmad-ux` run records it.
 - Closed by Story 17.1a: the web fallback of `personalizationEnabled` is `false` (the "reconcile the default" item of the story-15-10 round 2 section) and the Personalization Data text is in the four legal files. Decided with 17.1a: the API still accepts `acceptConsent(personalization: true)` while the server switch is off (nothing is built then); the web never draws the box in that case.
 - The optional box waits for `getMySettings`; while that read is pending the screen draws the group invisibly at its real height and "Continue" waits (at most 3 s), so a screen whose settings read fails or says "not available" shows a gap of that height until the answer (or the 3 s) ends the wait. (Follow-up round: no longer a blank placeholder.)
+
+## Deferred from: quick-dev of extraction-requeue (2026-12-28)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-extraction-requeue.md`
+  summary: Events written by a Claude re-read (queue or on request) get no post-extraction call, so they lack location keywords, core event name, activity type, registration audience, participation mode and tiers.
+  evidence: `lib/moderation-bridge/reextract/run.ts` builds the preview straight from the payload; only `generate-reextraction-preview.ts` and `process-ai-job.ts` make that call. Existing bridge behaviour, now also reaching posts that never had events.
+- source_spec: `_bmad-output/implementation-artifacts/spec-extraction-requeue.md`
+  summary: A passing fault between the reruns of a cut-off answer replaces the recorded reason, so the next request drops back to the small cap, and a post whose last failure is that fault is requeued daily instead of reaching the Claude queue.
+  evidence: `usesLargeOutputCap` reads only the last recorded reason and the attempt count; bounded by 5 attempts a day and the 14 day window.
+- source_spec: `_bmad-output/implementation-artifacts/spec-extraction-requeue.md`
+  summary: A post given up with `invalid_credential` is counted in the warning email but never requeued, so fixing the key alone does not process it.
+  evidence: `get-users-with-stale-queued-posts.ts` counts the reason, `REQUEUE_TRANSIENT_SITUATIONS` does not hold it. Rare: a rejected key usually ends as `rate_limited` in the key loop.

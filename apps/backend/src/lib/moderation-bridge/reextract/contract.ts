@@ -18,6 +18,8 @@ export const RESCRAPE_MODES = ['auto', 'always', 'never'] as const;
 export type RescrapeMode = (typeof RESCRAPE_MODES)[number];
 
 export const REEXTRACT_MAX_SLUGS = 10;
+/** Posts of one export of the pending queue: each carries its images in the job log. */
+export const REEXTRACT_MAX_PENDING = 5;
 const MIN_SECRET_LENGTH = 32;
 const MAX_PAYLOAD_BYTES = 5 * 1024 * 1024;
 /** GitHub's limit on the inputs of one dispatch. */
@@ -35,6 +37,23 @@ export function parseSlugs(value: string | undefined): string[] {
     throw new ModerationBridgeInputError(`slugs must be 1 to ${REEXTRACT_MAX_SLUGS} comma-separated event slugs`);
   }
   return slugs;
+}
+
+export function parsePending(value: string): number {
+  if (!/^[1-9][0-9]?$/.test(value) || Number(value) > REEXTRACT_MAX_PENDING) {
+    throw new ModerationBridgeInputError(`pending must be 1 to ${REEXTRACT_MAX_PENDING}`);
+  }
+  return Number(value);
+}
+
+/** The ids a run of the pending queue has already handled or had to leave. */
+export function parseExclude(value: string | undefined): string[] {
+  if (value === undefined) return [];
+  const ids = value.split(',').map((id) => id.trim()).filter(Boolean);
+  if (ids.length === 0 || ids.length > 50 || ids.some((id) => !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))) {
+    throw new ModerationBridgeInputError('exclude must be 1 to 50 post ids');
+  }
+  return ids;
 }
 
 export function parseShortcode(value: string | undefined): string {
@@ -72,10 +91,11 @@ export function openInput(sealed: string | undefined, key: Buffer, shortcode: st
 }
 
 export type ReextractRequest =
-  | { op: 'export'; slugs: string[]; rescrape: RescrapeMode }
+  /** Either the posts behind `slugs`, or the first `pending` posts waiting for a Claude re-read (`pending.ts`). */
+  | { op: 'export'; slugs: string[]; pending?: number; exclude?: string[]; rescrape: RescrapeMode }
   | { op: 'validate' | 'apply'; shortcode: string; payload: unknown };
 
-/** `export`: `{ slugs: "a,b", rescrape? }`. `validate` and `apply`: `{ shortcode, keyTag, payload }`. No other key. */
+/** `export`: `{ slugs: "a,b", rescrape? }` or `{ pending: "3", exclude?, rescrape? }`. `validate` and `apply`: `{ shortcode, keyTag, payload }`. No other key. */
 export function parseReextractRequest(
   op: 'export' | 'validate' | 'apply',
   json: string | undefined,
@@ -89,13 +109,19 @@ export function parseReextractRequest(
   } catch {
     throw new ModerationBridgeInputError('decisions is not valid JSON');
   }
-  const allowed = op === 'export' ? ['slugs', 'rescrape'] : ['shortcode', 'keyTag', 'payload'];
+  const allowed = op === 'export' ? ['slugs', 'pending', 'exclude', 'rescrape'] : ['shortcode', 'keyTag', 'payload'];
   if (record === null || typeof record !== 'object' || Object.entries(record).some(([key, value]) => !allowed.includes(key) || typeof value !== 'string')) {
     throw new ModerationBridgeInputError(`decisions of reextract ${op} takes the text keys: ${allowed.join(', ')}`);
   }
   const text = record as Record<string, string | undefined>;
   if (op === 'export') {
     derivePayloadKey(secret, runTag, 'check'); // fail before any scrape when the secret is missing
+    if (text.pending !== undefined) {
+      if (text.slugs !== undefined) throw new ModerationBridgeInputError('export takes slugs or pending, not both');
+      const exclude = parseExclude(text.exclude);
+      return { op, slugs: [], pending: parsePending(text.pending), ...(exclude.length ? { exclude } : {}), rescrape: parseRescrapeMode(text.rescrape) };
+    }
+    if (text.exclude !== undefined) throw new ModerationBridgeInputError('exclude goes with pending only');
     return { op, slugs: parseSlugs(text.slugs), rescrape: parseRescrapeMode(text.rescrape) };
   }
   const shortcode = parseShortcode(text.shortcode);
