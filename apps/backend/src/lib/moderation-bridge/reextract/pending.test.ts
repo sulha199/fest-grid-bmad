@@ -54,6 +54,7 @@ test('lists stranded cut-off posts and over-limit posts, newest first, and nothi
   const stuck = await fx.makePost(accountId, stuckValues(2));
   const over = await fx.makePost(accountId, { createdAt: ago(3), isExtracted: true, extractedEventCount: 10 });
   await audit(over.id, 30, 10);
+  const deadImages = await fx.makePost(accountId, { ...stuckValues(3.5), extractionFailureReason: 'image_expired' });
 
   // Excluded: older than the window, a retry still due, another give-up reason, a chain in flight, everything kept, within the limit.
   await fx.makePost(accountId, stuckValues(15 * 24));
@@ -68,6 +69,7 @@ test('lists stranded cut-off posts and over-limit posts, newest first, and nothi
   assert.deepEqual(await listed(), [
     [stuck.id, 'stuck'],
     [over.id, 'over_limit'],
+    [deadImages.id, 'dead_images'],
   ]);
   const [first, second] = await findPendingRereads({ limit: 50, now: NOW });
   assert.equal(first.claimedEvents, null);

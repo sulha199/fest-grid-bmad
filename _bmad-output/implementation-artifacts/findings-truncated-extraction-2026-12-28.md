@@ -46,6 +46,10 @@ What follows from it:
 - Hence: the same request once more, then once at 32768, then give up and leave the post to the daily Claude re-read.
 - `gemini-3.5-flash-lite` allows 65,536 output tokens, and thinking tokens count against the same limit (Google's model documentation).
 
+## Dead image links (found in review, reproduced on local Postgres)
+
+A post with an expired image link, enqueued, is sent as caption text only; whatever the model answers (with a stub: not an event) marks it extracted and, for a curator account, removes its caption. Instagram links die within days, and the requeue reaches back 14, so the requeue now records such a post as `image_expired` for the Claude re-read instead.
+
 ## Noticed on the way, not changed here
 
 - The prompt tells the model to extract no more than `MAX_EXTRACTED_EVENTS_PER_POST` (10) events for the post, also on the stepped path, whose code cap is 25 per request. Changing the prompt needs the replay gate.

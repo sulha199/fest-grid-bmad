@@ -3,11 +3,12 @@
  * through: the recent posts the automatic extraction could not finish. Computed from stored data, so there is no queue to fill:
  *
  * - `stuck`: the answer was still cut off after every rerun (usually the model repeating one value);
+ * - `dead_images`: its image links died before it was ever read, so the requeue set it aside (the export fetches fresh images);
  * - `over_limit`: extracted, but the model counted more events than the per-post limit and than were kept.
  *
  * A post leaves it once Claude has re-read it, which leaves one `extraction_audit_logs` row under `CLAUDE_REREAD_MODEL`.
  */
-import { and, desc, eq, gte, isNotNull, isNull, lt, notExists, notInArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, notExists, notInArray, or, sql } from 'drizzle-orm';
 import { extractionAuditLogs, posts, socialMediaAccountProfiles } from '@festgrid/database';
 import { computeClaimCutoff, isPostGroupingReason } from '@festgrid/domain/posts';
 import { db } from '../../../db/client.js';
@@ -23,7 +24,7 @@ export type DismissOutcome = (typeof DISMISS_OUTCOMES)[number];
 
 export interface PendingReread {
   postId: string;
-  reason: 'stuck' | 'over_limit';
+  reason: 'stuck' | 'dead_images' | 'over_limit';
   /** The most events the model ever counted for the post; null when it never said. */
   claimedEvents: number | null;
   extractedEvents: number;
@@ -47,7 +48,7 @@ export async function findPendingRereads({
 
   const stuck = and(
     eq(posts.isExtracted, false),
-    eq(posts.extractionFailureReason, 'truncated'),
+    inArray(posts.extractionFailureReason, ['truncated', 'image_expired']),
     isNull(posts.extractionNextAttemptAt),
     or(isNull(posts.queuedForExtractionAt), lt(posts.queuedForExtractionAt, claimCutoff))
   );
@@ -58,7 +59,13 @@ export async function findPendingRereads({
   );
 
   const rows = await db
-    .select({ postId: posts.id, isExtracted: posts.isExtracted, claimedEvents: claimed, extractedEvents: posts.extractedEventCount })
+    .select({
+      postId: posts.id,
+      isExtracted: posts.isExtracted,
+      failureReason: posts.extractionFailureReason,
+      claimedEvents: claimed,
+      extractedEvents: posts.extractedEventCount,
+    })
     .from(posts)
     .where(
       and(
@@ -81,7 +88,7 @@ export async function findPendingRereads({
 
   return rows.map((row) => ({
     postId: row.postId,
-    reason: row.isExtracted ? 'over_limit' : 'stuck',
+    reason: row.isExtracted ? 'over_limit' : row.failureReason === 'image_expired' ? 'dead_images' : 'stuck',
     claimedEvents: row.claimedEvents === null ? null : Number(row.claimedEvents),
     extractedEvents: row.extractedEvents ?? 0,
   }));

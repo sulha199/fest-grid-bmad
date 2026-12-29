@@ -17,6 +17,7 @@ Every op is refused unless the invoker hash names a moderator.
 The posts the automatic extraction could not finish (`reextract/pending.ts`), computed from stored data, newest first. A post waits when it was created in the last `EXTRACTION_REQUEUE_WINDOW_DAYS` (14; repository variable), has no stepped extraction in flight, has not been re-read by Claude, and is either:
 
 - `stuck`: never extracted, given up with `truncated` (the answer was still cut off after the reruns of `2-backend.md`), or
+- `dead_images`: never extracted, given up with `image_expired`: the requeue found its image links dead, so automatic processing would have read the caption only. The export scrapes fresh images (one vendor call per post), or
 - `over_limit`: extracted, but the most events the model ever counted for it is above `MAX_EXTRACTED_EVENTS_PER_POST` (10) and above the events kept.
 
 Every `apply` of this bridge writes one `extraction_audit_logs` row with model `claude-reread`, which takes the post out of the queue; a never-extracted post is also marked extracted (a curator account's caption is removed). A payload with `"outcome": "no_events"` or `"unreadable"` and an empty `events` list writes no event: both leave the queue, `no_events` also marks the post extracted. Posts re-read this way get no thumbnail or image rehost, and no post-extraction call (location keywords, core name, activity type, tiers): only automatic processing does those.

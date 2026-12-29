@@ -30,9 +30,9 @@ The backend is built entirely with TypeScript on a serverless architecture using
 
 *   **Stranded and failed extractions (AD-52, amended 2026-12-28):** every 5 minutes the AI-processor Lambda runs, before it drains its queue:
     *   **Resume pass** (`lib/posts/resume-due-extractions.ts`): posts whose `extraction_next_attempt_at` is due.
-    *   **Requeue pass** (`lib/posts/requeue-stranded-extractions.ts`): posts created in the last `EXTRACTION_REQUEUE_WINDOW_DAYS` (14) that were never enqueued, lost their claim, or gave up on a passing cause more than 24 h ago. Newest first, at most `EXTRACTION_REQUEUE_BATCH_LIMIT` (5; `0` switches it off), only posts with a usable Gemini key, paused 04:00 to 05:30 UTC. It logs `[requeue-stranded] neverEnqueued= gaveUp= enqueued= skipped=`. Older posts are never touched.
+    *   **Requeue pass** (`lib/posts/requeue-stranded-extractions.ts`): posts created in the last `EXTRACTION_REQUEUE_WINDOW_DAYS` (14) that were never enqueued, lost their claim, or gave up on a passing cause more than 24 h ago. Newest first, at most `EXTRACTION_REQUEUE_BATCH_LIMIT` (5; `0` switches it off), only posts with a usable Gemini key, paused 04:00 to 05:30 UTC. A post whose image links are dead is not enqueued (it would be read from its caption only): it is recorded as given up with `image_expired` and waits for the Claude re-read. It logs `[requeue-stranded] neverEnqueued= gaveUp= enqueued= skipped= deadImages=`. Older posts are never touched.
     *   **A cut-off first answer** (`MAX_TOKENS`) is rerun as it was, then with `GEMINI_TRUNCATION_RETRY_MAX_OUTPUT_TOKENS` (32768), then given up (`[retry-decision] situation=truncated`).
-    *   **What is still stuck** (and posts with more events than the per-post limit) waits for the daily Claude re-read: [`9-reextract-bridge.md`](9-reextract-bridge.md).
+    *   **What is still stuck** (cut off, dead image links, and posts with more events than the per-post limit) waits for the daily Claude re-read: [`9-reextract-bridge.md`](9-reextract-bridge.md).
     *   All three values are repository variables that CI hands to `cdk deploy`. The quota warning email counts only posts of the same window that a missing key or a key limit holds.
 
 *   **Direct Lambda Invoke (scoped exception to the three-queue rule) — manual "AI-Assisted Correction" extraction (Story 4.2b):**

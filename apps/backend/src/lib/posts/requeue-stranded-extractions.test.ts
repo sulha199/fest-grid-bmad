@@ -151,6 +151,32 @@ test('requeue of stranded extractions', async (t) => {
     assert.deepStrictEqual(sent, []);
   });
 
+  await t.test('a post whose image links are dead is set aside for the Claude re-read, not enqueued and not using up the batch', async (st) => {
+    st.mock.method(console, 'info', () => {});
+    const link = (expires: Date) => `https://cdn.example.com/made-up.jpg?oe=${Math.floor(expires.getTime() / 1000).toString(16)}`;
+    const dead = [];
+    for (let i = 1; i <= 6; i++) dead.push(await makePost(`dead-${i}`, ago(i * HOUR), { imageUrl: link(ago(HOUR)), imageUrlExpiresAt: ago(HOUR) }));
+    const deadSlide = await makePost('dead-slide', ago(7 * HOUR), {
+      imageUrl: link(new Date(NOW.getTime() + 24 * HOUR)),
+      additionalImageUrls: [link(ago(HOUR))],
+    });
+    const alive = await makePost('alive', ago(100 * HOUR), { imageUrl: link(new Date(NOW.getTime() + 24 * HOUR)) });
+
+    const first = await requeueStrandedExtractions(NOW);
+    const second = await requeueStrandedExtractions(NOW);
+
+    assert.deepStrictEqual(sent, [alive.id]);
+    assert.strictEqual(first.deadImages, 7);
+    assert.strictEqual(second.deadImages, 0, 'set aside once');
+    for (const post of [dead[0], deadSlide]) {
+      const row = await read(post.id);
+      assert.deepStrictEqual(
+        [row.isExtracted, row.extractionFailureReason, row.extractionNextAttemptAt, row.queuedForExtractionAt],
+        [false, 'image_expired', null, null]
+      );
+    }
+  });
+
   await t.test('newest first, at most the batch limit per tick, and 0 switches it off', async (st) => {
     st.mock.method(console, 'info', () => {});
     const made = [];
@@ -243,7 +269,7 @@ test('requeue of stranded extractions', async (t) => {
     await makePost('logged', ago(24 * HOUR));
     await requeueStrandedExtractions(NOW);
     const lines = info.mock.calls.map((c) => String(c.arguments[0])).filter((l) => l.startsWith('[requeue-stranded]'));
-    assert.deepStrictEqual(lines, ['[requeue-stranded] neverEnqueued=1 gaveUp=0 enqueued=1 skipped=0']);
+    assert.deepStrictEqual(lines, ['[requeue-stranded] neverEnqueued=1 gaveUp=0 enqueued=1 skipped=0 deadImages=0']);
   });
 
   await t.test('pauses from 04:00 to 05:30 UTC, while the daily rebuild may wait on claimed posts', async (st) => {
