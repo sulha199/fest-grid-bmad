@@ -55,3 +55,10 @@ Start condition checked by the root on 2026-12-29: `resolve-slice` accepts C22; 
 ### Story 16.6 after the second review, 2026-12-29 (owner)
 
 - Fix every open patch of "Review Findings (round 2)" (3 items) in one fix session, with **no further story review**, then mark Story 16.6 `done` in the story file and `sprint-status.yaml`. The end-of-slice review and CI check the result. (owner, 2026-12-29, question of the root session)
+
+## Run closed, 2026-12-29 (root)
+- Pipeline reached DONE: Story 16.6 `done`; slice review round 1 `clean`. Lint and build passed; the full test suite passed (13 of 13 tasks) after the last fix (12b6c91).
+- `origin/master` (17 commits) was merged after those checks; tests on the merged tree were not run locally, CI on the pull request runs them.
+- Still open in this slice: Story 16.8 (batch `s-C22-web`), after the pull request of this batch is merged and `deploy-infrastructure` is green. It carries the Terms and Privacy change of the owner's answer above.
+- Deferred: backlog rows `FIND-261229-2os` and `FIND-261229-rk1`.
+- Usage: see the message of the commit that added this section.
