@@ -46,6 +46,10 @@ export class ScoutFilterUserGoneError extends Error {
   }
 }
 
+// A client id that is not a UUID can never match a row; Postgres would throw 22P02 (an internal error carrying the client string, and an
+// aborted transaction), so the shape is checked before any statement and the answer is the same NOT_FOUND as for an unknown id.
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** `db` or a transaction: reads that only need a connection. */
 type Executor = typeof db | DbTransaction;
 
@@ -78,6 +82,7 @@ async function assertUnderCap(tx: DbTransaction, userId: string, role: 'user' | 
 
 /** The id of the caller's own ACTIVE saved location, or a `ScoutFilterLocationNotFoundError`. */
 async function assertOwnActiveLocation(executor: Executor, userId: string, locationId: string): Promise<void> {
+  if (!UUID_PATTERN.test(locationId)) throw new ScoutFilterLocationNotFoundError();
   const [found] = await executor
     .select({ id: userLocations.id })
     .from(userLocations)
@@ -120,6 +125,7 @@ export async function createScoutFilter({ userId, parts, database = db }: { user
  * is not the caller's, is deleted or does not exist gives `ScoutFilterNotFoundError` and writes nothing.
  */
 export async function updateScoutFilter({ userId, id, parts, database = db }: { userId: string; id: string; parts: ScoutFilterParts; database?: typeof db }): Promise<ScoutFilterRow> {
+  if (!UUID_PATTERN.test(id)) throw new ScoutFilterNotFoundError();
   const savedLocationId = savedLocationIdOf(parts);
   if (savedLocationId !== null) await assertOwnActiveLocation(database, userId, savedLocationId);
   const [row] = await database
@@ -147,6 +153,7 @@ export async function changeScoutFilterDeletion({
   action: 'DELETE' | 'RESTORE';
   database?: typeof db;
 }): Promise<{ row: ScoutFilterDbRow; activeSavedLocationId: string | null; interestChange: FeatureInterestChange }> {
+  if (!UUID_PATTERN.test(id)) throw new ScoutFilterNotFoundError();
   return database.transaction(async (tx) => {
     const user = await lockUserRow(tx, userId);
     if (!user) throw new ScoutFilterUserGoneError();

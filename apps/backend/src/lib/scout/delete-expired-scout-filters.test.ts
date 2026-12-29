@@ -9,7 +9,9 @@ const DAY = 24 * 60 * 60 * 1000;
 
 test('deleteExpiredScoutFilters (real database)', async (t) => {
   const suffix = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-  const now = new Date('2027-03-01T12:00:00.000Z'); // fixed: never the real clock
+  // Fixed, and in the PAST: the sweep deletes every soft-deleted filter older than its cutoff, in every user's rows. With `now` in 2020 the
+  // cutoff is in 2020 too, so no row of another test (deleted in the real present) is ever eligible, and the count is exactly this file's own.
+  const now = new Date('2020-03-01T12:00:00.000Z');
   const [user] = await db.insert(users).values({ email: `scout-sweep-${suffix}@example.test`, role: 'user' } as any).returning();
   const [other] = await db.insert(users).values({ email: `scout-sweep-other-${suffix}@example.test`, role: 'user' } as any).returning();
   t.after(async () => {
@@ -29,9 +31,11 @@ test('deleteExpiredScoutFilters (real database)', async (t) => {
     const recent = await seed(user.id, new Date(now.getTime() - 29 * DAY));
     const active = await seed(user.id, null);
     const otherActive = await seed(other.id, null);
+    const before = await remaining();
     const deleted = await deleteExpiredScoutFilters({ now });
-    assert.ok(deleted >= 2, 'at least the two seeded rows (other tests may leave none, but the count is never lower)');
+    assert.strictEqual(deleted, 2, 'the count equals the rows removed: exactly the two expired rows of this test');
     const left = await remaining();
+    assert.strictEqual(before.length - left.length, 2, 'exactly two of this test\'s rows are gone');
     assert.ok(!left.includes(expiredA) && !left.includes(expiredB));
     for (const id of [recent, active, otherActive]) assert.ok(left.includes(id), 'kept');
   });
@@ -39,8 +43,11 @@ test('deleteExpiredScoutFilters (real database)', async (t) => {
   await t.test('the cutoff is 30 days: just over is removed, just under is kept', async () => {
     const over = await seed(user.id, new Date(now.getTime() - 30 * DAY - 1000));
     const under = await seed(user.id, new Date(now.getTime() - 30 * DAY + 1000));
-    await deleteExpiredScoutFilters({ now });
+    const before = await remaining();
+    const deleted = await deleteExpiredScoutFilters({ now });
     const left = await remaining();
+    assert.strictEqual(deleted, 1, 'only the row just over the cutoff');
+    assert.strictEqual(before.length - left.length, deleted);
     assert.ok(!left.includes(over));
     assert.ok(left.includes(under));
   });
@@ -48,9 +55,11 @@ test('deleteExpiredScoutFilters (real database)', async (t) => {
   await t.test('batches in series: a batch size of 2 deletes 5 expired rows, and the count equals the rows removed', async () => {
     const ids: string[] = [];
     for (let i = 0; i < 5; i += 1) ids.push(await seed(user.id, new Date(now.getTime() - 40 * DAY - i * 1000)));
+    const before = await remaining();
     const deleted = await deleteExpiredScoutFilters({ now, batchSize: 2 });
-    assert.ok(deleted >= 5);
     const left = await remaining();
+    assert.strictEqual(deleted, 5, 'three batches (2, 2, 1): the count is exactly the five seeded rows');
+    assert.strictEqual(before.length - left.length, 5);
     for (const id of ids) assert.ok(!left.includes(id));
     assert.strictEqual(await deleteExpiredScoutFilters({ now, batchSize: 0 }), 0, 'a batch size under 1 is clamped, and nothing is left to delete');
   });
@@ -66,11 +75,14 @@ test('deleteExpiredScoutFilters (real database)', async (t) => {
       console.log = original;
     }
     const line = JSON.parse(lines.find((l) => l.includes('scout_filters_expired_deleted')) ?? '{}');
+    assert.strictEqual(line.deleted, 1);
     assert.deepStrictEqual(Object.keys(line).sort(), ['deleted', 'durationMs', 'event']);
     assert.ok(!lines.join(' ').includes(user.id));
   });
 
-  await t.test('rows of the test users are all accounted for (the cleanup removes the rest by cascade)', async () => {
-    assert.strictEqual((await db.select().from(scoutFilters).where(eq(scoutFilters.userId, user.id))).every((r) => r.deletedAt === null || r.deletedAt.getTime() > now.getTime() - 30 * DAY), true);
+  await t.test('a row deleted after `now` is kept (the retention is 30 days, not 0)', async () => {
+    const justNow = await seed(user.id, new Date(now.getTime() + 1000));
+    await deleteExpiredScoutFilters({ now });
+    assert.ok((await remaining()).includes(justNow));
   });
 });

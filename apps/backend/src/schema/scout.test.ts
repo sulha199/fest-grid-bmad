@@ -347,16 +347,89 @@ test('Scout filter resolvers (yoga + real database)', async (t) => {
     }
   });
 
-  await t.test('query counts: the list is one statement, and a create runs the same statements every time (no Promise.all fan-out)', async () => {
+  await t.test('query counts: the list is one statement; create, update, delete and restore run the same statements every time (no Promise.all fan-out)', async () => {
     as(userA);
+    await clear(userA.id);
+    const countOf = async (fn: () => Promise<any>) => {
+      resetExecutedQueryCount();
+      const res = await fn();
+      assert.strictEqual(res.errors, undefined);
+      return getExecutedQueryCount();
+    };
     enableQueryDebug(true);
     try {
-      resetExecutedQueryCount();
-      await gql(LIST);
-      assert.strictEqual(getExecutedQueryCount(), 1);
+      assert.strictEqual(await countOf(() => gql(LIST)), 1);
+      const loc = await makeLocation(userA.id, 'Counted');
+      const saved = { location: { kind: 'SAVED_LOCATION', radiusMeters: 3000, locationPreferenceId: loc.id } };
+      const created: string[] = [];
+      const createCounts: number[] = [];
+      for (const input of [{ keyword: 'n1' }, saved]) {
+        let id = '';
+        createCounts.push(await countOf(async () => { const r = await gql(CREATE, { input }); id = r.data?.createScoutFilter?.id; return r; }));
+        created.push(id);
+      }
+      // BEGIN, lock, cap count, [saved-location check], position, insert, COMMIT (the debug counter counts BEGIN and COMMIT)
+      assert.deepStrictEqual(createCounts, [6, 7], 'create: BEGIN + lock + cap + position + insert + COMMIT (+ the saved location check)');
+      const again = await countOf(() => gql(CREATE, { input: { keyword: 'n3' } }));
+      assert.strictEqual(again, createCounts[0], 'the same input runs the same statements every time');
+      assert.strictEqual(await countOf(() => gql(UPDATE, { id: created[0], input: { keyword: 'u' } })), 1, 'update: the one UPDATE');
+      assert.strictEqual(await countOf(() => gql(UPDATE, { id: created[0], input: saved })), 2, 'update with a saved location: the check + the UPDATE');
+      assert.strictEqual(await countOf(() => gql(DELETE, { id: created[0], action: 'DELETE' })), 5, 'delete: BEGIN + lock + read + UPDATE + COMMIT');
+      assert.strictEqual(await countOf(() => gql(DELETE, { id: created[0], action: 'RESTORE' })), 6, 'restore: BEGIN + lock + read + cap count + UPDATE + COMMIT');
     } finally {
       enableQueryDebug(false);
     }
+  });
+
+  await t.test('an id that is not a UUID is NOT_FOUND (a location id: NOT_FOUND + LOCATION_NOT_FOUND) on all three arguments, with no statement past the shape check and nothing written', async () => {
+    as(userA);
+    await clear(userA.id);
+    const base = (await gql(CREATE, { input: { keyword: 'base' } })).data.createScoutFilter;
+    const bad = 'abc';
+    const noStatements = async (q: string, v: Record<string, unknown>) => {
+      enableQueryDebug(true);
+      try {
+        resetExecutedQueryCount();
+        const res = await gql(q, v);
+        return { res, count: getExecutedQueryCount() };
+      } finally {
+        enableQueryDebug(false);
+      }
+    };
+    const upd = await noStatements(UPDATE, { id: bad, input: { keyword: SECRET_KEYWORD } });
+    assert.strictEqual(upd.res.errors[0].extensions.code, 'NOT_FOUND');
+    assert.strictEqual(upd.count, 0, 'update: no statement');
+    for (const action of ['DELETE', 'RESTORE']) {
+      const del = await noStatements(DELETE, { id: bad, action });
+      assert.strictEqual(del.res.errors[0].extensions.code, 'NOT_FOUND', action);
+      assert.strictEqual(del.count, 0, `${action}: no statement`);
+    }
+    const input = { location: { kind: 'SAVED_LOCATION', radiusMeters: 3000, locationPreferenceId: bad } };
+    for (const [q, v] of [[CREATE, { input }], [UPDATE, { id: base.id, input }]] as const) {
+      const res = await gql(q, v as any);
+      assert.strictEqual(res.errors[0].extensions.code, 'NOT_FOUND');
+      assert.deepStrictEqual(res.errors[0].extensions.issues, ['LOCATION_NOT_FOUND']);
+      assert.ok(!res.errors[0].message.includes(bad) && !JSON.stringify(res.errors).includes('22P02') && !JSON.stringify(res.errors).includes('invalid input syntax'));
+    }
+    const rows = await rowsOf(userA.id);
+    assert.strictEqual(rows.length, 1, 'a refused create writes nothing, and its transaction is not left aborted');
+    assert.strictEqual(rows[0].keyword, 'base');
+    assert.strictEqual((await gql(CREATE, { input: { keyword: 'after' } })).errors, undefined, 'the connection still works');
+  });
+
+  await t.test('a user row that is gone: create, delete and restore answer UNAUTHENTICATED with a fixed sentence and write nothing', async () => {
+    const ghost = await mk('ghost');
+    const [mine] = [(await db.insert(scoutFilters).values({ userId: ghost.id, position: 1, keyword: 'g' }).returning())[0]];
+    as(ghost);
+    // The session is valid but the user row is gone (the filter row went with it by cascade; its old id is still a well-formed one).
+    await db.delete(users).where(eq(users.id, ghost.id));
+    const calls: Array<[string, Record<string, unknown>]> = [[CREATE, { input: { keyword: SECRET_KEYWORD } }], [DELETE, { id: mine.id, action: 'DELETE' }], [DELETE, { id: mine.id, action: 'RESTORE' }]];
+    for (const [q, v] of calls) {
+      const res = await gql(q, v);
+      assert.strictEqual(res.errors[0].extensions.code, 'UNAUTHENTICATED');
+      assert.ok(!res.errors[0].message.includes(SECRET_KEYWORD) && !res.errors[0].message.includes(mine.id));
+    }
+    assert.strictEqual((await rowsOf(ghost.id)).length, 0);
   });
 
   await t.test('refusal messages and logs never hold the sent keyword, label or coordinates', async () => {

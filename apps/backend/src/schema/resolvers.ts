@@ -20,6 +20,7 @@ import {
   ScoutFilterNotFoundError,
   ScoutFilterLocationNotFoundError,
   ScoutFilterStateTransitionError,
+  ScoutFilterUserGoneError,
 } from '../lib/scout/scout-filter-store.js';
 import { buildEventAccountMatchCondition } from '../lib/events/event-account-match.js';
 import { buildEventFieldMap, buildEventListVisibilityConditions, buildDefaultEventDateOrder, eventListRowProjection, mainSchedulesOnly, flaggedOrNoFlaggedRowSql, pastRowRangeSql } from '../lib/events/event-list-conditions.js';
@@ -289,6 +290,10 @@ function toScoutFilterGraphQLError(err: unknown): unknown {
   }
   if (err instanceof ScoutFilterStateTransitionError) {
     return new GraphQLError(err.message, { extensions: { code: 'INVALID_STATE_TRANSITION' } });
+  }
+  if (err instanceof ScoutFilterUserGoneError) {
+    // The session is valid but the user row is gone (a deleted account): the caller is no longer signed in as anyone.
+    return new GraphQLError(err.message, { extensions: { code: 'UNAUTHENTICATED' } });
   }
   return err;
 }
