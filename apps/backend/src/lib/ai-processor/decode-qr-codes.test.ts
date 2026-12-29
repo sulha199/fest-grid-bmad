@@ -15,6 +15,7 @@ import {
   decodeQrCodesSeam,
 } from './decode-qr-codes.js';
 import { makePoster, makeQrPng } from '../test-support/make-qr-image.js';
+import { loadBackendEnv } from '../../env.js';
 
 const URL_A = 'https://tickets.example.org/fun-run';
 const URL_B = 'https://forms.example.net/join';
@@ -151,6 +152,21 @@ test('createQrDecodeSession', async (t) => {
     assert.strictEqual(calls, 0);
     assert.deepStrictEqual(session.finish(), []);
     assert.deepStrictEqual(logs, ['[qr-decode] post=post-3 images=1 decoded=0 urls=0 payment=0 other=0 skipped=1']);
+  });
+
+  await t.test('keeps the face-blur floor free even when one decode takes its whole budget', async () => {
+    const floor = loadBackendEnv().faceBlurMinRemainingTimeMs;
+    let calls = 0;
+    setDecodeQrCodesSeam(async () => {
+      calls += 1;
+      return { payloads: [URL_A], status: 'ok' };
+    });
+    const tooTight = createQrDecodeSession({ postId: 'post-4', getRemainingTimeInMillis: () => floor + QR_DECODE_TIME_BUDGET_MS - 1 });
+    await tooTight.decodeImage(bytes);
+    assert.strictEqual(calls, 0, 'one millisecond short of floor plus budget: skipped');
+    const enough = createQrDecodeSession({ postId: 'post-5', getRemainingTimeInMillis: () => floor + QR_DECODE_TIME_BUDGET_MS });
+    await enough.decodeImage(bytes);
+    assert.strictEqual(calls, 1, 'exactly floor plus budget: decoded');
   });
 });
 

@@ -148,7 +148,8 @@ export function createQrDecodeSession(options: QrDecodeSessionOptions): QrDecode
     async decodeImage(imageBytes: Buffer): Promise<void> {
       images += 1;
       const remainingMs = options.getRemainingTimeInMillis?.() ?? Infinity;
-      if (budgetExhausted || remainingMs < env.faceBlurMinRemainingTimeMs) {
+      // Keep the time the face blur needs (it fails closed and would drop slides from the request) even if this decode takes its whole budget.
+      if (budgetExhausted || remainingMs < env.faceBlurMinRemainingTimeMs + QR_DECODE_TIME_BUDGET_MS) {
         skipped += 1;
         return;
       }

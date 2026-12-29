@@ -303,10 +303,18 @@ claude-sonnet-5-5 (story creation and implementation, 2026-12-30)
 - `apps/backend/package.json`, `pnpm-lock.yaml` (`zxing-wasm` 3.1.9, exact)
 - `apps/infrastructure/lib/festgrid-backend-stack.ts`, `festgrid-backend-stack.test.ts`, `lambda-sharp-isolation.test.ts`, `apps/infrastructure/scripts/bundle-ai-processor-face-detection-assets.cjs`
 - `.github/workflows/ci.yml` (the `QR_DECODE_ENABLED` variable passed to the deploy)
-- `docs/infrastructure/2-backend.md`, `architecture-diagram.md`, `high-level-overview.md`, `extraction-accuracy-eval.md`, `docs/badges/domain-coverage.json`
+- `docs/infrastructure/2-backend.md`, `architecture-diagram.md`, `high-level-overview.md`, `extraction-accuracy-eval.md`
 - `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (AD-57 Rule 4 mark), `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md` (FR134 mark), `_bmad-output/project-rules/backend-database.md`
 - `_bmad-output/implementation-artifacts/12-2-decode-qr-codes-into-registration-links-behind-the-memory-gate.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml`
 
 ### Change Log
 
 - 2026-12-30: Story 12.2 implemented behind `QR_DECODE_ENABLED` (off by default): pure domain rules, the decoder and its bundling, the builder hook, the `processAiJob` and re-extract preview wiring, the replay gate tool's decode option, the fixture generator, the local paired memory measurement (three pairs, ratios 0.975, 1.042, 1.019), the cause document and the infra docs, the AD-57 and FR134 marks. The memory gate is not claimed. Status set to `review`.
+
+### Review Findings
+
+Code review 2026-12-30 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; diff `70b6e40a4..HEAD`). No AC is violated. 0 decision-needed, 3 patch, 0 defer, 17 dismissed as noise or by design (the stepped-path decode that is thrown away is dismissed because the cursor path is off in production; `ci.yml` carries the two-line `QR_DECODE_ENABLED` pass-through, which the owner should know about when merging).
+
+- [x] [Review][Patch] QR decode can eat the time the face blur needs: `createQrDecodeSession.decodeImage` only skips when remaining time is below `faceBlurMinRemainingTimeMs`, but one decode may then take up to `QR_DECODE_TIME_BUDGET_MS` (8 s), after which the blur's own check fails closed and drops slides from the request. Skip the decode when remaining time is below `faceBlurMinRemainingTimeMs + QR_DECODE_TIME_BUDGET_MS`, and add a test. [apps/backend/src/lib/ai-processor/decode-qr-codes.ts:151]
+- [x] [Review][Patch] The AD-57 Rule 4 and FR134 "BUILT behind a switch" notes sit in front of unchanged text that still says a decoded link feeds AD-30 Rule 7 as a `sharedLink` clue and that a code is paired with its nearby label. Both are decided as not built here (label reused from a model-read link only, else null). Say so in the note; change nothing else. [_bmad-output/planning-artifacts/festgrid-architecture-spine.md:4145, _bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md:415]
+- [x] [Review][Patch] The File List above names `docs/badges/domain-coverage.json` as modified, but the commit does not touch it (coverage stayed at 100%). Remove the entry. [this file, File List]
