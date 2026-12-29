@@ -170,18 +170,75 @@ test('Not interested API (Story 15.8)', async (t) => {
     await reset();
   });
 
-  await t.test('one statement per call; a mark and an Undo leave state, buckets and inputs_changed_at as they were', async () => {
-    const stateBefore = await db.select().from(userDiscoveryState).where(eq(userDiscoveryState.userId, me));
+  await t.test('Undo is one statement; a mark runs in one transaction (lock, insert) and leaves buckets, inputs_changed_at and reset_at as they were', async () => {
     const bucketsBefore = await db.select().from(discoveryBuckets).where(eq(discoveryBuckets.userId, me));
-    for (const value of [true, true, false]) {
+    enableQueryDebug(true);
+    resetExecutedQueryCount();
+    assert.strictEqual((await mark(b)).data.setNotInterested, true);
+    const markStatements = getExecutedQueryCount();
+    enableQueryDebug(false);
+    // Story 17.3: BEGIN, insert-state-row-if-missing, SELECT ... FOR UPDATE, the one insert, COMMIT (recorded in the Completion Notes).
+    assert.strictEqual(markStatements, 5, `a mark: five statements, got ${markStatements}`);
+    for (const value of [true, false]) {
       enableQueryDebug(true);
       resetExecutedQueryCount();
       assert.strictEqual((await mark(b, value)).data.setNotInterested, true);
-      assert.strictEqual(getExecutedQueryCount(), 1, `value ${value}: exactly one statement`);
+      assert.strictEqual(getExecutedQueryCount(), value ? 5 : 1, `value ${value}`);
       enableQueryDebug(false);
     }
-    assert.deepStrictEqual(await db.select().from(userDiscoveryState).where(eq(userDiscoveryState.userId, me)), stateBefore);
+    const [state] = await db.select().from(userDiscoveryState).where(eq(userDiscoveryState.userId, me));
+    assert.ok(state, 'the lock created the state row');
+    assert.strictEqual(state.resetAt, null);
+    assert.strictEqual(state.inputsChangedAt, null);
     assert.deepStrictEqual(await db.select().from(discoveryBuckets).where(eq(discoveryBuckets.userId, me)), bucketsBefore);
+    await reset();
+  });
+
+  await t.test('Story 17.3: a mark whose request started before the reset is refused (false, no row); a later or equal now writes; Undo and unknown events are unchanged', async () => {
+    const user = await makeUser('race');
+    const T1 = new Date('2036-03-10T04:00:00Z');
+    const T2 = new Date('2036-03-10T05:00:00Z');
+    const T3 = new Date('2036-03-10T06:00:00Z');
+    await db.insert(userDiscoveryState).values({ userId: user, resetAt: T2 });
+    mockUser = { userId: user, role: 'user' };
+    try {
+      mockNow = T1;
+      assert.strictEqual((await mark(a)).data.setNotInterested, false, 'older than the reset');
+      assert.strictEqual((await marksOf(user)).length, 0);
+      mockNow = T2;
+      assert.strictEqual((await mark(a)).data.setNotInterested, true, 'equal to the reset is written');
+      assert.strictEqual((await markOf(user, a))?.createdAt.toISOString(), T2.toISOString());
+      await db.delete(eventNotInterested).where(eq(eventNotInterested.userId, user));
+      mockNow = T3;
+      assert.strictEqual((await mark(a)).data.setNotInterested, true);
+      assert.strictEqual((await markOf(user, a))?.createdAt.toISOString(), T3.toISOString());
+      mockNow = new Date('2036-03-10T07:00:00Z');
+      assert.strictEqual((await mark(a)).data.setNotInterested, true);
+      assert.strictEqual((await markOf(user, a))?.createdAt.toISOString(), T3.toISOString(), 'a repeat keeps created_at');
+      mockNow = T1;
+      assert.strictEqual((await mark(a, false)).data.setNotInterested, true, 'Undo after a reset is still true');
+      assert.strictEqual((await marksOf(user)).length, 0);
+      mockNow = T3;
+      assert.strictEqual((await mark('00000000-0000-4000-8000-0000000000aa')).data.setNotInterested, false);
+      assert.strictEqual((await mark(gone.id)).data.setNotInterested, false);
+      assert.strictEqual((await marksOf(user)).length, 0);
+    } finally {
+      mockUser = { userId: me, role: 'user' };
+      mockNow = NOW;
+    }
+  });
+
+  await t.test('Story 17.3: a user with no state row is locked (the row is created) and the mark is written', async () => {
+    const user = await makeUser('nostate');
+    mockUser = { userId: user, role: 'user' };
+    try {
+      assert.strictEqual((await db.select().from(userDiscoveryState).where(eq(userDiscoveryState.userId, user))).length, 0);
+      assert.strictEqual((await mark(c)).data.setNotInterested, true);
+      assert.strictEqual((await db.select().from(userDiscoveryState).where(eq(userDiscoveryState.userId, user))).length, 1);
+      assert.strictEqual((await marksOf(user)).length, 1);
+    } finally {
+      mockUser = { userId: me, role: 'user' };
+    }
   });
 
   // Note: the API's `db` is one connection, so these calls run one after the other; the cross-connection race is covered by the writer's

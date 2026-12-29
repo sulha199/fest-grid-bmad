@@ -1959,3 +1959,12 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - `apps/backend/src/schema/resolvers.ts` (`scoutFilterNulIssues`): only U+0000 is refused up front; a lone UTF-16 surrogate in the keyword or label may reach the driver and answers the generic `INTERNAL_SERVER_ERROR` instead of `BAD_USER_INPUT`. Nothing is written or leaked.
 - `apps/backend/src/lib/scout/delete-expired-scout-filters.ts`: the batch loop has no time budget, so a very large backlog could run into the Lambda timeout and skip the count log. Self-healing on the next run; the same pattern as `deleteExpiredEventViews`.
 - Dead story text: Completion Status line of the story file still says "Status review" while the header says `done`; the File List omits `backlog.yaml`, `deferred-work.md`, the ledger and the decisions file.
+
+## Deferred from: Story 17.3 (2026-12-29)
+
+- A web message for the refusals: the extraction components show "AI failed to extract any events from this post" for `RATE_LIMITED` (`ai-assisted-correction-trigger.tsx` falls through to its default) and the correction dialog shows its generic error toast for the thrown `RATE_LIMITED`. Add a message in English and Indonesian for both (`AiAssistedCorrection` and the correction dialog namespaces). Board row `FIND-261229-hh7`.
+- The per-widget domain list for `frame-ancestors` (owner D6, after the launch): board row `FIND-261229-v5f` (child of `BUG-261204-h1g`); it needs a call to the API from the live middleware or a route handler, registered embed domains and a decision for widgets with no registered domain.
+- Counting only accepted corrections, or environment-tunable caps, if production shows legitimate users hitting 10 corrections or 5 extractions a day. Board row `FIND-261229-jed`.
+- A user id in a `user-limit:` key stays in the table until the 2-day prune; account deletion (today by email request) does not delete these rows. Folded into `IDEA-261227-pej` (self-service account deletion and export).
+- The limiter-error test cases of the two caps use an invalid user id (the helper throws before any query) rather than a stub that makes the database fail; `takeFixedWindowSlot` has no test seam for a database error.
+

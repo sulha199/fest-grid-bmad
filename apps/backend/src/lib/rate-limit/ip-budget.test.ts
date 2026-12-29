@@ -8,6 +8,7 @@ import { resetClientIpSecretLogForTests } from '../client-ip/client-ip-hash.js';
 import { takeFixedWindowSlot } from './fixed-window-budget.js';
 import { IP_LIMIT_KEY_PREFIX, takeIpBudget } from './ip-budget.js';
 import { pruneIpRateLimitRows } from './prune-ip-budget.js';
+import { USER_LIMIT_KEY_PREFIX } from './user-budget.js';
 import { retainManualExtractionAndPruneIpBudgets } from '../job-engine/run-job-engine-sweep.js';
 
 // Story 0.57: the limiter and the IP budget against real Postgres, made-up documentation addresses and a made-up secret. Every row this run
@@ -204,6 +205,21 @@ test('takeIpBudget and takeFixedWindowSlot (real Postgres)', async (t) => {
     } finally {
       // the afterAll cleanup deletes createdKeys
     }
+  });
+
+  await t.test('Story 17.3: prune also removes a 3-day-old user-limit row, keeps a 1-day-old one and never matches another prefix', async () => {
+    const old = `${USER_LIMIT_KEY_PREFIX}${operation}:00000000-0000-4000-8000-000000000001`;
+    const recent = `${USER_LIMIT_KEY_PREFIX}${operation}:00000000-0000-4000-8000-000000000002`;
+    const other = `user-limits-${run}:old`;
+    createdKeys.push(old, recent, other);
+    await db.insert(alertEmailRateLimits).values([
+      { key: old, sendCount: 1, windowStartAt: new Date(Date.now() - 3 * 24 * 3600_000) },
+      { key: recent, sendCount: 1, windowStartAt: new Date(Date.now() - 24 * 3600_000) },
+      { key: other, sendCount: 1, windowStartAt: new Date(Date.now() - 3 * 24 * 3600_000) },
+    ]);
+    await pruneIpRateLimitRows();
+    const left = (await db.select().from(alertEmailRateLimits).where(inArray(alertEmailRateLimits.key, [old, recent, other]))).map((r) => r.key).sort();
+    assert.deepEqual(left, [other, recent].sort());
   });
 
   await t.test('AC 3: the retention step prunes an old ip-limit row with its default prune, even when the retain part is stubbed', async () => {
