@@ -23,18 +23,18 @@ Review: self-reviewed in the implementing session; the workflow's independent Bl
 **Entry point**
 
 - Outside Suspense, so both links are in the server HTML while the list still loads.
-  [`page.tsx:104`](../../apps/web/src/app/[locale]/page.tsx#L104)
+  [`page.tsx:26`](../../apps/web/src/app/[locale]/page.tsx#L26)
 
 **Footer**
 
 - `mt-auto` in `<main>`'s flex column does the short-page and long-page placement.
-  [`legal-footer.tsx:18`](../../apps/web/src/features/legal/legal-footer.tsx#L18)
+  [`legal-footer.tsx:17`](../../apps/web/src/features/legal/legal-footer.tsx#L17)
 
 **Peripherals**
 
 - Both locales, the server HTML case, axe, keyboard and virtual screen reader.
-  [`legal-footer.test.tsx:36`](../../apps/web/src/features/legal/legal-footer.test.tsx#L36)
-  [`legal-footer-wcag.test.tsx:26`](../../apps/web/src/a11y/legal-footer-wcag.test.tsx#L26)
+  [`legal-footer.test.tsx:32`](../../apps/web/src/features/legal/legal-footer.test.tsx#L32)
+  [`legal-footer-wcag.test.tsx:27`](../../apps/web/src/a11y/legal-footer-wcag.test.tsx#L27)
 
 - The 9 px exception and its conditions.
   [`frontend-ui.md:60`](../project-rules/frontend-ui.md#L60)
