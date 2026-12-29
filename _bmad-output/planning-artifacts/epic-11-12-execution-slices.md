@@ -55,7 +55,7 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | C12 Month rule in shadow | cloud | 11.35 | C10, C11 | done: Story 11.35 (PR #463, merged 2026-12-25, AWS deploy green); shipped dark behind the switch DEDUP_MONTH_PLACEHOLDER (its current value was not checked) |
 | L12 Month-only extraction release | local | 11.34 | L8, C11, L13 | done: Story 11.34 (PR #480, merged 2026-12-26; marked done after the gate, merge and a green deploy, PR #504) |
 | L14 Month rule switch decision | local | 11.37 | C12, L12, L10 | not started (11.37 is `backlog`); C12 and L12 are done; waits for L10, then two to four weeks of shadow log with month items; the owner labels before reading the log; the stored-pair scan needs a go-ahead per apply |
-| L15 Public Service type | local | 11.38, then 11.39a, then 11.39, then 11.40 | nothing | running: 11.38 `done` (verdict A); 11.39a and 11.39 `done` (11.39 merged in PR #537, 2026-12-29); 11.40 `in-progress` on branch `claude/p-11-40` (web only) |
+| L15 Public Service type | local | 11.38, then 11.39a, then 11.39, then 11.40 | nothing | done: 11.38 (verdict A), 11.39a, 11.39 (PR #537) and 11.40 (PR #573) are `done` (2026-12-30) |
 
 Notes:
 - **Status column:** as of 2026-12-27 (UTC), for people. The program reads `where`, `needs` and the stories from the manifest and `sprint-status.yaml`, not this column; update it when a slice starts or ends.

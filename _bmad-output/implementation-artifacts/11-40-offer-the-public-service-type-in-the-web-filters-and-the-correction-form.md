@@ -8,7 +8,7 @@ baseline_commit: 91b2b97dde5fd48247fca9432ae1e4cb80e45068
 
 - Epic: 11
 - Story ID: 11.40
-- Status: review
+- Status: done
 - Process tier: **Small** (epic tier, confirmed at story creation: web only, no schema, no database, no GraphQL change, no auth; the only code edit is one constant, the rest is tests, comments and documents).
 - Where: local, slice L15, the last story of the slice. Branch `claude/p-11-40`. **No Vercel preview** (no list changes shape: the type chip list gains one chip in a list that already wraps; `epics.md` Story 11.40 "Where"; `CLAUDE.md` section 7). The owner merges the code pull request; no agent merges it and nothing here moves to `done`.
 - Deploy order: web only, and **after** Story 11.39 is deployed. Story 11.39 (pull request #537, merged 2026-12-29, `done` in `sprint-status.yaml`) deployed the API that serializes `PUBLIC_SERVICE`; the owner's decisions file for this batch records "Story 11.39 is merged and deployed". The dev agent reads the `deploy-infrastructure` job of that merge on `master` before opening the code pull request, and stops and asks if it is not green.
@@ -274,7 +274,7 @@ Do not touch: see AC 9. In particular **no edit** to `home-content.tsx`, `feed-c
 
 ## Definition of Done
 
-- [ ] All acceptance criteria satisfied: AC 1 to 4 and 6 to 9 yes; AC 5 (fit) met for the home drawer only, the rest stated as not done in Completion Notes (owner to accept or ask for more; code review 2026-12-30)
+- [x] All acceptance criteria satisfied: AC 1 to 4 and 6 to 9 yes; AC 5 (fit) evidenced for the home drawer only, the rest stated as not done in Completion Notes. The owner accepted this and marked the story `done` on 2026-12-30.
 - [x] Required tests passing through the repo's check tooling and compared with `mailbox-runner/test-baseline.json` (the baseline records zero failures; the local Windows run shows failures unrelated to this diff, listed in Completion Notes, for CI to judge); `packages/domain` at 100%
 - [x] Lint and type checks passing for the touched packages (including `lint:a11y` for the web); `pnpm --filter web build` and `check:graphql-skew` pass
 - [x] `a11y-baseline.json` still empty (not edited); locale parity green (`locales.test.ts` unmodified)
@@ -340,6 +340,7 @@ Legal docs: no change (see AC 8).
 
 ## Change Log
 
+- 2026-12-30: merged in PR #573; the owner marked the story `done`.
 - 2026-12-30: code review (3 layers): 3 story-file patches applied, no code change; status stays `review` while AC 5's fit evidence is partial.
 - 2026-12-30: implemented: web hold on `PUBLIC_SERVICE` lifted (`HELD_INPUT_ENUM_VALUES = []`), tests flipped and added, documents updated, status `review`.
 - 2026-12-29: story created from `epics.md` Story 11.40, the Story 11.28 pattern and the owner's decisions file for batch `p-11-40`.
