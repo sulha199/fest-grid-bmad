@@ -60,3 +60,7 @@ Start condition checked by the root on 2026-12-29: Stories 16.6 and 16.7 are `do
 ### Story 16.8 after the second review, 2026-12-29 (owner)
 
 - Fix every open patch of "Review Findings (round 2)" (11 items) in one fix session, including running the browser tests, with **no further story review**, then mark Story 16.8 `done` in the story file and `sprint-status.yaml`. The end-of-slice review and CI check the result. The two deferred items stay deferred (`FIND-261229-yvn`). (owner, 2026-12-29, question of the root session)
+
+### Merge of master at the end of the run, 2026-12-29 (owner)
+
+- The five conflicts with `origin/master` (Stories 17.2 and 17.3) are resolved as follows: both privacy files keep both changes of the "Usage analytics" paragraph (the new sign-out sentences of 17.2 and the added `coming_soon` sentence of 16.8); `sprint-status.yaml` keeps 16.8 `done` and the later timestamp; `deferred-work.md` keeps both sides; the story file of 16.8 keeps the branch version (`master` holds only its early checkpoint). Lint, build and tests run again on the merged tree. (owner, 2026-12-29, question of the root session)
