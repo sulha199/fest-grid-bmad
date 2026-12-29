@@ -415,6 +415,15 @@ claude-sonnet-5-5 (story creation and development, 2026-12-27)
 
 _Empty until phase 2. Fields: set sizes per group (positives, controls, hard negatives, UNSURE), runs, requests per Pacific day, verdict, the figures of AC 10 per arm and per set, labels sha256, arm A and arm B hashes, new `secondS` and `secondX`, report sha256, cost, the golden-corpus live run._
 
+**Set prepared and frozen 2026-12-29, before any model output of this set was read** (no Gemini call yet):
+
+- 72 posts. Old group 63 of the 66 posts of Story 11.38: 11 positives, 19 controls, 33 hard negatives, 0 UNSURE (the other 3, all labelled NOT, no longer exist on the platform). Fresh group 9 posts: 1 positive, 6 controls, 2 hard negatives, 0 UNSURE.
+- One post of the 11.38 control group is labelled `PUBLIC_SERVICE`; the tool refuses a control with that label, so it is counted as a candidate (the label itself is unchanged).
+- The old posts' images had expired and were fetched again (one paid scraper run, US$0.15).
+- Public Service labels are the owner's. The event labels (`label.json`, `gate.json`) were drafted from images and captions only by `claude-sonnet` sub-agents; the owner was shown a sample of six and raised no correction.
+- `public-service-labels.json` sha256: `8cdd85f03625ae07fda2e27d6ab04b0c2b339e7b40a9c86094cc347cec267c6d`. Freeze id (first 16): `150ba3f9982d63ca`.
+- `plan --second-call-candidate`, 6 runs: ceiling 2160 requests (432 shared main requests and at most 1728 second-call requests); arm A proven against `origin/master`.
+
 ### Implementation Plan
 
 - Wording A was ported by mechanical substitution (constants `PUBLIC_SERVICE_NOTICE` / `PUBLIC_SERVICE_NOT_NOTICE` in `post-extraction-prompts.ts`, the POC's `NOTICE` / `NOT_NOTICE` words unchanged). The pre-change text and schema builders were copied into the POC script by a generated slice of `git show HEAD:...post-extraction-prompts.ts` (renamed `FROZEN_PRE_11_39_*`), not retyped; the snapshot's two fingerprints and the three wording hashes are pinned by tests, and the production text is proved equal to arm A built over the snapshot.
