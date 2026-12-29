@@ -1916,3 +1916,15 @@ Full list with file:line in `slice-ledgers/C17-review-1.md`, section Deferred. S
 ## Deferred from: slice review C17 (round 2) (2026-12-28)
 
 Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. Summary: an anonymous request in flight at the first sign-in can re-pin the store as anonymous; the "all loaded cards dismissed" effect never retries after a failed or stale fetch; the focus slot after Undo indexes pinned ids, not rendered cards; a favorite toggle racing an in-flight page; a queued save dropped on a same-account `clear()`; an error toast after a reversed save; the title-row count with an unloaded dismissed id; `dismissedIds` lost by the first pin; impressions and visit day not keyed by viewer; a viewer timezone that changes after settling; a refresh that settles after the page was left; pull gesture cancelled by an upward jitter while idle; no browser, keyboard or screen-reader coverage of the new overlays and the Privacy panel; "personalization off" gate simulated only with `source: DATE`.
+
+## Deferred from: quick-dev of extraction-requeue (2026-12-28)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-extraction-requeue.md`
+  summary: Events written by a Claude re-read (queue or on request) get no post-extraction call, so they lack location keywords, core event name, activity type, registration audience, participation mode and tiers.
+  evidence: `lib/moderation-bridge/reextract/run.ts` builds the preview straight from the payload; only `generate-reextraction-preview.ts` and `process-ai-job.ts` make that call. Existing bridge behaviour, now also reaching posts that never had events.
+- source_spec: `_bmad-output/implementation-artifacts/spec-extraction-requeue.md`
+  summary: A passing fault between the reruns of a cut-off answer replaces the recorded reason, so the next request drops back to the small cap, and a post whose last failure is that fault is requeued daily instead of reaching the Claude queue.
+  evidence: `usesLargeOutputCap` reads only the last recorded reason and the attempt count; bounded by 5 attempts a day and the 14 day window.
+- source_spec: `_bmad-output/implementation-artifacts/spec-extraction-requeue.md`
+  summary: A post given up with `invalid_credential` is counted in the warning email but never requeued, so fixing the key alone does not process it.
+  evidence: `get-users-with-stale-queued-posts.ts` counts the reason, `REQUEUE_TRANSIENT_SITUATIONS` does not hold it. Rare: a rejected key usually ends as `rate_limited` in the key loop.

@@ -2,15 +2,18 @@ import { EmailTemplateKey } from './types.js';
 
 export const EMAIL_TEMPLATES: Record<EmailTemplateKey, { subject: string; html: string; text: string }> = {
   QUOTA_EXHAUSTION_WARNING: {
-    subject: 'Action Required: Your FestDaily event extraction is paused',
+    subject: 'Action needed: some FestDaily posts are still waiting to be processed',
     html: `<p>Hello {{userName}},</p>
-<p>Your FestDaily event extraction is paused because your API key quota has been exhausted. Currently, <strong>{{queuedPostCount}}</strong> of your subscribed posts have been queued for <strong>{{queuedDays}}</strong> days.</p>
-<p>To resume processing, please contribute an additional API key via: <a href="{{apiKeyManagementUrl}}">{{apiKeyManagementUrl}}</a></p>`,
+<p><strong>{{queuedPostCount}}</strong> posts from accounts you follow, added in the last {{windowDays}} days, have still not been processed after more than <strong>{{queuedDays}}</strong> days.</p>
+<p>Either no working Gemini API key is available for them, or the available keys have been hitting their request limits (per minute or per day).</p>
+<p>You can check your key, or add another one, here: <a href="{{apiKeyManagementUrl}}">{{apiKeyManagementUrl}}</a></p>`,
     text: `Hello {{userName}},
 
-Your FestDaily event extraction is paused because your API key quota has been exhausted. Currently, {{queuedPostCount}} of your subscribed posts have been queued for {{queuedDays}} days.
+{{queuedPostCount}} posts from accounts you follow, added in the last {{windowDays}} days, have still not been processed after more than {{queuedDays}} days.
 
-To resume processing, please contribute an additional API key via: {{apiKeyManagementUrl}}`,
+Either no working Gemini API key is available for them, or the available keys have been hitting their request limits (per minute or per day).
+
+You can check your key, or add another one, here: {{apiKeyManagementUrl}}`,
   },
   INVALID_API_KEY_ALERT: {
     subject: 'Action Required: One of your FestDaily API keys is no longer working',

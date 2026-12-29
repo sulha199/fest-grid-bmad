@@ -698,6 +698,11 @@ export class FestgridBackendStack extends cdk.Stack {
         // in the console for an immediate effect): new posts then take the one-request path, and chains in flight stop at
         // their next step and are flagged partial.
         CURSOR_EXTRACTION_ENABLED: process.env.CURSOR_EXTRACTION_ENABLED || 'true',
+        // The requeue pass of this Lambda's 5-minute tick: posts created in the last N days that nothing else would come back to, at most
+        // M per tick (0 switches it off). The last value is the output cap of the final rerun of a cut-off answer.
+        EXTRACTION_REQUEUE_WINDOW_DAYS: process.env.EXTRACTION_REQUEUE_WINDOW_DAYS || '14',
+        EXTRACTION_REQUEUE_BATCH_LIMIT: process.env.EXTRACTION_REQUEUE_BATCH_LIMIT || '5',
+        GEMINI_TRUNCATION_RETRY_MAX_OUTPUT_TOKENS: process.env.GEMINI_TRUNCATION_RETRY_MAX_OUTPUT_TOKENS || '32768',
         // Story 11.4 (AD-58, AC 19): the stage switch, default off (see the API Lambda's copy). Without it every new schedule keeps stage `event`.
         STAGE_WRITES_ENABLED: process.env.STAGE_WRITES_ENABLED || 'false',
         // Story 11.23 (AD-62): the tier-merge switch, default off, this Lambda only (it runs the post-extraction call; the API Lambda never merges).
@@ -755,6 +760,8 @@ export class FestgridBackendStack extends cdk.Stack {
         QUEUE_NOTIFICATION_THRESHOLD_DAYS: process.env.QUEUE_NOTIFICATION_THRESHOLD_DAYS || '3',
         QUEUE_NOTIFICATION_THRESHOLD_COUNT: process.env.QUEUE_NOTIFICATION_THRESHOLD_COUNT || '3',
         QUEUE_NOTIFICATION_COOLDOWN_DAYS: process.env.QUEUE_NOTIFICATION_COOLDOWN_DAYS || '7',
+        // The warning email counts only posts the requeue still works on.
+        EXTRACTION_REQUEUE_WINDOW_DAYS: process.env.EXTRACTION_REQUEUE_WINDOW_DAYS || '14',
         SCRAPER_PROVIDER_ALERT_THRESHOLD_DAYS: process.env.SCRAPER_PROVIDER_ALERT_THRESHOLD_DAYS || '2',
         SCRAPER_PROVIDER_ALERT_COOLDOWN_DAYS: process.env.SCRAPER_PROVIDER_ALERT_COOLDOWN_DAYS || '3',
         SECRETS_SYNCED_AT: secretsSyncedAt,

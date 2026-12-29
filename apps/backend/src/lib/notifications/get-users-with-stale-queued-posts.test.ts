@@ -1,7 +1,7 @@
 import test from 'node:test';
 import * as assert from 'node:assert';
 import { db } from '../../db/client.js';
-import { users, socialMediaAccountProfiles, subscriptions, posts } from '@festgrid/database';
+import { users, socialMediaAccountProfiles, subscriptions, posts, apiKeys } from '@festgrid/database';
 import { eq, inArray } from 'drizzle-orm';
 import { getUsersWithStaleQueuedPosts } from './get-users-with-stale-queued-posts.js';
 
@@ -16,6 +16,9 @@ test('getUsersWithStaleQueuedPosts integration tests', async (t) => {
   t.after(async () => {
     if (createdPosts.length > 0) {
       await db.delete(posts).where(inArray(posts.id, createdPosts.map(p => p.id)));
+    }
+    if (createdUsers.length > 0) {
+      await db.delete(apiKeys).where(inArray(apiKeys.userId, createdUsers.map(u => u.id)));
     }
     if (createdSubs.length > 0) {
       await db.delete(subscriptions).where(inArray(subscriptions.id, createdSubs.map(s => s.id)));
@@ -69,7 +72,13 @@ test('getUsersWithStaleQueuedPosts integration tests', async (t) => {
     return sub;
   };
 
-  const createPostForProfile = async (profileId: string, suffix: string, createdAt: Date, isExtracted = false) => {
+  const createPostForProfile = async (
+    profileId: string,
+    suffix: string,
+    createdAt: Date,
+    isExtracted = false,
+    values: Partial<typeof posts.$inferInsert> = {}
+  ) => {
     const [post] = await db
       .insert(posts)
       .values({
@@ -80,6 +89,7 @@ test('getUsersWithStaleQueuedPosts integration tests', async (t) => {
         isExtracted,
         publishedAt: createdAt,
         createdAt,
+        ...values,
       })
       .returning();
     createdPosts.push(post);
@@ -170,5 +180,44 @@ test('getUsersWithStaleQueuedPosts integration tests', async (t) => {
 
     const user6Match = runResult.find(r => r.userId === user6.id);
     assert.ok(!user6Match, 'User 6 (no subscriptions) must be excluded');
+  });
+
+  await t.test('counts only posts inside the window that a key or a key limit holds', async () => {
+    // One user per case, three posts each: the user is listed exactly when the case counts.
+    const days = (n: number) => new Date(Date.now() - n * 24 * 60 * 60 * 1000);
+    const cases: Array<{ name: string; hasKey: boolean; listed: boolean; createdAt?: Date; values?: Partial<typeof posts.$inferInsert>; isExtracted?: boolean }> = [
+      { name: 'never-enqueued-no-key', hasKey: false, listed: true },
+      { name: 'never-enqueued-with-key', hasKey: true, listed: false },
+      { name: 'rate-limited-with-key', hasKey: true, listed: true, values: { extractionFailureReason: 'rate_limited' } },
+      { name: 'daily-quota', hasKey: true, listed: true, values: { extractionFailureReason: 'quota_exhausted_daily' } },
+      { name: 'rejected-key', hasKey: false, listed: true, values: { extractionFailureReason: 'invalid_credential' } },
+      { name: 'unavailable-no-key', hasKey: false, listed: true, values: { extractionFailureReason: 'unavailable' } },
+      { name: 'unavailable-with-key', hasKey: true, listed: false, values: { extractionFailureReason: 'unavailable' } },
+      { name: 'truncated-no-key', hasKey: false, listed: false, values: { extractionFailureReason: 'truncated' } },
+      { name: 'blocked', hasKey: false, listed: false, values: { extractionFailureReason: 'blocked' } },
+      { name: 'older-than-window', hasKey: false, listed: false, createdAt: days(15), values: { extractionFailureReason: 'rate_limited' } },
+      { name: 'chain-in-flight', hasKey: false, listed: false, values: { extractionCursor: { any: 'cursor' } } },
+      { name: 'extracted', hasKey: false, listed: false, isExtracted: true },
+    ];
+    const expected: string[] = [];
+    const ids = new Map<string, string>();
+    for (const testCase of cases) {
+      const user = await createUser(`rule-${testCase.name}-${testRunId}@example.com`, testCase.name, null);
+      const profile = await createProfile(`rule-${testCase.name}`);
+      await subscribeUserToProfile(user.id, profile.id);
+      if (testCase.hasKey) {
+        await db.insert(apiKeys).values({ userId: user.id, provider: 'gemini', keyEncrypted: 'made-up', keyLast4: '0000' });
+      }
+      for (let i = 0; i < 3; i++) {
+        await createPostForProfile(profile.id, `rule-${testCase.name}-${i}`, testCase.createdAt ?? staleDate, testCase.isExtracted ?? false, testCase.values);
+      }
+      ids.set(user.id, testCase.name);
+      if (testCase.listed) expected.push(testCase.name);
+    }
+
+    const result = await getUsersWithStaleQueuedPosts(thresholdDays, thresholdCount, cooldownDays);
+    const listed = result.flatMap((r) => ids.get(r.userId) ?? []);
+
+    assert.deepStrictEqual(listed.sort(), expected.sort());
   });
 });

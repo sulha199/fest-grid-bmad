@@ -1,6 +1,6 @@
 ---
 title: Terms of Service
-lastUpdated: 2026-12-27
+lastUpdated: 2026-12-28
 ---
 
 These terms are the agreement between you and FestDaily ("we", "us") for using the FestDaily website and web app (the "Service"). By using the Service you agree to them. Our [Privacy Policy](/privacy) explains how we handle your data. If you do not agree, do not use the Service.
