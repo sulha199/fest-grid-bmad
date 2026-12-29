@@ -165,7 +165,12 @@ export async function evaluateStoredPair(
     coreNameSimilarity,
   });
   const monthActs = month.lift && (monthMode === 'all' || (monthMode === 'place' && month.placeAnchor));
-  const decision: MatchDecision = monthActs ? { ...todayUsed, tier: month.final } : todayUsed;
+  const ruleMDecision: MatchDecision = monthActs ? { ...todayUsed, tier: month.final } : todayUsed;
+  // Story 13.1 (AD-63 Rule 1, 9): two events that are members of the same group are siblings of one series or programme, never duplicates, so
+  // automatic merging never pairs them: `low`. `events.group_id` is set only for an ACTIVE group (a dissolve clears it), so equality is enough
+  // and no `event_groups` read is needed (the roles that run this have no grant on that table). A moderator's own merge in the app stays allowed.
+  const sameGroup = newEvent.groupId !== null && newEvent.groupId === candidate.groupId;
+  const decision: MatchDecision = sameGroup ? { ...ruleMDecision, tier: 'low' } : ruleMDecision;
 
   return {
     newEvent: { id: newEvent.id, slug: newEvent.slug, eventName: newEvent.eventName },

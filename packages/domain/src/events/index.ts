@@ -83,3 +83,5 @@ export * from './month-date-label.js';
 export * from './select-card-display-schedule.js';
 export * from './calendar-entry.js';
 export * from './group-history-by-day.js';
+export * from './series-key.js';
+export * from './event-group-detectors.js';

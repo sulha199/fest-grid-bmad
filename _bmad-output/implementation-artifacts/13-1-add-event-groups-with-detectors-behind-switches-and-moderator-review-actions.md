@@ -5,7 +5,7 @@
 - Epic: 13 (Event Groups)
 - Story ID: 13.1
 - Story key: `13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions`
-- Status: ready-for-dev
+- Status: in-progress (part A built and ready for review; the story stays `in-progress` until part B, owner 2026-12-29)
 - Process tier: Full
 - Slice: E13 (batch `s-E13`), the first story of the epic
 - **Two pull requests, API first** (owner, 2026-12-29). **Part A** (this batch): tables, the single writer, the detectors with their switches off, the moderator mutations and reads, the group review queue and the moderator skill. **Part B** (a second batch and pull request, started only after part A is merged and its `deploy-infrastructure` job is green): the web moderator screen. Part B's tasks are written below so the story is complete, but **nothing marked Part B is built in the part A batch**; the only web file part A touches is the regenerated, committed GraphQL types file.
@@ -50,32 +50,32 @@ Source: `epics.md` "Story 13.1" (its five criteria), AD-63 (all 14 rules; measur
 
 **Part A**
 
-- [ ] **Task 1: Pure logic in `packages/domain` (AC 3, 5, 6, 7, 10, 12)**
-  - [ ] 1.1 `buildSeriesKey(name)`: lower case, accents and punctuation removed, the year and episode or edition numbers removed, a Roman numeral and a number word (English `one`..`ten`, Indonesian `satu`..`sepuluh`) equal to its digit, a hyphen between a letter and a digit joined (`x-99` equals `x99`, also a digit then a letter); the **venue name stays**; "ke-N" and a year after a hyphen are handled as the POC did. 100% unit tested with fictional names (`packages/domain/src/events/series-key.ts`).
-  - [ ] 1.2 `seriesKeysLink(a, b)` (`equal | contained | none`, containment as a **set of words**, the shorter key at least two words) and `organizersMatch(a, b)`.
-  - [ ] 1.3 `parseUmbrellaTitle(title)` (the "Umbrella – Activity" form, umbrella of two or more words, returns the part before the dash).
-  - [ ] 1.4 `isSettledCountry({ locationResolution, countryCode })`, `activityWindowContains(...)` (28 days before the first day to the last day), `seriesRollGapDays(sameAccount)` (120 / 30), `parseDetectorSwitch(value)` (the instant or null).
-  - [ ] 1.5 `planGroupAssignment(event, candidates, options)`: a **pure** function returning `none | attach | create` with kind, source, confidence, name and window, implementing the fixed order of AC 5 and the rules of AC 6 and 7, so the SQL code only fetches candidates. Closed lists as constants: `EVENT_GROUP_KINDS`, `EVENT_GROUP_SOURCES` (`SERIES_EXACT`, `SERIES_CONTAINMENT`, `SERIES_CROSS_ACCOUNT`, `PROGRAMME_TITLE`, `ACTIVITY_TYPE`; plain text in the database so Story 13.3 can add `SPLIT` without a migration), `groupNeedsReview(source)`.
-  - [ ] 1.6 Export through `packages/domain/src/events/index.ts` (the `@festgrid/domain/events` subpath exists; no new subpath). Keep `pnpm --filter @festgrid/domain test` at 100% (c8) and regenerate `docs/badges/domain-coverage.json`.
-- [ ] **Task 2: Schema and migration (AC 1, 9)**
-  - [ ] 2.1 Add the tables and columns to `packages/database/schema.ts`; generate **one** migration with `pnpm run generate` (never hand-set `when`); hand-edit it for `ENABLE ROW LEVEL SECURITY` on `event_groups` and for the partial indexes drizzle-kit drops (`CREATE INDEX ... WHERE`), as 0116 and 0117 did.
-  - [ ] 2.2 `getTablesInDeleteOrder` (`packages/database/delete-order.ts`): handle the foreign-key cycle (`events.group_id` and `event_groups.anchor_event_id`) by skipping the named `event_groups.anchor_event_id` edge (the `ON DELETE SET NULL` side), as it skips the `events` self-reference; test it.
-  - [ ] 2.3 `event_merges.loser_prior_group_id` (uuid, nullable, **no** foreign key: ids only, like the other journal columns).
-- [ ] **Task 3: Switches and wiring (AC 3, 14)**
-  - [ ] 3.1 Four functions in `apps/backend/src/env.ts` over `parseDetectorSwitch`; `apps/infrastructure/lib/festgrid-backend-stack.ts` sets them (default `''`) on the Ingestor and API Lambdas only; stack test; `ci.yml` passes `vars.<NAME>`; `SETUP_WALKTHROUGH.md` switch table (these are repository variables whose value is the instant).
-- [ ] **Task 4: The group writer (AC 2, 8, 10)** (`apps/backend/src/lib/event-groups/event-group-writer.ts`)
-  - [ ] 4.1 `createGroupWithMembers`, `attachMember`, `detachMember` (with the auto-dissolve rule), `renameGroup`, `changeGroupKind`, `dissolveGroup`, `markGroupReviewed`, plus the two merge helpers `releaseMembershipForMerge(executor, loserId)` and `restoreMembershipAfterUndo(executor, eventId, priorGroupId)`; each takes the caller's executor (never opens its own transaction), takes the advisory lock where it creates or attaches, and recomputes `window_start_date` / `window_end_date` from the members' `day`-precision rows.
-  - [ ] 4.2 The ratchet test (only this file writes `event_groups` or `events.group_id`), a switch-default test and a "dissolve restores every member" test.
-- [ ] **Task 5: Detection orchestration (AC 4 to 8)**
-  - [ ] 5.1 `apps/backend/src/lib/event-groups/detect-event-groups.ts`: `detectGroupsForEvent(eventId)`: reads the event, checks eligibility (full detail, `created_at` at or after the switch instant, day-precision dates, settled country, not already evaluated), computes and stores `series_key`, fetches candidates by detector (bounded queries, trigram index, at most 3 queries in flight), calls `planGroupAssignment`, applies the plan through the writer, sets `group_detection_state = 'EVALUATED'`, logs one JSON line (ids, codes and counts only, never a name).
-  - [ ] 5.2 Call it from `processIngestionJob` after the transaction commits, for an inserted event and for the event a `high` match enriched (a promoted stub), inside the existing try/catch pattern; **not** from the moderator re-extract Apply (it creates stubs only, which never group; record this in the Dev Agent Record).
-- [ ] **Task 6: Merge and dedup interaction (AC 9)**
-  - [ ] 6.1 `merge-events.ts` (journal and clear, through the writer helper), `undoEventMerge` (restore), `evaluateStoredPair` same-group guard; update the dedup flow diagram and its status section; `merge-events-grants.test.ts` still passes (the merge writes no new table).
-- [ ] **Task 7: GraphQL (AC 10, 11, 13, 15)**
-  - [ ] 7.1 `apps/backend/src/schema/event-groups.graphql` and the resolvers (`requireModerator(context)` as the first top-level statement); `auth-surface.ratchet.test.ts` and `event-matching-inputs-not-exposed.ratchet.test.ts` (add `series_key`, `seriesKey`, `group_detection_state` to the pattern) pass; a shared read function `readEventGroupsForReview` (used by the resolver and by the queue, never a second copy); `pnpm codegen`; commit both generated files.
-- [ ] **Task 8: Review queue and moderator skill (AC 12)**
-  - [ ] 8.1 `apps/backend/src/lib/moderation-bridge/contract.ts` (queue name, actions, the two id keys), `queues.ts` (lister), `apply.ts` (mutation branches), `.github/workflows/moderation-bridge.yml` (`queue` options), `.claude/skills/moderator-group-review/SKILL.md`, `.claude/skills/moderation-bridge/SKILL.md`, `docs/infrastructure/8-moderation-bridge.md`.
-- [ ] **Task 9: Tests and close (all ACs)** per "Testing Requirements"; the legal-documents check (CLAUDE.md section 8) and the owner-run grants recorded in the Completion Notes.
+- [x] **Task 1: Pure logic in `packages/domain` (AC 3, 5, 6, 7, 10, 12)**
+  - [x] 1.1 `buildSeriesKey(name)`: lower case, accents and punctuation removed, the year and episode or edition numbers removed, a Roman numeral and a number word (English `one`..`ten`, Indonesian `satu`..`sepuluh`) equal to its digit, a hyphen between a letter and a digit joined (`x-99` equals `x99`, also a digit then a letter); the **venue name stays**; "ke-N" and a year after a hyphen are handled as the POC did. 100% unit tested with fictional names (`packages/domain/src/events/series-key.ts`).
+  - [x] 1.2 `seriesKeysLink(a, b)` (`equal | contained | none`, containment as a **set of words**, the shorter key at least two words) and `organizersMatch(a, b)`.
+  - [x] 1.3 `parseUmbrellaTitle(title)` (the "Umbrella – Activity" form, umbrella of two or more words, returns the part before the dash).
+  - [x] 1.4 `isSettledCountry({ locationResolution, countryCode })`, `activityWindowContains(...)` (28 days before the first day to the last day), `seriesRollGapDays(sameAccount)` (120 / 30), `parseDetectorSwitch(value)` (the instant or null).
+  - [x] 1.5 `planGroupAssignment(event, candidates, options)`: a **pure** function returning `none | attach | create` with kind, source, confidence, name and window, implementing the fixed order of AC 5 and the rules of AC 6 and 7, so the SQL code only fetches candidates. Closed lists as constants: `EVENT_GROUP_KINDS`, `EVENT_GROUP_SOURCES` (`SERIES_EXACT`, `SERIES_CONTAINMENT`, `SERIES_CROSS_ACCOUNT`, `PROGRAMME_TITLE`, `ACTIVITY_TYPE`; plain text in the database so Story 13.3 can add `SPLIT` without a migration), `groupNeedsReview(source)`.
+  - [x] 1.6 Export through `packages/domain/src/events/index.ts` (the `@festgrid/domain/events` subpath exists; no new subpath). Keep `pnpm --filter @festgrid/domain test` at 100% (c8) and regenerate `docs/badges/domain-coverage.json`.
+- [x] **Task 2: Schema and migration (AC 1, 9)**
+  - [x] 2.1 Add the tables and columns to `packages/database/schema.ts`; generate **one** migration with `pnpm run generate` (never hand-set `when`); hand-edit it for `ENABLE ROW LEVEL SECURITY` on `event_groups` and for the partial indexes drizzle-kit drops (`CREATE INDEX ... WHERE`), as 0116 and 0117 did.
+  - [x] 2.2 `getTablesInDeleteOrder` (`packages/database/delete-order.ts`): handle the foreign-key cycle (`events.group_id` and `event_groups.anchor_event_id`) by skipping the named `event_groups.anchor_event_id` edge (the `ON DELETE SET NULL` side), as it skips the `events` self-reference; test it.
+  - [x] 2.3 `event_merges.loser_prior_group_id` (uuid, nullable, **no** foreign key: ids only, like the other journal columns).
+- [x] **Task 3: Switches and wiring (AC 3, 14)**
+  - [x] 3.1 Four functions in `apps/backend/src/env.ts` over `parseDetectorSwitch`; `apps/infrastructure/lib/festgrid-backend-stack.ts` sets them (default `''`) on the Ingestor and API Lambdas only; stack test; `ci.yml` passes `vars.<NAME>`; `SETUP_WALKTHROUGH.md` switch table (these are repository variables whose value is the instant).
+- [x] **Task 4: The group writer (AC 2, 8, 10)** (`apps/backend/src/lib/event-groups/event-group-writer.ts`)
+  - [x] 4.1 `createGroupWithMembers`, `attachMember`, `detachMember` (with the auto-dissolve rule), `renameGroup`, `changeGroupKind`, `dissolveGroup`, `markGroupReviewed`, plus the two merge helpers `releaseMembershipForMerge(executor, loserId)` and `restoreMembershipAfterUndo(executor, eventId, priorGroupId)`; each takes the caller's executor (never opens its own transaction), takes the advisory lock where it creates or attaches, and recomputes `window_start_date` / `window_end_date` from the members' `day`-precision rows.
+  - [x] 4.2 The ratchet test (only this file writes `event_groups` or `events.group_id`), a switch-default test and a "dissolve restores every member" test.
+- [x] **Task 5: Detection orchestration (AC 4 to 8)**
+  - [x] 5.1 `apps/backend/src/lib/event-groups/detect-event-groups.ts`: `detectGroupsForEvent(eventId)`: reads the event, checks eligibility (full detail, `created_at` at or after the switch instant, day-precision dates, settled country, not already evaluated), computes and stores `series_key`, fetches candidates by detector (bounded queries, trigram index, at most 3 queries in flight), calls `planGroupAssignment`, applies the plan through the writer, sets `group_detection_state = 'EVALUATED'`, logs one JSON line (ids, codes and counts only, never a name).
+  - [x] 5.2 Call it from `processIngestionJob` after the transaction commits, for an inserted event and for the event a `high` match enriched (a promoted stub), inside the existing try/catch pattern; **not** from the moderator re-extract Apply (it creates stubs only, which never group; record this in the Dev Agent Record).
+- [x] **Task 6: Merge and dedup interaction (AC 9)**
+  - [x] 6.1 `merge-events.ts` (journal and clear, through the writer helper), `undoEventMerge` (restore), `evaluateStoredPair` same-group guard; update the dedup flow diagram and its status section; `merge-events-grants.test.ts` still passes (the merge writes no new table).
+- [x] **Task 7: GraphQL (AC 10, 11, 13, 15)**
+  - [x] 7.1 `apps/backend/src/schema/event-groups.graphql` and the resolvers (`requireModerator(context)` as the first top-level statement); `auth-surface.ratchet.test.ts` and `event-matching-inputs-not-exposed.ratchet.test.ts` (add `series_key`, `seriesKey`, `group_detection_state` to the pattern) pass; a shared read function `readEventGroupsForReview` (used by the resolver and by the queue, never a second copy); `pnpm codegen`; commit both generated files.
+- [x] **Task 8: Review queue and moderator skill (AC 12)**
+  - [x] 8.1 `apps/backend/src/lib/moderation-bridge/contract.ts` (queue name, actions, the two id keys), `queues.ts` (lister), `apply.ts` (mutation branches), `.github/workflows/moderation-bridge.yml` (`queue` options), `.claude/skills/moderator-group-review/SKILL.md`, `.claude/skills/moderation-bridge/SKILL.md`, `docs/infrastructure/8-moderation-bridge.md`.
+- [x] **Task 9: Tests and close (all ACs)** per "Testing Requirements"; the legal-documents check (CLAUDE.md section 8) and the owner-run grants recorded in the Completion Notes.
 
 **Part B (second batch; not built in part A)**
 
@@ -201,6 +201,8 @@ No library is added and no external API is called. `pg_trgm` (already installed 
 
 ### Open question for the gate (not a decision)
 
+**Answered (owner, 2026-12-29):** the story stays `in-progress` after the dev and the review of part A; `done` travels with part B. The text below is the question as asked.
+
 The story ships in two pull requests, but the pipeline expects `review` after dev and `done` after review. Whether Story 13.1 stays `in-progress` after the review of part A (and moves to `done` with part B) is the owner's call, per `pipeline-design.md` "Status rule for a multi-part story". **Recommendation:** keep it `in-progress` after part A's review and move it to `done` only with part B's pull request, so the board never shows the story finished while the web screen is missing. Do not set `done` in the part A batch.
 
 ## Global Rules References
@@ -248,10 +250,10 @@ The story ships in two pull requests, but the pipeline expects `review` after de
 
 ## Pre-Coding Approval Gate
 
-- [ ] Scope confirmation (part A only in this batch; part B later)
-- [ ] Architecture and boundary confirmation
-- [ ] Testing plan confirmation
-- [ ] Explicit human approval state (Default: pending approval)
+- [x] Scope confirmation (part A only in this batch; part B later)
+- [x] Architecture and boundary confirmation
+- [x] Testing plan confirmation
+- [x] Explicit human approval state: approved by the owner on 2026-12-29 ("Setujui"), scope, architecture and testing plan as written, including the author's defaults (decisions file `s-E13`, Story 13.1)
 - [x] Gate 1/2/3 prerequisites confirmed done or gap accepted (epic sweep reused; Gate 2 fresh: no gap; no new prerequisite story)
 
 ## Testing Requirements
@@ -268,13 +270,13 @@ The story ships in two pull requests, but the pipeline expects `review` after de
 
 ## Deliverables Checklist
 
-- [ ] Part A: domain functions with 100% coverage and the regenerated badge file
-- [ ] Part A: migration, schema, delete-order fix, RLS
-- [ ] Part A: the writer, detection, merge and dedup interaction
-- [ ] Part A: GraphQL types, moderator roots and mutations, regenerated types in both apps
-- [ ] Part A: bridge queue `event-groups`, the `moderator-group-review` skill, the workflow option, docs
-- [ ] Part A: switches wired (stack, `ci.yml`, `SETUP_WALKTHROUGH.md`), all off
-- [ ] Part A: owner-run grants written in the doc and in the Completion Notes
+- [x] Part A: domain functions with 100% coverage and the regenerated badge file
+- [x] Part A: migration, schema, delete-order fix, RLS
+- [x] Part A: the writer, detection, merge and dedup interaction
+- [x] Part A: GraphQL types, moderator roots and mutations, regenerated types in both apps
+- [x] Part A: bridge queue `event-groups`, the `moderator-group-review` skill, the workflow option, docs
+- [x] Part A: switches wired (stack, `ci.yml`, `SETUP_WALKTHROUGH.md`), all off
+- [x] Part A: owner-run grants written in the doc and in the Completion Notes
 - [ ] Part B (later): the moderator tab, copy, analytics, accessibility cases, tests
 
 ### Part B reference lists (for the later batch)
@@ -292,27 +294,96 @@ The story ships in two pull requests, but the pipeline expects `review` after de
 
 ## Definition of Done
 
-- [ ] AC satisfaction (part A: AC 1 to 15)
-- [ ] Required tests passing (domain at 100%, backend including the row-count ratchet, database, infrastructure)
-- [ ] Lint and type checks passing for touched packages
-- [ ] Legal documents checked against the CLAUDE.md section 8 triggers (expected: `Legal docs: no change`, since the tables hold events and moderator decisions only, and no user data, vendor, cookie, retention or notification is added; record it in the Completion Notes, and re-check if anything above changes)
-- [ ] Owner-run production grants listed in the Completion Notes
+- [x] AC satisfaction (part A: AC 1 to 15)
+- [x] Required tests passing (domain at 100%, backend including the row-count ratchet, database, infrastructure)
+- [x] Lint and type checks passing for touched packages
+- [x] Legal documents checked against the CLAUDE.md section 8 triggers (expected: `Legal docs: no change`, since the tables hold events and moderator decisions only, and no user data, vendor, cookie, retention or notification is added; record it in the Completion Notes, and re-check if anything above changes)
+- [x] Owner-run production grants listed in the Completion Notes
 - [ ] Accessibility (part B only, when the screen is built): each new or changed control has a case in the three suites under `packages/ui/src/a11y/` (axe, keyboard, screen reader; `pnpm run test:a11y`), uses `IconButton` / `ToggleIconButton` for any icon-only control, and meets `frontend-ui.md` "Accessibility" rules 1 to 8
 
 ## Completion Status
 
 - [x] Story file created, status `ready-for-dev`; Ultimate context engine analysis completed - comprehensive developer guide created.
-- [ ] Part A built
+- [x] Part A built (2026-12-30, not yet reviewed)
 - [ ] Part B built (later batch)
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-{{agent_model_name_version}}
+Claude Sonnet 5.5
 
 ### Debug Log References
 
+- Detection reads `schedules.location_details` for the country code. Production holds it as a jsonb STRING (BUG-063 double encoding), so the SQL unwraps it; a first test run found `unsettled-country` for every fixture until it did.
+- Candidates stored before the detectors existed have no `series_key` (no backfill): the candidate mapper derives it in code with `buildSeriesKey`, so an older ACTIVITY anchor still links.
+- Full-suite run: the only failures were the `explicit any` ratchet (two `any` in the new mapper type, fixed) and 46 `apps/infrastructure` stack tests that fail in this cloud session because production variables (`SUPABASE_URL`, `FIREBASE_*`, `SES_*`) are not set; `provisions correct resources` fails the same way on a clean checkout. The new switch test for the four variables passes.
+
+### Implementation Plan
+
+Pure planner in `packages/domain` (`planGroupAssignment`, fixed order ACTIVITY, PROGRAMME, SERIES same account, SERIES across accounts); SQL candidate fetch, the one writer with one advisory lock, and detection in `apps/backend/src/lib/event-groups/`; detection runs after the ingestion commit in `processIngestionJob` and swallows its own errors. Not called from the moderator re-extract Apply (it creates stubs only, which never group). The group review queue is a sixth bridge queue reading through the same `readEventGroupsForReview` as the resolvers.
+
 ### Completion Notes List
 
+- Part A built; part B (web tab, Tasks 10 and 11, AC 16) is not built, as scoped. Per the owner's status rule the story stays `in-progress` (no `review`, no `done`).
+- Owner decisions applied: skill rename picks a listed member's stored core name; a later new event may open a fresh group after a dissolve; each switch is an environment variable holding the instant it was switched on; only events created at or after that instant become members (an ACTIVITY anchor may be older).
+- Choices the story left open: every moderator action (detach, rename, change kind, dissolve) also stamps `reviewed_at` and `reviewed_by_user_id`, so it counts as a review in the web as in the queue; an event with no sibling yet is marked `EVALUATED` (a later event can still join it); a stub or an event stopped by the daily cap is left unevaluated; `evaluateStoredPair` answers `low` when both events have an equal non-null `group_id` (set only for ACTIVE groups, so no `event_groups` read and no grant for `dedup_review_apply`).
+- A merge-time move of an anchor-less ACTIVITY activity event is not handled: an older main event created after its activity events is not pulled in (backfill, Story 13.3).
+- Tests: domain 100% (c8) with `series-key` and detector tests; database (cycle sort, schema shape); backend integration (writer, lock, cap, detection, merge and undo, same-group pair, GraphQL, bridge queue, ratchets with negative controls); infrastructure switch test. `pnpm codegen` run for both apps. Lint and build pass unfiltered. The processIngestionJob hook is covered by the `detectGroupsAfterIngestion` failure test, not by a separate end-to-end ingestion test.
+- Verification Plan commands: domain test (100%), backend test, database test, lint, build, codegen run; infrastructure test run (only environment-bound failures, above).
+- Legal docs: no change (tables hold events and moderator decisions only; no user data, vendor, cookie, retention or notification added).
+- **Owner steps before the first `event-groups` queue run (production, after migration 0119):** `GRANT SELECT ON event_groups TO moderation_read;` and `GRANT SELECT, UPDATE ON event_groups TO moderation_write;`, then run `validate` and `apply` once on a real item. Also set the four `EVENT_GROUP_DETECTOR_*` repository variables to an ISO instant only when a detector is to go on.
+
 ### File List
+
+- `.claude/skills/moderation-bridge/SKILL.md`
+- `.github/workflows/ci.yml`
+- `.github/workflows/moderation-bridge.yml`
+- `SETUP_WALKTHROUGH.md`
+- `_bmad-output/planning-artifacts/diagrams/event-dedup-flow.html`
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`
+- `apps/backend/codegen.ts`
+- `apps/backend/src/env.test.ts`
+- `apps/backend/src/env.ts`
+- `apps/backend/src/generated/resolvers-types.ts`
+- `apps/backend/src/lib/events/drain-match-backlog.ts`
+- `apps/backend/src/lib/events/merge-events.ts`
+- `apps/backend/src/lib/graphql-mappers.ts`
+- `apps/backend/src/lib/ingestor/process-ingestion-job.ts`
+- `apps/backend/src/lib/moderation-bridge/apply.ts`
+- `apps/backend/src/lib/moderation-bridge/contract.ts`
+- `apps/backend/src/lib/moderation-bridge/queues.ts`
+- `apps/backend/src/schema/event-matching-inputs-not-exposed.ratchet.test.ts`
+- `apps/backend/src/schema/resolvers.ts`
+- `apps/infrastructure/lib/festgrid-backend-stack.test.ts`
+- `apps/infrastructure/lib/festgrid-backend-stack.ts`
+- `apps/web/src/generated/graphql.ts`
+- `docs/infrastructure/3-database.md`
+- `docs/infrastructure/8-moderation-bridge.md`
+- `docs/infrastructure/architecture-diagram.md`
+- `packages/database/delete-order.test.ts`
+- `packages/database/delete-order.ts`
+- `packages/database/migrations/meta/_journal.json`
+- `packages/database/schema.ts`
+- `packages/domain/src/events/index.ts`
+- `.claude/skills/moderator-group-review/`
+- `apps/backend/src/lib/event-groups/`
+- `apps/backend/src/lib/events/merge-events.groups.test.ts`
+- `apps/backend/src/lib/moderation-bridge/moderation-bridge.event-groups.test.ts`
+- `apps/backend/src/lib/test-support/event-group-fixtures.ts`
+- `apps/backend/src/schema/event-groups.graphql`
+- `apps/backend/src/schema/event-groups.test.ts`
+- `packages/database/event-groups.schema.test.ts`
+- `packages/database/migrations/0119_event_groups.sql`
+- `packages/database/migrations/meta/0119_snapshot.json`
+- `packages/domain/src/events/event-group-detectors.test.ts`
+- `packages/domain/src/events/event-group-detectors.ts`
+- `packages/domain/src/events/series-key.test.ts`
+- `packages/domain/src/events/series-key.ts`
+- `apps/backend/src/lib/event-groups/` (new: `event-group-writer.ts`, `event-group-writer.test.ts`, `event-group-writer.ratchet.test.ts`, `detect-event-groups.ts`, `detect-event-groups.test.ts`, `event-fact-sql.ts`, `read-event-groups.ts`)
+- `_bmad-output/implementation-artifacts/13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions.md`
+
+### Change Log
+
+- 2026-12-30: Story 13.1 part A built: tables and migration 0119, one group writer, four detectors behind instant-valued switches (all off), moderator mutations and reads, `event-groups` bridge queue and `moderator-group-review` skill, merge and dedup interaction, docs and regenerated GraphQL types.
+- 2026-12-30: Story file reconciled with code and owner decisions (status stays `in-progress`).

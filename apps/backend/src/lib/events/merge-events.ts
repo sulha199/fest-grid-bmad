@@ -18,6 +18,7 @@ import { activeOnly } from '@festgrid/graphql-select';
 import type { DbExecutor } from './set-event-primary-post.js';
 import { gainedFirstDayRowFromMonth, readHasDisplayedDayRow } from './event-notification-eligibility.js';
 import { findScheduleByStartDate } from './schedule-date-match.js';
+import { releaseMembershipForMerge, restoreMembershipAfterUndo } from '../event-groups/event-group-writer.js';
 
 /** Who decided a dedup: `moderator` (a person) or `ai_skill` (the AI reviewer). */
 export type ResolutionSource = (typeof resolutionSourceEnum.enumValues)[number];
@@ -288,6 +289,9 @@ export async function mergeEvents(
   // Step 9: soft-delete the loser.
   await executor.update(events).set({ deletedAt: new Date(), mergedIntoEventId: winnerId }).where(eq(events.id, loserId));
 
+  // Step 9b (Story 13.1, AD-63 Rule 9): the loser leaves its group (the survivor keeps its own); the group id is journaled so undo can restore it.
+  const loserPriorGroupId = await releaseMembershipForMerge(executor, loserId);
+
   // Step 10: the journal row -- the single source of truth `undoEventMerge` reads from.
   const [merge] = await executor
     .insert(eventMerges)
@@ -310,6 +314,7 @@ export async function mergeEvents(
       repointedAliasIds,
       repointedRegistrationOptionIds,
       copiedScheduleIds,
+      loserPriorGroupId,
     })
     .returning();
 
@@ -352,6 +357,9 @@ export async function undoEventMerge(executor: DbExecutor, mergeId: string, _mod
       notifiedAt: merge.loserPriorNotifiedAt,
     })
     .where(eq(events.id, merge.loserEventId));
+
+  // Step 1b (Story 13.1, AD-63 Rule 9): the loser goes back into the group it left, only while that group is still ACTIVE.
+  await restoreMembershipAfterUndo(executor, merge.loserEventId, merge.loserPriorGroupId);
 
   // Step 2: restore the winner's notified_at, only if the merge actually changed it.
   if (merge.winnerNotifiedAtChanged) {

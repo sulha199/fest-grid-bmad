@@ -1,0 +1,70 @@
+# Story 13.1 part A (AD-63): event groups, moderator tools only. A group links different events (a series, a programme, the side
+# activities of one main event); it is never a merge. No field here carries the core name, the activity type or the series key (AD-63 Rule 8).
+# `EventGroup` is not `RelatedEventGroup`, and the kind `ACTIVITY` is not `EventType.ACTIVITY` (AD-63 Rule 14).
+enum EventGroupKind {
+  SERIES
+  PROGRAMME
+  ACTIVITY
+}
+
+enum EventGroupStatus {
+  ACTIVE
+  DISSOLVED
+}
+
+enum EventGroupSource {
+  SERIES_EXACT
+  SERIES_CONTAINMENT
+  SERIES_CROSS_ACCOUNT
+  PROGRAMME_TITLE
+  ACTIVITY_TYPE
+}
+
+type EventGroup {
+  id: ID!
+  name: String!
+  kind: EventGroupKind!
+  status: EventGroupStatus!
+  source: EventGroupSource!
+  confidence: Float!
+  windowStartDate: String
+  windowEndDate: String
+  "ACTIVE, not yet reviewed, and from a less certain source (cross-account or containment): the group review queue."
+  needsReview: Boolean!
+  reviewedAt: String
+  createdAt: String!
+  "The main event of an ACTIVITY group. It is not a member."
+  anchorEvent: Event
+  members: [Event!]!
+  memberCount: Int!
+}
+
+type EventGroupEdge {
+  node: EventGroup!
+  cursor: String!
+}
+
+type EventGroupConnection {
+  edges: [EventGroupEdge!]!
+  pageInfo: PageInfo!
+}
+
+extend type Query {
+  "Active event groups, moderators only. `needsReview: true` is the review queue (oldest first). The members of the whole page are read in one query."
+  moderatorEventGroups(first: Int, after: String, needsReview: Boolean): EventGroupConnection!
+  "One group in any status, moderators only. Null when it does not exist."
+  moderatorEventGroup(id: ID!): EventGroup
+}
+
+extend type Mutation {
+  "Removes one event from its group; a SERIES or PROGRAMME left with fewer than two members, or an ACTIVITY group left with none, is dissolved in the same transaction. A detached event is never put back by a detector. Moderators only. NOT_FOUND when the event is in no group."
+  detachEventFromGroup(eventId: ID!): EventGroup!
+  "Renames an active group (trimmed, 1 to 120 characters). Moderators only."
+  renameEventGroup(id: ID!, name: String!): EventGroup!
+  "Changes an active group between SERIES and PROGRAMME. A change to or from ACTIVITY is BAD_USER_INPUT: dissolve instead. Moderators only."
+  changeEventGroupKind(id: ID!, kind: EventGroupKind!): EventGroup!
+  "Dissolves an active group: every member is restored, the status becomes DISSOLVED, nothing is deleted. Moderators only."
+  dissolveEventGroup(id: ID!): EventGroup!
+  "Marks an active group as reviewed (it leaves the review queue). Moderators only."
+  markEventGroupReviewed(id: ID!): EventGroup!
+}

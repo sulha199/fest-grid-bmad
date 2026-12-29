@@ -462,6 +462,13 @@ export class FestgridBackendStack extends cdk.Stack {
         DEDUP_CORE_NAME_CLUE: process.env.DEDUP_CORE_NAME_CLUE || 'false',
         // Story 11.35 (AD-30 Rule 7, planned rule M): the month-placeholder switch (`off` default, `place`, `all`), on the same three Lambdas.
         DEDUP_MONTH_PLACEHOLDER: process.env.DEDUP_MONTH_PLACEHOLDER || 'off',
+        // Story 13.1 part A (AD-63 Rule 5): the four event-group detector switches, default off (''), on the Ingestor (it runs detection) and the API
+        // (it reads them for the moderator tools) only. The value is the INSTANT the detector was switched on (ISO 8601, e.g. 2026-12-30T08:00:00Z);
+        // empty or unparsable is off. The owner sets the repository variable and redeploys; only events created after that instant become members.
+        EVENT_GROUP_DETECTOR_ACTIVITY: process.env.EVENT_GROUP_DETECTOR_ACTIVITY || '',
+        EVENT_GROUP_DETECTOR_PROGRAMME_TITLE: process.env.EVENT_GROUP_DETECTOR_PROGRAMME_TITLE || '',
+        EVENT_GROUP_DETECTOR_SERIES_SAME_ACCOUNT: process.env.EVENT_GROUP_DETECTOR_SERIES_SAME_ACCOUNT || '',
+        EVENT_GROUP_DETECTOR_SERIES_CROSS_ACCOUNT: process.env.EVENT_GROUP_DETECTOR_SERIES_CROSS_ACCOUNT || '',
         // Story 15.2 (AD-69 rule 1): the Personalized Discovery server switch, default off ('false'), on the API Lambda (serves Query.discovery and its mutations)
         // and the Notifier Lambda (runs the daily rebuild) only. Only the string 'true' turns it on; the owner sets it after the counsel review of AD-69.
         DISCOVERY_PERSONALIZATION_ENABLED: process.env.DISCOVERY_PERSONALIZATION_ENABLED || 'false',
@@ -734,6 +741,13 @@ export class FestgridBackendStack extends cdk.Stack {
         DEDUP_CORE_NAME_CLUE: process.env.DEDUP_CORE_NAME_CLUE || 'false',
         // Story 11.35 (AD-30 Rule 7, planned rule M): the month-placeholder switch (`off` default, `place`, `all`), on the same three Lambdas.
         DEDUP_MONTH_PLACEHOLDER: process.env.DEDUP_MONTH_PLACEHOLDER || 'off',
+        // Story 13.1 part A (AD-63 Rule 5): the four event-group detector switches, default off (''), on the Ingestor (it runs detection) and the API
+        // (it reads them for the moderator tools) only. The value is the INSTANT the detector was switched on (ISO 8601, e.g. 2026-12-30T08:00:00Z);
+        // empty or unparsable is off. The owner sets the repository variable and redeploys; only events created after that instant become members.
+        EVENT_GROUP_DETECTOR_ACTIVITY: process.env.EVENT_GROUP_DETECTOR_ACTIVITY || '',
+        EVENT_GROUP_DETECTOR_PROGRAMME_TITLE: process.env.EVENT_GROUP_DETECTOR_PROGRAMME_TITLE || '',
+        EVENT_GROUP_DETECTOR_SERIES_SAME_ACCOUNT: process.env.EVENT_GROUP_DETECTOR_SERIES_SAME_ACCOUNT || '',
+        EVENT_GROUP_DETECTOR_SERIES_CROSS_ACCOUNT: process.env.EVENT_GROUP_DETECTOR_SERIES_CROSS_ACCOUNT || '',
         SECRETS_SYNCED_AT: secretsSyncedAt,
       },
     });

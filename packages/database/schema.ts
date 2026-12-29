@@ -104,6 +104,10 @@ export const registrationOptionSourceEnum = pgEnum('registration_option_source',
 // enum `OutboundLinkBlockKind` has the same two values (an alignment test pins both).
 export const outboundLinkBlockKindEnum = pgEnum('outbound_link_block_kind', ['HOST', 'LINK']);
 
+// Story 13.1 / AD-63: event groups. `ACTIVITY` here is a group kind, not `EventType.ACTIVITY` and not `events.activity_type` (AD-63 Rule 14).
+export const eventGroupKindEnum = pgEnum('event_group_kind', ['SERIES', 'PROGRAMME', 'ACTIVITY']);
+export const eventGroupStatusEnum = pgEnum('event_group_status', ['ACTIVE', 'DISSOLVED']);
+
 export const brightdataPendingJobs = pgTable('brightdata_pending_jobs', {
   id: uuid('id').defaultRandom().primaryKey(),
   profileId: uuid('profile_id').references(() => socialMediaAccountProfiles.id, { onDelete: 'cascade' }).notNull(),
@@ -547,6 +551,12 @@ export const events = pgTable('events', {
   // activityType is plain text, not a pgEnum: the closed list lives in the domain package (11.8/11.10).
   coreEventName: text('core_event_name'),
   activityType: text('activity_type'),
+  // Story 13.1 / AD-63 Rule 5: the group an event belongs to (at most one). Written ONLY by the group writer
+  // (`apps/backend/src/lib/event-groups/event-group-writer.ts`, pinned by a ratchet). `series_key` and `group_detection_state` are matching
+  // inputs: never displayed, never exposed through GraphQL (AD-63 Rule 8). `group_detection_state` is `EVALUATED | DETACHED`, plain text.
+  groupId: uuid('group_id').references((): AnyPgColumn => eventGroups.id, { onDelete: 'set null' }),
+  seriesKey: text('series_key'),
+  groupDetectionState: text('group_detection_state'),
   // Event tiers (AD-60 Rule 3, PRD 4.23): jsonb array of `EventTier`, written when an event has two or more (renamed from `price_tiers` by
   // migration 0110). TRAP: like `links`, a value written through Drizzle is stored as a jsonb STRING holding the array, so raw SQL must
   // unwrap with `#>> '{}'` first (`readStoredEventTiers` accepts both). `lowConfidence` is a key inside each tier object, not a column.
@@ -585,6 +595,29 @@ export const events = pgTable('events', {
   // `.where()`), unconditional on deletedAt (a soft-deleted event is not recreated by
   // re-extraction) -- backs ingestion idempotency on (postId, extractionOrdinal).
   postIdExtractionOrdinalUnq: unique().on(t.postId, t.extractionOrdinal),
+}));
+
+// Story 13.1 / AD-63 Rule 5 -- an event group: a link between different events, never a merge. Members are `events.group_id`; the ACTIVITY
+// anchor (`anchor_event_id`) is NOT a member. `anchor_event_id` is ON DELETE SET NULL, which closes a foreign-key cycle with
+// `events.group_id` that `getTablesInDeleteOrder` skips by name. `source` is plain text (closed list `EVENT_GROUP_SOURCES` in
+// `packages/domain`, so Story 13.3 can add `SPLIT` without a migration). Nothing is ever deleted by a moderator: a dissolve sets `status`.
+// Row level security is enabled by the migration (server-only table, no policy). The partial queue index is written by hand in the
+// migration (drizzle-kit drops the WHERE).
+export const eventGroups = pgTable('event_groups', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull(),
+  kind: eventGroupKindEnum('kind').notNull(),
+  anchorEventId: uuid('anchor_event_id').references((): AnyPgColumn => events.id, { onDelete: 'set null' }),
+  windowStartDate: date('window_start_date'),
+  windowEndDate: date('window_end_date'),
+  confidence: doublePrecision('confidence').notNull(),
+  source: text('source').notNull(),
+  status: eventGroupStatusEnum('status').default('ACTIVE').notNull(),
+  reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+  reviewedByUserId: uuid('reviewed_by_user_id').references(() => users.id),
+  ...timestamps,
+}, (t) => ({
+  anchorEventIdIdx: index('idx_event_groups_anchor_event_id').on(t.anchorEventId),
 }));
 
 // Story 3.6r / AD-30 Rule 1 -- the many-to-many event<->post link table. events.postId stays
@@ -745,6 +778,9 @@ export const eventMerges = pgTable('event_merges', {
   repointedRegistrationOptionIds: jsonb('repointed_registration_option_ids').$type<string[]>().default([]).notNull(),
   // Story 11.35 -- ids only: the schedule rows the merge copied onto the winner (step 3). Undo deletes the ones still `month` and referenced by nothing; a journal row from before this column has [] and leaves its copies, as before.
   copiedScheduleIds: jsonb('copied_schedule_ids').$type<string[]>().default([]).notNull(),
+  // Story 13.1 / AD-63 Rule 9 -- the loser's group, ids only and NO foreign key (like the other journal columns): `mergeEvents` clears the loser's
+  // `group_id` and undo puts it back only while that group is still ACTIVE.
+  loserPriorGroupId: uuid('loser_prior_group_id'),
   ...timestamps,
   undoneAt: timestamp('undone_at', { withTimezone: true }),
 });

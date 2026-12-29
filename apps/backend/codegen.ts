@@ -33,6 +33,7 @@ const config: CodegenConfig = {
           UnprocessedScraperPayload: '../lib/graphql-mappers.js#UnprocessedScraperPayloadParent',
           DiscoveryRefresh: '../lib/discovery/refresh-discovery-bucket.js#DiscoveryRefreshHandle',
           PayloadContext: '../lib/graphql-mappers.js#PayloadContextParent',
+          EventGroup: '../lib/graphql-mappers.js#EventGroupParent',
         },
       },
     },

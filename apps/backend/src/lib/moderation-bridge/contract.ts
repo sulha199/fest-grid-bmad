@@ -7,7 +7,7 @@
  */
 import { createHash } from 'node:crypto';
 
-export const MODERATION_QUEUES = ['reports', 'default-locations', 'account-types', 'unprocessed-payloads', 'ghost-posts'] as const;
+export const MODERATION_QUEUES = ['reports', 'default-locations', 'account-types', 'unprocessed-payloads', 'ghost-posts', 'event-groups'] as const;
 export type ModerationQueue = (typeof MODERATION_QUEUES)[number];
 
 export const MODERATION_ACTIONS = {
@@ -17,6 +17,8 @@ export const MODERATION_ACTIONS = {
   'unprocessed-payloads': ['delete'],
   // A check, not a queue to work: export only.
   'ghost-posts': [],
+  // Story 13.1 (AD-63 Q3): the group review queue. `rename` takes the stored core name of a listed member; free text cannot travel here.
+  'event-groups': ['keep', 'detach', 'dissolve', 'to-series', 'to-programme', 'rename'],
 } as const satisfies Record<ModerationQueue, readonly string[]>;
 export type ModerationAction = (typeof MODERATION_ACTIONS)[ModerationQueue][number];
 
@@ -45,6 +47,10 @@ export interface ModerationDecision {
   accountType?: AccountTypeValue;
   /** `correct` and `set` only: a schedule listed in the item's `locationCandidates`, whose location is copied. */
   fromScheduleId?: string;
+  /** `detach` only (queue `event-groups`): a member listed in the item. */
+  memberEventId?: string;
+  /** `rename` only (queue `event-groups`): a member listed in the item, whose stored core name becomes the group name. */
+  nameFromEventId?: string;
 }
 
 export function parseQueue(value: string | undefined): ModerationQueue {
@@ -109,7 +115,7 @@ export function parseDecisions(queue: ModerationQueue, json: string | undefined)
   return list.map((entry: unknown): ModerationDecision => {
     if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) throw new ModerationBridgeInputError('every decision must be an object');
     const record = entry as Record<string, unknown>;
-    const { id, evidenceHash, action, accountType, fromScheduleId } = record;
+    const { id, evidenceHash, action, accountType, fromScheduleId, memberEventId, nameFromEventId } = record;
     if (typeof id !== 'string' || !UUID.test(id)) throw new ModerationBridgeInputError('every decision needs a lowercase uuid "id"');
     if (seen.has(id)) throw new ModerationBridgeInputError('an id appears in two decisions');
     seen.add(id);
@@ -120,7 +126,17 @@ export function parseDecisions(queue: ModerationQueue, json: string | undefined)
 
     const needsType = action === 'classify';
     const needsSchedule = action === 'correct' || action === 'set';
-    const allowed = ['id', 'evidenceHash', 'action', ...(needsType ? ['accountType'] : []), ...(needsSchedule ? ['fromScheduleId'] : [])];
+    const needsMember = action === 'detach';
+    const needsNameSource = action === 'rename';
+    const allowed = [
+      'id',
+      'evidenceHash',
+      'action',
+      ...(needsType ? ['accountType'] : []),
+      ...(needsSchedule ? ['fromScheduleId'] : []),
+      ...(needsMember ? ['memberEventId'] : []),
+      ...(needsNameSource ? ['nameFromEventId'] : []),
+    ];
     if (Object.keys(record).some((key) => !allowed.includes(key))) throw new ModerationBridgeInputError('a decision holds a key its action does not take');
     if (needsType && !ACCOUNT_TYPES.includes(accountType as AccountTypeValue)) {
       throw new ModerationBridgeInputError(`"accountType" must be one of: ${ACCOUNT_TYPES.join(', ')}`);
@@ -128,10 +144,18 @@ export function parseDecisions(queue: ModerationQueue, json: string | undefined)
     if (needsSchedule && (typeof fromScheduleId !== 'string' || !UUID.test(fromScheduleId))) {
       throw new ModerationBridgeInputError('"fromScheduleId" must be the schedule id of a listed location candidate');
     }
+    if (needsMember && (typeof memberEventId !== 'string' || !UUID.test(memberEventId))) {
+      throw new ModerationBridgeInputError('"memberEventId" must be the id of a member the item lists');
+    }
+    if (needsNameSource && (typeof nameFromEventId !== 'string' || !UUID.test(nameFromEventId))) {
+      throw new ModerationBridgeInputError('"nameFromEventId" must be the id of a member the item lists');
+    }
     return {
       id,
       evidenceHash,
       action: action as ModerationAction,
+      ...(needsMember ? { memberEventId: memberEventId as string } : {}),
+      ...(needsNameSource ? { nameFromEventId: nameFromEventId as string } : {}),
       ...(needsType ? { accountType: accountType as AccountTypeValue } : {}),
       ...(needsSchedule ? { fromScheduleId: fromScheduleId as string } : {}),
     };

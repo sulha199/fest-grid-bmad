@@ -1,6 +1,6 @@
 # Moderation bridge
 
-How an AI session with no database credentials works the moderator queues. Skills: `.claude/skills/moderation-bridge` (the shared rules and the client) and `moderator-report-review`, `moderator-location-review`, `moderator-classification-review`, `moderator-payload-review`, `moderator-reextract-event`. The dedup queue keeps its own bridge (`7-event-dedup.md`, AD-45).
+How an AI session with no database credentials works the moderator queues. Skills: `.claude/skills/moderation-bridge` (the shared rules and the client) and `moderator-report-review`, `moderator-location-review`, `moderator-classification-review`, `moderator-payload-review`, `moderator-group-review`, `moderator-reextract-event`. The dedup queue keeps its own bridge (`7-event-dedup.md`, AD-45).
 
 ## How it works
 
@@ -19,6 +19,7 @@ How an AI session with no database credentials works the moderator queues. Skill
 | `account-types` | `classify` |
 | `unprocessed-payloads` | `delete` (soft) |
 | `ghost-posts` | none, export only: a check for stored posts with no caption, no media and no permalink (`profile-page`: left by a vendor error item; `empty-permalink`: needs a look), with the number of events linked to each |
+| `event-groups` | `keep` (marks the group reviewed), `detach` (a member id the item lists), `dissolve`, `to-series`, `to-programme` (the other of the two), `rename` (the id of a member the item lists: the group takes that member's stored core name, because free text cannot travel through a public input). The queue lists the ACTIVE, not yet reviewed event groups (Story 13.1, AD-63) whose source is `SERIES_CROSS_ACCOUNT` or `SERIES_CONTAINMENT`, oldest first, at most 50, with at most 20 members each; evidence is event text and dates only (no account name or id, no caption). Every action also counts as a review and goes through the same mutations as the web |
 | `reextract` | one post's extraction, on request or from the daily queue of posts processing could not finish (`9-reextract-bridge.md`): its own job, encrypted request, no action list, evidence hash or per-run cap |
 
 **What bounds a decision.** The action list is closed. A decision carries the hash of the evidence it was made on and is refused when the item changed. A location correction can only copy a place of the account's own events. A run takes at most `MODERATION_PER_RUN_CAP` decisions (25, ceiling 100). `MODERATION_APPLY_DISABLED` switches writing off.
@@ -45,18 +46,27 @@ Every moderator workflow (this one and the two of the dedup review) runs in **on
 CREATE ROLE moderation_read LOGIN BYPASSRLS PASSWORD '...' CONNECTION LIMIT 4;
 GRANT USAGE ON SCHEMA public TO moderation_read;
 GRANT SELECT ON users, events, schedules, event_posts, posts, reports, social_media_account_profiles,
-  default_location_change_requests, account_type_classification_reviews, unprocessed_scraper_payloads TO moderation_read;
+  default_location_change_requests, account_type_classification_reviews, unprocessed_scraper_payloads, event_groups TO moderation_read;
 
 CREATE ROLE moderation_write LOGIN BYPASSRLS PASSWORD '...' CONNECTION LIMIT 4;
 GRANT USAGE ON SCHEMA public TO moderation_write;
 GRANT SELECT ON users, events, schedules, event_posts, posts, reports, social_media_account_profiles,
   default_location_change_requests, account_type_classification_reviews, unprocessed_scraper_payloads,
-  registration_options, geolocation_cache, vendor_call_locks TO moderation_write;
+  registration_options, geolocation_cache, vendor_call_locks, event_groups TO moderation_write;
 GRANT UPDATE ON reports, events, social_media_account_profiles, default_location_change_requests,
-  account_type_classification_reviews, unprocessed_scraper_payloads TO moderation_write;
+  account_type_classification_reviews, unprocessed_scraper_payloads, event_groups TO moderation_write;
 GRANT INSERT ON default_location_change_requests TO moderation_write;
 GRANT DELETE ON registration_options TO moderation_write;
 GRANT INSERT, UPDATE, DELETE ON geolocation_cache, vendor_call_locks TO moderation_write;
 ```
+
+**Event groups (Story 13.1): two owner-run lines, to run in production after migration 0119 and before the first `event-groups` queue run** (a role set up earlier does not have them; they are included in the block above for a new setup):
+
+```sql
+GRANT SELECT ON event_groups TO moderation_read;
+GRANT SELECT, UPDATE ON event_groups TO moderation_write;
+```
+
+A missing grant shows as `failed:INTERNAL` on apply, not on export: run `validate`, then `apply` once on a real item.
 
 The grants were checked on a local database by running every action as these two roles. On Supabase, use the transaction pooler URL, as the app does.
