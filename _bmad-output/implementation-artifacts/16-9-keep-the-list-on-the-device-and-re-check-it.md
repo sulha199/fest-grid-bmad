@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.9
 - Story key: `16-9-keep-the-list-on-the-device-and-re-check-it`
-- Status: review
+- Status: in-progress
 - Process tier: Full (personal data on the device, sign-out), as in `epics.md`
 - Slice: C23 (batch `s-C23`), **Story 16.9 only**. No Scout page, no navigation and no entry point: the page is Story 16.10 (slice C24). A child never merges and the script runs without `--merge`; the owner approves the merge of the code pull request (`decisions/s-C23.md`, "For every story in this batch"). The web merges only after the API deploy of Story 16.3 is green (it already is on `master`; G1-2).
 - Depends on: 16.3 (done: `EventConnection.catalogueVersion`), 16.4 (done: `@festgrid/domain/scout`). The hook gets the filters handed in, so it does **not** wait for 16.6 or 16.8.
@@ -86,6 +86,20 @@ Source: `epics.md`, "Story 16.9" (six epic criteria, kept in meaning: AC 1 to 4,
 - [x] **Task 8: Privacy test** (AC 18) over a full open, return, replacement and sign-out.
 - [x] **Task 9: Legal documents** (AC 19): four files, `lastUpdated`, tests that pin them, `Legal docs:` line in the Completion Notes.
 - [x] **Task 10: Verify and record** (AC 1 to 23): the commands of the Verification Plan; the Completion Notes name the deferred items taken and left.
+
+### Review Findings
+
+Code review of the branch diff `origin/master...HEAD` (2026-12-29): Blind Hunter, Edge Case Hunter and Acceptance Auditor. The Acceptance Auditor found all 23 ACs met and the legal documents right (terms need no change; `lastUpdated` is already 2026-12-29 on `master`; `CURRENT_LEGAL_VERSION` not raised). The patch findings are left as action items (owner rule, `decisions/s-C23.md`).
+
+- [ ] [Review][Patch] (medium) The first render shows the held cards before the key is known: `shown` is seeded from the store and the cache alone, so after an edit of the filters (or a new day, or a moved position) a return within a minute draws the old list until the hash, the position wait (up to 5 s) and the open check have run [apps/web/src/features/scout/use-scout-list.ts:183]
+- [ ] [Review][Patch] (low) `run` has no `catch`: a throw in `doCheck` outside `rebuild`'s `try` (`derive`, `resolveTodayISO`, the entry read) is an unhandled rejection and the status stays `loading`; `rebuild` also returns with no status when `readScoutIdBlock` gives `null` or a card read gives `null` in the anchor loop. A read or position refresh that never settles keeps `running.current` true, so later return/online checks are dropped. Catch in `run` and call `fail()`; give a silent return a status [apps/web/src/features/scout/use-scout-list.ts:214]
+- [ ] [Review][Patch] (low) AC 16 / AC 10: the position refresh (`captureExplicit`) runs before the one-minute early return, so a return or `online` trigger inside the minute can still call the geolocation API. Move the refresh after that rule [apps/web/src/features/scout/use-scout-list.ts:240]
+- [ ] [Review][Patch] (low) The position wait ends only if `isScoutPositionWaitOver` is true when the timer fires; if the clock moved back the wait never ends and a device-position filter stays in `waiting`. Re-arm for the remaining time, or end the wait unconditionally [apps/web/src/features/scout/use-scout-list.ts:155]
+- [ ] [Review][Patch] (low) `loadScoutPage`: a block that adds no id but says `hasMore: true`, or a whole slice with no card left (ended meanwhile), returns no new card while `hasNextPage` stays true, so an infinite-scroll sentinel already in view does not fire again and the list stalls. Pass `hasMore && added > 0` to `appendIds` and read on to the next slice (bounded) when a slice is empty [apps/web/src/features/scout/use-scout-list-pages.ts:46]
+- [ ] [Review][Patch] (low) `pickAnchor` and `derive` are pure rules kept in `apps/web`; the project rule moves business logic to `packages/domain` with full unit tests (`derive` also asks `findScoutFilterProblem` with a fake position at 0,0). Move them next to the other five rules of `scout-list-policy.ts` [apps/web/src/features/scout/use-scout-list.ts:60]
+- [ ] [Review][Patch] (low) AC 18: the privacy test signs out with `useScoutListStore.getState().clear()`, not through `discardCache`, so it proves the store but not the provider path end to end (the provider test covers AC 17 only). Drive the sign-out through the provider in that test [apps/web/src/features/scout/use-scout-list.privacy.test.tsx]
+
+Notes (no action): the Completion Notes list 46 failures in the full test run (45 `apps/infrastructure`, 1 web timing test that passes alone); they were not re-run on a clean `master` here, so "pre-existing" is the developer's claim. `scout-events.graphql` has a run of spaces between `locationKeywords` and `types`, copied from `queries.graphql`; harmless.
 
 ## Dev Notes
 
