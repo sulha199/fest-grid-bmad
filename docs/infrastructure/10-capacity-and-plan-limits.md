@@ -31,9 +31,10 @@ This run counted HTTP and GraphQL errors only. To rerun it, `apps/backend/script
 
 | Events | Candidates | Build | Database statements (slot claim included) |
 |---|---|---|---|
-| 1,500 | 1,036 | 114 ms | 18 |
-| 3,000 | 2,043 | 167 ms | 18 |
+| 1,500 | 1,036 | 114 to 139 ms | 18 |
+| 3,000 | 2,043 | 167 to 230 ms | 18 |
 
+- **Two runs on the same container** gave the low and high figures.
 - **The data is simpler than production's:** one schedule an event, no posts or accounts, and no calendar, Not-interested or already-seen rows for the user.
 - **A local run has no network and a faster CPU.** Production adds a round trip for each statement (18 round trips of 10 ms are 0.2 s, of 50 ms 0.9 s) and slower Lambda and database processors. There is a wide margin, but the true figure is the `discovery_user_build` line in CloudWatch (`durationMs` and `parts`).
 
