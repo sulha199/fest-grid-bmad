@@ -46,6 +46,8 @@ export const LAMBDA_IMAGE_PROCESSING_EXTERNAL_MODULES = [
   '@vladmandic/face-api',
   '@tensorflow/tfjs',
   '@tensorflow/tfjs-backend-wasm',
+  // Story 12.2: the QR decoder (a WebAssembly module). Only the AI-processor Lambda bundles it; the others never reach it.
+  'zxing-wasm',
 ];
 
 // Lambda enforces a hard 4KB cap on total environment variable bytes. Omitting a key
@@ -708,6 +710,10 @@ export class FestgridBackendStack extends cdk.Stack {
         // Story 11.23 (AD-62): the tier-merge switch, default off, this Lambda only (it runs the post-extraction call; the API Lambda never merges).
         // Off: the merge is decided and logged per multi-event post (shadow mode) and no event changes. The owner turns it on in Story 11.24.
         TIER_MERGE_ENABLED: process.env.TIER_MERGE_ENABLED || 'false',
+        // Story 12.2 (AD-57 Rule 4): the QR decode switch, default off ('false'), this Lambda only (it is the one that fetches the images). It is also
+        // the kill switch: set the repository variable QR_DECODE_ENABLED to "false" and redeploy (or edit this Lambda's environment in the console
+        // for an immediate effect). The owner turns it on after the memory gate (extraction-accuracy-eval.md, docs/infrastructure/2-backend.md).
+        QR_DECODE_ENABLED: process.env.QR_DECODE_ENABLED || 'false',
         // Story 11.30 (AD-30 Rule 7, planned rule B): the core-name dedup clue switch, default off ('false'), on every Lambda that runs the matcher
         // (the Ingestor, the AI-processor's re-extract preview, the API's re-extract Apply). Off: the clue is computed and logged, today's decision is used.
         DEDUP_CORE_NAME_CLUE: process.env.DEDUP_CORE_NAME_CLUE || 'false',

@@ -114,6 +114,20 @@ test('Query.registrationOptions', async (t) => {
     assert.strictEqual(first.lowConfidence, true);
   });
 
+  // Story 12.2 (AC 8): a decoded QR link reads like any link: the host and lowConfidence, no URL, and no field names the source.
+  await t.test('a QR row gives its host and lowConfidence true, and no URL, path or source', async () => {
+    const qrEventId = await createEvent('qr-row');
+    await addOption(qrEventId, { type: 'LINK', url: 'https://www.qr-forms.example.test/qr-path-marker?qr-token=query-marker', source: 'QR', lowConfidence: true });
+    const result = await read(qrEventId);
+    assert.strictEqual(result.errors, undefined);
+    const [option] = result.data!.registrationOptions;
+    assert.strictEqual(option.destinationHost, 'qr-forms.example.test');
+    assert.strictEqual(option.lowConfidence, true);
+    assert.strictEqual(option.label, null);
+    assert.deepStrictEqual(Object.keys(option).sort(), ['destinationHost', 'destinationKind', 'id', 'label', 'lowConfidence', 'maskedPhone', 'type']);
+    assert.ok(!result.raw.includes('qr-path-marker') && !result.raw.includes('qr-token') && !/"QR"/.test(result.raw), 'no URL part and no source in the response');
+  });
+
   await t.test('a PHONE row on a future event gives a masked phone and no host', async () => {
     const second = (await read(futureId)).data!.registrationOptions[1];
     assert.strictEqual(second.type, 'PHONE');

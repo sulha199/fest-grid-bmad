@@ -804,3 +804,42 @@ describe('transformGeminiResponseToEventInfo: registration phones and the contac
     assert.equal(result.contactInfo, undefined);
   });
 });
+
+describe('transformGeminiResponseToEventInfo: decoded QR links (Story 12.2)', () => {
+  const context = {
+    postId: 'post-123',
+    sourceSocialMediaAccountId: 'account-abc',
+    resolvedScheduleLocations: new Map<number, LocationDetails>()
+  };
+  const payload: GeminiEventPayload = {
+    eventName: 'Fun Run',
+    types: ['SPORT'],
+    categories: ['SPORTS'],
+    schedules: [{ isMainSchedule: true, eventStartDate: '2026-11-14' }],
+    links: [{ url: 'https://tickets.example.org/run/', label: 'Daftar di sini' }],
+    confidenceScore: 0.9
+  };
+  const qr = ['https://tickets.example.org/run?utm=1', 'https://forms.example.net/join'];
+
+  it('appends the QR drafts after the caption links, skipping a URL the rule already picked', () => {
+    const result = transformGeminiResponseToEventInfo(payload, { ...context, sourcePostText: 'see tickets.example.org/run', decodedQrPayloads: qr, postEventCount: 1 });
+    assert.deepEqual(result.registrationOptions, [
+      { type: 'LINK', url: 'https://tickets.example.org/run/', label: 'Daftar di sini', source: 'CAPTION', lowConfidence: false },
+      { type: 'LINK', url: 'https://forms.example.net/join', label: null, source: 'QR', lowConfidence: true }
+    ]);
+  });
+
+  it('attaches none for two events or an absent count, and with no payloads the message is unchanged', () => {
+    const two = transformGeminiResponseToEventInfo(payload, { ...context, decodedQrPayloads: qr, postEventCount: 2 });
+    const absent = transformGeminiResponseToEventInfo(payload, { ...context, decodedQrPayloads: qr });
+    const none = transformGeminiResponseToEventInfo(payload, { ...context, postEventCount: 1 });
+    assert.deepEqual(two.registrationOptions?.map((o) => o.source), ['IMAGE']);
+    assert.deepEqual(absent, two);
+    assert.deepEqual(none, two);
+  });
+
+  it('an explicit registrationOptions list wins over the decoded payloads, including []', () => {
+    const result = transformGeminiResponseToEventInfo(payload, { ...context, decodedQrPayloads: qr, postEventCount: 1, registrationOptions: [] });
+    assert.equal(result.registrationOptions, undefined);
+  });
+});

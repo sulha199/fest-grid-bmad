@@ -9,6 +9,7 @@ import { UNAVAILABLE_STREAK_LIMIT, pacificDay, resumeProblem, runReplayGate, sta
 import type { CallGemini, EvalRequest } from './extraction-eval-run.js';
 import { makeCandidate } from '../ai-processor/extraction-variant.test-support.js';
 import { PRODUCTION_EXTRACTION_VARIANT } from '../ai-processor/production-extraction-variant.js';
+import { decodeQrCodesSeam, setDecodeQrCodesSeam } from '../ai-processor/decode-qr-codes.js';
 import { POST_CALL_S_SYSTEM, POST_CALL_TIER_SYSTEM, POST_CALL_X_SYSTEM } from '../ai-processor/post-extraction-prompts.js';
 import type { GateCell, GateRecording } from '@festgrid/domain/extraction-eval';
 
@@ -326,6 +327,40 @@ test('--no-model builds every post\'s request and records the peaks with no key 
     assert.deepEqual([memory.label, memory.mode, memory.repeats, memory.node, memory.platform], ['without decoder', 'no-model', 2, process.version, process.platform]);
     assert.equal(memory.posts.length, 3);
     assert.ok(memory.posts.every((p) => p.buildRssBytes > 100 && p.buildHeapBytes > 0 && p.callRssBytes === 0));
+  });
+});
+
+// Story 12.2 (AC 14): the builder gets the decode option only when the switch is on, so the paired memory measurement sees the decoder in one arm.
+test('the request build decodes QR codes only when the switch is on (option or QR_DECODE_ENABLED), and the requests are the same either way', async () => {
+  await withDir(async (dir) => {
+    const originalSeam = decodeQrCodesSeam;
+    const originalEnv = process.env.QR_DECODE_ENABLED;
+    let decoded = 0;
+    setDecodeQrCodesSeam(async () => {
+      decoded += 1;
+      return { payloads: [], status: 'ok' };
+    });
+    try {
+      const run = async (over: Partial<GateRunOptions>) => {
+        decoded = 0;
+        const h = harness();
+        await runReplayGate(options(dir, h.callGemini, { runs: 1, ...over }));
+        return { decoded, requests: h.calls.map((c) => JSON.stringify(c.request)) };
+      };
+      delete process.env.QR_DECODE_ENABLED;
+      const off = await run({});
+      assert.equal(off.decoded, 0, 'off by default');
+      const on = await run({ qrDecode: true });
+      assert.ok(on.decoded > 0, 'the option turns it on');
+      assert.deepEqual(on.requests, off.requests, 'the requests do not change');
+      process.env.QR_DECODE_ENABLED = 'true';
+      assert.ok((await run({})).decoded > 0, 'the environment switch turns it on');
+      assert.equal((await run({ qrDecode: false })).decoded, 0, 'an explicit false wins');
+    } finally {
+      setDecodeQrCodesSeam(originalSeam);
+      if (originalEnv === undefined) delete process.env.QR_DECODE_ENABLED;
+      else process.env.QR_DECODE_ENABLED = originalEnv;
+    }
   });
 });
 
