@@ -208,6 +208,8 @@ export interface BackendEnv {
   jobNotifyMaxAgeMinutes: number;
   // Story 10.3 -- the subscription cap (FR122) for every user who is not a moderator.
   maxSubscribedAccountsFreeUser: number;
+  // Story 16.6 (AD-73 rule 7, contracts 7.2) -- the Scout filter cap for every user who is not a moderator. API Lambda only; the web reads `limit`.
+  maxScoutFiltersFreeUser: number;
   // Story 3.6n (AC5) — remaining-time floor (ms), read from the Lambda Context's
   // getRemainingTimeInMillis() before starting face detection. Below this floor, the stage is
   // skipped defensively rather than risking an AWS-enforced hard kill mid-stage. The 60000ms
@@ -652,6 +654,8 @@ export function loadBackendEnv(): BackendEnv {
     jobNotifyMaxAgeMinutes: parsePositiveInt(process.env.JOB_NOTIFY_MAX_AGE_MINUTES, 'JOB_NOTIFY_MAX_AGE_MINUTES', 60),
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     maxSubscribedAccountsFreeUser: parsePositiveInt(process.env.MAX_SUBSCRIBED_ACCOUNTS_FREE_USER, 'MAX_SUBSCRIBED_ACCOUNTS_FREE_USER', 5),
+    // eslint-disable-next-line turbo/no-undeclared-env-vars
+    maxScoutFiltersFreeUser: parsePositiveInt(process.env.MAX_SCOUT_FILTERS_FREE_USER, 'MAX_SCOUT_FILTERS_FREE_USER', 3),
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     faceBlurMinRemainingTimeMs: parseNonNegativeInt(process.env.FACE_BLUR_MIN_REMAINING_TIME_MS, 'FACE_BLUR_MIN_REMAINING_TIME_MS', 60000),
     // eslint-disable-next-line turbo/no-undeclared-env-vars

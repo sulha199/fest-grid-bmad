@@ -232,6 +232,7 @@ test('loadBackendEnv reads the admission and subscription-cap settings (Story 10
     ['JOB_NOTIFY_GRACE_SECONDS', 'jobNotifyGraceSeconds', 45, '30'],
     ['JOB_NOTIFY_MAX_AGE_MINUTES', 'jobNotifyMaxAgeMinutes', 60, '90'],
     ['MAX_SUBSCRIBED_ACCOUNTS_FREE_USER', 'maxSubscribedAccountsFreeUser', 5, '8'],
+    ['MAX_SCOUT_FILTERS_FREE_USER', 'maxScoutFiltersFreeUser', 3, '5'],
   ] as const;
   for (const [name, key, fallback, custom] of settings) {
     assert.strictEqual(withRateLimitEnv(name, undefined, () => loadBackendEnv()[key]), fallback, `${name} default`);
