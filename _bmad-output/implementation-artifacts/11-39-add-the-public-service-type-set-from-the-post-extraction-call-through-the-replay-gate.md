@@ -425,6 +425,13 @@ _Empty until phase 2. Fields: set sizes per group (positives, controls, hard neg
 - `plan --second-call-candidate`, 6 runs: ceiling 2160 requests (432 shared main requests and at most 1728 second-call requests); arm A proven against `origin/master`.
 - Owner decision 2026-12-29, during the run and before any Public Service figure was read: a `MAX_TOKENS` finish of the shared main answer (one so far, run 4, both arms) is not held against arm B's cap criterion; it stays a lost run for both arms. Code change: pull request 559. The recording is reused.
 
+**Run and result, 2026-12-29** (6 runs, 864 cells, 1545 requests; per Pacific day 2026-12-28: 483, 2026-12-29: 1062; three API keys, the owner's choice; Gemini cost not measured).
+
+- **Gate (`score`): `PASS`, exit 0.** Lost runs A 17 / B 17; cap hits 2 / 2, both on the shared main answer; second-call cap hits and 400s 0 in both arms; composer precision 72.5% (29 of 40) in both arms. Main prompt hash (both arms) `59d2d6358e23`. Arm B `secondS 2622dc316446fb38+7b6adb2249047e02`, `secondX 8129bed1f99feab3+cbf99235b542c0ed` (not recorded in the fingerprint file). `gate-report.md` sha256 `c40f7d8a62148dfa35e8d9413b1acafbfe29d9219746083143473c7a5249f6a8`.
+- **Public Service limits (AC 10, AC 13): NOT met. Recall 6 of 12 (50%), below 80%.** By set, arm B: old 5 of 11, fresh 1 of 1. Controls flagged 0 of 25, hard negatives flagged by majority 0 of 35 (1 in one or two runs). Arm A flagged nothing (no alarm).
+- **The 6 positives not detected:** 3 where the main call returned no event in all 6 runs (video covers with no caption, so no second call was made and no type can be set); 2 that Story 11.38 also missed with the same wording (typed `CIVIC`, not `PUBLIC_SERVICE`); 1 flagged in 3 of 6 runs (the majority needs 4). Over the 9 positives that have an event, recall is 6 of 9 (67%), still below the limit.
+- Nothing was released, no fingerprint was recorded and the second-call text and schema were not edited. Per step 6 of the owner steps, a `FAIL` of these limits stops the story and goes back to the owner.
+
 ### Implementation Plan
 
 - Wording A was ported by mechanical substitution (constants `PUBLIC_SERVICE_NOTICE` / `PUBLIC_SERVICE_NOT_NOTICE` in `post-extraction-prompts.ts`, the POC's `NOTICE` / `NOT_NOTICE` words unchanged). The pre-change text and schema builders were copied into the POC script by a generated slice of `git show HEAD:...post-extraction-prompts.ts` (renamed `FROZEN_PRE_11_39_*`), not retyped; the snapshot's two fingerprints and the three wording hashes are pinned by tests, and the production text is proved equal to arm A built over the snapshot.
