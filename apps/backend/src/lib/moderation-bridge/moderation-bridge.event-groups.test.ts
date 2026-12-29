@@ -50,7 +50,7 @@ test('event-groups queue export, validate and apply (local Postgres)', async (t)
 
   async function makeGroup(names: string[], source: 'SERIES_CROSS_ACCOUNT' | 'SERIES_CONTAINMENT' | 'SERIES_EXACT' = 'SERIES_CROSS_ACCOUNT') {
     const rows: Awaited<ReturnType<typeof fx.createEvent>>[] = [];
-    for (const [i, name] of names.entries()) rows.push(await fx.createEvent({ name, coreName: `Core ${name}`, accountIndex: i % 2, date: `2026-06-1${i}` }));
+    for (const [i, name] of names.entries()) rows.push(await fx.createEvent({ name, coreName: `Core ${name}`, accountIndex: i % 2, date: `2026-06-${String(1 + i).padStart(2, "0")}` }));
     const result = await db.transaction((tx) =>
       createGroupWithMembers(tx, { name: 'Bridge Group', kind: 'SERIES', source, confidence: 0.8, anchorEventId: null, memberEventIds: rows.map((r) => r.id), enforceDailyCap: false }),
     );
@@ -111,6 +111,43 @@ test('event-groups queue export, validate and apply (local Postgres)', async (t)
     const [renItem] = await list([ren.groupId]);
     assert.strictEqual((await run([{ id: ren.groupId, evidenceHash: renItem.evidenceHash, action: 'rename', nameFromEventId: ren.rows[1].id }]))[0].outcome, 'applied');
     assert.strictEqual((await db.select().from(eventGroups).where(eq(eventGroups.id, ren.groupId)))[0].name, 'Core Br Ren B');
+  });
+
+  await t.test('a group of more than 20 members says so: the evidence lists 20 and flags the truncation', async () => {
+    const big = await makeGroup(Array.from({ length: 22 }, (_, i) => `Br Big ${String(i).padStart(2, '0')}`));
+    const small = await makeGroup(['Br Small A', 'Br Small B']);
+    const [bigItem] = await list([big.groupId]);
+    assert.strictEqual((bigItem.evidence.members as unknown[]).length, 20);
+    assert.strictEqual(bigItem.evidence.memberCount, 22);
+    assert.strictEqual(bigItem.evidence.membersTruncated, true);
+    const [smallItem] = await list([small.groupId]);
+    assert.strictEqual(smallItem.evidence.membersTruncated, false);
+  });
+
+  await t.test('rename is offered only for a stored core name the mutation accepts (not blank, not over 120 characters)', async () => {
+    const make = async (core: string | null) => {
+      const a = await fx.createEvent({ name: `Br Nm ${core?.length ?? 'null'} A`, coreName: core, accountIndex: 0 });
+      const b = await fx.createEvent({ name: `Br Nm ${core?.length ?? 'null'} B`, coreName: core, accountIndex: 1 });
+      const result = await db.transaction((tx) =>
+        createGroupWithMembers(tx, { name: 'Bridge Name', kind: 'SERIES', source: 'SERIES_CROSS_ACCOUNT', confidence: 0.8, anchorEventId: null, memberEventIds: [a.id, b.id], enforceDailyCap: false }),
+      );
+      if (result.status !== 'created') throw new Error('setup');
+      return { groupId: result.groupId, rows: [a, b] };
+    };
+    for (const bad of ['   ', 'x'.repeat(121), null]) {
+      const group = await make(bad);
+      const [item] = await list([group.groupId]);
+      assert.ok(!item.allowedActions.includes('rename'), `no rename for ${bad === null ? 'null' : bad.length}`);
+      const refused = await run([{ id: group.groupId, evidenceHash: item.evidenceHash, action: 'rename', nameFromEventId: group.rows[0].id }], 'validate');
+      assert.strictEqual(refused[0].reason, 'action-not-allowed');
+    }
+    const good = await make('x'.repeat(120));
+    const [goodItem] = await list([good.groupId]);
+    assert.ok(goodItem.allowedActions.includes('rename'));
+  });
+
+  await t.test('an empty id list returns an empty page without a query error', async () => {
+    assert.deepStrictEqual(await list([]), []);
   });
 
   await t.test('refusals: stale evidence, an action the item does not offer, an id the item does not list', async () => {

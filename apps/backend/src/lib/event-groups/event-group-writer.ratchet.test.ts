@@ -58,3 +58,12 @@ test('negative control: each write shape is caught, a read and a comment are not
   assert.strictEqual(findGroupWrite('const rows = await db.select().from(eventGroups);'), null);
   assert.strictEqual(findGroupWrite('// db.insert(eventGroups) is the writer only\n/* UPDATE event_groups */ const x = 1;'), null);
 });
+
+test('the detectors and the review read take their thresholds and source list from the domain constants, not literals', () => {
+  const detect = stripComments(readFileSync(join(SRC, 'lib', 'event-groups', 'detect-event-groups.ts'), 'utf8'));
+  const read = stripComments(readFileSync(join(SRC, 'lib', 'event-groups', 'read-event-groups.ts'), 'utf8'));
+  assert.ok(!/>=\s*0\.\d+/.test(detect), 'no similarity literal in the detector SQL');
+  assert.ok(!/addDays\([^)]*,\s*-?\d+\)/.test(detect), 'no day-window literal in the detector SQL');
+  assert.ok(!/SERIES_CROSS_ACCOUNT|SERIES_CONTAINMENT/.test(read), 'the review source list is read from the domain');
+  assert.ok(/EVENT_GROUP_CROSS_ACCOUNT_SIMILARITY_SAME_ORGANIZER/.test(detect));
+});

@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path';
 import { graphql, type GraphQLSchema } from 'graphql';
 import { createSchema } from 'graphql-yoga';
 import { eq } from 'drizzle-orm';
+import { normalizeEventGroupName } from '@festgrid/domain/events';
 import { socialMediaAccountProfiles, accountTypeClassificationReviews, defaultLocationChangeRequests } from '@festgrid/database';
 import { db } from '../../db/client.js';
 import { loadBackendEnv } from '../../env.js';
@@ -197,7 +198,7 @@ export async function runModerationDecisions(input: ModerationRunInput, executor
     else if (
       (decision.memberEventId || decision.nameFromEventId) &&
       !(item.evidence.members as Array<{ id: string; storedCoreName: string | null }> | undefined)?.some(
-        (m) => m.id === (decision.memberEventId ?? decision.nameFromEventId) && (decision.action !== 'rename' || m.storedCoreName),
+        (m) => m.id === (decision.memberEventId ?? decision.nameFromEventId) && (decision.action !== 'rename' || normalizeEventGroupName(m.storedCoreName) !== null),
       )
     )
       skip('member-not-found');

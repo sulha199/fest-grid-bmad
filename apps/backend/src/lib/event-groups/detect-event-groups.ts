@@ -6,6 +6,10 @@ import {
   createdAfterSwitch,
   planGroupAssignment,
   type EventGroupDetectorInstants,
+  EVENT_GROUP_ACTIVITY_WINDOW_DAYS_BEFORE,
+  EVENT_GROUP_CROSS_ACCOUNT_SIMILARITY_SAME_ORGANIZER,
+  EVENT_GROUP_SERIES_GAP_DAYS_CROSS_ACCOUNT,
+  EVENT_GROUP_SERIES_GAP_DAYS_SAME_ACCOUNT,
   type EventGroupKind,
   type GroupCandidate,
   type GroupEventFacts,
@@ -140,7 +144,7 @@ async function fetchCandidates(executor: DbExecutor, event: GroupEventFacts, ins
         executor,
         sql`${candidateSelect(sql`NULL::float8`)}
             WHERE ${notSelf} AND p.account_id = ${accountId} AND (e.activity_type IS NULL OR e.activity_type = 'NONE')
-              AND d.first_date <= ${addDays(first, 28)}::date AND d.last_date >= ${first}::date
+              AND d.first_date <= ${addDays(first, EVENT_GROUP_ACTIVITY_WINDOW_DAYS_BEFORE)}::date AND d.last_date >= ${first}::date
             ORDER BY d.first_date, e.id LIMIT ${CANDIDATE_LIMIT}`,
       ),
     );
@@ -165,21 +169,21 @@ async function fetchCandidates(executor: DbExecutor, event: GroupEventFacts, ins
         executor,
         sql`${candidateSelect(sql`NULL::float8`)}
             WHERE ${notSelf} AND p.account_id = ${accountId}
-              AND d.first_date <= ${addDays(last, 120)}::date AND d.last_date >= ${addDays(first, -120)}::date
+              AND d.first_date <= ${addDays(last, EVENT_GROUP_SERIES_GAP_DAYS_SAME_ACCOUNT)}::date AND d.last_date >= ${addDays(first, -EVENT_GROUP_SERIES_GAP_DAYS_SAME_ACCOUNT)}::date
             ORDER BY abs(d.first_date - ${first}::date), e.id LIMIT ${CANDIDATE_LIMIT}`,
       ),
     );
   }
 
   if (event.seriesKey && createdAfterSwitch(event.createdAt, instants.seriesCrossAccount)) {
-    // `%` uses the trigram index (bare column left of it); the explicit similarity is the real threshold. 0.75 is the lowest the planner accepts.
+    // `%` uses the trigram index (bare column left of it); the explicit similarity is the real threshold. the same-organizer similarity is the lowest the planner accepts.
     add(
       await queryRows<CandidateRow>(
         executor,
         sql`${candidateSelect(sql`similarity(e.series_key, ${event.seriesKey})::float8`)}
-            WHERE ${notSelf} AND e.series_key % ${event.seriesKey} AND similarity(e.series_key, ${event.seriesKey}) >= 0.75
+            WHERE ${notSelf} AND e.series_key % ${event.seriesKey} AND similarity(e.series_key, ${event.seriesKey}) >= ${EVENT_GROUP_CROSS_ACCOUNT_SIMILARITY_SAME_ORGANIZER}
               AND (p.account_id IS DISTINCT FROM ${accountId}::uuid)
-              AND d.first_date <= ${addDays(last, 30)}::date AND d.last_date >= ${addDays(first, -30)}::date
+              AND d.first_date <= ${addDays(last, EVENT_GROUP_SERIES_GAP_DAYS_CROSS_ACCOUNT)}::date AND d.last_date >= ${addDays(first, -EVENT_GROUP_SERIES_GAP_DAYS_CROSS_ACCOUNT)}::date
             ORDER BY similarity(e.series_key, ${event.seriesKey}) DESC, e.id LIMIT 50`,
       ),
     );
@@ -231,12 +235,19 @@ export async function detectGroupsForEvent(eventId: string, options: { executor?
         confidence: plan.confidence,
         anchorEventId: plan.anchorEventId,
         memberEventIds: plan.memberEventIds,
+        requiredMemberId: eventId,
         enforceDailyCap: true,
         now: options.now,
       });
       if (created.status === 'cap-reached') {
         console.log(JSON.stringify({ event: 'event_group_cap_reached', eventId }));
         return { outcome: 'cap-reached' };
+      }
+      if (created.status === 'activity-group-exists') {
+        const attached = await attachMember(executor, created.groupId, eventId);
+        if (attached.status === 'attached') return { outcome: 'attached', groupId: created.groupId };
+        await markEventEvaluated(executor, eventId);
+        return { outcome: 'none', reason: `attach-${attached.status}` };
       }
       if (created.status === 'members-unavailable') {
         await markEventEvaluated(executor, eventId);

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REPO_ROOT } from './lib/test-support/source-scan.js';
 import * as assert from 'node:assert';
-import { getEventGroupDetectorInstants, isAnyEventGroupDetectorOn, isDiscoveryPersonalizationOn, loadBackendEnv, parseBooleanDefaultOn } from './env.js';
+import { getEventGroupDetectorInstants, isDiscoveryPersonalizationOn, loadBackendEnv, parseBooleanDefaultOn } from './env.js';
 
 // Story 3.20 (Task 1.1) -- BLUR_FACES_BEFORE_AI is the first default-ON boolean env var in this
 // file (every other boolean here, e.g. DATA_INGESTION_INLINE_FALLBACK_ENABLED, defaults off via
@@ -345,7 +345,6 @@ function withEventGroupSwitches(values: Partial<Record<(typeof EVENT_GROUP_SWITC
 test('event group detectors: all four are off when no variable is set', () => {
   withEventGroupSwitches({}, () => {
     assert.deepStrictEqual(getEventGroupDetectorInstants(), { activity: null, programmeTitle: null, seriesSameAccount: null, seriesCrossAccount: null });
-    assert.strictEqual(isAnyEventGroupDetectorOn(), false);
   });
 });
 
@@ -363,7 +362,6 @@ test('event group detectors: an empty or invalid value is off, a valid instant i
       assert.strictEqual(instants.programmeTitle, null);
       assert.strictEqual(instants.seriesSameAccount, null);
       assert.strictEqual(instants.seriesCrossAccount?.toISOString(), '2026-12-30T08:00:00.000Z');
-      assert.strictEqual(isAnyEventGroupDetectorOn(), true);
     },
   );
 });

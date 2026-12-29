@@ -21,6 +21,7 @@ import { isNonPostRecord } from '@festgrid/domain/scraper';
 import type { LocationDetails } from '@festgrid/shared-types';
 import type { db as appDb } from '../../db/client.js';
 import { eventIsOver } from '../events/event-over.js';
+import { normalizeEventGroupName } from '@festgrid/domain/events';
 import { readEventGroupEvidence, readEventGroupsForReview } from '../event-groups/read-event-groups.js';
 import { hashEvidence, MODERATION_ACTIONS, type ModerationAction, type ModerationQueue } from './contract.js';
 
@@ -387,7 +388,8 @@ async function listEventGroups(executor: ModerationExecutor, options: Moderation
     const actions: ModerationAction[] = ['keep', 'dissolve'];
     if (entry.members.length > 0) actions.push('detach');
     actions.push(entry.kind === 'SERIES' ? 'to-programme' : 'to-series');
-    if (entry.members.some((member) => member.storedCoreName)) actions.push('rename');
+    // `rename` only for a stored core name the mutation accepts (trimmed, 1 to 120 characters): never one that would fail with BAD_USER_INPUT.
+    if (entry.members.some((member) => normalizeEventGroupName(member.storedCoreName) !== null)) actions.push('rename');
     const { id, ...rest } = entry;
     return item(id, actions, { groupId: id, ...rest });
   });

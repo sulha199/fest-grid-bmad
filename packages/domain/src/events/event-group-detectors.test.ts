@@ -10,6 +10,9 @@ import {
   createdAfterSwitch,
   dateRangeGapDays,
   groupNeedsReview,
+  normalizeEventGroupName,
+  EVENT_GROUP_REVIEW_SOURCES,
+  EVENT_GROUP_NAME_MAX_LENGTH,
   isSettledCountry,
   parseDetectorSwitch,
   parseUmbrellaTitle,
@@ -57,6 +60,19 @@ test('constants and closed lists', () => {
   assert.deepStrictEqual([...EVENT_GROUP_DETECTION_STATES], ['EVALUATED', 'DETACHED']);
   assert.strictEqual(EVENT_GROUP_SOURCES.length, 5);
   assert.strictEqual(EVENT_GROUP_DAILY_CAP, 20);
+});
+
+test('normalizeEventGroupName trims and refuses a blank, null or over-long name', () => {
+  assert.strictEqual(normalizeEventGroupName('  Run Series  '), 'Run Series');
+  assert.strictEqual(normalizeEventGroupName('   '), null);
+  assert.strictEqual(normalizeEventGroupName(null), null);
+  assert.strictEqual(normalizeEventGroupName(undefined), null);
+  assert.strictEqual(normalizeEventGroupName('x'.repeat(EVENT_GROUP_NAME_MAX_LENGTH)), 'x'.repeat(EVENT_GROUP_NAME_MAX_LENGTH));
+  assert.strictEqual(normalizeEventGroupName('x'.repeat(EVENT_GROUP_NAME_MAX_LENGTH + 1)), null);
+});
+
+test('the review source list is the one groupNeedsReview reads', () => {
+  assert.deepStrictEqual([...EVENT_GROUP_REVIEW_SOURCES], ['SERIES_CROSS_ACCOUNT', 'SERIES_CONTAINMENT']);
 });
 
 test('groupNeedsReview is true for the two less certain sources only', () => {

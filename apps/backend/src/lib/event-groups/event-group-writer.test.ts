@@ -1,7 +1,10 @@
 import test from 'node:test';
 import * as assert from 'node:assert';
 import { eq, inArray } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
 import { db } from '../../db/client.js';
+import { loadBackendEnv } from '../../env.js';
 import { eventGroups, events } from '@festgrid/database';
 import { createGroupFixtures } from '../test-support/event-group-fixtures.js';
 import {
@@ -26,6 +29,36 @@ async function eventRow(id: string) {
 async function groupRow(id: string) {
   const [row] = await db.select().from(eventGroups).where(eq(eventGroups.id, id));
   return row;
+}
+
+/**
+ * The app's `db` is one connection (`max: 1`), so two of its transactions never interleave. A second client lets a test hold a writer's
+ * transaction open (and its advisory lock) while the app's own transaction runs, the shape of two concurrent requests.
+ */
+async function withHeldTransaction<T>(hold: (tx: Parameters<Parameters<typeof db.transaction>[0]>[0]) => Promise<unknown>, during: () => Promise<T>): Promise<PromiseSettledResult<T>> {
+  const client = postgres(loadBackendEnv().databaseUrl!, { max: 1, prepare: false });
+  const other = drizzle(client);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  let held!: () => void;
+  const holding = new Promise<void>((resolve) => (held = resolve));
+  const holder = other.transaction(async (tx) => {
+    await hold(tx as never);
+    held();
+    await gate;
+  });
+  try {
+    await holding;
+    const racing = during();
+    // Give the racing transaction time to reach the lock (it waits there) before the holder commits.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    release();
+    await holder;
+    return (await Promise.allSettled([racing]))[0];
+  } finally {
+    release();
+    await client.end({ timeout: 5 });
+  }
 }
 
 test('event group writer (local Postgres)', async (t) => {
@@ -162,6 +195,61 @@ test('event group writer (local Postgres)', async (t) => {
     await db.transaction((tx) => dissolveGroup(tx, created.groupId, mod));
     await assert.rejects(db.transaction((tx) => renameGroup(tx, created.groupId, 'Late', mod)), EventGroupInvalidStateError);
     await assert.rejects(db.transaction((tx) => markGroupReviewed(tx, created.groupId, mod)), EventGroupInvalidStateError);
+  });
+
+  await t.test('rename, kind change and review wait for a concurrent dissolve and then refuse the DISSOLVED group', async () => {
+    const actions: Array<[string, (tx: never, groupId: string) => Promise<unknown>]> = [
+      ['rename', (tx, groupId) => renameGroup(tx, groupId, 'Late Name', mod)],
+      ['kind', (tx, groupId) => changeGroupKind(tx, groupId, 'PROGRAMME', mod)],
+      ['review', (tx, groupId) => markGroupReviewed(tx, groupId, mod)],
+    ];
+    for (const [label, action] of actions) {
+      const a = await fx.createEvent({ name: `Race ${label} One` });
+      const b = await fx.createEvent({ name: `Race ${label} Two` });
+      const created = await db.transaction((tx) => createGroupWithMembers(tx, input([a.id, b.id])));
+      if (created.status !== 'created') throw new Error('setup');
+      const settled = await withHeldTransaction(
+        (tx) => dissolveGroup(tx, created.groupId, mod),
+        () => db.transaction((tx) => action(tx as never, created.groupId)),
+      );
+      assert.strictEqual(settled.status, 'rejected', label);
+      assert.ok((settled as PromiseRejectedResult).reason instanceof EventGroupInvalidStateError, label);
+      const group = await groupRow(created.groupId);
+      assert.strictEqual(group.status, 'DISSOLVED');
+      assert.notStrictEqual(group.name, 'Late Name', label);
+      assert.strictEqual(group.kind, 'SERIES', label);
+    }
+  });
+
+  await t.test('a creation is refused when the triggering event is no longer free, and a second ACTIVITY group for one anchor is not made', async () => {
+    const taken = await fx.createEvent({ name: 'Req Taken' });
+    const free1 = await fx.createEvent({ name: 'Req Free One' });
+    const free2 = await fx.createEvent({ name: 'Req Free Two' });
+    const first = await db.transaction((tx) => createGroupWithMembers(tx, input([taken.id, free1.id])));
+    assert.strictEqual(first.status, 'created');
+    // `taken` is already grouped: two other members are free, yet the group must not form without the event that triggered it.
+    const free3 = await fx.createEvent({ name: 'Req Free Three' });
+    const without = await db.transaction((tx) => createGroupWithMembers(tx, input([taken.id, free2.id, free3.id], { requiredMemberId: taken.id })));
+    assert.deepStrictEqual(without, { status: 'members-unavailable' });
+    assert.strictEqual((await eventRow(free2.id)).groupId, null);
+    assert.deepStrictEqual(await db.transaction((tx) => createGroupWithMembers(tx, input([], { requiredMemberId: taken.id }))), { status: 'members-unavailable' }, 'no members at all');
+
+    const main = await fx.createEvent({ name: 'Anchor Once' });
+    const pickup = await fx.createEvent({ name: 'Anchor Once Pickup', activityType: 'RACE_PACK_COLLECTION' });
+    const award = await fx.createEvent({ name: 'Anchor Once Award', activityType: 'AWARDING' });
+    const activity = (member: string) => input([member], { kind: 'ACTIVITY', source: 'ACTIVITY_TYPE', anchorEventId: main.id, requiredMemberId: member });
+    const settled = await withHeldTransaction(
+      async (tx) => {
+        assert.strictEqual((await createGroupWithMembers(tx, activity(pickup.id))).status, 'created');
+      },
+      () => db.transaction((tx) => createGroupWithMembers(tx, activity(award.id))),
+    );
+    assert.strictEqual(settled.status, 'fulfilled');
+    const result = (settled as PromiseFulfilledResult<Awaited<ReturnType<typeof createGroupWithMembers>>>).value;
+    assert.strictEqual(result.status, 'activity-group-exists');
+    assert.strictEqual((await eventRow(award.id)).groupId, null, 'the loser is not grouped by the refused creation (the detector attaches it)');
+    const groups = await db.select().from(eventGroups).where(eq(eventGroups.anchorEventId, main.id));
+    assert.strictEqual(groups.filter((g) => g.status === 'ACTIVE').length, 1);
   });
 
   await t.test('mark reviewed stamps the moderator', async () => {

@@ -392,11 +392,6 @@ export function getEventGroupDetectorInstants(): EventGroupDetectorInstants {
   /* eslint-enable turbo/no-undeclared-env-vars */
 }
 
-/** True when at least one detector is on (the ingestion hook skips the whole step otherwise). */
-export function isAnyEventGroupDetectorOn(): boolean {
-  return Object.values(getEventGroupDetectorInstants()).some((instant) => instant !== null);
-}
-
 /**
  * Story 15.2 (AD-69 rule 1): the Personalized Discovery server switch, the one place `DISCOVERY_PERSONALIZATION_ENABLED` is read. A function
  * (not `loadBackendEnv()`) so the Notifier Lambda, which carries no `BACKEND_PORT`, can read it without loading the whole environment.

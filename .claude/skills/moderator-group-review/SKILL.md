@@ -5,11 +5,11 @@ description: 'Review the event groups the detectors made and no moderator has lo
 
 # Moderator group review
 
-First read `.claude/skills/moderation-bridge/SKILL.md` and follow its run, escalation and rules. Queue: `event-groups`. Every item is an event group (AD-63) with its members: event name, stored core name, first and last date, place text, whether the posting account is the first member's (`sameAccount`), and the organizer name. No account name, caption or link is shown.
+First read `.claude/skills/moderation-bridge/SKILL.md` and follow its run, escalation and rules. Queue: `event-groups`. Every item is an event group (AD-63) with its members: event name, stored core name, first and last date, place text, whether the posting account is the first member's (`sameAccount`), and the organizer name, plus `memberCount` and `membersTruncated` (true when the group has more than the 20 members listed). No account name, caption or link is shown.
 
 Actions: `keep`, `dissolve`, `detach` (with `memberEventId`), `to-series` or `to-programme` (the other kind), `rename` (with `nameFromEventId`). Each also counts as a review. The decision names ids only: a rename takes the stored core name of a member the item lists, never free text.
 
-* `keep`: the members are one activity or one brand held on other dates or at other places.
+* `keep`: never when `membersTruncated` is true (members past the 20 listed were not seen and cannot be detached through the skill): escalate it with `no-fitting-action`. Otherwise the members are one activity or one brand held on other dates or at other places.
 * `dissolve`: the members are unrelated: a promo of different brands, one venue with different tenants, a registration date stored as an event date, two separate events with similar words.
 * `detach`: one member is wrong and the rest are right. A group left with fewer than two members dissolves itself.
 * `rename`: a member's stored core name reads better than the group name; pick that member.

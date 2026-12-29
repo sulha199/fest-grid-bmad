@@ -295,7 +295,7 @@ The story ships in two pull requests, but the pipeline expects `review` after de
 ## Definition of Done
 
 - [x] AC satisfaction (part A: AC 1 to 15)
-- [x] Required tests passing (domain at 100%, backend including the row-count ratchet, database, infrastructure)
+- [x] Required tests passing (domain at 100%, backend including the row-count ratchet, database). The full run of 2026-12-29 fails only 46 `apps/infrastructure` stack tests that need production variables this cloud session does not hold; they are not caused by this story (a clean `origin/master` checkout in the same session fails the same suite, 54 of 74 there, see the Debug Log). The new switch test passes.
 - [x] Lint and type checks passing for touched packages
 - [x] Legal documents checked against the CLAUDE.md section 8 triggers (expected: `Legal docs: no change`, since the tables hold events and moderator decisions only, and no user data, vendor, cookie, retention or notification is added; record it in the Completion Notes, and re-check if anything above changes)
 - [x] Owner-run production grants listed in the Completion Notes
@@ -304,7 +304,7 @@ The story ships in two pull requests, but the pipeline expects `review` after de
 ## Completion Status
 
 - [x] Story file created, status `ready-for-dev`; Ultimate context engine analysis completed - comprehensive developer guide created.
-- [x] Part A built (2026-12-30, not yet reviewed)
+- [x] Part A built (2026-12-30); review round 1 patches fixed (follow-up round, awaiting the owner's merge decision)
 - [ ] Part B built (later batch)
 
 ## Dev Agent Record
@@ -320,6 +320,8 @@ Claude Sonnet 5.5
 - Final backend run: 4779 passed, 56 failed. Two failures were mine (the fixture file wrote `events.postId` and `schedules` outside the allowed helpers; fixed, both ratchets pass). The rest are in code this story does not touch and depend on this cloud session: the scraper target and backoff tests (`Invalid time value`), and the geolocation, saved-location and user-location resolvers (no geocoder key). I did not run them on a clean checkout.
 - Full-suite run: the only failures were the `explicit any` ratchet (two `any` in the new mapper type, fixed) and 46 `apps/infrastructure` stack tests that fail in this cloud session because production variables (`SUPABASE_URL`, `FIREBASE_*`, `SES_*`) are not set; `provisions correct resources` fails the same way on a clean checkout. The new switch test for the four variables passes.
 
+- Follow-up round (review of part A): full backend, domain and database suites pass; the only failures of the full run are the 46 infrastructure stack tests. On a clean `origin/master` checkout (a detached git worktree with the shared `node_modules`, removed afterwards) the same infrastructure suite fails 54 of 74 in this session, so the failures are environment-bound and existed before this story. Caveat: the two runs are not identical (the checkout has no untracked local files, and one rerun on the branch directly gave 2 failures of 75), so this shows the suite is red on master here, not which exact 46 tests. Lint and build pass unfiltered.
+
 ### Implementation Plan
 
 Pure planner in `packages/domain` (`planGroupAssignment`, fixed order ACTIVITY, PROGRAMME, SERIES same account, SERIES across accounts); SQL candidate fetch, the one writer with one advisory lock, and detection in `apps/backend/src/lib/event-groups/`; detection runs after the ingestion commit in `processIngestionJob` and swallows its own errors. Not called from the moderator re-extract Apply (it creates stubs only, which never group). The group review queue is a sixth bridge queue reading through the same `readEventGroupsForReview` as the resolvers.
@@ -334,6 +336,12 @@ Pure planner in `packages/domain` (`planGroupAssignment`, fixed order ACTIVITY, 
 - Verification Plan commands: domain test (100%), backend test, database test, lint, build, codegen run; infrastructure test run (only environment-bound failures, above).
 - Legal docs: no change (tables hold events and moderator decisions only; no user data, vendor, cookie, retention or notification added).
 - **Owner steps before the first `event-groups` queue run (production, after migration 0119):** `GRANT SELECT ON event_groups TO moderation_read;` and `GRANT SELECT, UPDATE ON event_groups TO moderation_write;`, then run `validate` and `apply` once on a real item. Also set the four `EVENT_GROUP_DETECTOR_*` repository variables to an ISO instant only when a detector is to go on.
+
+- **Review follow-up round (2026-12-29), one extra round, all 8 patches fixed:** (1) the moderator actions share one lock and an `ACTIVE` guard; (2) creation re-checks under the lock; (3) evidence flags truncation; (4) one name rule (`normalizeEventGroupName`, domain); (5) empty id list; (6) domain constants in SQL; (7) Definition of Done wording; (8) housekeeping.
+- **Same cause, other places fixed:** the `ACTIVE` guard and the lock were also added to `dissolveGroup`'s UPDATE and to `detachMember`'s review stamp; an empty `memberEventIds` is refused in `createGroupWithMembers` (same empty-`inArray` cause as patch 5); the day windows 28, 120 and 30 in the detector SQL (same hard-coded-constant cause as patch 6); `needsReview=false` in `read-event-groups.ts` now uses `notInArray` over the same domain list; `apply.ts` and `queues.ts` share the name rule (same cause as patch 4).
+- **Tests that fail without the fix:** writer (rename, kind and review waiting for a concurrent dissolve, on a second connection because the app `db` is one connection; the creation re-check and the second ACTIVITY group), bridge (truncation flag, rename offer, empty id list), a source-scan ratchet for the constants, domain (name rule, source list). All were run against the pre-fix sources and failed there.
+- Legal docs: no change.
+- Status: the story stays `in-progress` after this round (owner rule of 2026-12-29: `done` travels with part B); the sprint-status row is not moved to `review`.
 
 ### File List
 
@@ -381,6 +389,7 @@ Pure planner in `packages/domain` (`planGroupAssignment`, fixed order ACTIVITY, 
 - `packages/domain/src/events/event-group-detectors.ts`
 - `packages/domain/src/events/series-key.test.ts`
 - `packages/domain/src/events/series-key.ts`
+- Follow-up round also touched: `apps/backend/src/lib/event-groups/*` (writer, detector, read, tests, ratchet), `apps/backend/src/lib/moderation-bridge/{apply,queues}.ts` and the event-groups bridge test, `apps/backend/src/env.ts` and `env.test.ts`, `packages/domain/src/events/event-group-detectors{,.test}.ts`, `.claude/skills/moderator-group-review/SKILL.md`, `docs/infrastructure/8-moderation-bridge.md`, the architecture spine (AD-63 heading)
 - `apps/backend/src/lib/event-groups/` (new: `event-group-writer.ts`, `event-group-writer.test.ts`, `event-group-writer.ratchet.test.ts`, `detect-event-groups.ts`, `detect-event-groups.test.ts`, `event-fact-sql.ts`, `read-event-groups.ts`)
 - `_bmad-output/implementation-artifacts/13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions.md`
 
@@ -388,14 +397,14 @@ Pure planner in `packages/domain` (`planGroupAssignment`, fixed order ACTIVITY, 
 
 Code review of part A (2026-12-29), three layers (Blind Hunter, Edge Case Hunter, Acceptance Auditor), each read the four rule files.
 
-- [ ] [Review][Patch] `renameGroup`, `changeGroupKind` and `markGroupReviewed` take no write lock and their UPDATE has no `status = 'ACTIVE'` guard, so a concurrent dissolve is followed by a rename or review of a DISSOLVED group [apps/backend/src/lib/event-groups/event-group-writer.ts:236]
-- [ ] [Review][Patch] `createGroupWithMembers` does not re-check the plan under the lock: the group can be created without the event that triggered it, two concurrent activities of one main event can create two ACTIVE ACTIVITY groups for one anchor, and the loser event is marked evaluated with no group [apps/backend/src/lib/event-groups/event-group-writer.ts:109]
-- [ ] [Review][Patch] The `event-groups` evidence caps members at 20 with no truncation flag, so a wrong member past 20 can never be detached; add a flag or withhold detach and rename for such a group [apps/backend/src/lib/moderation-bridge/queues.ts]
-- [ ] [Review][Patch] The bridge offers `rename` for a member whose stored core name is over 120 characters or blank, and the mutation then fails with BAD_USER_INPUT; offer it only for a name `cleanName` accepts [apps/backend/src/lib/moderation-bridge/apply.ts]
-- [ ] [Review][Patch] `readEventGroups` with `ids: []` passes an empty array to `inArray`; return an empty page first [apps/backend/src/lib/event-groups/read-event-groups.ts]
-- [ ] [Review][Patch] The detector's SQL hard-codes `>= 0.75` instead of importing the domain constant, and the `needsReview=false` SQL repeats the review-source list; read both from the domain constants [apps/backend/src/lib/event-groups/detect-event-groups.ts]
-- [ ] [Review][Patch] The Definition of Done ticks "Required tests passing" while the Debug Log records 56 failures (46 in `apps/infrastructure`) not shown to be unrelated; confirm on a clean `origin/master` or untick [story file, Dev Agent Record]
-- [ ] [Review][Patch] Housekeeping: unused export `isAnyEventGroupDetectorOn` in `env.ts`; the AD-63 heading still says "PLANNED ... NOT YET BUILT"
+- [x] [Review][Patch] `renameGroup`, `changeGroupKind` and `markGroupReviewed` take no write lock and their UPDATE has no `status = 'ACTIVE'` guard, so a concurrent dissolve is followed by a rename or review of a DISSOLVED group [apps/backend/src/lib/event-groups/event-group-writer.ts:236] — fixed: all three take the write lock, and every moderator UPDATE (also detach's review stamp and the dissolve) has `status = 'ACTIVE'`; test holds a dissolve open on a second connection
+- [x] [Review][Patch] `createGroupWithMembers` does not re-check the plan under the lock: the group can be created without the event that triggered it, two concurrent activities of one main event can create two ACTIVE ACTIVITY groups for one anchor, and the loser event is marked evaluated with no group [apps/backend/src/lib/event-groups/event-group-writer.ts:109] — fixed: `requiredMemberId` (the triggering event must still be free) and an ACTIVE ACTIVITY group for the anchor is looked up under the lock (`activity-group-exists`, the detector attaches to it); empty member list refused
+- [x] [Review][Patch] The `event-groups` evidence caps members at 20 with no truncation flag, so a wrong member past 20 can never be detached; add a flag or withhold detach and rename for such a group [apps/backend/src/lib/moderation-bridge/queues.ts] — fixed: evidence carries `membersTruncated`; the skill never `keep`s a truncated group (escalates)
+- [x] [Review][Patch] The bridge offers `rename` for a member whose stored core name is over 120 characters or blank, and the mutation then fails with BAD_USER_INPUT; offer it only for a name `cleanName` accepts [apps/backend/src/lib/moderation-bridge/apply.ts] — fixed: offered and accepted only when `normalizeEventGroupName` (domain, the writer's rule) accepts the stored core name
+- [x] [Review][Patch] `readEventGroups` with `ids: []` passes an empty array to `inArray`; return an empty page first [apps/backend/src/lib/event-groups/read-event-groups.ts] — fixed: empty page first
+- [x] [Review][Patch] The detector's SQL hard-codes `>= 0.75` instead of importing the domain constant, and the `needsReview=false` SQL repeats the review-source list; read both from the domain constants [apps/backend/src/lib/event-groups/detect-event-groups.ts] — fixed: domain constants for the similarity floor and the day windows; `EVENT_GROUP_REVIEW_SOURCES` for both review-source lists; source-scan ratchet added
+- [x] [Review][Patch] The Definition of Done ticks "Required tests passing" while the Debug Log records 56 failures (46 in `apps/infrastructure`) not shown to be unrelated; confirm on a clean `origin/master` or untick [story file, Dev Agent Record] — fixed: see the Debug Log; the tick now names the infrastructure failures as environment-bound
+- [x] [Review][Patch] Housekeeping: unused export `isAnyEventGroupDetectorOn` in `env.ts`; the AD-63 heading still says "PLANNED ... NOT YET BUILT" — fixed: export and its test lines removed; AD-63 heading says part A is built
 - [x] [Review][Defer] A group stays ACTIVE with a dead anchor, a stale window or one member after a merge or a soft delete outside the merge path [apps/backend/src/lib/event-groups/event-group-writer.ts:289] — deferred, accepted by the story (the merge role has no write on `event_groups`); repair belongs to Story 13.3 or part B
 - [x] [Review][Defer] An event past the daily cap, or with no day row or unsettled country, is marked or left unevaluated and nothing retries it [apps/backend/src/lib/event-groups/detect-event-groups.ts] — deferred, retry belongs to the Story 13.3 backfill
 - [x] [Review][Defer] An event that attaches to an existing group never raises its review state [apps/backend/src/lib/event-groups/event-group-writer.ts:153] — deferred, product call for part B
@@ -406,3 +415,4 @@ Dismissed as noise or by design: 12 (among them the "promoted stub is never eval
 
 - 2026-12-30: Story 13.1 part A built: tables and migration 0119, one group writer, four detectors behind instant-valued switches (all off), moderator mutations and reads, `event-groups` bridge queue and `moderator-group-review` skill, merge and dedup interaction, docs and regenerated GraphQL types.
 - 2026-12-30: Story file reconciled with code and owner decisions (status stays `in-progress`).
+- 2026-12-29: Addressed code review findings - 8 items resolved (follow-up round; status stays `in-progress` by the owner's rule).

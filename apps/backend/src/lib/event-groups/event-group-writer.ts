@@ -5,6 +5,7 @@ import {
   EVENT_GROUP_DAILY_CAP,
   EVENT_GROUP_NAME_MAX_LENGTH,
   EVENT_GROUP_SOURCES,
+  normalizeEventGroupName,
   type EventGroupKind,
   type EventGroupSource,
 } from '@festgrid/domain/events';
@@ -39,11 +40,9 @@ async function takeGroupWriteLock(executor: DbExecutor): Promise<void> {
 }
 
 function cleanName(name: string): string {
-  const trimmed = name.trim();
-  if (trimmed.length === 0 || trimmed.length > EVENT_GROUP_NAME_MAX_LENGTH) {
-    throw new EventGroupInvalidInputError(`A group name must be 1 to ${EVENT_GROUP_NAME_MAX_LENGTH} characters.`);
-  }
-  return trimmed;
+  const clean = normalizeEventGroupName(name);
+  if (clean === null) throw new EventGroupInvalidInputError(`A group name must be 1 to ${EVENT_GROUP_NAME_MAX_LENGTH} characters.`);
+  return clean;
 }
 
 async function readGroup(executor: DbExecutor, groupId: string): Promise<GroupRow> {
@@ -91,6 +90,8 @@ export interface CreateGroupInput {
   /** Required for ACTIVITY; the anchor is NOT a member. */
   anchorEventId: string | null;
   memberEventIds: string[];
+  /** The event that triggered the creation: the group is created only if it is still free under the lock (a group never forms without it). */
+  requiredMemberId?: string;
   /** The detectors pass `true` (the daily cap of 20 applies); a split (Story 13.3) is not capped by this function. */
   enforceDailyCap: boolean;
   now?: Date;
@@ -99,7 +100,9 @@ export interface CreateGroupInput {
 export type CreateGroupResult =
   | { status: 'created'; groupId: string; memberEventIds: string[] }
   | { status: 'cap-reached' }
-  | { status: 'members-unavailable' };
+  | { status: 'members-unavailable' }
+  /** An ACTIVE ACTIVITY group already exists for this anchor (a concurrent activity made it): attach to it instead. */
+  | { status: 'activity-group-exists'; groupId: string };
 
 /**
  * Creates a group and attaches its members under the write lock. An event that is deleted, already in a group or detached by a moderator
@@ -113,6 +116,15 @@ export async function createGroupWithMembers(executor: DbExecutor, input: Create
   }
   await takeGroupWriteLock(executor);
 
+  // Re-checked under the lock: two concurrent activities of one main event must not make two ACTIVE ACTIVITY groups for one anchor.
+  if (input.kind === 'ACTIVITY') {
+    const [existing] = await executor
+      .select({ id: eventGroups.id })
+      .from(eventGroups)
+      .where(and(eq(eventGroups.anchorEventId, input.anchorEventId!), eq(eventGroups.kind, 'ACTIVITY'), eq(eventGroups.status, 'ACTIVE')));
+    if (existing) return { status: 'activity-group-exists', groupId: existing.id };
+  }
+
   if (input.enforceDailyCap) {
     const now = input.now ?? new Date();
     const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
@@ -123,6 +135,7 @@ export async function createGroupWithMembers(executor: DbExecutor, input: Create
     if (count >= EVENT_GROUP_DAILY_CAP) return { status: 'cap-reached' };
   }
 
+  if (input.memberEventIds.length === 0) return { status: 'members-unavailable' };
   const free = await executor
     .select({ id: events.id })
     .from(events)
@@ -136,6 +149,7 @@ export async function createGroupWithMembers(executor: DbExecutor, input: Create
     );
   const minimum = input.kind === 'ACTIVITY' ? 1 : 2;
   if (free.length < minimum) return { status: 'members-unavailable' };
+  if (input.requiredMemberId !== undefined && !free.some((row) => row.id === input.requiredMemberId)) return { status: 'members-unavailable' };
 
   const [group] = await executor
     .insert(eventGroups)
@@ -197,7 +211,7 @@ async function dissolveInPlace(executor: DbExecutor, groupId: string, moderatorI
   const [group] = await executor
     .update(eventGroups)
     .set({ status: 'DISSOLVED', reviewedAt: new Date(), reviewedByUserId: moderatorId, updatedAt: new Date() })
-    .where(eq(eventGroups.id, groupId))
+    .where(and(eq(eventGroups.id, groupId), eq(eventGroups.status, 'ACTIVE')))
     .returning();
   return group;
 }
@@ -227,7 +241,7 @@ export async function detachMember(executor: DbExecutor, eventId: string, modera
   const [reviewed] = await executor
     .update(eventGroups)
     .set({ reviewedAt: new Date(), reviewedByUserId: moderatorId, updatedAt: new Date() })
-    .where(eq(eventGroups.id, group.id))
+    .where(and(eq(eventGroups.id, group.id), eq(eventGroups.status, 'ACTIVE')))
     .returning();
   return { group: reviewed, dissolved: false };
 }
@@ -235,17 +249,19 @@ export async function detachMember(executor: DbExecutor, eventId: string, modera
 /** Renames an ACTIVE group (trimmed, 1 to 120 characters). */
 export async function renameGroup(executor: DbExecutor, groupId: string, name: string, moderatorId: string): Promise<GroupRow> {
   const clean = cleanName(name);
+  await takeGroupWriteLock(executor);
   await readActiveGroup(executor, groupId);
   const [group] = await executor
     .update(eventGroups)
     .set({ name: clean, reviewedAt: new Date(), reviewedByUserId: moderatorId, updatedAt: new Date() })
-    .where(eq(eventGroups.id, groupId))
+    .where(and(eq(eventGroups.id, groupId), eq(eventGroups.status, 'ACTIVE')))
     .returning();
   return group;
 }
 
 /** Changes an ACTIVE group between SERIES and PROGRAMME. A change to or from ACTIVITY is refused (ACTIVITY needs an anchor): dissolve instead. */
 export async function changeGroupKind(executor: DbExecutor, groupId: string, kind: EventGroupKind, moderatorId: string): Promise<GroupRow> {
+  await takeGroupWriteLock(executor);
   const current = await readActiveGroup(executor, groupId);
   if (kind === 'ACTIVITY' || current.kind === 'ACTIVITY') {
     throw new EventGroupInvalidInputError('A group cannot be changed to or from the ACTIVITY kind.');
@@ -253,7 +269,7 @@ export async function changeGroupKind(executor: DbExecutor, groupId: string, kin
   const [group] = await executor
     .update(eventGroups)
     .set({ kind, reviewedAt: new Date(), reviewedByUserId: moderatorId, updatedAt: new Date() })
-    .where(eq(eventGroups.id, groupId))
+    .where(and(eq(eventGroups.id, groupId), eq(eventGroups.status, 'ACTIVE')))
     .returning();
   return group;
 }
@@ -267,11 +283,12 @@ export async function dissolveGroup(executor: DbExecutor, groupId: string, moder
 
 /** Marks an ACTIVE group as reviewed (the `keep` of the review queue). */
 export async function markGroupReviewed(executor: DbExecutor, groupId: string, moderatorId: string): Promise<GroupRow> {
+  await takeGroupWriteLock(executor);
   await readActiveGroup(executor, groupId);
   const [group] = await executor
     .update(eventGroups)
     .set({ reviewedAt: new Date(), reviewedByUserId: moderatorId, updatedAt: new Date() })
-    .where(eq(eventGroups.id, groupId))
+    .where(and(eq(eventGroups.id, groupId), eq(eventGroups.status, 'ACTIVE')))
     .returning();
   return group;
 }

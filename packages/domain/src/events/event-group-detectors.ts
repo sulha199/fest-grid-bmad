@@ -37,8 +37,16 @@ export const EVENT_GROUP_NAME_MAX_LENGTH = 120;
 export const EVENT_GROUP_CONTAINMENT_CONFIDENCE = 0.5;
 
 /** The less certain sources: the moderator review queue lists their groups until reviewed (AD-63 Q3). */
+export const EVENT_GROUP_REVIEW_SOURCES: readonly string[] = ['SERIES_CROSS_ACCOUNT', 'SERIES_CONTAINMENT'];
+
 export function groupNeedsReview(source: string): boolean {
-  return source === 'SERIES_CROSS_ACCOUNT' || source === 'SERIES_CONTAINMENT';
+  return EVENT_GROUP_REVIEW_SOURCES.includes(source);
+}
+
+/** A group name as the writer stores it: trimmed, 1 to `EVENT_GROUP_NAME_MAX_LENGTH` characters; `null` when it is not acceptable. */
+export function normalizeEventGroupName(name: string | null | undefined): string | null {
+  const trimmed = (name ?? '').trim();
+  return trimmed.length === 0 || trimmed.length > EVENT_GROUP_NAME_MAX_LENGTH ? null : trimmed;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------

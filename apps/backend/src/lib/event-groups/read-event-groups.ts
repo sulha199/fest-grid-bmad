@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, isNull, isNotNull, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { activeOnly } from '@festgrid/graphql-select';
 import { eventGroups, events } from '@festgrid/database';
-import { groupNeedsReview, type EventGroupKind, type EventGroupSource, type EventGroupStatus } from '@festgrid/domain/events';
+import { EVENT_GROUP_REVIEW_SOURCES, groupNeedsReview, type EventGroupKind, type EventGroupSource, type EventGroupStatus } from '@festgrid/domain/events';
 import type { db as appDb } from '../../db/client.js';
 
 /** The reads need `select` and `execute` only, so the moderation bridge's read-only executor fits too. */
@@ -34,10 +34,8 @@ export interface EventGroupReview {
 
 type GroupRow = typeof eventGroups.$inferSelect;
 
-const REVIEW_SOURCES: string[] = ['SERIES_CROSS_ACCOUNT', 'SERIES_CONTAINMENT'];
-
 function needsReviewCondition(): SQL {
-  return and(eq(eventGroups.status, 'ACTIVE'), isNull(eventGroups.reviewedAt), inArray(eventGroups.source, REVIEW_SOURCES))!;
+  return and(eq(eventGroups.status, 'ACTIVE'), isNull(eventGroups.reviewedAt), inArray(eventGroups.source, [...EVENT_GROUP_REVIEW_SOURCES]))!;
 }
 
 async function withMembers(executor: DbExecutor, rows: GroupRow[]): Promise<EventGroupReview[]> {
@@ -83,12 +81,14 @@ export async function readEventGroupsForReview(
   executor: DbExecutor,
   options: { limit: number; offset?: number; needsReview?: boolean | null; ids?: string[]; excludeIds?: string[] },
 ): Promise<{ groups: EventGroupReview[]; hasNextPage: boolean }> {
+  // An explicit empty id list matches nothing: answer at once (an empty `inArray` is not valid SQL).
+  if (options.ids && options.ids.length === 0) return { groups: [], hasNextPage: false };
   const offset = options.offset ?? 0;
   const condition =
     options.needsReview === true
       ? needsReviewCondition()
       : options.needsReview === false
-        ? and(eq(eventGroups.status, 'ACTIVE'), or(isNotNull(eventGroups.reviewedAt), sql`${eventGroups.source} NOT IN ('SERIES_CROSS_ACCOUNT', 'SERIES_CONTAINMENT')`))!
+        ? and(eq(eventGroups.status, 'ACTIVE'), or(isNotNull(eventGroups.reviewedAt), notInArray(eventGroups.source, [...EVENT_GROUP_REVIEW_SOURCES])))!
         : eq(eventGroups.status, 'ACTIVE');
   const extra = [
     ...(options.ids ? [inArray(eventGroups.id, options.ids)] : []),
@@ -141,6 +141,8 @@ export interface EventGroupEvidence {
   anchor: EventGroupEvidenceEvent | null;
   members: EventGroupEvidenceEvent[];
   memberCount: number;
+  /** True when the group has more members than `members` lists: the reviewer has not seen all of them. */
+  membersTruncated: boolean;
 }
 
 interface EvidenceRow {
@@ -196,6 +198,7 @@ export async function readEventGroupEvidence(executor: DbExecutor, groups: reado
       anchor: group.anchorEventId ? toEvent(group.anchorEventId) : null,
       members: memberIds.map(toEvent).filter((e): e is EventGroupEvidenceEvent => e !== null),
       memberCount: group.memberCount,
+      membersTruncated: group.memberEventIds.length > memberIds.length,
     };
   });
 }
