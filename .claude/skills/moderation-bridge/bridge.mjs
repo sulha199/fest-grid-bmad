@@ -68,10 +68,24 @@ export function assertOutsideRepo(out, repoRoot) {
 }
 
 export function gh(args, input) {
-  return execFileSync('gh', args, { encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 });
+  // stderr is kept in the thrown error, not echoed: a refusal that `readJobLog` retries is not worth a line.
+  return execFileSync('gh', args, { encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'] });
 }
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+/**
+ * A job log holds the runner's colour codes. Newer `gh` (seen with 2.98) refuses to print them without
+ * `--allow-escape-sequences`, and older `gh` does not know that flag, so it is added only when asked for.
+ */
+function readJobLog(ghCall, path) {
+  try {
+    return ghCall(['api', path]);
+  } catch (err) {
+    if (!String(err.stderr ?? err.message).includes('--allow-escape-sequences')) throw err;
+    return ghCall(['api', path, '--allow-escape-sequences']);
+  }
+}
 
 export async function run(argv, deps = {}) {
   if (argv.includes('--queue') && argv[argv.indexOf('--queue') + 1] === 'reextract') {
@@ -122,13 +136,13 @@ export async function dispatchAndRead({ repo, workflow, inputs, title, runTag, p
   }
   if (!found) throw new BridgeError(`no run named "${title}" appeared`);
   if (found.status !== 'completed') {
-    throw new BridgeError(`the run is still ${found.status} (an apply may be waiting for approval): ${found.html_url}. Do not dispatch it again.`);
+    throw new BridgeError(`the run is still ${found.status}: ${found.html_url}. Do not dispatch it again.`);
   }
 
   const { jobs } = JSON.parse(ghCall(['api', `repos/${repo}/actions/runs/${found.id}/jobs`]));
   const job = jobs.find((j) => j.conclusion !== 'skipped');
   if (!job) throw new BridgeError(`the run has no job that ran: ${found.html_url}`);
-  const log = ghCall(['api', `repos/${repo}/actions/jobs/${job.id}/logs`]);
+  const log = readJobLog(ghCall, `repos/${repo}/actions/jobs/${job.id}/logs`);
   if (found.conclusion !== 'success') {
     const reason = log.split('\n').filter((line) => /Invalid input:|Refused:| failed: |##\[error\]/.test(line)).slice(-5).join('\n');
     throw new BridgeError(`the run ended ${found.conclusion}: ${found.html_url}\n${reason}`);

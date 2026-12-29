@@ -22,7 +22,7 @@ The posts the automatic extraction could not finish (`reextract/pending.ts`), co
 
 Every `apply` of this bridge writes one `extraction_audit_logs` row with model `claude-reread`, which takes the post out of the queue; a never-extracted post is also marked extracted (a curator account's caption is removed). A payload with `"outcome": "no_events"` or `"unreadable"` and an empty `events` list writes no event: both leave the queue, `no_events` also marks the post extracted. Posts re-read this way get no thumbnail or image rehost, and no post-extraction call (location keywords, core name, activity type, tiers): only automatic processing does those.
 
-**The daily run** is the skill's "Daily queue run", started by a scheduled task of the Claude account the owner chooses. That account needs: access to this repository with permission to run the workflow, and its e-mail address belonging to a FestDaily moderator (every op is refused otherwise). No workflow schedule exists on the GitHub side. An unattended run also needs the `reextract` environment to have **no required reviewer** (see Setup): with one, every step waits for a click.
+**The daily run** is the skill's "Daily queue run", started by a scheduled task of the Claude account the owner chooses. That account needs: access to this repository with permission to run the workflow, and its e-mail address belonging to a FestDaily moderator (every op is refused otherwise). No workflow schedule exists on the GitHub side. An unattended run also needs the `moderation` environment to have **no required reviewer** (see Setup): with one, every step waits for a click.
 
 ## Stored data first
 
@@ -40,12 +40,12 @@ The repository is public, so inputs and logs are. The request travels in the `de
 
 ## Setup, once (the owner)
 
-Create the environment **before** the first `reextract` run, limited to `master` (a run that names a missing environment makes GitHub create it unprotected).
+The job runs in `moderation`, the one environment of every moderator workflow (`8-moderation-bridge.md`, Setup), limited to `master`. It must exist **before** the first `reextract` run (a run that names a missing environment makes GitHub create it unprotected).
 
-1. Environment `reextract`:
-   - secrets `REEXTRACT_DATABASE_URL` (the role below, transaction pooler URL, as the app uses), `REEXTRACT_SEAL_SECRET` (for example the output of `openssl rand -hex 32`), `APIFY_API_TOKEN`, `BRIGHTDATA_API_TOKEN` (the production tokens, so a production run's dataset can be read) and `GEOAPIFY_API_KEY`;
+1. In the environment `moderation`:
+   - secrets `REEXTRACT_DATABASE_URL` (the role below, transaction pooler URL, as the app uses), `REEXTRACT_SEAL_SECRET` (for example the output of `openssl rand -hex 32`), `APIFY_API_TOKEN`, `BRIGHTDATA_API_TOKEN` (the production tokens, so a production run's dataset can be read) and `GEOAPIFY_API_KEY` (shared with the location corrections);
    - variable `REEXTRACT_APPLY_DISABLED` = `false`.
-   - A required reviewer is optional: with one, **every** run (export too) waits for your click.
+   - No required reviewer.
 2. The role (run as the database owner; choose your own password):
 
 ```sql
