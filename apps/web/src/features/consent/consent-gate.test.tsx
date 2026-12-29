@@ -128,8 +128,19 @@ function renderGate(messages: any = enMessages, locale = 'en') {
 
 const screenDialog = () => screen.findByRole('dialog', { name: 'Before you continue' })
 const requiredBox = () => screen.getByRole('checkbox', { name: /I accept the Terms of Service/ })
-const optionalBox = () => screen.queryByRole('checkbox', { name: /I am 18 or older/ })
 const continueButton = () => screen.getByRole('button', { name: 'Continue' })
+const QUESTION = 'How should Discover be ordered?'
+const question = () => screen.queryByRole('radiogroup', { name: QUESTION })
+const questionAsked = () => screen.findByRole('radiogroup', { name: QUESTION })
+const personalOption = () => screen.getByRole('radio', { name: /By my interests/ })
+const dateOption = () => screen.getByRole('radio', { name: /By date/ })
+/** Ticks the required box and answers the order question when it is asked (server switch on, no consent yet). */
+async function completeForm(user: ReturnType<typeof userEvent.setup>, answer: 'personal' | 'date' = 'date') {
+  await user.click(requiredBox())
+  if (!api.available || api.status.personalizationConsented) return
+  await questionAsked()
+  await user.click(answer === 'personal' ? personalOption() : dateOption())
+}
 
 describe('when the screen does not show', () => {
   it('draws nothing for a signed-out visitor and never asks for the status', async () => {
@@ -188,7 +199,7 @@ describe('when the screen does not show', () => {
 })
 
 describe('the screen (AC 1, 3, 12)', () => {
-  it('is a modal dialog with no close button; the required box is unticked and "Continue" is disabled until it is ticked', async () => {
+  it('is a modal dialog with no close button; "Continue" waits for the tick of the required box and for the answer to the order question', async () => {
     const user = userEvent.setup()
     renderGate()
     const dialog = await screenDialog()
@@ -199,7 +210,10 @@ describe('the screen (AC 1, 3, 12)', () => {
     expect(continueButton()).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Before you continue' })).toHaveFocus())
+    await questionAsked()
     await user.click(requiredBox())
+    expect(continueButton()).toBeDisabled()
+    await user.click(dateOption())
     expect(continueButton()).toBeEnabled()
   })
 
@@ -242,81 +256,98 @@ describe('the screen (AC 1, 3, 12)', () => {
   })
 })
 
-describe('the optional 18+ box (AC 3, 20)', () => {
-  it('is drawn when the server switch is on and the account has not consented', async () => {
+describe('the order question (AC 3, 20; owner decision 2026-12-29)', () => {
+  it('is asked when the server switch is on and the account has not consented: two options, none preselected', async () => {
     renderGate()
     await screenDialog()
-    expect(await screen.findByRole('checkbox', { name: /I am 18 or older/ })).not.toBeChecked()
-    expect(screen.getByRole('group', { name: 'Optional: personalization' })).toBeInTheDocument()
-    expect(screen.getByText('You can change this later in Settings.')).toBeInTheDocument()
+    const group = await questionAsked()
+    expect(group).toBeRequired()
+    expect(group).toHaveAccessibleDescription('You can change this later in Settings.')
+    expect(screen.getAllByRole('radio')).toHaveLength(2)
+    expect(personalOption()).not.toBeChecked()
+    expect(dateOption()).not.toBeChecked()
+    expect(personalOption()).toHaveAccessibleName(/I am 18 or older.*health events too/)
     expect(continueButton()).toBeDisabled()
   })
 
-  it('is absent when the server switch is off', async () => {
+  it('the answer alone does not enable "Continue": the required box is still needed', async () => {
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await questionAsked()
+    await user.click(dateOption())
+    expect(continueButton()).toBeDisabled()
+  })
+
+  it('is not asked when the server switch is off', async () => {
     api.available = false
     renderGate()
     await screenDialog()
     await waitFor(() => expect(settingsCalls.length).toBeGreaterThan(0))
     await userEvent.setup().click(requiredBox())
     await waitFor(() => expect(continueButton()).toBeEnabled())
-    expect(optionalBox()).toBeNull()
-    expect(screen.queryByRole('group')).toBeNull()
+    expect(question()).toBeNull()
+    expect(screen.queryByRole('radio')).toBeNull()
     // The space held while the answer was pending stays held, so the buttons do not move when "Continue" becomes enabled.
     expect(screen.getByTestId('consent-optional-placeholder').className).toContain('invisible')
   })
 
-  it('is absent for an account that already consented (it accepts a new version without being asked again)', async () => {
+  it('is not asked of an account that already consented: accepting a new version sends personalization null', async () => {
     api.status.personalizationConsented = true
+    const user = userEvent.setup()
     renderGate()
     await screenDialog()
     await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(optionalBox()).toBeNull()
+    expect(question()).toBeNull()
+    await user.click(requiredBox())
+    await user.click(continueButton())
+    await waitFor(() => expect(acceptInputs).toEqual([{ legalVersion: 7, personalization: null, adultConfirmed: null }]))
   })
 
   it('holds its space while the settings answer is pending, so "Continue" does not move later', async () => {
     renderGate()
     await screenDialog()
     expect(screen.getByTestId('consent-optional-placeholder')).toBeInTheDocument()
-    await screen.findByRole('checkbox', { name: /I am 18 or older/ })
+    await questionAsked()
     expect(screen.queryByTestId('consent-optional-placeholder')).toBeNull()
   })
 
-  it('tab order is the required box, its links, the optional box, "Continue", "Sign out"', async () => {
+  it('tab order is the required box, its links, the chosen option (one stop for both), "Continue", "Sign out"', async () => {
     const user = userEvent.setup()
     renderGate()
     await screenDialog()
-    await screen.findByRole('checkbox', { name: /I am 18 or older/ })
-    await user.click(requiredBox())
+    await completeForm(user, 'personal')
     await user.click(screen.getByRole('heading', { name: 'Before you continue' }))
     const order: string[] = []
     for (let i = 0; i < 6; i++) {
       await user.tab()
       const el = document.activeElement as HTMLElement
+      if (i === 3) expect(el).toBe(personalOption())
       order.push(el.getAttribute('role') ?? (el.tagName === 'INPUT' ? `checkbox:${el.closest('label')?.textContent?.slice(0, 8)}` : el.tagName === 'A' ? `link:${el.textContent?.slice(0, 5)}` : (el.textContent ?? '')))
     }
     expect(order[0]).toMatch(/^checkbox:I accept/)
     expect(order[1]).toMatch(/^link:Terms/)
     expect(order[2]).toMatch(/^link:Priva/)
-    expect(order[3]).toMatch(/^checkbox:I am 18/)
+    expect(order[3]).toBe('radio')
     expect(order[4]).toBe('Continue')
     expect(order[5]).toBe('Sign out')
   })
 })
 
 describe('accepting (AC 4, 5, 6, 11)', () => {
-  it('no tick of the optional box sends personalization null with the status\' legalVersion; the screen then hides, the Discovery state is reset and settings are read again; focus goes to main', async () => {
+  it('"By date" sends personalization false with the status\' legalVersion; the screen then hides, the Discovery state is reset and settings are read again; focus goes to main', async () => {
     const user = userEvent.setup()
     renderGate()
     await screenDialog()
-    await screen.findByRole('checkbox', { name: /I am 18 or older/ })
+    await questionAsked()
     useDiscoveryListStore.getState().pin(DiscoveryList.Anytime, { ids: ['a'], source: DiscoverySource.Own, generatedAt: null }, { viewer: 'user-1', day: 'd' })
     queryClient.setQueryData(['discovery', { viewer: 'user-1' }], { pages: [] })
     queryClient.setQueryData(['events', {}], { pages: [] })
     const settingsBefore = settingsCalls.length
-    await user.click(requiredBox())
+    await completeForm(user)
     await user.click(continueButton())
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(acceptInputs).toEqual([{ legalVersion: 7, personalization: null, adultConfirmed: null }])
+    expect(acceptInputs).toEqual([{ legalVersion: 7, personalization: false, adultConfirmed: null }])
     expect(useConsentGateStore.getState().phase).toBe('answered')
     expect(useDiscoveryListStore.getState()).toMatchObject({ viewer: null, lists: {} })
     expect(queryClient.getQueryData(['discovery', { viewer: 'user-1' }])).toBeUndefined()
@@ -325,22 +356,21 @@ describe('accepting (AC 4, 5, 6, 11)', () => {
     await waitFor(() => expect(screen.getByTestId('page-main')).toHaveFocus())
   })
 
-  it('a tick of the optional box sends personalization true with adultConfirmed true', async () => {
+  it('"By my interests" sends personalization true with adultConfirmed true', async () => {
     const user = userEvent.setup()
     renderGate()
     await screenDialog()
-    await user.click(requiredBox())
-    await user.click(await screen.findByRole('checkbox', { name: /I am 18 or older/ }))
+    await completeForm(user, 'personal')
     await user.click(continueButton())
     await waitFor(() => expect(acceptInputs).toEqual([{ legalVersion: 7, personalization: true, adultConfirmed: true }]))
   })
 
-  it('without the optional group a ticked state never leaks: personalization stays null', async () => {
+  it('without the question personalization stays null', async () => {
     api.available = false
     const user = userEvent.setup()
     renderGate()
     await screenDialog()
-    await user.click(requiredBox())
+    await completeForm(user)
     await waitFor(() => expect(continueButton()).toBeEnabled())
     await user.click(continueButton())
     await waitFor(() => expect(acceptInputs).toHaveLength(1))
@@ -352,25 +382,25 @@ describe('accepting (AC 4, 5, 6, 11)', () => {
     const user = userEvent.setup()
     renderGate()
     await screenDialog()
-    await user.click(requiredBox())
+    await completeForm(user)
     await user.click(continueButton())
     expect(await screen.findByText('Saving...')).toBeInTheDocument()
     expect(requiredBox()).toBeDisabled()
+    expect(dateOption()).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeDisabled()
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
-  it('a failed accept shows the inline alert, keeps the boxes and lets the user retry (unhappy path)', async () => {
+  it('a failed accept shows the inline alert, keeps the tick and the answer and lets the user retry (unhappy path)', async () => {
     api.acceptError = 'OTHER'
     const user = userEvent.setup()
     renderGate()
     await screenDialog()
-    await user.click(requiredBox())
-    await user.click(await screen.findByRole('checkbox', { name: /I am 18 or older/ }))
+    await completeForm(user, 'personal')
     await user.click(continueButton())
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not save. Try again.')
     expect(requiredBox()).toBeChecked()
-    expect(optionalBox()).toBeChecked()
+    expect(personalOption()).toBeChecked()
     expect(continueButton()).toBeEnabled()
     api.acceptError = null
     await user.click(continueButton())
@@ -383,7 +413,7 @@ describe('accepting (AC 4, 5, 6, 11)', () => {
     const user = userEvent.setup()
     renderGate()
     await screenDialog()
-    await user.click(requiredBox())
+    await completeForm(user)
     await user.click(continueButton())
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not save. Try again.')
   })
@@ -393,50 +423,48 @@ describe('accepting (AC 4, 5, 6, 11)', () => {
     const user = userEvent.setup()
     renderGate()
     await screenDialog()
-    await user.click(requiredBox())
-    await user.click(await screen.findByRole('checkbox', { name: /I am 18 or older/ }))
+    await completeForm(user, 'personal')
     api.status = { ...api.status, legalVersion: 8 }
     await user.click(continueButton())
     expect(await screen.findByText('The terms were updated. Please read and accept them again.')).toBeInTheDocument()
     expect(screen.queryByText('Could not save. Try again.')).toBeNull()
     expect(statusCalls.length).toBe(2)
-    // The new text is not accepted unread: both boxes start unticked again and "Continue" waits for a new tick.
+    // The new text is not accepted unread: the box and the answer start empty again and "Continue" waits for both.
     await waitFor(() => expect(requiredBox()).not.toBeChecked())
-    expect(optionalBox()).not.toBeChecked()
+    expect(personalOption()).not.toBeChecked()
+    expect(dateOption()).not.toBeChecked()
     expect(continueButton()).toBeDisabled()
     await waitFor(() => expect(requiredBox()).toHaveFocus())
     api.acceptError = null
-    await user.click(requiredBox())
+    await completeForm(user)
     await user.click(continueButton())
     await waitFor(() => expect(acceptInputs.at(-1)).toMatchObject({ legalVersion: 8 }))
   })
 
-  it('LEGAL_VERSION_MISMATCH whose status read answers the same version still clears both boxes (no stale version sent by one more click)', async () => {
+  it('LEGAL_VERSION_MISMATCH whose status read answers the same version still clears the box and the answer (no stale version sent by one more click)', async () => {
     api.acceptError = 'LEGAL_VERSION_MISMATCH'
     const user = userEvent.setup()
     renderGate()
     await screenDialog()
-    await user.click(requiredBox())
-    await user.click(await screen.findByRole('checkbox', { name: /I am 18 or older/ }))
+    await completeForm(user, 'personal')
     await user.click(continueButton())
     expect(await screen.findByText('The terms were updated. Please read and accept them again.')).toBeInTheDocument()
     await waitFor(() => expect(requiredBox()).not.toBeChecked())
-    expect(optionalBox()).not.toBeChecked()
+    expect(personalOption()).not.toBeChecked()
     expect(continueButton()).toBeDisabled()
   })
 
-  it('LEGAL_VERSION_MISMATCH whose status read fails still clears both boxes', async () => {
+  it('LEGAL_VERSION_MISMATCH whose status read fails still clears the box and the answer', async () => {
     api.acceptError = 'LEGAL_VERSION_MISMATCH'
     const user = userEvent.setup()
     renderGate()
     await screenDialog()
-    await user.click(requiredBox())
-    await user.click(await screen.findByRole('checkbox', { name: /I am 18 or older/ }))
+    await completeForm(user, 'personal')
     api.statusFails = true
     await user.click(continueButton())
     expect(await screen.findByText('The terms were updated. Please read and accept them again.')).toBeInTheDocument()
     await waitFor(() => expect(requiredBox()).not.toBeChecked())
-    expect(optionalBox()).not.toBeChecked()
+    expect(personalOption()).not.toBeChecked()
     expect(continueButton()).toBeDisabled()
   })
 
@@ -444,7 +472,7 @@ describe('accepting (AC 4, 5, 6, 11)', () => {
     const user = userEvent.setup()
     renderGate()
     await screenDialog()
-    await user.click(requiredBox())
+    await completeForm(user)
     await user.click(continueButton())
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     act(() => {
@@ -490,7 +518,7 @@ describe('review patches of round 2', () => {
     const user = userEvent.setup()
     renderGate()
     await screenDialog()
-    await user.click(requiredBox())
+    await completeForm(user)
     await waitFor(() => expect(continueButton()).toBeEnabled())
     await user.click(continueButton())
     await screen.findByRole('alert')
@@ -503,7 +531,7 @@ describe('review patches of round 2', () => {
     const user = userEvent.setup()
     renderGate()
     await screenDialog()
-    await user.click(requiredBox())
+    await completeForm(user)
     await waitFor(() => expect(continueButton()).toBeEnabled())
     await user.click(continueButton())
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -517,7 +545,7 @@ describe('review patches of round 2', () => {
     const user = userEvent.setup()
     renderGate()
     await screenDialog()
-    await user.click(requiredBox())
+    await completeForm(user)
     await waitFor(() => expect(continueButton()).toBeEnabled())
     await user.click(continueButton())
     expect(await screen.findByText('The terms were updated. Please read and accept them again.')).toBeInTheDocument()
@@ -525,7 +553,7 @@ describe('review patches of round 2', () => {
     expect(screen.getByRole('dialog', { name: 'Before you continue' })).toBeInTheDocument()
   })
 
-  it('"Continue" cannot move under the finger: it waits (disabled) while the settings answer is pending, and the optional group holds its real height', async () => {
+  it('"Continue" cannot move under the finger: it waits (disabled) while the settings answer is pending, and the question holds its real height', async () => {
     api.settingsDelayMs = 150
     const user = userEvent.setup()
     renderGate()
@@ -534,9 +562,10 @@ describe('review patches of round 2', () => {
     const placeholder = screen.getByTestId('consent-optional-placeholder')
     expect(placeholder.className).toContain('invisible')
     expect(placeholder).toHaveAttribute('aria-hidden', 'true')
-    expect(placeholder).toHaveTextContent('Optional: personalization')
+    expect(placeholder).toHaveTextContent(QUESTION)
     expect(continueButton()).toBeDisabled()
-    await screen.findByRole('checkbox', { name: /I am 18 or older/ })
+    await questionAsked()
+    await user.click(dateOption())
     expect(continueButton()).toBeEnabled()
   })
 
@@ -547,7 +576,7 @@ describe('review patches of round 2', () => {
     await screenDialog()
     await user.click(requiredBox())
     await waitFor(() => expect(continueButton()).toBeEnabled())
-    expect(optionalBox()).toBeNull()
+    expect(question()).toBeNull()
   })
 
   it('a failed status read is not tried again when the user goes from an exempt page back to a normal one', async () => {
@@ -594,7 +623,7 @@ describe('review patches of round 2', () => {
     const user = userEvent.setup()
     renderGate()
     await screenDialog()
-    await user.click(requiredBox())
+    await completeForm(user)
     await waitFor(() => expect(continueButton()).toBeEnabled())
     await user.click(continueButton())
     const main = screen.getByTestId('page-main')
@@ -627,7 +656,7 @@ describe('owner fixes after the third review', () => {
     const user = userEvent.setup()
     renderGate()
     await screenDialog()
-    await user.click(requiredBox())
+    await completeForm(user)
     await waitFor(() => expect(continueButton()).toBeEnabled())
     await user.click(continueButton())
     await waitFor(() => expect(acceptInputs).toHaveLength(1))
@@ -642,7 +671,7 @@ describe('owner fixes after the third review', () => {
     renderGate()
     await screenDialog()
     expect(requiredBox()).toBeRequired()
-    expect(await screen.findByRole('checkbox', { name: /I am 18 or older/ })).not.toBeRequired()
+    expect(await questionAsked()).toBeRequired()
   })
 
   it('"Sign out" on the screen puts focus on main, not body', async () => {

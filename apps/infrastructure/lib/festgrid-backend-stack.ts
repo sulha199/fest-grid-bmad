@@ -962,6 +962,9 @@ export class FestgridBackendStack extends cdk.Stack {
     // Story 10.4 (FR123) -- how long a finished job stays listed. Only the API Lambda reads jobs for a client, and the rule is hide-only
     // (nothing is deleted; a physical delete is a follow-up for the owner), so no worker carries it.
     apiLambda.addEnvironment('JOBS_HISTORY_RETENTION_DAYS', process.env.JOBS_HISTORY_RETENTION_DAYS || '30');
+    // Story 16.6 (AD-73 rule 7, contracts 7.2): the Scout filter cap for a user who is not a moderator, default 3. API Lambda ONLY (it alone creates and
+    // restores filters); the web never holds the number, it reads `limit`. The owner changes it with the repository variable and a redeploy.
+    apiLambda.addEnvironment('MAX_SCOUT_FILTERS_FREE_USER', process.env.MAX_SCOUT_FILTERS_FREE_USER || '3');
 
     // Scraper needs to enqueue onto AIProcessingQueue too (Story 3.6z, automatic extraction
     // on scrape) -- same prod-incident lesson as above: a queue-URL env var with no matching

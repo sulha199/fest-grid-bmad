@@ -61,12 +61,13 @@ export function SettingsConfirmHarness() {
  * with a plain error (inline alert, version notice) or to stay pending (the "Saving..." blocking loader). The test files mock `graphqlClient`.
  */
 export type AcceptOutcome = 'error' | 'version-mismatch' | 'saving';
-export async function driveAccept(user: UserEvent, outcome: AcceptOutcome, { tickOptional = false } = {}): Promise<void> {
+export async function driveAccept(user: UserEvent, outcome: AcceptOutcome, { personal = false } = {}): Promise<void> {
   const request = vi.mocked(graphqlClient.request);
   if (outcome === 'saving') request.mockReturnValue(new Promise(() => undefined) as never);
   else if (outcome === 'error') request.mockRejectedValue(new Error('boom'));
   else request.mockRejectedValue({ response: { errors: [{ message: 'no', extensions: { code: 'LEGAL_VERSION_MISMATCH' } }] } });
   await user.click(await screen.findByRole('checkbox', { name: /I accept the Terms of Service/ }));
-  if (tickOptional) await user.click(await screen.findByRole('checkbox', { name: /I am 18 or older/ }));
+  const answer = screen.queryByRole('radio', { name: personal ? /By my interests/ : /By date/ });
+  if (answer) await user.click(answer);
   await user.click(screen.getByRole('button', { name: 'Continue' }));
 }

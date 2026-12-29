@@ -42,18 +42,19 @@ describe('screen reader: consent screen and Settings confirmation (Story 17.1a)'
     vi.mocked(graphqlClient.request).mockReset();
   });
 
-  it('speaks the dialog name, heading, the required box, both links with the new-tab cue, the optional group and its help, and the buttons with Continue disabled', async () => {
+  it('speaks the dialog name, heading, the required box, both links with the new-tab cue, the order question with its two options and help, and the buttons with Continue disabled', async () => {
     render(<ConsentScreenHarness />);
     await screen.findByRole('dialog');
-    await screen.findByRole('checkbox', { name: /I am 18 or older/ });
+    await screen.findByRole('radiogroup', { name: 'How should Discover be ordered?' });
     const log = await spoken(document.body);
     expect(has(log, 'Before you continue')).toBe(true);
     expect(has(log, 'Please accept our terms to use FestDaily.')).toBe(true);
     expect(log.some((p) => p.includes('checkbox') && p.includes('I accept the Terms of Service'))).toBe(true);
     expect(log.some((p) => p.includes('link') && p.includes('Terms of Service') && p.includes('(opens in a new tab)'))).toBe(true);
     expect(log.some((p) => p.includes('link') && p.includes('Privacy Policy') && p.includes('(opens in a new tab)'))).toBe(true);
-    expect(has(log, 'Optional: personalization')).toBe(true);
-    expect(log.some((p) => p.includes('checkbox') && p.includes('I am 18 or older'))).toBe(true);
+    expect(log.some((p) => p.includes('radiogroup') && p.includes('How should Discover be ordered?'))).toBe(true);
+    expect(log.some((p) => p.includes('radio') && p.includes('By my interests') && p.includes('I am 18 or older'))).toBe(true);
+    expect(log.some((p) => p.includes('radio') && p.includes('By date'))).toBe(true);
     expect(has(log, 'You can change this later in Settings.')).toBe(true);
     expect(log.some((p) => p.includes('button') && p.includes('Continue') && /disabled|dimmed|unavailable/i.test(p))).toBe(true);
     expect(log.some((p) => p.includes('button') && p.includes('Sign out'))).toBe(true);
@@ -63,7 +64,7 @@ describe('screen reader: consent screen and Settings confirmation (Story 17.1a)'
   it('speaks the error alert, the version notice and the "Saving..." status', async () => {
     const user = userEvent.setup();
     render(<ConsentScreenHarness />);
-    await driveAccept(user, 'error', { tickOptional: true });
+    await driveAccept(user, 'error', { personal: true });
     await screen.findByRole('alert');
     let log = await spoken(document.body);
     expect(speaksAlert(log, 'Could not save. Try again.')).toBe(true);
