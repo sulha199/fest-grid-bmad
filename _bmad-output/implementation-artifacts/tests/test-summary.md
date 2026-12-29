@@ -10,7 +10,7 @@
 
 ## Validation
 - [x] Editor diagnostics report no errors in the E2E spec or seed change.
-- [x] Playwright actor-runs happy path passed with `E2E_AUTH_STORAGE_STATE` for `shulha.y@gmail.com` as a moderator: menu route, Apify filter, stored-run detail expansion, and replay completion.
+- [x] Playwright actor-runs happy path passed with `E2E_AUTH_STORAGE_STATE` for the owner's account as a moderator: menu route, Apify filter, stored-run detail expansion, and replay completion.
 
 ## Next Steps
 - Run code review after the privileged E2E flow is proven green.

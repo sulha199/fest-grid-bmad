@@ -167,7 +167,7 @@ Not applicable — no React code, so none of Server State (React Query) / URL St
 - [x] Scope confirmation (two new nullable `posts` columns + one new pure domain parser + its wiring into `persistScrapedPost()`'s insert-only path; no other caller, no GraphQL exposure, no UI)
 - [x] Architecture and boundary confirmation (AD-16 Rule 2 compliance; `packages/domain` purity; no new platform mapping)
 - [x] Testing plan confirmation (100% domain-parser coverage; integration tests including the no-backfill regression case)
-- [x] Explicit human approval state — **Approved** by user (shulha.y@gmail.com) via `bmad-dev-story` Pre-Coding Approval Gate prompt, 2026-10-01
+- [x] Explicit human approval state — **Approved** by the owner via `bmad-dev-story` Pre-Coding Approval Gate prompt, 2026-10-01
 - [x] Gate 1/2/3 prerequisites confirmed done or gap accepted — Gate 1/3 cited from `batch-cc-024-multi-event-readiness.md` (verdict READY, no corrections applicable to this story); Gate 2 run fresh (NO GAP, 2026-10-01). No gap exists to accept.
 
 ## Testing Requirements
@@ -242,5 +242,5 @@ claude-sonnet-5 (Claude Code, `bmad-dev-story`)
 ## Change Log
 
 - 2026-10-01 — Story created via `bmad-create-story` (Gate 1/3 cited from `batch-cc-024-multi-event-readiness.md`; Gate 2 run fresh, NO GAP). Part of CC-024 (Multi-event posts and cross-post event matching) Wave 2A, carved out of IDEA-028 (platform-prefixed event slugs).
-- 2026-10-01 — Pre-Coding Approval Gate approved by user (shulha.y@gmail.com) via `bmad-dev-story`.
+- 2026-10-01 — Pre-Coding Approval Gate approved by the owner via `bmad-dev-story`.
 - 2026-10-02 — Story 3.7f (Capture each post's platform post id and permalink type at scrape time) implementation completed via `bmad-dev-story`: migration applied, `parsePlatformPostIdentity()` added with 100% coverage, `persistScrapedPost()` wired insert-only, backend integration tests extended (18/18 passing), `@festgrid/database`/`@festgrid/domain`/`backend` builds and lint all clean. Status set to `review`.
