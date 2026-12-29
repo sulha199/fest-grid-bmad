@@ -34,3 +34,15 @@ Start condition checked by the root on 2026-12-29: `resolve-slice` accepts C22; 
 
 - The Terms and Privacy documents (both languages) change with **Story 16.8**, the web pull request, not in this API pull request. Story 16.6 records `Legal docs: no change` in its Completion Notes with this reason, and the change is a task for Story 16.8. (owner, 2026-12-29, question of the root session)
 - `CURRENT_LEGAL_VERSION` is **not** raised for Scout filters; only the documents' `lastUpdated` changes, in Story 16.8. (owner, 2026-12-29, question of the root session)
+
+### Relayed answer 2026-12-29 (owner)
+
+- Question: Story 16.6 (API half, no screen yet) stores a new kind of data about users: Scout filters, which can hold a place the user picked by hand (label, coordinates, radius), and it deploys before any page can create one. Under CLAUDE.md section 8 this is a trigger for the Terms and Privacy Policy (a new table with data about users, a stored picked place). When should the four legal files (privacy and terms, English and Indonesian) change?
+- Answer: With the web pull request, Story 16.8 (Recommended)
+- Request: 9d755c9c-3e79-4dba-b728-6c19728867a1#1
+
+### Relayed answer 2026-12-29 (owner)
+
+- Question: Should Story 16.6 or 16.8 raise CURRENT_LEGAL_VERSION (packages/domain/src/consent/legal-version.ts, now 1)? Raising it makes every user accept the Terms again. Section 8 says to raise it only for a material change such as what data is collected. Scout filters store a new kind of data (a hand-picked place and the user's filter choices), but only for users who create a filter.
+- Answer: Do not raise it; lastUpdated only (Recommended)
+- Request: 9d755c9c-3e79-4dba-b728-6c19728867a1#2
