@@ -3185,7 +3185,7 @@ This document defines the core architectural invariants for the FestDaily applic
         answers, no false positive; labelled recall 6 of 12, under the 80% limit of Story 11.38, accepted by the owner); the main and tier
         fingerprints did not move. It is shown mixed with events (no list
         or ranking change). `CIVIC` (an event people attend) is unchanged and may coexist with it; the name `ANNOUNCEMENT` is not used because it is a
-        stage. The web and the AI-filter prompt hold the value until Story 11.40 and `IDEA-261224-oac`.
+        stage. The web offers the value as an input (filter chips, correction form, Scout editor; Story 11.40, 2026-12-29); only the AI-filter prompt still holds it, until `IDEA-261224-oac`.
 *   **Alternatives considered:** a `GADGET_AND_LIFESTYLE` category (unbounded name; overlaps
     `TECHNOLOGY`); a bare `TOOL` or `TOOLS_AND_HARDWARE` now (ambiguous, no demand evidence in the
     seed data); `SHOPPING_AND_RETAIL` (form, not subject); a separate `PROPERTY` category (property is an
