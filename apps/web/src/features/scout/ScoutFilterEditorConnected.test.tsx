@@ -581,6 +581,53 @@ describe('ScoutFilterEditorConnected: delete and undo', () => {
   });
 });
 
+describe('ScoutFilterEditorConnected: the filter is frozen at open', () => {
+  it('a filter prop that becomes null while open still updates the opened filter (never a new one)', async () => {
+    const user = userEvent.setup();
+    const view = renderEditor(FILTER_A);
+    view.rerender(
+      <QueryClientProvider client={client}>
+        <NextIntlClientProvider locale="en" messages={enMessages as never}>
+          <Harness filter={null} />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+    await user.type(keyword(), 'x');
+    await user.click(save());
+    await waitFor(() => expect(count('updateScoutFilter')).toBe(1));
+    expect(count('createScoutFilter')).toBe(0);
+    expect(calls.find((c) => c.operation === 'updateScoutFilter')!.variables.id).toBe(FILTER_A.id);
+  });
+
+  it('a filter prop swapped to another filter while open still sends the opened id', async () => {
+    const user = userEvent.setup();
+    const view = renderEditor(FILTER_A);
+    view.rerender(
+      <QueryClientProvider client={client}>
+        <NextIntlClientProvider locale="en" messages={enMessages as never}>
+          <Harness filter={FILTER_B} />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+    await user.type(keyword(), 'x');
+    await user.click(save());
+    await waitFor(() => expect(count('updateScoutFilter')).toBe(1));
+    expect(calls.find((c) => c.operation === 'updateScoutFilter')!.variables.id).toBe(FILTER_A.id);
+  });
+});
+
+describe('ScoutFilterEditorConnected: delete after the server answered', () => {
+  it('a cache step that throws after the server deleted still closes the sheet with the undo toast and no error', async () => {
+    const user = userEvent.setup();
+    renderEditor(FILTER_A);
+    vi.spyOn(client, 'cancelQueries').mockRejectedValue(new Error('cache'));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(toasts.message).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Could not delete the filter. Try again.')).toBeNull();
+  });
+});
+
 describe('ScoutFilterEditorConnected: privacy', () => {
   it('no filter content, place or id reaches analytics, storage, history or the console; the only events are the popup\'s', async () => {
     const user = userEvent.setup();
@@ -612,6 +659,27 @@ describe('ScoutFilterEditorConnected: privacy', () => {
       const everything = JSON.stringify([analytics.capture.mock.calls, setItem.mock.calls, push.mock.calls, replace.mock.calls, consoles.map((c) => c.mock.calls)]);
       expect(everything).not.toContain(secret);
       expect(everything).not.toContain(FILTER_A.id);
+
+      // The undo and delete failure paths log nothing that holds the id.
+      for (const scenario of ['restore-network', 'restore-cap', 'delete-network'] as const) {
+        cleanup();
+        failWith = null;
+        restoreFailWith = scenario === 'restore-network' ? 'network' : scenario === 'restore-cap' ? { code: 'SCOUT_FILTER_CAP_REACHED', extra: { cap: 3, activeCount: 3 } } : null;
+        deleteFailWith = scenario === 'delete-network' ? 'network' : null;
+        toasts.message.mockClear();
+        renderEditor(FILTER_A);
+        await user.click(screen.getByRole('button', { name: 'Delete' }));
+        if (scenario !== 'delete-network') {
+          await waitFor(() => expect(toasts.message).toHaveBeenCalled());
+          const errorsBefore = toasts.error.mock.calls.length;
+          toasts.message.mock.calls[0][1].action.onClick();
+          await waitFor(() => expect(toasts.error.mock.calls.length).toBeGreaterThan(errorsBefore));
+        } else {
+          await screen.findByRole('alert');
+        }
+      }
+      const afterFailures = JSON.stringify(consoles.map((c) => c.mock.calls));
+      expect(afterFailures).not.toContain(FILTER_A.id);
     } finally {
       setItem.mockRestore();
       push.mockRestore();

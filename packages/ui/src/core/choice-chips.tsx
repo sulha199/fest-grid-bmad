@@ -70,7 +70,10 @@ export function ChoiceChips<T extends string = string>(props: ChoiceChipsProps<T
     const next = new Set(value);
     if (next.has(optionValue)) next.delete(optionValue);
     else next.add(optionValue);
-    onChange(options.map((o) => o.value).filter((v) => next.has(v)));
+    // A stored value that is not an option is not ours to drop: it stays, after the options, untouched.
+    const known = new Set<string>(options.map((o) => o.value));
+    const unknown = value.filter((v) => !known.has(v));
+    onChange([...options.map((o) => o.value).filter((v) => next.has(v)), ...unknown]);
   };
   return (
     <div role="group" aria-label={legend} className={wrap}>

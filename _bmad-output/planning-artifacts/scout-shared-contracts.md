@@ -589,6 +589,7 @@ interface ScoutBellProps { requested: boolean; name: string; waitingText: string
 - Row text: `title` = keyword in quotes, types, categories; `detail` = time, place, radius; joined with " · "; a filter with only a time or place has the title "Semua acara" / "All events". One function, `describe-scout-filter.ts` (16.10).
 - Web wrapper (16.5): `<ComingSoon featureId surface open onOpenChange title description showProBadge interest? />`. Without `interest` it reads and writes `setFeatureInterest`; the bell passes `interest = { interested, status, set(next): Promise<FeatureInterestChange> }`, so the switch shows **that filter's** bell. The wrapper alone sends the analytics.
 - Rows, editor, dialog and picker carry `ph-no-capture`.
+- **`useScoutFilters().limit` is `null` in two cases:** a moderator (no cap) and before the first load. Story 16.10 must read `status` first and treat `limit === null` as "no cap" only once `status` says loaded.
 
 ### 8.5 Day groups (16.10)
 
@@ -610,7 +611,8 @@ Three events, sent only by the wrapper of 8.4, each with exactly these three pro
 | `coming_soon_subscribed` | the same, `5` | the mutation answered `CREATED` |
 | `coming_soon_unsubscribed` | the same, `-5` | the mutation, or a delete of a filter, answered `REMOVED` |
 
-- A restored filter that answers `CREATED` sends `coming_soon_subscribed`. Delete and restore use the surface `scout_filter_row`.
+- A restored filter that answers `CREATED` sends `coming_soon_subscribed`. Delete and restore use the surface `scout_filter_row` **when the bell (16.11) is the caller**.
+- **As built by 16.8 (the editor's Delete and its Undo send no analytics event at all):** the editor's delete and restore send nothing, even when the mutation answers `REMOVED` or `CREATED`; sending `coming_soon_unsubscribed` / `coming_soon_subscribed` for them belongs to Story 16.11, which owns the bell and the interest.
 - `event_favorited`, `event_unfavorited` stay `{ eventId }`. Scout adds no other event and no property about a filter.
 
 ## 10. Translations (`apps/web/locales/en.json` and `id.json`, always both)

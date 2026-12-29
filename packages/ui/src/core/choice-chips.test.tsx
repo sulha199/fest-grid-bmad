@@ -14,6 +14,13 @@ const options = [
 ];
 
 describe('ChoiceChips multi', () => {
+  it('keeps a stored value that is not an option when another chip is toggled', async () => {
+    const onChange = vi.fn();
+    render(<ChoiceChips mode="multi" legend="Type" options={options} value={['x', 'b']} onChange={onChange} />);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Alpha' }));
+    expect(onChange).toHaveBeenCalledWith(['a', 'b', 'x']);
+  });
+
   it('is a named group of buttons with aria-pressed both ways', () => {
     render(<ChoiceChips mode="multi" legend="Type" options={options} value={['b']} onChange={vi.fn()} />);
     expect(screen.getByRole('group', { name: 'Type' })).toBeInTheDocument();

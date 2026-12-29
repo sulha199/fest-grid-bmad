@@ -67,6 +67,8 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
   const queryClient = useQueryClient();
   const { session } = useAuthSession();
 
+  // The filter this opening edits, frozen at open: a refetched or swapped `filter` prop never changes what Save, Delete or Undo act on.
+  const [target, setTarget] = useState<ScoutFilter | null>(filter);
   const [baseline, setBaseline] = useState<ScoutFilterParts>(() => partsOf(filter));
   const [draft, setDraft] = useState<ScoutFilterParts>(() => partsOf(filter));
   const [serverIssues, setServerIssues] = useState<ScoutFilterIssue[]>([]);
@@ -83,15 +85,19 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
 
   // Every opening starts again from `filter` (during render, so the first frame of the sheet is never a stale draft).
   const [wasOpen, setWasOpen] = useState(false);
+  // True once this opening has seen a fresh answer for the saved places; it never goes back to false during the opening.
+  const [locationsSettled, setLocationsSettled] = useState(false);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
       const initial = partsOf(filter);
+      setTarget(filter);
       setBaseline(initial);
       setDraft(initial);
       setServerIssues([]);
       setSaveError(null);
       setFilterGone(false);
+      setLocationsSettled(false);
     } else {
       setLocationOpen(false);
       setDiscardOpen(false);
@@ -100,6 +106,9 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
 
   const hasSession = !!session;
   const savedQuery = useGetMyLocationsQuery(graphqlClient, {}, { enabled: open && hasSession });
+  // A cached list can be stale on opening (a place added on another device): the first judgment waits for a fresh answer. After that a
+  // background refetch (window focus, the invalidate after the location dialog) keeps the last answer, so nothing flickers.
+  if (open && !locationsSettled && savedQuery.data !== undefined && !savedQuery.isFetching) setLocationsSettled(true);
   const savedLocations = useMemo(
     () => (savedQuery.data ? savedQuery.data.myLocations.map((l) => ({ id: l.id, name: l.name })) : null),
     [savedQuery.data],
@@ -133,8 +142,9 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
 
   const { markPending } = useSoftDeleteWithUndo<string>();
 
-  // A cached list can be stale while it refetches (a place added on another device): judge a saved id (issue and summary) only once it is fresh.
-  const knownLocations = savedQuery.isFetching ? null : savedLocations;
+  // Before the first fresh answer, and when the query failed with no data at all, nothing is judged: an unknown list never marks a
+  // place gone (and never blocks Save on its own).
+  const knownLocations = locationsSettled ? savedLocations : null;
 
   // Issues: the one validator, plus a saved place that is gone (an id missing from the loaded list), plus the last server refusal.
   const issues = useMemo(() => {
@@ -178,7 +188,7 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
 
   const handleSave = async () => {
     if (busy || filterGone || issues.length > 0) return;
-    if (filter && !isDirty) {
+    if (target && !isDirty) {
       onOpenChange(false); // nothing changed: no request
       return;
     }
@@ -187,15 +197,15 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
     setSaveError(null);
     try {
       const input = toScoutFilterInput(normalizeScoutFilterParts(draft));
-      const saved = filter
-        ? (await updateFilter({ id: filter.id, input })).updateScoutFilter
+      const saved = target
+        ? (await updateFilter({ id: target.id, input })).updateScoutFilter
         : (await createFilter({ input })).createScoutFilter;
       await writeToList(saved);
       invalidateList();
       onOpenChange(false);
     } catch (err) {
       const failure = readScoutFilterError(err);
-      if (failure.kind === 'cap' && !filter) {
+      if (failure.kind === 'cap' && !target) {
         invalidateList();
         setCapPending(true);
         onOpenChange(false);
@@ -204,7 +214,7 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
       } else if (failure.kind === 'location-gone') {
         setServerIssues(['LOCATION_NOT_FOUND']);
         void savedQuery.refetch(); // the query's own key, never a hand-written copy of it
-      } else if (filter && (failure.kind === 'not-found' || failure.kind === 'invalid-state')) {
+      } else if (target && (failure.kind === 'not-found' || failure.kind === 'invalid-state')) {
         // An update of a filter that is gone elsewhere: say so in the sheet, switch Save off, refresh the list.
         setFilterGone(true);
         setSaveError(t('saveError.notFound'));
@@ -218,31 +228,13 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
   };
 
   const handleDelete = async () => {
-    if (busy || !filter) return;
+    if (busy || !target) return;
     setBusyAction('delete');
     setIsSaving(true);
     setSaveError(null);
-    const target = filter;
+    const doomed = target;
     try {
-      await deleteFilter({ id: target.id, action: SoftDeleteAction.Delete });
-      await removeFromList(target.id);
-      invalidateList();
-      onOpenChange(false);
-      markPending(
-        target.id,
-        async () => {
-          try {
-            const restored = await deleteFilter({ id: target.id, action: SoftDeleteAction.Restore });
-            if (restored.deleteScoutFilter.filter) await writeToList(restored.deleteScoutFilter.filter);
-            invalidateList();
-          } catch (err) {
-            const failure = readScoutFilterError(err);
-            toast.error(failure.kind === 'cap' && failure.cap !== null ? t('restoreCap', { cap: failure.cap }) : t('restoreError'));
-            throw err;
-          }
-        },
-        { message: t('deletedToast', { number: filterNumber }), undoLabel: t('undo') },
-      );
+      await deleteFilter({ id: doomed.id, action: SoftDeleteAction.Delete });
     } catch (err) {
       const failure = readScoutFilterError(err);
       if (failure.kind === 'not-found' || failure.kind === 'invalid-state') {
@@ -252,18 +244,53 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
       } else {
         setSaveError(t('deleteError'));
       }
-    } finally {
       setIsSaving(false);
+      return;
+    }
+    // The server has deleted: nothing below may report a failure. The cache steps are best effort (the invalidate puts the truth back).
+    try {
+      await removeFromList(doomed.id);
+    } catch {
+      // best effort
+    }
+    invalidateList();
+    onOpenChange(false);
+    setIsSaving(false);
+    try {
+      markPending(
+        doomed.id,
+        async () => {
+          try {
+            const restored = await deleteFilter({ id: doomed.id, action: SoftDeleteAction.Restore });
+            try {
+              if (restored.deleteScoutFilter.filter) await writeToList(restored.deleteScoutFilter.filter);
+            } catch {
+              // best effort: the invalidate below refreshes the list
+            }
+            invalidateList();
+          } catch (err) {
+            const failure = readScoutFilterError(err);
+            // The cache may lack a filter that was restored elsewhere: refresh, so a retry is judged on the truth.
+            invalidateList();
+            toast.error(failure.kind === 'cap' && failure.cap !== null ? t('restoreCap', { cap: failure.cap }) : t('restoreError'));
+            // The hook logs what it catches: a raw ClientError carries the request variables (the id), so throw a message-only error.
+            throw new Error('Restoring a Scout filter failed');
+          }
+        },
+        { message: t('deletedToast', { number: filterNumber }), undoLabel: t('undo') },
+      );
+    } catch {
+      // the toast is the only thing that failed; the filter is deleted
     }
   };
 
   const typeOptions = useMemo(
-    () => withoutHeldInputValues(Object.values(EventType), draft.types).map((value) => ({ value, label: safeLabel(tType, value) })),
-    [draft.types, tType],
+    () => withoutHeldInputValues(Object.values(EventType), baseline.types).map((value) => ({ value, label: safeLabel(tType, value) })),
+    [baseline.types, tType],
   );
   const categoryOptions = useMemo(
-    () => withoutHeldInputValues(Object.values(EventCategory), draft.categories).map((value) => ({ value, label: safeLabel(tCategory, value) })),
-    [draft.categories, tCategory],
+    () => withoutHeldInputValues(Object.values(EventCategory), baseline.categories).map((value) => ({ value, label: safeLabel(tCategory, value) })),
+    [baseline.categories, tCategory],
   );
 
   const labels: ScoutFilterEditorLabels = {
@@ -331,7 +358,7 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
         typeOptions={typeOptions}
         categoryOptions={categoryOptions}
         onSave={() => void handleSave()}
-        onDelete={filter ? () => void handleDelete() : undefined}
+        onDelete={target ? () => void handleDelete() : undefined}
         locationRowRef={locationRowRef}
         onCloseAutoFocus={(event) => {
           // Radix would focus the trigger it knows (none here): put focus on the opener, or on the page's heading when the opener is gone.
