@@ -5027,6 +5027,19 @@ items:
      touches: [app:backend],
      note: "Deferred from: slice review C22 (round 1) (2026-12-29). 4 findings."}
 
+  FIND-261229-yvn:
+    {type: finding, status: backlog, created: 2026-12-29, impact: internal, effort: s,
+     title: "Scout filter leftovers: create is not idempotent after an ambiguous failure, Terms hard-code the free cap of three",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:ui],
+     note: "Deferred from: code review of story 16-8-create-and-edit-a-filter, round 2 (2026-12-29). 2 findings."}
+
+  FIND-261229-tvg:
+    {type: finding, status: backlog, created: 2026-12-29, impact: internal, effort: s,
+     title: "Scout filter editor leftovers: unreadable stored rows cannot be deleted, open editor after sign-out, stale location issue, no keyword length guard, a11y nits",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system, pkg:ui],
+     note: "Deferred from: slice review C22 (round 1, Story 16.8 web) (2026-12-29). 5 findings."}
   FIND-261229-tpc:
     {type: finding, status: backlog, created: 2026-12-29, impact: latent, effort: s,
      title: "The Discovery read misses its 500 ms budget under load: p95 1.2 s at 50 in flight, about 45 a second",

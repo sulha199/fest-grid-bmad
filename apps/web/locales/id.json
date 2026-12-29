@@ -1830,6 +1830,61 @@
     "reasonNoPlace": "Cari alamat atau pilih titik di peta.",
     "reasonResolving": "Mencari alamat tempat ini."
   },
+  "ScoutFilterEditor": {
+    "title": "Filter {number}",
+    "description": "Atur bagian-bagian filter Scout ini. Perubahan berlaku setelah kamu menyimpan.",
+    "close": "Tutup",
+    "rule": "Acara harus cocok dengan semua bagian yang diisi. Di dalam satu bagian, cukup salah satu pilihan.",
+    "keywordLabel": "Kata kunci",
+    "keywordPlaceholder": "Nama acara, penampil, tempat, atau #tagar",
+    "timeLabel": "Waktu",
+    "time": {
+      "ANYTIME": "Kapan saja",
+      "TODAY": "Hari ini",
+      "NEXT_7_DAYS": "7 hari ke depan",
+      "THIS_WEEKEND": "Akhir pekan",
+      "THIS_MONTH": "Bulan ini"
+    },
+    "locationLabel": "Lokasi",
+    "locationChoose": "Pilih",
+    "typeLabel": "Tipe",
+    "categoryLabel": "Kategori",
+    "save": "Simpan filter",
+    "saving": "Menyimpan filter...",
+    "deleting": "Menghapus filter...",
+    "delete": "Hapus",
+    "reason": {
+      "EMPTY_FILTER": "Isi setidaknya satu bagian untuk menyimpan.",
+      "KEYWORD_INVALID": "Kata kunci perlu minimal satu huruf atau angka.",
+      "KEYWORD_TOO_LONG": "Kata kunci paling banyak {max} karakter.",
+      "RADIUS_OUT_OF_RANGE": "Jarak harus antara 1 dan 50 km.",
+      "PLACE_INVALID": "Tempatnya tidak valid. Pilih lagi.",
+      "LOCATION_SHAPE_INVALID": "Lokasi tersimpan untuk filter ini sudah dihapus. Pilih tempat lain.",
+      "LOCATION_NOT_FOUND": "Lokasi tersimpan itu sudah tidak ada. Pilih tempat lain."
+    },
+    "saveError": {
+      "generic": "Gagal menyimpan filter. Coba lagi.",
+      "notFound": "Filter ini sudah tidak ada. Tutup lalu buka daftar lagi."
+    },
+    "deleteError": "Gagal menghapus filter. Coba lagi.",
+    "discard": {
+      "title": "Buang perubahanmu?",
+      "description": "Perubahan pada filter ini belum disimpan.",
+      "confirm": "Buang",
+      "cancel": "Lanjut mengedit"
+    },
+    "deletedToast": "Filter {number} dihapus",
+    "undo": "Urungkan",
+    "restoreCap": "Filter tidak bisa dikembalikan: kamu bisa menyimpan {cap, plural, other {# filter}}.",
+    "restoreError": "Filter tidak bisa dikembalikan. Coba lagi.",
+    "location": {
+      "everywhere": "Semua wilayah",
+      "currentPosition": "Lokasi saya saat ini",
+      "savedGone": "Lokasi tersimpan dihapus",
+      "saved": "Lokasi tersimpan",
+      "radius": "{km, number} km"
+    }
+  },
   "DiscoveryRefresh": {
     "listMenuLabel": "Opsi daftar",
     "refreshItem": "Segarkan",

@@ -37,6 +37,9 @@ import { LocationFilterDialog } from '../features/events/LocationFilterDialog';
 import { ScoutLocationDialog } from '../features/scout/ScoutLocationDialog';
 import type { ScoutLocationDialogProps } from '../features/scout/ScoutLocationDialog.types';
 import { scoutLocationLabels, exampleSaved } from '../features/scout/test-labels';
+import { ScoutFilterEditor } from '../features/scout/ScoutFilterEditor';
+import { ChoiceChips } from '../core/choice-chips';
+import { editorProps, editorStates } from './scout-editor-support';
 import { FilterHub } from '../features/events/FilterHub';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { describeViolations, wcagViolations } from './axe-helper';
@@ -740,5 +743,24 @@ describe('Not interested: the card three dots and its menu item (Story 15.8)', (
     fireEvent.click(screen.getByRole('button', { name: 'More actions for this event' }));
     expect(screen.getByRole('menuitem', { name: 'Not interested' })).toBeInTheDocument();
     await expectNoViolations(document.body);
+  });
+});
+
+describe('Scout filter editor (Story 16.8): axe, every state', () => {
+  it.each(editorStates)('%s', async (_name, over) => {
+    render(<ScoutFilterEditor {...editorProps(over)} />);
+    expect(screen.getByRole('dialog', { name: 'Filter 1' })).toBeInTheDocument();
+    await expectNoViolations(document.body);
+  });
+  it('ChoiceChips: multi (none, some chosen) and single', async () => {
+    const options = [{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta' }];
+    const { container } = render(
+      <div>
+        <ChoiceChips mode="multi" legend="Multi" options={options} value={[]} onChange={vi.fn()} />
+        <ChoiceChips mode="multi" legend="Multi chosen" options={options} value={['b']} onChange={vi.fn()} />
+        <ChoiceChips mode="single" legend="Single" options={options} value="a" onChange={vi.fn()} />
+      </div>,
+    );
+    await expectNoViolations(container);
   });
 });

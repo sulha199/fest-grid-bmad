@@ -601,6 +601,7 @@ jobs:
           FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
           FIREBASE_CLIENT_EMAIL: ${{ vars.FIREBASE_CLIENT_EMAIL }}
           SES_FROM_EMAIL_ADDRESS: ${{ vars.SES_FROM_EMAIL_ADDRESS }}
+          # Personal addresses, so secrets and not variables: this public log masks a secret and prints a variable.
           SYSTEM_ERROR_ALERT_EMAIL: ${{ secrets.SYSTEM_ERROR_ALERT_EMAIL }}
           OPS_ALERT_EMAIL: ${{ secrets.OPS_ALERT_EMAIL }}
           WEB_APP_BASE_URL: ${{ vars.WEB_APP_BASE_URL }}

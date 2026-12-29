@@ -563,13 +563,22 @@ interface ScoutFilterEditorProps {
   open: boolean; onOpenChange(open: boolean): void;
   filterNumber: number;
   value: ScoutFilterParts; onChange(next: ScoutFilterParts): void;
-  issues: ScoutFilterIssue[]; isNew: boolean; isSaving: boolean; saveError: string | null;
+  issues: ScoutFilterIssue[]; isSaving: boolean; saveError: string | null;   // no `isNew`: `onDelete` present means an existing filter
   locationSummary: string; onOpenLocation(): void;
   typeOptions: { value: EventType; label: string }[]; categoryOptions: { value: EventCategory; label: string }[];
   onSave(): void; onDelete?(): void;
-  bell?: ScoutBellProps;                     // absent for a new filter: there is no row to turn on yet
+  locationRowRef?: React.RefObject<HTMLButtonElement | null>;   // added by 16.8: the wrapper returns focus here after the location dialog closes
+  onCloseAutoFocus?(event: Event): void;     // added by 16.8: passed on to the sheet (the host decides where focus goes)
+  busyAction?: 'save' | 'delete';            // added by 16.8 (review round): what the running write is, so the status text says "Saving..." or "Deleting..." (default 'save'); `labels.deleting` is required
+  saveBlocked?: boolean;                     // added by 16.8 (review round): Save is off for a reason the validator does not know (the filter is gone elsewhere); `saveError` says why
+  // bell?: ScoutBellProps;                  // NOT in 16.8 (owner gate, 2026-12-29): Story 16.11 adds `bell` with the button and ScoutBellProps; absent for a new filter
   labels: ScoutFilterEditorLabels;
 }
+// packages/ui/src/core/choice-chips.tsx (16.8): domain-agnostic chips. mode 'multi' = group of toggle buttons (aria-pressed), onChange in option order; mode 'single' = radiogroup of native radios. `readOnly?` (review round) keeps the chips focusable (`aria-disabled`, changes ignored) for use while a write runs; `disabled` removes them from the tab order.
+// packages/ui/src/core/responsive-sheet.tsx (16.8): optional `footer?: React.ReactNode`, a non-scrolling row after the body (Delete and Save stay visible). The bottom safe-area inset is paid once: by the footer when there is one, else by the body.
+// ScoutFilterEditorConnected (apps/web, 16.8): props open, onOpenChange, filter: ScoutFilter | null, filterNumber, restoreFocusTo?. The draft is local; changes apply on Save (AD-18 does not apply).
+// Focus on close goes to `restoreFocusTo` when it is still there and enabled, else to the page's first `h1`, else `main` (a deleted row is gone); never `body`.
+// The Blocking loader is the one live region of a write; the editor's status line shows the same text but is not read twice.
 // ScoutFilterRow.tsx (16.10) and ScoutBellButton.tsx (16.11)
 interface ScoutFilterRowProps { number: number; title: string; detail: string; problem: string | null; onEdit(): void; bell?: ScoutBellProps; labels: { edit: string } }
 interface ScoutBellProps { requested: boolean; name: string; waitingText: string; onPress(): void }   // aria-pressed = requested
@@ -580,6 +589,7 @@ interface ScoutBellProps { requested: boolean; name: string; waitingText: string
 - Row text: `title` = keyword in quotes, types, categories; `detail` = time, place, radius; joined with " · "; a filter with only a time or place has the title "Semua acara" / "All events". One function, `describe-scout-filter.ts` (16.10).
 - Web wrapper (16.5): `<ComingSoon featureId surface open onOpenChange title description showProBadge interest? />`. Without `interest` it reads and writes `setFeatureInterest`; the bell passes `interest = { interested, status, set(next): Promise<FeatureInterestChange> }`, so the switch shows **that filter's** bell. The wrapper alone sends the analytics.
 - Rows, editor, dialog and picker carry `ph-no-capture`.
+- **`useScoutFilters().limit` is `null` in two cases:** a moderator (no cap) and before the first load. Story 16.10 must read `status` first and treat `limit === null` as "no cap" only once `status` says loaded.
 
 ### 8.5 Day groups (16.10)
 
@@ -601,7 +611,8 @@ Three events, sent only by the wrapper of 8.4, each with exactly these three pro
 | `coming_soon_subscribed` | the same, `5` | the mutation answered `CREATED` |
 | `coming_soon_unsubscribed` | the same, `-5` | the mutation, or a delete of a filter, answered `REMOVED` |
 
-- A restored filter that answers `CREATED` sends `coming_soon_subscribed`. Delete and restore use the surface `scout_filter_row`.
+- A restored filter that answers `CREATED` sends `coming_soon_subscribed`. Delete and restore use the surface `scout_filter_row` **when the bell (16.11) is the caller**.
+- **As built by 16.8 (the editor's Delete and its Undo send no analytics event at all):** the editor's delete and restore send nothing, even when the mutation answers `REMOVED` or `CREATED`; sending `coming_soon_unsubscribed` / `coming_soon_subscribed` for them belongs to Story 16.11, which owns the bell and the interest.
 - `event_favorited`, `event_unfavorited` stay `{ eventId }`. Scout adds no other event and no property about a filter.
 
 ## 10. Translations (`apps/web/locales/en.json` and `id.json`, always both)
@@ -634,6 +645,10 @@ Types and categories use the existing `EventType` and `EventCategory`.
 | `auth-session-provider.tsx`, `lib/state/scout-list-store.ts` | 16.9 | nobody |
 | `navigation-hook.ts`, `EventDetailWrapper.tsx` | 16.10 | nobody |
 | `nav-entries.ts`, `profile-menu-entries.ts`, `AppShell.tsx`, `AppShellWrapper.tsx`, `wizard-registry.ts`, `feed-content.tsx` | 16.12 | 16.2 passes the zone in `feed-content.tsx` |
+| `apps/web/src/features/scout/describe-scout-location.ts` | 16.8 | 16.10 calls it for the place part of a row's text (`describe-scout-filter.ts` never writes a second one) |
+| `apps/web/src/features/scout/scout-filter-error.ts`, `map-scout-filter.ts`, `use-scout-filters.ts` | 16.8 | 16.9, 16.10, 16.11 read them (`use-scout-filters.ts` also returns `unreadableCount`: rows the mapper could not read are left out and counted, never thrown) |
+| `apps/web/src/features/scout/ScoutFilterEditorConnected.tsx`, `scout-parts-differ.ts`, `focus-after-close.ts` | 16.8 | 16.10 mounts the editor; 16.11 adds the bell to it |
+| `packages/ui/src/core/choice-chips.tsx`, the `footer` of `responsive-sheet.tsx` | 16.8 | later stories only add |
 | `docs/infrastructure/2-backend.md`, `3-database.md` | one own section per story | |
 
 No service, queue, Lambda or library is added, so the architecture diagram changes only where a sweep step is listed (16.3, 16.6).

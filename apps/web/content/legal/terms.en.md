@@ -21,7 +21,7 @@ Registration links and WhatsApp or phone contacts lead to third parties that we 
 
 ## 3. Your account
 
-- You can browse without an account. Favorites, calendar, viewed history, saved locations, the personal Discover order and similar features require signing in with Google.
+- You can browse without an account. Favorites, calendar, viewed history, saved locations, Scout filters, the personal Discover order and similar features require signing in with Google.
 - Following social media accounts, adding a Google Gemini API key, push notifications and choosing posts by hand are for our moderators only.
 - Keep your Google account secure. You are responsible for what happens under your account.
 - If you are under 18, use the Service only with the permission of a parent or guardian.
@@ -76,7 +76,7 @@ If you own content shown on FestDaily, organize a listed event or appear in an i
 
 ## 10. Availability and changes to the Service
 
-The Service is currently free to use. It may change, have usage limits, be interrupted or be discontinued. Features marked "coming soon" are not available yet.
+The Service is currently free to use. It may change, have usage limits, be interrupted or be discontinued. Features marked "coming soon" are not available yet. A free account keeps at most three Scout filters; more are announced as coming soon.
 
 ## 11. Disclaimer and liability
 

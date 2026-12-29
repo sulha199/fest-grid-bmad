@@ -129,7 +129,7 @@ The following table summarizes the classification used in our application archit
 | `FIREBASE_PROJECT_ID` | Plain Environment Property | Public project identifier, not a credential. |
 | `SES_FROM_EMAIL_ADDRESS` | Plain Environment Property | Configured sender address, not a credential. |
 | `SYSTEM_ERROR_ALERT_EMAIL` | GitHub `Production` environment secret | Destination address for alerts. A secret so it stays out of the public Actions logs. |
-| `OPS_ALERT_EMAIL` | CDK deploy variable only (GitHub repository secret) | Optional. Subscribes this address to the prod SNS ops-alerts topic (provider degraded or recovered, no new posts in 24 h). Needs no SES: AWS e-mails a confirmation link that must be clicked once. Not read by any Lambda. |
+| `OPS_ALERT_EMAIL` | CDK deploy only (GitHub repository secret) | Optional. Subscribes this address to the prod SNS ops-alerts topic (provider degraded or recovered, no new posts in 24 h). Needs no SES: AWS e-mails a confirmation link that must be clicked once. Not read by any Lambda. |
 | `BYOK_KMS_KEY_ID` | Plain Environment Property | Handled via direct KMS Key construct attribute reference (`kmsKey.keyId`). |
 
 #### Feature switches and tunables (GitHub repository variables, not secrets)

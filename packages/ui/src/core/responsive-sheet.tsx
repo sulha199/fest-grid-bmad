@@ -40,6 +40,7 @@ export function ResponsiveSheet({
   headerTone = 'brand',
   onCloseAutoFocus,
   onEscapeKeyDown,
+  footer,
   children,
   className,
 }: ResponsiveSheetProps) {
@@ -100,10 +101,26 @@ export function ResponsiveSheet({
             role="presentation"
             onKeyDown={stopKey}
             onClick={stop}
-            className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+            // The bottom safe-area inset is paid once: by the body when there is no footer, by the footer when there is one.
+            className={cn(
+              'min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4',
+              !footer && 'pb-[max(1rem,env(safe-area-inset-bottom))]',
+            )}
           >
             {children}
           </div>
+          {/* Story 16.8: an optional footer (a form's Delete and Save). A sibling after the scrolling body, so it stays visible while the body scrolls. */}
+          {footer && (
+            <div
+              data-sheet-footer=""
+              role="presentation"
+              onKeyDown={stopKey}
+              onClick={stop}
+              className="shrink-0 border-t-2 border-ink bg-card px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3"
+            >
+              {footer}
+            </div>
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

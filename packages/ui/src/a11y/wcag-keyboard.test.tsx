@@ -25,6 +25,8 @@ import { FilterHub } from '../features/events/FilterHub';
 import { LocationFilterDialog } from '../features/events/LocationFilterDialog';
 import { ScoutLocationDialog } from '../features/scout/ScoutLocationDialog';
 import { scoutLocationLabels, exampleSaved } from '../features/scout/test-labels';
+import { ScoutFilterEditor } from '../features/scout/ScoutFilterEditor';
+import { editorProps, EditorHarness } from './scout-editor-support';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel } from '../features/events/EventActionPanel';
@@ -1566,5 +1568,95 @@ describe('keyboard: the card three dots (Story 15.8)', () => {
     renderCard();
     const trigger = screen.getByRole('button', { name: 'More actions for this event' });
     for (const c of ['min-h-11', 'min-w-11', 'bg-transparent', 'shadow-none']) expect(trigger.className).toContain(c);
+  });
+});
+
+describe('keyboard: Scout filter editor (Story 16.8)', () => {
+  it('focus enters the sheet; Tab order is close, keyword, time group, location row, type chips, category chips, Delete, Save; Escape closes and focus returns to the opener', async () => {
+    const user = userEvent.setup();
+    render(<EditorHarness />);
+    const opener = screen.getByRole('button', { name: 'Open editor' });
+    await user.click(opener);
+    const dialog = await screen.findByRole('dialog', { name: 'Filter 1' });
+    await vi.waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    const nameOf = (el: HTMLElement) => (el as HTMLInputElement).labels?.[0]?.textContent || el.getAttribute('aria-label') || el.textContent || '';
+    const names: string[] = [nameOf(document.activeElement as HTMLElement)];
+    for (let i = 0; i < 9; i++) {
+      await user.tab();
+      expect(dialog).toContainElement(document.activeElement as HTMLElement);
+      names.push(nameOf(document.activeElement as HTMLElement));
+    }
+    // The exact order, one stop per control: the time group is one stop (its checked radio), every chip is a stop.
+    expect(names[3]).toMatch(/Choose/);
+    expect(names.map((n, i) => (i === 3 ? 'Location row' : n))).toEqual(['Close', 'Keyword', 'Anytime', 'Location row', 'Concert', 'Festival', 'Music', 'Food & Drink', 'Delete', 'Save filter']);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+
+  it('the time group is one tab stop and the arrow keys move and choose', async () => {
+    const user = userEvent.setup();
+    render(<EditorHarness />);
+    await user.click(screen.getByRole('button', { name: 'Open editor' }));
+    await screen.findByRole('dialog');
+    screen.getByRole('radio', { name: 'Anytime' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('radio', { name: 'Today' })).toHaveFocus();
+    expect(screen.getByRole('radio', { name: 'Today' })).toBeChecked();
+  });
+
+  it('Space toggles a chip; Enter on Save presses it', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const onChange = vi.fn();
+    render(<ScoutFilterEditor {...editorProps({ onSave, onChange, value: { types: [], categories: [], keyword: 'jazz', time: null, location: null } })} />);
+    const chip = screen.getByRole('button', { name: 'Concert' });
+    chip.focus();
+    await user.keyboard(' ');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith({ types: ['CONCERT'], categories: [], keyword: 'jazz', time: null, location: null });
+    screen.getByRole('button', { name: 'Save filter' }).focus();
+    await user.keyboard('{Enter}');
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('Save is reachable by keyboard when off (aria-disabled), and Enter on it moves focus to the keyword input', async () => {
+    const user = userEvent.setup();
+    render(<ScoutFilterEditor {...editorProps({ issues: ['EMPTY_FILTER'] })} />);
+    const save = screen.getByRole('button', { name: 'Save filter' });
+    save.focus();
+    expect(save).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByLabelText('Keyword')).toHaveFocus();
+  });
+
+  it('a blocked Save (the filter is gone) stays focusable, keeps its description and Enter moves focus to the reason', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<ScoutFilterEditor {...editorProps({ onSave, onDelete: vi.fn(), saveBlocked: true, saveError: 'This filter no longer exists. Close this and open the list again.' })} />);
+    const save = screen.getByRole('button', { name: 'Save filter' });
+    save.focus();
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    await user.keyboard('{Enter}');
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveFocus();
+  });
+
+  it('while a write runs the chips, the time group and Delete keep focus and do nothing', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onDelete = vi.fn();
+    render(<ScoutFilterEditor {...editorProps({ isSaving: true, busyAction: 'delete', onChange, onDelete })} />);
+    const chip = screen.getByRole('button', { name: 'Concert' });
+    chip.focus();
+    await user.keyboard(' ');
+    expect(chip).toHaveFocus();
+    const del = screen.getByRole('button', { name: 'Delete' });
+    expect(del).toHaveAttribute('aria-disabled', 'true');
+    del.focus();
+    await user.keyboard('{Enter}');
+    expect(del).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onDelete).not.toHaveBeenCalled();
   });
 });

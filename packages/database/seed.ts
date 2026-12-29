@@ -29,9 +29,9 @@ import { getTablesInDeleteOrder } from './delete-order';
 export const FIXTURE_USERS = [
   {
     id: '8d01845c-dc75-4e71-890d-49893bfa366e',
-    email: 'shulha.y@gmail.com',
+    email: 'moderator@example.test',
     name: 'Shulha Yahya',
-    avatarUrl: 'https://lh3.googleusercontent.com/a/ACg8ocKEXBNmDikdKpUoR0tEbZiT7EcBsFOSZ7j6PeyFLxxvhmo=s96-c',
+    avatarUrl: null,
     role: 'moderator' as const,
   },
   {

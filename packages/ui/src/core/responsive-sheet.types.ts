@@ -19,6 +19,8 @@ export interface ResponsiveSheetProps {
   onCloseAutoFocus?: (event: Event) => void;
   /** Radix passes the key event before it closes the sheet: the host may prevent the default to keep the sheet open (a dialog of its own is on top). */
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
+  /** Story 16.8: an optional row after the body that does not scroll with it (Delete and Save of a form). Absent = nothing is drawn. */
+  footer?: React.ReactNode;
   /** The sheet's body, scrolls inside the sheet; the header stays. */
   children: React.ReactNode;
   className?: string;

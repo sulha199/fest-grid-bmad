@@ -19,6 +19,7 @@ const EXCLUDED: Record<string, string> = {
   login: 'the sign-in card is the whole page',
   'wizard/[wizardKey]/[stepSlug]': 'onboarding flow with its own step title',
   'test-bottom-bar': 'test fixture',
+  'test-scout-editor': 'test fixture',
   'test-job-progress': 'test fixture',
   'test-swipe': 'test fixture',
 };

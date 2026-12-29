@@ -8,6 +8,7 @@ import { SHEET_EVENT_PATH, mockRegistrationSheetApi } from './registration-sheet
 import { openFilterDrawer } from './helpers/filters';
 import { profileMenuTrigger } from './helpers/profile-menu';
 import { mockGraphqlOperations } from './helpers/link-blocks';
+import { mockScoutApi, SCOUT_EDITOR_ROUTE } from './helpers/scout-editor';
 /**
  * Popups, dropdowns, dialogs and sheets must stay usable on small screens: the opened box fits the
  * viewport, and once scrolled to its end the last option is visible. (A popover taller than a phone
@@ -326,6 +327,67 @@ const scenarios: PopupScenario[] = [
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.getByRole('button', { name: `Remove block ${longId}` }).click();
       return page.getByRole('alertdialog').or(page.getByRole('dialog')).first();
+    },
+  },
+  // Story 16.8 (AC 22): the Scout filter editor on its fixture page (the GraphQL answers are made up; nothing is written). Run once with
+  // E2E_FAKE_AUTH=1 in the round-2 fix session; the CI end-to-end job runs it again.
+  {
+    name: 'scout filter editor: the sheet of an existing filter (fixture page)',
+    route: SCOUT_EDITOR_ROUTE,
+    session: 'user',
+    open: async (page) => {
+      await mockScoutApi(page);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await expect(page.getByTestId('open-filter-1')).toBeEnabled({ timeout: 30_000 });
+      await page.getByTestId('open-filter-1').click();
+      const sheet = page.getByRole('dialog', { name: 'Filter 1' });
+      await expect(sheet.getByRole('button', { name: 'Save filter' })).toBeVisible(); // the footer stays in view
+      return sheet;
+    },
+  },
+  {
+    name: 'scout filter editor: the discard dialog (fixture page)',
+    route: SCOUT_EDITOR_ROUTE,
+    session: 'user',
+    open: async (page) => {
+      await mockScoutApi(page);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      // The list loads after hydration: an enabled "Open filter 1" means the page is live (a click before it is lost).
+      await expect(page.getByTestId('open-filter-1')).toBeEnabled({ timeout: 30_000 });
+      await page.getByTestId('open-new-filter').click();
+      await page.getByRole('dialog', { name: /^Filter \d/ }).getByLabel('Keyword').fill('Fictional Parade');
+      await page.getByRole('button', { name: 'Close' }).first().click();
+      return page.getByRole('alertdialog', { name: 'Discard your changes?' });
+    },
+  },
+  {
+    name: 'scout filter editor: the location dialog over the sheet (fixture page)',
+    route: SCOUT_EDITOR_ROUTE,
+    session: 'user',
+    open: async (page) => {
+      await mockScoutApi(page);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      // The list loads after hydration: an enabled "Open filter 1" means the page is live (a click before it is lost).
+      await expect(page.getByTestId('open-filter-1')).toBeEnabled({ timeout: 30_000 });
+      await page.getByTestId('open-new-filter').click();
+      await page.getByRole('dialog', { name: /^Filter \d/ }).getByRole('button', { name: /^Location/ }).click();
+      return page.getByRole('dialog', { name: 'Choose event location' });
+    },
+  },
+  {
+    name: 'scout filter editor: the coming-soon popup after the cap refusal (fixture page)',
+    route: SCOUT_EDITOR_ROUTE,
+    session: 'user',
+    open: async (page) => {
+      await mockScoutApi(page, { capOnCreate: true });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      // The list loads after hydration: an enabled "Open filter 1" means the page is live (a click before it is lost).
+      await expect(page.getByTestId('open-filter-1')).toBeEnabled({ timeout: 30_000 });
+      await page.getByTestId('open-new-filter').click();
+      const sheet = page.getByRole('dialog', { name: /^Filter \d/ });
+      await sheet.getByLabel('Keyword').fill('Fictional Fair');
+      await sheet.getByRole('button', { name: 'Save filter' }).click();
+      return page.getByRole('dialog', { name: 'More saved filters are coming soon' });
     },
   },
 ];
