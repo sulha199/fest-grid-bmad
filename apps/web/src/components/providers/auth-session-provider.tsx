@@ -6,7 +6,7 @@ import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { graphqlClient } from '@/lib/graphql-client';
 import { useMeQuery, useUpdateUserTimezoneMutation } from '@/generated/graphql';
 import { Session, User, AuthChangeEvent } from '@supabase/supabase-js';
-import { usePostHog } from '@festgrid/analytics';
+import { usePostHog, resetPostHogIdentity } from '@festgrid/analytics';
 import { useHistoryOrderStore } from '@/features/history/history-order-store';
 import { useDiscoveryListStore } from '@/lib/state/discovery-list-store';
 import { useConsentGateStore, waitUntilConsentSettled } from '@/lib/state/consent-gate-store';
@@ -169,6 +169,13 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
           // The one place all three ways out end: the navbar's signOut(), the automatic one when the API answers UNAUTHENTICATED
           // (graphql-client.ts) and a sign-out in another tab.
           lastUserId.current = null;
+          // Story 17.2: end the analytics link to the account (new anonymous id, session and device id). The helper never throws; the
+          // try/catch pins that nothing after it is skipped if that ever changes.
+          try {
+            resetPostHogIdentity();
+          } catch (e) {
+            console.warn('PostHog reset failed:', e);
+          }
           discardCache(queryClient);
           setDropEpoch((n) => n + 1);
         }

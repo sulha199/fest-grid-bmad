@@ -11,6 +11,7 @@ import { corrections, events, registrationOptions, schedules, users } from '@fes
 // Story 12.1 (AC7) -- a correction that sets `links` removes the registration options made from a link that is no longer listed, and never
 // adds one; a correction that omits `links` changes nothing. Own fixtures; real resolver through yoga.
 
+import { snapshotUserBudgetKeys, deleteUserBudgetRowsCreatedSince } from '../lib/test-support/user-budget-cleanup.js';
 const schemaDir = path.resolve(process.cwd(), 'src/schema');
 const typeDefs = fs
   .readdirSync(schemaDir)
@@ -22,6 +23,7 @@ let mockUser: any = null;
 const yoga = createYoga({ schema, context: () => ({ user: mockUser }) as any });
 
 test('submitCorrection and registration options (Story 12.1)', async (t) => {
+  const userBudgetBefore = await snapshotUserBudgetKeys(); // Story 17.3: submitCorrection spends a per-user slot
   const suffix = Date.now() + '-corr-ro';
   const [user] = await db.insert(users).values({ email: `corr-ro-${suffix}@example.com`, name: 'Corr RO' }).returning();
   const [event] = await db.insert(events).values({ eventName: 'Corr RO ' + suffix, location: 'Nowhere' }).returning();
@@ -30,6 +32,7 @@ test('submitCorrection and registration options (Story 12.1)', async (t) => {
 
   t.after(async () => {
     mockUser = null;
+    await deleteUserBudgetRowsCreatedSince(userBudgetBefore);
     await db.delete(corrections).where(eq(corrections.eventId, event.id));
     await db.delete(events).where(eq(events.id, event.id)); // cascades schedules' and options' rows via their own FKs
     await db.delete(users).where(eq(users.id, user.id));

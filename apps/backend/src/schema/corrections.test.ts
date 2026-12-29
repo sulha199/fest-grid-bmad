@@ -6,7 +6,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { db } from '../db/client.js';
 import { users, events, schedules, corrections } from '@festgrid/database';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, like, sql } from 'drizzle-orm';
+import { alertEmailRateLimits } from '@festgrid/database';
 
 // read the generated schema for the yoga server
 const schemaDir = path.resolve(process.cwd(), 'src/schema');
@@ -37,7 +38,15 @@ test('submitCorrection resolver integration', async (t) => {
   let testEventId: string;
   let testScheduleId: string;
 
+  // Story 17.3: submitCorrection takes a per-user daily slot (10) and this file submits more often than that as one seeded user, so the
+  // seeded user's own budget row is removed before every subtest and at the end (row-count ratchet, Story 0.51).
+  const clearBudget = async () => {
+    if (testUser) await db.delete(alertEmailRateLimits).where(like(alertEmailRateLimits.key, `user-limit:correction:${testUser.id}`));
+  };
+  t.beforeEach(clearBudget);
+
   t.after(async () => {
+    await clearBudget();
     // The setup sub-test below only self-heals (deletes any corrections left over from a
     // PRIOR run of this file) before this run's own sub-tests create new ones -- that caps
     // accumulation across repeated runs but, within a single run, never cleans up what THIS

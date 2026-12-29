@@ -36,6 +36,8 @@ import { getScraperAdapter, detectPlatformFromUrl, lookupAccountProfile, buildIn
 import { applyPostReextraction, toGraphQLApplySummary } from '../lib/extraction/apply-post-reextraction.js';
 import { ACCOUNT_NOT_SCRAPABLE_MESSAGE, SCRAPE_IN_PROGRESS_MESSAGE, isOwnerAccountScrapable } from '../lib/scraper/post-scrape-gate.js';
 import { claimPostUrlScrape } from '../lib/scraper/post-url-scrape-lease.js';
+import { takeUserBudget } from '../lib/rate-limit/user-budget.js';
+import { EXTRACT_FROM_URL_LIMIT, EXTRACT_FROM_URL_OPERATION, SUBMIT_CORRECTION_LIMIT, SUBMIT_CORRECTION_OPERATION } from '../lib/rate-limit/user-action-limits.js';
 import { postsAssociatedWithAccount, getPostAccessAccountIds } from '../lib/posts/posts-associated-with-account.js';
 import { findProfileByUsername } from '../lib/accounts/find-profile-by-username.js';
 import { resolveProfileByUsername } from '../lib/accounts/resolve-profile-by-username.js';
@@ -506,6 +508,21 @@ function subscriptionActivity(parent: SubscriptionParent): Promise<AccountActivi
 
 // setCalendarAdditions: bounds one call's work (the event-detail dialog lists a few schedules).
 const MAX_CALENDAR_ADDITION_CHANGES = 100;
+
+// Story 17.3 (D5, D7): per-user daily caps on the two mutations that cost something or write freely. Moderators are exempt (they re-extract in
+// bulk; PRD 3.9.1). The role is the one `requireAuth` returned; the user id is never an argument. A limiter database error propagates.
+const EXTRACT_RATE_LIMITED_MESSAGE = 'The daily limit for reading post links is reached. Try again tomorrow.';
+const CORRECTION_RATE_LIMITED_MESSAGE = 'The daily limit for submitting corrections is reached. Try again tomorrow.';
+
+/** True when this call may proceed (a moderator always may); a call that may proceed has spent one slot unless it is a moderator's. */
+async function takeUserActionSlot(
+  authUser: { userId: string; role: 'user' | 'moderator' },
+  operation: string,
+  limits: { maxRequests: number; windowMinutes: number }
+): Promise<boolean> {
+  if (authUser.role === 'moderator') return true;
+  return (await takeUserBudget({ operation, userId: authUser.userId, limits })).allowed;
+}
 
 export const resolvers: Resolvers = {
   JSON: GraphQLJSON,
@@ -1961,6 +1978,10 @@ export const resolvers: Resolvers = {
     },
     submitCorrection: async (_, { eventId, proposedData: proposedInput, source, guardianPermissionConfirmed }, context) => {
       const authUser = requireAuth(context);
+      // Story 17.3 (D7): every call counts, rejected submissions included; nothing is read or written over the cap.
+      if (!(await takeUserActionSlot(authUser, SUBMIT_CORRECTION_OPERATION, SUBMIT_CORRECTION_LIMIT))) {
+        throw new GraphQLError(CORRECTION_RATE_LIMITED_MESSAGE, { extensions: { code: 'RATE_LIMITED' } });
+      }
 
       // The GraphQL input and the stored ProposedEventCorrection describe the same values but are
       // typed differently (string-literal unions vs enums, null vs undefined). AJV below is the
@@ -2164,6 +2185,10 @@ export const resolvers: Resolvers = {
             errorMessage: 'The source post content has been removed for privacy compliance.',
           };
         }
+        // Story 17.3 (D5): the job start is the cost; refusals above spend no slot.
+        if (!(await takeUserActionSlot(authUser, EXTRACT_FROM_URL_OPERATION, EXTRACT_FROM_URL_LIMIT))) {
+          return { errorCode: 'RATE_LIMITED', errorMessage: EXTRACT_RATE_LIMITED_MESSAGE };
+        }
         return startManualExtractionJob(authUser.userId, url, {
           message: {
             postId: post.id,
@@ -2194,6 +2219,11 @@ export const resolvers: Resolvers = {
           errorCode: 'NO_API_KEY',
           errorMessage: 'Contribute your own Gemini API key to use this feature.',
         };
+      }
+
+      // Story 17.3 (D5): the scrape is the cost; the slot comes before the lease, so a refused call claims nothing.
+      if (!(await takeUserActionSlot(authUser, EXTRACT_FROM_URL_OPERATION, EXTRACT_FROM_URL_LIMIT))) {
+        return { errorCode: 'RATE_LIMITED', errorMessage: EXTRACT_RATE_LIMITED_MESSAGE };
       }
 
       // FIND-110 -- one scrape of this URL at a time (shared with the moderator re-extract). A busy

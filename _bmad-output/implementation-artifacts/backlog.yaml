@@ -3531,12 +3531,21 @@ items:
      note: "Deferred from: code review of story-12.4 part A (2026-12-03). 2 findings; matcher hardening with Story 12.10, audit with 12.4a."}
 
   BUG-261204-h1g:
-    {type: bug, status: backlog, created: 2026-12-04,
+    {type: bug, status: promoted, created: 2026-12-04,
      impact: user-visible, effort: s,
      title: "Widget frame-ancestors never active: the middleware sits in a file Next does not load",
      ref: [backlog/BUG-261204-h1g-widget-frame-ancestors-never-active.md],
+     stories: [17-3-harden-what-a-technical-audience-will-probe],
      touches: [web:widgets, web:system],
-     note: "Story 6.7a. Any site can frame a widget. Do not move the old file as is: it would block every embed."}
+     note: "Story 6.7a. Story 17.3 sends frame-ancestors 'self' on every page but the widget and deletes the dead file; the per-widget domain list is child FIND-261229-v5f."}
+
+  FIND-261229-v5f:
+    {type: finding, status: backlog, created: 2026-12-29, parent: BUG-261204-h1g,
+     impact: user-visible, effort: m,
+     title: "Widget frame-ancestors: no per-widget domain list, so any site can still frame a widget",
+     ref: [backlog/BUG-261204-h1g-widget-frame-ancestors-never-active.md],
+     touches: [web:widgets, web:system, app:backend],
+     note: "Owner D6 (2026-12-27): after the launch. Needs the live middleware or a route handler, registered embed domains, and a rule for widgets with none."}
 
   BUG-261204-fxc:
     {type: bug, status: backlog, created: 2026-12-04,
@@ -4517,7 +4526,7 @@ items:
      title: "Privacy gaps the new Privacy Policy had to disclose: PostHog not reset on sign-out, no deletion period for some data, image opt-in mismatch, no Terms link at sign-in",
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:auth, pkg:analytics, app:backend, app:infrastructure],
-     note: "Deferred from: quick-dev review of user-menu-legal-pages (2026-12-25). 4 findings."}
+     note: "Deferred from: quick-dev review of user-menu-legal-pages (2026-12-25). 4 findings. First finding (PostHog not reset on sign-out) fixed by Story 17.2 (2026-12-29); the row stays open for the other 3."}
 
   FIND-261225-ikg:
     {type: finding, status: backlog, created: 2026-12-25,
@@ -4754,11 +4763,19 @@ items:
      note: "Deferred from: code review of story-15-10-control-personalization-in-settings, web part (2026-12-27). 1 finding."}
 
   FIND-261227-p1c:
-    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+    {type: finding, status: promoted, created: 2026-12-27, impact: internal, effort: s,
      title: "Personalization API seams across Stories 15.8 to 15.10: a mark can survive a reset, two settings maps, raw-Tx deleters exported, thin cross-story tests",
      ref: [implementation-artifacts/deferred-work.md],
+     stories: [17-3-harden-what-a-technical-audience-will-probe],
      touches: [app:backend],
-     note: "Deferred from: slice review of C17, round 1 (2026-12-27). 5 findings."}
+     note: "Deferred from: slice review of C17, round 1 (2026-12-27). 5 findings; finding 1 (a mark survives a reset) is Story 17.3, the other four are child FIND-261229-nu3."}
+
+  FIND-261229-nu3:
+    {type: finding, status: backlog, created: 2026-12-29, parent: FIND-261227-p1c, impact: internal, effort: s,
+     title: "Personalization API seams, four left: two settings maps, raw-Tx deleters exported, a settings read and discovered write per scrolled page, thin cross-story tests",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Items 2 to 5 of 'Deferred from: slice review of C17, round 1 (2026-12-27)'; item 1 is fixed by Story 17.3."}
 
   FIND-261227-ung:
     {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
@@ -4840,7 +4857,7 @@ items:
      title: "Self-service account deletion and data export",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
      touches: [web:settings, app:backend],
-     note: "Until then requests arrive by email."}
+     note: "Until then requests arrive by email. Also delete the rate-limit rows keyed by user id (user-limit:, Story 17.3; pruned after 2 days anyway)."}
 
   IDEA-261227-lqy:
     {type: idea, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: internal, effort: xs,
@@ -4857,11 +4874,36 @@ items:
      note: "Owner decision 2026-12-27 (D2): screen only at launch."}
 
   FIND-261227-3mh:
-    {type: finding, status: backlog, created: 2026-12-27, impact: user-visible, effort: s,
+    {type: finding, status: promoted, created: 2026-12-27, impact: user-visible, effort: s,
      title: "An event correction applies at once, with no per-user limit and no copy of the old values",
      ref: [planning-artifacts/epic-readiness/epic-17-readiness.md],
+     stories: [17-3-harden-what-a-technical-audience-will-probe],
      touches: [web:events, app:backend],
-     note: "Owner 2026-12-27: the per-user limit goes into Story 17.3. Keeping the old values stays open."}
+     note: "Owner 2026-12-27: the per-user limit goes into Story 17.3. Keeping the old values is child FIND-261229-tc6."}
+
+  FIND-261229-tc6:
+    {type: finding, status: backlog, created: 2026-12-29, parent: FIND-261227-3mh,
+     impact: user-visible, effort: s,
+     title: "A correction keeps no copy of the old values, so a bad one cannot be reverted",
+     ref: [planning-artifacts/epic-readiness/epic-17-readiness.md],
+     touches: [web:events, app:backend],
+     note: "Second half of FIND-261227-3mh: the corrections table stores the new values only. Story 17.3 builds the per-user limit and nothing else."}
+
+  FIND-261229-hh7:
+    {type: finding, status: backlog, created: 2026-12-29,
+     impact: user-visible, effort: s,
+     title: "No web message for the RATE_LIMITED refusals of extraction and correction (daily caps of Story 17.3)",
+     ref: [implementation-artifacts/17-3-harden-what-a-technical-audience-will-probe.md, implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "The extraction trigger falls back to 'AI failed to extract any events' and the correction dialog shows its generic error toast; add English and Indonesian text. Sections: Deferred from: Story 17.3 (2026-12-29)."}
+
+  FIND-261229-jed:
+    {type: finding, status: backlog, created: 2026-12-29,
+     impact: user-visible, effort: xs,
+     title: "Per-user caps of Story 17.3 (5 extractions, 10 corrections a day) are untested start values: tune, or count accepted corrections only",
+     ref: [implementation-artifacts/17-3-harden-what-a-technical-audience-will-probe.md],
+     touches: [app:backend],
+     note: "Every correction submission counts, rejected ones too; a user who fixes validation errors spends slots. Revisit with production figures."}
 
   FIND-261227-hmp:
     {type: finding, status: backlog, created: 2026-12-27,
@@ -4963,6 +5005,13 @@ items:
      ref: [implementation-artifacts/backlog/IDEA-261228-fnh-list-card-shows-the-schedules-of-one-event.md],
      touches: [web:events, pkg:ui],
      note: "Owner chose it on 2026-12-28. Not an event group, so AD-63 does not change; proposed as separate from Epic 13."}
+
+  FIND-261229-up5:
+    {type: finding, status: backlog, created: 2026-12-29, impact: compliance, effort: s,
+     title: "PostHog identity not reset on an account switch in another tab or an expired session at start",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:auth, pkg:analytics],
+     note: "Sections: Deferred from: Story 17.2 (2026-12-29); Deferred from: code review of 17-2-reset-analytics-on-sign-out (2026-12-29)."}
 
   FIND-261229-2os:
     {type: finding, status: backlog, created: 2026-12-29, impact: internal, effort: s,
