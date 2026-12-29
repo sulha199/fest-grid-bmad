@@ -423,6 +423,7 @@ _Empty until phase 2. Fields: set sizes per group (positives, controls, hard neg
 - Public Service labels are the owner's. The event labels (`label.json`, `gate.json`) were drafted from images and captions only by `claude-sonnet` sub-agents; the owner was shown a sample of six and raised no correction.
 - `public-service-labels.json` sha256: `8cdd85f03625ae07fda2e27d6ab04b0c2b339e7b40a9c86094cc347cec267c6d`. Freeze id (first 16): `150ba3f9982d63ca`.
 - `plan --second-call-candidate`, 6 runs: ceiling 2160 requests (432 shared main requests and at most 1728 second-call requests); arm A proven against `origin/master`.
+- Owner decision 2026-12-29, during the run and before any Public Service figure was read: a `MAX_TOKENS` finish of the shared main answer (one so far, run 4, both arms) is not held against arm B's cap criterion; it stays a lost run for both arms. Code change: pull request 559. The recording is reused.
 
 ### Implementation Plan
 
