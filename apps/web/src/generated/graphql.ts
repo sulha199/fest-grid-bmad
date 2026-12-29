@@ -2608,6 +2608,7 @@ export enum WidgetTheme {
 
 
 
+
 /**
  * Whether the events of a source post may be a partial list (AD-50): COMPLETE, IN_PROGRESS (a stepped extraction is still adding
  * events), or PARTIAL (it ended without reading every slide and will not be finished).
@@ -2770,6 +2771,18 @@ export type SetFeatureInterestMutationVariables = Exact<{
 
 
 export type SetFeatureInterestMutation = { setFeatureInterest: { featureId: string, interested: boolean, change: FeatureInterestChange } };
+
+export type AcceptConsentMutationVariables = Exact<{
+  input: AcceptConsentInput;
+}>;
+
+
+export type AcceptConsentMutation = { acceptConsent: { legalVersion: number, termsAccepted: boolean, personalizationConsented: boolean } };
+
+export type GetMyConsentStatusQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type GetMyConsentStatusQuery = { myConsentStatus: { legalVersion: number, termsAccepted: boolean, personalizationConsented: boolean } };
 
 export type GetDiscoveryQueryVariables = Exact<{
   input: DiscoveryInput;
@@ -4218,6 +4231,61 @@ export const useSetFeatureInterestMutation = <
       {
     mutationKey: ['setFeatureInterest'],
     mutationFn: (variables?: SetFeatureInterestMutationVariables) => fetcher<SetFeatureInterestMutation, SetFeatureInterestMutationVariables>(client, SetFeatureInterestDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const AcceptConsentDocument = new TypedDocumentString(`
+    mutation acceptConsent($input: AcceptConsentInput!) {
+  acceptConsent(input: $input) {
+    legalVersion
+    termsAccepted
+    personalizationConsented
+  }
+}
+    `);
+
+export const useAcceptConsentMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<AcceptConsentMutation, TError, AcceptConsentMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<AcceptConsentMutation, TError, AcceptConsentMutationVariables, TContext>(
+      {
+    mutationKey: ['acceptConsent'],
+    mutationFn: (variables?: AcceptConsentMutationVariables) => fetcher<AcceptConsentMutation, AcceptConsentMutationVariables>(client, AcceptConsentDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const GetMyConsentStatusDocument = new TypedDocumentString(`
+    query getMyConsentStatus {
+  myConsentStatus {
+    legalVersion
+    termsAccepted
+    personalizationConsented
+  }
+}
+    `);
+
+export const useGetMyConsentStatusQuery = <
+      TData = GetMyConsentStatusQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: GetMyConsentStatusQueryVariables,
+      options?: Omit<UseQueryOptions<GetMyConsentStatusQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetMyConsentStatusQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<GetMyConsentStatusQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['getMyConsentStatus'] : ['getMyConsentStatus', variables],
+    queryFn: fetcher<GetMyConsentStatusQuery, GetMyConsentStatusQueryVariables>(client, GetMyConsentStatusDocument, variables, headers),
     ...options
   }
     )};

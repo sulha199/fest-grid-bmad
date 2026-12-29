@@ -952,7 +952,8 @@
     "logoutSuccess": "Anda telah berhasil keluar.",
     "loading": "Memproses autentikasi...",
     "popupWaiting": "Selesaikan login di jendela yang terbuka. Halaman ini tidak berubah.",
-    "popupCancel": "Batal"
+    "popupCancel": "Batal",
+    "legalNotice": "Dengan masuk, Anda akan diminta menyetujui <terms>Syarat Layanan</terms> dan <privacy>Kebijakan Privasi</privacy> kami."
   },
   "Nav": {
     "menuHeading": "Menu Utama",
@@ -1862,6 +1863,24 @@
     "resetError": "Gagal menyimpan. Coba lagi.",
     "saveError": "Gagal menyimpan. Coba lagi.",
     "saving": "Menyimpan…",
-    "resetting": "Mengatur ulang personalisasi…"
+    "resetting": "Mengatur ulang personalisasi…",
+    "adultDialogTitle": "Aktifkan personalisasi?",
+    "adultDialogBody": "Ini mengurutkan daftar Temukan berdasarkan aktivitas Anda. Anda dapat mematikannya kapan saja.",
+    "adultDialogConfirm": "Aktifkan",
+    "adultDialogCancel": "Batal"
+  },
+  "Consent": {
+    "screenTitle": "Sebelum melanjutkan",
+    "screenIntro": "Mohon setujui syarat kami untuk memakai FestDaily.",
+    "termsLabel": "Saya menyetujui <terms>Syarat Layanan</terms> dan telah membaca <privacy>Kebijakan Privasi</privacy>",
+    "opensInNewTab": "(terbuka di tab baru)",
+    "optionalGroupLabel": "Opsional: personalisasi",
+    "adultConfirmLabel": "Saya berusia 18 tahun atau lebih. Urutkan daftar Temukan berdasarkan aktivitas saya, termasuk acara yang saya simpan (termasuk acara kesehatan)",
+    "optionalHelp": "Anda dapat mengubahnya nanti di Pengaturan.",
+    "continue": "Lanjutkan",
+    "signOut": "Keluar",
+    "saving": "Menyimpan...",
+    "acceptError": "Tidak dapat menyimpan. Coba lagi.",
+    "versionChanged": "Syarat telah diperbarui. Mohon baca dan setujui kembali."
   }
 }

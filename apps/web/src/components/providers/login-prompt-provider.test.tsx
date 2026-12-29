@@ -5,6 +5,7 @@ import { render, screen, fireEvent, cleanup, waitFor, act } from '@testing-libra
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LoginPromptProvider, useLoginPrompt } from './login-prompt-provider';
+import { useConsentGateStore } from '@/lib/state/consent-gate-store';
 
 let mockPathname = '/';
 vi.mock('@/i18n/navigation', () => ({ usePathname: () => mockPathname }));
@@ -57,6 +58,9 @@ describe('LoginPromptProvider', () => {
   beforeEach(() => {
     mockSession = null;
     mockPathname = '/';
+    useConsentGateStore.getState().reset();
+    // The real gate is always mounted and asserts its phase for the new session; these tests stand in for it (idle on a page it does not cover).
+    useConsentGateStore.getState().assertGate('idle', true);
   });
   afterEach(() => {
     cleanup();
@@ -72,7 +76,68 @@ describe('LoginPromptProvider', () => {
     expect(invalidate).toHaveBeenCalledTimes(1);
     expect(onResult).not.toHaveBeenCalled();
     await act(async () => finishRefetch());
-    expect(onResult).toHaveBeenCalledWith(true);
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith(true));
+  });
+
+  describe('the consent screen (Story 17.1a AC 10a)', () => {
+    async function signInWithGate(phase: 'pending' | 'failed-open' | 'answered' | 'loading') {
+      vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
+      const onResult = setup();
+      fireEvent.click(screen.getByText('ask'));
+      useConsentGateStore.getState().assertGate(phase, true);
+      fireEvent.click(await screen.findByText('finish sign-in'));
+      return onResult;
+    }
+
+    it('waits while the screen is pending and answers true once it is answered', async () => {
+      const onResult = await signInWithGate('pending');
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expect(onResult).not.toHaveBeenCalled();
+      act(() => useConsentGateStore.getState().setPhase('answered'));
+      await waitFor(() => expect(onResult).toHaveBeenCalledWith(true));
+    });
+
+    it('waits for the gate to see the new session, however late its commit comes (no timer guess)', async () => {
+      vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
+      useConsentGateStore.getState().assertGate('idle', false);
+      const onResult = setup();
+      fireEvent.click(screen.getByText('ask'));
+      fireEvent.click(await screen.findByText('finish sign-in'));
+      // The gate still reads `idle` (it has not committed the session): several macrotasks pass and the answer must not be `true`.
+      for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(onResult).not.toHaveBeenCalled();
+      act(() => useConsentGateStore.getState().assertGate('pending', true));
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expect(onResult).not.toHaveBeenCalled();
+      act(() => useConsentGateStore.getState().assertGate('answered', true));
+      await waitFor(() => expect(onResult).toHaveBeenCalledWith(true));
+    });
+
+    it('answers true when the gate has seen the session on an exempt page (idle, nothing to show)', async () => {
+      const onResult = await signInWithGate('answered');
+      act(() => useConsentGateStore.getState().assertGate('idle', true));
+      await waitFor(() => expect(onResult).toHaveBeenCalledWith(true));
+    });
+
+    it('waits while the status is loading', async () => {
+      const onResult = await signInWithGate('loading');
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expect(onResult).not.toHaveBeenCalled();
+      act(() => useConsentGateStore.getState().setPhase('failed-open'));
+      await waitFor(() => expect(onResult).toHaveBeenCalledWith(true));
+    });
+
+    it('does not wait on a failed status read', async () => {
+      const onResult = await signInWithGate('failed-open');
+      await waitFor(() => expect(onResult).toHaveBeenCalledWith(true));
+    });
+
+    it('answers false when the visitor signs out from the screen', async () => {
+      const onResult = await signInWithGate('pending');
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      act(() => useConsentGateStore.getState().reset());
+      await waitFor(() => expect(onResult).toHaveBeenCalledWith(false));
+    });
   });
 
   it('closes and answers false when the page changes under the prompt', async () => {
@@ -127,7 +192,7 @@ describe('LoginPromptProvider', () => {
     mockPathname = '/events/other';
     view.rerender(tree(onResult));
     await act(async () => finishRefetch());
-    expect(onResult).toHaveBeenCalledWith(false);
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith(false));
   });
 
   it('opens a named dialog and resolves true when sign-in finishes', async () => {
@@ -163,6 +228,21 @@ describe('LoginPromptProvider', () => {
     const onResult = setup();
     fireEvent.click(screen.getByText('ask'));
     await waitFor(() => expect(onResult).toHaveBeenCalledWith(true));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['answers true once it is answered', () => useConsentGateStore.getState().setPhase('answered'), true],
+    ['answers false on a sign-out', () => useConsentGateStore.getState().reset(), false],
+  ])('with a session it still waits for the consent screen and %s', async (_name, finish, expected) => {
+    mockSession = { user: { id: 'u1' } };
+    useConsentGateStore.getState().assertGate('pending', true);
+    const onResult = setup();
+    fireEvent.click(screen.getByText('ask'));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(onResult).not.toHaveBeenCalled();
+    act(finish);
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith(expected));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 

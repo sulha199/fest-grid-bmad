@@ -385,3 +385,23 @@ describe('ConfirmActionDialog (Story 0.47)', () => {
     expect(screen.queryByLabelText('Reason')).not.toBeInTheDocument();
   });
 });
+
+describe('ConfirmActionDialog confirmDisabled (Story 17.1a AC 13)', () => {
+  it('disables only the confirm button; Cancel and Escape still work, and enabling it lets Confirm run', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+    const { rerender } = render(
+      <ConfirmActionDialog open title="T" confirmLabel="Confirm" cancelLabel="Cancel" confirmDisabled onConfirm={onConfirm} onCancel={onCancel} />,
+    );
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    await user.keyboard('{Escape}');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+
+    rerender(<ConfirmActionDialog open title="T" confirmLabel="Confirm" cancelLabel="Cancel" confirmDisabled={false} onConfirm={onConfirm} onCancel={onCancel} />);
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+});

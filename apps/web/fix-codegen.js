@@ -51,6 +51,9 @@ content = content.replace(/export type UpdateUserLocationInput = \{\r?\n\s+addre
 // Story 17.1: the duplicate lists its fields alphabetically, so `adultConfirmed` (optional) comes first.
 content = content.replace(/export type UpdateUserSettingsInput = \{\r?\n(?:\s+adultConfirmed\?\: boolean[^\n]*\r?\n)?\s+hidePastEventsAfterDays\?\: number[\s\S]*?\};\r?\n/g, '');
 
+// Story 17.1a: the acceptConsent document takes the input, so the operations plugin re-declares it (optional fields come first, alphabetical).
+content = content.replace(/export type AcceptConsentInput = \{\r?\n\s+adultConfirmed\?\: boolean \| null \| undefined;[\s\S]*?\};\r?\n/g, '');
+
 // Replace duplicate CreateApiKeyInput and SubscribeToAccountInput
 content = content.replace(/export type CreateApiKeyInput = \{\r?\n\s+key\:\s+string[\s\S]*?\};\r?\n/g, '');
 content = content.replace(/export type SubscribeToAccountInput = \{\r?\n\s+accountId\:\s+string[\s\S]*?\};\r?\n/g, '');
