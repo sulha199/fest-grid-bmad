@@ -13,7 +13,8 @@ import type { ScoutFilter } from '@festgrid/shared-types';
 import enMessages from '../../locales/en.json';
 import { ScoutFilterEditorConnected } from '../features/scout/ScoutFilterEditorConnected';
 
-export const editorApi = { cap: false };
+// `hold`: a promise the create answer waits for (a test shows the saving state, then resolves it).
+export const editorApi: { cap: boolean; hold: Promise<void> | null } = { cap: false, hold: null };
 
 export const editorServer = setupServer(
   graphql.query('getMyLocations', () =>
@@ -24,11 +25,12 @@ export const editorServer = setupServer(
   graphql.query('addressAutocomplete', () => HttpResponse.json({ data: { addressAutocomplete: [] } })),
   graphql.query('previewLocation', () => HttpResponse.json({ data: { previewLocation: null } })),
   graphql.query('getMyFeatureInterests', () => HttpResponse.json({ data: { myFeatureInterests: [] } })),
-  graphql.mutation('createScoutFilter', () =>
-    editorApi.cap
+  graphql.mutation('createScoutFilter', async () => {
+    if (editorApi.hold) await editorApi.hold;
+    return editorApi.cap
       ? HttpResponse.json({ errors: [{ message: 'refused', extensions: { code: 'SCOUT_FILTER_CAP_REACHED', cap: 3, activeCount: 3 } }], data: null })
-      : HttpResponse.json({ errors: [{ message: 'nope' }] }),
-  ),
+      : HttpResponse.json({ errors: [{ message: 'nope' }] });
+  }),
 );
 
 export const existingFilter: ScoutFilter = {

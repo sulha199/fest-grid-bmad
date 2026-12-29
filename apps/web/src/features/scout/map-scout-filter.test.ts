@@ -24,6 +24,20 @@ const noUndefined = (value: unknown): void => {
   if (value && typeof value === 'object') Object.values(value).forEach(noUndefined);
 };
 
+describe('mapScoutFilter, unknown stored values fail closed', () => {
+  it('throws a fixed text for an unknown place kind', () => {
+    const raw = { ...base, location: { kind: 'FUTURE_KIND' as unknown as ScoutLocationKind, radiusMeters: 5000, locationPreferenceId: null, label: null, coordinates: null } };
+    expect(() => mapScoutFilter(raw)).toThrow('A stored Scout filter has an unknown place kind');
+  });
+  it('throws a fixed text for an unknown time window', () => {
+    expect(() => mapScoutFilter({ ...base, time: 'NEXT_CENTURY' as unknown as ScoutTimeWindow })).toThrow('A stored Scout filter has an unknown time window');
+  });
+  it('throws for a picked place without label or coordinates, with no filter content in the text', () => {
+    const raw = { ...base, keyword: 'secret words', location: { kind: ScoutLocationKind.PickedPlace, radiusMeters: 5000, locationPreferenceId: null, label: null, coordinates: null } };
+    expect(() => mapScoutFilter(raw)).toThrow(/^A stored Scout filter place has no label or coordinates$/);
+  });
+});
+
 describe('mapScoutFilter', () => {
   it('maps a filter with empty parts to [] and null', () => {
     const filter = mapScoutFilter(base);
@@ -166,7 +180,7 @@ describe('the mapper is the only file that maps generated Scout types', () => {
       if (file.endsWith('map-scout-filter.ts')) return false;
       const source = readFileSync(file, 'utf-8');
       const importBlocks = [...source.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+['"]@\/generated\/graphql['"]/g)].map((m) => m[1]);
-      return importBlocks.some((block) => /\bScoutFilter(?!Fields\b)\w*|\bScoutLocationKind\b|\bScoutTimeWindow\b|\bScoutFilterLocation\w*/.test(block));
+      return importBlocks.some((block) => /\bScoutFilter\w*|\bScoutLocationKind\b|\bScoutTimeWindow\b/.test(block));
     });
     expect(offenders.map((f) => f.replace(root, ''))).toEqual([]);
   });

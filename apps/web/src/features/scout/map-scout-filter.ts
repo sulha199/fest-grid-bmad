@@ -26,6 +26,8 @@ type GeneratedLocation = NonNullable<ScoutFilterFieldsFragment['location']>;
 
 // A fixed text: a thrown error never carries part of a filter.
 const BROKEN_PLACE_MESSAGE = 'A stored Scout filter place has no label or coordinates';
+const UNKNOWN_KIND_MESSAGE = 'A stored Scout filter has an unknown place kind';
+const UNKNOWN_TIME_MESSAGE = 'A stored Scout filter has an unknown time window';
 
 function fromGeneratedLocation(location: GeneratedLocation): ScoutFilterLocation {
   const radiusMeters = location.radiusMeters;
@@ -40,7 +42,17 @@ function fromGeneratedLocation(location: GeneratedLocation): ScoutFilterLocation
       const coordinates: Coordinates = { latitude: location.coordinates.lat, longitude: location.coordinates.lng };
       return { kind: 'PICKED_PLACE', label: location.label, coordinates, radiusMeters };
     }
+    // Deploy skew (a kind this web does not know): fail closed, never an `undefined` location that reads as "everywhere".
+    default:
+      throw new Error(UNKNOWN_KIND_MESSAGE);
   }
+}
+
+const KNOWN_TIME_VALUES: readonly string[] = Object.values(GeneratedTimeWindow);
+
+function readTime(time: string): ScoutTimeWindow {
+  if (!KNOWN_TIME_VALUES.includes(time)) throw new Error(UNKNOWN_TIME_MESSAGE);
+  return time as unknown as ScoutTimeWindow;
 }
 
 /** The five parts of a stored filter, by string value (the generated enums are not the shared unions). */
@@ -49,7 +61,7 @@ export function mapScoutFilterParts(raw: Pick<ScoutFilterFieldsFragment, 'types'
     types: (raw.types ?? []).map((type) => type as unknown as EventType),
     categories: (raw.categories ?? []).map((category) => category as unknown as EventCategory),
     keyword: raw.keyword ?? null,
-    time: raw.time ? (raw.time as unknown as ScoutTimeWindow) : null,
+    time: raw.time ? readTime(raw.time) : null,
     location: raw.location ? fromGeneratedLocation(raw.location) : null,
   };
 }

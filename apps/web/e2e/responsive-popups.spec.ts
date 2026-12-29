@@ -329,8 +329,8 @@ const scenarios: PopupScenario[] = [
       return page.getByRole('alertdialog').or(page.getByRole('dialog')).first();
     },
   },
-  // Story 16.8 (AC 22): the Scout filter editor on its fixture page (the GraphQL answers are made up; nothing is written). Written without a
-  // browser in the session, so not run there: the CI end-to-end job is the proof.
+  // Story 16.8 (AC 22): the Scout filter editor on its fixture page (the GraphQL answers are made up; nothing is written). Run once with
+  // E2E_FAKE_AUTH=1 in the round-2 fix session; the CI end-to-end job runs it again.
   {
     name: 'scout filter editor: the sheet of an existing filter (fixture page)',
     route: SCOUT_EDITOR_ROUTE,
@@ -352,6 +352,8 @@ const scenarios: PopupScenario[] = [
     open: async (page) => {
       await mockScoutApi(page);
       await page.reload({ waitUntil: 'domcontentloaded' });
+      // The list loads after hydration: an enabled "Open filter 1" means the page is live (a click before it is lost).
+      await expect(page.getByTestId('open-filter-1')).toBeEnabled({ timeout: 30_000 });
       await page.getByTestId('open-new-filter').click();
       await page.getByRole('dialog', { name: /^Filter \d/ }).getByLabel('Keyword').fill('Fictional Parade');
       await page.getByRole('button', { name: 'Close' }).first().click();
@@ -365,6 +367,8 @@ const scenarios: PopupScenario[] = [
     open: async (page) => {
       await mockScoutApi(page);
       await page.reload({ waitUntil: 'domcontentloaded' });
+      // The list loads after hydration: an enabled "Open filter 1" means the page is live (a click before it is lost).
+      await expect(page.getByTestId('open-filter-1')).toBeEnabled({ timeout: 30_000 });
       await page.getByTestId('open-new-filter').click();
       await page.getByRole('dialog', { name: /^Filter \d/ }).getByRole('button', { name: /^Location/ }).click();
       return page.getByRole('dialog', { name: 'Choose event location' });
@@ -377,6 +381,8 @@ const scenarios: PopupScenario[] = [
     open: async (page) => {
       await mockScoutApi(page, { capOnCreate: true });
       await page.reload({ waitUntil: 'domcontentloaded' });
+      // The list loads after hydration: an enabled "Open filter 1" means the page is live (a click before it is lost).
+      await expect(page.getByTestId('open-filter-1')).toBeEnabled({ timeout: 30_000 });
       await page.getByTestId('open-new-filter').click();
       const sheet = page.getByRole('dialog', { name: /^Filter \d/ });
       await sheet.getByLabel('Keyword').fill('Fictional Fair');

@@ -24,7 +24,7 @@ export function editorProps(over: Partial<ScoutFilterEditorProps> = {}): ScoutFi
     value: emptyParts,
     onChange: () => {},
     issues: [],
-    isNew: true,
+    
     isSaving: false,
     saveError: null,
     locationSummary: 'Everywhere',
@@ -39,7 +39,7 @@ export function editorProps(over: Partial<ScoutFilterEditorProps> = {}): ScoutFi
 
 export const editorStates: Array<[string, Partial<ScoutFilterEditorProps>]> = [
   ['new and empty (reason shown)', { issues: ['EMPTY_FILTER'] as ScoutFilterIssue[] }],
-  ['existing and ready', { isNew: false, onDelete: () => {}, value: { ...emptyParts, keyword: 'jazz', time: 'TODAY', types: ['FESTIVAL' as EventType] } }],
+  ['existing and ready', { onDelete: () => {}, value: { ...emptyParts, keyword: 'jazz', time: 'TODAY', types: ['FESTIVAL' as EventType] } }],
   ['keyword issue', { issues: ['KEYWORD_INVALID'], value: { ...emptyParts, keyword: '#' } }],
   [
     'saved place gone',
@@ -49,7 +49,12 @@ export const editorStates: Array<[string, Partial<ScoutFilterEditorProps>]> = [
       value: { ...emptyParts, location: { kind: 'SAVED_LOCATION', locationPreferenceId: null, radiusMeters: 5000 } },
     },
   ],
-  ['saving', { isSaving: true, isNew: false, onDelete: () => {}, value: { ...emptyParts, keyword: 'jazz' } }],
+  [
+    'filter gone (Save blocked, reason in the alert)',
+    { onDelete: () => {}, saveBlocked: true, saveError: 'This filter no longer exists. Close this and open the list again.', value: { ...emptyParts, keyword: 'jazz' } },
+  ],
+  ['deleting (Delete and every control inert)', { isSaving: true, busyAction: 'delete', onDelete: () => {}, value: { ...emptyParts, keyword: 'jazz', types: ['FESTIVAL' as EventType] } }],
+  ['saving', { isSaving: true, onDelete: () => {}, value: { ...emptyParts, keyword: 'jazz' } }],
   ['server error', { saveError: 'Could not save the filter. Try again.', value: { ...emptyParts, keyword: 'jazz' } }],
 ];
 
@@ -78,7 +83,7 @@ export function EditorHarness({ onOpenChangeSpy, initial = emptyParts }: { onOpe
           value,
           onChange: setValue,
           issues: value.keyword || value.time || value.types.length ? [] : ['EMPTY_FILTER'],
-          isNew: false,
+          
           onDelete: () => {},
         })}
       />

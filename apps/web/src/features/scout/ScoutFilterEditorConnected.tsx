@@ -22,6 +22,7 @@ import { ScoutLocationDialogConnected } from './ScoutLocationDialogConnected';
 import { describeScoutLocation, isScoutSavedLocationGone } from './describe-scout-location';
 import { mapScoutFilter, toScoutFilterInput } from './map-scout-filter';
 import { readScoutFilterError } from './scout-filter-error';
+import { focusOpenerOrFallback } from './focus-after-close';
 import { partsDiffer } from './scout-parts-differ';
 import { SCOUT_FILTERS_QUERY_KEY } from './use-scout-filters';
 
@@ -111,15 +112,22 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
   const invalidateList = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: SCOUT_FILTERS_QUERY_KEY });
   }, [queryClient]);
+  // Every list write first cancels a fetch that is still in flight, so its older answer cannot overwrite the write; the caller
+  // invalidates after it, so the server's answer is the last word.
   const writeToList = useCallback(
-    (item: CachedFilter) => queryClient.setQueryData<CachedList>(SCOUT_FILTERS_QUERY_KEY, (old) => upsertCached(old, item)),
+    async (item: CachedFilter) => {
+      await queryClient.cancelQueries({ queryKey: SCOUT_FILTERS_QUERY_KEY });
+      queryClient.setQueryData<CachedList>(SCOUT_FILTERS_QUERY_KEY, (old) => upsertCached(old, item));
+    },
     [queryClient],
   );
   const removeFromList = useCallback(
-    (id: string) =>
+    async (id: string) => {
+      await queryClient.cancelQueries({ queryKey: SCOUT_FILTERS_QUERY_KEY });
       queryClient.setQueryData<CachedList>(SCOUT_FILTERS_QUERY_KEY, (old) =>
         old ? { ...old, myScoutFilters: { ...old.myScoutFilters, items: old.myScoutFilters.items.filter((f) => f.id !== id) } } : old,
-      ),
+      );
+    },
     [queryClient],
   );
 
@@ -141,7 +149,8 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
   const changeDraft = (next: ScoutFilterParts) => {
     setDraft(next);
     setServerIssues([]);
-    setSaveError(null);
+    // A filter that is gone stays gone: its reason is the description of the switched-off Save until a new opening.
+    if (!filterGone) setSaveError(null);
   };
 
   const busy = isSaving;
@@ -163,7 +172,7 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
   useEffect(() => {
     if (open || !capPending) return;
     setCapPending(false);
-    restoreFocusTo?.current?.focus();
+    focusOpenerOrFallback(restoreFocusTo?.current);
     setCapOpen(true);
   }, [open, capPending, restoreFocusTo]);
 
@@ -181,7 +190,7 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
       const saved = filter
         ? (await updateFilter({ id: filter.id, input })).updateScoutFilter
         : (await createFilter({ input })).createScoutFilter;
-      writeToList(saved);
+      await writeToList(saved);
       invalidateList();
       onOpenChange(false);
     } catch (err) {
@@ -216,14 +225,15 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
     const target = filter;
     try {
       await deleteFilter({ id: target.id, action: SoftDeleteAction.Delete });
-      removeFromList(target.id);
+      await removeFromList(target.id);
+      invalidateList();
       onOpenChange(false);
       markPending(
         target.id,
         async () => {
           try {
             const restored = await deleteFilter({ id: target.id, action: SoftDeleteAction.Restore });
-            writeToList(restored.deleteScoutFilter.filter);
+            if (restored.deleteScoutFilter.filter) await writeToList(restored.deleteScoutFilter.filter);
             invalidateList();
           } catch (err) {
             const failure = readScoutFilterError(err);
@@ -312,7 +322,6 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
         value={draft}
         onChange={changeDraft}
         issues={issues}
-        isNew={!filter}
         isSaving={isSaving}
         busyAction={busyAction}
         saveBlocked={filterGone}
@@ -325,11 +334,9 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
         onDelete={filter ? () => void handleDelete() : undefined}
         locationRowRef={locationRowRef}
         onCloseAutoFocus={(event) => {
-          const target = restoreFocusTo?.current;
-          if (target) {
-            event.preventDefault();
-            target.focus();
-          }
+          // Radix would focus the trigger it knows (none here): put focus on the opener, or on the page's heading when the opener is gone.
+          event.preventDefault();
+          focusOpenerOrFallback(restoreFocusTo?.current);
         }}
         labels={labels}
       />
@@ -357,7 +364,8 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
         onCancel={() => setDiscardOpen(false)}
       />
 
-      <BlockingLoader active={isSaving} label={busyAction === 'delete' ? t('deleting') : t('saving')} labels={{ busyLabel: t('saving') }} />
+      {/* The loader is the one live region of a write: the editor's own status line stays quiet while saving. */}
+      <BlockingLoader active={isSaving} label={busyAction === 'delete' ? t('deleting') : t('saving')} />
 
       <ComingSoon
         featureId="scout_extra_filter"

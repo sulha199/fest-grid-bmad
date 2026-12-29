@@ -40,7 +40,6 @@ export interface ScoutFilterEditorProps {
   onChange: (next: ScoutFilterParts) => void;
   /** Why the parts cannot be saved now, from the one validator plus any server refusal. */
   issues: ScoutFilterIssue[];
-  isNew: boolean;
   isSaving: boolean;
   /** What the running write is, so the status text names it. Default `save`. */
   busyAction?: 'save' | 'delete';

@@ -41,6 +41,17 @@ describe('useScoutFilters', () => {
     expect(result.current.limit).toBe(3);
   });
 
+  it('leaves out an unreadable row and counts it, instead of failing the whole list', async () => {
+    const broken = { ...item('x', 3), location: { kind: 'PICKED_PLACE', radiusMeters: 5000, locationPreferenceId: null, label: null, coordinates: null } };
+    const unknownKind = { ...item('y', 4), location: { kind: 'FUTURE_KIND', radiusMeters: 5000, locationPreferenceId: null, label: null, coordinates: null } };
+    const unknownTime = { ...item('z', 5), time: 'NEXT_CENTURY' };
+    answer = { myScoutFilters: { items: [item('b', 2), broken, unknownKind, unknownTime, item('a', 1)], limit: 3 } };
+    const { result } = renderHook(() => useScoutFilters(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('success'));
+    expect(result.current.filters.map((f) => f.id)).toEqual(['a', 'b']);
+    expect(result.current.unreadableCount).toBe(3);
+  });
+
   it('limit is null for a moderator', async () => {
     answer = { myScoutFilters: { items: [], limit: null } };
     const { result } = renderHook(() => useScoutFilters(), { wrapper });

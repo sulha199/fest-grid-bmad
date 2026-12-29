@@ -14,7 +14,8 @@ const CHIP_CLASS = [
 const OFF_CLASS = 'bg-card text-card-foreground hover:bg-accent hover:text-accent-foreground';
 const ON_CLASS = 'bg-ink text-background';
 const RING_CLASS = 'ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
-const DISABLED_CLASS = 'cursor-not-allowed opacity-60';
+// No `opacity-*` on text (frontend-ui rule 6): a chip that cannot be changed keeps its colours, the cursor and the native state say so.
+const DISABLED_CLASS = 'cursor-not-allowed';
 
 const CheckMark = ({ on }: { on: boolean }) =>
   on ? <Check aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={3} /> : null;

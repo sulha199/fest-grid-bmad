@@ -66,7 +66,7 @@ export const scoutFilterEditorLabels: ScoutFilterEditorLabels = {
   reason: {
     EMPTY_FILTER: 'Fill in at least one part to save.',
     KEYWORD_INVALID: 'The keyword needs at least one letter or number.',
-    KEYWORD_TOO_LONG: 'The keyword can have at most 60 characters.',
+    KEYWORD_TOO_LONG: 'The keyword can have at most 100 characters.',
     RADIUS_OUT_OF_RANGE: 'The distance must be between 1 and 50 km.',
     PLACE_INVALID: 'The place is not valid. Choose it again.',
     LOCATION_SHAPE_INVALID: 'The saved place of this filter was deleted. Choose another place.',

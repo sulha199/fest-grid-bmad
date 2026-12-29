@@ -132,6 +132,7 @@ function Harness({ filter }: { filter: ScoutFilter | null }) {
   const openerRef = useRef<HTMLButtonElement | null>(null);
   return (
     <>
+      <h1>The list</h1>
       <button ref={openerRef} type="button" onClick={() => setOpen(true)}>
         Opener
       </button>
@@ -293,6 +294,22 @@ describe('ScoutFilterEditorConnected: save', () => {
     await user.click(save());
     expect(await screen.findByRole('alert')).toHaveTextContent('This filter no longer exists. Close this and open the list again.');
     expect(client.getQueryState(['scout-filters'])?.isInvalidated).toBe(true);
+  });
+
+  it('after a gone answer a further edit keeps the reason: the alert stays, Save keeps its description and a press moves focus to the reason', async () => {
+    const user = userEvent.setup();
+    failWith = { code: 'NOT_FOUND' };
+    renderEditor(FILTER_A);
+    await user.type(keyword(), 'x');
+    await user.click(save());
+    await screen.findByRole('alert');
+    await user.type(keyword(), 'y');
+    expect(screen.getByRole('alert')).toHaveTextContent('This filter no longer exists. Close this and open the list again.');
+    expect(save()).toHaveAttribute('aria-disabled', 'true');
+    expect(save()).toHaveAccessibleDescription('This filter no longer exists. Close this and open the list again.');
+    await user.click(save());
+    expect(screen.getByRole('alert')).toHaveFocus();
+    expect(count('updateScoutFilter')).toBe(1);
   });
 
   it.each([['NOT_FOUND'], ['INVALID_STATE_TRANSITION']])('an update answered %s: the sheet says the filter is gone, Save is off and a second press sends nothing', async (code) => {
@@ -488,6 +505,41 @@ describe('ScoutFilterEditorConnected: delete and undo', () => {
     spy.mockRestore();
   });
 
+  it('after a delete the opener row is gone: focus lands on the list heading (not on the disabled opener, never on body)', async () => {
+    const user = userEvent.setup();
+    renderEditor(FILTER_A);
+    const opener = screen.getByRole('button', { name: 'Opener', hidden: true });
+    onOpenChangeSpy.mockImplementation((next: boolean) => {
+      if (!next) opener.setAttribute('disabled', ''); // the row the sheet was opened from is switched off with the filter (removing it would upset React's own cleanup)
+    });
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'The list' })).toHaveFocus());
+    expect(document.activeElement).not.toBe(document.body);
+    onOpenChangeSpy.mockReset();
+  });
+
+  it('a delete cancels a fetch in flight before it writes the list, and marks the list stale after it', async () => {
+    const user = userEvent.setup();
+    renderEditor(FILTER_A);
+    const order: string[] = [];
+    const cancel = vi.spyOn(client, 'cancelQueries').mockImplementation(async () => {
+      order.push('cancel');
+    });
+    const setData = vi.spyOn(client, 'setQueryData').mockImplementation(((...args: unknown[]) => {
+      order.push('write');
+      return args[1] as never;
+    }) as never);
+    const invalidate = vi.spyOn(client, 'invalidateQueries').mockImplementation(async () => {
+      order.push('invalidate');
+    });
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(order).toEqual(['cancel', 'write', 'invalidate']));
+    cancel.mockRestore();
+    setData.mockRestore();
+    invalidate.mockRestore();
+  });
+
   it('while a delete runs the status and the loader say "Deleting the filter...", never "Saving"', async () => {
     const user = userEvent.setup();
     let release!: () => void;
@@ -498,6 +550,12 @@ describe('ScoutFilterEditorConnected: delete and undo', () => {
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(screen.getAllByText('Deleting the filter...').length).toBeGreaterThanOrEqual(2));
     expect(screen.queryByText('Saving the filter...')).toBeNull();
+    // One live region only: the loader's. The editor's own status line shows the text but is not a second announcement.
+    const spoken = screen
+      .getAllByRole('status', { hidden: true })
+      .filter((node) => node.textContent?.includes('Deleting the filter...') && !node.querySelector(':scope > [aria-hidden="true"]'));
+    expect(spoken).toHaveLength(1);
+    expect(spoken[0].closest('[aria-busy="true"]')).not.toBeNull();
     release();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });

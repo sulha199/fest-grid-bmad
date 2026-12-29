@@ -563,7 +563,7 @@ interface ScoutFilterEditorProps {
   open: boolean; onOpenChange(open: boolean): void;
   filterNumber: number;
   value: ScoutFilterParts; onChange(next: ScoutFilterParts): void;
-  issues: ScoutFilterIssue[]; isNew: boolean; isSaving: boolean; saveError: string | null;
+  issues: ScoutFilterIssue[]; isSaving: boolean; saveError: string | null;   // no `isNew`: `onDelete` present means an existing filter
   locationSummary: string; onOpenLocation(): void;
   typeOptions: { value: EventType; label: string }[]; categoryOptions: { value: EventCategory; label: string }[];
   onSave(): void; onDelete?(): void;
@@ -577,6 +577,8 @@ interface ScoutFilterEditorProps {
 // packages/ui/src/core/choice-chips.tsx (16.8): domain-agnostic chips. mode 'multi' = group of toggle buttons (aria-pressed), onChange in option order; mode 'single' = radiogroup of native radios. `readOnly?` (review round) keeps the chips focusable (`aria-disabled`, changes ignored) for use while a write runs; `disabled` removes them from the tab order.
 // packages/ui/src/core/responsive-sheet.tsx (16.8): optional `footer?: React.ReactNode`, a non-scrolling row after the body (Delete and Save stay visible). The bottom safe-area inset is paid once: by the footer when there is one, else by the body.
 // ScoutFilterEditorConnected (apps/web, 16.8): props open, onOpenChange, filter: ScoutFilter | null, filterNumber, restoreFocusTo?. The draft is local; changes apply on Save (AD-18 does not apply).
+// Focus on close goes to `restoreFocusTo` when it is still there and enabled, else to the page's first `h1`, else `main` (a deleted row is gone); never `body`.
+// The Blocking loader is the one live region of a write; the editor's status line shows the same text but is not read twice.
 // ScoutFilterRow.tsx (16.10) and ScoutBellButton.tsx (16.11)
 interface ScoutFilterRowProps { number: number; title: string; detail: string; problem: string | null; onEdit(): void; bell?: ScoutBellProps; labels: { edit: string } }
 interface ScoutBellProps { requested: boolean; name: string; waitingText: string; onPress(): void }   // aria-pressed = requested
@@ -642,7 +644,8 @@ Types and categories use the existing `EventType` and `EventCategory`.
 | `navigation-hook.ts`, `EventDetailWrapper.tsx` | 16.10 | nobody |
 | `nav-entries.ts`, `profile-menu-entries.ts`, `AppShell.tsx`, `AppShellWrapper.tsx`, `wizard-registry.ts`, `feed-content.tsx` | 16.12 | 16.2 passes the zone in `feed-content.tsx` |
 | `apps/web/src/features/scout/describe-scout-location.ts` | 16.8 | 16.10 calls it for the place part of a row's text (`describe-scout-filter.ts` never writes a second one) |
-| `apps/web/src/features/scout/scout-filter-error.ts`, `map-scout-filter.ts`, `use-scout-filters.ts` | 16.8 | 16.9, 16.10, 16.11 read them |
+| `apps/web/src/features/scout/scout-filter-error.ts`, `map-scout-filter.ts`, `use-scout-filters.ts` | 16.8 | 16.9, 16.10, 16.11 read them (`use-scout-filters.ts` also returns `unreadableCount`: rows the mapper could not read are left out and counted, never thrown) |
+| `apps/web/src/features/scout/ScoutFilterEditorConnected.tsx`, `scout-parts-differ.ts`, `focus-after-close.ts` | 16.8 | 16.10 mounts the editor; 16.11 adds the bell to it |
 | `packages/ui/src/core/choice-chips.tsx`, the `footer` of `responsive-sheet.tsx` | 16.8 | later stories only add |
 | `docs/infrastructure/2-backend.md`, `3-database.md` | one own section per story | |
 

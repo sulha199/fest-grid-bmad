@@ -51,6 +51,7 @@ export function ScoutFilterEditor({
   const locationIssueId = `${ids}-location-issue`;
   const reasonId = `${ids}-reason`;
   const alertId = `${ids}-alert`;
+  const alertRef = React.useRef<HTMLParagraphElement | null>(null);
 
   const keywordRef = React.useRef<HTMLInputElement | null>(null);
   const ownLocationRef = React.useRef<HTMLButtonElement | null>(null);
@@ -69,7 +70,8 @@ export function ScoutFilterEditor({
   const reasonIssue: ScoutFilterIssue | undefined = issues.includes('EMPTY_FILTER') ? 'EMPTY_FILTER' : issues[0];
   const saveOff = isSaving || saveBlocked || issues.length > 0;
   const busyText = busyAction === 'delete' ? labels.deleting : labels.saving;
-  const reasonText = isSaving ? busyText : reasonIssue ? labels.reason[reasonIssue] : '';
+  // While a write runs the app's Blocking loader is the one live region; the status line then shows the text but is not read twice.
+  const reasonText = isSaving ? '' : reasonIssue ? labels.reason[reasonIssue] : '';
   const reasonIsError = !isSaving && reasonIssue !== undefined && reasonIssue !== 'EMPTY_FILTER';
 
   const focusFirstInvalid = () => {
@@ -79,7 +81,9 @@ export function ScoutFilterEditor({
   const handleSave = () => {
     if (saveOff) {
       // aria-disabled, not disabled: the button stays focusable and a screen reader finds the reason. Pressing it only moves focus.
-      if (!isSaving && reasonIssue) focusFirstInvalid();
+      if (isSaving) return;
+      if (reasonIssue) focusFirstInvalid();
+      else if (saveBlocked) alertRef.current?.focus(); // the filter is gone: the alert holds the reason
       return;
     }
     onSave();
@@ -92,13 +96,14 @@ export function ScoutFilterEditor({
   const footer = (
     <div className="flex flex-col gap-2">
       {saveError && (
-        <p id={alertId} role="alert" className={cn(ERROR_TEXT_CLASS, 'rounded-md border-2 border-destructive bg-card p-2')}>
+        <p ref={alertRef} id={alertId} role="alert" tabIndex={-1} className={cn(ERROR_TEXT_CLASS, 'rounded-md border-2 border-destructive bg-card p-2')}>
           {saveError}
         </p>
       )}
       {/* Always mounted, so a screen reader hears the text when it changes. */}
       <p id={reasonId} role="status" className={cn('min-h-5 text-sm', reasonIsError ? ERROR_TEXT_CLASS : 'text-muted-foreground')}>
         {reasonText}
+        {isSaving && <span aria-hidden="true">{busyText}</span>}
       </p>
       <div className="flex items-stretch gap-2">
         {onDelete && (
@@ -109,7 +114,8 @@ export function ScoutFilterEditor({
             onClick={() => {
               if (!isSaving) onDelete();
             }}
-            className={cn('h-11 shrink-0 border-destructive text-destructive hover:text-destructive dark:text-red-400 dark:hover:text-red-400', isSaving && 'cursor-not-allowed opacity-60')}
+            // Hover is the yellow accent fill, so its text is `accent-foreground` (dark on yellow, both themes); red on yellow is under 4.5:1.
+            className={cn('h-11 shrink-0 border-destructive text-destructive hover:text-accent-foreground dark:text-red-400 dark:hover:text-accent-foreground', isSaving && 'cursor-not-allowed border-muted-foreground text-muted-foreground hover:bg-card hover:text-muted-foreground dark:text-muted-foreground dark:hover:text-muted-foreground')}
           >
             {labels.delete}
           </Button>
@@ -119,7 +125,7 @@ export function ScoutFilterEditor({
           aria-disabled={saveOff || undefined}
           aria-describedby={reasonText ? reasonId : saveBlocked && saveError ? alertId : undefined}
           onClick={handleSave}
-          className={cn('h-11 min-w-0 flex-1 whitespace-normal', saveOff && 'cursor-not-allowed opacity-60 shadow-none')}
+          className={cn('h-11 min-w-0 flex-1 whitespace-normal', saveOff && 'cursor-not-allowed bg-muted text-muted-foreground shadow-none hover:bg-muted')}
         >
           {labels.save}
         </Button>

@@ -29,7 +29,7 @@ function props(over: Partial<ScoutFilterEditorProps> = {}): ScoutFilterEditorPro
     value: empty,
     onChange: vi.fn(),
     issues: [],
-    isNew: true,
+    
     isSaving: false,
     saveError: null,
     locationSummary: 'Everywhere',
@@ -182,7 +182,7 @@ describe('ScoutFilterEditor Save', () => {
 
   const reasons: [ScoutFilterIssue, string][] = [
     ['KEYWORD_INVALID', 'The keyword needs at least one letter or number.'],
-    ['KEYWORD_TOO_LONG', 'The keyword can have at most 60 characters.'],
+    ['KEYWORD_TOO_LONG', 'The keyword can have at most 100 characters.'],
     ['RADIUS_OUT_OF_RANGE', 'The distance must be between 1 and 50 km.'],
     ['PLACE_INVALID', 'The place is not valid. Choose it again.'],
     ['LOCATION_SHAPE_INVALID', 'The saved place of this filter was deleted. Choose another place.'],
@@ -281,7 +281,7 @@ describe('ScoutFilterEditor Delete', () => {
   it('shows a red-outlined Delete left of Save that calls onDelete at once', async () => {
     const user = userEvent.setup();
     const onDelete = vi.fn();
-    render(<ScoutFilterEditor {...props({ onDelete, isNew: false })} />);
+    render(<ScoutFilterEditor {...props({ onDelete, })} />);
     const del = screen.getByRole('button', { name: 'Delete' });
     expect(del.className).toContain('border-destructive');
     expect(del.compareDocumentPosition(save()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

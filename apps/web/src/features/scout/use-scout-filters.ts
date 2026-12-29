@@ -14,6 +14,8 @@ export interface UseScoutFiltersResult {
   filters: ScoutFilter[];
   /** The server's cap; `null` for a moderator (no cap) and while nothing has loaded. */
   limit: number | null;
+  /** Rows the web could not read (a malformed or unknown stored value): left out, so one bad row never takes the list down. */
+  unreadableCount: number;
   status: 'pending' | 'error' | 'success';
 }
 
@@ -22,6 +24,17 @@ export function useScoutFilters(): UseScoutFiltersResult {
   const { session } = useAuthSession();
   const query = useGetMyScoutFiltersQuery(graphqlClient, undefined, { queryKey: SCOUT_FILTERS_QUERY_KEY, enabled: !!session });
   const data = query.data;
-  const filters = useMemo(() => (data ? data.myScoutFilters.items.map(mapScoutFilter).sort((a, b) => a.position - b.position) : []), [data]);
-  return { filters, limit: data?.myScoutFilters.limit ?? null, status: query.status };
+  const { filters, unreadableCount } = useMemo(() => {
+    const readable: ScoutFilter[] = [];
+    let unreadable = 0;
+    for (const item of data?.myScoutFilters.items ?? []) {
+      try {
+        readable.push(mapScoutFilter(item));
+      } catch {
+        unreadable += 1; // the mapper's message holds no filter content, and nothing is logged here
+      }
+    }
+    return { filters: readable.sort((a, b) => a.position - b.position), unreadableCount: unreadable };
+  }, [data]);
+  return { filters, limit: data?.myScoutFilters.limit ?? null, unreadableCount, status: query.status };
 }

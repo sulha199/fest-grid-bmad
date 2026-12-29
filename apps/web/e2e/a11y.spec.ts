@@ -518,7 +518,7 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
 }
 
 // Story 16.8 (AC 22): the Scout filter editor on its fixture page (served only with E2E_FAKE_AUTH=1; GraphQL answers made up): the sheet, the discard
-// dialog, the location dialog over the sheet and the cap popup, at phone and desktop width in both themes. Written without a browser in the session.
+// dialog, the location dialog over the sheet and the cap popup, at phone and desktop width in both themes. Run once with E2E_FAKE_AUTH=1 in the round-2 fix session.
 for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   for (const theme of THEMES) {
     test.describe(`scout filter editor (${vpName}, ${theme})`, () => {

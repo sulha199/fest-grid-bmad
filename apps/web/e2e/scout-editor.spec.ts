@@ -25,6 +25,26 @@ test.describe('Scout filter editor (fixture page)', () => {
     expect((calls.writes[0].variables.input as { keyword: string }).keyword).toBe('Fictional Parade');
   });
 
+  test('the footer stays visible after the body is scrolled to its end (AC 22)', async ({ page }) => {
+    await mockScoutApi(page);
+    await page.goto(SCOUT_EDITOR_ROUTE);
+    await page.getByTestId('open-new-filter').click();
+    const sheet = page.getByRole('dialog', { name: /^Filter \d/ });
+    await expect(sheet).toBeVisible();
+    const save = sheet.getByRole('button', { name: 'Save filter' });
+    await expect(save).toBeInViewport();
+    const scrolled = await sheet.evaluate((node) => {
+      const body = node.querySelector<HTMLElement>('[data-sheet-footer]')?.previousElementSibling as HTMLElement | null; // the scrolling body is the footer's sibling
+      if (!body) return false;
+      const scrollable = body.scrollHeight > body.clientHeight + 1;
+      body.scrollTop = body.scrollHeight;
+      return scrollable;
+    });
+    expect(scrolled).toBe(true);
+    await expect(save).toBeInViewport();
+    await expect(sheet.getByRole('group', { name: 'Category' }).getByRole('button').last()).toBeInViewport(); // the last chip is reachable by scrolling
+  });
+
   test('edits a filter', async ({ page }) => {
     const calls = await mockScoutApi(page);
     await page.goto(SCOUT_EDITOR_ROUTE);
@@ -49,6 +69,8 @@ test.describe('Scout filter editor (fixture page)', () => {
     await sheet.getByRole('button', { name: 'Delete' }).click();
     await expect(sheet).toBeHidden();
     await expect(page.getByText('Filter 2 deleted')).toBeVisible();
+    // The row the sheet was opened from is disabled with its filter: focus must not fall to body.
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect.poll(() => calls.writes.map((w) => w.variables.action)).toEqual(['DELETE', 'RESTORE']);
   });
@@ -64,6 +86,10 @@ test.describe('Scout filter editor (fixture page)', () => {
     await expect(sheet).toBeHidden();
     const popup = page.getByRole('dialog', { name: 'More saved filters are coming soon' });
     await expect(popup).toBeVisible();
+    // Focus is inside the popup once it is open: the sheet's close timeout must not pull it back to the opener.
+    await expect.poll(() => popup.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+    await page.waitForTimeout(300);
+    expect(await popup.evaluate((node) => node.contains(document.activeElement))).toBe(true);
     expect(calls.writes.map((w) => w.operation)).toEqual(['createScoutFilter']);
     await page.keyboard.press('Escape');
     await expect(popup).toBeHidden();
