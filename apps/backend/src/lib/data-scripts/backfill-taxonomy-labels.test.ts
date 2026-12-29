@@ -40,6 +40,8 @@ test('parseTaxonomyLabels refuses the whole file for anything the write rule doe
   refused({ types: [] }); // a removal without its replacement
   refused({ group: 'G4' }); // a replacement outside its group
   refused({ typesNow: ['PROMOTION'], types: ['PUBLIC_SERVICE'] }); // PROMOTION is never removed
+  refused({ typesNow: ['COMPETITION', 'NOPE'], types: ['ACTIVITY', 'NOPE'] }); // an unknown value in both lists
+  assert.deepStrictEqual(parse(entry({ typesNow: ['COMPETITION', 'ACTIVITY'], types: ['ACTIVITY'] }))[0].types, { add: [], replace: { COMPETITION: 'ACTIVITY' } });
   refused({ id: 'x' });
   refused({ group: 'G9' });
   refused({ typesNow: undefined });
@@ -79,9 +81,12 @@ test('backfill-taxonomy-labels (local database)', async (t) => {
   const run = await makeEvent('Run', '2034-04-01', ['COMPETITION', 'FESTIVAL'], ['SPORTS_AND_FITNESS', 'OTHER']);
   const past = await makeEvent('Past Run', '2034-01-01', ['COMPETITION'], []);
   const fixed = await makeEvent('Corrected Run', '2034-04-02', ['COMPETITION'], []);
+  const held = await makeEvent('Held Run', '2034-04-02', ['COMPETITION'], []);
   const notice = await makeEvent('Notice', '2034-04-03', ['PROMOTION'], ['AUTOMOTIVE']);
   const [user] = await db.insert(users).values({ email: USER_EMAIL }).returning({ id: users.id });
-  await db.insert(corrections).values({ eventId: fixed, submittedByUserId: user.id, proposedData: {} as never, source: 'manual', status: 'applied' });
+  for (const [eventId, status] of [[fixed, 'applied'], [held, 'awaiting_verification']] as const) {
+    await db.insert(corrections).values({ eventId, submittedByUserId: user.id, proposedData: {} as never, source: 'manual', status });
+  }
 
   const swap = (id: string) => ({ id, group: 'G1', typesNow: ['COMPETITION'], types: ['ACTIVITY'], categoriesNow: [], categories: [] });
   fs.writeFileSync(
@@ -90,6 +95,7 @@ test('backfill-taxonomy-labels (local database)', async (t) => {
       { ...swap(run), categoriesNow: ['SPORTS_AND_FITNESS'], categories: ['SPORTS_AND_FITNESS', 'NATURE_AND_ADVENTURE'] },
       swap(past),
       swap(fixed),
+      swap(held),
       { id: notice, group: 'G4', typesNow: ['PROMOTION'], types: ['PROMOTION', 'PUBLIC_SERVICE'], categoriesNow: [], categories: [] },
     ]),
   );
@@ -136,10 +142,11 @@ test('backfill-taxonomy-labels (local database)', async (t) => {
       assert.deepStrictEqual((await stored(notice)).types, ['PROMOTION', 'PUBLIC_SERVICE']);
       assert.deepStrictEqual((await stored(past)).types, ['COMPETITION']);
       assert.deepStrictEqual((await stored(fixed)).types, ['COMPETITION']);
+      assert.deepStrictEqual((await stored(held)).types, ['COMPETITION']);
       assert.deepStrictEqual(await planned(), []);
     });
   } finally {
-    await db.execute(sql`delete from corrections where event_id = ${fixed}`);
+    await db.execute(sql`delete from corrections where event_id in (${fixed}, ${held})`);
     await clean();
     if (savedEnv === undefined) delete process.env[LABELS_ENV_VAR];
     else process.env[LABELS_ENV_VAR] = savedEnv;

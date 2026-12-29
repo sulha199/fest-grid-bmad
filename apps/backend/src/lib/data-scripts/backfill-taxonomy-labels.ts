@@ -13,8 +13,11 @@
  * Rules:
  *  - Only these differences are accepted; anything else refuses the whole run: adding one of the four values above, and replacing
  *    `COMPETITION` by `ACTIVITY` (group G1), `FAMILY_AND_KIDS` by `PARENTING` (G2) or `SCIENCE_AND_ENGINEERING` by `NATURE_AND_ADVENTURE` (G3).
- *  - A replacement takes the removed value's place; an addition goes before `OTHER`; an event keeps at most 6 categories besides `OTHER`.
- *  - Active events only; an event with an applied moderator correction is left alone.
+ *  - A replacement takes the removed value's place; when the stored list no longer holds the removed value, the new value is simply added.
+ *    An addition goes before `OTHER`; an event keeps at most 6 categories besides `OTHER`. An entry may name several groups (`G1G3`).
+ *  - The highlight is composed from the schedule rows read at plan time; the per-row guard covers the event row only, so compare after an apply.
+ *  - Active events only; an event with a user or moderator correction that is applied or awaiting verification is left alone (both have
+ *    already changed the stored event).
  *  - Written: `events.types`, `events.categories`, `events.highlight`, `events.highlight_rules_version`. No schedule row is written: the
  *    `healDisplayFlags` sweep brings the flags to the rule.
  *  - The reports hold counts only.
@@ -23,7 +26,7 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, inArray } from 'drizzle-orm';
 import { corrections, events, schedules } from '@festgrid/database';
 import { HIGHLIGHT_RULES_VERSION, composeHighlight } from '@festgrid/domain';
 import { EventCategory, EventType } from '@festgrid/shared-types';
@@ -71,7 +74,7 @@ function changeOf(now: string[], labelled: string[], addable: readonly string[],
   const replace: Record<string, string> = {};
   for (const value of removed) {
     const rule = Object.prototype.hasOwnProperty.call(replacements, value) ? replacements[value] : undefined;
-    if (!rule || !group.includes(rule.group) || !added.includes(rule.by)) return 'removes a value the write rule does not allow';
+    if (!rule || !group.includes(rule.group) || !labelled.includes(rule.by)) return 'removes a value the write rule does not allow';
     replace[value] = rule.by;
   }
   return { add: added.filter((value) => !Object.values(replace).includes(value)), replace };
@@ -98,6 +101,9 @@ export function parseTaxonomyLabels(text: string): TaxonomyLabel[] {
     const id = (e.id as string).toLowerCase();
     if (seen.has(id)) bad('repeats an event');
     seen.add(id);
+    const known = (values: unknown, allowed: readonly string[]) => (values as string[]).every((value) => allowed.includes(value));
+    if (!known(e.types, Object.values(EventType)) || !known(e.typesNow, Object.values(EventType))) bad('holds an unknown type');
+    if (!known(e.categories, Object.values(EventCategory)) || !known(e.categoriesNow, Object.values(EventCategory))) bad('holds an unknown category');
     const types = changeOf(e.typesNow as string[], e.types as string[], ADDABLE_TYPES, TYPE_REPLACEMENTS, e.group as string);
     if (typeof types === 'string') return bad(types);
     const categories = changeOf(e.categoriesNow as string[], e.categories as string[], ADDABLE_CATEGORIES, CATEGORY_REPLACEMENTS, e.group as string);
@@ -150,7 +156,7 @@ export const definition: DataScriptDefinition = {
     const ids = labels.map((label) => label.id);
     const active = new Set(await selectActiveEventIds(executor, { now }));
     const corrected = new Set(
-      (await executor.select({ eventId: corrections.eventId }).from(corrections).where(and(inArray(corrections.eventId, ids), eq(corrections.status, 'applied')))).map(
+      (await executor.select({ eventId: corrections.eventId }).from(corrections).where(and(inArray(corrections.eventId, ids), inArray(corrections.status, ['applied', 'awaiting_verification'])))).map(
         (row) => row.eventId,
       ),
     );
