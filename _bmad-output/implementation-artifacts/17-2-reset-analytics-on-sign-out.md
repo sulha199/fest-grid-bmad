@@ -5,7 +5,7 @@
 - Epic: 17 (Public Launch Readiness)
 - Story ID: 17.2
 - Story key: `17-2-reset-analytics-on-sign-out`
-- Status: ready-for-dev
+- Status: done
 - Process tier: Small
 - Scope: **web and one Privacy sentence.** One new helper in `packages/analytics`, one call from the `SIGNED_OUT` branch of `AuthSessionProvider`, tests, and the one Privacy Policy sentence about the link that remains after sign-out (English and Indonesian). No API, database, `packages/domain`, GraphQL or locale-key change.
 - Depends on: none. Stories 17.1 and 17.1a are merged and deployed (build on `master` as it is). Story 17.3 (API only) runs beside it.
@@ -38,24 +38,24 @@ Source: `epics.md` "Story 17.2" (two criteria, spelled out and numbered here), P
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: the helper in `packages/analytics`** (AC 1, 8)
-  - [ ] Add `packages/analytics/src/reset-identity.ts` with `resetPostHogIdentity()`: window guard, `posthog.reset(true)`, `try`/`catch` with `console.warn('PostHog reset failed:', e)`. Import `posthog` from `'posthog-js'` as `capture-event.ts` does.
-  - [ ] Export it from `packages/analytics/src/index.ts` (`export * from './reset-identity';`).
-  - [ ] Add `packages/analytics/src/reset-identity.test.ts` (see Testing Requirements).
-- [ ] **Task 2: call it on sign-out** (AC 2, 3, 4)
-  - [ ] In `apps/web/src/components/providers/auth-session-provider.tsx`, import `resetPostHogIdentity` from `@festgrid/analytics` (the file already imports `usePostHog` from it) and call it once in the `event === 'SIGNED_OUT'` branch, before `discardCache`. Do not touch the `SIGNED_IN` identify code, `forgetOtherAccount`, the timezone or consent code.
-  - [ ] Extend `apps/web/src/components/providers/auth-session-provider.signout.test.tsx` (see Testing Requirements).
-- [ ] **Task 3: the Privacy sentence** (AC 5, 6)
-  - [ ] Replace the one sentence in the "Usage analytics" bullet of `apps/web/content/legal/privacy.en.md` (line 20) and `privacy.id.md` (line 20). Check `legal-documents.test.ts` still passes. Update `lastUpdated` only if the date of the change is later than 2026-12-29.
-- [ ] **Task 4: rules, PRD, backlog notes** (AC 7)
-  - [ ] `_bmad-output/project-rules/security.md`, bullet "Every sign-out empties the browser's query cache": replace the "Open finding" sentence (see AC 7).
-  - [ ] PRD `prd.md` 3.24: the header marker and the FR169 line say built (Story 17.2). Grep for `FR169` and read only that section.
-  - [ ] `_bmad-output/implementation-artifacts/deferred-work.md`: under the entry "Deferred from: quick-dev review of user-menu-legal-pages (2026-12-25)", the first item (PostHog never reset) is fixed: add "fixed by Story 17.2 (2026-12-xx)" to it. On the board, add the same sentence to the `note` of `BUG-261225-kcu` in `backlog.yaml` (first of its 4 findings fixed; the row stays open for the other 3), then run `uv run --python 3.11 --with pyyaml scripts/backlog-check.py`.
-- [ ] **Task 5: deferred lines** (AC: none, owner rule of 2026-12-29)
-  - [ ] Add the lines of "Deferred items" below to `deferred-work.md` under "Deferred from: Story 17.2".
-- [ ] **Task 6: checks** (all ACs)
-  - [ ] `pnpm --filter @festgrid/analytics test`; `pnpm --filter web test -- auth-session-provider` (and the legal and consent test files); `tsc --noEmit` and `lint` for `packages/analytics` and `apps/web` (record the web `tsc` baseline before you start: test files and e2e specs can show errors you did not touch).
-  - [ ] Write `Legal docs:` in the Completion Notes: the Privacy sentence changed, the legal version not raised, Terms unchanged.
+- [x] **Task 1: the helper in `packages/analytics`** (AC 1, 8)
+  - [x] Add `packages/analytics/src/reset-identity.ts` with `resetPostHogIdentity()`: window guard, `posthog.reset(true)`, `try`/`catch` with `console.warn('PostHog reset failed:', e)`. Import `posthog` from `'posthog-js'` as `capture-event.ts` does.
+  - [x] Export it from `packages/analytics/src/index.ts` (`export * from './reset-identity';`).
+  - [x] Add `packages/analytics/src/reset-identity.test.ts` (see Testing Requirements).
+- [x] **Task 2: call it on sign-out** (AC 2, 3, 4)
+  - [x] In `apps/web/src/components/providers/auth-session-provider.tsx`, import `resetPostHogIdentity` from `@festgrid/analytics` (the file already imports `usePostHog` from it) and call it once in the `event === 'SIGNED_OUT'` branch, before `discardCache`. Do not touch the `SIGNED_IN` identify code, `forgetOtherAccount`, the timezone or consent code.
+  - [x] Extend `apps/web/src/components/providers/auth-session-provider.signout.test.tsx` (see Testing Requirements).
+- [x] **Task 3: the Privacy sentence** (AC 5, 6)
+  - [x] Replace the one sentence in the "Usage analytics" bullet of `apps/web/content/legal/privacy.en.md` (line 20) and `privacy.id.md` (line 20). Check `legal-documents.test.ts` still passes. Update `lastUpdated` only if the date of the change is later than 2026-12-29.
+- [x] **Task 4: rules, PRD, backlog notes** (AC 7)
+  - [x] `_bmad-output/project-rules/security.md`, bullet "Every sign-out empties the browser's query cache": replace the "Open finding" sentence (see AC 7).
+  - [x] PRD `prd.md` 3.24: the header marker and the FR169 line say built (Story 17.2). Grep for `FR169` and read only that section.
+  - [x] `_bmad-output/implementation-artifacts/deferred-work.md`: under the entry "Deferred from: quick-dev review of user-menu-legal-pages (2026-12-25)", the first item (PostHog never reset) is fixed: add "fixed by Story 17.2 (2026-12-xx)" to it. On the board, add the same sentence to the `note` of `BUG-261225-kcu` in `backlog.yaml` (first of its 4 findings fixed; the row stays open for the other 3), then run `uv run --python 3.11 --with pyyaml scripts/backlog-check.py`.
+- [x] **Task 5: deferred lines** (AC: none, owner rule of 2026-12-29)
+  - [x] Add the lines of "Deferred items" below to `deferred-work.md` under "Deferred from: Story 17.2".
+- [x] **Task 6: checks** (all ACs)
+  - [x] `pnpm --filter @festgrid/analytics test`; `pnpm --filter web test -- auth-session-provider` (and the legal and consent test files); `tsc --noEmit` and `lint` for `packages/analytics` and `apps/web` (record the web `tsc` baseline before you start: test files and e2e specs can show errors you did not touch).
+  - [x] Write `Legal docs:` in the Completion Notes: the Privacy sentence changed, the legal version not raised, Terms unchanged.
 
 ## Dev Notes
 
@@ -250,7 +250,7 @@ Also not in this story: a `user_signed_out` event, any UI, the other three findi
 
 ## Completion Status
 
-Ready for development. The story file and its `sprint-status.yaml` row travel to `master` in the status pull request (`ready-for-dev`), before any code (`CLAUDE.md` section 6). Ultimate context engine analysis completed - comprehensive developer guide created.
+Implemented 2026-12-29; status `review`. Pre-Coding Approval Gate approved by the owner on 2026-12-29 (decisions file, "Gate approval 2026-12-29"; the gate checkboxes above were not edited because that section is outside the dev's permitted edits). The story file and its `sprint-status.yaml` row reached `master` in the status pull request before any code (`CLAUDE.md` section 6); the code travels in the code pull request.
 
 ## Dev Agent Record
 
@@ -262,8 +262,42 @@ Story created by Claude Sonnet 5.5 (`claude-sonnet-5-5`).
 
 ### Completion Notes List
 
+- Helper `resetPostHogIdentity()` in `packages/analytics/src/reset-identity.ts` (window guard, `posthog.reset(true)`, `try`/`catch` with `console.warn('PostHog reset failed:', e)`), exported from `index.ts`. Tests: `reset-identity.test.ts` (window defined, window undefined, SDK throws) and `reset-identity.uninitialised.test.ts` (real, uninitialised `posthog-js`: does not throw). The real-module case sits in its own file because the other file mocks `posthog-js`.
+- `AuthSessionProvider`: one call in the `SIGNED_OUT` branch, placed **before** `discardCache`, wrapped in a local `try`/`catch` + `console.warn`. Deviation from the Task 2 text (which names only the call): the wrapper is what makes AC 4 hold if the helper ever throws (the test's throwing mock otherwise skipped `discardCache`). The three sign-out paths, the negative events (`SIGNED_IN`, `TOKEN_REFRESHED`, `USER_UPDATED`, `INITIAL_SESSION` with no session, a signed-out page load), the throwing helper and a second sign-out are covered by 7 new cases in `auth-session-provider.signout.test.tsx`.
+- Privacy: only the one sentence changed in `privacy.en.md` and `privacy.id.md`, with the suggested text of AC 5 unchanged. `lastUpdated` stays 2026-12-29 (date of change). `security.md` and PRD 3.24 (FR169) say it is built; `deferred-work.md` (first item of the user-menu entry marked fixed, new "Deferred from: Story 17.2" section) and the `BUG-261225-kcu` note updated.
+- Legal docs: Privacy sentence changed (EN and ID); `CURRENT_LEGAL_VERSION` not raised; Terms unchanged.
+- Verification Plan run: `@festgrid/analytics` vitest 7 files / 21 tests pass; `apps/web` `src/components/providers` 3 files / 42 tests pass; `run-check --kind lint` and `--kind build` (unfiltered) pass; web `tsc --noEmit` has 50 errors before and after (baseline, none in files I changed beyond the same test-file `Session` casts already in the signout test); `packages/analytics` `tsc --noEmit` clean; `grep` shows the one call site outside the package (the provider); `sprint-status-comment-check.py` clean.
+- Not clean, not caused by this story: `run-check --kind test` (full, unfiltered) reports 44 failures, all `[infrastructure] FestgridBackendStack` / invariant-sweep cases (twice, same 44). The story changes no infrastructure file; the cases I ran alone (`POST_SCRAPER_PROVIDER_ORDER`) pass on my tree and on a clean tree. A clean-tree full run did not finish in time, so the baseline of the other 40 is unconfirmed. `backlog-check.py` exits 22 with 13 `check 14` failures and one `check 5` that are identical with and without my changes (no new row is needed for them here). `legal-documents` test is inside the passing web run.
+- Not run: a real PostHog project; the check that a sign-out gives a new distinct id on production is the owner step before the announcement.
+- The first deferred line says to register the other-tab account switch as a finding; per Task 5 it is recorded in `deferred-work.md` only (no backlog row added, launch-day scope).
+
 ### File List
+
+- packages/analytics/src/reset-identity.ts (new)
+- packages/analytics/src/reset-identity.test.ts (new)
+- packages/analytics/src/reset-identity.uninitialised.test.ts (new)
+- packages/analytics/src/index.ts
+- apps/web/src/components/providers/auth-session-provider.tsx
+- apps/web/src/components/providers/auth-session-provider.signout.test.tsx
+- apps/web/content/legal/privacy.en.md
+- apps/web/content/legal/privacy.id.md
+- _bmad-output/project-rules/security.md
+- _bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md
+- _bmad-output/implementation-artifacts/deferred-work.md
+- _bmad-output/implementation-artifacts/backlog.yaml
+- _bmad-output/implementation-artifacts/17-2-reset-analytics-on-sign-out.md
+- _bmad-output/implementation-artifacts/sprint-status.yaml
 
 ### Change Log
 
 - 2026-12-29: Story created (`bmad-create-story`), status `ready-for-dev`.
+- 2026-12-29: Implemented (`bmad-dev-story`): helper, one call in the `SIGNED_OUT` branch, tests, Privacy sentence (EN and ID), rules, PRD and deferred-work notes. Status `review`.
+
+### Review Findings
+
+Code review 2026-12-29 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; 0 decision-needed, 1 patch, 3 defer, 11 dismissed).
+
+- [x] [Review][Patch] The account-switch finding (and the "Deferred from: Story 17.2" section) has no row on `backlog.yaml`; Deferred item 1 and the owner rule of 2026-12-29 say to register it (`impact: compliance, effort: s`, touches `web:auth`, `pkg:analytics`) [_bmad-output/implementation-artifacts/backlog.yaml]
+- [x] [Review][Defer] A different account signing in through another tab (no `SIGNED_OUT` here) is identified while the old PostHog identity is stored [apps/web/src/components/providers/auth-session-provider.tsx:136] — deferred, already Deferred item 1 of this story
+- [x] [Review][Defer] A session that expired while the browser was closed arrives as `INITIAL_SESSION` with no session, so the PostHog identity stays linked; the Privacy sentence is scoped to "when you sign out" and does not cover it [apps/web/src/components/providers/auth-session-provider.tsx:167] — deferred, out of the three sign-out paths of AC 2
+- [x] [Review][Defer] A `SIGNED_OUT` with no identified user, or in each of N open tabs, rotates the anonymous id again [apps/web/src/components/providers/auth-session-provider.tsx:171] — deferred, already Deferred item 2 of this story

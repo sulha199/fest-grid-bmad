@@ -57,6 +57,18 @@ export function writerFileProblems(code: string): string[] {
   return problems;
 }
 
+/** Story 17.3 (`FIND-261227-p1c`): the writer's `value: true` path takes the user's discovery lock before it writes. */
+export function writerLockProblems(code: string): string[] {
+  const lock = code.search(/\blockUserDiscoveryState\(/);
+  const insert = code.search(/INSERT\s+INTO\s+event_not_interested\b/i);
+  const problems: string[] = [];
+  if (lock < 0) problems.push('the writer never calls lockUserDiscoveryState');
+  if (insert < 0) problems.push('the writer has no insert');
+  if (lock >= 0 && insert >= 0 && lock > insert) problems.push('lockUserDiscoveryState is called after the insert');
+  if (lock >= 0 && !/\bdb\.transaction\(/.test(code)) problems.push('the lock is taken outside a db.transaction');
+  return problems;
+}
+
 const real = productionSources(SRC);
 const find = (path: string) => real.find((f) => f.path === path);
 
@@ -94,4 +106,15 @@ test('the writer file never reads process.env and never names the bucket or stat
   assert.strictEqual(writerFileProblems('UPDATE user_discovery_state SET inputs_changed_at = now()').length, 1);
   assert.strictEqual(writerFileProblems('db.insert(discoveryBuckets)').length, 1);
   assert.strictEqual(writerFileProblems('const ids = discovered_ids;').length, 1);
+});
+
+test('the writer takes lockUserDiscoveryState before its insert, in a transaction (Story 17.3)', () => {
+  assert.deepStrictEqual(writerLockProblems(find(WRITER)!.code), []);
+  const good = 'await db.transaction(async (tx) => { await lockUserDiscoveryState(tx, u); await tx.execute(sql`INSERT INTO event_not_interested (a) VALUES (1)`); });';
+  assert.deepStrictEqual(writerLockProblems(good), []);
+  assert.deepStrictEqual(writerLockProblems('await db.execute(sql`INSERT INTO event_not_interested (a) VALUES (1)`);'), ['the writer never calls lockUserDiscoveryState']);
+  const after = 'await db.transaction(async (tx) => { await tx.execute(sql`INSERT INTO event_not_interested (a) VALUES (1)`); await lockUserDiscoveryState(tx, u); });';
+  assert.deepStrictEqual(writerLockProblems(after), ['lockUserDiscoveryState is called after the insert']);
+  const noTx = 'await lockUserDiscoveryState(db, u); await db.execute(sql`INSERT INTO event_not_interested (a) VALUES (1)`);';
+  assert.deepStrictEqual(writerLockProblems(noTx), ['the lock is taken outside a db.transaction']);
 });

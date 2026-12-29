@@ -10,6 +10,7 @@ import { db } from '../db/client.js';
 import { events, schedules, users, calendarAdditions, corrections } from '@festgrid/database';
 import { refreshEventDerivedFields } from '../lib/events/refresh-event-derived-fields.js';
 import { snapshotUserSettingsUserIds, deleteUserSettingsCreatedSince } from '../lib/test-support/user-settings-cleanup.js';
+import { snapshotUserBudgetKeys, deleteUserBudgetRowsCreatedSince } from '../lib/test-support/user-budget-cleanup.js';
 
 /**
  * Story 11.33 (AC 6, AC 11): the calendar refuses a month-only row, and a correction that states a date turns a month row into a day row.
@@ -38,6 +39,7 @@ async function run(query: string, variables: Record<string, unknown>) {
 test('month-only schedules: calendar refusals and the correction path (Story 11.33)', async (t) => {
   const userId = crypto.randomUUID();
   const settingsBefore = await snapshotUserSettingsUserIds();
+  const userBudgetBefore = await snapshotUserBudgetKeys(); // Story 17.3: submitCorrection spends a per-user slot
   const eventIds: string[] = [];
   await db.insert(users).values({ id: userId, email: `date-precision-writers-${userId}@example.com`, role: 'user' });
   mockUser = { userId, role: 'user' };
@@ -48,6 +50,7 @@ test('month-only schedules: calendar refusals and the correction path (Story 11.
     await db.delete(calendarAdditions).where(eq(calendarAdditions.userId, userId));
     if (eventIds.length > 0) await db.delete(events).where(inArray(events.id, eventIds));
     await deleteUserSettingsCreatedSince(settingsBefore);
+    await deleteUserBudgetRowsCreatedSince(userBudgetBefore);
     await db.delete(users).where(eq(users.id, userId));
   });
 
