@@ -1952,3 +1952,8 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 
 - Adopt the core `ChoiceChips` primitive (`packages/ui/src/core/choice-chips.tsx`) in `FilterHub`'s category and type chips (and consider `MultiSelect`), so the app has one chip implementation instead of three. Not done in 16.8 on purpose: `FilterHub` is covered by prototype-parity gates and is outside the story's scope.
 - Dark theme: the `ring` token equals the yellow `brand` fill, so a focus ring drawn directly on a yellow control without a page-coloured offset would be invisible. Every current control uses `ring-offset-2` (so the ring is read against the page), and `token-contrast.test.ts` pins the `ring` on `brand` pair for the light theme only. Any future yellow control without an offset needs a different ring colour.
+
+## Deferred from: code review of story 16-8-create-and-edit-a-filter, round 2 (2026-12-29)
+
+- `createScoutFilter` is not idempotent after an ambiguous failure (a network error after the server committed): Save stays live with the generic sentence and a retry can create a second filter and use up the free cap. Needs a client request key or a list re-check before a retry; an API-side decision (Story 16.6 contract), not a 16.8 patch.
+- The Terms of Service say a free account keeps "at most three" Scout filters (both languages) while the cap is the server setting `MAX_SCOUT_FILTERS_FREE_USER` and the web never holds the number. If the setting changes the Terms are wrong; no test ties them together.
