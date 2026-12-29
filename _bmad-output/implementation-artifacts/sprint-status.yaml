@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-28T07:49:22Z
+last_updated: 2026-12-29T00:43:44Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2691,7 +2691,7 @@ development_status:
 
   epic-17: in-progress
   17-1-require-consent-on-a-screen-after-the-first-sign-in: done
-  17-1a-show-the-consent-screen-and-opt-in-on-the-web: review
+  17-1a-show-the-consent-screen-and-opt-in-on-the-web: in-progress
   17-2-reset-analytics-on-sign-out: backlog
   17-3-harden-what-a-technical-audience-will-probe: backlog
   17-4-check-capacity-and-plan-limits: backlog
