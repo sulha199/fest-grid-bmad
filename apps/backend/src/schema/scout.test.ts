@@ -381,7 +381,7 @@ test('Scout filter resolvers (yoga + real database)', async (t) => {
     }
   });
 
-  await t.test('an id that is not a UUID is NOT_FOUND (a location id: NOT_FOUND + LOCATION_NOT_FOUND) on all three arguments, with no statement past the shape check and nothing written', async () => {
+  await t.test('an id that is not a UUID is NOT_FOUND (a location id: NOT_FOUND + LOCATION_NOT_FOUND) on all three arguments; the update, delete and restore ids run no statement at all (the create location id is checked inside its transaction, after the cap), and nothing is written', async () => {
     as(userA);
     await clear(userA.id);
     const base = (await gql(CREATE, { input: { keyword: 'base' } })).data.createScoutFilter;
@@ -415,6 +415,34 @@ test('Scout filter resolvers (yoga + real database)', async (t) => {
     assert.strictEqual(rows.length, 1, 'a refused create writes nothing, and its transaction is not left aborted');
     assert.strictEqual(rows[0].keyword, 'base');
     assert.strictEqual((await gql(CREATE, { input: { keyword: 'after' } })).errors, undefined, 'the connection still works');
+  });
+
+  await t.test('a NUL (U+0000) in the keyword or the place label is refused before any statement (KEYWORD_INVALID / PLACE_INVALID) and writes nothing', async () => {
+    as(userA);
+    await clear(userA.id);
+    const base = (await gql(CREATE, { input: { keyword: 'base' } })).data.createScoutFilter;
+    const nulKeyword = { keyword: `a\u0000${SECRET_KEYWORD}` };
+    const nulLabel = { location: { ...picked, label: `x\u0000${SECRET_LABEL}` } };
+    enableQueryDebug(true);
+    try {
+      for (const [q, v, issue] of [
+        [CREATE, { input: nulKeyword }, 'KEYWORD_INVALID'],
+        [CREATE, { input: nulLabel }, 'PLACE_INVALID'],
+        [UPDATE, { id: base.id, input: nulKeyword }, 'KEYWORD_INVALID'],
+        [UPDATE, { id: base.id, input: nulLabel }, 'PLACE_INVALID'],
+      ] as const) {
+        resetExecutedQueryCount();
+        const res = await gql(q, v as any);
+        assert.strictEqual(res.errors[0].extensions.code, 'BAD_USER_INPUT');
+        assert.ok(res.errors[0].extensions.issues.includes(issue), issue);
+        assert.strictEqual(getExecutedQueryCount(), 0, 'no statement');
+        assert.ok(!JSON.stringify(res.errors).includes(SECRET_KEYWORD) && !JSON.stringify(res.errors).includes(SECRET_LABEL));
+      }
+    } finally {
+      enableQueryDebug(false);
+    }
+    const rows = await rowsOf(userA.id);
+    assert.deepStrictEqual(rows.map((r) => r.keyword), ['base'], 'nothing written, the existing row is unchanged');
   });
 
   await t.test('a user row that is gone: create, delete and restore answer UNAUTHENTICATED with a fixed sentence and write nothing', async () => {

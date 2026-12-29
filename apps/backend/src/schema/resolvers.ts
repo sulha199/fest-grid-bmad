@@ -295,13 +295,37 @@ function toScoutFilterGraphQLError(err: unknown): unknown {
     // The session is valid but the user row is gone (a deleted account): the caller is no longer signed in as anyone.
     return new GraphQLError(err.message, { extensions: { code: 'UNAUTHENTICATED' } });
   }
-  return err;
+  if (err instanceof GraphQLError) return err;
+  // Any other failure (a driver error: CHECK, FK, a refused character...) carries the failing row in its text. Answer a fixed sentence and
+  // log the SQLSTATE code only, never the driver's message, detail or cause (AC 9: no message or log line holds a part of a filter).
+  const sqlState = scoutFilterSqlState(err);
+  console.error(`[scoutFilter] database statement failed${sqlState ? ` (SQLSTATE ${sqlState})` : ''}`);
+  return new GraphQLError('Scout filter could not be saved', { extensions: { code: 'INTERNAL_SERVER_ERROR' } });
+}
+
+/** The five-character SQLSTATE of a driver error (directly or on its `cause`), or `null`; nothing else of the error is read. */
+function scoutFilterSqlState(err: unknown): string | null {
+  for (const candidate of [err, (err as { cause?: unknown } | null)?.cause]) {
+    const code = (candidate as { code?: unknown } | null)?.code;
+    if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) return code;
+  }
+  return null;
+}
+
+/** Postgres refuses U+0000 in a text value (22021) and the shared validator lets it through, so it is refused here before any statement. */
+function scoutFilterNulIssues(parts: ReturnType<typeof normalizeScoutFilterParts>): Array<'KEYWORD_INVALID' | 'PLACE_INVALID'> {
+  const issues: Array<'KEYWORD_INVALID' | 'PLACE_INVALID'> = [];
+  if (parts.keyword !== null && parts.keyword.includes('\u0000')) issues.push('KEYWORD_INVALID');
+  const label = parts.location !== null && parts.location.kind === 'PICKED_PLACE' ? parts.location.label : null;
+  if (typeof label === 'string' && label.includes('\u0000')) issues.push('PLACE_INVALID');
+  return issues;
 }
 
 /** Normalizes then validates the five parts of a create or update BEFORE any database statement; `BAD_USER_INPUT` + `issues` when not valid. */
 function prepareScoutFilterParts(input: Parameters<typeof scoutFilterInputToParts>[0]) {
   const parts = normalizeScoutFilterParts(scoutFilterInputToParts(input));
-  const issues = validateScoutFilterParts(parts);
+  const issues: string[] = [...validateScoutFilterParts(parts)];
+  for (const issue of scoutFilterNulIssues(parts)) if (!issues.includes(issue)) issues.push(issue);
   if (issues.length > 0) {
     throw new GraphQLError('Scout filter is not valid', { extensions: { code: 'BAD_USER_INPUT', issues } });
   }

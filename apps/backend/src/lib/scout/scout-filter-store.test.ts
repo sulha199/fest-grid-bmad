@@ -114,4 +114,43 @@ test('Scout filter store: the cap under concurrency (real database, several conn
     assert.deepStrictEqual((await listScoutFilters(user.id)).map((r) => r.row.id), [two.row.id]);
     await assert.rejects(changeScoutFilterDeletion({ userId: user.id, id: '00000000-0000-4000-8000-000000000002', action: 'DELETE' }), ScoutFilterNotFoundError);
   });
+
+  await t.test('delete and restore: a row the sweep removes between the read and the UPDATE is NOT_FOUND, not a TypeError, and a state-changed row is not written', async () => {
+    const user = await mk('sweep');
+    const one = await createScoutFilter({ userId: user.id, parts: parts('s1') });
+    // The seam: the transaction handed to the store runs `before()` (the sweep's delete, on the second client: the app's `db` has one
+    // connection, held by the transaction) just before its UPDATE.
+    const withHook = (before: () => Promise<void>): typeof db =>
+      ({
+        transaction: (cb: (tx: any) => Promise<unknown>) =>
+          db.transaction((tx) =>
+            cb(
+              new Proxy(tx, {
+                get(target: any, prop) {
+                  if (prop !== 'update') return typeof target[prop] === 'function' ? target[prop].bind(target) : target[prop];
+                  return (...args: unknown[]) => {
+                    const builder = target.update(...args);
+                    const wrap = (b: any): any =>
+                      new Proxy(b, {
+                        get(bt, bp) {
+                          if (bp === 'returning') return async (...a: unknown[]) => { await before(); return bt.returning(...a); };
+                          return typeof bt[bp] === 'function' ? (...a: unknown[]) => { const r = bt[bp](...a); return r !== null && typeof r === 'object' ? wrap(r) : r; } : bt[bp];
+                        },
+                      });
+                    return wrap(builder);
+                  };
+                },
+              }),
+            ),
+          ),
+      }) as unknown as typeof db;
+    const sweep = async () => { await raceDb.delete(scoutFilters).where(eq(scoutFilters.id, one.row.id)); };
+    await assert.rejects(changeScoutFilterDeletion({ userId: user.id, id: one.row.id, action: 'DELETE', database: withHook(sweep) }), ScoutFilterNotFoundError);
+    assert.strictEqual((await db.select().from(scoutFilters).where(eq(scoutFilters.id, one.row.id))).length, 0);
+    // State guard: another writer restores the row between the read and a DELETE's UPDATE; the DELETE must not stamp it again.
+    const two = await createScoutFilter({ userId: user.id, parts: parts('s2') });
+    await changeScoutFilterDeletion({ userId: user.id, id: two.row.id, action: 'DELETE' });
+    const restoreBehind = async () => { await raceDb.update(scoutFilters).set({ deletedAt: null }).where(eq(scoutFilters.id, two.row.id)); };
+    await assert.rejects(changeScoutFilterDeletion({ userId: user.id, id: two.row.id, action: 'RESTORE', database: withHook(restoreBehind) }), ScoutFilterNotFoundError);
+  });
 });

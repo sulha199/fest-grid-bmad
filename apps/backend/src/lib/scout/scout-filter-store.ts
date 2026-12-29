@@ -1,4 +1,4 @@
-import { and, asc, count, eq, sql } from 'drizzle-orm';
+import { and, asc, count, eq, isNotNull, sql } from 'drizzle-orm';
 import { activeOnly } from '@festgrid/graphql-select';
 import { scoutFilters, userLocations } from '@festgrid/database';
 import { evaluateScoutFilterCap, ScoutFilterCapReachedError } from '@festgrid/domain/scout';
@@ -171,8 +171,10 @@ export async function changeScoutFilterDeletion({
     const [row] = await tx
       .update(scoutFilters)
       .set({ deletedAt: action === 'DELETE' ? now : null, updatedAt: now })
-      .where(and(eq(scoutFilters.id, id), eq(scoutFilters.userId, userId)))
+      // The state predicate does not rely on the lock alone: the daily sweep takes no user lock and may delete the row after the read.
+      .where(and(eq(scoutFilters.id, id), eq(scoutFilters.userId, userId), action === 'DELETE' ? activeOnly(scoutFilters) : isNotNull(scoutFilters.deletedAt)))
       .returning();
+    if (!row) throw new ScoutFilterNotFoundError();
     // Story 16.11 calls `syncScoutNotificationInterest(tx, userId)` HERE (inside this transaction, after the write) and returns its
     // change as `interestChange`. Until then no bell can be on, so nothing is written to `feature_interests`.
     return { row, activeSavedLocationId: found.activeSavedLocationId, interestChange: 'UNCHANGED' as FeatureInterestChange };
