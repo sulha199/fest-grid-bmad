@@ -3,6 +3,7 @@ import { RouteLoader } from "@festgrid/ui"
 import { HomeContent } from "./home-content"
 import { getTranslations } from "next-intl/server"
 import { buildPageMetadata } from "@/lib/metadata"
+import { LegalFooter } from "@/features/legal/legal-footer"
 
 export const dynamic = 'force-dynamic';
 
@@ -18,8 +19,11 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 
 export default function Home() {
   return (
-    <Suspense fallback={<RouteLoader />}>
-      <HomeContent />
-    </Suspense>
+    <>
+      <Suspense fallback={<RouteLoader />}>
+        <HomeContent />
+      </Suspense>
+      <LegalFooter />
+    </>
   )
 }
