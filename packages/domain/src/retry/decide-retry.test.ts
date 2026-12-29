@@ -91,6 +91,11 @@ describe("decideRetry: truncated", () => {
   it("gives up at the smallest window", () => {
     assert.equal(decideRetry("truncated", 1, { windowIsSmallestUnit: true }).action, "give_up");
   });
+
+  it("reruns a whole request while a rerun is still open, and gives up once the large cap was cut off", () => {
+    assert.equal(decideRetry("truncated", 1, { wholeRequestRerun: "available" }).action, "retry_later");
+    assert.equal(decideRetry("truncated", 3, { wholeRequestRerun: "spent" }).action, "give_up");
+  });
 });
 
 describe("decideRetry: unparseable", () => {

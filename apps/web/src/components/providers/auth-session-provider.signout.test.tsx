@@ -6,6 +6,8 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import type { Session } from '@supabase/supabase-js';
 import { AuthSessionProvider, useAuthSession } from './auth-session-provider';
 import { graphqlClient } from '@/lib/graphql-client';
+import { useDiscoveryListStore } from '@/lib/state/discovery-list-store';
+import { DiscoveryList, DiscoverySource } from '@/generated/graphql';
 
 // Sign-out must empty the in-memory query cache (a shared device must not show the previous user's answers).
 // Uses the REAL graphql-client so the automatic sign-out on UNAUTHENTICATED is exercised end to end.
@@ -213,5 +215,31 @@ describe('AuthSessionProvider sign-out clears the query cache', () => {
     client.setQueryData(['marker-a'], 'a');
     act(() => authCallback('TOKEN_REFRESHED', makeSession('user-a')));
     expect(client.getQueryData(['marker-a'])).toBe('a');
+  });
+
+  describe('the pinned Discovery list (Story 15.7 AC 2)', () => {
+    const pinForUserA = () => {
+      const store = useDiscoveryListStore.getState();
+      store.clear();
+      store.pin(DiscoveryList.Anytime, { ids: ['a', 'b'], source: DiscoverySource.Own, generatedAt: null }, { viewer: 'user-a', day: 'd' });
+      store.setCurrentList(DiscoveryList.Anytime);
+    };
+
+    it('a sign-out empties the store (order, viewer, day, current list)', async () => {
+      await signedInAndLoaded();
+      pinForUserA();
+      act(() => authCallback('SIGNED_OUT', null));
+      const state = useDiscoveryListStore.getState();
+      expect(state.lists).toEqual({});
+      expect(state.viewer).toBeNull();
+      expect(state.currentList).toBeNull();
+    });
+
+    it('an account switch without a SIGNED_OUT event empties it too', async () => {
+      await signedInAndLoaded();
+      pinForUserA();
+      act(() => authCallback('SIGNED_IN', makeSession('user-b')));
+      expect(useDiscoveryListStore.getState().lists).toEqual({});
+    });
   });
 });

@@ -19,7 +19,7 @@ How an AI session with no database credentials works the moderator queues. Skill
 | `account-types` | `classify` |
 | `unprocessed-payloads` | `delete` (soft) |
 | `ghost-posts` | none, export only: a check for stored posts with no caption, no media and no permalink (`profile-page`: left by a vendor error item; `empty-permalink`: needs a look), with the number of events linked to each |
-| `reextract` | one post's extraction, on request (`9-reextract-bridge.md`): its own job and environment `reextract`, encrypted request, no action list, evidence hash or per-run cap |
+| `reextract` | one post's extraction, on request or from the daily queue of posts processing could not finish (`9-reextract-bridge.md`): its own job and environment `reextract`, encrypted request, no action list, evidence hash or per-run cap |
 
 **What bounds a decision.** The action list is closed. A decision carries the hash of the evidence it was made on and is refused when the item changed. A location correction can only copy a place of the account's own events. A run takes at most `MODERATION_PER_RUN_CAP` decisions (25, ceiling 100). `MODERATION_APPLY_DISABLED` switches writing off.
 

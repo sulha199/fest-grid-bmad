@@ -7,6 +7,9 @@
  * project-context.md "Accessibility" is still required before any conformance statement.
  */
 import React from 'react';
+import { DiscoveryTitleRow } from '../features/events/DiscoveryTitleRow';
+import { PullToRefreshIndicator } from '../features/events/PullToRefreshIndicator';
+import { EventActionsMenu as ListOptionsMenu, PLAIN_OVERFLOW_TRIGGER_CLASS } from '../features/events/EventActionsMenu';
 import { comingSoonProps } from './coming-soon-support';
 import { ComingSoonDialog } from '../core/coming-soon-dialog';
 import { ContactSectionHarness, contactLabelsEn, contactLabelsId, phoneOption, whatsAppOption, FIXTURE_NUMBER } from './registration-contact-support';
@@ -973,5 +976,48 @@ describe('screen reader: the app header', () => {
     expect(has(log, 'button, Back')).toBe(true);
     expect(has(log, 'graphics-document')).toBe(false);
     expect(has(log, 'img')).toBe(false);
+  });
+});
+
+const pullLabels = { pullStart: 'Keep pulling to refresh', pullArmed: 'Release to refresh', pullCancelHint: 'Slide up to cancel', building: 'Building your list…' };
+const listOptions = <ListOptionsMenu items={[{ label: 'Refresh', onClick: () => undefined, brand: true }]} triggerLabel="List options" triggerClassName={PLAIN_OVERFLOW_TRIGGER_CLASS} />;
+
+describe('screen reader: Discovery list options and pull indicator (Story 15.7)', () => {
+  it('speaks the three dots as one named button with a popup menu, then the open menu with its one item', async () => {
+    const { container } = render(<DiscoveryTitleRow title="Discover Events" count={6} countLabel="6 events" summary="All events" actions={listOptions} />);
+    let log = await spoken(container, 30);
+    expect(log.some((p) => p.startsWith('button, List options') && p.includes('has popup menu'))).toBe(true);
+    expect(has(log, 'heading, Discover Events, level 1')).toBe(true);
+    expect(has(log, 'graphics-document')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'List options' }));
+    log = await spoken(document.body, 80);
+    expect(log.some((p) => p.startsWith('menu') && p.includes('List options'))).toBe(true);
+    expect(has(log, 'menuitem, Refresh')).toBe(true);
+  });
+  it.each([
+    ['pulling', 'Keep pulling to refresh'],
+    ['armed', 'Release to refresh'],
+    ['building', 'Building your list…'],
+  ] as const)('the indicator is a polite status that speaks its %s text', async (phase, text) => {
+    const { container } = render(<PullToRefreshIndicator phase={phase} progress={1} labels={pullLabels} />);
+    const status = screen.getByRole('status');
+    expect(status).toHaveAttribute('aria-live', 'polite');
+    const log = await spoken(container, 20);
+    expect(has(log, text)).toBe(true);
+    expect(has(log, 'graphics-document')).toBe(false);
+    if (phase === 'armed') expect(has(log, 'Slide up to cancel')).toBe(true);
+  });
+});
+
+describe('screen reader: the card three dots (Story 15.8)', () => {
+  it('speaks one named button with a popup menu beside the card link, then the open menu with its one item', async () => {
+    const { container } = render(<EventCard eventName="Summer Music Festival" startDate="2999-08-15" href="/en/events/summer" onNotInterested={() => undefined} />);
+    let log = await spoken(container, 40);
+    expect(log.some((p) => p.startsWith('button, More actions for this event') && p.includes('has popup menu'))).toBe(true);
+    expect(has(log, 'graphics-document')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for this event' }));
+    log = await spoken(document.body, 80);
+    expect(log.some((p) => p.startsWith('menu') && p.includes('More actions for this event'))).toBe(true);
+    expect(has(log, 'menuitem, Not interested')).toBe(true);
   });
 });

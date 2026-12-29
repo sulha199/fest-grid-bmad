@@ -48,7 +48,11 @@ content = content.replace(/export type CreateUserLocationInput = \{\r?\n\s+addre
 content = content.replace(/export type UpdateUserLocationInput = \{\r?\n\s+address\?\: string[\s\S]*?\};\r?\n/g, '');
 
 // Replace duplicate UpdateUserSettingsInput
-content = content.replace(/export type UpdateUserSettingsInput = \{\r?\n\s+hidePastEventsAfterDays\?\: number[\s\S]*?\};\r?\n/g, '');
+// Story 17.1: the duplicate lists its fields alphabetically, so `adultConfirmed` (optional) comes first.
+content = content.replace(/export type UpdateUserSettingsInput = \{\r?\n(?:\s+adultConfirmed\?\: boolean[^\n]*\r?\n)?\s+hidePastEventsAfterDays\?\: number[\s\S]*?\};\r?\n/g, '');
+
+// Story 17.1a: the acceptConsent document takes the input, so the operations plugin re-declares it (optional fields come first, alphabetical).
+content = content.replace(/export type AcceptConsentInput = \{\r?\n\s+adultConfirmed\?\: boolean \| null \| undefined;[\s\S]*?\};\r?\n/g, '');
 
 // Replace duplicate CreateApiKeyInput and SubscribeToAccountInput
 content = content.replace(/export type CreateApiKeyInput = \{\r?\n\s+key\:\s+string[\s\S]*?\};\r?\n/g, '');
@@ -102,7 +106,7 @@ content = content.replace(/export type JobWaitingFor =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type JobsScope =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type RetryJobOutcome =[\s\S]*?;\r?\n/g, '');
 // Same for the two Job input object types: keep the schema's first declaration, drop the operations plugin's copy.
-for (const name of ['JobSubjectInput', 'JobsFilter', 'AddOutboundLinkBlockInput']) {
+for (const name of ['JobSubjectInput', 'JobsFilter', 'AddOutboundLinkBlockInput', 'DiscoveryInput']) {
   const re = new RegExp(`export type ${name} = \\{[\\s\\S]*?\\r?\\n\\};\\r?\\n`, 'g');
   const found = content.match(re) ?? [];
   if (found.length > 1) {
@@ -114,6 +118,10 @@ for (const name of ['JobSubjectInput', 'JobsFilter', 'AddOutboundLinkBlockInput'
 // Replace duplicate ImageStorageOptInSource and ModeratorAccountProfileFilters
 content = content.replace(/export type ImageStorageOptInSource =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type ModeratorAccountProfileFilters = \{\r?\n\s+search\?\:\s+string[\s\S]*?\};\r?\n/g, '');
+
+// Story 15.7: the Discovery documents select/take these, so the operations plugin re-declares the enums as union types (DiscoveryInput is in the loop above)
+content = content.replace(/export type DiscoveryList =[\s\S]*?;\r?\n/g, '');
+content = content.replace(/export type DiscoverySource =[\s\S]*?;\r?\n/g, '');
 
 // Replace duplicate AccountType (Story 4.7c: union-type re-declaration of the enum above)
 content = content.replace(/export type AccountType =[\s\S]*?;\r?\n/g, '');

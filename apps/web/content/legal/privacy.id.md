@@ -1,6 +1,6 @@
 ---
 title: Kebijakan Privasi
-lastUpdated: 2026-12-27
+lastUpdated: 2026-12-29
 ---
 
 Kebijakan ini menjelaskan data pribadi apa yang dikumpulkan FestDaily ("kami"), untuk apa, siapa yang menerimanya, dan pilihan apa yang Anda miliki. Kebijakan ini disusun dengan memperhatikan Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi. [Syarat Layanan](/terms) kami berlaku atas penggunaan FestDaily.
@@ -9,22 +9,24 @@ Kebijakan ini menjelaskan data pribadi apa yang dikumpulkan FestDaily ("kami"), 
 
 - **Akun.** Saat Anda masuk dengan Google, kami menerima nama, alamat email, dan tautan foto profil Anda. Kami tidak pernah menerima kata sandi Google Anda.
 - **Pilihan dan aktivitas Anda.** Favorit, acara yang ditambahkan ke kalender, akun yang diikuti (khusus moderator), suara (vote) untuk akun, lokasi tersimpan (nama, koordinat, dan radius), laporan, koreksi, tautan unggahan yang Anda kirim untuk koreksi berbantuan AI, widget beserta domainnya, pengaturan, serta filter AI yang Anda simpan sebelumnya, termasuk teks yang Anda ketik (pembuatan filter baru sedang dijeda). Saat Anda meminta dikabari ketika fitur yang diumumkan sudah jadi, kami menyimpan fitur mana itu dan kapan Anda memintanya.
-- **Riwayat dilihat.** Selama "Simpan riwayat dilihat" menyala (menyala secara bawaan), kami mencatat acara mana yang Anda buka dan tingkat baca untuk tiap acara (0 saat Anda membukanya, 1 setelah acara terbuka di layar minimal 5 detik, 2 setelah 10 detik di layar; bukan waktu persisnya), supaya Anda bisa menemukannya lagi di halaman Riwayat dilihat. Pengguna lain tidak dapat melihatnya, dan halaman Riwayat dilihat dikecualikan dari rekaman sesi, tetapi analitik penggunaan pada bagian 2 tetap dapat mencatat bahwa Anda membuka halaman sebuah acara. Anda bisa mematikannya di halaman Pengaturan privasi dan menghapusnya di sana atau di halaman Riwayat dilihat.
+- **Riwayat dilihat.** Selama "Simpan riwayat dilihat" menyala (menyala secara bawaan), kami mencatat acara mana yang Anda buka dan tingkat baca untuk tiap acara (0 saat Anda membukanya, 1 setelah acara terbuka di layar minimal 5 detik, 2 setelah 10 detik di layar; bukan waktu persisnya), supaya Anda bisa menemukannya lagi di halaman Riwayat dilihat. Pengguna lain tidak dapat melihatnya, dan halaman Riwayat dilihat dikecualikan dari rekaman sesi, tetapi analitik penggunaan pada bagian 2 tetap dapat mencatat bahwa Anda membuka halaman sebuah acara. Anda bisa mematikannya di halaman Pengaturan privasi dan menghapusnya di sana atau di halaman Riwayat dilihat. Jika Anda telah menyalakan urutan Temukan pribadi (bagian 4), entri ini juga dipakai untuk mengurutkan daftar Temukan Anda.
+- **Urutan Temukan pribadi.** Personalisasi mati sampai Anda memilihnya, lewat kotak pada layar yang Anda lihat setelah masuk atau di halaman Pengaturan privasi, dan hanya jika Anda menegaskan bahwa Anda berusia 18 tahun atau lebih. Selama personalisasi menyala, kami juga menyimpan: daftar acara berurutan yang kami susun untuk Anda; acara yang Anda tandai "Tidak tertarik"; acara mana yang sudah dimuat daftar Temukan untuk Anda; dan pada hari apa saja belakangan ini Anda membuka daftar tersebut.
+- **Catatan persetujuan Anda.** Saat Anda menyetujui Syarat Layanan, dan saat Anda menyalakan atau mematikan personalisasi, kami menyimpan pilihan mana itu, versi dokumen pada saat itu, dan waktunya (serta waktu Anda mematikan personalisasi). Kami tidak meminta atau menyimpan tanggal lahir atau usia Anda; kami hanya menyimpan bahwa Anda menegaskan berusia 18 tahun atau lebih saat menyalakan personalisasi.
 - **Zona waktu.** Diambil dari peramban Anda saat Anda masuk.
 - **Kunci API Gemini (khusus moderator).** Disimpan dalam keadaan terenkripsi. Kami hanya menampilkan empat karakter terakhirnya.
 
 ## 2. Data yang dikumpulkan secara otomatis
 
-- **Analitik penggunaan.** Kami menggunakan PostHog, termasuk saat Anda belum masuk. PostHog merekam halaman yang dikunjungi, klik, detail perangkat dan peramban, alamat IP beserta perkiraan lokasi yang diturunkan darinya, serta tindakan seperti menerapkan filter, termasuk kata yang Anda cari. PostHog dapat merekam tayangan ulang sesi Anda. Nomor kontak yang Anda tampilkan dikecualikan dari analitik dan tayangan ulang. Setelah Anda masuk, data ini dikaitkan dengan pengenal akun Anda. Kaitan itu dapat tetap ada di peramban tersebut setelah Anda keluar, sampai Anda menghapus penyimpanan peramban. Analitik yang sama juga berjalan di dalam widget FestDaily yang disematkan di situs web lain.
+- **Analitik penggunaan.** Kami menggunakan PostHog, termasuk saat Anda belum masuk. PostHog merekam halaman yang dikunjungi, klik, detail perangkat dan peramban, alamat IP beserta perkiraan lokasi yang diturunkan darinya, serta tindakan seperti menerapkan filter, termasuk kata yang Anda cari. PostHog dapat merekam tayangan ulang sesi Anda. Nomor kontak yang Anda tampilkan dikecualikan dari analitik dan tayangan ulang. Setelah Anda masuk, data ini dikaitkan dengan pengenal akun Anda. Kaitan itu dapat tetap ada di peramban tersebut setelah Anda keluar, sampai Anda menghapus penyimpanan peramban. Analitik yang sama juga berjalan di dalam widget FestDaily yang disematkan di situs web lain. Untuk daftar Temukan, PostHog merekam posisi kartu yang Anda lihat atau simpan beserta jenis urutan asalnya, bukan isi daftar Anda, serta bahwa Anda mematikan personalisasi. Untuk mengukur apakah urutan pribadi bermanfaat, PostHog dapat menempatkan pengguna yang masuk dalam kelompok pembanding yang melihat urutan tanggal.
 - **Perlindungan dari penyalahgunaan dan log.** Server kami menyimpan log teknis. Untuk membatasi penyalahgunaan, kami menyimpan bentuk acak (keyed hash) dari alamat IP Anda selama beberapa hari.
-- **Lokasi Anda saat ini.** Hanya jika Anda mengizinkan peramban membagikannya. Lokasi dipakai di perangkat Anda untuk menampilkan jarak. Lokasi dikirim ke server kami saat Anda memfilter acara di sekitar posisi Anda, dan dalam hal ini tidak kami simpan, serta saat Anda memakainya untuk membuat lokasi tersimpan atau lokasi bawaan: kami mencari alamatnya lewat Geoapify, menyimpan hasil pencarian itu dalam cache, dan, jika Anda menyimpannya, menyimpan lokasi tersebut di akun Anda.
+- **Lokasi Anda saat ini.** Hanya jika Anda mengizinkan peramban membagikannya. Lokasi dipakai di perangkat Anda untuk menampilkan jarak. Lokasi dikirim ke server kami saat Anda memfilter acara di sekitar posisi Anda, dan dalam hal ini tidak kami simpan, juga bersama permintaan daftar Temukan jika peramban Anda sudah mengizinkannya, untuk menaruh acara terdekat lebih dulu saat daftar disusun, yang juga tidak kami simpan (daftar yang disusun untuk Anda dengan lokasi itu tetap mempertahankan urutannya), serta saat Anda memakainya untuk membuat lokasi tersimpan atau lokasi bawaan: kami mencari alamatnya lewat Geoapify, menyimpan hasil pencarian itu dalam cache, dan, jika Anda menyimpannya, menyimpan lokasi tersebut di akun Anda.
 - **Notifikasi (khusus moderator).** Jika Anda mengaktifkan notifikasi push, kami menyimpan token notifikasi perangkat Anda.
 
 ## 3. Data dari unggahan publik di media sosial
 
-Kami mengumpulkan unggahan publik dari akun publik yang diikuti moderator kami, termasuk nama akun, bio, teks unggahan, gambar, dan tautan. Kami juga mengambil satu unggahan publik saat moderator mengirim tautannya kepada kami. Kami mengambil informasi acara dengan Google Gemini, dan memakainya untuk memeriksa jenis suatu akun serta dari mana akun itu biasanya mengunggah. Tim kami juga memeriksa ulang dan mengoreksi acara dengan Claude dari Anthropic, serta memakainya untuk membantu memutuskan hal moderasi seperti laporan, jenis akun, dan lokasi bawaan. Data ini dapat memuat data pribadi penyelenggara serta orang yang tampak atau disebut dalam unggahan. Kami membatasinya sebagai berikut:
+Kami mengumpulkan unggahan publik dari akun publik yang diikuti moderator kami, termasuk nama akun, bio, teks unggahan, gambar, dan tautan. Kami juga mengambil satu unggahan publik saat moderator mengirim tautannya kepada kami. Kami mengambil informasi acara dengan Google Gemini, dan memakainya untuk memeriksa jenis suatu akun serta dari mana akun itu biasanya mengunggah. Tim kami juga memeriksa ulang dan mengoreksi acara dengan Claude dari Anthropic, memakainya untuk mengambil informasi acara yang tidak berhasil diselesaikan pemrosesan otomatis kami, serta memakainya untuk membantu memutuskan hal moderasi seperti laporan, jenis akun, dan lokasi bawaan. Data ini dapat memuat data pribadi penyelenggara serta orang yang tampak atau disebut dalam unggahan. Kami membatasinya sebagai berikut:
 
-- Secara bawaan, wajah yang terdeteksi dalam gambar diburamkan sebelum gambar dikirim ke Gemini pada pemrosesan otomatis dan sebelum kami menyimpan gambar mini (thumbnail). Deteksi bisa melewatkan sebagian wajah. Saat tim kami memeriksa ulang suatu acara, gambar asli dapat dipakai. Jika moderator kami mengaktifkan penyimpanan gambar untuk suatu akun, gambar asli dari unggahan yang dikumpulkan lewat akun itu disimpan tanpa diburamkan.
+- Secara bawaan, wajah yang terdeteksi dalam gambar diburamkan sebelum gambar dikirim ke Gemini pada pemrosesan otomatis dan sebelum kami menyimpan gambar mini (thumbnail). Deteksi bisa melewatkan sebagian wajah. Saat tim kami memeriksa ulang suatu acara, atau memakai Claude untuk membaca unggahan yang tidak berhasil diselesaikan pemrosesan otomatis kami, gambar asli dapat dipakai. Jika moderator kami mengaktifkan penyimpanan gambar untuk suatu akun, gambar asli dari unggahan yang dikumpulkan lewat akun itu disimpan tanpa diburamkan.
 - Nomor telepon atau WhatsApp yang dipublikasikan penyelenggara untuk pendaftaran dijadikan entri kontak yang hanya dipakai untuk tujuan itu, dan entri tersebut dihapus satu hari setelah acara berakhir. Nomor yang sama masih dapat ada di teks unggahan yang tersimpan, lihat butir berikutnya. Kami berupaya menghapus nomor seluler pribadi lainnya.
 - Teks unggahan yang tersimpan dan tertaut ke acara dihapus 30 hari setelah acara terakhir di antaranya berakhir. Teks unggahan tanpa acara tertaut atau tanpa tanggal acara, salinan mentah dari proses pengumpulan, dan salinan unggahan yang gagal diproses saat ini belum punya masa penghapusan otomatis.
 
@@ -39,14 +41,24 @@ Jika unggahan, nomor, nama, atau gambar Anda tampil dan Anda ingin menghapusnya,
 - Memahami cara Layanan digunakan dan meningkatkannya.
 - Memenuhi kewajiban hukum.
 
-Kami mendasarkan pemrosesan pada pelaksanaan perjanjian dengan Anda, kepentingan yang sah, kewajiban hukum, dan, jika Anda memberikannya (misalnya untuk lokasi atau notifikasi push), persetujuan Anda.
+**Urutan Temukan pribadi.** Untuk pengguna yang masuk dan telah menyalakan personalisasi, server kami mengurutkan daftar Temukan, termasuk filter Hari ini dan 7 hari ke depan, secara otomatis:
+
+- Kami memakai favorit, acara di kalender, riwayat dilihat, acara yang Anda tandai "Tidak tertarik", lokasi tersimpan, lokasi Anda saat ini jika peramban mengizinkan, acara mana yang sudah ditampilkan kepada Anda, serta kategori dan jenis acara-acara tersebut.
+- Kami tidak memakai akun yang Anda ikuti, dan kami tidak berupaya menyimpulkan usia, jenis kelamin, agama, atau pandangan politik Anda. Kategori agama dan hari raya tidak menaikkan acara lain di daftar Anda. Kesehatan berbeda: acara bertema kesehatan yang Anda simpan dapat menaikkan acara kesehatan lain di daftar Anda, sehingga urutan pribadi dapat mencerminkan minat Anda pada kesehatan. Karena itu Anda sendiri yang memilihnya dan menegaskan bahwa Anda berusia 18 tahun atau lebih.
+- Perhitungan berjalan di server kami sendiri. Tidak ada penyedia AI yang terlibat dan daftar Anda tidak dikirim kepada siapa pun. Jika Anda sering membuka daftar ini belakangan ini, kami dapat menyusunnya lebih dulu sekali sehari.
+- Yang berubah hanya urutan tampil acara publik. Pencarian dan filter lain tidak memakainya.
+- Anda dapat mematikan atau mengatur ulangnya di halaman Pengaturan privasi. Saat dimatikan, atau jika Anda tidak pernah menyalakannya, daftar memakai urutan tanggal.
+
+Pengunjung yang belum masuk, dan pengguna yang masuk tetapi belum menyalakan personalisasi, mendapat urutan umum tanpa riwayat pribadi. Untuk pengunjung, urutan ini dapat menaruh acara di dekat lokasi yang dibagikannya lebih dulu dalam satu pekan.
+
+Untuk urutan pribadi, kami mendasarkan pemrosesan pada persetujuan Anda, yang Anda berikan dengan menyalakan personalisasi dan dapat Anda tarik kapan saja dengan mematikannya. Secara umum, kami mendasarkan pemrosesan pada pelaksanaan perjanjian dengan Anda, kepentingan yang sah, kewajiban hukum, dan, jika Anda memberikannya (misalnya untuk lokasi atau notifikasi push), persetujuan Anda.
 
 ## 5. Siapa yang menerima data
 
 Kami tidak menjual data pribadi Anda. Penyedia berikut memproses data untuk menjalankan Layanan:
 
 - **Google** untuk masuk akun, AI Gemini, dan pengiriman notifikasi push (Firebase). Permintaan ke Gemini dibuat dengan kunci API moderator, atau dengan kunci kami jika tidak ada kunci tersebut yang tersedia.
-- **Anthropic**: tim kami memakai Claude untuk memeriksa ulang dan mengoreksi acara serta untuk membantu memutuskan, atau memutuskan, hal moderasi. Teks dan gambar unggahan, informasi akun publik, serta alasan dan teks laporan (bukan siapa pengirimnya) dikirim kepadanya.
+- **Anthropic**: tim kami memakai Claude untuk memeriksa ulang dan mengoreksi acara, untuk mengambil informasi acara yang tidak berhasil diselesaikan pemrosesan otomatis kami, serta untuk membantu memutuskan, atau memutuskan, hal moderasi. Teks dan gambar unggahan, informasi akun publik, serta alasan dan teks laporan (bukan siapa pengirimnya) dikirim kepadanya.
 - **Supabase** untuk basis data dan autentikasi.
 - **GitHub** untuk menjalankan pencadangan basis data dan uji pemulihannya, serta tugas moderasi. Data moderasi dienkripsi di log tugas tersebut.
 - **Amazon Web Services** untuk server, penyimpanan berkas, email, dan enkripsi kunci.
@@ -75,6 +87,8 @@ Anda dapat memblokir atau menghapusnya lewat peramban. Akibatnya, fitur masuk mu
 - Item yang Anda hapus, seperti favorit, akun yang diikuti, lokasi tersimpan, atau kunci API, dinonaktifkan dan dapat tetap berada di basis data kami sampai Anda meminta kami menghapusnya.
 - Permintaan untuk dikabari ketika fitur yang diumumkan sudah jadi disimpan sampai Anda mematikan sakelarnya, yang menghapusnya, atau sampai akun Anda dihapus.
 - Entri riwayat dilihat dihapus 90 hari setelah Anda terakhir membuka acaranya, beserta tingkat bacanya. "Hapus semua" menghapus entri yang tersimpan seketika. Mematikan riwayat menghentikan entri baru. Ini tidak bergantung pada pengaturan lain.
+- Urutan Temukan pribadi (hanya jika Anda menyalakannya): daftar yang sudah disusun diganti saat disusun ulang. Mematikan personalisasi menghapus daftar Anda yang tersimpan, tetapi pilihan "Tidak tertarik" dan catatan acara yang sudah ditampilkan tetap disimpan, sehingga berlaku lagi jika Anda menyalakannya kembali. "Atur ulang personalisasi" menghapus daftar tersimpan, pilihan "Tidak tertarik", dan catatan tersebut; favorit, kalender, dan riwayat dilihat tetap ada. Catatan itu memuat paling banyak 2.000 acara terbaru. Dari hari-hari Anda membuka daftar, kami hanya menyimpan sepekan terakhir, beserta waktu terakhir Anda membukanya. Selain itu, catatan-catatan ini tidak punya masa penghapusan otomatis selama Anda memiliki akun.
+- Catatan persetujuan Anda (penerimaan Syarat Layanan dan pilihan personalisasi, beserta versi dokumen dan waktunya) disimpan selama Anda memiliki akun; penghapusan akun secara permanen ikut menghapusnya.
 - Entri kontak pendaftaran dihapus satu hari setelah acara berakhir.
 - Teks unggahan yang tertaut ke acara dihapus 30 hari setelah acara terakhir di antaranya berakhir. Bagian 3 menyebut teks yang belum punya masa penghapusan otomatis.
 - Cadangan basis data dihapus setelah 30 hari.
@@ -90,7 +104,7 @@ Penyedia kami memproses data di luar Indonesia, termasuk di Amerika Serikat.
 
 ## 10. Hak Anda
 
-Anda dapat meminta akses, perbaikan, penghapusan, atau salinan data pribadi Anda, membatasi atau mengajukan keberatan atas pemrosesannya, dan menarik persetujuan. Anda dapat menghapus riwayat dilihat Anda sendiri kapan saja (halaman Pengaturan privasi atau halaman Riwayat dilihat). Saat ini belum ada fitur hapus akun atau ekspor data mandiri, jadi kirim permintaan Anda ke <festdailyapps@gmail.com> dari alamat email akun Anda. Kami akan menjawab dalam jangka waktu yang diwajibkan hukum.
+Anda dapat meminta akses, perbaikan, penghapusan, atau salinan data pribadi Anda, membatasi atau mengajukan keberatan atas pemrosesannya, dan menarik persetujuan. Anda dapat menghapus riwayat dilihat Anda sendiri kapan saja (halaman Pengaturan privasi atau halaman Riwayat dilihat), serta mematikan atau mengatur ulang urutan Temukan pribadi (halaman Pengaturan privasi). Saat ini belum ada fitur hapus akun atau ekspor data mandiri, jadi kirim permintaan Anda ke <festdailyapps@gmail.com> dari alamat email akun Anda. Kami akan menjawab dalam jangka waktu yang diwajibkan hukum.
 
 Anda juga dapat mengadu kepada lembaga pelindungan data pribadi yang berwenang. Hukum lain yang berlaku bagi Anda, seperti GDPR, dapat memberi Anda hak tambahan.
 
@@ -100,7 +114,7 @@ Jika Anda berusia di bawah 18 tahun, gunakan FestDaily hanya dengan izin orang t
 
 ## 12. Perubahan kebijakan
 
-Jika kami mengubah kebijakan ini, kami memperbarui tanggal di bagian atas halaman ini. Kebijakan ini tersedia dalam bahasa Inggris dan bahasa Indonesia. Jika kedua versi berbeda, versi bahasa Indonesia yang berlaku.
+Jika kami mengubah kebijakan ini secara material, kami meminta Anda menyetujui kembali Syarat Layanan pada sebuah layar, di mana Anda juga menyatakan telah membaca kebijakan ini, biasanya saat Anda membuka Layanan lagi setelah perubahan itu. Untuk perubahan yang tidak material, seperti salah ketik atau penjelasan tambahan, kami hanya memperbarui tanggal di bagian atas halaman ini. Kebijakan ini tersedia dalam bahasa Inggris dan bahasa Indonesia. Jika kedua versi berbeda, versi bahasa Indonesia yang berlaku.
 
 ## 13. Kontak
 

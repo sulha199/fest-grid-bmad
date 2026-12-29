@@ -1,11 +1,15 @@
 "use client"
 
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
-import { useGetEventBySlugQuery, useGetInstagramEmbedBySlugQuery, useGetInstagramEmbedForEventQuery, useGetRelatedEventIdsQuery, useGetEventsQuery, useToggleFavoriteMutation, useSetCalendarAdditionsMutation, useResolveScheduleTimezoneMutation, useMeQuery, useGetMySubscriptionsQuery, useSubscribeToAccountMutation, useRemoveSubscriptionMutation, SoftDeleteAction } from "@/generated/graphql"
+import { useGetEventBySlugQuery, useGetInstagramEmbedBySlugQuery, useGetInstagramEmbedForEventQuery, useGetRelatedEventIdsQuery, useGetEventsQuery, useToggleFavoriteMutation, useSetCalendarAdditionsMutation, useResolveScheduleTimezoneMutation, useMeQuery, useGetMySettingsQuery, useGetMySubscriptionsQuery, useSubscribeToAccountMutation, useRemoveSubscriptionMutation, SoftDeleteAction } from "@/generated/graphql"
 import { graphqlClient } from "@/lib/graphql-client"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
+import { discoveryCardAnalytics, FROM_DISCOVERY } from "@/features/discovery/discovery-card-analytics"
+import { confirmFavorite } from "@/features/discovery/favorite-cache"
 import { useLoginPrompt } from "@/components/providers/login-prompt-provider"
+import { useNotInterested } from "@/features/discovery/use-not-interested"
+import { canReturnToList } from "@/features/discovery/can-return-to-list"
 import { BottomBarSlot, EventActionPanel, EventActionsMenu, EventHeaderActions, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, getEventActionLiveEnd, getOpenRegistrationWindow, getRegistrationWindowStatus, RegistrationSheet, formatScheduleDateRange, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
 import { mapGraphQLEventToDetailViewProps, useEventDetailViewLabels, useEventActionPanelLabels, useRegistrationSheetLabels, useEventTiersSectionLabels, ResolvedInstagramEmbed } from "./mapper"
 import { buildEventTiersSection, buildFromPriceText, todayIsoInZone, pickEventTierZone } from "./event-tiers-section"
@@ -22,7 +26,7 @@ import { useTranslations, useLocale } from "next-intl"
 import { usePostHog } from "@festgrid/analytics"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
-import { ChevronLeft, ChevronRight, Flag, Home, PencilLine } from "lucide-react"
+import { ChevronLeft, ChevronRight, EyeOff, Flag, Home, PencilLine } from "lucide-react"
 import { EventPageHeader, MODAL_LOADING_REGION_CLASS, MODAL_SCROLL_REGION_CLASS, PAGE_BODY_TOP_PADDING_CLASS, PAGE_HEADER_ROW_CLASS, PAGE_HEADER_SCROLL_PADDING, PAGE_HEADER_SELECTOR, PAGE_NAV_BUTTON_CLASS, PAGE_ROUND_BUTTON_CLASS } from "./EventPageHeader"
 import { CorrectionDialog } from "./correction-dialog"
 import { ReportDialog } from "./report-dialog"
@@ -95,6 +99,8 @@ const getServerNowSnapshot = (): number | null => null
 export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, isModal = false }) => {
   const router = useRouter()
   const searchParams = useSearchParams()
+  // Story 15.7: `position` and `source` only when this page was opened from the Discovery list.
+  const fromDiscovery = searchParams?.get("fromList") === FROM_DISCOVERY
   const queryClient = useQueryClient()
   const { session } = useAuthSession()
   const { requestLogin } = useLoginPrompt()
@@ -118,6 +124,13 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   const viewerTimezone = useViewerTimezoneState()
   const posthog = usePostHog()
   const t = useTranslations("EventDetailsPage")
+  const tNotInterested = useTranslations("NotInterested")
+  // Story 15.8 AC 15: "Not interested" is offered to a signed-in user while the server switch is on (the same `getMySettings` read, one request per
+  // user and key, as the Discovery list).
+  const { markNotInterested } = useNotInterested()
+  // One return to the list per page, however often the item is activated (review 2026-12-27: a second `back()` can leave the list or the site).
+  const returnedToListRef = useRef(false)
+  const mySettings = useGetMySettingsQuery(graphqlClient, undefined, { enabled: !!session })
   const labels = useEventDetailViewLabels()
   const panelLabels = useEventActionPanelLabels()
   const sheetLabels = useRegistrationSheetLabels()
@@ -293,6 +306,8 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       posthog.capture(data.toggleFavorite.isFavorited ? "event_favorited" : "event_unfavorited", {
         eventId: variables.eventId,
         eventName: data.toggleFavorite.eventId ? typedCached?.eventBySlug?.eventName || "" : "",
+        // Story 15.7: position and source, only when this page was opened from the Discovery list.
+        ...discoveryCardAnalytics(String(variables.eventId), session, fromDiscovery),
       })
       setLiveMessage(data.toggleFavorite.isFavorited ? t("favoriteSuccessAnnouncement") : t("unfavoriteSuccessAnnouncement"))
       
@@ -309,39 +324,9 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
         }
       })
 
-      // Sync whichever list (feed/home/favorites) the user opened this detail view
-      // from -- each list owns its own react-query cache entry, and none of them
-      // are otherwise touched by this mutation.
-      const patchListCache = (queryKeyPrefix: unknown[]) => {
-        queryClient.setQueriesData({ queryKey: queryKeyPrefix }, (old: unknown) => {
-          const typedOld = old as any
-          if (!typedOld?.pages) return typedOld
-          return {
-            ...typedOld,
-            pages: typedOld.pages.map((page: any) => {
-              if (!page?.events?.items) return page
-              return {
-                ...page,
-                events: {
-                  ...page.events,
-                  items: page.events.items.map((item: any) => {
-                    if (item.id !== variables.eventId) return item
-                    return { ...item, isFavorited: data.toggleFavorite.isFavorited, favoriteCount: data.toggleFavorite.favoriteCount }
-                  }),
-                },
-              }
-            }),
-          }
-        })
-      }
-
-      // `setQueriesData` matches by key PREFIX (no `exact: true` given), so the
-      // ["events"] filter already reaches both home's ["events", {...}] queries
-      // AND feed's ["events", "feed", {...}] queries in one call -- patching
-      // ["events", "feed"] separately would double-apply the favoriteCount
-      // delta to the feed cache.
-      patchListCache(["events"])
-      patchListCache(["favoriteEvents"])
+      // Sync every cached list (feed, home, favorites, the pinned Discovery list) through the one helper the list page uses too
+      // (`favorite-cache.ts`), with the server's own count: one mechanism, so the list behind an open modal and this page cannot diverge.
+      confirmFavorite(queryClient, String(variables.eventId), data.toggleFavorite.isFavorited, data.toggleFavorite.favoriteCount)
     },
   })
 
@@ -406,6 +391,8 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
         posthog.capture(result.isAddedToCalendar ? "event_added_to_calendar" : "event_removed_from_calendar", {
           eventId: variables.eventId,
           scheduleId: result.scheduleId,
+          // Story 15.7 AC 11 names added-to-calendar only (not removed): position and source when opened from Discovery.
+          ...(result.isAddedToCalendar ? discoveryCardAnalytics(String(variables.eventId), session, fromDiscovery) : {}),
         })
       })
     },
@@ -1297,7 +1284,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
           onOpenChange: setIsCalendarDialogOpen,
           triggerRef: calendarTriggerRef,
           // The opening control can be gone on close (the event ended, the panel variant swapped): focus goes to the header kebab.
-          getFallbackFocus: () => document.querySelector<HTMLElement>("[data-event-actions-menu]"),
+          getFallbackFocus: () => document.querySelector<HTMLElement>("[data-event-detail-menu]"),
         },
         // Ended event (owner, 2026-12-05): the notice above the title and a favorite and share row under it; the page route hides
         // both at lg, where the side card shows the ended state.
@@ -1411,7 +1398,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     // The menu item unmounts with the menu: the kebab is what a closed sign-in popup hands focus back to.
     if (!session) {
       // The event popup can sit on top of the event page: its kebab is the last one in the document.
-      const kebabs = document.querySelectorAll<HTMLElement>("[data-event-actions-menu]")
+      const kebabs = document.querySelectorAll<HTMLElement>("[data-event-detail-menu]")
       kebabs[kebabs.length - 1]?.focus()
     }
     openAfterSignIn(open)
@@ -1420,8 +1407,28 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     { label: t("correctDataMenuItemLabel"), onClick: openFromKebab(() => setIsCorrectionDialogOpen(true)), icon: <PencilLine aria-hidden="true" /> },
     { label: t("reportMenuItemLabel"), onClick: openFromKebab(() => setIsReportDialogOpen(true)), icon: <Flag aria-hidden="true" />, destructive: true },
   ]
+  // Story 15.8 AC 15: the item comes after the existing ones, so their order and keyboard behaviour stay. It sends the mutation, then
+  // returns to the list the page was opened from (`fromList=discovery`), where the card is already gone; with no list context the user stays.
+  if (session && eventId && mySettings.data?.mySettings?.personalizationAvailable === true) {
+    kebabItems.push({
+      label: tNotInterested("menuItem"),
+      onClick: () => {
+        // A repeated activation gets the first call's answer (one save, one toast) and a ref lets only one of them go back. `back()` only when
+        // the list is really behind this page (a reload or a pasted link keeps `fromList=discovery` in the URL but has no list to return to).
+        // The page is the one at the tap: if the user closed the modal or moved on while the save ran, `back()` would pop another page.
+        const pathAtTap = window.location.pathname
+        void markNotInterested(eventId).then((stored) => {
+          if (!stored || !fromDiscovery || returnedToListRef.current || !canReturnToList() || window.location.pathname !== pathAtTap) return
+          returnedToListRef.current = true
+          router.back()
+        })
+      },
+      icon: <EyeOff aria-hidden="true" />,
+      destructive: false,
+    })
+  }
   const showKebab = !isPending && !error && !!mappedProps
-  const pageKebab = showKebab ? <EventActionsMenu items={kebabItems} triggerLabel={t("moreActionsButtonLabel")} triggerClassName={PAGE_ROUND_BUTTON_CLASS} /> : null
+  const pageKebab = showKebab ? <EventActionsMenu items={kebabItems} triggerLabel={t("moreActionsButtonLabel")} triggerClassName={PAGE_ROUND_BUTTON_CLASS} detail /> : null
   // Owner prototype 2026-12-20: on phones Share and Favorite sit in the floating header (the bar is status + CTA); from `lg` the side card has them.
   const pageHeaderActions = (
     <>
@@ -1436,6 +1443,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       items={kebabItems}
       triggerLabel={t("moreActionsButtonLabel")}
       triggerClassName={PAGE_ROUND_BUTTON_CLASS}
+      detail
     />
   ) : null
 

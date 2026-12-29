@@ -127,6 +127,8 @@ test('Query.discovery (Story 15.4)', async (t) => {
 
   const [me] = await db.insert(users).values({ email: `discovery-154-${Math.random()}@example.com`, name: 'Discovery', role: 'user' }).returning();
   createdUserIds.push(me.id);
+  // Story 17.1: personalization is off by default, so this user's switch is written ON directly (a fixture, not the API; the row goes with the user).
+  await db.insert(userSettings).values({ userId: me.id, personalizationEnabled: true });
   // The caller marked e8 Not interested, and e10 (merged into e9), so e9 is out through its loser.
   await db.insert(eventNotInterested).values([{ userId: me.id, eventId: e8 }, { userId: me.id, eventId: e10 }]);
   const generatedAt = new Date('2036-03-10T01:00:00Z');
@@ -269,6 +271,7 @@ test('Query.discovery (Story 15.4)', async (t) => {
     // No Not interested marks, so the one difference the list and Discovery may show is the pipeline's own.
     const [viewer] = await db.insert(users).values({ email: `discovery-154-d-${Math.random()}@example.com`, name: 'Reporter', role: 'user', timezone: 'Asia/Jakarta' }).returning();
     createdUserIds.push(viewer.id);
+    await db.insert(userSettings).values({ userId: viewer.id, personalizationEnabled: true });
     await db.insert(reports).values({ eventId: e2, reporterUserId: viewer.id, reason: 'cancelled' });
     await db.insert(discoveryBuckets).values({
       userId: viewer.id, anytimeIds: [e2, e1, e3], todayIds: [e2, e1], next7Ids: [e2, e1, e3], forDay: '2036-03-10', generatedAt, builtBy: 'ON_DEMAND', algoVersion: 1,
@@ -331,8 +334,9 @@ test('Query.discovery (Story 15.4)', async (t) => {
     try {
       assert.strictEqual((await ok({ list: 'ANYTIME' })).discovery.source, 'DATE');
     } finally {
-      await db.delete(userSettings).where(eq(userSettings.userId, me.id));
+      await db.update(userSettings).set({ personalizationEnabled: true }).where(eq(userSettings.userId, me.id));
     }
+    // Story 17.1: a user with NO settings row reads off, so the date order is served (it was the stored list before the default changed).
     const [other] = await db.insert(users).values({ email: `discovery-154-b-${Math.random()}@example.com`, name: 'No row', role: 'user' }).returning();
     createdUserIds.push(other.id);
     mockUser = { userId: other.id, role: 'user' };
@@ -346,6 +350,7 @@ test('Query.discovery (Story 15.4)', async (t) => {
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
     const [other] = await db.insert(users).values({ email: `discovery-154-c-${Math.random()}@example.com`, name: 'Empty bucket', role: 'user' }).returning();
     createdUserIds.push(other.id);
+    await db.insert(userSettings).values({ userId: other.id, personalizationEnabled: true });
     await db.insert(discoveryBuckets).values({
       userId: other.id, anytimeIds: [], todayIds: [e4, e5], next7Ids: [], forDay: '2036-03-10', generatedAt, builtBy: 'ON_DEMAND', algoVersion: 1,
     });
@@ -610,6 +615,7 @@ test('Query.discovery merge chains (Story 15.4, AD-64 rule 1: depth capped at 5)
   }
   const winner = chain[6];
   const [viewer] = await db.insert(users).values({ email: `discovery-154-chain-${Math.random()}@example.com`, name: 'Chain', role: 'user' }).returning();
+  await db.insert(userSettings).values({ userId: viewer.id, personalizationEnabled: true });
   t.after(async () => {
     mockUser = null;
     mockNow = null;

@@ -4,7 +4,7 @@ import { createSchema, createYoga } from 'graphql-yoga';
 import * as fs from 'fs';
 import * as path from 'path';
 import { eq, inArray, like, sql } from 'drizzle-orm';
-import { users, events, schedules } from '@festgrid/database';
+import { users, events, schedules, userSettings } from '@festgrid/database';
 import { resolvers } from './resolvers.js';
 import { db, enableQueryDebug, resetExecutedQueryCount, getExecutedQueryCount } from '../db/client.js';
 import { snapshotUserSettingsUserIds, deleteUserSettingsCreatedSince } from '../lib/test-support/user-settings-cleanup.js';
@@ -60,6 +60,8 @@ test('Query.discovery, signed out (Story 15.6)', async (t) => {
   const ended = await seed('ended', '2036-03-01', null);
   const [me] = await db.insert(users).values({ email: `anon-discovery-${Math.random()}@example.com`, name: 'Anon', role: 'user' }).returning();
   createdUsers.push(me.id);
+  // Story 17.1: personalization is off with no settings row; this signed-in user's switch is written ON (a fixture; the row goes with the user).
+  await db.insert(userSettings).values({ userId: me.id, personalizationEnabled: true });
   const ours = (ids: string[]) => ids.filter((id) => created.includes(id));
   const generatedAt = new Date('2036-03-10T01:00:00.000Z');
   const storeRow = () => writeAnonymousBucket({ lists: { anytime: [far, near, later, ended], today: [], next7: [far, near] }, forDay: '2036-03-10', generatedAt, builtBy: 'DAILY' });

@@ -1,6 +1,8 @@
 // The `reextract` queue of the moderation bridge's client: `bridge.mjs --queue reextract` hands over to this file.
 //
 //   node bridge.mjs export   --queue reextract --slugs a,b --out DIR [--rescrape auto|always|never]
+//   node bridge.mjs export   --queue reextract --pending 3 --out DIR [--exclude id,id]
+//                            (the posts waiting for a Claude re-read, at most 5; --exclude leaves out the ids this run already saw)
 //   node bridge.mjs validate --queue reextract --export DIR/export.json --shortcode X --payload payload.json --out FILE
 //   node bridge.mjs apply    --queue reextract --export DIR/export.json --shortcode X --payload payload.json --out FILE
 //
@@ -20,8 +22,8 @@ const DEFAULT_TIMEOUT_MINUTES = 65;
 export function parseArgs(argv) {
   const [op, ...rest] = argv;
   if (!['export', 'validate', 'apply'].includes(op)) throw new BridgeError('usage: bridge.mjs <export|validate|apply> --queue reextract [...]');
-  const required = op === 'export' ? ['queue', 'slugs', 'out'] : ['queue', 'export', 'shortcode', 'payload', 'out'];
-  const known = [...required, 'timeout-minutes', ...(op === 'export' ? ['rescrape'] : [])];
+  const required = op === 'export' ? ['queue', 'out'] : ['queue', 'export', 'shortcode', 'payload', 'out'];
+  const known = [...required, 'timeout-minutes', ...(op === 'export' ? ['slugs', 'pending', 'exclude', 'rescrape'] : [])];
   const options = {};
   for (let i = 0; i < rest.length; i += 2) {
     const name = rest[i].replace(/^--/, '');
@@ -29,6 +31,7 @@ export function parseArgs(argv) {
     options[name] = rest[i + 1];
   }
   for (const name of required) if (!options[name]) throw new BridgeError(`--${name} is required`);
+  if (op === 'export' && Boolean(options.slugs) === Boolean(options.pending)) throw new BridgeError('export takes --slugs or --pending');
   return { op, ...options };
 }
 
@@ -52,6 +55,7 @@ export function payloadRequest(exported, shortcode, payload) {
     caption: post.caption,
     imagesRead: post.images.filter((image) => image.file).length,
     imagesAvailable: post.slidesKnown,
+    outcome: payload.outcome,
   };
   return { shortcode, keyTag: post.keyTag, payload: sealInput(full, Buffer.from(post.payloadKey, 'base64'), shortcode) };
 }
@@ -85,7 +89,11 @@ export async function runReextract(argv, { env = process.env, ghCall = gh, wait,
   const { runTag, publicKey, privateKey } = createRunKeys('mb', now);
   const request =
     options.op === 'export'
-      ? { slugs: options.slugs, ...(options.rescrape ? { rescrape: options.rescrape } : {}) }
+      ? {
+          ...(options.pending ? { pending: options.pending } : { slugs: options.slugs }),
+          ...(options.exclude ? { exclude: options.exclude } : {}),
+          ...(options.rescrape ? { rescrape: options.rescrape } : {}),
+        }
       : payloadRequest(JSON.parse(readFileSync(options.export, 'utf8')), options.shortcode, JSON.parse(readFileSync(options.payload, 'utf8')));
   const inputs = {
     op: options.op,
@@ -114,12 +122,15 @@ export function summarize(result) {
     return [
       ...result.posts.map(
         (p) =>
-          `#${p.index} ${p.url} shortcode=${p.shortcode} caption=${p.captionSource ?? 'none'} images=${p.images.filter((i) => i.file).length}/${p.slidesKnown} scrape=${p.rescrape.done ? p.rescrape.result : p.rescrape.result === 'refused' ? 'refused' : 'no'} events=${p.linkedEvents.length}${p.chainInFlight ? ' CHAIN IN FLIGHT' : ''}`
+          `#${p.index} ${p.url} shortcode=${p.shortcode} caption=${p.captionSource ?? 'none'} images=${p.images.filter((i) => i.file).length}/${p.slidesKnown} scrape=${p.rescrape.done ? p.rescrape.result : p.rescrape.result === 'refused' ? 'refused' : 'no'} events=${p.linkedEvents.length}${p.waiting ? ` id=${p.postId} waiting=${p.waiting.reason} claimed=${p.waiting.claimedEvents ?? 'unknown'}` : ''}${p.chainInFlight ? ' CHAIN IN FLIGHT' : ''}`
       ),
       ...(result.notFound.length ? [`slugs not found: ${result.notFound.join(', ')}`] : []),
       ...(result.noPost.length ? [`slugs with no post: ${result.noPost.join(', ')}`] : []),
+      ...(result.failed?.length ? [`could not be exported, post ids: ${result.failed.join(', ')}`] : []),
+      ...(result.posts.length === 0 && !result.notFound.length && !result.noPost.length && !result.failed?.length ? ['no post is waiting'] : []),
     ].join('\n');
   }
+  if (result.dismissed) return result.applied ? `dismissed (${result.dismissed}): out of the queue` : `dismissal (${result.dismissed}) is valid, nothing written`;
   if (result.op === 'validate') {
     if (!result.valid) return `payload INVALID:\n${result.errors.join('\n')}`;
     const tiers = {};
@@ -127,5 +138,5 @@ export function summarize(result) {
     const count = (kind) => result.pairing.items.filter((i) => i.kind === kind).length;
     return `items=${result.preview.events.length} reuse=${count('reuse')} new=${count('new')} orphans=${result.pairing.orphanEventIds.length} dedup=${JSON.stringify(tiers)}`;
   }
-  return result.applied ? `applied: ${result.rollback.createdEventIds.length} new event(s), ${result.events.length} linked` : `NOT applied: ${result.errors.join('; ')}`;
+  return result.applied ? `applied: ${result.rollback.createdEventIds.length} new event(s), ${result.events.length} linked${result.marked === false ? ' (still in the queue)' : ''}` : `NOT applied: ${result.errors.join('; ')}`;
 }

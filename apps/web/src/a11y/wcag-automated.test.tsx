@@ -290,6 +290,17 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
     expect(violations, '\n' + describeViolations(violations)).toEqual([]);
   });
 
+  // Story 15.8 AC 15, AC 18 (review 2026-12-27): the new "Not interested" item in the detail page's menu.
+  it('event page header kebab with the Not interested item: zero axe violations open, the item is third, named once, its icon hidden', async () => {
+    render(<PageHeaderHarness listContext withKebab withNotInterested />);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    const items = screen.getAllByRole('menuitem');
+    expect(items.map((i) => i.textContent)).toEqual(['Correct Data', 'Report', 'Not interested']);
+    expect(items[2]!.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    const violations = await wcagViolations(document.body);
+    expect(violations, '\n' + describeViolations(violations)).toEqual([]);
+  });
+
   // Review patch 3 (slice C6a): the event page route's sticky header (Back, Previous, Next as round icon buttons).
   it.each([true, false])('event page header, list context %s: zero axe violations, every control named, decorative icons hidden', async (listContext) => {
     const { container } = render(<PageHeaderHarness listContext={listContext} />);

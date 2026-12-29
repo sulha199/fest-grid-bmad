@@ -105,6 +105,41 @@ describe('EventListView', () => {
     expect(screen.getByText('No events found')).toBeInTheDocument();
   });
 
+  it('shows the loading state, not the empty state, while the next page is fetched and no card is shown (Story 15.8 review)', () => {
+    render(
+      <EventListView
+        status="success"
+        events={[]}
+        emptyState={<div data-testid="custom-empty">No events found</div>}
+        getCardProps={() => ({})}
+        sentinelRef={vi.fn()}
+        isFetchingNextPage={true}
+        hasNextPage={true}
+        loadingMoreLabel="Loading more..."
+        endOfListLabel="You've reached the end of the list."
+      />
+    );
+    expect(screen.queryByTestId('custom-empty')).not.toBeInTheDocument();
+  });
+
+  it('wraps each card with cardWrapper when given (Story 15.7), and renders as before without it', () => {
+    render(
+      <EventListView
+        status="success"
+        events={mockEvents}
+        emptyState={<div>Empty</div>}
+        getCardProps={() => ({})}
+        cardWrapper={(event, card) => <div data-testid={`wrap-${event.id}`}>{card}</div>}
+        sentinelRef={vi.fn()}
+        isFetchingNextPage={false}
+        loadingMoreLabel="Loading more..."
+        endOfListLabel="End"
+      />
+    );
+    expect(screen.getByTestId('wrap-1')).toHaveTextContent('Summer Fest');
+    expect(screen.getByTestId('wrap-2')).toHaveTextContent('Winter Fest');
+  });
+
   it('renders success grid and derives schedules correctly (main schedule, then fallback)', () => {
     render(
       <EventListView

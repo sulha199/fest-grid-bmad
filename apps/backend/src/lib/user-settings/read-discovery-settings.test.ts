@@ -21,9 +21,9 @@ test('readDiscoverySettings', async (t) => {
     return u;
   }
 
-  await t.test('a user with no settings row reads both true and no row is created', async () => {
+  await t.test('a user with no settings row reads personalization false (Story 17.1, AD-68) and history true, and no row is created', async () => {
     const user = await createUser();
-    assert.deepEqual(await readDiscoverySettings(user.id), { personalizationEnabled: true, keepViewHistory: true });
+    assert.deepEqual(await readDiscoverySettings(user.id), { personalizationEnabled: false, keepViewHistory: true });
     const rows = await db.select().from(userSettings).where(eq(userSettings.userId, user.id));
     assert.equal(rows.length, 0, 'the reader never creates a row');
   });
@@ -32,16 +32,18 @@ test('readDiscoverySettings', async (t) => {
     assert.deepEqual(await readDiscoverySettings(randomUUID()), { ...DISCOVERY_SETTINGS_DEFAULTS });
   });
 
-  await t.test('a row with false values reads false', async () => {
+  await t.test('a row with false values reads false, and a row with personalization true reads true', async () => {
     const user = await createUser();
     await db.insert(userSettings).values({ userId: user.id, personalizationEnabled: false, keepViewHistory: false });
     assert.deepEqual(await readDiscoverySettings(user.id), { personalizationEnabled: false, keepViewHistory: false });
+    await db.update(userSettings).set({ personalizationEnabled: true }).where(eq(userSettings.userId, user.id));
+    assert.deepEqual(await readDiscoverySettings(user.id), { personalizationEnabled: true, keepViewHistory: false });
   });
 
   await t.test('the two flags are read independently', async () => {
     const user = await createUser();
     await db.insert(userSettings).values({ userId: user.id, keepViewHistory: false });
-    assert.deepEqual(await readDiscoverySettings(user.id), { personalizationEnabled: true, keepViewHistory: false });
+    assert.deepEqual(await readDiscoverySettings(user.id), { personalizationEnabled: false, keepViewHistory: false });
   });
 
   await t.test('a new settings row (getOrCreate shape: only the column defaults) agrees with DISCOVERY_SETTINGS_DEFAULTS', async () => {

@@ -115,10 +115,9 @@ test('uuid[] and date[] columns are arrays that are never null; the anonymous bu
   expect(column('discovery_buckets', 'daily_run_at')?.is_nullable).toBe('YES');
 });
 
-test('user_settings has both flags as boolean NOT NULL DEFAULT true (AC 1, AC 5)', () => {
-  for (const name of ['personalization_enabled', 'keep_view_history']) {
-    expect(column('user_settings', name)).toMatchObject({ data_type: 'boolean', is_nullable: 'NO', column_default: 'true' });
-  }
+test('user_settings has both flags as boolean NOT NULL; personalization defaults false since Story 17.1 (AD-68), the history switch true (AC 1, AC 5)', () => {
+  expect(column('user_settings', 'personalization_enabled')).toMatchObject({ data_type: 'boolean', is_nullable: 'NO', column_default: 'false' });
+  expect(column('user_settings', 'keep_view_history')).toMatchObject({ data_type: 'boolean', is_nullable: 'NO', column_default: 'true' });
 });
 
 test('each CHECK of the migration rejects its bad value, and the limit itself is stored', async () => {
@@ -235,12 +234,12 @@ test('a uuid[] and a date[] round trip through Drizzle', async () => {
   });
 });
 
-test('a new user_settings row reads true for both flags', async () => {
+test('a new user_settings row reads false for personalization (Story 17.1) and true for the history switch', async () => {
   await inRolledBackTransaction(async (tx) => {
     const { userId } = await seedUserAndEvent(tx);
     await tx.insert(userSettings).values({ userId });
     const [row] = await tx.select().from(userSettings).where(eq(userSettings.userId, userId));
-    expect(row.personalizationEnabled).toBe(true);
+    expect(row.personalizationEnabled).toBe(false);
     expect(row.keepViewHistory).toBe(true);
   });
 });

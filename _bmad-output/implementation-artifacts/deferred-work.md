@@ -1763,6 +1763,13 @@ Not implemented here per this investigation's explicit scope (investigation only
 - A mark made while a build runs is not seen by that build's ranking (it is dropped at read time and by the next build); acceptable, noted.
 - `setNotInterested(value: false)` is not blocked by the switch and has no `NOT_FOUND`; a client cannot tell "no mark existed" from "removed".
 
+## Deferred from: Story 15.8, web part (2026-12-27)
+
+- The card's three dots have no parity prototype frame and no `packages/visual-audit` manifest entry: AC 13's sentence "the parity prototype of the card and its manifest entry get the three dots" is not done. The only design source is the PNG mockup `kartu-titik-tiga.png` (option A); the frames under `design-artifacts/UX-festgrid-run-1/prototypes/neobrutalism/frames/` are the owner's markup, generated unchanged and checked by `compare-frames.mjs`, and the prototype-parity skill forbids editing `design-artifacts/`. Owner, 2026-12-27 (asked in the dev session): defer to a `bmad-ux` run that supplies a frame; then add the entry (anchors: the dots box beside the status pill, its 44 px hit area) and record the geometry. Until then the dots are covered by the component tests, the three a11y suites and the geometry rule in `frontend-ui.md`. The three existing grid parity entries were re-run after the change: no new difference (the remaining 7 differences in this sandbox are the prototype's Font Awesome icons that cannot load offline).
+- `useNotInterested` keeps the Undo toast up while the save is in flight (the card leaves at once, AC 14) and takes it down on a failed save; between the two a user can press "Urungkan" and the Undo then waits for the save (calls are chained per event). No cancel of an in-flight save.
+- The title-row count (`totalCount`) is lowered by the dismissed cards that are on screen only; a dismissed card that was not loaded yet is not known to the client, and the next first call or refresh reads the server's own count.
+- Dismissed ids live in memory for the visit (`dismissedIds`): a mark made on another device, or a reload, shows through the server only. By design (contracts 4.2).
+
 ## Deferred from: Story 15.9 (2026-12-26)
 
 - The second batch of a visit is refused in practice: AD-66 rule 6 puts batches under the 30-minute rule, and the inline build, a refresh or a first batch has just claimed a slot. Decide from production figures whether batches need their own interval or budget (`exemption`, or a separate counter).
@@ -1771,12 +1778,23 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `recordDiscoveryRead` runs two statements on a first call (open days, discovered); one combined upsert would save one statement if the count matters.
 - Closed by Story 15.9: the duplicate user-settings read of `recordDiscoveryRead` (the result is passed in) and the signed-in `ids` label `source: OWN` without reading the user's setting.
 
+## Deferred from: Story 15.9, web part (2026-12-27)
+
+- The threshold is met at once when a stored bucket holds 30 ids or fewer (20 or fewer remain after the first 10 cards), so a batch is asked for on load. When that first read also built the bucket inline, the budget slot is only minutes old and the batch is refused (the known consequence of AD-66 rule 6, entry above); the client then continues in date order and does not ask again. Measure the answered share on production before deciding on a separate interval.
+- A batch answer that arrives after the date continuation has begun is dropped (new entries would sit ahead of cards already shown); its ids come back in date order if they fit the window. The call has already counted toward the two per visit. An answer that lands while the first continuation request is still in flight (the continuation still empty) is not dropped: it is appended, the list epoch is bumped and that request is asked again.
+
 ## Deferred from: Story 15.10 (2026-12-26)
 
 - `resetPersonalization` and the personalization switch use the request clock for `reset_at` and `inputs_changed_at`; two API Lambdas with a skew can order a reset and a build wrongly by that skew (a build read just after the reset may be revoked, or a read just before it may write at most 50 ids). Not measured; acceptable at the expected skew of milliseconds.
 - Turning personalization on builds nothing; the first read after it builds inline (one on-demand slot). If production figures show many users flipping the switch, decide whether the settings call should warm the bucket.
 - A reset does not clear `user_discovery_state.open_days`, `last_opened_at` or the daily-failure columns (they are not personal signals of ranking, and the daily run reads them); decide with the counsel review whether FR153's "discovered record" wording must also cover them.
 - Closed by Story 15.10: the discovered write now compares `reset_at` (Story 15.9's entry "a read that finishes just before `resetPersonalization`").
+
+## Deferred from: Story 15.10, web part (2026-12-27)
+
+- The legal documents (`apps/web/content/legal/{terms,privacy}.{en,id}.md`) do not mention personalization. The panel, the reset and the personalized order are reachable only while the server switch is on (off by default, owner turns it on after the counsel review), so `Legal docs: no change` was recorded for the web part. The release that turns the switch on must add the Personalization Data text (FR149, FR153: what is used, the switch, the reset, what a reset keeps) to all four files and set `lastUpdated`.
+- The toast "Personalisasi diatur ulang" is still `[ASSUMPTION]` in `EXPERIENCE.md` (not owner-confirmed); the same release should confirm it.
+- The Playwright spec `e2e/personalization-settings.spec.ts` was not run (needs the auth storage state and a stack with the server switch on).
 
 ## Deferred from: code review of story-15-10-control-personalization-in-settings, round 2 (2026-12-26)
 
@@ -1865,3 +1883,56 @@ Not implemented here per this investigation's explicit scope (investigation only
 - The counter has no epoch: after a table that is emptied and recreated at `(0, 0)`, or a restore, the sum can return to a value a client holds; after a restore or `pg_upgrade` a transaction id can meet a leftover un-folded `xact_id`. AD-71 rule 8 accepts a bulk restore; an epoch in the base row is a spine change.
 - The version read has no timeout of its own and sits on the single `max: 1` connection before the search; the triggers are measured for one extraction write only, with no bulk case (backfill, pin repair, `mergeEvents`, cascade delete).
 - Minor: `xactId` typed `bigint({ mode: 'number' })`; `has_function_privilege` tested for `public` only (not `anon`, `authenticated`, `service_role`); the ordering test matches SQL text by regex; no test asks for `catalogueVersion` through an alias, a fragment or with `totalCount`.
+
+## Deferred from: Story 17.1 (2026-12-27)
+
+- The hot path trusts the flag, not the consent table: a future writer that sets `personalization_enabled` outside the one transaction function would bypass the consent. The single-writer ratchet (`user-consents-single-writer.ratchet.test.ts`) is the guard; if a second writer is ever needed, add a read of `user_consents` to `isPersonalizationOnFor`.
+- `PERSONALIZATION` consent stays active across a new legal version by design (accepting a version changes no choice); if counsel requires re-consent after a material change, a version bump would have to withdraw it, and Story 17.1a's screen would have to show the optional box again.
+- The status read and the accept use the request clock (`accepted_at`, `withdrawn_at`); two API Lambdas with a skew can order a withdrawal a few milliseconds before the acceptance it ends. No CHECK forbids it on purpose.
+- `acceptConsent(personalization: true)` is accepted while the server switch is off (nothing is built); decide with Story 17.1a whether the API should also refuse it, once the web hides the box with the switch off.
+
+## Deferred from: code review of story-17-1-require-consent-on-a-screen-after-the-first-sign-in (2026-12-27)
+
+- The single-writer ratchet of `user_consents` is a text scan: `.set(variable)` and files under `lib/test-support/` pass it.
+- "One active `PERSONALIZATION` row per user" is held by the discovery lock and a `NOT EXISTS`, not by an index.
+- `apps/web/fix-codegen.js` removes the duplicate `UpdateUserSettingsInput` by matching its first field; a new field sorting before `adultConfirmed` would break the match.
+- A soft-deleted user with a live session can still write a consent row (same as other mutations).
+
+## Deferred from: code review of story-15-10-control-personalization-in-settings, web part (2026-12-27)
+
+- After the switch goes off or after a reset, `resetDiscoveryClientState` empties the pinned list and the `['discovery']` queries of the tab that made the change only (the store is in memory). A second tab of the same browser keeps showing the old personal order until it reloads or the user signs out. This follows from the design of Story 15.7's in-memory store; a `BroadcastChannel` or a refetch of `getMySettings` on focus would fix it (`FIND-261227-zew`).
+
+## Deferred from: code review of story-15-10-control-personalization-in-settings, web part, round 2 (2026-12-28)
+
+- A save or reset in flight while the session changes resumes in the new visit: `resetDiscoveryClientState` clears the new visit's pinned list and `setQueryData` writes into a settings key without a user id; Story 15.8 flows compare `visitGeneration()`, `use-personalization-controls.ts` does not.
+- The panel is mounted conditionally; a failed or `personalizationAvailable: false` refetch of `getMySettings` during a save or reset replaces the page or removes the panel, losing focus and the blocking loader mid-work.
+- A reset whose answer is lost after the server applied it shows "Could not save" and leaves the client list unchanged until the next read.
+- Before the server switch is turned on: add the Personalization Data text (FR149, FR153) to `apps/web/content/legal/{terms,privacy}.{en,id}.md`, and reconcile the default of `personalization_enabled`: the spine (AD-68 amended, AD-76) says `false`, the column, the story and the web fallback say `true`; owner answer 2026-12-28: keep `true` until Epic 17.
+
+## Deferred from: slice review C17 (round 1) (2026-12-28)
+
+Full list with file:line in `slice-ledgers/C17-review-1.md`, section Deferred. Summary: analytics `position` drifts after a dismissal; Undo after a refresh that dropped the id; continuation offset with a dismissal in flight; empty state without a sentinel after a zero-card page; refresh "changed" check during a dismissal; a save in flight when a reset finishes; arm freeze on the 3 s settings timeout; detail Next/Previous after Not interested without going back; two "list behind me" predicates and a heavy passive reader on every detail page; import-time store subscription; card dots geometry, bare `z-30` and the shared list view skeleton and wrapper; `brand` item flag; duplicated switch/dialog logic in the Privacy panels; global touchmove and overscroll style; `Infinity` cache keys; identical card-dots names; Discover/Discovery wording; story 15.8 task 11.2 and e2e a11y specs not extended; legal note for `discovery_card_impression`.
+
+## Deferred from: slice review C17 (round 2) (2026-12-28)
+
+Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. Summary: an anonymous request in flight at the first sign-in can re-pin the store as anonymous; the "all loaded cards dismissed" effect never retries after a failed or stale fetch; the focus slot after Undo indexes pinned ids, not rendered cards; a favorite toggle racing an in-flight page; a queued save dropped on a same-account `clear()`; an error toast after a reversed save; the title-row count with an unloaded dismissed id; `dismissedIds` lost by the first pin; impressions and visit day not keyed by viewer; a viewer timezone that changes after settling; a refresh that settles after the page was left; pull gesture cancelled by an upward jitter while idle; no browser, keyboard or screen-reader coverage of the new overlays and the Privacy panel; "personalization off" gate simulated only with `source: DATE`.
+
+## Deferred from: Story 17.1a (2026-12-28)
+
+- Server-side enforcement of the terms is still the backlog row `FIND-261227-s2r`: a client that skips the screen can still call every other mutation.
+- The gate asks once per page load; a user who keeps a tab open across a legal version change sees the screen at the next page load only.
+- The screen is not in `design-artifacts/` yet (EXPERIENCE.md, DESIGN.md): the next `bmad-ux` run records it.
+- Closed by Story 17.1a: the web fallback of `personalizationEnabled` is `false` (the "reconcile the default" item of the story-15-10 round 2 section) and the Personalization Data text is in the four legal files. Decided with 17.1a: the API still accepts `acceptConsent(personalization: true)` while the server switch is off (nothing is built then); the web never draws the box in that case.
+- The optional box waits for `getMySettings`; while that read is pending the screen draws the group invisibly at its real height and "Continue" waits (at most 3 s), so a screen whose settings read fails or says "not available" shows a gap of that height until the answer (or the 3 s) ends the wait. (Follow-up round: no longer a blank placeholder.)
+
+## Deferred from: quick-dev of extraction-requeue (2026-12-28)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-extraction-requeue.md`
+  summary: Events written by a Claude re-read (queue or on request) get no post-extraction call, so they lack location keywords, core event name, activity type, registration audience, participation mode and tiers.
+  evidence: `lib/moderation-bridge/reextract/run.ts` builds the preview straight from the payload; only `generate-reextraction-preview.ts` and `process-ai-job.ts` make that call. Existing bridge behaviour, now also reaching posts that never had events.
+- source_spec: `_bmad-output/implementation-artifacts/spec-extraction-requeue.md`
+  summary: A passing fault between the reruns of a cut-off answer replaces the recorded reason, so the next request drops back to the small cap, and a post whose last failure is that fault is requeued daily instead of reaching the Claude queue.
+  evidence: `usesLargeOutputCap` reads only the last recorded reason and the attempt count; bounded by 5 attempts a day and the 14 day window.
+- source_spec: `_bmad-output/implementation-artifacts/spec-extraction-requeue.md`
+  summary: A post given up with `invalid_credential` is counted in the warning email but never requeued, so fixing the key alone does not process it.
+  evidence: `get-users-with-stale-queued-posts.ts` counts the reason, `REQUEUE_TRANSIENT_SITUATIONS` does not hold it. Rare: a rejected key usually ends as `rate_limited` in the key loop.

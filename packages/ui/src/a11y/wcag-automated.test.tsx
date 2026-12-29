@@ -8,6 +8,9 @@
  * the DOM", not "WCAG compliant".
  */
 import React from 'react';
+import { DiscoveryTitleRow } from '../features/events/DiscoveryTitleRow';
+import { PullToRefreshIndicator } from '../features/events/PullToRefreshIndicator';
+import { EventActionsMenu as ListOptionsMenu, PLAIN_OVERFLOW_TRIGGER_CLASS } from '../features/events/EventActionsMenu';
 import { comingSoonProps } from './coming-soon-support';
 import { ComingSoonDialog } from '../core/coming-soon-dialog';
 import { ContactSectionHarness, contactLabelsId, phoneOption, whatsAppOption, FIXTURE_NUMBER } from './registration-contact-support';
@@ -703,5 +706,39 @@ describe('axe: the price section (Story 12.6 Part B)', () => {
   it('the side card with the "from" line has no violations', async () => {
     const { container } = render(<EventActionPanel variant="aside" actions={registerActions} favorite={{ isFavorited: false, onToggle: vi.fn() }} onShare={vi.fn()} labels={panelLabels} fromPriceText="From Rp50.000" registration={registrations.plain} />);
     await expectNoViolations(container);
+  });
+});
+
+const pullLabels = { pullStart: 'Keep pulling to refresh', pullArmed: 'Release to refresh', pullCancelHint: 'Slide up to cancel', building: 'Building your list…' };
+const listOptions = <ListOptionsMenu items={[{ label: 'Refresh', onClick: () => undefined, brand: true }]} triggerLabel="List options" triggerClassName={PLAIN_OVERFLOW_TRIGGER_CLASS} />;
+
+describe('Discovery list options and pull indicator (Story 15.7)', () => {
+  it('the title row with its actions slot (the plain three dots), closed and with the menu open', async () => {
+    render(<DiscoveryTitleRow title="Discover Events" count={6} countLabel="6 events" summary="All events" actions={listOptions} />);
+    await expectNoViolations(document.body);
+    fireEvent.click(screen.getByRole('button', { name: 'List options' }));
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    await expectNoViolations(document.body);
+  });
+  it('the title row without actions still has no violations', async () => {
+    const { container } = render(<DiscoveryTitleRow title="Discover Events" summary="All events" />);
+    await expectNoViolations(container);
+  });
+  it.each(['idle', 'pulling', 'armed', 'building'] as const)('the pull indicator in the %s state', async (phase) => {
+    const { container } = render(<PullToRefreshIndicator phase={phase} progress={0.5} offsetPx={40} labels={pullLabels} />);
+    await expectNoViolations(container);
+  });
+});
+
+describe('Not interested: the card three dots and its menu item (Story 15.8)', () => {
+  const card = (onNotInterested = vi.fn()) => (
+    <EventCard eventName="Summer Music Festival" startDate="2999-08-15" prominentPoster imageUrl="https://example.com/p.jpg" onFavoriteToggle={vi.fn()} href="/en/events/summer" categories={['MUSIC']} locationName="Navy Pier" onNotInterested={onNotInterested} />
+  );
+  it('the card with the three dots (a sibling of the link), closed and with the menu open', async () => {
+    const { container } = render(card());
+    await expectNoViolations(container);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for this event' }));
+    expect(screen.getByRole('menuitem', { name: 'Not interested' })).toBeInTheDocument();
+    await expectNoViolations(document.body);
   });
 });

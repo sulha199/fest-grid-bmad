@@ -55,7 +55,7 @@ test('the discovered record, the ids label and the ranking of the next build (St
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'false';
     assert.strictEqual(await label(), 'DATE');
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
-    await db.insert(userSettings).values({ userId, personalizationEnabled: false });
+    await db.insert(userSettings).values({ userId, personalizationEnabled: false }).onConflictDoUpdate({ target: userSettings.userId, set: { personalizationEnabled: false } });
     assert.strictEqual(await label(), 'DATE');
   });
 
@@ -83,7 +83,7 @@ test('the discovered record, the ids label and the ranking of the next build (St
     await gql(QUERY, { input: { list: 'ANYTIME', ids: [a] }, tz: 'Asia/Jakarta' });
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
     assert.strictEqual(await state(off), undefined, 'the switch off writes nothing');
-    await db.insert(userSettings).values({ userId: off, personalizationEnabled: false });
+    await db.insert(userSettings).values({ userId: off, personalizationEnabled: false }).onConflictDoUpdate({ target: userSettings.userId, set: { personalizationEnabled: false } });
     await gql(QUERY, { input: { list: 'ANYTIME', ids: [a] }, tz: 'Asia/Jakarta' });
     assert.strictEqual(await state(off), undefined, 'the setting off writes nothing');
     mockUser = null;

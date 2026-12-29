@@ -3,11 +3,12 @@ import { userSettings } from '@festgrid/database';
 import { db } from '../../db/client.js';
 
 /**
- * Story 15.2 (AD-68: "default true, also with no settings row"): the value of the two Personalized Discovery settings for a user who has
- * no `user_settings` row. The column defaults of `user_settings.personalization_enabled` and `keep_view_history` mirror it (a test pins
- * that they agree), so a user who never opened settings reads the same as one whose row was created.
+ * Story 15.2 (AD-68: the default also holds with no settings row): the value of the two Personalized Discovery settings for a user who has
+ * no `user_settings` row. Since Story 17.1 personalization is opt-in, so its default is FALSE; the history switch stays true. The column defaults
+ * of `user_settings.personalization_enabled` and `keep_view_history` mirror it (a test pins that they agree), so a user who never opened settings
+ * reads the same as one whose row was created.
  */
-export const DISCOVERY_SETTINGS_DEFAULTS = { personalizationEnabled: true, keepViewHistory: true } as const;
+export const DISCOVERY_SETTINGS_DEFAULTS = { personalizationEnabled: false, keepViewHistory: true } as const;
 
 export type DiscoverySettings = { personalizationEnabled: boolean; keepViewHistory: boolean };
 

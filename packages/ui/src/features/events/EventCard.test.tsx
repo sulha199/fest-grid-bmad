@@ -1461,3 +1461,51 @@ describe('EventCard month-date line and pill (Story 11.33 part B)', () => {
     expect(meta(container).querySelector('.sr-only')).toBeNull();
   });
 });
+
+describe('EventCard: the Not interested three dots (Story 15.8 AC 13)', () => {
+  const props = { eventName: 'Summer Fest', startDate: '2999-08-15', href: '/en/events/summer' }
+  it('draws nothing without onNotInterested (a signed-out visitor, a filtered list, the switch off)', () => {
+    const { container } = render(<EventCard {...props} />);
+    expect(screen.queryByRole('button', { name: 'More actions for this event' })).toBeNull();
+    expect(container.querySelector('[data-event-card-not-interested]')).toBeNull();
+  });
+  it('draws the three dots as a sibling of the card link, with one item that calls onNotInterested', () => {
+    const pick = vi.fn();
+    const { container } = render(<EventCard {...props} onNotInterested={pick} />);
+    const dots = screen.getByRole('button', { name: 'More actions for this event' });
+    const link = container.querySelector('[data-event-card-link]')!;
+    expect(link.tagName).toBe('A');
+    expect(link.contains(dots)).toBe(false);
+    expect(dots.closest('article')).toBe(link.closest('article'));
+    fireEvent.click(dots);
+    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Not interested' }));
+    expect(pick).toHaveBeenCalledTimes(1);
+  });
+  it('takes the names from the labels (the caller translates)', () => {
+    render(<EventCard {...props} onNotInterested={vi.fn()} labels={{ notInterestedMenuItem: 'Tidak tertarik', notInterestedCardMenuLabel: 'Aksi lainnya untuk acara ini' }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Aksi lainnya untuk acara ini' }));
+    expect(screen.getByRole('menuitem', { name: 'Tidak tertarik' })).toBeInTheDocument();
+  });
+  it('reserves room at the end of the status row for the dots only when they are drawn', () => {
+    const plain = render(<EventCard {...props} />);
+    const row = (c: HTMLElement) => c.querySelector('[data-event-card-link] > div:nth-child(2)') as HTMLElement;
+    expect(row(plain.container).className).toContain('pe-2.5');
+    plain.unmount();
+    const withDots = render(<EventCard {...props} onNotInterested={vi.fn()} />);
+    expect(row(withDots.container).className).toContain('pe-11');
+    expect(row(withDots.container).className).not.toContain('pe-9');
+  });
+  it('the end gap class and the dots target class match in every variant (poster, no image, prominent poster); class names, not measured geometry', () => {
+    // pe-11 = 2.75rem = 44 px = the dots' min-w-11: no part of the target can sit over the meta text (review 2026-12-27).
+    for (const extra of [{}, { prominentPoster: true }, { posterImgSrc: 'https://example.test/p.jpg' }, { prominentPoster: true, posterImgSrc: 'https://example.test/p.jpg' }]) {
+      const { container, unmount } = render(<EventCard {...props} {...extra} onNotInterested={vi.fn()} />);
+      const row = container.querySelector('[data-event-card-link] > div:nth-child(2)') as HTMLElement;
+      expect(row.className).toContain('pe-11');
+      expect(container.querySelector('[data-event-card-link] [class*="aspect-[4/3]"]')).not.toBeNull();
+      const trigger = container.querySelector('[data-event-card-not-interested] button') as HTMLElement;
+      expect(trigger.className).toContain('min-w-11');
+      unmount();
+    }
+  });
+});

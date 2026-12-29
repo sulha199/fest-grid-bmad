@@ -256,6 +256,8 @@ jobs:
           BRIGHTDATA_API_TOKEN: ${{ secrets.BRIGHTDATA_API_TOKEN }}
           GEOAPIFY_API_KEY: ${{ secrets.GEOAPIFY_API_KEY }}
           REEXTRACT_APPLY_DISABLED: ${{ vars.REEXTRACT_APPLY_DISABLED }}
+          # The pending queue looks back as far as the automatic requeue does (default 14 days).
+          EXTRACTION_REQUEUE_WINDOW_DAYS: ${{ vars.EXTRACTION_REQUEUE_WINDOW_DAYS }}
           BRIDGE_OP: ${{ inputs.op }}
           BRIDGE_QUEUE: ${{ inputs.queue }}
           BRIDGE_RUN_TAG: ${{ inputs.run_tag }}

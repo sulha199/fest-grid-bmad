@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { EventCard } from './EventCard';
 import { EventListViewItem, EventListViewProps } from './EventListView.types';
 import { GridContainer } from '../../core/grid-container';
@@ -20,6 +21,7 @@ export function EventListView<TEvent extends EventListViewItem>({
   errorDetail,
   emptyState,
   getCardProps,
+  cardWrapper,
   cardLabels,
   sentinelRef,
   isFetchingNextPage,
@@ -38,7 +40,8 @@ export function EventListView<TEvent extends EventListViewItem>({
     columns === 1
       ? { columnCounts: WIDE_COLUMN_COUNTS, className }
       : { columnCounts: MULTI_COLUMN_COUNTS, className };
-  if (status === 'loading') {
+  // Every loaded card was dismissed and the next page is being fetched: the loading state, not "no events" (Story 15.8 review).
+  if (status === 'loading' || (status === 'success' && events.length === 0 && isFetchingNextPage)) {
     return (
       <GridContainer {...gridProps} gap="gap-x-2 gap-y-6" layout="masonry">
         {Array.from({ length: skeletonCount }).map((_, i) => (
@@ -141,7 +144,8 @@ export function EventListView<TEvent extends EventListViewItem>({
               ...getCardProps(event),
             };
 
-            return <EventCard key={event.id} {...mergedProps} />;
+            const card = <EventCard key={event.id} {...mergedProps} />;
+            return cardWrapper ? <React.Fragment key={event.id}>{cardWrapper(event, card)}</React.Fragment> : card;
           })}
         </GridContainer>
 

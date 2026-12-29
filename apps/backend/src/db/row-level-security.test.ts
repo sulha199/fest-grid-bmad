@@ -32,8 +32,9 @@ async function inRolledBackTransaction(work: (tx: Tx) => Promise<void>): Promise
   }
 }
 
-// Story 15.2 (the four discovery tables) and Story 16.1 (`scout_filters`, `feature_interests`): no policy, so no REST role sees a row.
-const SERVER_ONLY_TABLES = ['discovery_buckets', 'user_discovery_state', 'event_views', 'event_not_interested', 'scout_filters', 'feature_interests', 'event_catalogue_changes'];
+// Story 15.2 (the four discovery tables), Story 16.1 (`scout_filters`, `feature_interests`), Story 16.3 (`event_catalogue_changes`) and
+// Story 17.1 (`user_consents`): no policy, so no REST role sees a row.
+const SERVER_ONLY_TABLES = ['discovery_buckets', 'user_discovery_state', 'event_views', 'event_not_interested', 'scout_filters', 'feature_interests', 'event_catalogue_changes', 'user_consents'];
 
 async function seedTwoUsersWithFavorites(tx: Tx) {
   const userA = randomUUID();
@@ -54,6 +55,8 @@ async function seedTwoUsersWithFavorites(tx: Tx) {
   // Story 16.1: a Scout filter and a coming-soon interest of user A.
   await tx.execute(sql`insert into scout_filters (user_id, position, keyword) values (${userA}, 1, 'run')`);
   await tx.execute(sql`insert into feature_interests (user_id, feature_id) values (${userA}, 'scout_extra_filter')`);
+  // Story 17.1: a consent record of user A.
+  await tx.execute(sql`insert into user_consents (user_id, kind, legal_version) values (${userA}, 'TERMS', 1)`);
   await tx.execute(sql`grant select, insert, update, delete on all tables in schema public to anon, authenticated`);
   return { userA, userB, eventOne: eventOne.id, eventTwo: eventTwo.id };
 }

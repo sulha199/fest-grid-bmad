@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-27T16:11:31Z
+last_updated: 2026-12-29T03:17:04Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2666,10 +2666,10 @@ development_status:
   15-4-read-discovery-through-the-discovery-query: done
   15-5-build-and-refresh-a-personal-bucket-within-limits: done
   15-6-give-signed-out-visitors-a-shared-fresh-order: done
-  15-7-show-the-personal-order-on-the-discovery-page: in-progress
-  15-8-dismiss-events-with-not-interested: in-progress
-  15-9-move-discovered-events-down-and-add-the-next-batch: in-progress
-  15-10-control-personalization-in-settings: in-progress
+  15-7-show-the-personal-order-on-the-discovery-page: done
+  15-8-dismiss-events-with-not-interested: done
+  15-9-move-discovered-events-down-and-add-the-next-batch: done
+  15-10-control-personalization-in-settings: done
   15-11-run-the-daily-rebuild: done
   15-12-rebuild-frequent-users-daily-and-give-returning-users-a-merged-list: done
   epic-15-retrospective: optional
@@ -2680,7 +2680,7 @@ development_status:
   16-3-tell-clients-when-the-event-catalogue-has-changed: done
   16-4-turn-saved-filters-into-one-safe-condition: done
   16-5-show-one-coming-soon-popup-and-record-interest: done
-  16-6-save-scout-filters-for-the-account: backlog
+  16-6-save-scout-filters-for-the-account: in-progress
   16-7-choose-where-a-filter-looks: done
   16-8-create-and-edit-a-filter: backlog
   16-9-keep-the-list-on-the-device-and-re-check-it: backlog
@@ -2689,10 +2689,10 @@ development_status:
   16-12-put-scout-in-the-navigation-and-give-the-feed-to-moderators: backlog
   epic-16-retrospective: optional
 
-  epic-17: backlog
-  17-1-require-consent-on-a-screen-after-the-first-sign-in: in-progress
-  17-1a-show-the-consent-screen-and-opt-in-on-the-web: backlog
-  17-2-reset-analytics-on-sign-out: backlog
+  epic-17: in-progress
+  17-1-require-consent-on-a-screen-after-the-first-sign-in: done
+  17-1a-show-the-consent-screen-and-opt-in-on-the-web: done
+  17-2-reset-analytics-on-sign-out: in-progress
   17-3-harden-what-a-technical-audience-will-probe: backlog
   17-4-check-capacity-and-plan-limits: backlog
   epic-17-retrospective: optional

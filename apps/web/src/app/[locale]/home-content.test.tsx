@@ -43,6 +43,15 @@ vi.mock('@festgrid/analytics', () => ({
   usePostHog: () => ({
     capture: mockPosthogCapture,
   }),
+  capturePostHogEvent: vi.fn(),
+  useFeatureFlagVariant: () => ({ settled: true, variant: null }),
+}));
+
+// Story 15.7: these tests are about the filtered list (the `['events', ...]` query, unchanged). The Discovery list has its own test file
+// (`home-content.discovery.test.tsx`).
+vi.mock('@/features/discovery/use-discovery-list-mode', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/discovery/use-discovery-list-mode')>()),
+  useDiscoveryListMode: () => ({ isDiscoveryList: false, list: 'ANYTIME' }),
 }));
 
 vi.mock('@/features/onboarding/use-has-api-key', () => ({

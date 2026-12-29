@@ -43,6 +43,12 @@ export type AiEventFilter = {
   updatedAt: Scalars['String']['output'];
 };
 
+export type AcceptConsentInput = {
+  adultConfirmed?: InputMaybe<Scalars['Boolean']['input']>;
+  legalVersion: Scalars['Int']['input'];
+  personalization?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
 export enum AccountType {
   CuratorGuide = 'CURATOR_GUIDE',
   OrganizerVenueEvent = 'ORGANIZER_VENUE_EVENT',
@@ -174,6 +180,13 @@ export type CastVoteInput = {
   accountId?: InputMaybe<Scalars['ID']['input']>;
   handleOrUrl?: InputMaybe<Scalars['String']['input']>;
   platform?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type ConsentStatus = {
+  __typename?: 'ConsentStatus';
+  legalVersion: Scalars['Int']['output'];
+  personalizationConsented: Scalars['Boolean']['output'];
+  termsAccepted: Scalars['Boolean']['output'];
 };
 
 export type Coordinates = {
@@ -995,6 +1008,7 @@ export type ModeratorAccountProfileFilters = {
 
 export type Mutation = {
   __typename?: 'Mutation';
+  acceptConsent: ConsentStatus;
   acknowledgeJobEnded: Scalars['Boolean']['output'];
   addOutboundLinkBlock: OutboundLinkBlock;
   applyPostReextraction: ApplyPostReextractionResult;
@@ -1080,6 +1094,11 @@ export type Mutation = {
   updateUserTimezone: Scalars['Boolean']['output'];
   updateWidget: Widget;
   withdrawVote: AccountVote;
+};
+
+
+export type MutationAcceptConsentArgs = {
+  input: AcceptConsentInput;
 };
 
 
@@ -1656,6 +1675,7 @@ export type Query = {
   moderatorPendingItemCount: Scalars['Int']['output'];
   myAIEventFilters: Array<AiEventFilter>;
   myApiKeys: Array<ApiKey>;
+  myConsentStatus: ConsentStatus;
   myExtractionQuota: ExtractionQuota;
   myFeatureInterests: Array<Scalars['String']['output']>;
   myJobs: JobConnection;
@@ -2372,6 +2392,7 @@ export type UpdateUserLocationInput = {
 };
 
 export type UpdateUserSettingsInput = {
+  adultConfirmed?: InputMaybe<Scalars['Boolean']['input']>;
   hidePastEventsAfterDays?: InputMaybe<Scalars['Int']['input']>;
   keepViewHistory?: InputMaybe<Scalars['Boolean']['input']>;
   personalizationEnabled?: InputMaybe<Scalars['Boolean']['input']>;
@@ -2443,6 +2464,10 @@ export enum WidgetTheme {
   Dark = 'DARK',
   Light = 'LIGHT'
 }
+
+
+
+
 
 
 
@@ -2661,6 +2686,58 @@ export type SetFeatureInterestMutationVariables = Exact<{
 
 
 export type SetFeatureInterestMutation = { setFeatureInterest: { featureId: string, interested: boolean, change: FeatureInterestChange } };
+
+export type AcceptConsentMutationVariables = Exact<{
+  input: AcceptConsentInput;
+}>;
+
+
+export type AcceptConsentMutation = { acceptConsent: { legalVersion: number, termsAccepted: boolean, personalizationConsented: boolean } };
+
+export type GetMyConsentStatusQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type GetMyConsentStatusQuery = { myConsentStatus: { legalVersion: number, termsAccepted: boolean, personalizationConsented: boolean } };
+
+export type GetDiscoveryQueryVariables = Exact<{
+  input: DiscoveryInput;
+  limit?: number | null | undefined;
+  offset?: number | null | undefined;
+  timezone?: string | null | undefined;
+}>;
+
+
+export type GetDiscoveryQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, eventName: string, slug: string, isFavorited: boolean, favoriteCount: number, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, highlight: string | null, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, datePrecision: DatePrecision, id: string, isMainSchedule: boolean, eventStartDate: string, eventStartTime: string | null, eventEndDate: string | null, eventEndTime: string | null, ticketPrice: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }>, discovery: { ids: Array<string>, generatedAt: string | null, stale: boolean, source: DiscoverySource } | null } };
+
+export type NextDiscoveryBatchMutationVariables = Exact<{
+  list: DiscoveryList;
+  timezone?: string | null | undefined;
+  excludeIds?: Array<string | number> | string | number | null | undefined;
+  latitude?: number | null | undefined;
+  longitude?: number | null | undefined;
+}>;
+
+
+export type NextDiscoveryBatchMutation = { nextDiscoveryBatch: Array<string> };
+
+export type DiscoveryInfoFieldsFragment = { ids: Array<string>, generatedAt: string | null, stale: boolean, source: DiscoverySource };
+
+export type RefreshDiscoveryBucketMutationVariables = Exact<{
+  timezone?: string | null | undefined;
+  latitude?: number | null | undefined;
+  longitude?: number | null | undefined;
+}>;
+
+
+export type RefreshDiscoveryBucketMutation = { refreshDiscoveryBucket: { anytime: { ids: Array<string>, generatedAt: string | null, stale: boolean, source: DiscoverySource }, today: { ids: Array<string>, generatedAt: string | null, stale: boolean, source: DiscoverySource }, next7: { ids: Array<string>, generatedAt: string | null, stale: boolean, source: DiscoverySource } } };
+
+export type SetNotInterestedMutationVariables = Exact<{
+  eventId: string | number;
+  value: boolean;
+}>;
+
+
+export type SetNotInterestedMutation = { setNotInterested: boolean };
 
 export type SubmitCorrectionMutationVariables = Exact<{
   eventId: string | number;
@@ -3188,7 +3265,7 @@ export type UpdateUserSettingsMutationVariables = Exact<{
 }>;
 
 
-export type UpdateUserSettingsMutation = { updateUserSettings: { id: string, hidePastEventsAfterDays: number, pushNotificationsEnabled: boolean, keepViewHistory: boolean, updatedAt: string } };
+export type UpdateUserSettingsMutation = { updateUserSettings: { id: string, hidePastEventsAfterDays: number, pushNotificationsEnabled: boolean, keepViewHistory: boolean, personalizationEnabled: boolean, updatedAt: string } };
 
 export type RegisterFcmTokenMutationVariables = Exact<{
   token: string;
@@ -3200,7 +3277,12 @@ export type RegisterFcmTokenMutation = { registerFcmToken: boolean };
 export type GetMySettingsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetMySettingsQuery = { mySettings: { id: string, hidePastEventsAfterDays: number, pushNotificationsEnabled: boolean, keepViewHistory: boolean, createdAt: string, updatedAt: string } };
+export type GetMySettingsQuery = { mySettings: { id: string, hidePastEventsAfterDays: number, pushNotificationsEnabled: boolean, keepViewHistory: boolean, personalizationEnabled: boolean, personalizationAvailable: boolean, createdAt: string, updatedAt: string } };
+
+export type ResetPersonalizationMutationVariables = Exact<{ [key: string]: never; }>;
+
+
+export type ResetPersonalizationMutation = { resetPersonalization: boolean };
 
 export type RemoveSubscriptionMutationVariables = Exact<{
   id: string | number;
@@ -3361,6 +3443,14 @@ export class TypedDocumentString<TResult, TVariables>
     return this.value;
   }
 }
+export const DiscoveryInfoFieldsFragmentDoc = new TypedDocumentString(`
+    fragment DiscoveryInfoFields on DiscoveryInfo {
+  ids
+  generatedAt
+  stale
+  source
+}
+    `, {"fragmentName":"DiscoveryInfoFields"});
 export const JobProgressFieldsFragmentDoc = new TypedDocumentString(`
     fragment JobProgressFields on Job {
   id
@@ -4056,6 +4146,232 @@ export const useSetFeatureInterestMutation = <
       {
     mutationKey: ['setFeatureInterest'],
     mutationFn: (variables?: SetFeatureInterestMutationVariables) => fetcher<SetFeatureInterestMutation, SetFeatureInterestMutationVariables>(client, SetFeatureInterestDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const AcceptConsentDocument = new TypedDocumentString(`
+    mutation acceptConsent($input: AcceptConsentInput!) {
+  acceptConsent(input: $input) {
+    legalVersion
+    termsAccepted
+    personalizationConsented
+  }
+}
+    `);
+
+export const useAcceptConsentMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<AcceptConsentMutation, TError, AcceptConsentMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<AcceptConsentMutation, TError, AcceptConsentMutationVariables, TContext>(
+      {
+    mutationKey: ['acceptConsent'],
+    mutationFn: (variables?: AcceptConsentMutationVariables) => fetcher<AcceptConsentMutation, AcceptConsentMutationVariables>(client, AcceptConsentDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const GetMyConsentStatusDocument = new TypedDocumentString(`
+    query getMyConsentStatus {
+  myConsentStatus {
+    legalVersion
+    termsAccepted
+    personalizationConsented
+  }
+}
+    `);
+
+export const useGetMyConsentStatusQuery = <
+      TData = GetMyConsentStatusQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: GetMyConsentStatusQueryVariables,
+      options?: Omit<UseQueryOptions<GetMyConsentStatusQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetMyConsentStatusQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<GetMyConsentStatusQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['getMyConsentStatus'] : ['getMyConsentStatus', variables],
+    queryFn: fetcher<GetMyConsentStatusQuery, GetMyConsentStatusQueryVariables>(client, GetMyConsentStatusDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const GetDiscoveryDocument = new TypedDocumentString(`
+    query getDiscovery($input: DiscoveryInput!, $limit: Int, $offset: Int, $timezone: String) {
+  events: discovery(
+    input: $input
+    limit: $limit
+    offset: $offset
+    timezone: $timezone
+  ) {
+    items {
+      id
+      eventName
+      slug
+      isFavorited
+      favoriteCount
+      imageUrl
+      durableImageUrl
+      durableThumbnailUrl
+      location
+      locationKeywords
+      types
+      categories
+      highlight
+      schedules {
+        stage
+        isDisplay
+        displayStartDate
+        displayEndDate
+        displayIsDummy
+        datePrecision
+        id
+        isMainSchedule
+        eventStartDate
+        eventStartTime
+        eventEndDate
+        eventEndTime
+        ticketPrice
+        timezone
+        timezoneStatus
+        applicableDaysOfWeek
+        locationDetails {
+          coordinates {
+            lat
+            lng
+          }
+        }
+      }
+    }
+    hasMore
+    totalCount
+    discovery {
+      ids
+      generatedAt
+      stale
+      source
+    }
+  }
+}
+    `);
+
+export const useGetDiscoveryQuery = <
+      TData = GetDiscoveryQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: GetDiscoveryQueryVariables,
+      options?: Omit<UseQueryOptions<GetDiscoveryQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetDiscoveryQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<GetDiscoveryQuery, TError, TData>(
+      {
+    queryKey: ['getDiscovery', variables],
+    queryFn: fetcher<GetDiscoveryQuery, GetDiscoveryQueryVariables>(client, GetDiscoveryDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const NextDiscoveryBatchDocument = new TypedDocumentString(`
+    mutation nextDiscoveryBatch($list: DiscoveryList!, $timezone: String, $excludeIds: [ID!], $latitude: Float, $longitude: Float) {
+  nextDiscoveryBatch(
+    list: $list
+    timezone: $timezone
+    excludeIds: $excludeIds
+    latitude: $latitude
+    longitude: $longitude
+  )
+}
+    `);
+
+export const useNextDiscoveryBatchMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<NextDiscoveryBatchMutation, TError, NextDiscoveryBatchMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<NextDiscoveryBatchMutation, TError, NextDiscoveryBatchMutationVariables, TContext>(
+      {
+    mutationKey: ['nextDiscoveryBatch'],
+    mutationFn: (variables?: NextDiscoveryBatchMutationVariables) => fetcher<NextDiscoveryBatchMutation, NextDiscoveryBatchMutationVariables>(client, NextDiscoveryBatchDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const RefreshDiscoveryBucketDocument = new TypedDocumentString(`
+    mutation refreshDiscoveryBucket($timezone: String, $latitude: Float, $longitude: Float) {
+  refreshDiscoveryBucket(
+    timezone: $timezone
+    latitude: $latitude
+    longitude: $longitude
+  ) {
+    anytime: bucket(list: ANYTIME) {
+      ...DiscoveryInfoFields
+    }
+    today: bucket(list: TODAY) {
+      ...DiscoveryInfoFields
+    }
+    next7: bucket(list: NEXT_7_DAYS) {
+      ...DiscoveryInfoFields
+    }
+  }
+}
+    fragment DiscoveryInfoFields on DiscoveryInfo {
+  ids
+  generatedAt
+  stale
+  source
+}`);
+
+export const useRefreshDiscoveryBucketMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<RefreshDiscoveryBucketMutation, TError, RefreshDiscoveryBucketMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<RefreshDiscoveryBucketMutation, TError, RefreshDiscoveryBucketMutationVariables, TContext>(
+      {
+    mutationKey: ['refreshDiscoveryBucket'],
+    mutationFn: (variables?: RefreshDiscoveryBucketMutationVariables) => fetcher<RefreshDiscoveryBucketMutation, RefreshDiscoveryBucketMutationVariables>(client, RefreshDiscoveryBucketDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const SetNotInterestedDocument = new TypedDocumentString(`
+    mutation setNotInterested($eventId: ID!, $value: Boolean!) {
+  setNotInterested(eventId: $eventId, value: $value)
+}
+    `);
+
+export const useSetNotInterestedMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<SetNotInterestedMutation, TError, SetNotInterestedMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<SetNotInterestedMutation, TError, SetNotInterestedMutationVariables, TContext>(
+      {
+    mutationKey: ['setNotInterested'],
+    mutationFn: (variables?: SetNotInterestedMutationVariables) => fetcher<SetNotInterestedMutation, SetNotInterestedMutationVariables>(client, SetNotInterestedDocument, variables, headers)(),
     ...options
   }
     )};
@@ -7050,6 +7366,7 @@ export const UpdateUserSettingsDocument = new TypedDocumentString(`
     hidePastEventsAfterDays
     pushNotificationsEnabled
     keepViewHistory
+    personalizationEnabled
     updatedAt
   }
 }
@@ -7102,6 +7419,8 @@ export const GetMySettingsDocument = new TypedDocumentString(`
     hidePastEventsAfterDays
     pushNotificationsEnabled
     keepViewHistory
+    personalizationEnabled
+    personalizationAvailable
     createdAt
     updatedAt
   }
@@ -7122,6 +7441,29 @@ export const useGetMySettingsQuery = <
       {
     queryKey: variables === undefined ? ['getMySettings'] : ['getMySettings', variables],
     queryFn: fetcher<GetMySettingsQuery, GetMySettingsQueryVariables>(client, GetMySettingsDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const ResetPersonalizationDocument = new TypedDocumentString(`
+    mutation resetPersonalization {
+  resetPersonalization
+}
+    `);
+
+export const useResetPersonalizationMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<ResetPersonalizationMutation, TError, ResetPersonalizationMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<ResetPersonalizationMutation, TError, ResetPersonalizationMutationVariables, TContext>(
+      {
+    mutationKey: ['resetPersonalization'],
+    mutationFn: (variables?: ResetPersonalizationMutationVariables) => fetcher<ResetPersonalizationMutation, ResetPersonalizationMutationVariables>(client, ResetPersonalizationDocument, variables, headers)(),
     ...options
   }
     )};

@@ -4,6 +4,7 @@ import {
   decideNextStep,
   isAtRisk,
   newEventsByKey,
+  usesLargeOutputCap,
   type PostGroupingReason,
 } from '@festgrid/domain/posts';
 import { EventCategory } from '@festgrid/shared-types';
@@ -17,7 +18,7 @@ import { processExtractionStep } from './process-extraction-step.js';
 import { buildFirstCursor, buildStepMessage, enqueueStepMessage } from './extraction-chain.js';
 import { readExtractionCursor, startExtractionCursor } from '../posts/extraction-cursor-store.js';
 import { recordExtractionFailure } from '../posts/extraction-ledger.js';
-import { decideRetry, formatRetryDecisionLog } from '@festgrid/domain/retry';
+import { decideRetry, formatRetryDecisionLog, type RetryDecision, type RetryHint } from '@festgrid/domain/retry';
 import { compileValidator } from '../../validation/validate.js';
 import { extractedEventSchema } from '../../validation/extracted-event.schema.js';
 import {
@@ -214,8 +215,15 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
 
   // PRD 3.10 (2026-10-16): mark the post EXTRACTING. Purely observational (the manual extract
   // screen reads it), so a failure here must never fail the extraction itself.
+  // The same write returns the post's failure record, which decides the output cap of this request.
+  let largeOutputCap = false;
   try {
-    await db.update(posts).set({ extractionStartedAt: new Date() }).where(eq(posts.id, message.postId));
+    const [ledger] = await db
+      .update(posts)
+      .set({ extractionStartedAt: new Date() })
+      .where(eq(posts.id, message.postId))
+      .returning({ failureReason: posts.extractionFailureReason, attempts: posts.extractionAttempts });
+    largeOutputCap = ledger !== undefined && usesLargeOutputCap(ledger);
   } catch (startMarkErr) {
     console.error(`[processAiJob] Failed to record extraction start for post ${message.postId}:`, startMarkErr);
   }
@@ -270,6 +278,8 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
   try {
     result = await callGeminiSeam({
       ...request,
+      // Cut off twice with the normal cap: this answer may really be that long (the first request itself is unchanged).
+      ...(largeOutputCap ? { maxOutputTokens: env.geminiTruncationRetryMaxOutputTokens } : {}),
       provider: 'gemini',
       subscriberUserIds
     });
@@ -295,7 +305,7 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
 
   // AD-49 (cursor extraction, slice 1): one greppable line per request, and a flag when the output may have
   // been cut off. Log-only: nothing splits or retries on it yet.
-  const maxOutputTokens = request.maxOutputTokens ?? env.geminiMaxOutputTokens;
+  const maxOutputTokens = largeOutputCap ? env.geminiTruncationRetryMaxOutputTokens : request.maxOutputTokens ?? env.geminiMaxOutputTokens;
   const atRisk = classifyGeminiOutput({
     finishReason: result.finishReason,
     outputTokens: result.usage?.outputTokens,
@@ -330,9 +340,20 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
       blockReason: result.blockReason,
       outputNearLimit: atRisk.includes('output_near_limit'),
     });
-    const plan = await recordExtractionFailure({ postId: message.postId, situation: unusableSituation });
+    // A cut-off answer is rerun (the model was usually repeating one value); one cut off with the large cap is given up.
+    const hint: RetryHint | undefined =
+      unusableSituation === 'truncated' ? { wholeRequestRerun: largeOutputCap ? 'spent' : 'available' } : undefined;
+    const plan = await recordExtractionFailure({ postId: message.postId, situation: unusableSituation, ...(hint ? { hint } : {}) });
+    // The line says what was recorded (the ledger schedules every retry itself); with nothing recorded, what the policy says.
+    const decision: RetryDecision = plan
+      ? {
+          action: plan.nextAttemptAt ? 'retry_later' : 'give_up',
+          delayMs: plan.nextAttemptAt ? Math.max(0, plan.nextAttemptAt.getTime() - Date.now()) : 0,
+          reason: plan.givenUpBecause ?? unusableSituation,
+        }
+      : decideRetry(unusableSituation, 1, hint);
     console.info(
-      `${formatRetryDecisionLog(`post:${message.postId}`, unusableSituation, 1, decideRetry(unusableSituation, 1))} ` +
+      `${formatRetryDecisionLog(`post:${message.postId}`, unusableSituation, plan?.attempts ?? 1, decision)} ` +
         `recorded=${plan ? 'yes' : 'no'}`
     );
     // Return successfully without throwing/enqueueing/marking: the post stays unextracted.

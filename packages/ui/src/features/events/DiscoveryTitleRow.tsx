@@ -9,6 +9,11 @@ export interface DiscoveryTitleRowProps {
   countLabel?: string;
   /** What the filters amount to ("All events", "2 active filters"), already localized. Shown at the end of the row. */
   summary?: string;
+  /**
+   * Story 15.7: the slot at the right end, after the filter summary (the list options menu). Created here, nobody else edits the row.
+   * The caller passes a complete, named control; the row only places it.
+   */
+  actions?: React.ReactNode;
 }
 
 /**
@@ -16,7 +21,7 @@ export interface DiscoveryTitleRowProps {
  * the title with a tilted coral count pill after it, and the active-filter summary in small mono capitals at the far end.
  * The pill stays outside the `<h1>` so the heading's name is the title alone.
  */
-export function DiscoveryTitleRow({ title, count, countLabel, summary }: DiscoveryTitleRowProps) {
+export function DiscoveryTitleRow({ title, count, countLabel, summary, actions }: DiscoveryTitleRowProps) {
   return (
     <div className="flex items-center justify-between gap-2">
       <div className="flex min-w-0 items-center gap-2.5">
@@ -31,10 +36,15 @@ export function DiscoveryTitleRow({ title, count, countLabel, summary }: Discove
           </span>
         )}
       </div>
-      {summary && (
-        <span data-testid="discovery-filter-summary" className="truncate font-mono text-xs font-bold uppercase text-muted-foreground">
-          {summary}
-        </span>
+      {(summary || actions) && (
+        <div className="flex min-w-0 items-center gap-1">
+          {summary && (
+            <span data-testid="discovery-filter-summary" className="truncate font-mono text-xs font-bold uppercase text-muted-foreground">
+              {summary}
+            </span>
+          )}
+          {actions && <div data-testid="discovery-title-actions" className="shrink-0">{actions}</div>}
+        </div>
       )}
     </div>
   );

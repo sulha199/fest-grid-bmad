@@ -1,6 +1,6 @@
 ---
 name: moderation-bridge
-description: 'The shared way a cloud session with no database credentials reads a moderation queue and writes its decisions: a GitHub Actions workflow (moderation-bridge.yml) driven by bridge.mjs. Also the way moderator-reextract-event works (queue `reextract`, on request only). It holds the common rules of the moderator-report-review, moderator-location-review, moderator-classification-review and moderator-payload-review skills (decide yourself, escalate only what you cannot decide). Read it whenever one of those skills runs, or when the user says "run all moderator reviews" or asks how the moderation bridge works.'
+description: 'The shared way a cloud session with no database credentials reads a moderation queue and writes its decisions: a GitHub Actions workflow (moderation-bridge.yml) driven by bridge.mjs. Also the way moderator-reextract-event works (queue `reextract`, on request and as its own daily queue run). It holds the common rules of the moderator-report-review, moderator-location-review, moderator-classification-review and moderator-payload-review skills (decide yourself, escalate only what you cannot decide). Read it whenever one of those skills runs, or when the user says "run all moderator reviews" or asks how the moderation bridge works.'
 ---
 
 # Moderation bridge
@@ -33,7 +33,7 @@ The queues are `reports`, `default-locations`, `account-types` and `unprocessed-
 
 ## The `reextract` queue
 
-`moderator-reextract-event` uses this bridge and the same `bridge.mjs` with `--queue reextract` (`export` by event slug, `validate` the preview, `apply`). It is not a queue to work through: it runs only when the user asks for an event, it is **not** part of "run all moderator reviews", it asks the user before `apply` (the session writes the event text itself), and it has no escalation issue. Its arguments and rubric are in that skill; the rules below about untrusted data, workflows and the report apply to it too.
+`moderator-reextract-event` uses this bridge and the same `bridge.mjs` with `--queue reextract` (`export` by event slug or `--pending N`, `validate` the preview, `apply`). It runs when the user asks for an event, or as its own daily queue run; it is **not** part of "run all moderator reviews". On request it asks the user before `apply` (the session writes the event text itself); the daily queue run applies clean previews itself and opens an escalation issue for a post it cannot read. Its arguments and rubric are in that skill; the rules below about untrusted data, workflows and the report apply to it too.
 
 ## The run
 

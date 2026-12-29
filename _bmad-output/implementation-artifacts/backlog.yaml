@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-27"
+last_updated: "2026-12-28"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -4364,7 +4364,7 @@ items:
      title: "Main extraction can repeat one slideRoles value until the output cap, losing the whole answer",
      ref: [implementation-artifacts/11-27-add-the-activity-type-and-the-parenting-and-nature-and-adventure-categories-through-the-replay-gate.md],
      touches: [app:backend],
-     note: "Seen in Story 11.27 gates, in the production prompt too. A maxItems limit made a multi-event post collapse; any change needs the replay gate."}
+     note: "11.27 gates, production prompt too. A maxItems limit collapsed a multi-event post; changes need the replay gate. 2026-12-28: 14 of 16 cut-off prod answers were repeats; reruns added, cause not fixed."}
 
   IDEA-261224-td8:
     {type: idea, status: backlog, created: 2026-12-24,
@@ -4746,6 +4746,13 @@ items:
      touches: [app:backend],
      note: "Deferred from: code review of story-15-10-control-personalization-in-settings, round 2 (2026-12-26). 3 findings."}
 
+  FIND-261227-zew:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Personalization switch and reset clear only this tab's pinned list; another open tab keeps the old order",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:settings],
+     note: "Deferred from: code review of story-15-10-control-personalization-in-settings, web part (2026-12-27). 1 finding."}
+
   FIND-261227-p1c:
     {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
      title: "Personalization API seams across Stories 15.8 to 15.10: a mark can survive a reset, two settings maps, raw-Tx deleters exported, thin cross-story tests",
@@ -4795,6 +4802,12 @@ items:
      touches: [app:backend],
      note: "Seen in Story 11.38 (2026-12-26). The clearing rules need a deletion period for the raw copies too, or they do not take effect."}
 
+  FIND-261227-aph:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "The card's three dots have no parity prototype frame and no visual-audit manifest entry (Story 15.8 AC 13, prototype half): needs a bmad-ux run",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events/EventCard, pkg:ui, cross:ux-tokens],
+     note: "Deferred from: Story 15.8, web part (2026-12-27). 1 finding (the prototype frame and manifest entry; the live card, tests and a11y cases are built). Owner decision 2026-12-27 (answered by the root under the owner's delegation): defer to a bmad-ux run that supplies a frame; design-artifacts is not edited here."}
   FIND-261227-h3j:
     {type: finding, status: done, created: 2026-12-27, fixed: 2026-12-27, impact: user-visible, effort: s,
      title: "Infinite scroll can stall when the sentinel stays in range after a load, because the observer only reports changes",
@@ -4803,9 +4816,10 @@ items:
      note: "Deferred from: quick-dev of fix-infinite-scroll-observer-entries (2026-12-27). 1 finding."}
 
   CC-261227-6ji:
-    {type: proposal, status: triaged, created: 2026-12-27, impact: compliance, effort: l,
+    {type: proposal, status: promoted, created: 2026-12-27, impact: compliance, effort: l,
      title: "Public launch readiness: consent screen, opt-in personalization, sign-out reset, hardening",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
+     stories: [17-1-require-consent-on-a-screen-after-the-first-sign-in, 17-1a-show-the-consent-screen-and-opt-in-on-the-web, 17-2-reset-analytics-on-sign-out, 17-3-harden-what-a-technical-audience-will-probe, 17-4-check-capacity-and-plan-limits],
      touches: [web:auth, web:settings, app:backend, pkg:database, pkg:analytics, cross:prd, cross:architecture]}
 
   FIND-261227-skw:
@@ -4892,3 +4906,60 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: code review of story-16-3-tell-clients-when-the-event-catalogue-has-changed, round 3 (2026-12-27). 4 findings."}
+
+
+  FIND-261227-f8y:
+    {type: finding, status: backlog, created: 2026-12-27, impact: internal, effort: s,
+     title: "Consent record: ratchet is a text scan, one-active-row not index-held, codegen fix is fragile, soft-deleted user can write",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-17-1-require-consent-on-a-screen-after-the-first-sign-in (2026-12-27), 4 findings; and Deferred from: Story 17.1 (2026-12-27)."}
+
+  FIND-261228-9tr:
+    {type: finding, status: backlog, created: 2026-12-28, impact: internal, effort: s,
+     title: "Personalization controls: in-flight save across a session change, conditional panel unmount mid-work, lost reset answer, legal text and opt-in default to reconcile before the server switch is on",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:settings],
+     note: "Deferred from: code review of story-15-10-control-personalization-in-settings, web part, round 2 (2026-12-28). 4 findings."}
+
+  FIND-261228-c7s:
+    {type: finding, status: backlog, created: 2026-12-28, impact: internal, effort: m,
+     title: "Slice C17 web review: analytics position drift after a dismissal, Undo after a refresh, continuation offset and empty-state edge cases, shared list view and card dots geometry, duplicated Privacy panel logic, wording and e2e a11y gaps",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:settings],
+     note: "Deferred from: slice review C17 (round 1) (2026-12-28). About 20 findings."}
+
+  FIND-261228-wum:
+    {type: finding, status: backlog, created: 2026-12-28, impact: internal, effort: m,
+     title: "Slice C17 web review round 2: anonymous request in flight at first sign-in, empty state with no retry after a failed fetch, focus slot after Undo, favorite race with an in-flight page, dropped queued save, count and impression keys, pull jitter, missing browser and a11y suite coverage",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:settings],
+     note: "Deferred from: slice review C17 (round 2) (2026-12-28). About 14 findings."}
+
+  FIND-261228-oyi:
+    {type: finding, status: backlog, created: 2026-12-28, impact: internal, effort: s,
+     title: "The extraction prompt allows 10 events per post while the stepped path's code cap is 25 per request",
+     ref: [implementation-artifacts/findings-truncated-extraction-2026-12-28.md, apps/backend/src/lib/ai-processor/build-gemini-request.ts],
+     touches: [app:backend, cross:ai-extraction],
+     note: "MAX_EXTRACTED_EVENTS_PER_POST is 10 and not set in CDK; the prompt quotes it. Changing the prompt needs the replay gate."}
+
+  FIND-261228-89q:
+    {type: finding, status: backlog, created: 2026-12-28, impact: user-visible, effort: s,
+     title: "A post first finished by the daily Claude re-read gets no thumbnail or image rehost",
+     ref: [implementation-artifacts/findings-truncated-extraction-2026-12-28.md, apps/backend/src/lib/moderation-bridge/reextract/pending.ts],
+     touches: [app:backend, web:posts],
+     note: "Only the first automatic request rehosts the image and uploads the thumbnail (processAiJob)."}
+
+  FIND-261228-71d:
+    {type: finding, status: backlog, created: 2026-12-28, impact: internal, effort: s,
+     title: "Requeue review leftovers: no second call for re-read events, truncation history lost after a passing fault, invalid_credential counted but never requeued",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: quick-dev of extraction-requeue (2026-12-28). 3 findings."}
+
+  IDEA-261228-fnh:
+    {type: idea, status: backlog, created: 2026-12-28, impact: user-visible, effort: m,
+     title: "Show the schedule rows on the list card of one event that has 2 or more different dates",
+     ref: [implementation-artifacts/backlog/IDEA-261228-fnh-list-card-shows-the-schedules-of-one-event.md],
+     touches: [web:events, pkg:ui],
+     note: "Owner chose it on 2026-12-28. Not an event group, so AD-63 does not change; proposed as separate from Epic 13."}

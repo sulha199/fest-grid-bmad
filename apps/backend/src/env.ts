@@ -77,6 +77,12 @@ export interface BackendEnv {
   dedupMonthPlaceholder: DedupMonthPlaceholderMode;
   // Story 3.6s (AC7) — an explicit response-size cap on the Gemini extraction call.
   geminiMaxOutputTokens: number;
+  /** The output cap of the last rerun of a post whose answer was cut off twice (`usesLargeOutputCap`); the first request keeps the cap above. */
+  geminiTruncationRetryMaxOutputTokens: number;
+  /** How old (days, by `posts.created_at`) a stranded post may be and still be requeued, warned about, or re-read by Claude. Default 14. */
+  extractionRequeueWindowDays: number;
+  /** Stranded posts requeued per 5-minute tick of the AI Lambda. Default 5; 0 switches the requeue off. */
+  extractionRequeueBatchLimit: number;
   // Story 0.i2c — callVendor's (apps/backend/src/lib/vendor-gateway/guarded-call.ts)
   // opts.timeoutMs bound, consumed by both adapter.ts's callGemini (per-key-candidate attempts)
   // and system-key-adapter.ts's AD-10 system-key fallback. Default 120000ms leaves ~180s of
@@ -535,6 +541,17 @@ export function loadBackendEnv(): BackendEnv {
     dedupMonthPlaceholder: getDedupMonthPlaceholderMode(),
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     geminiMaxOutputTokens: parseInt(process.env.GEMINI_MAX_OUTPUT_TOKENS || '8192', 10),
+    geminiTruncationRetryMaxOutputTokens: parsePositiveInt(
+      process.env.GEMINI_TRUNCATION_RETRY_MAX_OUTPUT_TOKENS,
+      'GEMINI_TRUNCATION_RETRY_MAX_OUTPUT_TOKENS',
+      32768,
+      65536
+    ),
+    extractionRequeueWindowDays: parsePositiveInt(process.env.EXTRACTION_REQUEUE_WINDOW_DAYS, 'EXTRACTION_REQUEUE_WINDOW_DAYS', 14, 365),
+    extractionRequeueBatchLimit:
+      process.env.EXTRACTION_REQUEUE_BATCH_LIMIT?.trim() === '0'
+        ? 0
+        : parsePositiveInt(process.env.EXTRACTION_REQUEUE_BATCH_LIMIT, 'EXTRACTION_REQUEUE_BATCH_LIMIT', 5, 100),
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     geminiExtractionTimeoutMs: parseInt(process.env.GEMINI_EXTRACTION_TIMEOUT_MS || '120000', 10),
     // eslint-disable-next-line turbo/no-undeclared-env-vars

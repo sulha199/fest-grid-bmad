@@ -44,6 +44,7 @@ test('sendTemplatedEmail adapter tests', async (t) => {
         userName: 'Maria',
         queuedPostCount: 3,
         queuedDays: 5,
+        windowDays: 14,
         apiKeyManagementUrl: 'https://festdaily.app/api-keys',
       });
 
@@ -53,7 +54,7 @@ test('sendTemplatedEmail adapter tests', async (t) => {
       assert.deepEqual(sentCommand.input.Destination.ToAddresses, ['user@example.com']);
       
       const simpleContent = sentCommand.input.Content.Simple;
-      assert.equal(simpleContent.Subject.Data, 'Action Required: Your FestDaily event extraction is paused');
+      assert.equal(simpleContent.Subject.Data, 'Action needed: some FestDaily posts are still waiting to be processed');
       assert.ok(simpleContent.Body.Html.Data.includes('Maria'));
       assert.ok(simpleContent.Body.Text.Data.includes('3'));
     } finally {

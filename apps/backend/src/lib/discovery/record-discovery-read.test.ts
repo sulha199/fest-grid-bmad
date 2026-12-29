@@ -79,7 +79,7 @@ test('recordDiscoveryRead and isPersonalizationOnFor (Story 15.5)', async (t) =>
     // Story 15.9: the access answer is passed in (`personalizationOn`); with it false there is no statement, whatever the call kind.
     await recordDiscoveryRead({ userId, now: day(10), ...base, personalizationOn: false, returnedIds: [randomUUID()] });
     assert.strictEqual(await state(userId), undefined);
-    await db.insert(userSettings).values({ userId, personalizationEnabled: false });
+    await db.insert(userSettings).values({ userId, personalizationEnabled: false }).onConflictDoUpdate({ target: userSettings.userId, set: { personalizationEnabled: false } });
     assert.strictEqual(await isPersonalizationOnFor(userId), false);
     await db.update(userSettings).set({ personalizationEnabled: true }).where(eq(userSettings.userId, userId));
     assert.strictEqual(await isPersonalizationOnFor(userId), true);
