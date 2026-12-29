@@ -2,7 +2,8 @@
 title: 'Story 17.4: check capacity and plan limits'
 type: 'chore'
 created: '2026-12-29'
-status: 'draft'
+status: 'in-progress'
+baseline_commit: '50aa356ad4b92e2fe56b6c64763476fdf7b7781b'
 review_loop_iteration: 0
 context: []
 ---
