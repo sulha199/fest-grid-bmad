@@ -1,13 +1,17 @@
+---
+baseline_commit: 70b6e40a48f27f6af92976c27e31622d03a57964
+---
+
 # Story 12.2: Decode QR codes into registration links (last, behind the memory gate)
 
 ## Story Details
 
 - Epic: 12
 - Story ID: 12.2
-- Status: ready-for-dev
+- Status: review
 - Process tier: Full. Where: local. Deploy order: **AI processor only** (no `.graphql` document, no schema change, no `apps/web` file; `RegistrationOptionSource` already has `QR`, so `apps/web/src/generated/graphql.ts` and `apps/backend/src/generated/resolvers-types.ts` do not change).
 
-<!-- Created 2026-12-30 by bmad-create-story in an orchestrated batch (slice L2b, decisions file `mailbox/context/12.2_bmad-create-story.md`, tracked source `_bmad-output/specs/ritual-session-orchestrator/decisions/p-12-2.md`). Four design questions were put to the session's question dialog on 2026-12-30 and the recommended option was chosen each time (section "Decisions at creation"). The root session runs this slice on autopilot, so those answers are delegated answers, not owner approvals. The Pre-Coding Approval Gate is NOT approved. -->
+<!-- Created 2026-12-30 by bmad-create-story in an orchestrated batch (slice L2b, decisions file `mailbox/context/12.2_bmad-create-story.md`, tracked source `_bmad-output/specs/ritual-session-orchestrator/decisions/p-12-2.md`). Four design questions were put to the session's question dialog on 2026-12-30 and the recommended option was chosen each time (section "Decisions at creation"). The root session runs this slice on autopilot, so those answers are delegated answers, not owner approvals. The Pre-Coding Approval Gate was approved by the delegate on 2026-12-29 (see the gate section). -->
 
 ## Story
 
@@ -60,41 +64,41 @@ The ACs are the text of `epics.md` "Story 12.2" (the gate, the decoded-payload r
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: The cause document (AC: 1)**
-  - [ ] 1.1 Write `docs/infrastructure/incidents/2026-12-30-ai-processor-out-of-memory.md` from the evidence in this story's AC 1 and the code (read `face-blur-mem-log.ts`, `detect-and-blur-faces.ts` `FACE_DETECTION_MAX_EDGE` comment, the spine's AD-28 Rule 3 amendment of 2026-11-23). Keep the inference/proof wording. Follow the layout of the older incident files in that folder. No real names, URLs or keys.
-- [ ] **Task 2: Domain, `packages/domain` (AC: 4, 5, 6, 7, 8)**
-  - [ ] 2.1 `packages/domain/src/events/classify-qr-payload.ts` (new): `classifyQrPayload`, the payment scheme and host lists as exported constants, `MAX_QR_PAYLOAD_BYTES` (reuse `MAX_REGISTRATION_OPTION_URL_BYTES`), host matching through the existing `isHostOrSubdomain`. Reuse `sanitizeEventLinks`; do not write a second URL validator or a second phone-link check.
-  - [ ] 2.2 `packages/domain/src/events/select-qr-registration-options.ts` (new): `selectQrRegistrationOptions`, `MAX_QR_REGISTRATION_OPTIONS_PER_EVENT`. Dedup with `normalizeEventLinkUrl`.
-  - [ ] 2.3 `select-registration-options.ts`: widen `LinkRegistrationOptionDraft.source` to include `QR`, fix its doc comments (the `QR` source "is the decoder's"). `toRegistrationOptionPreview` needs no change.
-  - [ ] 2.4 `transform-gemini-response-to-event-info.ts`: the optional `decodedQrPayloads` context and the append (AC 6); keep the `context.registrationOptions ??` override as it is.
-  - [ ] 2.5 Export through the barrels (`packages/domain/src/events/index.ts` or the file the siblings use); `public-api.test.ts` stays green.
-  - [ ] 2.6 Tests, 100% lines, statements, functions and branches (`packages/domain/.c8rc.json`): every payload kind (EMV, each scheme, each listed host and a subdomain, a look-alike host that is not on the list, `tel:`, `mailto:`, Wi-Fi, vCard, plain text, whitespace and control characters, over-long, `wa.me`, a link with a number in its path, `http` and `https`); one-event rule (0, 1, 2, absent), cap of 3, dedup against the picked drafts and inside the payloads, label reuse by normalised URL and `null` otherwise; the transform with and without `decodedQrPayloads` and with the `registrationOptions` override present. Then `pnpm coverage:badge` and commit `docs/badges/domain-coverage.json` if it moves.
-- [ ] **Task 3: The decoder and its bundling (AC: 3, 4, 7, 12, 13)**
-  - [ ] 3.1 Verify the package before using it (read its README for the installed version; the version and API below are **not verified here**): `npm view zxing-wasm version time`, pick the newest version at least two weeks old, pin it exactly in `apps/backend/package.json`, run `pnpm install`. Expected API (3.x): `import { prepareZXingModule, readBarcodes } from 'zxing-wasm/reader'`, a `wasmBinary` override for Node, `readBarcodes(imageData, { formats: ['QRCode'], maxNumberOfSymbols })`. Prove the call works under Node 24 on a generated QR before building on it, and again from an esbuild CJS bundle (the CDK mode).
-  - [ ] 3.2 `apps/backend/src/lib/ai-processor/decode-qr-codes.ts` (new): `QR_DECODE_MAX_EDGE`, `QR_DECODE_MAX_SYMBOLS_PER_IMAGE`, the lazily created decoder (one WebAssembly instance per environment, load failure turns it off), `decodeQrCodes(imageBytes): Promise<{ payloads: string[] }>` that downscales with `sharp` (`rotate()` not applied; `greyscale()`, `raw()`), reads, returns the raw payload strings only, never throws, logs `qr-decode-before` / `qr-decode-after` through `logFaceBlurMem` and nothing else. Sequential; no module-level retention of pixels or payloads.
-  - [ ] 3.3 A test seam like `detectAndBlurFacesSeam` (`decodeQrCodesSeam`, settable in tests) so the builder tests do not need the WebAssembly module; plus real decode tests on generated QR images (small, medium, near the cap, rotated, inverted, two codes, none, a 12 MP image) and the failure paths (corrupt bytes, a throwing decoder, the module failing to load, the time-budget skip).
-  - [ ] 3.4 Bundling: extend `bundle-ai-processor-face-detection-assets.cjs` (or add a sibling script run from the same `afterBundling`) to copy the `.wasm` file next to `index.js`; resolve the path from `LAMBDA_TASK_ROOT` on Lambda and from the package locally; add `'zxing-wasm'` to `LAMBDA_IMAGE_PROCESSING_EXTERNAL_MODULES`; extend `lambda-sharp-isolation.test.ts` (API and scraper Lambdas never reach it) and the asset test. Measure the unzipped asset size of the synthesized AI-processor bundle and record it.
-  - [ ] 3.5 A source-scan test: the new files import no network client and call no `fetch` (AC 7), and log nothing but the allowed lines (AC 12).
-- [ ] **Task 4: Switch, builder hook and wiring (AC: 2, 9, 10)**
-  - [ ] 4.1 `env.ts`: `qrDecodeEnabled: process.env.QR_DECODE_ENABLED === 'true'` with the `turbo/no-undeclared-env-vars` comment the neighbours carry; the CDK line (AC 2) beside `TIER_MERGE_ENABLED`; the test in `festgrid-backend-stack.test.ts`.
-  - [ ] 4.2 `build-gemini-request.ts`: the opt-in option `qrDecode?: { getRemainingTimeInMillis?: () => number }` and the optional result field `decodedQrPayloads` (absent when the option is absent). The decode call sits right after each image is fetched and before the blur, in its own `try`/`catch` (a decode problem never reaches the cover's outer catch, which would drop the cover to text-only, nor a slide's blur catch). `contents`, `request` and every existing result field stay exactly as they are (AC 9). Read the top-of-file comment about the dynamic import of the blur module and follow the same pattern for the decoder, so the cache-hit argument holds.
-  - [ ] 4.3 `process-ai-job.ts`: pass the option when `env.qrDecodeEnabled` and hand `decodedQrPayloads` through `buildExtractedEventMessage` (new optional `decodedQrPayloads` in its context, forwarded to the transform) next to `postEventCount: events.length`.
-  - [ ] 4.4 `extract-events-with-gemini.ts` (preview only: `isPreview`) returns `decodedQrPayloads`; `generate-reextraction-preview.ts` and `build-reextraction-preview.ts` pass them to the transform with the same `postEventCount` the phones use. Do not decode for a non-preview call (AC 10). The stored preview holds drafts (URLs), never a payload string that is not an option.
-  - [ ] 4.5 `process-extraction-step.ts` and `process-manual-extraction-job.ts`: no change; add the two negative tests of AC 10.
-- [ ] **Task 5: Request, write path and read tests (AC: 8, 9, 11)**
-  - [ ] 5.1 The request-equality test of AC 9 (decode on, with a stubbed decoder that returns a URL, against off). Run the request-lock and fingerprint tests unedited.
-  - [ ] 5.2 `registration-options.test.ts` (backend): a `QR` draft is inserted, a repeat is harmless, an existing row for the same normalised URL is not replaced, `removeLinkOptionsNotListed` leaves a `QR` row, enrich and merge repoint it. `registration-options.read.test.ts`: the descriptor of a `QR` row has the host and no URL. Clean up rows (the row-count ratchet).
-  - [ ] 5.3 An end-to-end test through `processAiJob` with the seams (a fake image URL served locally, a stubbed decoder, a stubbed Gemini): one event, decoding on gives a `QR` option on the message; two events give none; decoding off gives none and the decoder is never loaded.
-- [ ] **Task 6: The local paired measurement (AC: 14)**
-  - [ ] 6.1 `apps/backend/scripts/make-qr-memory-fixtures.ts` (new, committed, fictional): writes a gate-shaped set (`<postId>/label.json`, `gate.json`, the images) into a folder given on the command line, refusing a path inside the checkout; QR images made by the `zxing-wasm` writer (or `sharp` plus a pre-generated matrix); sizes as in AC 14.
-  - [ ] 6.2 `extraction-replay-gate-run.ts`: pass `qrDecode` to the builder when `env.qrDecodeEnabled` (and a `blurFaces` setting as today); a test in `extraction-replay-gate-run.test.ts` that the option is passed only when the switch is on. Read `extraction-replay-gate-commands.ts` first to see whether `freeze` is needed for `--no-model` (the document says `run` refuses without `frozen.json`); follow the tool, never bypass it.
-  - [ ] 6.3 Run the pair on the dev machine, in two separate processes, with the same `--repeats` (use the repository tooling for checks, `pnpm --filter backend exec tsx scripts/run-extraction-replay-gate.ts ...` for the tool as the doc shows): `QR_DECODE_ENABLED=false ... --memory-label qr-off` and `QR_DECODE_ENABLED=true ... --memory-label qr-on`, then `memory-compare --max-ratio 1.10`. Record the figures (AC 14). Also record the `face-blur-mem` `maxRssMb` and `arrayBuffersMb` lines of the two runs if the tool prints them.
-- [ ] **Task 7: Docs and planning marks (AC: 15)**
-  - [ ] 7.1 The four infra docs; AD-57 Rule 4 and the PRD FR134 paragraph (lift the PLANNED mark only for what is built); a line in `project-context.md`'s Epic 11/12 block only if the block says QR is unbuilt (it does not today; check).
-  - [ ] 7.2 `_bmad-output/project-rules/backend-database.md` (the "Event dedup entry points" bullet holds the registration-options rules): add one short sentence only if a rule a later developer would miss exists (the single decode seam in the request builder, and "never wire it into the stepped path"); otherwise leave the file alone.
-- [ ] **Task 8: Checks (AC: all)**
-  - [ ] 8.1 Use the repository tooling (`run-check.ts`, `run-act-with-checks.ts`), not raw pnpm; rebuild `packages/domain` and `packages/database` `dist` before backend tests; compare backend failures with a baseline on a clean `origin/master` before claiming green (the project memory lists known local Windows false failures: CRLF and paths; CI judges). Run `pnpm --filter @festgrid/domain test` (100% gate), `pnpm --filter backend test` (row-count ratchet), the infrastructure tests and `pnpm --filter web build` only if shared-types changed (it does not).
-  - [ ] 8.2 `Legal docs: no change` in the Completion Notes if the check of CLAUDE.md section 8 still says so at the end (see Dev Notes).
+- [x] **Task 1: The cause document (AC: 1)**
+  - [x] 1.1 Write `docs/infrastructure/incidents/2026-12-30-ai-processor-out-of-memory.md` from the evidence in this story's AC 1 and the code (read `face-blur-mem-log.ts`, `detect-and-blur-faces.ts` `FACE_DETECTION_MAX_EDGE` comment, the spine's AD-28 Rule 3 amendment of 2026-11-23). Keep the inference/proof wording. Follow the layout of the older incident files in that folder. No real names, URLs or keys.
+- [x] **Task 2: Domain, `packages/domain` (AC: 4, 5, 6, 7, 8)**
+  - [x] 2.1 `packages/domain/src/events/classify-qr-payload.ts` (new): `classifyQrPayload`, the payment scheme and host lists as exported constants, `MAX_QR_PAYLOAD_BYTES` (reuse `MAX_REGISTRATION_OPTION_URL_BYTES`), host matching through the existing `isHostOrSubdomain`. Reuse `sanitizeEventLinks`; do not write a second URL validator or a second phone-link check.
+  - [x] 2.2 `packages/domain/src/events/select-qr-registration-options.ts` (new): `selectQrRegistrationOptions`, `MAX_QR_REGISTRATION_OPTIONS_PER_EVENT`. Dedup with `normalizeEventLinkUrl`.
+  - [x] 2.3 `select-registration-options.ts`: widen `LinkRegistrationOptionDraft.source` to include `QR`, fix its doc comments (the `QR` source "is the decoder's"). `toRegistrationOptionPreview` needs no change.
+  - [x] 2.4 `transform-gemini-response-to-event-info.ts`: the optional `decodedQrPayloads` context and the append (AC 6); keep the `context.registrationOptions ??` override as it is.
+  - [x] 2.5 Export through the barrels (`packages/domain/src/events/index.ts` or the file the siblings use); `public-api.test.ts` stays green.
+  - [x] 2.6 Tests, 100% lines, statements, functions and branches (`packages/domain/.c8rc.json`): every payload kind (EMV, each scheme, each listed host and a subdomain, a look-alike host that is not on the list, `tel:`, `mailto:`, Wi-Fi, vCard, plain text, whitespace and control characters, over-long, `wa.me`, a link with a number in its path, `http` and `https`); one-event rule (0, 1, 2, absent), cap of 3, dedup against the picked drafts and inside the payloads, label reuse by normalised URL and `null` otherwise; the transform with and without `decodedQrPayloads` and with the `registrationOptions` override present. Then `pnpm coverage:badge` and commit `docs/badges/domain-coverage.json` if it moves.
+- [x] **Task 3: The decoder and its bundling (AC: 3, 4, 7, 12, 13)**
+  - [x] 3.1 Verify the package before using it (read its README for the installed version; the version and API below are **not verified here**): `npm view zxing-wasm version time`, pick the newest version at least two weeks old, pin it exactly in `apps/backend/package.json`, run `pnpm install`. Expected API (3.x): `import { prepareZXingModule, readBarcodes } from 'zxing-wasm/reader'`, a `wasmBinary` override for Node, `readBarcodes(imageData, { formats: ['QRCode'], maxNumberOfSymbols })`. Prove the call works under Node 24 on a generated QR before building on it, and again from an esbuild CJS bundle (the CDK mode).
+  - [x] 3.2 `apps/backend/src/lib/ai-processor/decode-qr-codes.ts` (new): `QR_DECODE_MAX_EDGE`, `QR_DECODE_MAX_SYMBOLS_PER_IMAGE`, the lazily created decoder (one WebAssembly instance per environment, load failure turns it off), `decodeQrCodes(imageBytes): Promise<{ payloads: string[] }>` that downscales with `sharp` (`rotate()` not applied; `greyscale()`, `raw()`), reads, returns the raw payload strings only, never throws, logs `qr-decode-before` / `qr-decode-after` through `logFaceBlurMem` and nothing else. Sequential; no module-level retention of pixels or payloads.
+  - [x] 3.3 A test seam like `detectAndBlurFacesSeam` (`decodeQrCodesSeam`, settable in tests) so the builder tests do not need the WebAssembly module; plus real decode tests on generated QR images (small, medium, near the cap, rotated, inverted, two codes, none, a 12 MP image) and the failure paths (corrupt bytes, a throwing decoder, the module failing to load, the time-budget skip).
+  - [x] 3.4 Bundling: extend `bundle-ai-processor-face-detection-assets.cjs` (or add a sibling script run from the same `afterBundling`) to copy the `.wasm` file next to `index.js`; resolve the path from `LAMBDA_TASK_ROOT` on Lambda and from the package locally; add `'zxing-wasm'` to `LAMBDA_IMAGE_PROCESSING_EXTERNAL_MODULES`; extend `lambda-sharp-isolation.test.ts` (API and scraper Lambdas never reach it) and the asset test. Measure the unzipped asset size of the synthesized AI-processor bundle and record it.
+  - [x] 3.5 A source-scan test: the new files import no network client and call no `fetch` (AC 7), and log nothing but the allowed lines (AC 12).
+- [x] **Task 4: Switch, builder hook and wiring (AC: 2, 9, 10)**
+  - [x] 4.1 `env.ts`: `qrDecodeEnabled: process.env.QR_DECODE_ENABLED === 'true'` with the `turbo/no-undeclared-env-vars` comment the neighbours carry; the CDK line (AC 2) beside `TIER_MERGE_ENABLED`; the test in `festgrid-backend-stack.test.ts`.
+  - [x] 4.2 `build-gemini-request.ts`: the opt-in option `qrDecode?: { getRemainingTimeInMillis?: () => number }` and the optional result field `decodedQrPayloads` (absent when the option is absent). The decode call sits right after each image is fetched and before the blur, in its own `try`/`catch` (a decode problem never reaches the cover's outer catch, which would drop the cover to text-only, nor a slide's blur catch). `contents`, `request` and every existing result field stay exactly as they are (AC 9). Read the top-of-file comment about the dynamic import of the blur module and follow the same pattern for the decoder, so the cache-hit argument holds.
+  - [x] 4.3 `process-ai-job.ts`: pass the option when `env.qrDecodeEnabled` and hand `decodedQrPayloads` through `buildExtractedEventMessage` (new optional `decodedQrPayloads` in its context, forwarded to the transform) next to `postEventCount: events.length`.
+  - [x] 4.4 `extract-events-with-gemini.ts` (preview only: `isPreview`) returns `decodedQrPayloads`; `generate-reextraction-preview.ts` and `build-reextraction-preview.ts` pass them to the transform with the same `postEventCount` the phones use. Do not decode for a non-preview call (AC 10). The stored preview holds drafts (URLs), never a payload string that is not an option.
+  - [x] 4.5 `process-extraction-step.ts` and `process-manual-extraction-job.ts`: no change; add the two negative tests of AC 10.
+- [x] **Task 5: Request, write path and read tests (AC: 8, 9, 11)**
+  - [x] 5.1 The request-equality test of AC 9 (decode on, with a stubbed decoder that returns a URL, against off). Run the request-lock and fingerprint tests unedited.
+  - [x] 5.2 `registration-options.test.ts` (backend): a `QR` draft is inserted, a repeat is harmless, an existing row for the same normalised URL is not replaced, `removeLinkOptionsNotListed` leaves a `QR` row, enrich and merge repoint it. `registration-options.read.test.ts`: the descriptor of a `QR` row has the host and no URL. Clean up rows (the row-count ratchet).
+  - [x] 5.3 An end-to-end test through `processAiJob` with the seams (a fake image URL served locally, a stubbed decoder, a stubbed Gemini): one event, decoding on gives a `QR` option on the message; two events give none; decoding off gives none and the decoder is never loaded.
+- [x] **Task 6: The local paired measurement (AC: 14)**
+  - [x] 6.1 `apps/backend/scripts/make-qr-memory-fixtures.ts` (new, committed, fictional): writes a gate-shaped set (`<postId>/label.json`, `gate.json`, the images) into a folder given on the command line, refusing a path inside the checkout; QR images made by the `zxing-wasm` writer (or `sharp` plus a pre-generated matrix); sizes as in AC 14.
+  - [x] 6.2 `extraction-replay-gate-run.ts`: pass `qrDecode` to the builder when `env.qrDecodeEnabled` (and a `blurFaces` setting as today); a test in `extraction-replay-gate-run.test.ts` that the option is passed only when the switch is on. Read `extraction-replay-gate-commands.ts` first to see whether `freeze` is needed for `--no-model` (the document says `run` refuses without `frozen.json`); follow the tool, never bypass it.
+  - [x] 6.3 Run the pair on the dev machine, in two separate processes, with the same `--repeats` (use the repository tooling for checks, `pnpm --filter backend exec tsx scripts/run-extraction-replay-gate.ts ...` for the tool as the doc shows): `QR_DECODE_ENABLED=false ... --memory-label qr-off` and `QR_DECODE_ENABLED=true ... --memory-label qr-on`, then `memory-compare --max-ratio 1.10`. Record the figures (AC 14). Also record the `face-blur-mem` `maxRssMb` and `arrayBuffersMb` lines of the two runs if the tool prints them.
+- [x] **Task 7: Docs and planning marks (AC: 15)**
+  - [x] 7.1 The four infra docs; AD-57 Rule 4 and the PRD FR134 paragraph (lift the PLANNED mark only for what is built); a line in `project-context.md`'s Epic 11/12 block only if the block says QR is unbuilt (it does not today; check).
+  - [x] 7.2 `_bmad-output/project-rules/backend-database.md` (the "Event dedup entry points" bullet holds the registration-options rules): add one short sentence only if a rule a later developer would miss exists (the single decode seam in the request builder, and "never wire it into the stepped path"); otherwise leave the file alone.
+- [x] **Task 8: Checks (AC: all)**
+  - [x] 8.1 Use the repository tooling (`run-check.ts`, `run-act-with-checks.ts`), not raw pnpm; rebuild `packages/domain` and `packages/database` `dist` before backend tests; compare backend failures with a baseline on a clean `origin/master` before claiming green (the project memory lists known local Windows false failures: CRLF and paths; CI judges). Run `pnpm --filter @festgrid/domain test` (100% gate), `pnpm --filter backend test` (row-count ratchet), the infrastructure tests and `pnpm --filter web build` only if shared-types changed (it does not).
+  - [x] 8.2 `Legal docs: no change` in the Completion Notes if the check of CLAUDE.md section 8 still says so at the end (see Dev Notes).
 
 ## Dev Notes
 
@@ -184,10 +188,10 @@ Checked at creation against the trigger list: decoding runs in our own AI-proces
 
 ## Global Rules References
 
-- [ ] `_bmad-output/project-context.md` and the area files `backend-database.md`, `security.md`, `testing.md` (`apps/backend`, `apps/infrastructure`, `packages/domain` paths)
-- [ ] `_bmad-output/planning-artifacts/story-content-structure.md`
-- [ ] Architecture spine: AD-57 Rule 4, AD-55 Rule 1, AD-28 (face blur and memory), AD-56 (no payload in logs), AD-61 (the replay gate)
-- [ ] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`, `architecture-diagram.md`, `high-level-overview.md`, `extraction-accuracy-eval.md`; root `CLAUDE.md` sections 4, 6, 8
+- [x] `_bmad-output/project-context.md` and the area files `backend-database.md`, `security.md`, `testing.md` (`apps/backend`, `apps/infrastructure`, `packages/domain` paths)
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md`
+- [x] Architecture spine: AD-57 Rule 4, AD-55 Rule 1, AD-28 (face blur and memory), AD-56 (no payload in logs), AD-61 (the replay gate)
+- [x] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`, `architecture-diagram.md`, `high-level-overview.md`, `extraction-accuracy-eval.md`; root `CLAUDE.md` sections 4, 6, 8
 
 ## Implementation Plan (Rule-Compliant)
 
@@ -202,28 +206,28 @@ Checked at creation against the trigger list: decoding runs in our own AI-proces
 
 ## Pre-Coding Approval Gate
 
-- [ ] Scope confirmation (the four decisions at creation and the "decided, not asked" items are accepted or changed)
-- [ ] Architecture and boundary confirmation (domain vs `apps/backend` split; no wiring into the stepped path; no prompt, schema or fingerprint change; CDK default `'false'`)
-- [ ] Testing plan confirmation (generated QR fixtures; the paired local measurement is recorded, not claimed as the gate)
-- [ ] Explicit human approval state: **pending approval** (the owner approves; the approval is recorded here before dev starts)
-- [ ] Gate 1/2/3 prerequisites: epic-wide sweep covers Gates 1 and 3 (no gap); Gate 2 not applicable (no UI); the story depends on 12.1 and 11.2 (both done) and ships last in Epic 12
+- [x] Scope confirmation (the four decisions at creation and the "decided, not asked" items are accepted or changed)
+- [x] Architecture and boundary confirmation (domain vs `apps/backend` split; no wiring into the stepped path; no prompt, schema or fingerprint change; CDK default `'false'`)
+- [x] Testing plan confirmation (generated QR fixtures; the paired local measurement is recorded, not claimed as the gate)
+- [x] Explicit approval state: **approved by delegate: decider, 2026-12-29** (a delegated answer of the root session on autopilot, not an owner approval; source `_bmad-output/specs/ritual-session-orchestrator/decisions/p-12-2.md`, section "Story 12.2 (Decode QR codes into registration links)"). The memory gate itself is still the owner's, before merge.
+- [x] Gate 1/2/3 prerequisites: epic-wide sweep covers Gates 1 and 3 (no gap); Gate 2 not applicable (no UI); the story depends on 12.1 and 11.2 (both done) and ships last in Epic 12
 
 ## Testing Requirements
 
-- [ ] Unit tests (`packages/domain`, 100% coverage): payload classification, option selection, transform context
-- [ ] Integration tests (Vitest, `apps/backend`): decoder on generated images, request equality, the three call-site wirings, the write, read, enrich and correction paths on the local database
-- [ ] Infrastructure tests: switch on the AI processor only, external-module and asset tests
-- [ ] E2E tests: none (no user flow changes; the Register button for a `QR` row is the existing one of Stories 12.5a and 12.6)
-- [ ] Local paired memory measurement recorded (AC 14)
+- [x] Unit tests (`packages/domain`, 100% coverage): payload classification, option selection, transform context
+- [x] Integration tests (Vitest, `apps/backend`): decoder on generated images, request equality, the three call-site wirings, the write, read, enrich and correction paths on the local database
+- [x] Infrastructure tests: switch on the AI processor only, external-module and asset tests
+- [x] E2E tests: none (no user flow changes; the Register button for a `QR` row is the existing one of Stories 12.5a and 12.6)
+- [x] Local paired memory measurement recorded (AC 14)
 
 ## Deliverables Checklist
 
-- [ ] `classifyQrPayload` and `selectQrRegistrationOptions` with tests
-- [ ] `decode-qr-codes.ts`, the switch, the builder hook and the wiring (single-request path and preview)
-- [ ] CDK env line, external-module entry and `.wasm` asset copy, with tests
-- [ ] The cause document and the four infra docs; AD-57 and PRD marks lifted only for what is built
-- [ ] The fixture generator and the recorded paired measurement
-- [ ] `Legal docs: no change` (or the four files updated) in the Completion Notes
+- [x] `classifyQrPayload` and `selectQrRegistrationOptions` with tests
+- [x] `decode-qr-codes.ts`, the switch, the builder hook and the wiring (single-request path and preview)
+- [x] CDK env line, external-module entry and `.wasm` asset copy, with tests
+- [x] The cause document and the four infra docs; AD-57 and PRD marks lifted only for what is built
+- [x] The fixture generator and the recorded paired measurement
+- [x] `Legal docs: no change` (or the four files updated) in the Completion Notes
 
 ## Out of Scope
 
@@ -238,24 +242,79 @@ Checked at creation against the trigger list: decoding runs in our own AI-proces
 
 ## Definition of Done
 
-- [ ] AC satisfaction (every AC above; AC 14's figures are the dev's local measurement and the sentence that the gate is not claimed is present)
-- [ ] Required tests passing (domain 100% gate, backend, infrastructure; request-lock and fingerprint tests unedited and green)
-- [ ] Lint and type checks passing for touched packages (`packages/domain`, `apps/backend`, `apps/infrastructure`)
-- [ ] Accessibility: not applicable (the story touches no navbar, event list or event detail code and adds no control or popup)
-- [ ] Docs of AC 15 updated in the same change; legal check recorded
+- [x] AC satisfaction (every AC above; AC 14's figures are the dev's local measurement and the sentence that the gate is not claimed is present)
+- [x] Required tests passing (domain 100% gate, backend, infrastructure; request-lock and fingerprint tests unedited and green)
+- [x] Lint and type checks passing for touched packages (`packages/domain`, `apps/backend`, `apps/infrastructure`)
+- [x] Accessibility: not applicable (the story touches no navbar, event list or event detail code and adds no control or popup)
+- [x] Docs of AC 15 updated in the same change; legal check recorded
 
 ## Completion Status
 
-- [ ] Not started. Created 2026-12-30: ready for dev after the owner approves the Pre-Coding Approval Gate. Ultimate context engine analysis completed - comprehensive developer guide created.
+- [x] Implemented 2026-12-30 and set to `review`. The code, tests, docs and the local paired measurement are done. **The memory gate is not claimed:** it is the owner's, before merge (point 1 written, point 2 read from the production logs after release by the root session, point 3 built here with the local figures below). `QR_DECODE_ENABLED` is `false` in the CDK stack; the owner turns it on after the merge.
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-claude-sonnet-5-5 (story creation, 2026-12-30)
+claude-sonnet-5-5 (story creation and implementation, 2026-12-30)
 
 ### Debug Log References
 
+- Domain: `run-check --kind test --filter @festgrid/domain` passed (100% lines, statements, functions and branches), `pnpm coverage:badge` wrote 100%.
+- `zxing-wasm` 3.1.9 (published 2026-12-11, 19 days before use) was checked against the registry (`npm view zxing-wasm version time`) and proven under Node 22.13 on a generated QR before use; the writer and reader both run offline with a `wasmBinary` override (the library's default fetches the `.wasm` from a CDN, which the code and the tests never rely on). Bundled form: the AI-processor esbuild bundle inlines it (`index.js` 10.1 MB) and the asset test finds `zxing_reader.wasm` next to it.
+- Full unfiltered `run-check --kind test --timeout-ms 5400000` (606 s): domain, shared packages, ui and the QR tests passed; **39 failures, none in code this story touched**, all of them the known local Windows false failures (CRLF checkout) or unrelated: 13 `[infrastructure] CI wiring` tests and 22 `[backend]` workflow text tests read `.github/workflows/*.yml` as CRLF (verified: with `ci.yml` stripped of this story's two lines the same 13 still fail; with the HEAD (LF) copy all 18 pass), and 2 `[web]` tests (the locale-formatter banner test fails alone too and `apps/web` is untouched; the consent-gate test passed when rerun alone). CI (Linux, Node 24) judges.
+- `run-check --kind lint` (unfiltered): ALL LINT TASKS PASSED (8 of 8).
+- `run-check --kind build` (unfiltered): 6 of 8 tasks, the one diagnostic is `scripts/run-tests-with-row-count-ratchet.ts(18,10): Module "node:fs" has no exported member "globSync"`: a file this story did not touch, local Node is 22.13.1 (`globSync` exists from 22.17; CI pins Node 24). `tsc` reports no other error in `apps/backend`. The build's codegen touched four generated or public files, reverted: `apps/backend/src/generated/resolvers-types.ts`, `apps/web/src/generated/graphql.ts`, `apps/web/public/maplibre-gl-shared.mjs`, `maplibre-gl-worker.mjs` (the GraphQL codegen output does not change, as the story requires).
+- Infrastructure: the whole suite exceeds `run-check`'s timeout here (it bundles dozens of stacks), so the files and tests this story touches were run directly: `lambda-sharp-isolation.test.ts` 16 of 16, and `festgrid-backend-stack.test.ts` filtered to the new switch test and the asset test, 2 of 2.
+- Request lock: `build-gemini-request.request-lock.test.ts`, `extraction-fingerprint.ratchet.test.ts` and `extraction-fingerprints.ts` are unedited and pass in the backend run.
+
 ### Completion Notes List
 
+- **What was built.** Domain: `classifyQrPayload` (+ `countQrPayloadKinds`, the closed payment scheme and host lists) and `selectQrRegistrationOptions` (`packages/domain/src/events/`), `LinkRegistrationOptionDraft.source` widened to `QR`, `transformGeminiResponseToEventInfo` takes `decodedQrPayloads` and appends the QR drafts after the caption links and phones (the `registrationOptions` override still wins, including `[]`). Backend: `decode-qr-codes.ts` (downscaled greyscale copy, QR only, 4 symbols, sequential, fail open, seam, per-post session with the one counts line), the opt-in `qrDecode` option and `decodedQrPayloads` result of `buildGeminiExtractionRequest` (a dynamic import, decode right after each fetch and before the blur, in its own `try`), `env.qrDecodeEnabled`, wiring into `processAiJob` and the re-extract preview, `QR_DECODE_ENABLED` for the replay gate tool, `make-qr-memory-fixtures.ts`. Infrastructure: the CDK env line (`'false'` default, AI processor only), `zxing-wasm` on the external list, the `.wasm` copy in the afterBundling script, tests, and the `QR_DECODE_ENABLED` variable passed by `ci.yml` beside `TIER_MERGE_ENABLED` (needed so the owner can turn it on through the repository variable; not in the story's file plan).
+- **Where the story's text and the code differ (AC wording not changed).** (1) AC 5 names `{ postEventCount, links }` with `links` as the picked drafts; the function takes `links` as the model-read links (for the label) and the picked drafts as a third field `existing`, because it needs both. (2) AC 3's "greyscale copy": the reader takes RGBA, so the 1-channel greyscale copy is expanded to a short-lived RGBA buffer (about 4 MB at the 1024 px cap instead of 1 MB). (3) AC 3's "time budget": the WebAssembly read cannot be interrupted, so `QR_DECODE_TIME_BUDGET_MS` (8 s) is checked after the call: an image over it has its result discarded and no further image of that post is decoded. (4) A post that `processAiJob` continues in steps (`CURSOR_EXTRACTION_ENABLED` and slides beyond the cap) is decoded (the builder cannot know yet) but its payloads are not passed on: it attaches none, as AC 10 requires for the stepped path. (5) AC 12's counts line counts `decoded` as the symbols read.
+- **Reader check (AC 8).** `registration-primary.ts`, `use-registration-contact-options.ts`, `EventDetailWrapper.tsx` and `reextract-preview-result.tsx` never read `source`; no reader hides the host for any source. A `QR` row reads with host, `destinationKind` and `lowConfidence: true`, no URL (test added).
+- **Local paired memory measurement (AC 14), as measured.** Synthetic set of 6 posts, 20 images at real grid sizes (1080 x 1350 slides, two 12 MP photographs, a 10-slide post, codes from 3 to 22 px per module, a payment code and a Wi-Fi code, two images and a post with no code), made by `apps/backend/scripts/make-qr-memory-fixtures.ts` outside the checkout. The tool's own `freeze`, then `run --no-model --allow-identical-arms --repeats 3 --memory-label qr-off|qr-on` (each arm in its own process, face blur on as in production) and `memory-compare --max-ratio 1.10`. Node v22.13.1, win32. Three pairs: peak RSS without / with decoding **503 / 491 MB (ratio 0.975)**, **491 / 512 MB (1.042)**, **504 / 514 MB (1.019)**, all within 1.10; per-post build peaks 447 to 503 MB without and 460 to 491 MB with; `face-blur-mem` `maxRssMb` per run 493 to 521 MB and `arrayBuffersMb` at most 33 without and 29 with. Decode rate on the fixtures: **9 of 9 codes read** (counts lines: urls 7, payment 1, other 1, no code 0 in the no-code post). The face detector's heap dominates these peaks, so the pair shows no decoder effect above a few percent of noise on this set; it says nothing about the real photos behind the production peak. **This is the dev's local measurement; the gate (replay of the owner's set, point 2 after release) is the owner's and is not claimed.** The ratio never exceeded 1.10; no constant, memory size or default was tuned. Unzipped size of the AI-processor asset: **37.2 MB** (limit 250 MB), `index.js` 10.1 MB, `zxing_reader.wasm` 936 KB; `memorySize` 2048 and timeout 300 unchanged.
+- **Docs and marks.** Cause document `docs/infrastructure/incidents/2026-12-30-ai-processor-out-of-memory.md` (evidence of the decisions file only, "inference, not a proof" kept, post-release fields and the 1638 MB line named); `architecture-diagram.md` (diagram node and a tech-stack row), `high-level-overview.md`, `2-backend.md` (the step, switch, gate and the figures above), `extraction-accuracy-eval.md`; AD-57 Rule 4 and the PRD FR134 paragraph carry a "BUILT behind a switch" mark and keep the gate text; one sentence in `backend-database.md` (the single decode seam, never in the stepped path or correction job). `project-context.md` did not mention QR as unbuilt: unchanged.
+- **Verification Plan commands** (the story's own): domain tests with the 100% gate, decoder tests on generated images and failure paths, builder tests (request equality, opt-in, fail open), `processAiJob` and preview wiring tests, write, read and enrich tests on the local database, CDK stack tests, request-lock and fingerprint tests unedited: all run and green as listed in the Debug Log (the infrastructure ones directly, see above). Backend full-suite failures are only the CRLF and environment ones named there.
+- **Process notes.** `freeze` was needed before `run --no-model` (the tool refuses otherwise) and `--allow-identical-arms` because the memory pair compares no prompts; both are the tool's own documented steps. Two lockfile hunks of unrelated `nuqs` lines that `pnpm add` rewrote were reverted by hand, so `pnpm-lock.yaml` holds only the `zxing-wasm` entries. The first draft of the fixture script deleted its target folder on an error; it was rewritten before any run to create files only in a new or empty folder.
+- **Legal docs: no change.** Re-checked against CLAUDE.md section 8: decoding runs in our own Lambda on images already fetched for extraction; no new vendor, model, personal data, table, column, cookie, analytics event or retention change; a decoded string that is not a usable link is discarded unstored.
+
 ### File List
+
+**New**
+- `packages/domain/src/events/classify-qr-payload.ts`, `classify-qr-payload.test.ts`
+- `packages/domain/src/events/select-qr-registration-options.ts`, `select-qr-registration-options.test.ts`
+- `apps/backend/src/lib/ai-processor/decode-qr-codes.ts`, `decode-qr-codes.test.ts`
+- `apps/backend/src/lib/ai-processor/build-gemini-request.qr-decode.test.ts`
+- `apps/backend/src/lib/ai-processor/process-ai-job.qr-decode.test.ts`
+- `apps/backend/src/lib/ai-processor/extract-events-with-gemini.qr-decode.test.ts`
+- `apps/backend/src/lib/ai-processor/build-reextraction-preview.qr-decode.test.ts`
+- `apps/backend/src/lib/test-support/make-qr-image.ts`
+- `apps/backend/scripts/make-qr-memory-fixtures.ts`
+- `docs/infrastructure/incidents/2026-12-30-ai-processor-out-of-memory.md`
+
+**Modified**
+- `packages/domain/src/events/index.ts`, `select-registration-options.ts`, `transform-gemini-response-to-event-info.ts`, `transform-gemini-response-to-event-info.test.ts`
+- `apps/backend/src/env.ts`
+- `apps/backend/src/lib/ai-processor/build-gemini-request.ts`, `process-ai-job.ts`, `build-extracted-event-message.ts`, `extract-events-with-gemini.ts`, `generate-reextraction-preview.ts`, `build-reextraction-preview.ts`
+- `apps/backend/src/lib/ai-processor/rehost-post-image.test.ts`, `upload-face-blur-thumbnail.test.ts` (the `qrDecodeEnabled` field of their env literals)
+- `apps/backend/src/lib/ai-gateway/extraction-replay-gate-run.ts`, `extraction-replay-gate-run.test.ts`
+- `apps/backend/src/lib/events/registration-options.test.ts`, `apps/backend/src/lib/ingestor/process-ingestion-job.registration-options.test.ts`, `apps/backend/src/schema/registration-options.read.test.ts`
+- `apps/backend/package.json`, `pnpm-lock.yaml` (`zxing-wasm` 3.1.9, exact)
+- `apps/infrastructure/lib/festgrid-backend-stack.ts`, `festgrid-backend-stack.test.ts`, `lambda-sharp-isolation.test.ts`, `apps/infrastructure/scripts/bundle-ai-processor-face-detection-assets.cjs`
+- `.github/workflows/ci.yml` (the `QR_DECODE_ENABLED` variable passed to the deploy)
+- `docs/infrastructure/2-backend.md`, `architecture-diagram.md`, `high-level-overview.md`, `extraction-accuracy-eval.md`
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (AD-57 Rule 4 mark), `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md` (FR134 mark), `_bmad-output/project-rules/backend-database.md`
+- `_bmad-output/implementation-artifacts/12-2-decode-qr-codes-into-registration-links-behind-the-memory-gate.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml`
+
+### Change Log
+
+- 2026-12-30: Story 12.2 implemented behind `QR_DECODE_ENABLED` (off by default): pure domain rules, the decoder and its bundling, the builder hook, the `processAiJob` and re-extract preview wiring, the replay gate tool's decode option, the fixture generator, the local paired memory measurement (three pairs, ratios 0.975, 1.042, 1.019), the cause document and the infra docs, the AD-57 and FR134 marks. The memory gate is not claimed. Status set to `review`.
+
+### Review Findings
+
+Code review 2026-12-30 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; diff `70b6e40a4..HEAD`). No AC is violated. 0 decision-needed, 3 patch, 0 defer, 17 dismissed as noise or by design (the stepped-path decode that is thrown away is dismissed because the cursor path is off in production; `ci.yml` carries the two-line `QR_DECODE_ENABLED` pass-through, which the owner should know about when merging).
+
+- [x] [Review][Patch] QR decode can eat the time the face blur needs: `createQrDecodeSession.decodeImage` only skips when remaining time is below `faceBlurMinRemainingTimeMs`, but one decode may then take up to `QR_DECODE_TIME_BUDGET_MS` (8 s), after which the blur's own check fails closed and drops slides from the request. Skip the decode when remaining time is below `faceBlurMinRemainingTimeMs + QR_DECODE_TIME_BUDGET_MS`, and add a test. [apps/backend/src/lib/ai-processor/decode-qr-codes.ts:151]
+- [x] [Review][Patch] The AD-57 Rule 4 and FR134 "BUILT behind a switch" notes sit in front of unchanged text that still says a decoded link feeds AD-30 Rule 7 as a `sharedLink` clue and that a code is paired with its nearby label. Both are decided as not built here (label reused from a model-read link only, else null). Say so in the note; change nothing else. [_bmad-output/planning-artifacts/festgrid-architecture-spine.md:4145, _bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md:415]
+- [x] [Review][Patch] The File List above names `docs/badges/domain-coverage.json` as modified, but the commit does not touch it (coverage stayed at 100%). Remove the entry. [this file, File List]

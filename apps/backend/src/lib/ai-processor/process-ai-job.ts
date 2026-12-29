@@ -261,17 +261,19 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
     totalFaceDetectionCount,
     unreadImageUrls,
     firstWindowImageCount,
-  } = await buildGeminiExtractionRequest(
-    message,
-    env.blurFacesBeforeAi
+    decodedQrPayloads,
+  } = await buildGeminiExtractionRequest(message, {
+    ...(env.blurFacesBeforeAi
       ? {
           blurFacesBeforeAi: {
             isOwnerOptedIn: isPublisherOptedIn,
             getRemainingTimeInMillis: deps?.getRemainingTimeInMillis,
           },
         }
-      : undefined
-  );
+      : {}),
+    // Story 12.2 (AD-57 Rule 4): decode QR codes only behind the switch (off by default); with it off the options are exactly what they were.
+    ...(env.qrDecodeEnabled ? { qrDecode: { getRemainingTimeInMillis: deps?.getRemainingTimeInMillis } } : {}),
+  });
 
   // 3. Call Gemini via AI Gateway
   let result: Awaited<ReturnType<typeof callGeminiSeam>>;
@@ -572,6 +574,8 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
       sourcePostText: message.content,
       // Story 12.8 (D4): the count after the per-post cap; one event only gets its registration phones.
       postEventCount: events.length,
+      // Story 12.2: a post that goes on in steps (slides beyond the carousel cap) cannot know its final event count, so it attaches no decoded link.
+      decodedQrPayloads: env.cursorExtractionEnabled && unreadImageUrls.length > 0 ? undefined : decodedQrPayloads,
       geocodeSession,
     });
     eventMessages.push(eventMessage);

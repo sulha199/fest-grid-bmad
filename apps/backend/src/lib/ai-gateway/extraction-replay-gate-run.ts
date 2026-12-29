@@ -59,6 +59,12 @@ export interface GateRunOptions {
   sizeLine?: string;
   /** Blur faces before the images go to the model; default the production switch (`BLUR_FACES_BEFORE_AI`, on unless false). */
   blurFaces?: boolean;
+  /**
+   * Story 12.2: decode the QR codes of each post's images inside the request build, as production does. Absent: follows `QR_DECODE_ENABLED`
+   * (`env.qrDecodeEnabled`, off by default). It adds nothing to the requests (the arms, prompts and recording format are unchanged); it only
+   * makes the build, and so the memory peaks of `--no-model --memory-label`, include the decoder. Run each arm of the paired measurement in its own process.
+   */
+  qrDecode?: boolean;
   /** A recording to continue (`--resume`). */
   resume?: GateRecording;
   /** What the two arms are now; stored in a new recording and compared on `--resume`. */
@@ -159,6 +165,7 @@ export async function runReplayGate(options: GateRunOptions): Promise<GateRunRes
   const env = loadBackendEnv();
   const model = env.geminiModel;
   const blurFaces = options.blurFaces ?? env.blurFacesBeforeAi;
+  const qrDecode = options.qrDecode ?? env.qrDecodeEnabled;
   const startedAt = new Date(now()).toISOString();
 
   const recording: GateRecording = options.resume ?? {
@@ -256,6 +263,7 @@ export async function runReplayGate(options: GateRunOptions): Promise<GateRunRes
         {
           maxCarouselImages: slides.length,
           ...(blurFaces ? { blurFacesBeforeAi: { isOwnerOptedIn: false, getRemainingTimeInMillis: () => Number.POSITIVE_INFINITY } } : {}),
+          ...(qrDecode ? { qrDecode: { getRemainingTimeInMillis: () => Number.POSITIVE_INFINITY } } : {}),
           variant: spy,
         }
       );

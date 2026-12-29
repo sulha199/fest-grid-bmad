@@ -4,6 +4,7 @@ import { matchesChildrensDataKeywordFilter } from './matches-childrens-data-keyw
 import { sanitizeEventLinks } from './sanitize-event-links.js';
 import { selectRegistrationOptions, type RegistrationOptionDraft } from './select-registration-options.js';
 import { selectRegistrationPhones } from './select-registration-phones.js';
+import { selectQrRegistrationOptions } from './select-qr-registration-options.js';
 import { scrubExtractedEvent } from './scrub-event-payload.js';
 import type { DetectedRegistrationPhone } from '../contact/detect-registration-phones.js';
 import { normalizeLocationKeywords } from './normalize-location-keywords.js';
@@ -75,6 +76,11 @@ export function transformGeminiResponseToEventInfo(
      * absent (the stepped extraction path, which cannot know the final count) attaches none.
      */
     postEventCount?: number;
+    /**
+     * Story 12.2: the raw strings the QR decoder read from the post's images (the caller decoded them once per post). Never logged or
+     * stored: only a usable URL becomes an option, and only when `postEventCount` is 1. Absent means "not decoded".
+     */
+    decodedQrPayloads?: readonly string[];
   }
 ): ExtractedEventMessage {
   // 0. Story 12.8: every free-text field passes the contact scrub before the message is built; `contactInfo` keeps office numbers and
@@ -167,8 +173,18 @@ export function transformGeminiResponseToEventInfo(
 
   // 6. Registration options (Story 12.1, AD-55): picked by the one domain rule from every sanitized link; the caption decides `source`.
   // Present only when there is at least one (absent-not-empty, so an old-shape message stays identical).
+  // Story 12.2: decoded QR links come last (after the caption links and the phones), one-event posts only, and never when an override is given.
+  const pickedLinks = context.registrationOptions ? [] : selectRegistrationOptions(links, context.sourcePostText);
   const registrationOptions: RegistrationOptionDraft[] =
-    context.registrationOptions ?? [...selectRegistrationOptions(links, context.sourcePostText), ...phones.drafts];
+    context.registrationOptions ?? [
+      ...pickedLinks,
+      ...phones.drafts,
+      ...selectQrRegistrationOptions(context.decodedQrPayloads ?? [], {
+        postEventCount: context.postEventCount,
+        links,
+        existing: pickedLinks
+      })
+    ];
 
   // Story 11.4: typed facts and the post-extraction call's results; absent-not-empty, so an old-shape message stays identical.
   const { prizes, promos, inclusions } = boundExtractedFacts({
