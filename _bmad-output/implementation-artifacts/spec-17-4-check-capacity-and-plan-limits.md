@@ -2,7 +2,7 @@
 title: 'Story 17.4: check capacity and plan limits'
 type: 'chore'
 created: '2026-12-29'
-status: 'in-review'
+status: 'done'
 baseline_commit: '50aa356ad4b92e2fe56b6c64763476fdf7b7781b'
 review_loop_iteration: 0
 context: []
@@ -74,3 +74,58 @@ At 50 concurrent requests up to 50 API Lambdas each hold one pooler connection. 
 **Commands:**
 - `npx tsx src/run-check.ts --kind lint` and `--kind build` (from `mailbox-runner/`) -- expected: pass.
 - `git grep -n "execute-api" -- docs/infrastructure/10-capacity-and-plan-limits.md apps/backend/scripts/load-test-discovery.ts` -- expected: no output.
+
+## Suggested Review Order
+
+**What was found**
+
+- Start here: what holds for the launch and what does not.
+  [`10-capacity-and-plan-limits.md:5`](../../docs/infrastructure/10-capacity-and-plan-limits.md#L5)
+
+- Load test results, and what was not measured.
+  [`10-capacity-and-plan-limits.md:12`](../../docs/infrastructure/10-capacity-and-plan-limits.md#L12)
+
+- Personal build on local data, with what that leaves out.
+  [`10-capacity-and-plan-limits.md:28`](../../docs/infrastructure/10-capacity-and-plan-limits.md#L28)
+
+- Each vendor's limit, current use and notice.
+  [`10-capacity-and-plan-limits.md:43`](../../docs/infrastructure/10-capacity-and-plan-limits.md#L43)
+
+- Which failures nobody hears about.
+  [`10-capacity-and-plan-limits.md:57`](../../docs/infrastructure/10-capacity-and-plan-limits.md#L57)
+
+- What only the owner can read.
+  [`10-capacity-and-plan-limits.md:68`](../../docs/infrastructure/10-capacity-and-plan-limits.md#L68)
+
+**Load test script**
+
+- Run limits refuse anything above what was approved.
+  [`load-test-discovery.ts:128`](../../apps/backend/scripts/load-test-discovery.ts#L128)
+
+- An answer counts only if it is the anonymous list.
+  [`load-test-discovery.ts:36`](../../apps/backend/scripts/load-test-discovery.ts#L36)
+
+- A failing pass stops sending early.
+  [`load-test-discovery.ts:95`](../../apps/backend/scripts/load-test-discovery.ts#L95)
+
+- Unknown flags never fall back to a full run.
+  [`load-test-discovery.ts:48`](../../apps/backend/scripts/load-test-discovery.ts#L48)
+
+**Timing script fix**
+
+- The test user now consents, as Story 17.1 requires.
+  [`measure-discovery-build.ts:69`](../../apps/backend/scripts/measure-discovery-build.ts#L69)
+
+- A refused write stops the run.
+  [`measure-discovery-build.ts:83`](../../apps/backend/scripts/measure-discovery-build.ts#L83)
+
+- Every timed read must come from the personal list.
+  [`measure-discovery-build.ts:105`](../../apps/backend/scripts/measure-discovery-build.ts#L105)
+
+**Peripherals**
+
+- Link from the infrastructure index.
+  [`index.md:20`](../../docs/infrastructure/index.md#L20)
+
+- Two deferred items on the board.
+  [`backlog.yaml:5030`](./backlog.yaml#L5030)
