@@ -25,6 +25,7 @@ export interface AiAssistedCorrectionTriggerLabels {
   errorQuotaExhausted: React.ReactNode;
   errorAccountNotScrapable: React.ReactNode;
   errorScrapeInProgress: React.ReactNode;
+  errorRateLimited: React.ReactNode;
 }
 
 const POLL_INTERVAL_MS = 2000;
@@ -149,6 +150,9 @@ export function AiAssistedCorrectionTrigger({
         break;
       case "SCRAPE_IN_PROGRESS":
         errorContent = labels.errorScrapeInProgress;
+        break;
+      case "RATE_LIMITED":
+        errorContent = labels.errorRateLimited;
         break;
       default:
         errorContent = labels.errorExtractionFailed;

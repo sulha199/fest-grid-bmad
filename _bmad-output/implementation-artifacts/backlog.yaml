@@ -4890,12 +4890,12 @@ items:
      note: "Second half of FIND-261227-3mh: the corrections table stores the new values only. Story 17.3 builds the per-user limit and nothing else."}
 
   FIND-261229-hh7:
-    {type: finding, status: backlog, created: 2026-12-29,
+    {type: finding, status: done, fixed: 2026-12-29, created: 2026-12-29,
      impact: user-visible, effort: s,
      title: "No web message for the RATE_LIMITED refusals of extraction and correction (daily caps of Story 17.3)",
      ref: [implementation-artifacts/17-3-harden-what-a-technical-audience-will-probe.md, implementation-artifacts/deferred-work.md],
      touches: [web:events],
-     note: "The extraction trigger falls back to 'AI failed to extract any events' and the correction dialog shows its generic error toast; add English and Indonesian text. Sections: Deferred from: Story 17.3 (2026-12-29)."}
+     note: "Fixed 2026-12-29: both refusals show their own English or Indonesian text. Sections: Deferred from: Story 17.3 (2026-12-29)."}
 
   FIND-261229-jed:
     {type: finding, status: backlog, created: 2026-12-29,
