@@ -1515,6 +1515,7 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
   summary: PostHog is never reset on sign-out, so later activity in the same browser stays attributed to the account that signed out.
   evidence: `apps/web/src/components/providers/auth-session-provider.tsx` identifies the user but its `SIGNED_OUT` branch calls no `posthog.reset()`; the Privacy Policy now has to say so.
+  fixed by Story 17.2 (2026-12-29)
 - source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
   summary: Some personal data has no deletion period: raw scraper run output, captions of posts with no linked event or no event date, stored post images and server logs.
   evidence: nothing clears `scraper_actor_runs.raw_output`; `blank-expired-post-captions.ts` skips posts without a linked, dated event; the media bucket has no lifecycle rule and the log groups no retention in `festgrid-backend-stack.ts`.
@@ -1937,6 +1938,17 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
   summary: A post given up with `invalid_credential` is counted in the warning email but never requeued, so fixing the key alone does not process it.
   evidence: `get-users-with-stale-queued-posts.ts` counts the reason, `REQUEUE_TRANSIENT_SITUATIONS` does not hold it. Rare: a rejected key usually ends as `rate_limited` in the key loop.
 
+## Deferred from: Story 17.2 (2026-12-29)
+
+- A different account signing in through another tab without a `SIGNED_OUT` in this tab (`forgetOtherAccount`) is identified with `posthog.identify(newId)` while the old identity is still stored; it needs a reset or an alias decision before `identify`. Not one of the three sign-out paths. Register as a finding (`impact: compliance, effort: s`, touches `web:auth`, `pkg:analytics`).
+- A "was identified" guard so that a `SIGNED_OUT` for a browser with no session does not rotate an anonymous visitor's id (needs a flag kept in step with `identify`; harmless today).
+- Analytics before the Terms are accepted (identify, session replay and autocapture for a signed-in user, and for signed-out visitors): as built, owner decision 2026-12-28; row `FIND-261227-9k2`.
+- Deleting what PostHog already recorded for an account on account deletion: not part of this story.
+
+## Deferred from: code review of 17-2-reset-analytics-on-sign-out (2026-12-29)
+
+- A session that expired while the browser was closed arrives as `INITIAL_SESSION` with no session, not `SIGNED_OUT`, so the PostHog identity of that account stays on the browser; the Privacy sentence says "When you sign out", so it does not promise it, but a reset on a stored-identity-without-session start would close it. Out of the three sign-out paths of Story 17.2.
+
 ## Deferred from: code review of story-16-6-save-scout-filters-for-the-account (2026-12-29)
 
 - `MAX_SCOUT_FILTERS_FREE_USER` set to `0` or a non-number in the repository variable deploys fine, and `parsePositiveInt` then throws at runtime on `myScoutFilters`, create and restore. No deploy-time check; the same pattern as the other numeric settings. A check in the CDK stack or the deploy step would cover all of them.
@@ -1965,3 +1977,12 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - `LOCATION_NOT_FOUND` server issue stays until the draft is edited, even when the refetch shows the saved place exists (race or replica lag); two reasons can stack and the status line shows only the first.
 - The keyword input has no `maxLength` or paste guard; `validateScoutFilterParts` spreads the whole string on every render (a multi-MB paste is slow).
 - Nits: `safeLabel` catch and fallback are dead with next-intl (a missing key returns the key path); `aria-invalid` on a `<button>` is not in the WAI-ARIA 1.2 role list; a problem text can be reached three ways (inline paragraph, status line, `aria-describedby`); `RADIUS_OUT_OF_RANGE` text hard-codes 1 and 50 km.
+
+## Deferred from: Story 17.3 (2026-12-29)
+
+- A web message for the refusals: the extraction components show "AI failed to extract any events from this post" for `RATE_LIMITED` (`ai-assisted-correction-trigger.tsx` falls through to its default) and the correction dialog shows its generic error toast for the thrown `RATE_LIMITED`. Add a message in English and Indonesian for both (`AiAssistedCorrection` and the correction dialog namespaces). Board row `FIND-261229-hh7`.
+- The per-widget domain list for `frame-ancestors` (owner D6, after the launch): board row `FIND-261229-v5f` (child of `BUG-261204-h1g`); it needs a call to the API from the live middleware or a route handler, registered embed domains and a decision for widgets with no registered domain.
+- Counting only accepted corrections, or environment-tunable caps, if production shows legitimate users hitting 10 corrections or 5 extractions a day. Board row `FIND-261229-jed`.
+- A user id in a `user-limit:` key stays in the table until the 2-day prune; account deletion (today by email request) does not delete these rows. Folded into `IDEA-261227-pej` (self-service account deletion and export).
+- The limiter-error test cases of the two caps use an invalid user id (the helper throws before any query) rather than a stub that makes the database fail; `takeFixedWindowSlot` has no test seam for a database error.
+

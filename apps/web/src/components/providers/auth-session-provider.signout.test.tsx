@@ -12,7 +12,8 @@ import { DiscoveryList, DiscoverySource } from '@/generated/graphql';
 // Sign-out must empty the in-memory query cache (a shared device must not show the previous user's answers).
 // Uses the REAL graphql-client so the automatic sign-out on UNAUTHENTICATED is exercised end to end.
 
-const { mockGetSession, mockOnAuthStateChange, mockSignOut, mockToastError } = vi.hoisted(() => ({
+const { mockGetSession, mockOnAuthStateChange, mockSignOut, mockToastError, mockReset } = vi.hoisted(() => ({
+  mockReset: vi.fn(),
   mockGetSession: vi.fn(),
   mockOnAuthStateChange: vi.fn(),
   mockSignOut: vi.fn(),
@@ -23,6 +24,11 @@ vi.mock('@/lib/supabase/client', () => {
   const client = { auth: { getSession: mockGetSession, onAuthStateChange: mockOnAuthStateChange, signOut: mockSignOut } };
   return { getSupabaseBrowserClient: () => client };
 });
+// Story 17.2: only the reset helper is replaced; the rest of the package stays real.
+vi.mock('@festgrid/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@festgrid/analytics')>()),
+  resetPostHogIdentity: mockReset,
+}));
 vi.mock('sonner', () => ({ toast: { error: mockToastError, success: vi.fn() } }));
 
 function makeSession(userId: string): Session {
@@ -241,5 +247,80 @@ describe('AuthSessionProvider sign-out clears the query cache', () => {
       act(() => authCallback('SIGNED_IN', makeSession('user-b')));
       expect(useDiscoveryListStore.getState().lists).toEqual({});
     });
+  });
+});
+
+describe('AuthSessionProvider resets the analytics identity on sign-out (Story 17.2)', () => {
+  it('a sign-out in another tab (SIGNED_OUT with no call here) resets once', async () => {
+    await signedInAndLoaded();
+    act(() => authCallback('SIGNED_OUT', null));
+    expect(mockReset).toHaveBeenCalledTimes(1);
+  });
+
+  it('the explicit signOut() resets once', async () => {
+    let signOut: () => Promise<void> = async () => undefined;
+    function Grab() {
+      signOut = useAuthSession().signOut;
+      return null;
+    }
+    mount(<><Grab /><ProtectedPage /></>);
+    await waitFor(() => expect(screen.getByTestId('guarded').textContent).toBe('user-a-secret'));
+    await act(async () => {
+      await signOut();
+    });
+    expect(mockReset).toHaveBeenCalledTimes(1);
+  });
+
+  it('the automatic sign-out on UNAUTHENTICATED resets once', async () => {
+    await signedInAndLoaded();
+    server.use(
+      graphql.query('guardedUserList', () =>
+        HttpResponse.json({ errors: [{ message: 'expired', extensions: { code: 'UNAUTHENTICATED' } }], data: null }),
+      ),
+    );
+    await act(async () => {
+      await client.refetchQueries({ queryKey: ['guarded-user-list'] });
+    });
+    await waitFor(() => expect(mockSignOut).toHaveBeenCalled());
+    await waitFor(() => expect(mockReset).toHaveBeenCalledTimes(1));
+  });
+
+  it('is not called on mount with a session, SIGNED_IN, TOKEN_REFRESHED, USER_UPDATED or an INITIAL_SESSION without a session', async () => {
+    await signedInAndLoaded();
+    act(() => authCallback('SIGNED_IN', makeSession('user-a')));
+    act(() => authCallback('TOKEN_REFRESHED', makeSession('user-a')));
+    act(() => authCallback('USER_UPDATED', makeSession('user-a')));
+    act(() => authCallback('INITIAL_SESSION', null));
+    expect(mockReset).not.toHaveBeenCalled();
+  });
+
+  it('a signed-out visitor loading a page (no session at start) is not reset', async () => {
+    mockGetSession.mockResolvedValue({ data: { session: null } });
+    mount();
+    await waitFor(() => expect(screen.getByTestId('public').textContent).toBe('public-item'));
+    act(() => authCallback('INITIAL_SESSION', null));
+    expect(mockReset).not.toHaveBeenCalled();
+  });
+
+  it('a helper that throws does not stop the rest of the sign-out (cache emptied, marker removed)', async () => {
+    await signedInAndLoaded();
+    localStorage.setItem('festgrid_has_session', 'true');
+    mockReset.mockImplementationOnce(() => {
+      throw new Error('analytics down');
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    act(() => authCallback('SIGNED_OUT', null));
+    expect(warn).toHaveBeenCalledWith('PostHog reset failed:', expect.any(Error));
+    warn.mockRestore();
+    expect(client.getQueryData(['guarded-user-list'])).toBeUndefined();
+    expect(localStorage.getItem('festgrid_has_session')).toBeNull();
+  });
+
+  it('one call per sign-out: a second sign-out after signing in again calls it a second time', async () => {
+    await signedInAndLoaded();
+    act(() => authCallback('SIGNED_OUT', null));
+    act(() => authCallback('SIGNED_IN', makeSession('user-a')));
+    act(() => authCallback('SIGNED_OUT', null));
+    expect(mockReset).toHaveBeenCalledTimes(2);
   });
 });

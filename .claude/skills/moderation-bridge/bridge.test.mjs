@@ -67,6 +67,20 @@ test('a failed run reports the printed reason', async () => {
   );
 });
 
+test('a gh that refuses a log with colour codes is asked again with the flag; any other error is thrown', async () => {
+  const github = fakeGitHub();
+  const refusing = (message) => (args, input) => {
+    const answer = github.ghCall(args, input);
+    if (args[1].endsWith('/logs') && !args.includes('--allow-escape-sequences')) throw Object.assign(new Error('Command failed'), { stderr: message });
+    return answer;
+  };
+  const deps = (message) => ({ env, ghCall: refusing(message), wait: async () => {} });
+  const target = out();
+  await run(['export', '--queue', 'reports', '--out', target], deps('the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway'));
+  assert.deepStrictEqual(JSON.parse(readFileSync(target, 'utf8')).items, [{ id: 'x' }]);
+  await assert.rejects(run(['export', '--queue', 'reports', '--out', out()], deps('HTTP 502')), /Command failed/);
+});
+
 test('the email leaves only as a hash, normalised as the database normalises it', () => {
   assert.strictEqual(emailHash(env.MODERATOR_EMAIL), emailHash('mod@example.com'));
   assert.match(emailHash('a@b.c'), /^[0-9a-f]{64}$/);

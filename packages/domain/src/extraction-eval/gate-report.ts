@@ -169,6 +169,9 @@ function reportLines(input: GateReportInput, postHeading: (index: number) => str
     `| Pooled | ${score.pooled.A.lost} | ${score.pooled.B.lost} | ${score.pooled.A.capped} / ${score.pooled.B.capped} | ${score.pooled.A.rejected} / ${score.pooled.B.rejected} | ${score.pooled.A.answered} / ${score.pooled.B.answered} | ${score.pooled.A.unavailable} / ${score.pooled.B.unavailable} | ${score.pooled.A.invalid} / ${score.pooled.B.invalid} | |`,
     '',
     `Events beyond the labelled count (reported, not gated): arm A ${score.pooled.A.extraEvents}, arm B ${score.pooled.B.extraEvents}.`,
+    ...(score.sharedMainCaps
+      ? ['', `Cut off (MAX_TOKENS) on the shared main answer: ${score.sharedMainCaps} run(s). The text is the same in both arms, so each is a lost run for both and none is held against arm B.`]
+      : []),
     '',
     '## First-look composer (run 1 of each arm)',
     '',
