@@ -56,3 +56,7 @@ Start condition checked by the root on 2026-12-29: Stories 16.6 and 16.7 are `do
 ## HOLD 2026-12-29: row of Story 17.3
 
 - The dev step of Story 16.8 was held because the row of Story 17.3 went `backlog` to `in-progress`. Checked: the row equals `origin/master`; it is another session's claim (pull request 554), brought in by a merge of master, and this batch did not edit it. Accepted with `--accept-held 17.3` under the owner's rule of 2026-12-24 (`decisions/s-C6-partb-api.md`; applied by the root).
+
+### Story 16.8 after the second review, 2026-12-29 (owner)
+
+- Fix every open patch of "Review Findings (round 2)" (11 items) in one fix session, including running the browser tests, with **no further story review**, then mark Story 16.8 `done` in the story file and `sprint-status.yaml`. The end-of-slice review and CI check the result. The two deferred items stay deferred (`FIND-261229-yvn`). (owner, 2026-12-29, question of the root session)
