@@ -6,23 +6,25 @@ import { resolveTodayISO } from '@festgrid/domain/events'
 import {
   buildScoutListKey,
   canCheckScoutList,
+  deriveScoutListInputs,
   evaluateScoutEntry,
-  findScoutFilterProblem,
-  hasDeviceMoved,
-  isScoutPositionWaitOver,
+  isHeldScoutListCurrent,
   isUsableCoordinates,
+  pickScoutAnchor,
   shouldRefreshDevicePosition,
   SCOUT_CARD_PAGE_SIZE,
   type ScoutFilterProblem,
+  type ScoutListInputs,
   type ScoutPlaces,
 } from '@festgrid/domain/scout'
-import type { Coordinates, ScoutFilter } from '@festgrid/shared-types'
+import type { ScoutFilter } from '@festgrid/shared-types'
 import { useAuthSession } from '@/components/providers/auth-session-provider'
 import { useViewerTimezoneState } from '@/features/events/use-viewer-timezone'
 import { useViewerLocation } from '@/lib/hooks/useViewerLocation'
-import { useViewerLocationStore, type GeolocationPermissionStatus } from '@/lib/state/viewer-location-store'
+import { useViewerLocationStore } from '@/lib/state/viewer-location-store'
 import {
   hashScoutListKey,
+  peekScoutListHash,
   readScoutListEntry,
   removeScoutListEntry,
   scoutListGeneration,
@@ -39,6 +41,12 @@ export type { ScoutListPages } from './use-scout-list-pages'
  * time limit: a start value, untested on purpose.
  */
 export const SCOUT_POSITION_WAIT_MS = 5000
+
+/**
+ * The longest one check may take (reads and position refresh together) before it is given up as failed and the next trigger may run. The hook's
+ * own time limit: a start value, like the wait above.
+ */
+export const SCOUT_CHECK_TIMEOUT_MS = 30_000
 
 /** The most card slices a replacement loads to reach its anchor: ceil(1000 / 20). */
 const MAX_ANCHOR_READS = 50
@@ -66,57 +74,23 @@ export type UseScoutListResult = ScoutListPages & {
 
 type Trigger = 'open' | 'return' | 'online'
 
-interface Derived {
-  places: ScoutPlaces
-  problems: Map<string, ScoutFilterProblem>
-  usable: ScoutFilter[]
-  /** A filter that is usable except for the device position, which may still come. */
-  needsDevice: boolean
-}
-
-/**
- * Which filters take part, which have a problem, and whether the device position is still awaited. Every position passes `isUsableCoordinates`
- * first: one that does not counts as MISSING and never reaches `buildScoutCondition` or a request. Pure.
- */
-function derive(args: {
-  filters: readonly ScoutFilter[]
-  savedLocations: ScoutPlaces['savedLocations']
-  coordinate: unknown
-  permission: GeolocationPermissionStatus
-  waitOver: boolean
-}): Derived {
-  const devicePosition: Coordinates | null = isUsableCoordinates(args.coordinate) ? args.coordinate : null
-  const savedLocations = new Map([...args.savedLocations].filter(([, point]) => isUsableCoordinates(point)))
-  const places: ScoutPlaces = { devicePosition, savedLocations }
-  const probe: ScoutPlaces = { devicePosition: { latitude: 0, longitude: 0 }, savedLocations }
-  const canWait = args.permission !== 'denied' && args.permission !== 'unsupported'
-  const problems = new Map<string, ScoutFilterProblem>()
-  const usable: ScoutFilter[] = []
-  let needsDevice = false
-  for (const filter of args.filters) {
-    const problem = findScoutFilterProblem(filter, places)
-    if (problem === null) {
-      usable.push(filter)
-    } else if (problem === 'DEVICE_POSITION_MISSING' && canWait && findScoutFilterProblem(filter, probe) === null) {
-      needsDevice = true
-      if (args.waitOver) problems.set(filter.id, problem)
-    } else {
-      problems.set(filter.id, problem)
-    }
-  }
-  return { places, problems, usable, needsDevice }
-}
+type Derived = ScoutListInputs<ScoutFilter>
 
 const usesDevicePosition = (filters: readonly ScoutFilter[]) => filters.some((filter) => filter.location?.kind === 'CURRENT_POSITION')
 
-/** The card to keep in place (AC 13): the topmost visible one if the new list has it, else the first later card of the old list that it has. */
-function pickAnchor(top: string | null, oldIds: readonly string[], newIds: readonly string[]): string | null {
-  if (top === null) return null
-  const fresh = new Set(newIds)
-  if (fresh.has(top)) return top
-  const at = oldIds.indexOf(top)
-  if (at < 0) return null
-  return oldIds.slice(at + 1).find((id) => fresh.has(id)) ?? null
+/** Runs one check, giving it up after `ms`: a read or a position refresh that never answers must not keep every later trigger out. */
+async function settleWithin(work: Promise<void>, ms: number): Promise<'done' | 'failed' | 'timeout'> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const limit = new Promise<'timeout'>((resolve) => {
+    timer = setTimeout(() => resolve('timeout'), ms)
+  })
+  try {
+    return await Promise.race([work.then(() => 'done' as const), limit])
+  } catch {
+    return 'failed'
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 /**
@@ -136,7 +110,7 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
 
   const [waitOver, setWaitOver] = useState(false)
   const derived = useMemo(
-    () => (filters && savedLocations ? derive({ filters, savedLocations, coordinate, permission, waitOver }) : null),
+    () => (filters && savedLocations ? deriveScoutListInputs({ filters, savedLocations, coordinate, permission, waitOver }) : null),
     [filters, savedLocations, coordinate, permission, waitOver],
   )
   const waiting = derived !== null && derived.needsDevice && !waitOver
@@ -152,9 +126,8 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
     }
     waitStartedAt.current ??= Date.now()
     const startedAt = waitStartedAt.current
-    const timer = setTimeout(() => {
-      if (isScoutPositionWaitOver({ waitStartedAt: startedAt, now: Date.now(), waitMs: SCOUT_POSITION_WAIT_MS })) setWaitOver(true)
-    }, Math.max(0, SCOUT_POSITION_WAIT_MS - (Date.now() - startedAt)))
+    // The delay is clamped to the limit, so a clock that moved back cannot stretch it; when the timer fires the wait is over, whatever the clock says now.
+    const timer = setTimeout(() => setWaitOver(true), Math.min(SCOUT_POSITION_WAIT_MS, Math.max(0, SCOUT_POSITION_WAIT_MS - (Date.now() - startedAt))))
     return () => clearTimeout(timer)
   }, [needsDevice])
 
@@ -174,7 +147,8 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
       current = false
     }
   }, [keyText])
-  const hash = hashed !== null && hashed.keyText === keyText ? hashed.hash : null
+  // Known at once when this tab hashed the same text before (a page back from a detail page); never for text it has not seen.
+  const hash = hashed !== null && hashed.keyText === keyText ? hashed.hash : keyText !== null ? peekScoutListHash(keyText) : null
 
   const ready = userId !== null && derived !== null && timezoneSettled && !waiting && hash !== null
   const openKey = ready ? `${userId}|${hash}|${timezone}` : null
@@ -182,14 +156,21 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
   // --- what the cards show ----------------------------------------------------------------------------------------------------------
   const [shown, setShownState] = useState(() => {
     const state = useScoutListStore.getState()
-    // Back from a detail page: a list of this account, checked less than a minute ago, with its cards still in the cache, shows at once.
-    return (
-      userId !== null &&
-      state.userId === userId &&
-      state.ids.length > 0 &&
-      !canCheckScoutList({ lastCheckedAt: state.lastCheckedAt, now: Date.now() }) &&
-      queryClient.getQueryData(scoutListQueryKey(userId, state.listVersion)) !== undefined
-    )
+    // Back from a detail page: a list of this account, checked less than a minute ago, with its cards still in the cache, shows at once, but only
+    // when it is still THIS list: the key (hash known here), the viewer day and the device must say so already at the first render.
+    if (userId === null || derived === null || !timezoneSettled || hash === null) return false
+    if (state.userId !== userId || state.ids.length === 0) return false
+    const now = Date.now()
+    if (canCheckScoutList({ lastCheckedAt: state.lastCheckedAt, now })) return false
+    if (queryClient.getQueryData(scoutListQueryKey(userId, state.listVersion)) === undefined) return false
+    return isHeldScoutListCurrent({
+      held: state,
+      userId,
+      filtersHash: hash,
+      day: resolveTodayISO(new Date(now), timezone),
+      devicePosition: derived.places.devicePosition,
+      usableFilters: derived.usable,
+    })
   })
   const shownRef = useRef(shown)
   const setShown = useCallback((value: boolean) => {
@@ -236,6 +217,28 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
       }
 
       let now = Date.now()
+      // The one-minute rule comes before anything asks the device (AC 10, 16): a list that is still this list and was checked less than a minute
+      // ago is shown as it is, with no request and no position refresh.
+      if (!force) {
+        const held = store.getState()
+        if (
+          held.ids.length > 0 &&
+          !canCheckScoutList({ lastCheckedAt: held.lastCheckedAt, now }) &&
+          queryClient.getQueryData(scoutListQueryKey(viewer, held.listVersion)) !== undefined &&
+          isHeldScoutListCurrent({
+            held,
+            userId: viewer,
+            filtersHash,
+            day: resolveTodayISO(new Date(now), zone),
+            devicePosition: inputs.places.devicePosition,
+            usableFilters: inputs.usable,
+          })
+        ) {
+          setShown(true)
+          setStatus('ready')
+          return
+        }
+      }
       // A position older than 10 minutes is asked again, only when the permission is already granted (so it never prompts), as part of a check.
       if (usesDevicePosition(inputs.usable)) {
         const viewerLocation = useViewerLocationStore.getState()
@@ -249,7 +252,7 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
           now = Date.now()
         }
       }
-      const fresh = derive({
+      const fresh = deriveScoutListInputs({
         filters: current.filters,
         savedLocations: current.savedLocations,
         coordinate: useViewerLocationStore.getState().coordinate,
@@ -275,8 +278,15 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
         const state = store.getState()
         try {
           const block = await readScoutIdBlock({ request, heldIds: [], now: new Date() })
-          if (aborted() || block === null) return
-          const anchor = background ? pickAnchor(current.getTopVisibleEventId?.() ?? null, state.ids, block.ids) : null
+          if (aborted()) return
+          if (block === null) {
+            // No filter can be used after all: nothing to ask, nothing to show, nothing to keep (as with no usable filter above).
+            if (store.getState().userId !== null) store.getState().clear()
+            setShown(false)
+            setStatus('ready')
+            return
+          }
+          const anchor = background ? pickScoutAnchor(current.getTopVisibleEventId?.() ?? null, state.ids, block.ids) : null
           const loaded: ScoutListPage[] = []
           const params: number[] = []
           let anchorId = anchor
@@ -286,7 +296,11 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
             for (let from = 0; from < block.ids.length && loaded.length < MAX_ANCHOR_READS; from += SCOUT_CARD_PAGE_SIZE) {
               const page = await readScoutCardPage({ request, ids: block.ids, from, now: new Date() })
               if (aborted()) return
-              const items = page?.items ?? []
+              if (page === null) {
+                fail() // a slice that cannot be read at all is a failed check, never a list with ids and no cards
+                return
+              }
+              const items = page.items
               loaded.push({ events: { items } })
               params.push(from)
               if (anchorId === null) break
@@ -354,14 +368,9 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
       }
 
       // 2. Is the list held still this list? (account, filters, day, a device that did not move far)
-      let valid =
+      const valid =
         state.ids.length > 0 &&
-        state.userId !== null &&
-        evaluateScoutEntry({ entry: { userId: state.userId, filtersHash: state.filtersHash ?? '', day: state.day ?? '' }, userId: viewer, filtersHash, day }) === 'VALID'
-      if (valid && state.devicePosition !== null) {
-        const position = places.devicePosition
-        valid = position !== null && !hasDeviceMoved({ from: state.devicePosition, to: position, filters: fresh.usable })
-      }
+        isHeldScoutListCurrent({ held: state, userId: viewer, filtersHash, day, devicePosition: places.devicePosition, usableFilters: fresh.usable })
       if (!valid) {
         // On return the old cards stay on screen until the new list is ready (the entry goes at once, memory is replaced by the swap);
         // on open nothing is shown, so memory and the entry are emptied and the open goes on as "no entry".
@@ -441,7 +450,13 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
         let job: { trigger: Trigger; force: boolean } | null = { trigger, force }
         while (job) {
           queued.current = null
-          await doCheck(job.trigger, job.force)
+          const outcome = await settleWithin(doCheck(job.trigger, job.force), SCOUT_CHECK_TIMEOUT_MS)
+          // A check that threw or never answered is a failed check (it keeps the cards and the entry and stamps nothing); one that never answered
+          // is also stopped, so that if it does answer late it writes nothing, and the next trigger is not shut out.
+          if (outcome === 'timeout') epoch.current += 1
+          if (outcome !== 'done' && queued.current === null && mounted.current && !shownRef.current) {
+            setStatus(typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'error')
+          }
           job = queued.current
         }
       } finally {

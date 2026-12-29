@@ -12,6 +12,8 @@ import { readScoutCardPage, readScoutIdBlock, type ScoutEventItem } from './scou
 /** The shape the favorite updates of `EventDetailWrapper.tsx` patch (`patchListCache`): they only need the prefix `['scout']` (Story 16.10). */
 export interface ScoutListPage {
   events: { items: ScoutEventItem[] }
+  /** Where the slice after this page starts, when empty slices were passed over; absent = `pageParam + SCOUT_CARD_PAGE_SIZE`. */
+  nextFrom?: number
 }
 
 export interface ScoutListPages {
@@ -30,10 +32,15 @@ export function scoutListQueryKey(userId: string | null, listVersion: number) {
 
 export const EMPTY_SCOUT_PAGE: ScoutListPage = { events: { items: [] } }
 
+/** The most slices one page read passes over when they come back with no card at all (every id of them ended, hidden or no longer matching). */
+const MAX_EMPTY_SLICES = 5
+
 /**
  * One slice of cards by ids sent. `pageParam` is the index into the held ids. When the slice starts after the last held id and the server has
- * more, the next ID block is read first and its ids join the held list (`appendIds`), then its first slice is read. A card read or block that
- * reports another catalogue version only flags the list (`markReplaceOnReturn`): no card moves, repeats or is skipped, and no search starts.
+ * more, the next ID block is read first and its ids join the held list (`appendIds`), then its first slice is read. A slice that comes back with
+ * no card is passed over (at most `MAX_EMPTY_SLICES`): the next one is read in the same call, and the page says where the one after starts
+ * (`nextFrom`), so a scroll sentinel already in view is not left waiting for a card that never comes. A card read or block that reports
+ * another catalogue version only flags the list (`markReplaceOnReturn`): no card moves, repeats or is skipped, and no search starts.
  */
 async function loadScoutPage(from: number): Promise<ScoutListPage> {
   const store = useScoutListStore.getState
@@ -43,20 +50,26 @@ async function loadScoutPage(from: number): Promise<ScoutListPage> {
   if (request === null) return EMPTY_SCOUT_PAGE
   // A sign-out or a replacement that happened during a read: the answer belongs to a list that is gone and writes nothing.
   const stale = () => scoutListGeneration() !== generation || store().listVersion !== listVersion
-  if (from >= started.ids.length && started.hasMore) {
-    const block = await readScoutIdBlock({ request, heldIds: started.ids, now: new Date() })
-    if (stale()) return EMPTY_SCOUT_PAGE
-    if (block !== null) {
-      store().appendIds(block.ids, block.hasMore)
-      if (block.catalogueVersion === null || block.catalogueVersion !== started.catalogueVersion) store().markReplaceOnReturn()
-    } else {
-      store().appendIds([], false)
+  let cursor = from
+  for (let passedOver = 0; ; passedOver += 1) {
+    if (cursor >= store().ids.length && store().hasMore) {
+      const held = store().ids
+      const block = await readScoutIdBlock({ request, heldIds: held, now: new Date() })
+      if (stale()) return EMPTY_SCOUT_PAGE
+      if (block !== null) {
+        store().appendIds(block.ids, block.hasMore)
+        if (block.catalogueVersion === null || block.catalogueVersion !== started.catalogueVersion) store().markReplaceOnReturn()
+      } else {
+        store().appendIds([], false)
+      }
     }
+    if (cursor >= store().ids.length) return { events: { items: [] }, nextFrom: cursor } // nothing left: no next page
+    const page = await readScoutCardPage({ request, ids: store().ids, from: cursor, now: new Date() })
+    if (stale() || page === null) return EMPTY_SCOUT_PAGE
+    if (page.catalogueVersion === null || page.catalogueVersion !== started.catalogueVersion) store().markReplaceOnReturn()
+    cursor += SCOUT_CARD_PAGE_SIZE
+    if (page.items.length > 0 || passedOver + 1 >= MAX_EMPTY_SLICES) return { events: { items: page.items }, nextFrom: cursor }
   }
-  const page = await readScoutCardPage({ request, ids: store().ids, from, now: new Date() })
-  if (stale() || page === null) return EMPTY_SCOUT_PAGE
-  if (page.catalogueVersion === null || page.catalogueVersion !== started.catalogueVersion) store().markReplaceOnReturn()
-  return { events: { items: page.items } }
 }
 
 export function useScoutListPages(args: { userId: string | null; enabled: boolean }): { pages: Omit<ScoutListPages, 'anchorEventId'>; ownList: boolean } {
@@ -68,9 +81,9 @@ export function useScoutListPages(args: { userId: string | null; enabled: boolea
     queryKey: scoutListQueryKey(args.userId, listVersion),
     initialPageParam: 0,
     queryFn: ({ pageParam }) => loadScoutPage(pageParam),
-    getNextPageParam: (_last, _all, lastParam) => {
+    getNextPageParam: (last, _all, lastParam) => {
       const state = useScoutListStore.getState()
-      const next = lastParam + SCOUT_CARD_PAGE_SIZE
+      const next = last.nextFrom ?? lastParam + SCOUT_CARD_PAGE_SIZE
       return next < state.ids.length || state.hasMore ? next : undefined
     },
     // The list page (`useScoutList`) seeds the cache itself; a second request on mount would double-send. The checks are ours, not the library's.

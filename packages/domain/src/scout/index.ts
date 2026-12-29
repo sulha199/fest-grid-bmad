@@ -14,5 +14,8 @@ export {
   canCheckScoutList,
   shouldRefreshDevicePosition,
   isScoutPositionWaitOver,
+  deriveScoutListInputs,
+  pickScoutAnchor,
+  isHeldScoutListCurrent,
 } from './scout-list-policy.js';
-export type { ScoutEntryResult } from './scout-list-policy.js';
+export type { ScoutEntryResult, ScoutDevicePermission, ScoutListInputs } from './scout-list-policy.js';

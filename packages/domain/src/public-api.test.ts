@@ -42,6 +42,8 @@ test('./scout is declared in package.json exports, points at dist/scout/index.js
     'buildScoutCondition', 'findScoutFilterProblem', 'buildScoutListKey', 'hasDeviceMoved', 'buildPickedPlaceLabel',
     // Story 16.9
     'isUsableCoordinates', 'evaluateScoutEntry', 'canCheckScoutList', 'shouldRefreshDevicePosition', 'isScoutPositionWaitOver',
+    // Story 16.9 follow-up round
+    'deriveScoutListInputs', 'pickScoutAnchor', 'isHeldScoutListCurrent',
   ]) {
     assert.equal(typeof scout[name], 'function', name);
   }

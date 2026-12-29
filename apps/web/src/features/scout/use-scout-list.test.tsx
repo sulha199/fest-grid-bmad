@@ -5,7 +5,8 @@ import type { Coordinates, ScoutFilter } from '@festgrid/shared-types'
 import { graphqlClient } from '@/lib/graphql-client'
 import { useViewerLocationStore } from '@/lib/state/viewer-location-store'
 import { hashScoutListKey, SCOUT_LIST_STORAGE_KEY, useScoutListStore } from '@/lib/state/scout-list-store'
-import { useScoutList } from './use-scout-list'
+import * as requestModule from './scout-list-requests'
+import { SCOUT_CHECK_TIMEOUT_MS, SCOUT_POSITION_WAIT_MS, useScoutList } from './use-scout-list'
 import {
   cardOf, countOf, FICTIONAL_LAT, FICTIONAL_LNG, idRange, makeFilter, makeServer, makeWrapper, newCatalogue, type Catalogue,
 } from './scout-list-test-harness'
@@ -684,5 +685,157 @@ describe('E. cards', () => {
     const { result } = mount()
     await ready(result)
     expect(result.current.events[0]).toEqual(cardOf('ev-0'))
+  })
+})
+
+/** Takes the hook's own time limits out of the real clock: the callbacks wait here until the test runs them. */
+function captureLimits(...delays: number[]) {
+  const realSetTimeout = globalThis.setTimeout
+  const fired: Array<{ ms: number; run: () => void }> = []
+  vi.spyOn(globalThis, 'setTimeout').mockImplementation(((handler: () => void, ms?: number, ...args: unknown[]) => {
+    if (ms !== undefined && delays.some((limit) => ms <= limit && ms >= limit - 1_000)) {
+      fired.push({ ms, run: handler })
+      return 0 as unknown as ReturnType<typeof setTimeout>
+    }
+    return realSetTimeout(handler, ms, ...(args as []))
+  }) as typeof setTimeout)
+  return fired
+}
+
+describe('F. follow-up round of the code review (Story 16.9)', () => {
+  const nearMe = makeFilter('near', { location: { kind: 'CURRENT_POSITION', radiusMeters: 5000 } })
+
+  describe('the first render shows a held list only when it is still this list', () => {
+    it('edited filters: the held cards are not drawn, not even for the first render', async () => {
+      const ctx = makeWrapper()
+      const first = mount({ ctx })
+      await ready(first.result)
+      first.unmount()
+      tick(30_000)
+      seen = []
+      const second = mount({ ctx, filters: [makeFilter('f1', { keyword: 'zzedited' })] })
+      expect(seen[0]!.events).toEqual([])
+      expect(second.result.current.status).not.toBe('ready')
+      await ready(second.result)
+      expect(second.result.current.events).toHaveLength(20)
+    })
+
+    it('a new viewer day: the held cards of yesterday are not drawn for the first render', async () => {
+      vi.setSystemTime(new Date('2026-12-25T16:59:30Z')) // 23:59:30 in Asia/Jakarta
+      const ctx = makeWrapper()
+      const first = mount({ ctx })
+      await ready(first.result)
+      first.unmount()
+      tick(45_000) // 00:00:15 on the 26th, still inside the minute
+      seen = []
+      mount({ ctx })
+      expect(seen[0]!.events).toEqual([])
+    })
+
+    it('a device that moved far: the held cards are not drawn for the first render', async () => {
+      useViewerLocationStore.setState({ coordinate: { latitude: FICTIONAL_LAT, longitude: FICTIONAL_LNG }, capturedAt: Date.now(), permissionStatus: 'granted' })
+      const ctx = makeWrapper()
+      const first = mount({ ctx, filters: [nearMe] })
+      await ready(first.result)
+      first.unmount()
+      tick(30_000)
+      act(() => useViewerLocationStore.getState().setCoordinate({ latitude: FICTIONAL_LAT + 1, longitude: FICTIONAL_LNG + 1 }, Date.now()))
+      seen = []
+      mount({ ctx, filters: [nearMe] })
+      expect(seen[0]!.events).toEqual([])
+    })
+  })
+
+  describe('a check that throws or never answers', () => {
+    it('a throw outside the search is a failed check: status error, then retry() works', async () => {
+      await seedEntry()
+      const ctx = makeWrapper()
+      const getQueryData = vi.spyOn(ctx.client, 'getQueryData').mockImplementation(() => {
+        throw new Error('cache unreadable')
+      })
+      const { result } = mount({ ctx })
+      await waitFor(() => expect(result.current.status).toBe('error'))
+      getQueryData.mockRestore()
+      act(() => result.current.retry())
+      await ready(result)
+      expect(result.current.events).toHaveLength(20)
+    })
+
+    it('an ID search that says no filter can be used ends as ready with no events, never stuck on loading', async () => {
+      vi.spyOn(requestModule, 'readScoutIdBlock').mockResolvedValueOnce(null)
+      const { result } = mount()
+      await ready(result)
+      expect(result.current.events).toEqual([])
+      expect(stored()).toBeNull()
+    })
+
+    it('a card read that never answers is given up after the limit, and the next return checks again', async () => {
+      const limits = captureLimits(SCOUT_CHECK_TIMEOUT_MS)
+      const { result } = mount()
+      await ready(result)
+      catalogue.gate = new Promise<void>(() => undefined) // the next card read hangs for good
+      tick(61_000)
+      await visible()
+      await waitFor(() => expect(countOf(catalogue, 'cards')).toBe(2))
+      const before = countOf(catalogue, 'cards')
+      await act(async () => limits.at(-1)!.run())
+      catalogue.gate = null
+      tick(1)
+      await visible()
+      await waitFor(() => expect(countOf(catalogue, 'cards')).toBe(before + 1))
+      expect(result.current.status).toBe('ready')
+    })
+
+    it('with no card to show, a check that never answers ends as an error', async () => {
+      const limits = captureLimits(SCOUT_CHECK_TIMEOUT_MS)
+      catalogue.gate = new Promise<void>(() => undefined)
+      const { result } = mount()
+      await waitFor(() => expect(countOf(catalogue, 'cards')).toBe(1))
+      await act(async () => limits.at(-1)!.run())
+      expect(result.current.status).toBe('error')
+    })
+  })
+
+  it('a return inside the minute never asks the device for a position, even a stale one (AC 10, 16)', async () => {
+    useViewerLocationStore.setState({ coordinate: { latitude: FICTIONAL_LAT, longitude: FICTIONAL_LNG }, capturedAt: Date.now(), permissionStatus: 'granted' })
+    const { result } = mount({ filters: [nearMe] })
+    await ready(result)
+    const before = requests()
+    useViewerLocationStore.setState({ capturedAt: Date.now() - 11 * 60_000 }) // stale, yet the list was checked just now
+    tick(30_000)
+    await visible()
+    await flush()
+    expect(mockCapture).not.toHaveBeenCalled()
+    expect(requests()).toBe(before)
+    tick(30_000) // the minute is over: now it is part of a check
+    mockCapture.mockImplementation(async () => {
+      const position = { latitude: FICTIONAL_LAT, longitude: FICTIONAL_LNG }
+      useViewerLocationStore.getState().setCoordinate(position, Date.now())
+      return position
+    })
+    await visible()
+    await waitFor(() => expect(mockCapture).toHaveBeenCalledTimes(1))
+  })
+
+  it('the wait for the device position ends at its limit even when the clock moved back meanwhile (AC 16)', async () => {
+    const limits = captureLimits(SCOUT_POSITION_WAIT_MS)
+    const { result } = mount({ filters: [nearMe] })
+    await flush()
+    expect(result.current.status).toBe('waiting')
+    expect(limits.at(-1)!.ms).toBeLessThanOrEqual(SCOUT_POSITION_WAIT_MS)
+    tick(-10 * 60_000)
+    await act(async () => limits.at(-1)!.run())
+    await ready(result)
+    expect(result.current.problems.get('near')).toBe('DEVICE_POSITION_MISSING')
+  })
+
+  it('a slice with no card left is passed over: one scroll reads on to the next cards (AC 4)', async () => {
+    catalogue = newCatalogue(idRange(60))
+    catalogue.dropped = new Set(idRange(20, 20))
+    const { result } = mount()
+    await ready(result)
+    await more(result)
+    expect(result.current.events.map((e) => e.id)).toEqual([...idRange(20), ...idRange(20, 40)])
+    expect(result.current.hasNextPage).toBe(false)
   })
 })

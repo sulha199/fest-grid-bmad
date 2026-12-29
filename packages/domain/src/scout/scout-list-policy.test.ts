@@ -1,11 +1,15 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { SCOUT_CHECK_MIN_INTERVAL_MS, SCOUT_POSITION_MAX_AGE_MS } from './config.js';
+import type { ScoutFilterParts } from '@festgrid/shared-types';
 import {
   canCheckScoutList,
+  deriveScoutListInputs,
   evaluateScoutEntry,
+  isHeldScoutListCurrent,
   isScoutPositionWaitOver,
   isUsableCoordinates,
+  pickScoutAnchor,
   shouldRefreshDevicePosition,
 } from './scout-list-policy.js';
 
@@ -105,5 +109,120 @@ describe('isScoutPositionWaitOver (AC 16)', () => {
     assert.equal(isScoutPositionWaitOver({ waitStartedAt: 100, now: 100 + 4_999, waitMs: 5_000 }), false);
     assert.equal(isScoutPositionWaitOver({ waitStartedAt: 100, now: 100 + 5_000, waitMs: 5_000 }), true);
     assert.equal(isScoutPositionWaitOver({ waitStartedAt: 100, now: 100 + 9_000, waitMs: 5_000 }), true);
+  });
+});
+
+const filterOf = (id: string, over: Partial<ScoutFilterParts> = {}): ScoutFilterParts & { id: string } => ({
+  id,
+  types: [],
+  categories: [],
+  keyword: 'fictional',
+  time: null,
+  location: null,
+  ...over,
+});
+const NEAR = filterOf('near', { location: { kind: 'CURRENT_POSITION', radiusMeters: 5000 } });
+const SAVED = filterOf('saved', { location: { kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-1', radiusMeters: 5000 } });
+const HERE = { latitude: -6.2, longitude: 106.8 };
+
+describe('deriveScoutListInputs (AC 9, 16)', () => {
+  const base = { filters: [NEAR], savedLocations: new Map(), coordinate: HERE, permission: 'granted' as const, waitOver: false };
+
+  it('a filter with a usable device position takes part and has no problem', () => {
+    const result = deriveScoutListInputs(base);
+    assert.deepEqual(result.usable, [NEAR]);
+    assert.equal(result.problems.size, 0);
+    assert.equal(result.needsDevice, false);
+    assert.deepEqual(result.places.devicePosition, HERE);
+  });
+
+  it('awaits a missing position without a problem until the wait is over, then reports it', () => {
+    const waiting = deriveScoutListInputs({ ...base, coordinate: null });
+    assert.equal(waiting.needsDevice, true);
+    assert.equal(waiting.problems.size, 0);
+    assert.deepEqual(waiting.usable, []);
+    const over = deriveScoutListInputs({ ...base, coordinate: null, waitOver: true });
+    assert.equal(over.problems.get('near'), 'DEVICE_POSITION_MISSING');
+    assert.equal(over.needsDevice, true);
+  });
+
+  it('a denied or unsupported permission is a problem at once, with no wait', () => {
+    for (const permission of ['denied', 'unsupported'] as const) {
+      const result = deriveScoutListInputs({ ...base, coordinate: null, permission });
+      assert.equal(result.problems.get('near'), 'DEVICE_POSITION_MISSING', permission);
+      assert.equal(result.needsDevice, false, permission);
+    }
+  });
+
+  it('a NaN or out-of-range position counts as missing', () => {
+    for (const coordinate of [{ latitude: Number.NaN, longitude: 1 }, { latitude: 91, longitude: 0 }, 'x', undefined]) {
+      const result = deriveScoutListInputs({ ...base, coordinate, permission: 'denied' });
+      assert.equal(result.places.devicePosition, null);
+      assert.equal(result.problems.get('near'), 'DEVICE_POSITION_MISSING');
+    }
+  });
+
+  it('a saved location that is missing or out of range is SAVED_LOCATION_MISSING and never waited for', () => {
+    const missing = deriveScoutListInputs({ ...base, filters: [SAVED] });
+    assert.equal(missing.problems.get('saved'), 'SAVED_LOCATION_MISSING');
+    assert.equal(missing.needsDevice, false);
+    const bad = deriveScoutListInputs({ ...base, filters: [SAVED], savedLocations: new Map([['loc-1', { latitude: 91, longitude: 0 }]]) });
+    assert.equal(bad.problems.get('saved'), 'SAVED_LOCATION_MISSING');
+    assert.equal(bad.places.savedLocations.size, 0);
+    const good = deriveScoutListInputs({ ...base, filters: [SAVED], savedLocations: new Map([['loc-1', HERE]]) });
+    assert.deepEqual(good.usable, [SAVED]);
+  });
+
+  it('a filter that also lacks something else is not awaited: the position would not make it usable', () => {
+    const broken = filterOf('broken', { keyword: '___', location: { kind: 'CURRENT_POSITION', radiusMeters: 5000 } });
+    const result = deriveScoutListInputs({ ...base, filters: [broken], coordinate: null });
+    assert.equal(result.needsDevice, false);
+    assert.equal(result.problems.get('broken'), 'DEVICE_POSITION_MISSING'); // reported now, not awaited
+  });
+
+  it('keeps the usable filters in the order handed in', () => {
+    const other = filterOf('other', { keyword: 'otherword' });
+    assert.deepEqual(deriveScoutListInputs({ ...base, filters: [other, NEAR] }).usable.map((f) => f.id), ['other', 'near']);
+  });
+});
+
+describe('pickScoutAnchor (AC 13)', () => {
+  it('is the top card when the new list has it', () => {
+    assert.equal(pickScoutAnchor('b', ['a', 'b', 'c'], ['x', 'b']), 'b');
+  });
+
+  it('is the first later card of the old list that the new list has, when the top card is gone', () => {
+    assert.equal(pickScoutAnchor('b', ['a', 'b', 'c', 'd'], ['x', 'd', 'a']), 'd');
+  });
+
+  it('is none with no top card, with a top card the old list never held, or when nothing later survives', () => {
+    assert.equal(pickScoutAnchor(null, ['a'], ['a']), null);
+    assert.equal(pickScoutAnchor('zz', ['a'], ['a']), null);
+    assert.equal(pickScoutAnchor('b', ['a', 'b', 'c'], ['a', 'x']), null);
+    assert.equal(pickScoutAnchor('c', ['a', 'b', 'c'], []), null);
+  });
+});
+
+describe('isHeldScoutListCurrent (AC 10)', () => {
+  const held = { userId: 'u1', filtersHash: 'h1', day: '2026-12-25', devicePosition: null };
+  const args = { held, userId: 'u1', filtersHash: 'h1', day: '2026-12-25', devicePosition: null, usableFilters: [NEAR] };
+
+  it('is true for the same account, filters and day, with no device position held', () => {
+    assert.equal(isHeldScoutListCurrent(args), true);
+  });
+
+  it('is false for nothing held, another account, other filters or another day', () => {
+    assert.equal(isHeldScoutListCurrent({ ...args, held: { ...held, userId: null } }), false);
+    assert.equal(isHeldScoutListCurrent({ ...args, userId: 'u2' }), false);
+    assert.equal(isHeldScoutListCurrent({ ...args, filtersHash: 'h2' }), false);
+    assert.equal(isHeldScoutListCurrent({ ...args, day: '2026-12-26' }), false);
+    assert.equal(isHeldScoutListCurrent({ ...args, held: { ...held, filtersHash: null, day: null } }), false);
+  });
+
+  it('with a held device position: a short move is current, a far move or no position now is not', () => {
+    const built = { ...held, devicePosition: HERE };
+    assert.equal(isHeldScoutListCurrent({ ...args, held: built, devicePosition: { latitude: -6.2001, longitude: 106.8 } }), true);
+    assert.equal(isHeldScoutListCurrent({ ...args, held: built, devicePosition: { latitude: -6.9, longitude: 107.6 } }), false);
+    assert.equal(isHeldScoutListCurrent({ ...args, held: built, devicePosition: null }), false);
   });
 });

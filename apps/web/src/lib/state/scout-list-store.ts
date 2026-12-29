@@ -56,7 +56,7 @@ export interface ScoutListActions {
   appendIds(ids: string[], hasMore: boolean): void
   markChecked(at: number): void
   markReplaceOnReturn(): void
-  /** Memory and `localStorage`. */
+  /** Memory (the hash memo too) and `localStorage`. */
   clear(): void
 }
 
@@ -133,6 +133,14 @@ const SHA256_HEX = /^[0-9a-f]{64}$/
  * MEMORY: it is never written (`isPersistableHash` says no), logged or sent.
  */
 export async function hashScoutListKey(keyText: string): Promise<string> {
+  const known = hashMemo.get(keyText)
+  if (known !== undefined) return known
+  const hash = await computeHash(keyText)
+  if (hash !== keyText) rememberHash(keyText, hash) // the key text standing in for a hash is not worth keeping twice
+  return hash
+}
+
+async function computeHash(keyText: string): Promise<string> {
   try {
     const subtle = globalThis.crypto?.subtle
     if (!subtle) return keyText
@@ -141,6 +149,23 @@ export async function hashScoutListKey(keyText: string): Promise<string> {
   } catch {
     return keyText
   }
+}
+
+/**
+ * The hashes worked out in this tab, by key text (MEMORY only, a few entries; emptied by `clear()` because a key text holds places). Lets the first
+ * render of a returning page know its list's hash at once: a key text never hashed here is unknown, so a changed filter set never matches a held list.
+ */
+const hashMemo = new Map<string, string>()
+const HASH_MEMO_LIMIT = 8
+function rememberHash(keyText: string, hash: string): void {
+  hashMemo.delete(keyText)
+  hashMemo.set(keyText, hash)
+  while (hashMemo.size > HASH_MEMO_LIMIT) hashMemo.delete(hashMemo.keys().next().value as string)
+}
+
+/** The hash of a key text already worked out in this tab, or `null`. Synchronous, for the first render. */
+export function peekScoutListHash(keyText: string): string | null {
+  return hashMemo.get(keyText) ?? null
 }
 
 function isPersistableHash(hash: string | null): hash is string {
@@ -187,12 +212,14 @@ export const useScoutListStore = create<ScoutListState & ScoutListActions>()((se
     set((state) => {
       const held = new Set(state.ids)
       const added = ids.filter((id) => !held.has(id))
-      return { ids: [...state.ids, ...added], hasMore }
+      // A block that adds no id can never advance the list: `hasMore` is then false, or a scroll sentinel already in view would wait for a card forever.
+      return { ids: [...state.ids, ...added], hasMore: hasMore && added.length > 0 }
     }),
   markChecked: (at) => set({ lastCheckedAt: at }),
   markReplaceOnReturn: () => set((state) => (state.replaceOnReturn ? state : { replaceOnReturn: true })),
   clear: () => {
     generation += 1
+    hashMemo.clear()
     // `listVersion` keeps rising: a query key of the old account is never reused by the next one.
     set((state) => ({ ...EMPTY_STATE, listVersion: state.listVersion + 1 }))
     removeScoutListEntry()

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   hashScoutListKey,
   parseScoutListEntry,
+  peekScoutListHash,
   readScoutListEntry,
   SCOUT_LIST_STORAGE_KEY,
   scoutListGeneration,
@@ -129,6 +130,8 @@ describe('the entry on the device (AC 6, 7)', () => {
 })
 
 describe('hashScoutListKey (AC 6, 7)', () => {
+  beforeEach(() => useScoutListStore.getState().clear()) // the hash memo is part of what clear() empties
+
   it('is the SHA-256 hex of the text', async () => {
     expect(await hashScoutListKey('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
   })
@@ -143,6 +146,29 @@ describe('hashScoutListKey (AC 6, 7)', () => {
     vi.stubGlobal('crypto', { subtle: { digest: () => Promise.reject(new Error('no')) } })
     expect(await hashScoutListKey('abc')).toBe('abc')
     vi.unstubAllGlobals()
+  })
+})
+
+describe('the hash memo (first render of a returning page)', () => {
+  beforeEach(() => useScoutListStore.getState().clear())
+
+  it('knows a key text only after it was hashed, and forgets it on clear()', async () => {
+    expect(peekScoutListHash('abc')).toBeNull()
+    const hash = await hashScoutListKey('abc')
+    expect(peekScoutListHash('abc')).toBe(hash)
+    expect(await hashScoutListKey('abc')).toBe(hash)
+    useScoutListStore.getState().clear()
+    expect(peekScoutListHash('abc')).toBeNull()
+  })
+
+  it('does not keep the key text standing in for a hash, and keeps only the last few', async () => {
+    vi.stubGlobal('crypto', {})
+    await hashScoutListKey('plain')
+    vi.unstubAllGlobals()
+    expect(peekScoutListHash('plain')).toBeNull()
+    for (let n = 0; n < 12; n += 1) await hashScoutListKey(`key-${n}`)
+    expect(peekScoutListHash('key-0')).toBeNull()
+    expect(peekScoutListHash('key-11')).not.toBeNull()
   })
 })
 
@@ -168,6 +194,18 @@ describe('the store actions', () => {
     expect(useScoutListStore.getState().ids).toEqual(['e1', 'e2', 'e3'])
     expect(useScoutListStore.getState().hasMore).toBe(false)
     expect(stored()).toBe(before)
+  })
+
+  it('appendIds with a block that adds no id says there is no more, whatever the server said (the list cannot stall)', () => {
+    useScoutListStore.getState().replace(next({ hasMore: true }))
+    useScoutListStore.getState().appendIds(['e1'], true) // only an id already held
+    expect(useScoutListStore.getState().ids).toEqual(['e1', 'e2'])
+    expect(useScoutListStore.getState().hasMore).toBe(false)
+    useScoutListStore.getState().replace(next({ hasMore: true }))
+    useScoutListStore.getState().appendIds([], true)
+    expect(useScoutListStore.getState().hasMore).toBe(false)
+    useScoutListStore.getState().appendIds(['e3'], true) // an added id keeps the server's word
+    expect(useScoutListStore.getState().hasMore).toBe(true)
   })
 
   it('markReplaceOnReturn sets the flag once; markChecked stamps the time', () => {

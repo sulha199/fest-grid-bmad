@@ -261,7 +261,13 @@ export type ScoutEntryResult = 'VALID' | 'OTHER_ACCOUNT' | 'OTHER_FILTERS' | 'OT
 export function evaluateScoutEntry(args: { entry: { userId: string; filtersHash: string; day: string }; userId: string; filtersHash: string; day: string }): ScoutEntryResult;
 export function canCheckScoutList(args: { lastCheckedAt: number | null; now: number }): boolean;   // SCOUT_CHECK_MIN_INTERVAL_MS, equal counts
 export function shouldRefreshDevicePosition(args: { capturedAt: number | null; now: number; permission: 'granted' | 'denied' | 'prompt' | 'unsupported' }): boolean;   // older than SCOUT_POSITION_MAX_AGE_MS and granted
-export function isScoutPositionWaitOver(args: { waitStartedAt: number; now: number; waitMs: number }): boolean;
+export function isScoutPositionWaitOver(args: { waitStartedAt: number; now: number; waitMs: number }): boolean;   // kept; the hook's timer ends the wait unconditionally (a clock that moved back must not stretch it)
+// 16.9 follow-up round (code review): the pure rules that first sat in the hook
+export type ScoutDevicePermission = 'granted' | 'denied' | 'prompt' | 'unsupported';
+export interface ScoutListInputs<F extends ScoutFilterParts & { id: string }> { places: ScoutPlaces; problems: Map<string, ScoutFilterProblem>; usable: F[]; needsDevice: boolean }
+export function deriveScoutListInputs<F extends ScoutFilterParts & { id: string }>(args: { filters: readonly F[]; savedLocations: ScoutPlaces['savedLocations']; coordinate: unknown; permission: ScoutDevicePermission; waitOver: boolean }): ScoutListInputs<F>;   // which filters take part, which have a problem, whether the device position is still awaited
+export function pickScoutAnchor(top: string | null, oldIds: readonly string[], newIds: readonly string[]): string | null;   // the top card if the new list has it, else the first later card of the old list that it has
+export function isHeldScoutListCurrent(args: { held: { userId: string | null; filtersHash: string | null; day: string | null; devicePosition: Coordinates | null }; userId: string; filtersHash: string; day: string; devicePosition: Coordinates | null; usableFilters: readonly ScoutFilterParts[] }): boolean;   // evaluateScoutEntry + hasDeviceMoved: one rule for the first render and the check
 ```
 
 - A keyword needs at least one letter or digit after its leading `#`, else `KEYWORD_INVALID`: `#` compiles to nothing, and `%` or `_` alone would match every event (`contains` is an unescaped `ILIKE`).
@@ -502,10 +508,10 @@ interface ScoutListState {
 }
 interface ScoutListActions {
   replace(next: Pick<ScoutListState, 'userId' | 'filtersHash' | 'day' | 'catalogueVersion' | 'ids' | 'hasMore' | 'devicePosition' | 'request'>): void;
-  appendIds(ids: string[], hasMore: boolean): void;
+  appendIds(ids: string[], hasMore: boolean): void;   // skips ids already held; `hasMore` is stored only if at least one id was added
   markChecked(at: number): void;
   markReplaceOnReturn(): void;
-  clear(): void;              // memory and localStorage
+  clear(): void;              // memory (the hash memo too) and localStorage
 }
 ```
 
@@ -528,7 +534,9 @@ interface ScoutListPages {
 
 - **`getTopVisibleEventId` and the swap.** When a background ID search replaces the list on return, the hook takes the topmost visible card if it is in the new ids, else the first later card of the old list that is, else none. It loads the new list's card slices from the top down to the slice that holds the anchor (at most 50 reads), warms the future query key, and only then calls `replace`: one render, new order from the top, the anchor present. The page keeps the anchor at the same screen position (browser scroll anchoring) and reads `anchorEventId`.
 - **`catalogueVersion` on the client.** `null` means rebuild: a card read or search that answers `null` counts as another version, never as equal. The version kept in the store and the entry is that of the first ID search of the list; the version of a later block is not kept.
-- **Timing constants.** `SCOUT_POSITION_WAIT_MS = 5000` (how long a filter that waits for the device position waits before it counts as `DEVICE_POSITION_MISSING`) is a constant of `use-scout-list.ts`, not of the domain config.
+- **Timing constants.** `SCOUT_POSITION_WAIT_MS = 5000` (how long a filter that waits for the device position waits before it counts as `DEVICE_POSITION_MISSING`) and `SCOUT_CHECK_TIMEOUT_MS = 30000` (the longest one check may take before it is given up as failed, so later return and `online` triggers are not shut out) are constants of `use-scout-list.ts`, not of the domain config.
+- **First render (follow-up round).** A held list is drawn at the first render only when the key, the viewer day and the device say it is still this list (`isHeldScoutListCurrent`); the hash of the current key is known then only from this tab's hash memo (`peekScoutListHash`, emptied by `clear()`), so a changed filter set, a new day or a moved device draws nothing until the check has run.
+- **Skipped slices.** A card slice that comes back with no card is passed over inside the same page read (at most 5 slices); the page then carries `nextFrom` (an optional field of the cached page, beside `events`) so the next page starts after the slices passed over.
 - **Not an element of the contract above:** without `crypto.subtle` the key text itself stands in for the hash in memory (never written, never logged).
 
 `events` leaves out what a card read no longer returned; `hasNextPage` counts ids sent, not cards. An empty `events` with `ready` means no match. After a full reload of a detail page the store is empty, so Next and Previous are hidden.
