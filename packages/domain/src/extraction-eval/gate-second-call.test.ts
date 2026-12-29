@@ -224,3 +224,9 @@ test('the report names the second-call section and arm A precision only for a de
   assert.deepEqual((flagged.json as { secondCall: unknown }).secondCall, secondCall);
   assert.match(buildPrivateReport(reportInput({ secondCall }), [{ postId: 'p-1' }]), /Second call \(declared second-call candidate\)/);
 });
+
+test('secondCallCellView: a cut-off main answer is marked as shared by both arms; a second-call cap is not', () => {
+  const capped = { ...mainView(), outcome: 'capped' as const, events: undefined };
+  assert.equal(secondCallCellView(gateCell(), capped).sharedMainCap, true);
+  assert.equal(secondCallCellView(gateCell(second({ capHits: 1 })), mainView()).sharedMainCap, undefined);
+});
