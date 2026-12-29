@@ -34,8 +34,11 @@ test('buildSeriesKey turns number words and Roman numerals into digits, in both 
   assert.strictEqual(buildSeriesKey('Rama Ten'), 'rama 10');
   assert.strictEqual(buildSeriesKey('Rama III'), 'rama 3');
   assert.strictEqual(buildSeriesKey('Rama IX'), 'rama 9');
-  // A lone I, V or X is a word, not a numeral.
-  assert.strictEqual(buildSeriesKey('Project X'), 'project x');
+  // The single-letter numerals map too (Task 1.1, AD-63 Rule 3): "Run X" and "Run 10" are one series.
+  assert.strictEqual(buildSeriesKey('Rama I'), 'rama 1');
+  assert.strictEqual(buildSeriesKey('Rama V'), 'rama 5');
+  assert.strictEqual(buildSeriesKey('Rama X'), 'rama 10');
+  assert.strictEqual(buildSeriesKey('Rama Run X'), buildSeriesKey('Rama Run 10'));
 });
 
 test('buildSeriesKey joins a hyphen between a letter and a digit, in both orders', () => {

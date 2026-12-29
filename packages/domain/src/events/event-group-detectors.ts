@@ -1,7 +1,7 @@
 import { cutText } from './cut-text.js';
 import { ACTIVITY_TYPE_NONE } from './extraction-facts.js';
 import { organizersMatch, seriesKeysLink, type SeriesKeyLink } from './series-key.js';
-import { venueTextsSamePlace } from './venue-text-match.js';
+import { venuePlaceTokens, venueTextsSamePlace } from './venue-text-match.js';
 
 /**
  * Story 13.1 part A (AD-63 Rules 2 to 5, constants measured 2026-12-28): the pure half of event-group detection. The SQL (candidate
@@ -193,7 +193,8 @@ function none(reason: GroupPlanNoneReason): GroupPlan {
 }
 
 function groupName(source: { coreEventName: string | null; eventName: string }): string {
-  return cutText((source.coreEventName ?? source.eventName).trim(), EVENT_GROUP_NAME_MAX_LENGTH).trim();
+  // The same fallback as the series key (`core_event_name?.trim() || event_name`): a blank core name must not give an empty group name.
+  return cutText((source.coreEventName?.trim() || source.eventName).trim(), EVENT_GROUP_NAME_MAX_LENGTH).trim();
 }
 
 function sameCountry(a: GroupEventFacts, b: GroupEventFacts): boolean {
@@ -212,6 +213,11 @@ function sameDates(a: GroupEventFacts, b: GroupEventFacts): boolean {
 
 function samePlace(a: GroupEventFacts, b: GroupEventFacts): boolean {
   return venueTextsSamePlace(a.placeText, b.placeText);
+}
+
+/** True when neither event has a place token: nothing tells the two places apart, so "the place differs" cannot be claimed. */
+function bothPlacesMissing(a: GroupEventFacts, b: GroupEventFacts): boolean {
+  return venuePlaceTokens(a.placeText).size === 0 && venuePlaceTokens(b.placeText).size === 0;
 }
 
 function sameAccount(a: GroupEventFacts, b: GroupEventFacts): boolean {
@@ -305,19 +311,24 @@ function planSeries(event: GroupEventFacts, links: SeriesLink[], maxGap: number,
   };
 }
 
-/** The gap in days between the event and what a candidate stands for: its group's window when it is a member, else its own dates. */
+/**
+ * The gap in days between the event and what a candidate stands for. A member of a group stands for its series, and the roll is measured
+ * from the series' LATEST date (AC 6: the window end), in both directions: an event far before the end of a long window is not within
+ * the gap and opens a series of its own. A candidate with no group (or a group with no window end) stands for its own dates.
+ */
 function linkGap(event: GroupEventFacts, candidate: GroupCandidate): number {
-  const group = candidate.group;
-  const target = group?.windowStartDate && group.windowEndDate ? { start: group.windowStartDate, end: group.windowEndDate } : rangeOf(candidate);
-  return dateRangeGapDays(rangeOf(event), target);
+  const latest = candidate.group?.windowEndDate;
+  if (latest) return Math.abs(dayNumber(event.firstDate!) - dayNumber(latest));
+  return dateRangeGapDays(rangeOf(event), rangeOf(candidate));
 }
 
 function planSeriesSameAccount(event: GroupEventFacts, linkable: GroupCandidate[], instant: Date | null): GroupPlan {
   const links: SeriesLink[] = [];
   for (const candidate of linkable) {
     const relation: SeriesKeyLink = sameAccount(event, candidate) ? seriesKeysLink(event.seriesKey, candidate.seriesKey) : 'none';
-    // Same title, date and place is a possible duplicate, not a series.
-    if (relation === 'none' || (sameDates(event, candidate) && samePlace(event, candidate))) continue;
+    // Same title, date and place is a possible duplicate, not a series. With no place on both sides nothing tells the places apart, so
+    // the same date is enough to call it a possible duplicate.
+    if (relation === 'none' || (sameDates(event, candidate) && (samePlace(event, candidate) || bothPlacesMissing(event, candidate)))) continue;
     links.push({
       candidate,
       gap: linkGap(event, candidate),
@@ -336,6 +347,8 @@ function planSeriesCrossAccount(event: GroupEventFacts, linkable: GroupCandidate
       ? EVENT_GROUP_CROSS_ACCOUNT_SIMILARITY_SAME_ORGANIZER
       : EVENT_GROUP_CROSS_ACCOUNT_SIMILARITY;
     if (sameAccount(event, candidate) || score === null || score < needed || samePlace(event, candidate)) continue;
+    // Same cause as the same-account guard: with no place on both sides the places cannot be said to differ, so equal dates are not a link.
+    if (sameDates(event, candidate) && bothPlacesMissing(event, candidate)) continue;
     links.push({ candidate, gap: linkGap(event, candidate), source: 'SERIES_CROSS_ACCOUNT', confidence: score });
   }
   return planSeries(event, links, seriesRollGapDays(false), instant);

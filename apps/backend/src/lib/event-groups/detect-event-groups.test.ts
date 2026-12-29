@@ -5,7 +5,9 @@ import { db } from '../../db/client.js';
 import { eventGroups, events } from '@festgrid/database';
 import { createGroupFixtures } from '../test-support/event-group-fixtures.js';
 import { detectGroupsAfterIngestion, detectGroupsForEvent } from './detect-event-groups.js';
-import { dissolveGroup, detachMember } from './event-group-writer.js';
+import { createGroupWithMembers, dissolveGroup, detachMember, takeEventGroupWriteLock } from './event-group-writer.js';
+import { withHeldTransaction } from '../test-support/held-transaction.js';
+import { sql } from 'drizzle-orm';
 
 const SWITCHES = [
   'EVENT_GROUP_DETECTOR_ACTIVITY',
@@ -142,13 +144,74 @@ test('event group detection (local Postgres)', async (t) => {
     await db.transaction((tx) => detachMember(tx, a.id, mod));
     assert.strictEqual((await group(r.groupId)).status, 'DISSOLVED');
     const c = await fx.createEvent({ name: 'Detach Again Run', date: '2026-08-10', place: 'Lapangan Dewi' });
-    // a and b are DETACHED: only c is new, so no group of two exists to form
-    assert.deepStrictEqual(await detectGroupsForEvent(c.id), { outcome: 'none', reason: 'older-events-wait-for-backfill' });
+    // Only `a` (the detached event) is locked out; `b` was released by the automatic dissolve and stays EVALUATED, so a later sibling
+    // regroups it (owner 2026-12-29).
+    assert.strictEqual((await row(a.id)).groupDetectionState, 'DETACHED');
+    assert.strictEqual((await row(b.id)).groupDetectionState, 'EVALUATED');
+    const regroup = await detectGroupsForEvent(c.id);
+    assert.strictEqual(regroup.outcome, 'created', 'c and the released b form a fresh group');
+    if (regroup.outcome === 'created') {
+      assert.notStrictEqual(regroup.groupId, r.groupId);
+      assert.strictEqual((await row(b.id)).groupId, regroup.groupId);
+      assert.strictEqual((await row(a.id)).groupId, null, 'the detached event is never put back');
+    }
     const d = await fx.createEvent({ name: 'Detach Again Run', date: '2026-08-20', place: 'Pasar Rama' });
-    const fresh = await detectGroupsForEvent(d.id);
-    assert.strictEqual(fresh.outcome, 'created', 'a fresh group of the two new events');
-    assert.notStrictEqual(fresh.outcome === 'created' && fresh.groupId, r.groupId);
+    assert.strictEqual((await detectGroupsForEvent(d.id)).outcome, 'attached');
     void dissolveGroup;
+  });
+
+  await t.test('a blank core name does not stop detection: the group takes the event name (same fallback as the series key)', async () => {
+    setSwitches({ EVENT_GROUP_DETECTOR_SERIES_SAME_ACCOUNT: ON });
+    const a = await fx.createEvent({ name: 'Blank Core Run', coreName: '   ', date: '2026-06-10' });
+    await detectGroupsForEvent(a.id);
+    const b = await fx.createEvent({ name: 'Blank Core Run', coreName: '', date: '2026-07-10', place: 'Gedung Sinta' });
+    const result = await detectGroupsForEvent(b.id);
+    assert.strictEqual(result.outcome, 'created');
+    if (result.outcome === 'created') assert.strictEqual((await group(result.groupId)).name, 'Blank Core Run');
+    assert.strictEqual((await row(b.id)).groupDetectionState, 'EVALUATED');
+  });
+
+  await t.test('detection takes the group lock before it reads or writes: a sibling grouped meanwhile is joined, not planned over', async () => {
+    setSwitches({ EVENT_GROUP_DETECTOR_SERIES_SAME_ACCOUNT: ON });
+    const a = await fx.createEvent({ name: 'Race Sibling Run', date: '2026-06-10' });
+    const c = await fx.createEvent({ name: 'Race Sibling Run', date: '2026-07-10', place: 'Gedung Sinta' });
+    const b = await fx.createEvent({ name: 'Race Sibling Run', date: '2026-08-10', place: 'Lapangan Dewi' });
+    let groupId = '';
+    // A concurrent detection of `c` holds the lock and groups a and c while detection of `b` waits.
+    const settled = await withHeldTransaction(
+      async (tx) => {
+        const created = await createGroupWithMembers(tx, {
+          name: 'Race Sibling Run',
+          kind: 'SERIES',
+          source: 'SERIES_EXACT',
+          confidence: 1,
+          anchorEventId: null,
+          memberEventIds: [a.id, c.id],
+          enforceDailyCap: false,
+        });
+        if (created.status !== 'created') throw new Error('setup');
+        groupId = created.groupId;
+      },
+      () => detectGroupsForEvent(b.id),
+    );
+    assert.strictEqual(settled.status, 'fulfilled');
+    assert.deepStrictEqual((settled as PromiseFulfilledResult<unknown>).value, { outcome: 'attached', groupId });
+    assert.strictEqual((await row(b.id)).groupId, groupId);
+  });
+
+  await t.test('lock order: a transaction that holds the group lock may update the event row that detection is waiting on, with no deadlock', async () => {
+    setSwitches({ EVENT_GROUP_DETECTOR_SERIES_SAME_ACCOUNT: ON });
+    const y = await fx.createEvent({ name: 'Deadlock Probe Run', date: '2026-06-10' });
+    await detectGroupsForEvent(y.id);
+    // `x` has a sibling, so its detection reaches the writer (and its lock) after it has written its own row.
+    const x = await fx.createEvent({ name: 'Deadlock Probe Run', date: '2026-07-10', place: 'Gedung Sinta' });
+    const settled = await withHeldTransaction(
+      (tx) => takeEventGroupWriteLock(tx),
+      () => detectGroupsForEvent(x.id),
+      // The holder (an attach in real life) now writes the event row. Row-lock-then-advisory-lock in detection would deadlock here.
+      (tx) => tx.execute(sql`UPDATE events SET notified_at = notified_at WHERE id = ${x.id}`),
+    );
+    assert.strictEqual(settled.status, 'fulfilled', settled.status === 'rejected' ? String((settled.reason as Error).message) : '');
   });
 
   await t.test('the daily cap leaves the event unevaluated and logs event_group_cap_reached', async () => {

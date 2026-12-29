@@ -317,6 +317,35 @@ test('SERIES same account: the same title, date and place is a possible duplicat
   assert.strictEqual(planGroupAssignment(event, [noEnd], ALL_ON).action, 'create');
 });
 
+test('SERIES same account: the same title and date with no place on both sides is a possible duplicate; another date still links', () => {
+  const event = facts({ eventName: 'Rama Run', placeText: null });
+  const noPlaceSameDate = cand({ eventName: 'Rama Run', placeText: '  ' });
+  assert.deepStrictEqual(planGroupAssignment(event, [noPlaceSameDate], ALL_ON), { action: 'none', reason: 'no-link' });
+  const noPlaceOtherDate = cand({ eventName: 'Rama Run', placeText: null, firstDate: '2026-07-10', lastDate: '2026-07-10' });
+  assert.strictEqual(planGroupAssignment(event, [noPlaceOtherDate], ALL_ON).action, 'create');
+  const onePlace = cand({ eventName: 'Rama Run', placeText: 'Gedung Sinta' });
+  assert.strictEqual(planGroupAssignment(event, [onePlace], ALL_ON).action, 'create', 'one side has a place: the places can differ');
+});
+
+test('SERIES across accounts: no place on both sides and the same dates is not a link (the places cannot be said to differ)', () => {
+  const event = facts({ eventName: 'Rama Run', placeText: null, firstDate: '2026-07-10', lastDate: '2026-07-10' });
+  const base = { eventName: 'Rama Run', accountId: 'acc-2', similarity: 0.95, placeText: null };
+  const sameDate = cand({ ...base, firstDate: '2026-07-10', lastDate: '2026-07-10' });
+  assert.deepStrictEqual(planGroupAssignment(event, [sameDate], ALL_ON), { action: 'none', reason: 'no-link' });
+  const otherDate = cand({ ...base, firstDate: '2026-07-12', lastDate: '2026-07-12' });
+  assert.strictEqual(planGroupAssignment(event, [otherDate], ALL_ON).action, 'create');
+});
+
+test('group name: a blank core name falls back to the event name, like the series key', () => {
+  const event = facts({ eventName: 'Rama Run', firstDate: '2026-07-10', lastDate: '2026-07-10' });
+  const blank = cand({ eventName: 'Rama Run', coreEventName: '   ', firstDate: '2026-06-10', lastDate: '2026-06-10' });
+  const empty = cand({ eventName: 'Rama Run Cup', coreEventName: '', firstDate: '2026-06-10', lastDate: '2026-06-10' });
+  const a = planGroupAssignment(event, [blank], ALL_ON);
+  assert.strictEqual(a.action === 'create' && a.name, 'Rama Run');
+  const b = planGroupAssignment(event, [empty], ALL_ON);
+  assert.strictEqual(b.action === 'create' && b.name, 'Rama Run Cup');
+});
+
 test('SERIES roll: 120 days exactly joins, 121 does not (one account); a joined series takes the event by group id', () => {
   const member = cand({
     eventName: 'Rama Run',
@@ -329,7 +358,26 @@ test('SERIES roll: 120 days exactly joins, 121 does not (one account); a joined 
   const over = facts({ eventName: 'Rama Run', firstDate: '2026-06-02', lastDate: '2026-06-02' });
   assert.deepStrictEqual(planGroupAssignment(over, [member], ALL_ON), { action: 'none', reason: 'no-link' });
   const inside = facts({ eventName: 'Rama Run', firstDate: '2026-01-15', lastDate: '2026-01-15' });
-  assert.strictEqual(planGroupAssignment(inside, [member], ALL_ON).action, 'attach', 'inside the window is a gap of 0');
+  assert.strictEqual(planGroupAssignment(inside, [member], ALL_ON).action, 'attach', 'inside a short window, 17 days before the latest date');
+});
+
+test('SERIES roll is measured from the series latest date: an event before or inside a window longer than 120 days opens a new series', () => {
+  const longWindow = cand({
+    eventName: 'Rama Run',
+    firstDate: '2026-12-01',
+    lastDate: '2026-12-01',
+    group: { id: 'g1', kind: 'SERIES', windowStartDate: '2026-01-01', windowEndDate: '2026-12-01' },
+  });
+  const before = facts({ eventName: 'Rama Run', firstDate: '2025-12-01', lastDate: '2025-12-01' });
+  assert.deepStrictEqual(planGroupAssignment(before, [longWindow], ALL_ON), { action: 'none', reason: 'no-link' });
+  const inside = facts({ eventName: 'Rama Run', firstDate: '2026-03-01', lastDate: '2026-03-01' }); // 275 days before the latest date
+  assert.deepStrictEqual(planGroupAssignment(inside, [longWindow], ALL_ON), { action: 'none', reason: 'no-link' });
+  const nearEnd = facts({ eventName: 'Rama Run', firstDate: '2026-09-02', lastDate: '2026-09-02' }); // 90 days before the latest date
+  assert.strictEqual(planGroupAssignment(nearEnd, [longWindow], ALL_ON).action, 'attach');
+  const after = facts({ eventName: 'Rama Run', firstDate: '2027-03-31', lastDate: '2027-03-31' }); // 120 days after
+  assert.strictEqual(planGroupAssignment(after, [longWindow], ALL_ON).action, 'attach');
+  const afterOver = facts({ eventName: 'Rama Run', firstDate: '2027-04-01', lastDate: '2027-04-01' }); // 121 days after
+  assert.deepStrictEqual(planGroupAssignment(afterOver, [longWindow], ALL_ON), { action: 'none', reason: 'no-link' });
 });
 
 test('SERIES roll: a group with no window falls back to the candidate dates; an old series does not absorb, a new one opens beside it', () => {

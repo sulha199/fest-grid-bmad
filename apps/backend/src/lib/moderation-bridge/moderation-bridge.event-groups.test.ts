@@ -122,6 +122,15 @@ test('event-groups queue export, validate and apply (local Postgres)', async (t)
     assert.strictEqual(bigItem.evidence.membersTruncated, true);
     const [smallItem] = await list([small.groupId]);
     assert.strictEqual(smallItem.evidence.membersTruncated, false);
+    // The server, not the skill text, withholds what would mark a group with unseen members as reviewed or relabelled.
+    for (const withheld of ['keep', 'to-programme', 'to-series', 'rename'] as const) {
+      assert.ok(!bigItem.allowedActions.includes(withheld), `${withheld} is withheld for a truncated group`);
+    }
+    assert.deepStrictEqual([...bigItem.allowedActions].sort(), ['detach', 'dissolve']);
+    assert.ok(smallItem.allowedActions.includes('keep'));
+    const refused = await run([{ id: big.groupId, evidenceHash: bigItem.evidenceHash, action: 'keep' }], 'validate');
+    assert.strictEqual(refused[0].reason, 'action-not-allowed');
+    assert.strictEqual((await db.select().from(eventGroups).where(eq(eventGroups.id, big.groupId)))[0].reviewedAt, null);
   });
 
   await t.test('rename is offered only for a stored core name the mutation accepts (not blank, not over 120 characters)', async () => {

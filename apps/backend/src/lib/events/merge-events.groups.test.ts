@@ -5,6 +5,9 @@ import { db } from '../../db/client.js';
 import { eventMerges, events } from '@festgrid/database';
 import { createGroupFixtures } from '../test-support/event-group-fixtures.js';
 import { createGroupWithMembers, dissolveGroup } from '../event-groups/event-group-writer.js';
+import { withHeldTransaction } from '../test-support/held-transaction.js';
+import { takeEventGroupWriteLock } from '../event-groups/event-group-writer.js';
+import { sql } from 'drizzle-orm';
 import { evaluateStoredPair } from './drain-match-backlog.js';
 import { mergeEvents, undoEventMerge } from './merge-events.js';
 
@@ -43,6 +46,20 @@ test('merge and undo with event groups (local Postgres)', async (t) => {
     await db.transaction((tx) => undoEventMerge(tx, merged.merge.id, mod));
     assert.strictEqual((await row(loser.id)).groupId, loserGroup);
     assert.strictEqual((await row(winner.id)).groupId, survivorGroup);
+  });
+
+  await t.test('lock order: undo takes the group lock before it row-locks the loser, so a lock holder that writes the loser row does not deadlock it', async () => {
+    const winner = await fx.createEvent({ name: 'Lock Undo Survivor', date: '2026-06-10' });
+    const loser = await fx.createEvent({ name: 'Lock Undo Loser', date: '2026-06-11' });
+    const other = await fx.createEvent({ name: 'Lock Undo Other', date: '2026-08-10' });
+    await group([loser.id, other.id]);
+    const merged = await db.transaction((tx) => mergeEvents(tx, winner.id, loser.id, mod, null));
+    const settled = await withHeldTransaction(
+      (tx) => takeEventGroupWriteLock(tx),
+      () => db.transaction((tx) => undoEventMerge(tx, merged.merge.id, mod)),
+      (tx) => tx.execute(sql`UPDATE events SET notified_at = notified_at WHERE id = ${loser.id}`),
+    );
+    assert.strictEqual(settled.status, 'fulfilled', settled.status === 'rejected' ? String((settled.reason as Error).message) : '');
   });
 
   await t.test('undo does not restore into a dissolved group; a loser in no group journals null', async () => {

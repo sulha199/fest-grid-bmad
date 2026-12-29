@@ -9,7 +9,7 @@ First read `.claude/skills/moderation-bridge/SKILL.md` and follow its run, escal
 
 Actions: `keep`, `dissolve`, `detach` (with `memberEventId`), `to-series` or `to-programme` (the other kind), `rename` (with `nameFromEventId`). Each also counts as a review. The decision names ids only: a rename takes the stored core name of a member the item lists, never free text.
 
-* `keep`: never when `membersTruncated` is true (members past the 20 listed were not seen and cannot be detached through the skill): escalate it with `no-fitting-action`. Otherwise the members are one activity or one brand held on other dates or at other places.
+* `keep`: the server withholds `keep`, `to-series`, `to-programme` and `rename` when `membersTruncated` is true (members past the 20 listed were not seen); such an item offers only `detach` and `dissolve`, so escalate it with `no-fitting-action` unless one of those is clearly right. Otherwise the members are one activity or one brand held on other dates or at other places.
 * `dissolve`: the members are unrelated: a promo of different brands, one venue with different tenants, a registration date stored as an event date, two separate events with similar words.
 * `detach`: one member is wrong and the rest are right. A group left with fewer than two members dissolves itself.
 * `rename`: a member's stored core name reads better than the group name; pick that member.

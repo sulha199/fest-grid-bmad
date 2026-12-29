@@ -88,7 +88,7 @@ body { margin: 0; }
 <body>
 <main>
   <h1>Event dedup flow</h1>
-  <p class="lede">How one extracted event is checked against existing events at ingestion, what each score band does, and where a moderator comes in. Reflects the code as of 2026-12-30 (Story 3.6v, AD-30 Rule 7, amended with the mid-to-high promotion and the stub-repeat rule).</p>
+  <p class="lede">How one extracted event is checked against existing events at ingestion, what each score band does, and where a moderator comes in. Reflects the code as of 2026-12-29 (Story 3.6v, AD-30 Rule 7, amended with the mid-to-high promotion and the stub-repeat rule).</p>
 
   <h2>From ingestion to merge</h2>
   <p>Each extracted item (one event from a post) goes through this path on its own. Everything above the split runs inside one database transaction.</p>
@@ -389,6 +389,19 @@ body { margin: 0; }
     <li><strong>Moderator accept (always, no switch):</strong> the new dated event wins only when the <em>candidate</em> is month-only <em>and a stub</em> (its primary post is roundup- or curator-sourced, or it has none; owner 2026-12-25). A month-only organizer-authored candidate stays the winner as before, receives the date and notifies (Story 11.33); a month-only <em>new</em> event loses to a dated candidate as before, and in every other combination the candidate wins as before. When the dated side wins, it keeps its primary post, slug, detail level and notification; the placeholder's roundup link, favorites and aliases move to it and its month row is copied and hidden by display rule 0. The undo restores both and removes the copied month row if nothing references it (<code>event_merges.copied_schedule_ids</code>); when the month-only organizer event is the winner the copied row is a day row and stays after the undo, as before.</li>
     <li><strong>AI reviewer:</strong> a <code>mid</code> that only rule M made (<code>signals.monthRule</code>) is refused by the floor as <code>month-rule-only</code> until the owner removes the clause after ten moderator accepts; the evidence also carries each schedule's <code>datePrecision</code>.</li>
   </ol>
+
+  <h2>Members of one event group are never paired automatically (Story 13.1 part A)</h2>
+  <p>A stored pair is evaluated by <code>evaluateStoredPair</code> (the backlog drain, the AI review export and its floor). One check comes before the score: if both events are members of the same active event group, the tier is <strong>low</strong>, whatever the score. Siblings of a series or a programme are not duplicates. Ingestion of a new event is unchanged (a new event has no group yet), and a moderator's own merge in the app stays allowed.</p>
+  <svg viewBox="0 0 900 150" role="img" aria-label="A stored pair of events: if both have the same active group id the tier is low and no suggestion is made; otherwise the score and the usual tiers decide: high, mid or low.">
+    <rect x="20" y="50" width="190" height="50" rx="6" fill="none" stroke="currentColor"/><text x="115" y="80" text-anchor="middle" font-size="14">stored pair (A, B)</text>
+    <path d="M210 75 H260" stroke="currentColor" fill="none"/>
+    <rect x="260" y="40" width="210" height="70" rx="6" fill="none" stroke="currentColor"/><text x="365" y="70" text-anchor="middle" font-size="14">same active group?</text><text x="365" y="92" text-anchor="middle" font-size="12">A.group_id = B.group_id, set</text>
+    <path d="M470 55 H560" stroke="currentColor" fill="none"/><text x="515" y="48" text-anchor="middle" font-size="12">yes</text>
+    <rect x="560" y="30" width="320" height="50" rx="6" fill="none" stroke="currentColor"/><text x="720" y="60" text-anchor="middle" font-size="14">tier LOW (no suggestion, no merge)</text>
+    <path d="M470 95 H560" stroke="currentColor" fill="none"/><text x="515" y="116" text-anchor="middle" font-size="12">no</text>
+    <rect x="560" y="85" width="320" height="50" rx="6" fill="none" stroke="currentColor"/><text x="720" y="115" text-anchor="middle" font-size="14">score and tiers as above: high / mid / low</text>
+  </svg>
+  <p><strong>Tier outcome:</strong> same active group, both ids equal and set &rarr; <code>low</code>; a pair already pending as <code>mid</code> before the group existed stays in the queue until a moderator closes it (deferred, 13.1 review round 2).</p>
 
   <h2>Where to look in the code</h2>
   <p><code>process-ingestion-job.ts</code> runs the tier branch; the stub rule, organizer discount and match call live in <code>evaluate-ingestion-match.ts</code>, which the moderator re-extract preview (AD-40) also calls. <code>match-event-to-existing.ts</code> holds <code>findMatchingEvent</code>, <code>findRacePackMatch</code> (the race-pack search) and the candidate query. <code>race-pack-match.ts</code> in <code>packages/domain</code> holds the pickup helpers and the race window. Each decision logs <code>racePack</code>, <code>racePackLink</code> (a <code>high</code> write that was the additive link) and <code>windowDays</code> in its <code>event_dedup_decision</code> line. <code>match-scoring.ts</code> in <code>packages/domain</code> holds the weights and thresholds. <code>merge-events.ts</code> and the <code>resolveSuggestedEventMatch</code> resolver handle the moderator side.</p>

@@ -385,11 +385,15 @@ async function listEventGroups(executor: ModerationExecutor, options: Moderation
   });
   const evidence = await readEventGroupEvidence(executor, groups);
   return evidence.map((entry) => {
-    const actions: ModerationAction[] = ['keep', 'dissolve'];
+    // The server withholds every action that only judges or marks the group as reviewed (`keep`, `to-series`, `to-programme`, `rename`)
+    // for a group whose members past the cap of 20 were not listed: those members were not seen. `detach` (of a listed member) and
+    // `dissolve` stay. `apply` re-lists the item, so a decision with a withheld action is skipped as `action-not-allowed`.
+    const truncated = entry.membersTruncated;
+    const actions: ModerationAction[] = truncated ? ['dissolve'] : ['keep', 'dissolve'];
     if (entry.members.length > 0) actions.push('detach');
-    actions.push(entry.kind === 'SERIES' ? 'to-programme' : 'to-series');
+    if (!truncated) actions.push(entry.kind === 'SERIES' ? 'to-programme' : 'to-series');
     // `rename` only for a stored core name the mutation accepts (trimmed, 1 to 120 characters): never one that would fail with BAD_USER_INPUT.
-    if (entry.members.some((member) => normalizeEventGroupName(member.storedCoreName) !== null)) actions.push('rename');
+    if (!truncated && entry.members.some((member) => normalizeEventGroupName(member.storedCoreName) !== null)) actions.push('rename');
     const { id, ...rest } = entry;
     return item(id, actions, { groupId: id, ...rest });
   });

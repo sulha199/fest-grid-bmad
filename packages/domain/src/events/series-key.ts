@@ -42,15 +42,18 @@ const NUMBER_WORDS: Readonly<Record<string, string>> = {
   sepuluh: '10',
 };
 
-// Two or more letters only: a lone "i", "v" or "x" is a word or a letter far more often than a numeral ("Project X").
+// A Roman numeral equal to its digit (Task 1.1, AD-63 Rule 3), `i` to `ix`: "Run X" links to "Run 10".
 const ROMAN_NUMERALS: Readonly<Record<string, string>> = {
+  i: '1',
   ii: '2',
   iii: '3',
   iv: '4',
+  v: '5',
   vi: '6',
   vii: '7',
   viii: '8',
   ix: '9',
+  x: '10',
 };
 
 function fold(text: string): string {
@@ -59,7 +62,7 @@ function fold(text: string): string {
 
 /**
  * The series key of an event name: lower case, accents and punctuation removed, a year and an episode or edition number removed, a
- * number word (English `one` to `ten`, Indonesian `satu` to `sepuluh`) and a Roman numeral (`ii` to `ix`) turned into its digit, a hyphen
+ * number word (English `one` to `ten`, Indonesian `satu` to `sepuluh`) and a Roman numeral (`i` to `x`) turned into its digit, a hyphen
  * between a letter and a digit joined. The venue name stays. Words are separated by one space; a name with nothing left gives `''`.
  */
 export function buildSeriesKey(name: string): string {

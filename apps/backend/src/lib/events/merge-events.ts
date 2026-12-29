@@ -18,7 +18,7 @@ import { activeOnly } from '@festgrid/graphql-select';
 import type { DbExecutor } from './set-event-primary-post.js';
 import { gainedFirstDayRowFromMonth, readHasDisplayedDayRow } from './event-notification-eligibility.js';
 import { findScheduleByStartDate } from './schedule-date-match.js';
-import { releaseMembershipForMerge, restoreMembershipAfterUndo } from '../event-groups/event-group-writer.js';
+import { releaseMembershipForMerge, restoreMembershipAfterUndo, takeEventGroupWriteLock } from '../event-groups/event-group-writer.js';
 
 /** Who decided a dedup: `moderator` (a person) or `ai_skill` (the AI reviewer). */
 export type ResolutionSource = (typeof resolutionSourceEnum.enumValues)[number];
@@ -345,6 +345,9 @@ export async function undoEventMerge(executor: DbExecutor, mergeId: string, _mod
   if (merge.undoneAt !== null) {
     throw new EventMergeAlreadyUndoneError(`Event merge ${mergeId} has already been undone.`);
   }
+
+  // Lock order (Story 13.1): a loser that goes back into a group takes the group write lock BEFORE the row lock of the UPDATE below.
+  if (merge.loserPriorGroupId !== null) await takeEventGroupWriteLock(executor);
 
   // Step 1: restore the loser -- un-delete, clear the merge pointer, restore its slug and
   // notified_at exactly as they were immediately before the merge.

@@ -17,7 +17,7 @@ import {
 } from '@festgrid/domain/events';
 import type { DbExecutor } from '../events/set-event-primary-post.js';
 import { ACTIVE_EVENT, DAY_RANGE_LATERAL, FACT_COLUMNS, MAIN_SCHEDULE_LATERAL } from './event-fact-sql.js';
-import { attachMember, createGroupWithMembers, markEventEvaluated } from './event-group-writer.js';
+import { attachMember, createGroupWithMembers, markEventEvaluated, takeEventGroupWriteLock } from './event-group-writer.js';
 
 /**
  * Story 13.1 part A (AD-63 Rules 2 to 5): detection after ingestion. `detectGroupsForEvent` reads one event, checks that it may be
@@ -204,6 +204,12 @@ export async function detectGroupsForEvent(eventId: string, options: { executor?
   if (Object.values(instants).every((instant) => instant === null)) return { outcome: 'off' };
 
   const run = async (executor: DbExecutor): Promise<DetectGroupsOutcome> => {
+    // LOCK ORDER: the group write lock comes first, before any row of `events` is read or written, and the candidates are read under it.
+    // A transaction that holds the lock may update the same event row (attach it), so row-then-lock here could deadlock; and with the
+    // lock held, a concurrent detection has finished (and is visible) before this one plans, so a plan is not made on stale candidates.
+    // A stuck lock gives up after 10 s instead of holding the Ingestor until its own timeout (the error is caught by the hook).
+    await executor.execute(sql`SET LOCAL lock_timeout = '10s'`);
+    await takeEventGroupWriteLock(executor);
     const row = await readEventRow(executor, eventId);
     if (!row) return { outcome: 'skipped', reason: 'not-found' };
     if (row.deleted) return { outcome: 'skipped', reason: 'deleted' };
@@ -250,7 +256,8 @@ export async function detectGroupsForEvent(eventId: string, options: { executor?
         return { outcome: 'none', reason: `attach-${attached.status}` };
       }
       if (created.status === 'members-unavailable') {
-        await markEventEvaluated(executor, eventId);
+        // A member or the event itself was taken since the plan (not reachable while the lock is held from the start, but the writer
+        // still re-checks): the event is NOT marked evaluated, so a later pass can plan it again.
         return { outcome: 'none', reason: 'members-unavailable' };
       }
       return { outcome: 'created', groupId: created.groupId, kind: plan.kind, members: created.memberEventIds.length };

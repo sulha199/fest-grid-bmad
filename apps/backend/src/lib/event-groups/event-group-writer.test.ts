@@ -165,6 +165,12 @@ test('event group writer (local Postgres)', async (t) => {
     assert.strictEqual(second.dissolved, true);
     assert.strictEqual((await groupRow(created.groupId)).status, 'DISSOLVED');
     assert.strictEqual((await eventRow(members[2].id)).groupId, null, 'the last member is restored');
+    // Owner 2026-12-29: the automatic dissolve judged no one but the detached event; the member left stays EVALUATED, not DETACHED.
+    assert.strictEqual((await eventRow(members[1].id)).groupDetectionState, 'DETACHED');
+    assert.strictEqual((await eventRow(members[2].id)).groupDetectionState, 'EVALUATED');
+    const sibling = await fx.createEvent({ name: 'Det Four' });
+    const regroup = await db.transaction((tx) => createGroupWithMembers(tx, input([members[2].id, sibling.id])));
+    assert.strictEqual(regroup.status, 'created', 'the innocent remaining member can join a later group');
     await assert.rejects(db.transaction((tx) => detachMember(tx, members[0].id, mod)), EventGroupNotFoundError, 'an event in no group');
   });
 

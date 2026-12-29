@@ -35,9 +35,15 @@ export class EventGroupInvalidInputError extends Error {}
 
 type GroupRow = typeof eventGroups.$inferSelect;
 
-async function takeGroupWriteLock(executor: DbExecutor): Promise<void> {
+/**
+ * Takes the group write lock (transaction-scoped; a second call in the same transaction is a no-op). LOCK ORDER: a transaction that will
+ * write an `events` row and also use this lock (detection, `undoEventMerge`, the moderator actions) takes the lock FIRST, then the row
+ * locks; the other order lets two transactions wait on each other (a deadlock that Postgres resolves by aborting one).
+ */
+export async function takeEventGroupWriteLock(executor: DbExecutor): Promise<void> {
   await executor.execute(sql`select pg_advisory_xact_lock(hashtextextended(${EVENT_GROUP_LOCK_KEY}, 0))`);
 }
+const takeGroupWriteLock = takeEventGroupWriteLock;
 
 function cleanName(name: string): string {
   const clean = normalizeEventGroupName(name);
@@ -205,9 +211,16 @@ async function memberCount(executor: DbExecutor, groupId: string): Promise<numbe
   return count;
 }
 
-async function dissolveInPlace(executor: DbExecutor, groupId: string, moderatorId: string): Promise<GroupRow> {
-  // Every member is restored (group_id NULL) and marked DETACHED so no detector recruits it again; nothing is deleted.
-  await executor.update(events).set({ groupId: null, groupDetectionState: 'DETACHED' }).where(eq(events.groupId, groupId));
+/**
+ * `lockMembers` is true for an explicit dissolve: every member is restored (group_id NULL) and marked DETACHED so no detector recruits it
+ * again. It is false for the automatic dissolve after a detach (owner, 2026-12-29): the members left were never judged by a moderator, so
+ * they are only restored and keep their state (a later sibling can regroup them). Nothing is deleted.
+ */
+async function dissolveInPlace(executor: DbExecutor, groupId: string, moderatorId: string, lockMembers: boolean): Promise<GroupRow> {
+  await executor
+    .update(events)
+    .set(lockMembers ? { groupId: null, groupDetectionState: 'DETACHED' } : { groupId: null })
+    .where(eq(events.groupId, groupId));
   const [group] = await executor
     .update(eventGroups)
     .set({ status: 'DISSOLVED', reviewedAt: new Date(), reviewedByUserId: moderatorId, updatedAt: new Date() })
@@ -224,7 +237,8 @@ export interface DetachResult {
 
 /**
  * Removes one event from its group (AD-63 Rule 10). A SERIES or PROGRAMME left with fewer than two active members, or an ACTIVITY group
- * left with none, is dissolved in the same transaction. The event is marked DETACHED, so no detector puts it back.
+ * left with none, is dissolved in the same transaction. Only the detached event is marked DETACHED (no detector puts it back); the members
+ * the automatic dissolve releases stay as they were, because no moderator judged them.
  */
 export async function detachMember(executor: DbExecutor, eventId: string, moderatorId: string): Promise<DetachResult> {
   await takeGroupWriteLock(executor);
@@ -235,7 +249,7 @@ export async function detachMember(executor: DbExecutor, eventId: string, modera
 
   const remaining = await memberCount(executor, group.id);
   const needed = group.kind === 'ACTIVITY' ? 1 : 2;
-  if (remaining < needed) return { group: await dissolveInPlace(executor, group.id, moderatorId), dissolved: true };
+  if (remaining < needed) return { group: await dissolveInPlace(executor, group.id, moderatorId, false), dissolved: true };
 
   await recomputeWindow(executor, group.id);
   const [reviewed] = await executor
@@ -278,7 +292,7 @@ export async function changeGroupKind(executor: DbExecutor, groupId: string, kin
 export async function dissolveGroup(executor: DbExecutor, groupId: string, moderatorId: string): Promise<GroupRow> {
   await takeGroupWriteLock(executor);
   await readActiveGroup(executor, groupId);
-  return dissolveInPlace(executor, groupId, moderatorId);
+  return dissolveInPlace(executor, groupId, moderatorId, true);
 }
 
 /** Marks an ACTIVE group as reviewed (the `keep` of the review queue). */
