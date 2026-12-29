@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.8
 - Story key: `16-8-create-and-edit-a-filter`
-- Status: review
+- Status: in-progress
 - Process tier: Light (web only: no API change, no database change; the legal documents change with it, owner 2026-12-29)
 - Slice: C22, pull request 2 of 2 (batch `s-C22-web`, web only). The API half is Story 16.6 (done, merged as pull request 552). This pull request merges only after the API's `deploy-infrastructure` job on `master` is green, because a push to `master` deploys the web minutes before the API (G1-2, contracts 12). A child never merges: the owner approves the merge. (Source: `decisions/s-C22-web.md`, "For every story in this batch".)
 - Depends on: 16.6 (done: `myScoutFilters`, `createScoutFilter`, `updateScoutFilter`, `deleteScoutFilter`, and the regenerated `apps/web/src/generated/graphql.ts`), 16.7 (done: `ScoutLocationDialogConnected`), 16.5 (done: `ComingSoon`, `ComingSoonDialog`), 16.4 (done: `validateScoutFilterParts`, `normalizeScoutFilterParts`).
@@ -371,3 +371,18 @@ Updated: `packages/ui/src/core/responsive-sheet.{tsx,types.ts,test.tsx}`; `packa
 
 - 2026-12-29: story created (`bmad-create-story`, batch `s-C22-web`). Gate 1 and 3 from the epic readiness sweep; Gate 2 run for this story (no split; `ChoiceChips` taken in).
 - 2026-12-29: implemented (`bmad-dev-story`): documents, mapper, error reader, list hook, `ChoiceChips`, sheet footer, `ScoutFilterEditor`, `ScoutFilterEditorConnected`, `describe-scout-location`, translations, accessibility suites and token pairs, fixture page and browser specs (not run), contracts 8.4 and 11, legal documents. Status `review`.
+
+### Review Findings
+
+Code review 2026-12-29 (range `270adee..HEAD`; Blind Hunter, Edge Case Hunter, Acceptance Auditor). 0 decision-needed, 10 patch, 0 defer, 10 dismissed. Owner rule: patch findings are left as action items.
+
+- [ ] [Review][Patch] The browser specs find the location button by `name: /^Choose/`, but its accessible name is "Location <summary> Choose" (`aria-labelledby` on the label span and the button), so the scenarios cannot match [apps/web/e2e/a11y.spec.ts:540, apps/web/e2e/responsive-popups.spec.ts:369, packages/ui/src/features/scout/ScoutFilterEditor.tsx:184]
+- [ ] [Review][Patch] "Changed" check compares `location` with `JSON.stringify`, which depends on key order and float form; a place that came back from the location dialog can look dirty, so the discard prompt shows and an unchanged edit sends a request (AC: no request on an unchanged edit). Compare by field [apps/web/src/features/scout/ScoutFilterEditorConnected.tsx:50]
+- [ ] [Review][Patch] The keyword input, chips and location button become `disabled` while saving, so a focused one drops focus to `body` and stays there after a failed save (WCAG 2.4.3, AC 6 "focus is not stolen"). Use `aria-disabled` or `readOnly` like Save, and restore focus after a failure [packages/ui/src/features/scout/ScoutFilterEditor.tsx:170]
+- [ ] [Review][Patch] Update path: `not-found` (filter deleted elsewhere), a `cap` or an `invalid-state` answer leave the sheet open with a live Save and, for the last two, the generic error. Handle them like delete does (close or switch Save off, specific message) [apps/web/src/features/scout/ScoutFilterEditorConnected.tsx:190-204]
+- [ ] [Review][Patch] Story file ticks Task 13, "Required tests passing" and the Deliverables although the Playwright specs were not run, the by-eye mockup comparison and the `-preview` push were not made, and 45 `infrastructure` test failures were never compared with `master`. Untick them, and run the comparison with `master` [story file, Task 13 and Definition of Done]
+- [ ] [Review][Patch] Privacy text says a deleted filter is removed for good after 30 days and goes with an account deletion; nothing in this diff shows either is built. Check against `delete-expired-scout-filters` and the account-deletion code, and reword to what exists (CLAUDE.md section 8) [apps/web/content/legal/privacy.en.md, privacy.id.md]
+- [ ] [Review][Patch] The sheet body keeps `pb-[max(1rem,env(safe-area-inset-bottom))]` and the footer adds the same inset, so a notched phone gets the inset twice (AC 2) [packages/ui/src/core/responsive-sheet.tsx]
+- [ ] [Review][Patch] `isScoutSavedLocationGone` trusts cached `getMyLocations` data while it refetches, so a place added on another device shows "Saved place deleted" and blocks Save until the refetch lands. Skip the check while the query is fetching [apps/web/src/features/scout/ScoutFilterEditorConnected.tsx:137]
+- [ ] [Review][Patch] `invalidateQueries({ queryKey: ['getMyLocations'] })` repeats the key by hand; take it from the generated hook's `getKey` [apps/web/src/features/scout/ScoutFilterEditorConnected.tsx:198]
+- [ ] [Review][Patch] Delete shows the loader text "Saving the filter..." for a destructive action; give it its own text (both locales) [apps/web/src/features/scout/ScoutFilterEditorConnected.tsx, apps/web/locales/en.json, id.json]
