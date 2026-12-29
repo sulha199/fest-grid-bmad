@@ -1731,6 +1731,7 @@
     "checkFailedUnknown": "Please try the check again in a moment."
   },
   "Legal": {
+    "footerNav": "Legal",
     "lastUpdated": "Last updated: {date}"
   },
   "HistoryPage": {

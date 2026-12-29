@@ -326,6 +326,7 @@ describe('FeedContent', () => {
   // Story 11.28 (Task 3.4, review patch): the new values are offered by the feed's lists and a pick reaches the feed query.
   it.each([
     [/^Type/, 'Activity', 'ACTIVITY'],
+    [/^Type/, 'Public Service', 'PUBLIC_SERVICE'],
     [/^Category/, 'Parenting', 'PARENTING'],
     [/^Category/, 'Nature & Adventure', 'NATURE_AND_ADVENTURE'],
   ])('offers %s option "%s" and picking it reaches the feed query as %s', async (accordion, label, value) => {
@@ -338,18 +339,6 @@ describe('FeedContent', () => {
     mockRequestSpy.mockClear();
     fireEvent.click(await screen.findByRole('button', { name: label }));
     await waitFor(() => expect(JSON.stringify(mockRequestSpy.mock.calls.at(-1)?.[1]?.query)).toContain(value));
-  });
-
-  // Story 11.39: the web hold keeps PUBLIC_SERVICE out of the type list (Story 11.40 lifts it).
-  it('does not offer Public Service in the type list while the web hold is on', async () => {
-    renderWithProviders();
-    await waitFor(() => {
-      expect(screen.getByText('Event Feed 1')).toBeInTheDocument();
-    });
-    openFilterDrawer();
-    fireEvent.click(screen.getByRole('button', { name: /^Type/ }));
-    expect(await screen.findByRole('button', { name: 'Activity' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Public Service' })).not.toBeInTheDocument();
   });
 
   it('asks a regular user with an empty feed to browse events, never to follow accounts', async () => {

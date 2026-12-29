@@ -9,11 +9,11 @@ Backlog `CC-261124-vjh`. Written 2026-11-29. Stories and dependencies: `epics.md
 
 ## Order
 
-**Status on 2026-12-27 (UTC), for people.** Read from `sprint-status.yaml`, the merged pull requests and the branches on that day.
+**Status on 2026-12-29 (UTC), for people.** Read from `sprint-status.yaml`, the merged pull requests and the branches on that day.
 
-- **Running:** C17 (Discovery screens, web part), L15 (Public Service type), and the local POC run that precedes E13.
-- **Can start now:** C22, C23 (no `needs` between them), L2b.
-- **Waiting:** C24, C25 and C26 (in that order after C22 and C23); L7 (a sample of would-merge decisions); L10 (shadow period); L14 (L10); L9 (the 11.39 deploy of L15); E13 cloud stories (the 13.1 pre-step).
+- **Running:** C23 (Scout cached list, branch `claude/s-C23`, no pull request yet) and L15 (only Story 11.40 is left).
+- **Can start now:** E13 (Story 13.1 only) and L2b.
+- **Waiting:** C24, C25 and C26 (in that order after C23); L7 (a sample of would-merge decisions); L9 (Story 11.40, which closes L15); L10 (shadow period); L14 (L10).
 - **Done:** every other slice.
 
 Each slice is one batch and one pull request. A slice starts only when the slices it names are merged into `master`. Every merge to `master` deploys production, so the owner approves each merge.
@@ -42,11 +42,11 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | L1 Pin repair | local | 11.16 | nothing; owner go-ahead per apply | done 2026-12-23: Story 11.16 is `done` in sprint-status (pull requests #398, #399 and #403; the production run record is in the story file); nothing left to run |
 | L2 Replay gate | local | 11.2 | before any new prompt change | done 2026-12-22: Story 11.2 merged (PR #382, deploy green) and the owner set `done`; the tool is proven offline on a synthetic set, the live steps (Gemini key, fresh caption set, labels) belong to the first release it gates (L8); split on 2026-12-22 by the owner: Story 12.2 moved to L2b |
 | L2b QR decoding | local | 12.2 | L2 | not started (12.2 is `backlog`); can start now: L2 is done and every other Epic 12 story is done; the memory gate is the owner's; ships last in Epic 12 |
-| E13 Event Groups | cloud | 13.1, 13.2, 13.3, 13.4, 13.5 (Epic 13 in `epics.md`; the split of multi-place events and the pre-step of the first story run locally) | L4, duplicate sweep, AD-63, readiness check | in preparation, the cloud stories are not started (all `backlog`). Owner questions Q1 to Q9 answered 2026-12-27 (PR #528); readiness check done 2026-12-23 (`epic-readiness/epic-13-readiness.md`); UX recorded on 2026-12-27 for the series card, the event detail of a grouped event and the group page (PRs #528, #531, #534), not for the moderator group actions (13.1 screen); duplicate sweep: it gates Story 13.3 only (Q8), its state is unknown on master (the 80% reachable-pair gate is defined only on the PR 87 branch, last measured 2026-10-20 at 14%). The local POC run (`_bmad-output/poc/event-groups/local-poc-runbook.md`) was in progress on 2026-12-27 and its results are not on master; 13.1 waits for the AD-63 constants it sets |
+| E13 Event Groups | cloud | 13.1, 13.2, 13.4, 13.3, 13.5 (Epic 13 in `epics.md`; the split of multi-place events and the pre-step of the first story run locally) | L4, duplicate sweep, AD-63, readiness check | ready for Story 13.1 only; all five stories are `backlog`. The local POC is done and its results are on master (PR #546); AD-63, the PRD and `epics.md` carry the measured values (PR #545, 2026-12-28). Order (amended 2026-12-28): 13.1, then 13.2 and 13.4, then 13.3 and 13.5, so do not run the whole slice at once. Still open: the moderator group actions of 13.1 have no design; whether the 13.1 group writer may pull older events into a group is not decided; the programme card of 13.4 is not designed; 13.3 runs locally and waits for the duplicate sweep (80% of reachable pairs; 53.8% on 2026-12-28); 13.5 waits for proof that push notifications arrive (BUG-073) |
 | L7 Shadow decision | local | 11.24 | C4a plus a sample of 10 would-merge decisions | not started (11.24 is `backlog`); waits for a sample of 10 would-merge decisions (C4a is done; the count in production was not checked) |
 | L8 Taxonomy release | local | 11.27 | L2 | done: Story 11.27 (PR #393, merged 2026-12-24); one pull request with the gate report; added 2026-12-21 by CC-261221-kjd |
 | C9 Taxonomy in the web | cloud | 11.28 | L8, after its deploy-infrastructure job is green | done: Story 11.28 (PR #443, merged 2026-12-24; the owner checked the labels on production, PR #448) |
-| L9 Taxonomy backfill | local | 11.29 | L8, merged and deployed; L15 (Story 11.39 deployed) | not started (11.29 is `backlog`); waits for L15's Story 11.39 to be deployed (L8 is done); owner go-ahead per apply |
+| L9 Taxonomy backfill | local | 11.29 | L8, merged and deployed; L15 (Story 11.39 deployed) | not started (11.29 is `backlog`); L8 is done and Story 11.39 is merged (PR #537, 2026-12-29); the slice check still refuses it until L15 is whole (Story 11.40 `done`); owner go-ahead per apply |
 | C10 Core-name clue in shadow | cloud | 11.30 | nothing | done: Story 11.30 (PR #424, merged 2026-12-24, AWS deploy green); shipped dark behind the switch DEDUP_CORE_NAME_CLUE (its current value was not checked) |
 | L11 Core-name and activity-pair measurement | local | 11.32 | nothing | done: Story 11.32 (PR #421, merged 2026-12-24); the production counts of 2026-12-24 found 0 eligible pairs (NOT MATERIAL), so the labelling and route steps were not used (run record in the story file) |
 | L10 Core-name switch decision | local | 11.31 | C10, L11, plus one to two weeks of shadow log after that deploy | not started (11.31 is `backlog`); C10 and L11 are done; waits for one to two weeks of shadow log after the C10 deploy of 2026-12-24, so not before 2026-12-31; the owner labels before reading the log; the old-pair scan needs a go-ahead per apply; the labelling can share the session of the tier-merge shadow decision |
@@ -55,7 +55,7 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | C12 Month rule in shadow | cloud | 11.35 | C10, C11 | done: Story 11.35 (PR #463, merged 2026-12-25, AWS deploy green); shipped dark behind the switch DEDUP_MONTH_PLACEHOLDER (its current value was not checked) |
 | L12 Month-only extraction release | local | 11.34 | L8, C11, L13 | done: Story 11.34 (PR #480, merged 2026-12-26; marked done after the gate, merge and a green deploy, PR #504) |
 | L14 Month rule switch decision | local | 11.37 | C12, L12, L10 | not started (11.37 is `backlog`); C12 and L12 are done; waits for L10, then two to four weeks of shadow log with month items; the owner labels before reading the log; the stored-pair scan needs a go-ahead per apply |
-| L15 Public Service type | local | 11.38, then 11.39a, then 11.39, then 11.40 | nothing | running: 11.38 `done` (verdict A); 11.39a merged (PR #533, 2026-12-27) and `review`; 11.39 `in-progress` on branch `claude/p-11-39` (its gate run needs 11.39a); 11.40 `backlog`. Still in force: 11.39 changes only the second call, through the replay gate (main and tier fingerprints must not move); 11.40 is a web-only pull request after 11.39's deploy |
+| L15 Public Service type | local | 11.38, then 11.39a, then 11.39, then 11.40 | nothing | running: 11.38 `done` (verdict A); 11.39a and 11.39 `done` (11.39 merged in PR #537, 2026-12-29); 11.40 `in-progress` on branch `claude/p-11-40` (web only) |
 
 Notes:
 - **Status column:** as of 2026-12-27 (UTC), for people. The program reads `where`, `needs` and the stories from the manifest and `sprint-status.yaml`, not this column; update it when a slice starts or ends.
@@ -81,7 +81,7 @@ Added 2026-12-24. Three waves of two slices; the two slices of a wave have no `n
 | C14 Tables and read contract | cloud | 15.2, 15.4 | nothing | done: Stories 15.2 and 15.4 (PR #460, merged 2026-12-25) |
 | C15 History and personal build | cloud | 15.3, 15.5 | C13, C14 | done: Stories 15.3 and 15.5 (API PR #485, merged 2026-12-25; web PR #490, merged 2026-12-26) |
 | C16 Anonymous order and daily run | cloud | 15.6, 15.11 | C13, C14 | done: Stories 15.6 and 15.11 (PR #481, merged 2026-12-25) |
-| C17 Discovery screens | cloud | 15.7, 15.8, 15.9, 15.10 | C15, C16 | running: the API of 15.8 to 15.10 is merged (PR #508, 2026-12-27); the web work is on branch `claude/s-C17-web-preview` (15.7 `done` there; 15.8 to 15.10 `in-progress`); no web pull request yet |
+| C17 Discovery screens | cloud | 15.7, 15.8, 15.9, 15.10 | C15, C16 | done: Stories 15.7 to 15.10 (API PR #508, merged 2026-12-27; web PR #540, merged 2026-12-28) |
 | C18 Frequent users and merged list | cloud | 15.12 | C15, C16 | done: Story 15.12 (PR #503, merged 2026-12-26, AWS deploy green) |
 
 Notes for Epic 15:
@@ -103,9 +103,9 @@ Added 2026-12-25. Stories and waves: `epics.md`; every shared shape: `scout-shar
 | C19 Data structure and start-time order | cloud | 16.1, 16.2 | nothing | done: Stories 16.1 and 16.2 (PR #486, merged 2026-12-25) |
 | C20 Condition, popup, place picker | cloud | 16.4, 16.5, 16.7 | C19 | done: Stories 16.4, 16.5 and 16.7 (PRs #506 and #525, merged 2026-12-27); the manual screen checks of 16.7 are still open (story file) |
 | C21 Catalogue version | cloud | 16.3 | C19 | done: Story 16.3 (PR #532, merged 2026-12-27, AWS deploy green) |
-| C22 Stored filters and editor | cloud | 16.6, 16.8 | C20 | not started; can start now (C20 is done and the Story 15.3 API is merged) |
-| C23 Cached list | cloud | 16.9 | C20, C21 | not started; can start now (C20 and C21 are done) |
-| C24 Scout page | cloud | 16.10 | C19, C22, C23 | not started; waits for C22 and C23 (C19 is done) |
+| C22 Stored filters and editor | cloud | 16.6, 16.8 | C20 | done: Stories 16.6 (API, PR #552) and 16.8 (web, PR #563), both merged 2026-12-29 |
+| C23 Cached list | cloud | 16.9 | C20, C21 | running: Story 16.9 `in-progress` on branch `claude/s-C23`; no pull request yet |
+| C24 Scout page | cloud | 16.10 | C19, C22, C23 | not started; waits for C23 (C19 and C22 are done) |
 | C25 Bells | cloud | 16.11 | C24 | not started; waits for C24 |
 | C26 Navigation and Feed | cloud | 16.12 | C25 | not started; waits for C25; the owner merges it when the Scout page works in production |
 
@@ -265,12 +265,12 @@ slices:
   E13:
     where: cloud
     needs: [L4]
-    note: the table cell is prose; needs lists the slices that cover it, and the duplicate sweep, AD-63 and the Epic 13 readiness check are checked by the owner; 13.3 and the 13.1 pre-step run locally. 2026-12-23 AD-63 written (PLANNED, 9 OPEN owner questions Q1 to Q9), readiness report epic-readiness/epic-13-readiness.md (no new story); duplicate sweep state unknown on master, its 80 percent gate lives only on the PR 87 branch, last measured 2026-10-20 at 14 percent, proposed to block only 13.3; the owner answered the OPEN questions on 2026-12-27 (the sweep gates 13.3 only); UX for the series card, the event detail of a grouped event and the group page was recorded on 2026-12-27, the moderator group actions are not designed (13.1 screen); E13 cannot start until the 13.1 pre-step sets the AD-63 constants
+    note: the table cell is prose; needs lists the slices that cover it, and the duplicate sweep, AD-63 and the Epic 13 readiness check are checked by the owner; 13.3 and the 13.1 pre-step run locally. 2026-12-23 AD-63 written (PLANNED, 9 OPEN owner questions Q1 to Q9), readiness report epic-readiness/epic-13-readiness.md (no new story); duplicate sweep state unknown on master, its 80 percent gate lives only on the PR 87 branch, last measured 2026-10-20 at 14 percent, proposed to block only 13.3; the owner answered the OPEN questions on 2026-12-27 (the sweep gates 13.3 only); UX for the series card, the event detail of a grouped event and the group page was recorded on 2026-12-27, the moderator group actions are not designed (13.1 screen); the 13.1 pre-step (the local POC) set the AD-63 constants (PRs #545 and #546, 2026-12-28), so 13.1 can start; the steps follow the order amended on 2026-12-28 (13.4 before 13.3: the series card is live before events are split)
     steps:
       - { story: "13.1" }
       - { story: "13.2" }
-      - { story: "13.3" }
       - { story: "13.4" }
+      - { story: "13.3" }
       - { story: "13.5" }
   L8:
     where: local
