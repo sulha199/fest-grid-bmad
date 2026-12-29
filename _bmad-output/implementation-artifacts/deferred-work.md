@@ -1997,3 +1997,12 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - Group left ACTIVE with a dead anchor, stale window or one member after a merge or soft delete outside the merge path (merge role cannot write `event_groups`; accepted by the story).
 - An event past the daily cap, or with no day row or unsettled country, is never re-evaluated; the retry belongs to the Story 13.3 backfill.
 - An event that attaches to an existing group never raises its review state.
+
+
+## Deferred from: code review of story-13-1 part A, round 2 (2026-12-29)
+
+- A merged-away or deleted ACTIVITY anchor stays in `anchor_event_id`; the winner then opens a second ACTIVITY group; a series left with one member keeps a stale window used for later links (anchor case not recorded in the story; add to the Story 13.3 repair list).
+- Unsettled, capped, no-day-row and activity events without a main event yet are marked or left unevaluated and never retried; cross-account SQL sees only events with a stored `series_key`; `series_key` and the window are not refreshed on name or schedule change (Story 13.3 backfill).
+- The same-group guard leaves an already pending `mid` suggestion for two siblings in the dedup queue.
+- `moderatorEventGroups` offset cursor skips groups while a moderator reviews with `needsReview` (part B).
+- Small: NBSP around the dash, edition markers `5th`/`#5`/`ke 5`/`2026/27`, evidence `organizerName` and `sameAccount` basis, invalid-JSON `location_details` aborting the evidence page, ingestion hook awaited with no lock timeout, migration 0119 `ADD COLUMN` without `IF NOT EXISTS`, regex-scan ratchet limits.

@@ -5061,3 +5061,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: code review of story-13-1 part A (2026-12-29). 3 findings."}
+
+  FIND-261229-kya:
+    {type: finding, status: backlog, created: 2026-12-29, impact: latent, effort: s,
+     title: "Event group leftovers round 2: dead anchor after merge, unevaluated events never retried, stale pending dedup suggestion, offset cursor, small edge cases",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-13-1 part A, round 2 (2026-12-29). 5 findings."}
