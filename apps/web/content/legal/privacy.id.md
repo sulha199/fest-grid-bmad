@@ -1,6 +1,6 @@
 ---
 title: Kebijakan Privasi
-lastUpdated: 2026-12-28
+lastUpdated: 2026-12-29
 ---
 
 Kebijakan ini menjelaskan data pribadi apa yang dikumpulkan FestDaily ("kami"), untuk apa, siapa yang menerimanya, dan pilihan apa yang Anda miliki. Kebijakan ini disusun dengan memperhatikan Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi. [Syarat Layanan](/terms) kami berlaku atas penggunaan FestDaily.
@@ -9,7 +9,7 @@ Kebijakan ini menjelaskan data pribadi apa yang dikumpulkan FestDaily ("kami"), 
 
 - **Akun.** Saat Anda masuk dengan Google, kami menerima nama, alamat email, dan tautan foto profil Anda. Kami tidak pernah menerima kata sandi Google Anda.
 - **Pilihan dan aktivitas Anda.** Favorit, acara yang ditambahkan ke kalender, akun yang diikuti (khusus moderator), suara (vote) untuk akun, lokasi tersimpan (nama, koordinat, dan radius), laporan, koreksi, tautan unggahan yang Anda kirim untuk koreksi berbantuan AI, widget beserta domainnya, pengaturan, serta filter AI yang Anda simpan sebelumnya, termasuk teks yang Anda ketik (pembuatan filter baru sedang dijeda). Saat Anda meminta dikabari ketika fitur yang diumumkan sudah jadi, kami menyimpan fitur mana itu dan kapan Anda memintanya.
-- **Riwayat dilihat.** Selama "Simpan riwayat dilihat" menyala (menyala secara bawaan), kami mencatat acara mana yang Anda buka dan tingkat baca untuk tiap acara (0 saat Anda membukanya, 1 setelah acara terbuka di layar minimal 5 detik, 2 setelah 10 detik di layar; bukan waktu persisnya), supaya Anda bisa menemukannya lagi di halaman Riwayat dilihat. Pengguna lain tidak dapat melihatnya, dan halaman Riwayat dilihat dikecualikan dari rekaman sesi, tetapi analitik penggunaan pada bagian 2 tetap dapat mencatat bahwa Anda membuka halaman sebuah acara. Anda bisa mematikannya di halaman Pengaturan privasi dan menghapusnya di sana atau di halaman Riwayat dilihat. Entri ini juga dipakai untuk mengurutkan daftar Temukan Anda (bagian 4).
+- **Riwayat dilihat.** Selama "Simpan riwayat dilihat" menyala (menyala secara bawaan), kami mencatat acara mana yang Anda buka dan tingkat baca untuk tiap acara (0 saat Anda membukanya, 1 setelah acara terbuka di layar minimal 5 detik, 2 setelah 10 detik di layar; bukan waktu persisnya), supaya Anda bisa menemukannya lagi di halaman Riwayat dilihat. Pengguna lain tidak dapat melihatnya, dan halaman Riwayat dilihat dikecualikan dari rekaman sesi, tetapi analitik penggunaan pada bagian 2 tetap dapat mencatat bahwa Anda membuka halaman sebuah acara. Anda bisa mematikannya di halaman Pengaturan privasi dan menghapusnya di sana atau di halaman Riwayat dilihat. Jika Anda telah menyalakan urutan Temukan pribadi (bagian 4), entri ini juga dipakai untuk mengurutkan daftar Temukan Anda.
 - **Urutan Temukan pribadi.** Personalisasi mati sampai Anda memilihnya, lewat kotak pada layar yang Anda lihat setelah masuk atau di halaman Pengaturan privasi, dan hanya jika Anda menegaskan bahwa Anda berusia 18 tahun atau lebih. Selama personalisasi menyala, kami juga menyimpan: daftar acara berurutan yang kami susun untuk Anda; acara yang Anda tandai "Tidak tertarik"; acara mana yang sudah dimuat daftar Temukan untuk Anda; dan pada hari apa saja belakangan ini Anda membuka daftar tersebut.
 - **Catatan persetujuan Anda.** Saat Anda menyetujui Syarat Layanan, dan saat Anda menyalakan atau mematikan personalisasi, kami menyimpan pilihan mana itu, versi dokumen pada saat itu, dan waktunya (serta waktu Anda mematikan personalisasi). Kami tidak meminta atau menyimpan tanggal lahir atau usia Anda; kami hanya menyimpan bahwa Anda menegaskan berusia 18 tahun atau lebih saat menyalakan personalisasi.
 - **Zona waktu.** Diambil dari peramban Anda saat Anda masuk.
@@ -114,7 +114,7 @@ Jika Anda berusia di bawah 18 tahun, gunakan FestDaily hanya dengan izin orang t
 
 ## 12. Perubahan kebijakan
 
-Jika kami mengubah kebijakan ini, kami memperbarui tanggal di bagian atas halaman ini. Kebijakan ini tersedia dalam bahasa Inggris dan bahasa Indonesia. Jika kedua versi berbeda, versi bahasa Indonesia yang berlaku.
+Jika kami mengubah kebijakan ini secara material, kami meminta Anda menyetujui kembali Syarat Layanan pada sebuah layar, di mana Anda juga menyatakan telah membaca kebijakan ini, sebelum Anda melanjutkan memakai Layanan. Untuk perubahan yang tidak material, seperti salah ketik atau penjelasan tambahan, kami hanya memperbarui tanggal di bagian atas halaman ini. Kebijakan ini tersedia dalam bahasa Inggris dan bahasa Indonesia. Jika kedua versi berbeda, versi bahasa Indonesia yang berlaku.
 
 ## 13. Kontak
 

@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-lastUpdated: 2026-12-28
+lastUpdated: 2026-12-29
 ---
 
 This policy explains what personal data FestDaily ("we", "us") collects, why, who receives it and what choices you have. It is written with Indonesia's Law No. 27 of 2022 on Personal Data Protection in mind. Our [Terms of Service](/terms) apply to your use of FestDaily.
@@ -9,7 +9,7 @@ This policy explains what personal data FestDaily ("we", "us") collects, why, wh
 
 - **Account.** When you sign in with Google we receive your name, email address and profile picture link. We never receive your Google password.
 - **Your choices and activity.** Favorites, events added to your calendar, followed accounts (moderators only), account votes, saved locations (name, coordinates and radius), reports, corrections, links to posts you send us for AI-assisted correction, widgets and their domains, settings, and AI filters you saved earlier, including the text you typed (creating new ones is paused). When you ask to be told when an announced feature is ready, we store which feature it is and when you asked.
-- **Viewed history.** While "Keep viewing history" is on (it is on by default), we record which events you open and a reading level for each one (0 when you open it, 1 after you leave it open on screen for at least 5 seconds, 2 after 10 seconds on screen; never the exact time), so you can find them again on the Viewed history page. Other users cannot see it, and the Viewed history page is left out of session replay, but the usage analytics described in section 2 can still record that you opened an event page. You can turn it off on the Privacy settings page and delete it there or on the Viewed history page. These entries are also used to order your Discover list (section 4).
+- **Viewed history.** While "Keep viewing history" is on (it is on by default), we record which events you open and a reading level for each one (0 when you open it, 1 after you leave it open on screen for at least 5 seconds, 2 after 10 seconds on screen; never the exact time), so you can find them again on the Viewed history page. Other users cannot see it, and the Viewed history page is left out of session replay, but the usage analytics described in section 2 can still record that you opened an event page. You can turn it off on the Privacy settings page and delete it there or on the Viewed history page. If you have turned on the personal Discover order (section 4), these entries are also used to order your Discover list.
 - **Personal Discover order.** Personalization is off until you choose it, in a box on the screen you see after signing in or on the Privacy settings page, and only if you confirm that you are 18 or older. While it is on, we also store: the ordered lists of events we prepared for you; the events you marked "Not interested"; which events the Discover list has loaded for you; and on which recent days you opened that list.
 - **Your consent record.** When you accept the Terms of Service, and when you turn personalization on or off, we store which choice it was, the version of the documents at that time and the time (and the time you turned personalization off). We do not ask for or store your birth date or age; we store only that you confirmed you are 18 or older when you turned personalization on.
 - **Time zone.** Taken from your browser when you are signed in.
@@ -114,7 +114,7 @@ If you are under 18, use FestDaily only with the permission of a parent or guard
 
 ## 12. Changes to this policy
 
-When we change this policy we update the date at the top of this page. This policy is provided in English and Indonesian. If the two versions differ, the Indonesian version prevails.
+When we change this policy in a material way, we ask you to accept the Terms of Service again on a screen, where you also confirm that you have read this policy, before you continue to use the Service. For an immaterial change, such as a typo or a clarification, we only update the date at the top of this page. This policy is provided in English and Indonesian. If the two versions differ, the Indonesian version prevails.
 
 ## 13. Contact
 

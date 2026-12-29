@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { graphqlClient } from '@/lib/graphql-client'
 import { RecordEventViewDocument } from '@/generated/graphql'
 import { isConsentWaiting, useConsentGateStore } from '@/lib/state/consent-gate-store'
@@ -31,6 +31,8 @@ export function useRecordEventView({ eventId, enabled: enabledOption }: UseRecor
   // when it ends. A failed status read (`failed-open`) never waits.
   const consentWaiting = useConsentGateStore((state) => isConsentWaiting(state.phase))
   const enabled = enabledOption && !consentWaiting
+  // Raised when the gate ends after this effect found it waiting at the moment it ran.
+  const [gateEnded, setGateEnded] = useState(0)
   // The latest `enabled`, read when the visit ends: when the visit ends because the session ended (or the switch went off) `enabled` is
   // already false, and a level sent then would be unauthenticated (a "Session expired" toast and a second sign-out) or refused.
   const enabledRef = useRef(enabled)
@@ -38,6 +40,17 @@ export function useRecordEventView({ eventId, enabled: enabledOption }: UseRecor
 
   useEffect(() => {
     if (!enabled || !eventId) return
+    // The `enabled` above was captured at render, when the gate can still read `idle` (the gate moves it in a layout effect of the same commit,
+    // and React runs this effect with the captured value before the re-render). Read the store itself: the answer of the moment.
+    if (isConsentWaiting(useConsentGateStore.getState().phase)) {
+      // Start the visit when the gate ends, even if no render saw the change in between.
+      const unsubscribe = useConsentGateStore.subscribe((state) => {
+        if (isConsentWaiting(state.phase)) return
+        unsubscribe()
+        setGateEnded((n) => n + 1)
+      })
+      return unsubscribe
+    }
 
     let foregroundMs = 0
     let visibleSince: number | null = document.visibilityState === 'hidden' ? null : Date.now()
@@ -92,5 +105,5 @@ export function useRecordEventView({ eventId, enabled: enabledOption }: UseRecor
       window.removeEventListener('pagehide', leave)
       leave()
     }
-  }, [eventId, enabled])
+  }, [eventId, enabled, gateEnded])
 }

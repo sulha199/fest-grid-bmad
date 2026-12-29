@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useLayoutEffect } from 'react'
 import { renderHook, act, cleanup } from '@testing-library/react'
 import { useConsentGateStore } from '@/lib/state/consent-gate-store'
 
@@ -37,6 +38,19 @@ describe('useRecordEventView', () => {
       expect(levels()).toEqual([0])
       await vi.advanceTimersByTimeAsync(10_000)
       expect(levels()).toEqual([0, 2])
+    })
+
+    it('sends nothing when the gate moves from idle to loading in a layout effect of the same commit (the real first commit with a session)', async () => {
+      // The gate reads `idle` at render and only moves in its layout effect: the effect of the hook already captured `enabled: true`.
+      renderHook(() => {
+        useLayoutEffect(() => useConsentGateStore.getState().setPhase('loading'), [])
+        useRecordEventView({ eventId: 'e1', enabled: true })
+      })
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(levels()).toEqual([])
+
+      act(() => useConsentGateStore.getState().setPhase('answered'))
+      expect(levels()).toEqual([0])
     })
 
     it('does not wait when the status read failed (failed-open)', () => {

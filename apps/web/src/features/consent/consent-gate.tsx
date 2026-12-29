@@ -33,10 +33,18 @@ export function ConsentGate() {
   const exempt = isConsentExemptPath(pathname)
   const signedIn = !!session
   const query = useConsentStatus(signedIn && !exempt)
-  const setPhase = useConsentGateStore((state) => state.setPhase)
+  const assertGate = useConsentGateStore((state) => state.assertGate)
+  // Round 3: every `reset()` (a sign-out, or another account taking over the tab) bumps this, and the gate asserts its phase again.
+  const signOuts = useConsentGateStore((state) => state.signOuts)
   const resetGate = useConsentGateStore((state) => state.reset)
 
-  const data = query.data?.myConsentStatus
+  // An answer that was read before the last `reset()` belongs to the previous account until the query is reset: it does not count (the gate stays
+  // `loading` until the status of the current session arrives). The ref remembers the reset count at which each answer was first seen.
+  const rawData = query.data?.myConsentStatus
+  const seen = useRef<{ data: unknown; signOuts: number } | null>(null)
+  if (rawData && seen.current?.data !== rawData) seen.current = { data: rawData, signOuts }
+  const data = rawData && seen.current?.signOuts === signOuts ? rawData : undefined
+
   let phase: ConsentGatePhase
   if (!signedIn || exempt) phase = 'idle'
   else if (data) phase = data.termsAccepted ? 'answered' : 'pending'
@@ -46,9 +54,13 @@ export function ConsentGate() {
   // A layout effect: it runs before the passive effects of the three consumers, so a signed-in user never gets a record first.
   useBrowserLayoutEffect(() => {
     // A visitor with no session is a sign-out for the waiters (they get `false`); an exempt page of a signed-in user is only `idle`.
-    if (signedIn) setPhase(phase)
-    else resetGate()
-  }, [phase, signedIn, setPhase, resetGate])
+    if (signedIn) assertGate(phase, true)
+    else {
+      // Only when there is something to clear: `reset()` raises `signOuts`, which this effect depends on.
+      const current = useConsentGateStore.getState()
+      if (current.sessionSeen || current.phase !== 'idle') resetGate()
+    }
+  }, [phase, signedIn, signOuts, assertGate, resetGate])
 
   const previous = useRef<ConsentGatePhase>(phase)
   useEffect(() => {

@@ -59,6 +59,8 @@ describe('LoginPromptProvider', () => {
     mockSession = null;
     mockPathname = '/';
     useConsentGateStore.getState().reset();
+    // The real gate is always mounted and asserts its phase for the new session; these tests stand in for it (idle on a page it does not cover).
+    useConsentGateStore.getState().assertGate('idle', true);
   });
   afterEach(() => {
     cleanup();
@@ -82,7 +84,7 @@ describe('LoginPromptProvider', () => {
       vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
       const onResult = setup();
       fireEvent.click(screen.getByText('ask'));
-      useConsentGateStore.getState().setPhase(phase);
+      useConsentGateStore.getState().assertGate(phase, true);
       fireEvent.click(await screen.findByText('finish sign-in'));
       return onResult;
     }
@@ -92,6 +94,28 @@ describe('LoginPromptProvider', () => {
       await new Promise((resolve) => setTimeout(resolve, 30));
       expect(onResult).not.toHaveBeenCalled();
       act(() => useConsentGateStore.getState().setPhase('answered'));
+      await waitFor(() => expect(onResult).toHaveBeenCalledWith(true));
+    });
+
+    it('waits for the gate to see the new session, however late its commit comes (no timer guess)', async () => {
+      vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
+      useConsentGateStore.getState().assertGate('idle', false);
+      const onResult = setup();
+      fireEvent.click(screen.getByText('ask'));
+      fireEvent.click(await screen.findByText('finish sign-in'));
+      // The gate still reads `idle` (it has not committed the session): several macrotasks pass and the answer must not be `true`.
+      for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(onResult).not.toHaveBeenCalled();
+      act(() => useConsentGateStore.getState().assertGate('pending', true));
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expect(onResult).not.toHaveBeenCalled();
+      act(() => useConsentGateStore.getState().assertGate('answered', true));
+      await waitFor(() => expect(onResult).toHaveBeenCalledWith(true));
+    });
+
+    it('answers true when the gate has seen the session on an exempt page (idle, nothing to show)', async () => {
+      const onResult = await signInWithGate('answered');
+      act(() => useConsentGateStore.getState().assertGate('idle', true));
       await waitFor(() => expect(onResult).toHaveBeenCalledWith(true));
     });
 

@@ -70,4 +70,34 @@ describe('consent gate store (Story 17.1a AC 9, 10)', () => {
     useConsentGateStore.getState().setPhase('answered')
     await expect(later).resolves.toBe(true)
   })
+
+  describe('afterSignIn (a caller that has just signed in)', () => {
+    it('does not end while the gate has not seen the session, even though it reads idle', async () => {
+      let result: boolean | null = null
+      const wait = waitUntilConsentSettled({ afterSignIn: true }).then((v) => (result = v))
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(result).toBeNull()
+      useConsentGateStore.getState().assertGate('loading', true)
+      useConsentGateStore.getState().assertGate('answered', true)
+      await wait
+      expect(result).toBe(true)
+    })
+
+    it('ends true on an idle gate that has seen the session (exempt page) and false on a sign-out', async () => {
+      const exempt = waitUntilConsentSettled({ afterSignIn: true })
+      useConsentGateStore.getState().assertGate('idle', true)
+      await expect(exempt).resolves.toBe(true)
+
+      useConsentGateStore.getState().assertGate('pending', true)
+      const out = waitUntilConsentSettled({ afterSignIn: true })
+      useConsentGateStore.getState().reset()
+      await expect(out).resolves.toBe(false)
+    })
+
+    it('a reset clears sessionSeen', () => {
+      useConsentGateStore.getState().assertGate('answered', true)
+      useConsentGateStore.getState().reset()
+      expect(useConsentGateStore.getState().sessionSeen).toBe(false)
+    })
+  })
 })

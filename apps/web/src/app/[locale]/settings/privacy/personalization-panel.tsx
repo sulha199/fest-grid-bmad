@@ -153,6 +153,8 @@ export function PersonalizationPanel({ enabled }: PersonalizationPanelProps) {
         confirmLabel={t("adultDialogConfirm")}
         cancelLabel={t("adultDialogCancel")}
         confirmDisabled={!adultChecked}
+        // The dialog is portalled outside this panel's `ph-no-capture` root: the age choice must not reach session replay either (AC 12, 13).
+        className="ph-no-capture"
         onConfirm={handleConfirmAdult}
         onCancel={closeAdultDialog}
       >

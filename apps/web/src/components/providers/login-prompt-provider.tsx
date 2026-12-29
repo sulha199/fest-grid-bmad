@@ -51,12 +51,11 @@ export function LoginPromptProvider({ children }: { children: React.ReactNode })
       }
       // A visitor who left the page during the refetch gets `false`: what they asked for belonged to that page.
       // Story 17.1a (AC 10a): the follow-up of the prompt (the location popup, the add-to-calendar dialog) opens only after the consent screen is
-      // answered, never behind it. A failed or idle gate does not wait; "Sign out" on the screen resolves `false`. One macrotask is yielded first so
-      // the gate has seen the new session (it reads `idle` until then).
+      // answered, never behind it. A failed or idle gate does not wait; "Sign out" on the screen resolves `false`. The wait is on a signal, not a
+      // timer: the gate reads `idle` until it has seen the new session, so `afterSignIn` does not end before the gate has asserted a phase for it.
       void queryClient
         .invalidateQueries()
-        .then(() => new Promise<void>((done) => setTimeout(done, 0)))
-        .then(() => waitUntilConsentSettled())
+        .then(() => waitUntilConsentSettled({ afterSignIn: true }))
         .then(
           (settled) => request.resolve(settled && pathnameRef.current === request.pathname),
           () => request.resolve(false),

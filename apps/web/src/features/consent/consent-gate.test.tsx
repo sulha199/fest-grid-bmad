@@ -408,6 +408,35 @@ describe('accepting (AC 4, 5, 6, 11)', () => {
     await waitFor(() => expect(acceptInputs.at(-1)).toMatchObject({ legalVersion: 8 }))
   })
 
+  it('LEGAL_VERSION_MISMATCH whose status read answers the same version still clears both boxes (no stale version sent by one more click)', async () => {
+    api.acceptError = 'LEGAL_VERSION_MISMATCH'
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await user.click(requiredBox())
+    await user.click(await screen.findByRole('checkbox', { name: /I am 18 or older/ }))
+    await user.click(continueButton())
+    expect(await screen.findByText('The terms were updated. Please read and accept them again.')).toBeInTheDocument()
+    await waitFor(() => expect(requiredBox()).not.toBeChecked())
+    expect(optionalBox()).not.toBeChecked()
+    expect(continueButton()).toBeDisabled()
+  })
+
+  it('LEGAL_VERSION_MISMATCH whose status read fails still clears both boxes', async () => {
+    api.acceptError = 'LEGAL_VERSION_MISMATCH'
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await user.click(requiredBox())
+    await user.click(await screen.findByRole('checkbox', { name: /I am 18 or older/ }))
+    api.statusFails = true
+    await user.click(continueButton())
+    expect(await screen.findByText('The terms were updated. Please read and accept them again.')).toBeInTheDocument()
+    await waitFor(() => expect(requiredBox()).not.toBeChecked())
+    expect(optionalBox()).not.toBeChecked()
+    expect(continueButton()).toBeDisabled()
+  })
+
   it('a fresh status with termsAccepted false after an accept (a raised version) shows the screen again', async () => {
     const user = userEvent.setup()
     renderGate()
@@ -420,6 +449,25 @@ describe('accepting (AC 4, 5, 6, 11)', () => {
     })
     expect(await screenDialog()).toBeInTheDocument()
     expect(requiredBox()).not.toBeChecked()
+  })
+})
+
+describe('another account taking over the tab (AC 10)', () => {
+  it('a reset while the gate is answered puts it back to loading until the status of the current session arrives', async () => {
+    api.status = { legalVersion: 7, termsAccepted: true, personalizationConsented: false }
+    renderGate()
+    await waitFor(() => expect(useConsentGateStore.getState().phase).toBe('answered'))
+    // `forgetOtherAccount` -> `discardCache` -> `reset()`; the query still holds the first account's answer until `resetQueries` runs.
+    act(() => useConsentGateStore.getState().reset())
+    await waitFor(() => expect(useConsentGateStore.getState().phase).toBe('loading'))
+    expect(useConsentGateStore.getState().sessionSeen).toBe(true)
+    // The reset of the cache (the second half of the discard) reads the new account's status.
+    api.status = { legalVersion: 7, termsAccepted: false, personalizationConsented: false }
+    await act(async () => {
+      await queryClient.resetQueries({ queryKey: CONSENT_STATUS_QUERY_KEY })
+    })
+    await waitFor(() => expect(useConsentGateStore.getState().phase).toBe('pending'))
+    expect(await screenDialog()).toBeInTheDocument()
   })
 })
 

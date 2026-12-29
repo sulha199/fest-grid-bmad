@@ -62,6 +62,12 @@ export function ConsentScreen({ legalVersion, personalizationConsented }: Consen
   const handleContinue = async () => {
     const result = await accept(legalVersion, showOptional && adultChecked)
     if (result === 'ok') return
+    // Every mismatch outcome clears both boxes, not only a changed `legalVersion` (the status read may fail or answer the same version): nothing is
+    // accepted unread, and a stale version is never sent again by one more click.
+    if (result === 'version-changed') {
+      setTermsChecked(false)
+      setAdultChecked(false)
+    }
     // The controls were disabled while saving, which dropped focus: put it back (the required box when the boxes were cleared).
     requestAnimationFrame(() => {
       const target = result === 'version-changed' ? document.getElementById(termsId) : continueRef.current

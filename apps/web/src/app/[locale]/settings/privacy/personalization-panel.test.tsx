@@ -197,6 +197,8 @@ describe('the switch (AC 15, 19, 20)', () => {
     expect(calls.some((c) => c.startsWith('updateUserSettings'))).toBe(false);
     const confirm = within(dialog).getByRole('button', { name: 'Turn on' });
     expect(confirm).toBeDisabled();
+    // The dialog is portalled outside the panel's `ph-no-capture` root, so it carries the mask itself (AC 12, 13).
+    expect(dialog.className).toContain('ph-no-capture');
     await user.click(within(dialog).getByRole('checkbox', { name: /I am 18 or older/ }));
     expect(confirm).toBeEnabled();
     await user.click(confirm);
