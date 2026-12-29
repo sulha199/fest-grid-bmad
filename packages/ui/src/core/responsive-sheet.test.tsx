@@ -145,4 +145,64 @@ describe('ResponsiveSheet', () => {
     await screen.findByRole('dialog');
     expect(document.querySelector('[data-sheet-body]')!.className).toContain('safe-area-inset-bottom');
   });
+
+  describe('footer (Story 16.8)', () => {
+    it('renders after the scrolling body, outside it, with its own border and safe-area padding', async () => {
+      render(
+        <ResponsiveSheet open onOpenChange={() => {}} title="T" description="D" closeLabel="Close" footer={<button type="button">Save</button>}>
+          <p>Body</p>
+        </ResponsiveSheet>,
+      );
+      const footer = document.querySelector('[data-sheet-footer]') as HTMLElement;
+      const body = document.querySelector('[data-sheet-body]') as HTMLElement;
+      expect(footer).not.toBeNull();
+      expect(body.contains(footer)).toBe(false);
+      expect(body.nextElementSibling).toBe(footer);
+      expect(footer.className).toContain('shrink-0');
+      expect(footer.className).toContain('border-t-2');
+      expect(footer.className).toContain('border-ink');
+      expect(footer.className).toContain('env(safe-area-inset-bottom)');
+      expect(footer).toContainElement(screen.getByRole('button', { name: 'Save' }));
+    });
+
+    it('pays the bottom safe-area inset once: the footer has it, so the body does not; without a footer the body keeps it', () => {
+      const { rerender } = render(
+        <ResponsiveSheet open onOpenChange={() => {}} title="T" description="D" closeLabel="Close" footer={<button type="button">Save</button>}>
+          <p>body</p>
+        </ResponsiveSheet>,
+      );
+      const body = () => document.querySelector('[data-sheet-body]') as HTMLElement;
+      expect(body().className).not.toContain('safe-area-inset-bottom');
+      expect((document.querySelector('[data-sheet-footer]') as HTMLElement).className).toContain('safe-area-inset-bottom');
+      rerender(
+        <ResponsiveSheet open onOpenChange={() => {}} title="T" description="D" closeLabel="Close">
+          <p>body</p>
+        </ResponsiveSheet>,
+      );
+      expect(body().className).toContain('safe-area-inset-bottom');
+    });
+
+    it('draws nothing when there is no footer, and keys and clicks in it do not reach the page', async () => {
+      const user = userEvent.setup();
+      const { unmount } = render(
+        <ResponsiveSheet open onOpenChange={() => {}} title="T" description="D" closeLabel="Close">
+          <p>Body</p>
+        </ResponsiveSheet>,
+      );
+      expect(document.querySelector('[data-sheet-footer]')).toBeNull();
+      unmount();
+      const onKey = vi.fn();
+      render(
+        <div onKeyDown={onKey} onClick={onKey}>
+          <ResponsiveSheet open onOpenChange={() => {}} title="T" description="D" closeLabel="Close" footer={<button type="button">Save</button>}>
+            <p>Body</p>
+          </ResponsiveSheet>
+        </div>,
+      );
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      screen.getByRole('button', { name: 'Save' }).focus();
+      await user.keyboard('{ArrowRight}');
+      expect(onKey).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -21,7 +21,7 @@ Tautan pendaftaran serta kontak WhatsApp atau telepon mengarah ke pihak ketiga y
 
 ## 3. Akun Anda
 
-- Anda dapat menjelajah tanpa akun. Favorit, kalender, riwayat dilihat, lokasi tersimpan, urutan Temukan pribadi, dan fitur serupa memerlukan masuk dengan Google.
+- Anda dapat menjelajah tanpa akun. Favorit, kalender, riwayat dilihat, lokasi tersimpan, filter Scout, urutan Temukan pribadi, dan fitur serupa memerlukan masuk dengan Google.
 - Mengikuti akun media sosial, menambahkan kunci API Google Gemini, notifikasi push, dan memilih unggahan secara manual hanya untuk moderator kami.
 - Jaga keamanan akun Google Anda. Anda bertanggung jawab atas aktivitas di akun Anda.
 - Jika Anda berusia di bawah 18 tahun, gunakan Layanan hanya dengan izin orang tua atau wali.
@@ -76,7 +76,7 @@ Jika Anda pemilik konten yang tampil di FestDaily, penyelenggara acara yang terd
 
 ## 10. Ketersediaan dan perubahan Layanan
 
-Saat ini Layanan dapat digunakan secara gratis. Layanan dapat berubah, memiliki batas pemakaian, terganggu, atau dihentikan. Fitur bertanda "segera hadir" belum tersedia.
+Saat ini Layanan dapat digunakan secara gratis. Layanan dapat berubah, memiliki batas pemakaian, terganggu, atau dihentikan. Fitur bertanda "segera hadir" belum tersedia. Akun gratis menyimpan paling banyak tiga filter Scout; lebih dari itu diumumkan segera hadir.
 
 ## 11. Penafian dan tanggung jawab
 

@@ -1960,6 +1960,24 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - `apps/backend/src/lib/scout/delete-expired-scout-filters.ts`: the batch loop has no time budget, so a very large backlog could run into the Lambda timeout and skip the count log. Self-healing on the next run; the same pattern as `deleteExpiredEventViews`.
 - Dead story text: Completion Status line of the story file still says "Status review" while the header says `done`; the File List omits `backlog.yaml`, `deferred-work.md`, the ledger and the decisions file.
 
+## Deferred from: Story 16.8 (2026-12-29)
+
+- Adopt the core `ChoiceChips` primitive (`packages/ui/src/core/choice-chips.tsx`) in `FilterHub`'s category and type chips (and consider `MultiSelect`), so the app has one chip implementation instead of three. Not done in 16.8 on purpose: `FilterHub` is covered by prototype-parity gates and is outside the story's scope.
+- Dark theme: the `ring` token equals the yellow `brand` fill, so a focus ring drawn directly on a yellow control without a page-coloured offset would be invisible. Every current control uses `ring-offset-2` (so the ring is read against the page), and `token-contrast.test.ts` pins the `ring` on `brand` pair for the light theme only. Any future yellow control without an offset needs a different ring colour.
+
+## Deferred from: code review of story 16-8-create-and-edit-a-filter, round 2 (2026-12-29)
+
+- `createScoutFilter` is not idempotent after an ambiguous failure (a network error after the server committed): Save stays live with the generic sentence and a retry can create a second filter and use up the free cap. Needs a client request key or a list re-check before a retry; an API-side decision (Story 16.6 contract), not a 16.8 patch.
+- The Terms of Service say a free account keeps "at most three" Scout filters (both languages) while the cap is the server setting `MAX_SCOUT_FILTERS_FREE_USER` and the web never holds the number. If the setting changes the Terms are wrong; no test ties them together.
+
+## Deferred from: slice review C22 (round 1, Story 16.8 web) (2026-12-29)
+
+- Unreadable stored filters (unknown `time` or place kind after a deploy skew, a picked place without label or coordinates) are left out of the list and only counted in `unreadableCount`, but the server still counts them toward the free cap; the user cannot open, edit or delete them from the web. Story 16.10 owns the list and should show a delete-only row for them.
+- An open editor survives a sign-out: Save then gets `UNAUTHENTICATED`, which `readScoutFilterError` maps to the generic sentence for good. Close the sheet or say "sign in".
+- `LOCATION_NOT_FOUND` server issue stays until the draft is edited, even when the refetch shows the saved place exists (race or replica lag); two reasons can stack and the status line shows only the first.
+- The keyword input has no `maxLength` or paste guard; `validateScoutFilterParts` spreads the whole string on every render (a multi-MB paste is slow).
+- Nits: `safeLabel` catch and fallback are dead with next-intl (a missing key returns the key path); `aria-invalid` on a `<button>` is not in the WAI-ARIA 1.2 role list; a problem text can be reached three ways (inline paragraph, status line, `aria-describedby`); `RADIUS_OUT_OF_RANGE` text hard-codes 1 and 50 km.
+
 ## Deferred from: Story 17.3 (2026-12-29)
 
 - A web message for the refusals: the extraction components show "AI failed to extract any events from this post" for `RATE_LIMITED` (`ai-assisted-correction-trigger.tsx` falls through to its default) and the correction dialog shows its generic error toast for the thrown `RATE_LIMITED`. Add a message in English and Indonesian for both (`AiAssistedCorrection` and the correction dialog namespaces). Board row `FIND-261229-hh7`.

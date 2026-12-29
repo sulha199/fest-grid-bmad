@@ -57,6 +57,13 @@ const PAIRS: Pair[] = [
   { fg: 'ink', bg: 'card', min: UI, what: 'ink outline and hard shadow against a card or dialog' },
   { fg: 'ink', bg: 'muted', min: UI, what: 'ink outline of an ended row and its price chip on the muted surface (Story 12.6 Part B)' },
   { fg: 'accent-foreground', bg: 'accent', min: TEXT, what: 'accent hover surface text (yellow)' },
+  // Story 16.8: the Scout filter editor. A chosen chip is `bg-ink text-background`; an unchosen one is `bg-card text-card-foreground`
+  // (already listed) with the ink outline against the card (`ink` on `card`, listed). The Delete button is `text-destructive` on the card in
+  // the light theme (the dark theme uses `dark:text-red-400`, a palette colour, not a token). The focus ring is read on the cream page
+  // and on the yellow Save button. The switch track pair is the one deferred from the review of Story 16.5 part B.
+  { fg: 'background', bg: 'ink', min: TEXT, what: 'a chosen chip of the Scout filter editor (Story 16.8)' },
+  { fg: 'ring', bg: 'brand', min: UI, what: 'the focus ring on the yellow Save button and sheet header (Story 16.8); dark theme: the ring token is the yellow itself, so there the ring is read through its 2 px page-coloured offset (`ring-offset-2`), the pair above', only: 'light' },
+  { fg: 'input', bg: 'card', min: UI, what: 'the unchecked track of the coming-soon switch against the dialog surface (Story 16.5 part B, taken by Story 16.8)' },
   { fg: 'wizard-secondary', bg: 'background', min: TEXT, what: 'wizard secondary text' },
   { fg: 'wizard-primary', bg: 'background', min: UI, what: 'wizard primary as a UI colour' },
   { fg: 'ring', bg: 'background', min: UI, what: 'focus ring' },
@@ -159,5 +166,26 @@ describe('highlight prize tile colours (Story 11.25, Task 10)', () => {
   });
   it('dark: emerald-300 on emerald-950 is at least 4.5:1', () => {
     expect(contrastRatio(EMERALD_300, EMERALD_950)).toBeGreaterThanOrEqual(TEXT);
+  });
+});
+
+// Story 16.8 (round 2): the Scout filter editor's Delete button and error lines in the dark theme are `dark:text-red-400` (a palette value,
+// not a token) on the dark `card` (the footer, the alert) and on the dark `background`; the Delete hover is the yellow `accent` fill with
+// `accent-foreground` text in both themes (pair `accent-foreground` on `accent`, listed above), never red on yellow.
+describe('Scout filter editor colours (Story 16.8)', () => {
+  const RED_400: [number, number, number] = [248, 113, 113]; // #f87171
+  it('dark: red-400 on the card is at least 4.5:1', () => {
+    expect(contrastRatio(RED_400, hslTripleToRgb(THEMES.dark.card))).toBeGreaterThanOrEqual(TEXT);
+  });
+  it('light: destructive on the yellow accent is what the old hover used, and it is under 4.5:1 (so the hover uses accent-foreground)', () => {
+    expect(contrastRatio(hslTripleToRgb(THEMES.light.destructive), hslTripleToRgb(THEMES.light.accent))).toBeLessThan(TEXT);
+  });
+  it('dark: red-400 on the yellow accent is under 4.5:1 (so the hover uses accent-foreground)', () => {
+    expect(contrastRatio(RED_400, hslTripleToRgb(THEMES.dark.accent))).toBeLessThan(TEXT);
+  });
+  it('the disabled-looking Save is muted-foreground on muted at 4.5:1 or more, in both themes', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      expect(contrastRatio(hslTripleToRgb(THEMES[theme]['muted-foreground']), hslTripleToRgb(THEMES[theme].muted))).toBeGreaterThanOrEqual(TEXT);
+    }
   });
 });
