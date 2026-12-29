@@ -7,28 +7,32 @@ run-name: Moderation Bridge ${{ inputs.op }} ${{ inputs.queue }} tag=${{ inputs.
 # decisions (skills: .claude/skills/moderation-bridge and moderator-*-review; runbook:
 # docs/infrastructure/8-moderation-bridge.md). Manual dispatch only, `master` only.
 #
-#   op export   : the queue's evidence, read in a READ ONLY transaction (environment `moderation-read`).
-#   op validate : every check on a set of decisions, writes nothing (environment `moderation-read`).
-#   op apply    : runs the decisions through the API's own mutations (environment `moderation-write`).
+#   op export   : the queue's evidence, read in a READ ONLY transaction (the read-only secret).
+#   op validate : every check on a set of decisions, writes nothing (the read-only secret).
+#   op apply    : runs the decisions through the API's own mutations (the write secret).
 #
-#   queue reextract (moderator-reextract-event, docs/infrastructure/9-reextract-bridge.md): a job of its own, in the environment
-#   `reextract`, because it alone needs the vendor tokens and may write events. `decisions` carries the request: the event slugs
-#   (export) or the sealed payload of one post (validate, apply).
+# Every job runs in the environment `moderation`, the one environment of every moderator workflow. What keeps a
+# job to its own credential is that it names no other secret (`moderation-environment.test.ts`).
+#
+#   queue reextract (moderator-reextract-event, docs/infrastructure/9-reextract-bridge.md): a job of its own, because it
+#   alone takes the vendor tokens and may write events. `decisions` carries the request: the event slugs (export) or the
+#   sealed payload of one post (validate, apply).
 #
 # THE REPO IS PUBLIC. Inputs show on the run page and in the log, so they hold ids, codes and hashes only. The
 # evidence holds names and user text, so the output is encrypted to the caller's one-run public key; the log gets
 # counts and that sealed block, and the job summary counts.
 #
-# One-time setup (the owner, in GitHub). Create the environments BEFORE this file reaches master: a workflow that
+# One-time setup (the owner, in GitHub). Create the environment BEFORE this file reaches master: a workflow that
 # names a missing environment makes GitHub create it unprotected.
-#   1. Environment `moderation-read`: deployment branches `master`; secret MODERATION_READONLY_DATABASE_URL.
-#   2. Environment `moderation-write`: deployment branches `master`; secret MODERATION_APPLY_DATABASE_URL; variable
-#      MODERATION_APPLY_DISABLED = `false` (apply refuses unless it is exactly `false` or `0`); optional variable
-#      MODERATION_PER_RUN_CAP (default 25, at most 100); secret GEOAPIFY_API_KEY (location corrections).
-#      A required reviewer is the owner's choice: with one, every apply run waits for a click.
-#   3. Environment `reextract`: deployment branches `master`; secrets REEXTRACT_DATABASE_URL, REEXTRACT_SEAL_SECRET (32 or
-#      more random characters), APIFY_API_TOKEN, BRIGHTDATA_API_TOKEN, GEOAPIFY_API_KEY; variable REEXTRACT_APPLY_DISABLED
-#      = `false` (apply refuses unless it is exactly `false` or `0`).
+#   Environment `moderation`: deployment branches `master`; no required reviewer (owner, 2026-12-29: one would make
+#   every run of every moderator workflow wait for a click).
+#   - this file's queues: secrets MODERATION_READONLY_DATABASE_URL, MODERATION_APPLY_DATABASE_URL and
+#     GEOAPIFY_API_KEY (location corrections); variable MODERATION_APPLY_DISABLED = `false` (apply refuses unless it
+#     is exactly `false` or `0`); optional variable MODERATION_PER_RUN_CAP (default 25, at most 100).
+#   - reextract: secrets REEXTRACT_DATABASE_URL, REEXTRACT_SEAL_SECRET (32 or more random characters),
+#     APIFY_API_TOKEN, BRIGHTDATA_API_TOKEN (and GEOAPIFY_API_KEY, above); variable REEXTRACT_APPLY_DISABLED =
+#     `false` (apply refuses unless it is exactly `false` or `0`).
+#   - the dedup review's secrets and variables: dedup-review-export.yml and dedup-review-apply.yml.
 # The database roles: docs/infrastructure/8-moderation-bridge.md and 9-reextract-bridge.md.
 
 on:
@@ -78,7 +82,7 @@ jobs:
     if: github.ref == 'refs/heads/master' && inputs.queue != 'reextract' && inputs.op != 'apply'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: moderation-read
+    environment: moderation
     concurrency:
       group: moderation-bridge-read-${{ inputs.run_tag }}
       cancel-in-progress: false
@@ -122,7 +126,7 @@ jobs:
           MODERATION_PER_RUN_CAP: ${{ vars.MODERATION_PER_RUN_CAP }}
         run: |
           if [ -z "$DATABASE_URL" ]; then
-            echo "::error::The 'moderation-read' environment has no MODERATION_READONLY_DATABASE_URL secret."
+            echo "::error::The 'moderation' environment has no MODERATION_READONLY_DATABASE_URL secret."
             exit 1
           fi
           pnpm exec tsx src/moderation-bridge.ts
@@ -132,7 +136,7 @@ jobs:
     if: github.ref == 'refs/heads/master' && inputs.queue != 'reextract' && inputs.op == 'apply'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: moderation-write
+    environment: moderation
     # One group for every apply, so two runs never write at once.
     concurrency:
       group: moderation-bridge-write
@@ -144,13 +148,13 @@ jobs:
           DISABLED: ${{ vars.MODERATION_APPLY_DISABLED }}
         run: |
           if [ -z "$DATABASE_URL" ]; then
-            echo "::error::The 'moderation-write' environment has no MODERATION_APPLY_DATABASE_URL secret."
+            echo "::error::The 'moderation' environment has no MODERATION_APPLY_DATABASE_URL secret."
             exit 1
           fi
           case "$DISABLED" in
             false | 0) ;;
             *)
-              echo "::error::Apply is switched off: the variable MODERATION_APPLY_DISABLED of the 'moderation-write' environment must be exactly false or 0."
+              echo "::error::Apply is switched off: the variable MODERATION_APPLY_DISABLED of the 'moderation' environment must be exactly false or 0."
               exit 1
               ;;
           esac
@@ -160,7 +164,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # An approval can come days after the dispatch: never run code that `master` has moved past.
+      # A run can wait in its concurrency group: never run code that `master` has moved past.
       - name: Check this commit is still the head of master
         run: |
           set -euo pipefail
@@ -207,7 +211,7 @@ jobs:
     if: github.ref == 'refs/heads/master' && inputs.queue == 'reextract'
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    environment: reextract
+    environment: moderation
     # Its own group, never the one of `apply`: a run of up to an hour must not hold the other queues' writes.
     concurrency:
       group: moderation-bridge-reextract-${{ inputs.op == 'apply' && 'write' || inputs.run_tag }}
@@ -218,7 +222,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # An approval can come days after the dispatch: never run code that `master` has moved past.
+      # A run can wait in its concurrency group: never run code that `master` has moved past.
       - name: Check this commit is still the head of master
         if: inputs.op == 'apply'
         run: |
@@ -266,7 +270,7 @@ jobs:
           BRIDGE_INVOKER_HASH: ${{ inputs.invoker_hash }}
         run: |
           if [ -z "$DATABASE_URL" ]; then
-            echo "::error::The 'reextract' environment has no REEXTRACT_DATABASE_URL secret."
+            echo "::error::The 'moderation' environment has no REEXTRACT_DATABASE_URL secret."
             exit 1
           fi
           pnpm exec tsx src/moderation-bridge.ts

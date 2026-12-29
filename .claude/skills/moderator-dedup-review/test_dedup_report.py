@@ -1315,7 +1315,7 @@ class LoopOverrideTests(Base):
         question = result['question']
         names = '"%s" and "%s"' % (pair(A)['candidate']['name'], pair(A)['newEvent']['name'])
         self.assertIn('Merge regardless of the floor 2 pair(s): #147 (id %s) %s; #148 (id %s) %s.' % (B[:8], names, HEXY[:8], names), question)
-        for needle in ('skips the floor', 'undoEventMerge', 'DEDUP_REVIEW_FLOOR_OVERRIDE_ENABLED', 'whole run is refused', 'The owner still approves the run'):
+        for needle in ('skips the floor', 'undoEventMerge', 'DEDUP_REVIEW_FLOOR_OVERRIDE_ENABLED', 'whole run is refused', 'no approval step follows'):
             self.assertIn(needle, question)
         self.assertEqual((result['accept'], result['reject'], result['override']), ([A], [], [B, HEXY]))
         printed = self.cli('decisions', self.export(), A, '--override', '%s,%s' % (B, HEXY))[1].strip()
@@ -1488,7 +1488,7 @@ class LoopRejectTests(Base):
         self.assertIn('cannot be undone in the app', question)
         self.assertIn('recorded as AI-assisted under your moderator account', question)
         self.assertIn('whole run is refused, the accepts included', question)
-        self.assertIn('The owner still approves the run in the Actions tab.', question)
+        self.assertIn('The run starts at once: no approval step follows.', question)
         self.assertEqual([o['label'] for o in result['options']], [dr.LABEL_YES, dr.LABEL_NO])
         self.assertEqual((result['accept'], result['reject']), ([A], [B, HEXY]))
         # The decisions string is exactly what `decisions` prints for the same ids: rejects first, an accept without an action.
