@@ -48,3 +48,7 @@ Start condition checked by the root on 2026-12-29: Stories 16.6 and 16.7 are `do
 ### Gate approval, 2026-12-29 (owner)
 
 - Pre-Coding Approval Gate of Story 16.8: approved as written, including: the bell is left out and built in Story 16.11 (contracts 8.4 edited), the `ChoiceChips` core primitive, the optional `footer` of `ResponsiveSheet`, no request on an unchanged edit, an `aria-disabled` Save, and the `test-scout-editor` fixture page. (owner, 2026-12-29, question of the root session)
+
+### Gate approval 2026-12-29
+
+- Pre-Coding Approval Gate: approved by the owner on 2026-12-29.
