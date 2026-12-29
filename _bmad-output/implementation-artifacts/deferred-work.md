@@ -1932,3 +1932,10 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 ## Deferred from: code review of story-16-6-save-scout-filters-for-the-account (2026-12-29)
 
 - `MAX_SCOUT_FILTERS_FREE_USER` set to `0` or a non-number in the repository variable deploys fine, and `parsePositiveInt` then throws at runtime on `myScoutFilters`, create and restore. No deploy-time check; the same pattern as the other numeric settings. A check in the CDK stack or the deploy step would cover all of them.
+
+## Deferred from: slice review C22 (round 1) (2026-12-29)
+
+- Test quality in `apps/backend/src/schema/scout.test.ts`: the subtests share state (a later one reads `rowsOf(userA)[0]` or assumes three active filters left by an earlier one), so a single subtest or a reorder fails misleadingly; the unknown-enum check at line 277 (`!code?.startsWith?.('SCOUT')`) passes for any error code (the `data === undefined` and zero-row checks carry the proof); the exact statement counts (6/7, 5, 6) include BEGIN and COMMIT. The sweep test's exact counts assume no other 2020-dated deleted rows in a shared database.
+- `apps/backend/src/schema/resolvers.ts` (`scoutFilterNulIssues`): only U+0000 is refused up front; a lone UTF-16 surrogate in the keyword or label may reach the driver and answers the generic `INTERNAL_SERVER_ERROR` instead of `BAD_USER_INPUT`. Nothing is written or leaked.
+- `apps/backend/src/lib/scout/delete-expired-scout-filters.ts`: the batch loop has no time budget, so a very large backlog could run into the Lambda timeout and skip the count log. Self-healing on the next run; the same pattern as `deleteExpiredEventViews`.
+- Dead story text: Completion Status line of the story file still says "Status review" while the header says `done`; the File List omits `backlog.yaml`, `deferred-work.md`, the ledger and the decisions file.

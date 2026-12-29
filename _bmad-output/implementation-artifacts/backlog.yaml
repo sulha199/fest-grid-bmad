@@ -4970,3 +4970,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, app:infrastructure],
      note: "Deferred from: code review of story-16-6-save-scout-filters-for-the-account (2026-12-29). 1 finding."}
+
+  FIND-261229-rk1:
+    {type: finding, status: backlog, created: 2026-12-29, impact: internal, effort: s,
+     title: "Scout API leftovers: test state shared between subtests, a vacuous enum assertion, a lone surrogate answers a generic error, sweep loop has no time budget",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: slice review C22 (round 1) (2026-12-29). 4 findings."}
