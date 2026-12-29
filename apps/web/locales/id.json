@@ -563,6 +563,7 @@
     "submittingAnnouncement": "Mengirimkan koreksi...",
     "successToast": "Koreksi berhasil dikirimkan",
     "errorToast": "Terjadi kesalahan yang tidak terduga. Silakan coba lagi.",
+    "rateLimitedToast": "Batas harian untuk mengirim koreksi sudah tercapai. Coba lagi besok.",
     "unmatchedErrorFallbackLabel": "Kesalahan validasi",
     "requiredFieldError": "Kolom ini wajib diisi",
     "endDateBeforeStartDateError": "Tanggal selesai acara tidak boleh lebih awal dari tanggal mulai",
@@ -1241,7 +1242,8 @@
     "errorExtractionFailed": "AI gagal mengekstrak acara dari postingan ini.",
     "errorQuotaExhausted": "Kuota kunci API Anda telah habis.",
     "errorAccountNotScrapable": "Postingan ini milik akun yang tidak diambil datanya oleh FestDaily (akun pribadi, atau akun yang masih menunggu klasifikasi moderator), sehingga tidak dapat diambil.",
-    "errorScrapeInProgress": "Postingan ini sedang diambil saat ini. Coba lagi sebentar lagi."
+    "errorScrapeInProgress": "Postingan ini sedang diambil saat ini. Coba lagi sebentar lagi.",
+    "errorRateLimited": "Batas harian untuk membaca tautan postingan sudah tercapai. Coba lagi besok, atau ubah isiannya sendiri."
   },
   "DefaultLocationChangeStatus": {
     "PENDING_REVIEW": "Menunggu Tinjauan",

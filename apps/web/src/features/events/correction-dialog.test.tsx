@@ -278,6 +278,23 @@ describe("CorrectionDialog", () => {
     expect(mockPosthogCapture).not.toHaveBeenCalled();
   });
 
+  it("says the daily limit is reached when a submission is refused with RATE_LIMITED, and stays open", async () => {
+    // `once`: this file does not reset handlers between tests.
+    server.use(
+      api.mutation("submitCorrection", () => HttpResponse.json({ errors: [{ message: "limit reached", extensions: { code: "RATE_LIMITED" } }] }), {
+        once: true,
+      })
+    );
+    renderComponent();
+    await waitForFormReady();
+
+    fireEvent.submit(document.querySelector("form") as HTMLFormElement);
+
+    await waitFor(() => expect(mockToastError).toHaveBeenCalledWith("EventCorrectionForm.rateLimitedToast"));
+    expect(mockToastError).toHaveBeenCalledTimes(1);
+    expect(handleClose).not.toHaveBeenCalled();
+  });
+
   it("handles successful AI extraction, overwrites fields except main schedule id, and submits with source: 'ai_assisted'", async () => {
     // Story 4.2b -- two-step contract: the mutation starts a job, extractionJob is polled.
     const mockExtractedData = {
@@ -358,6 +375,7 @@ describe("CorrectionDialog", () => {
     ["NO_API_KEY", false, "AiAssistedCorrection.errorNewPostUnavailable", null],
     ["QUOTA_EXHAUSTED", true, "AiAssistedCorrection.errorQuotaExhausted", null],
     ["QUOTA_EXHAUSTED", false, "AiAssistedCorrection.errorAiUnavailable", null],
+    ["RATE_LIMITED", false, "AiAssistedCorrection.errorRateLimited", null],
   ])("a %s refusal with isModerator=%s shows its own message", async (errorCode, isModerator, message, href) => {
     server.use(
       api.mutation("extractEventDataFromUrl", () =>

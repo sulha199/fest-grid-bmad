@@ -563,6 +563,7 @@
     "submittingAnnouncement": "Submitting correction...",
     "successToast": "Correction submitted successfully",
     "errorToast": "An unexpected error occurred. Please try again.",
+    "rateLimitedToast": "You have reached today's limit for submitting corrections. Try again tomorrow.",
     "unmatchedErrorFallbackLabel": "Validation error",
     "requiredFieldError": "Field is required",
     "endDateBeforeStartDateError": "Event end date must not be earlier than start date",
@@ -1241,7 +1242,8 @@
     "errorExtractionFailed": "AI failed to extract any events from this post.",
     "errorQuotaExhausted": "Your API key quota has been exhausted.",
     "errorAccountNotScrapable": "This post belongs to an account FestDaily does not scrape (a personal account, or one still waiting for a moderator to classify it), so it cannot be fetched.",
-    "errorScrapeInProgress": "This post is being fetched right now. Try again in a moment."
+    "errorScrapeInProgress": "This post is being fetched right now. Try again in a moment.",
+    "errorRateLimited": "You have reached today's limit for reading post links. Try again tomorrow, or edit the fields yourself."
   },
   "DefaultLocationChangeStatus": {
     "PENDING_REVIEW": "Pending Review",
