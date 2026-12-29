@@ -76,8 +76,10 @@ describe('canCheckScoutList (AC 10)', () => {
     assert.equal(canCheckScoutList({ lastCheckedAt: 1_000, now: 1_000 + 60_001 }), true);
   });
 
-  it('blocks when the clock went backwards', () => {
-    assert.equal(canCheckScoutList({ lastCheckedAt: 100_000, now: 50_000 }), false);
+  it('allows a check when the clock went backwards, from one millisecond back on', () => {
+    assert.equal(canCheckScoutList({ lastCheckedAt: 100_000, now: 100_000 }), false); // the same instant is age 0
+    assert.equal(canCheckScoutList({ lastCheckedAt: 100_000, now: 100_000 - 1 }), true);
+    assert.equal(canCheckScoutList({ lastCheckedAt: 100_000, now: 50_000 }), true);
   });
 });
 

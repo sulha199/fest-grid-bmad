@@ -32,7 +32,7 @@ import {
   type ScoutListRequest,
 } from '@/lib/state/scout-list-store'
 import { readScoutCardPage, readScoutIdBlock } from './scout-list-requests'
-import { scoutListQueryKey, useScoutListPages, type ScoutListPage, type ScoutListPages } from './use-scout-list-pages'
+import { MAX_EMPTY_SLICES, scoutListQueryKey, useScoutListPages, type ScoutListPage, type ScoutListPages } from './use-scout-list-pages'
 
 export type { ScoutListPages } from './use-scout-list-pages'
 
@@ -47,6 +47,12 @@ export const SCOUT_POSITION_WAIT_MS = 5000
  * own time limit: a start value, like the wait above.
  */
 export const SCOUT_CHECK_TIMEOUT_MS = 30_000
+
+/**
+ * The longest a replacement spends loading card slices down to its anchor. Below `SCOUT_CHECK_TIMEOUT_MS`, so a deep anchor on a slow network
+ * never makes the whole check time out: past it the swap goes ahead with the slices loaded so far and no anchor (the top of the new list).
+ */
+export const SCOUT_ANCHOR_LOAD_MS = 10_000
 
 /** The most card slices a replacement loads to reach its anchor: ceil(1000 / 20). */
 const MAX_ANCHOR_READS = 50
@@ -159,7 +165,7 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
     // Back from a detail page: a list of this account, checked less than a minute ago, with its cards still in the cache, shows at once, but only
     // when it is still THIS list: the key (hash known here), the viewer day and the device must say so already at the first render.
     if (userId === null || derived === null || !timezoneSettled || hash === null) return false
-    if (state.userId !== userId || state.ids.length === 0) return false
+    if (state.userId !== userId) return false // an empty list that is still this list shows as it is, too (AC 10)
     const now = Date.now()
     if (canCheckScoutList({ lastCheckedAt: state.lastCheckedAt, now })) return false
     if (queryClient.getQueryData(scoutListQueryKey(userId, state.listVersion)) === undefined) return false
@@ -216,13 +222,19 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
         return
       }
 
+      const fail = () => {
+        if (aborted()) return
+        // A failed check keeps the cards and the entry and stamps nothing; with no card to show it is an error (or offline).
+        if (shownRef.current) return
+        setStatus(typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'error')
+      }
+
       let now = Date.now()
       // The one-minute rule comes before anything asks the device (AC 10, 16): a list that is still this list and was checked less than a minute
       // ago is shown as it is, with no request and no position refresh.
       if (!force) {
         const held = store.getState()
         if (
-          held.ids.length > 0 &&
           !canCheckScoutList({ lastCheckedAt: held.lastCheckedAt, now }) &&
           queryClient.getQueryData(scoutListQueryKey(viewer, held.listVersion)) !== undefined &&
           isHeldScoutListCurrent({
@@ -259,19 +271,16 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
         permission: useViewerLocationStore.getState().permissionStatus,
         waitOver: true,
       })
-      // The position changed which filters take part: the render that follows has another key and runs its own open.
-      if (fresh.usable.length !== inputs.usable.length) return
+      // The position changed which filters take part: the render that follows has another key and runs its own open, which stops this check. Should
+      // that render keep the same key, the check ends as the other exits do, never as a `loading` that waits for the 30 s limit.
+      if (fresh.usable.length !== inputs.usable.length) {
+        fail()
+        return
+      }
       const places = fresh.places
       const request: ScoutListRequest = { filters: current.filters, places, timezone: zone }
       const usesDevice = usesDevicePosition(fresh.usable)
       const day = resolveTodayISO(new Date(now), zone)
-
-      const fail = () => {
-        if (aborted()) return
-        // A failed check keeps the cards and the entry and stamps nothing; with no card to show it is an error (or offline).
-        if (shownRef.current) return
-        setStatus(typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'error')
-      }
 
       /** Replaces the list: one ID search, the card slices down to the anchor, then the swap in one step. */
       const rebuild = async (background: boolean): Promise<void> => {
@@ -293,6 +302,9 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
           if (block.ids.length > 0) {
             const order = new Map(block.ids.map((id, index) => [id, index] as const))
             const anchorIndex = anchorId === null ? -1 : (order.get(anchorId) ?? -1)
+            const loadStartedAt = Date.now()
+            let runStart = 0 // the slice where the page being built starts (slices with no card are passed over into it)
+            let passedOver = 0
             for (let from = 0; from < block.ids.length && loaded.length < MAX_ANCHOR_READS; from += SCOUT_CARD_PAGE_SIZE) {
               const page = await readScoutCardPage({ request, ids: block.ids, from, now: new Date() })
               if (aborted()) return
@@ -301,10 +313,19 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
                 return
               }
               const items = page.items
-              loaded.push({ events: { items } })
-              params.push(from)
+              const next = from + SCOUT_CARD_PAGE_SIZE
+              // No card in this slice (every id ended or was hidden between search and read): read on, bounded as `loadScoutPage` does, so a
+              // list is never `ready` with no card and no scroll sentinel while later ids have cards.
+              if (anchorId === null && items.length === 0 && next < block.ids.length && passedOver + 1 < MAX_EMPTY_SLICES) {
+                passedOver += 1
+                continue
+              }
+              loaded.push(runStart === from ? { events: { items } } : { events: { items }, nextFrom: next })
+              params.push(runStart)
+              runStart = next
+              passedOver = 0
               if (anchorId === null) break
-              if (anchorIndex < from + SCOUT_CARD_PAGE_SIZE) {
+              if (anchorIndex < next) {
                 // The slice that holds the anchor (or comes after it): the anchor card, or the next card still present, is the anchor.
                 const found = items.find((item) => (order.get(item.id) ?? -1) >= anchorIndex)
                 if (found) {
@@ -312,7 +333,12 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
                   break
                 }
               }
-              if (from + SCOUT_CARD_PAGE_SIZE >= block.ids.length || loaded.length >= MAX_ANCHOR_READS) anchorId = null
+              const elapsed = Date.now() - loadStartedAt
+              // A deep anchor on a slow network (or a clock that moved back) gives up the anchor, never the check: the top of the new list.
+              if (next >= block.ids.length || loaded.length >= MAX_ANCHOR_READS || elapsed < 0 || elapsed > SCOUT_ANCHOR_LOAD_MS) {
+                anchorId = null
+                break
+              }
             }
           } else {
             loaded.push({ events: { items: [] } })
@@ -475,9 +501,14 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
     }
   }, [])
   useEffect(() => {
+    // Other inputs on a mounted hook (an edited filter, a key not known yet, a new position wait) are a new open, whatever `ready` says: a check of
+    // the old inputs, still running, stops without writing, the old list is not shown for them, and the status says so with the cards.
+    if (!firstOpen.current) {
+      epoch.current += 1
+      setShown(false)
+      setStatus('loading')
+    }
     if (openKey === null) return
-    // Other inputs on a mounted hook (an edited filter) are a new open: the old list is not shown for them.
-    if (!firstOpen.current) setShown(false)
     firstOpen.current = false
     void run('open')
   }, [openKey, run, setShown])

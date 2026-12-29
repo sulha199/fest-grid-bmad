@@ -839,3 +839,131 @@ describe('F. follow-up round of the code review (Story 16.9)', () => {
     expect(result.current.hasNextPage).toBe(false)
   })
 })
+
+describe('G. round 2 of the code review (Story 16.9)', () => {
+  const nearMe = makeFilter('near', { location: { kind: 'CURRENT_POSITION', radiusMeters: 5000 } })
+
+  it('an empty list that is still this list obeys the one-minute rule: a return inside the minute sends nothing (AC 10)', async () => {
+    catalogue = newCatalogue([])
+    const { result } = mount()
+    await ready(result)
+    expect(requests()).toBe(1) // the ID search
+    tick(30_000)
+    await visible()
+    await flush()
+    expect(requests()).toBe(1)
+    expect(result.current.status).toBe('ready')
+    expect(result.current.events).toEqual([])
+    tick(30_000) // the minute is over: one search, not more
+    await visible()
+    await waitFor(() => expect(countOf(catalogue, 'ids')).toBe(2))
+    expect(stored()).toBeNull() // an empty result stays off the device (AC 7)
+  })
+
+  it('an empty list back from a detail page shows as it is at the first render, with no request (AC 10)', async () => {
+    catalogue = newCatalogue([])
+    const ctx = makeWrapper()
+    const first = mount({ ctx })
+    await ready(first.result)
+    first.unmount()
+    tick(30_000)
+    const before = requests()
+    const second = mount({ ctx })
+    expect(second.result.current.status).toBe('ready')
+    await flush()
+    expect(requests()).toBe(before)
+  })
+
+  it('a first slice with no card left is passed over in the swap too: the cards after it are read and the page carries nextFrom (AC 4)', async () => {
+    catalogue = newCatalogue(idRange(60))
+    catalogue.dropped = new Set(idRange(20))
+    const { result } = mount()
+    await ready(result)
+    expect(result.current.events.map((e) => e.id)).toEqual(idRange(20, 20))
+    expect(countOf(catalogue, 'cards')).toBe(2)
+    expect(result.current.hasNextPage).toBe(true) // the sentinel has something to fire for
+    await more(result)
+    expect(result.current.events.map((e) => e.id)).toEqual(idRange(40, 20))
+    expect(result.current.hasNextPage).toBe(false)
+  })
+
+  it('passes over at most five empty slices, then ends with the page it has', async () => {
+    catalogue = newCatalogue(idRange(200))
+    catalogue.dropped = new Set(idRange(120))
+    const { result } = mount()
+    await ready(result)
+    expect(result.current.events).toEqual([])
+    expect(countOf(catalogue, 'cards')).toBe(5)
+    expect(result.current.hasNextPage).toBe(true)
+  })
+
+  it('a deep anchor on a slow network gives up the anchor, not the check: the swap shows the top of the new list (AC 13)', async () => {
+    catalogue = newCatalogue(idRange(200))
+    const { result } = mount({ top: () => 'ev-150' })
+    await ready(result)
+    catalogue.ids = ['new-0', ...catalogue.ids]
+    catalogue.version = 'v2'
+    const real = requestModule.readScoutCardPage
+    vi.spyOn(requestModule, 'readScoutCardPage').mockImplementation(async (args) => {
+      tick(4_000) // every slice takes four seconds
+      return real(args)
+    })
+    tick(61_000)
+    await visible()
+    await waitFor(() => expect(result.current.events[0]?.id).toBe('new-0'))
+    expect(result.current.status).toBe('ready')
+    expect(result.current.anchorEventId).toBeNull()
+    expect(result.current.events).toHaveLength(60) // three slices (12 s), not the ten that hold ev-150
+  })
+
+  it('a value on the device that does not parse is removed on open (AC 8)', async () => {
+    catalogue.version = null // nothing is written for a null version, so a removal can only be the read's
+    window.localStorage.setItem(SCOUT_LIST_STORAGE_KEY, '{not json')
+    const { result } = mount()
+    await ready(result)
+    expect(countOf(catalogue, 'ids')).toBe(1)
+    expect(stored()).toBeNull()
+  })
+
+  it('edited filters while a check hangs: the old cards are gone at once, the status says loading, and the old check draws nothing', async () => {
+    let release: () => void = () => undefined
+    const ctx = makeWrapper()
+    const first = [FILTER]
+    const edited = [makeFilter('f1', { keyword: 'zzedited' })]
+    const hook = renderHook(
+      (props: { filters: ScoutFilter[] }) => {
+        const out = useScoutList({ filters: props.filters, savedLocations: NO_SAVED })
+        seen.push({ status: out.status, events: out.events.map((event) => event.id), anchor: out.anchorEventId })
+        return out
+      },
+      { wrapper: ctx.Wrapper, initialProps: { filters: first } },
+    )
+    await ready(hook.result)
+    catalogue.gate = new Promise<void>((resolve) => { release = resolve })
+    tick(61_000)
+    await visible()
+    await waitFor(() => expect(countOf(catalogue, 'cards')).toBe(2)) // the check of the old filters hangs on its card read
+    seen = []
+    hook.rerender({ filters: edited })
+    expect(hook.result.current.events).toEqual([])
+    expect(hook.result.current.status).not.toBe('ready')
+    await act(async () => { release() })
+    await ready(hook.result)
+    expect(hook.result.current.events).toHaveLength(20)
+    expect(countOf(catalogue, 'ids')).toBe(2) // the open of the edited filters searched
+    expect(seen.some((s) => s.status === 'ready' && s.events.length === 0)).toBe(false) // never an empty-state flash
+  })
+
+  it('a position refresh that changes which filters take part does not leave the status on loading (AC 16)', async () => {
+    useViewerLocationStore.setState({ coordinate: { latitude: FICTIONAL_LAT, longitude: FICTIONAL_LNG }, capturedAt: Date.now() - 11 * 60_000, permissionStatus: 'granted' })
+    mockCapture.mockImplementation(async () => {
+      useViewerLocationStore.setState({ coordinate: { latitude: Number.NaN, longitude: Number.NaN }, permissionStatus: 'denied', capturedAt: Date.now() })
+      return null
+    })
+    const { result } = mount({ filters: [nearMe, makeFilter('other', { keyword: 'otherword' })] })
+    await ready(result)
+    expect(mockCapture).toHaveBeenCalledTimes(1)
+    expect(result.current.problems.get('near')).toBe('DEVICE_POSITION_MISSING')
+    expect(result.current.events).toHaveLength(20)
+  })
+})

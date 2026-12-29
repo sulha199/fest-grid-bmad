@@ -44,9 +44,14 @@ export function evaluateScoutEntry(args: {
   return 'VALID';
 }
 
-/** `true` when no check ran yet, or the last successful one is at least `SCOUT_CHECK_MIN_INTERVAL_MS` old (exactly that old counts). */
+/**
+ * `true` when no check ran yet, or the last successful one is at least `SCOUT_CHECK_MIN_INTERVAL_MS` old (exactly that old counts). A clock
+ * that moved back since the check (`now` before it) is checkable: the age cannot be known, and a list must not stay unchecked until the clock
+ * catches up.
+ */
 export function canCheckScoutList(args: { lastCheckedAt: number | null; now: number }): boolean {
   if (args.lastCheckedAt === null) return true;
+  if (args.now < args.lastCheckedAt) return true;
   return args.now - args.lastCheckedAt >= SCOUT_CHECK_MIN_INTERVAL_MS;
 }
 

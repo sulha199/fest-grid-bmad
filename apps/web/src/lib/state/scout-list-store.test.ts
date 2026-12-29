@@ -126,6 +126,16 @@ describe('the entry on the device (AC 6, 7)', () => {
   it('reads nothing when the value is corrupt', () => {
     window.localStorage.setItem(SCOUT_LIST_STORAGE_KEY, '{nope')
     expect(readScoutListEntry()).toBeNull()
+    expect(stored()).toBeNull() // a value that does not parse is removed, not left to linger (AC 8)
+  })
+
+  it('removes a value that parses as JSON but is no entry, and keeps a valid one', () => {
+    window.localStorage.setItem(SCOUT_LIST_STORAGE_KEY, JSON.stringify({ ...validEntry, v: 2 }))
+    expect(readScoutListEntry()).toBeNull()
+    expect(stored()).toBeNull()
+    window.localStorage.setItem(SCOUT_LIST_STORAGE_KEY, JSON.stringify(validEntry))
+    expect(readScoutListEntry()?.userId).toBe(validEntry.userId)
+    expect(stored()).not.toBeNull()
   })
 })
 

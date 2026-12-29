@@ -140,6 +140,20 @@ describe('Scout list privacy (Story 16.9 AC 18)', () => {
     expect(window.location.href).toBe(href)
   })
 
+  it('an entry that was written is gone from the device after a sign-out through the provider', async () => {
+    useViewerLocationStore.setState({ coordinate: null, permissionStatus: 'denied' }) // no filter uses the device position: the entry is written
+    const ctx = makeWrapper()
+    const picked = FILTERS.filter((filter) => filter.id === 'picked')
+    const { result } = renderHook(() => useScoutList({ filters: picked, savedLocations: NO_SAVED }), { wrapper: ctx.Wrapper })
+    await waitFor(() => expect(result.current.status).toBe('ready'))
+    expect(window.localStorage.getItem(SCOUT_LIST_STORAGE_KEY)).not.toBeNull() // so the empty storage below proves the sign-out
+    mountRealProvider(ctx.client)
+    await waitFor(() => expect(typeof supabase.authCallback).toBe('function'))
+    act(() => supabase.authCallback('SIGNED_OUT', null))
+    expect(window.localStorage.getItem(SCOUT_LIST_STORAGE_KEY)).toBeNull()
+    expect(useScoutListStore.getState().ids).toEqual([])
+  })
+
   it('stores nothing of the filters, the places, the position or the keyword on the device', async () => {
     useViewerLocationStore.setState({ coordinate: null, permissionStatus: 'denied' }) // the device filter is a problem: the rest may be stored
     const { result } = renderHook(() => useScoutList({ filters: FILTERS, savedLocations: NO_SAVED }), { wrapper: makeWrapper().Wrapper })

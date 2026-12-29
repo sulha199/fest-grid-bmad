@@ -109,10 +109,17 @@ export function parseScoutListEntry(raw: unknown): ScoutListEntry | null {
   return { v: 1, userId, filtersHash, day, catalogueVersion, ids: ids as string[], hasMore }
 }
 
-/** The stored entry, or `null` (nothing stored, blocked storage, a value that does not parse). Never at module load: the caller asks on open. */
+/**
+ * The stored entry, or `null` (nothing stored, blocked storage, a value that does not parse). A value that is there but does not parse is
+ * removed at once (AC 8), so it cannot linger until a later write. Never at module load: the caller asks on open.
+ */
 export function readScoutListEntry(): ScoutListEntry | null {
   try {
-    return parseScoutListEntry(storage()?.getItem(SCOUT_LIST_STORAGE_KEY))
+    const raw = storage()?.getItem(SCOUT_LIST_STORAGE_KEY)
+    if (raw === null || raw === undefined) return null
+    const entry = parseScoutListEntry(raw)
+    if (entry === null) removeScoutListEntry()
+    return entry
   } catch {
     return null
   }

@@ -78,7 +78,7 @@ Moderator, dan alat AI yang mereka jalankan, dapat melihat laporan, koreksi, dan
 - Cookie yang mengingat pilihan bahasa Anda.
 - Cookie dan penyimpanan lokal analitik PostHog.
 - Penyimpanan lokal untuk preferensi seperti keadaan bilah sisi dan jawaban Anda atas ajakan pemasangan aplikasi dan izin lokasi.
-- Penyimpanan lokal untuk daftar Scout Anda: id acara yang cocok dengan filter Anda, sidik filter (bukan filternya sendiri), hari, dan nomor versi. Isinya tidak memuat teks filter maupun tempat, dihapus saat Anda keluar, dan tidak disimpan sama sekali selama sebuah filter memakai lokasi Anda saat ini.
+- Penyimpanan lokal untuk daftar Scout Anda: id acara yang cocok dengan filter Anda, pengenal akun Anda, sidik filter (bukan filternya sendiri), hari, dan nomor versi. Isinya tidak memuat teks filter maupun tempat, dihapus saat Anda keluar, dan tidak disimpan sama sekali selama sebuah filter memakai lokasi Anda saat ini.
 - Service worker untuk notifikasi push dan untuk menyimpan sementara skrip sematan Instagram.
 
 Anda dapat memblokir atau menghapusnya lewat peramban. Akibatnya, fitur masuk mungkin tidak berfungsi.

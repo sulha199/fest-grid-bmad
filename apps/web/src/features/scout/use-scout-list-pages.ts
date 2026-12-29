@@ -33,7 +33,7 @@ export function scoutListQueryKey(userId: string | null, listVersion: number) {
 export const EMPTY_SCOUT_PAGE: ScoutListPage = { events: { items: [] } }
 
 /** The most slices one page read passes over when they come back with no card at all (every id of them ended, hidden or no longer matching). */
-const MAX_EMPTY_SLICES = 5
+export const MAX_EMPTY_SLICES = 5
 
 /**
  * One slice of cards by ids sent. `pageParam` is the index into the held ids. When the slice starts after the last held id and the server has

@@ -475,7 +475,7 @@ compactCatalogueChanges(): Promise<number>;                                   //
 | Query key | Holds |
 |---|---|
 | `['scout-filters']` | `getMyScoutFilters` |
-| `['scout', { userId, listVersion }]` | card pages, `pageParam` = index into the ids. Pages have the shape `{ events: { items } }`, so the favorite updates (`patchListCache` in `EventDetailWrapper.tsx`) only add the prefix `['scout']` |
+| `['scout', { userId, listVersion }]` | card pages, `pageParam` = index into the ids. Pages have the shape `{ events: { items }, nextFrom? }` (`nextFrom` = where the slice after the page starts, set when empty slices were passed over; absent means `pageParam + 20`), so the favorite updates (`patchListCache` in `EventDetailWrapper.tsx`) only add the prefix `['scout']` |
 | `['feature-interests']` | `getMyFeatureInterests` |
 
 The ID search is a plain request, not a cached query. Every query is `enabled` only with a session.
@@ -536,6 +536,7 @@ interface ScoutListPages {
 - **`catalogueVersion` on the client.** `null` means rebuild: a card read or search that answers `null` counts as another version, never as equal. The version kept in the store and the entry is that of the first ID search of the list; the version of a later block is not kept.
 - **Timing constants.** `SCOUT_POSITION_WAIT_MS = 5000` (how long a filter that waits for the device position waits before it counts as `DEVICE_POSITION_MISSING`) and `SCOUT_CHECK_TIMEOUT_MS = 30000` (the longest one check may take before it is given up as failed, so later return and `online` triggers are not shut out) are constants of `use-scout-list.ts`, not of the domain config.
 - **First render (follow-up round).** A held list is drawn at the first render only when the key, the viewer day and the device say it is still this list (`isHeldScoutListCurrent`); the hash of the current key is known then only from this tab's hash memo (`peekScoutListHash`, emptied by `clear()`), so a changed filter set, a new day or a moved device draws nothing until the check has run.
+- **Anchor loading bound.** Loading the slices down to the anchor has its own bound, `SCOUT_ANCHOR_LOAD_MS = 10000` (a constant of `use-scout-list.ts`, below `SCOUT_CHECK_TIMEOUT_MS`): past it the swap goes ahead with the slices loaded so far and no anchor (`anchorEventId: null`, the top of the new list). The swap also passes over empty slices, as below.
 - **Skipped slices.** A card slice that comes back with no card is passed over inside the same page read (at most 5 slices); the page then carries `nextFrom` (an optional field of the cached page, beside `events`) so the next page starts after the slices passed over.
 - **Not an element of the contract above:** without `crypto.subtle` the key text itself stands in for the hash in memory (never written, never logged).
 
