@@ -47,7 +47,7 @@ export function PrivacyContent() {
 
   const keep = data?.mySettings?.keepViewHistory ?? true
   const personalizationAvailable = data?.mySettings?.personalizationAvailable === true
-  const personalizationEnabled = data?.mySettings?.personalizationEnabled ?? true
+  const personalizationEnabled = data?.mySettings?.personalizationEnabled ?? false
 
   const save = async (value: boolean) => {
     restoreFocusRef.current = true

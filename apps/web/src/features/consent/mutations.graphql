@@ -1,0 +1,7 @@
+mutation acceptConsent($input: AcceptConsentInput!) {
+  acceptConsent(input: $input) {
+    legalVersion
+    termsAccepted
+    personalizationConsented
+  }
+}

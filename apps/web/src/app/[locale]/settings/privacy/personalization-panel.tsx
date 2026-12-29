@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { BlockingLoader, ConfirmActionDialog } from "@festgrid/ui"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
+import { AdultConfirmationCheckbox } from "@/features/consent/adult-confirmation-checkbox"
 import { useResetPersonalization, useSetPersonalizationEnabled } from "@/features/settings/use-personalization-controls"
 
 interface PersonalizationPanelProps {
@@ -26,6 +27,9 @@ export function PersonalizationPanel({ enabled }: PersonalizationPanelProps) {
   const [isSaving, setIsSaving] = useState(false)
   const [isResetting, setIsResetting] = useState(false)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
+  // Story 17.1a (AC 13): turning the switch on asks for the 18+ confirmation first; nothing is written until "Turn on".
+  const [isAdultDialogOpen, setIsAdultDialogOpen] = useState(false)
+  const [adultChecked, setAdultChecked] = useState(false)
   // A disabled switch drops its focus to <body>; a click does not focus a button in Safari. Both are given back by ref once the work ends.
   const switchRef = useRef<HTMLButtonElement>(null)
   const resetButtonRef = useRef<HTMLButtonElement>(null)
@@ -42,12 +46,36 @@ export function PersonalizationPanel({ enabled }: PersonalizationPanelProps) {
     }
   }, [isSaving, isResetting])
 
-  const handleSwitch = async (checked: boolean) => {
+  const handleSwitch = (checked: boolean) => {
+    if (isBusy) return
+    if (checked) {
+      setAdultChecked(false)
+      setIsAdultDialogOpen(true)
+      return
+    }
+    void save(false)
+  }
+
+  const closeAdultDialog = () => {
+    setIsAdultDialogOpen(false)
+    setAdultChecked(false)
+    // The switch is controlled by the saved value, so it stays off; focus goes back to it.
+    switchRef.current?.focus()
+  }
+
+  const handleConfirmAdult = () => {
+    if (isBusy || !adultChecked) return
+    setIsAdultDialogOpen(false)
+    setAdultChecked(false)
+    void save(true, true)
+  }
+
+  const save = async (checked: boolean, adultConfirmed?: boolean) => {
     if (isBusy) return
     restoreFocusTo.current = "switch"
     setIsSaving(true)
     try {
-      await setEnabled(checked)
+      await setEnabled(checked, adultConfirmed ? { adultConfirmed: true } : undefined)
     } catch {
       toast.error(t("saveError"))
     } finally {
@@ -86,7 +114,7 @@ export function PersonalizationPanel({ enabled }: PersonalizationPanelProps) {
           checked={enabled}
           ref={switchRef}
           disabled={isBusy}
-          onCheckedChange={(checked) => void handleSwitch(checked)}
+          onCheckedChange={handleSwitch}
           aria-labelledby="personalization-label"
           aria-describedby="personalization-help"
         />
@@ -118,6 +146,22 @@ export function PersonalizationPanel({ enabled }: PersonalizationPanelProps) {
         onConfirm={handleConfirmReset}
         onCancel={() => setIsDialogOpen(false)}
       />
+      <ConfirmActionDialog
+        open={isAdultDialogOpen}
+        title={t("adultDialogTitle")}
+        description={t("adultDialogBody")}
+        confirmLabel={t("adultDialogConfirm")}
+        cancelLabel={t("adultDialogCancel")}
+        confirmDisabled={!adultChecked}
+        // The dialog is portalled outside this panel's `ph-no-capture` root: the age choice must not reach session replay either (AC 12, 13).
+        className="ph-no-capture"
+        onConfirm={handleConfirmAdult}
+        onCancel={closeAdultDialog}
+      >
+        <div className="mt-4">
+          <AdultConfirmationCheckbox checked={adultChecked} onChange={setAdultChecked} />
+        </div>
+      </ConfirmActionDialog>
       <BlockingLoader active={isResetting} label={t("resetting")} />
     </section>
   )

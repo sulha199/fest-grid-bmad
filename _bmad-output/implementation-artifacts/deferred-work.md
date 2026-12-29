@@ -1917,6 +1917,14 @@ Full list with file:line in `slice-ledgers/C17-review-1.md`, section Deferred. S
 
 Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. Summary: an anonymous request in flight at the first sign-in can re-pin the store as anonymous; the "all loaded cards dismissed" effect never retries after a failed or stale fetch; the focus slot after Undo indexes pinned ids, not rendered cards; a favorite toggle racing an in-flight page; a queued save dropped on a same-account `clear()`; an error toast after a reversed save; the title-row count with an unloaded dismissed id; `dismissedIds` lost by the first pin; impressions and visit day not keyed by viewer; a viewer timezone that changes after settling; a refresh that settles after the page was left; pull gesture cancelled by an upward jitter while idle; no browser, keyboard or screen-reader coverage of the new overlays and the Privacy panel; "personalization off" gate simulated only with `source: DATE`.
 
+## Deferred from: Story 17.1a (2026-12-28)
+
+- Server-side enforcement of the terms is still the backlog row `FIND-261227-s2r`: a client that skips the screen can still call every other mutation.
+- The gate asks once per page load; a user who keeps a tab open across a legal version change sees the screen at the next page load only.
+- The screen is not in `design-artifacts/` yet (EXPERIENCE.md, DESIGN.md): the next `bmad-ux` run records it.
+- Closed by Story 17.1a: the web fallback of `personalizationEnabled` is `false` (the "reconcile the default" item of the story-15-10 round 2 section) and the Personalization Data text is in the four legal files. Decided with 17.1a: the API still accepts `acceptConsent(personalization: true)` while the server switch is off (nothing is built then); the web never draws the box in that case.
+- The optional box waits for `getMySettings`; while that read is pending the screen draws the group invisibly at its real height and "Continue" waits (at most 3 s), so a screen whose settings read fails or says "not available" shows a gap of that height until the answer (or the 3 s) ends the wait. (Follow-up round: no longer a blank placeholder.)
+
 ## Deferred from: quick-dev of extraction-requeue (2026-12-28)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-extraction-requeue.md`

@@ -6,6 +6,7 @@ import { setupServer } from 'msw/node';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthSessionProvider } from './auth-session-provider';
 import { Session } from '@supabase/supabase-js';
+import { useConsentGateStore } from '@/lib/state/consent-gate-store';
 
 const { mockGetSession, mockOnAuthStateChange } = vi.hoisted(() => ({
   mockGetSession: vi.fn(),
@@ -114,6 +115,39 @@ describe('AuthSessionProvider timezone capture', () => {
         },
       };
     });
+  });
+
+  it('waits for the consent gate and saves the time zone once after it ends (Story 17.1a AC 10c)', async () => {
+    useConsentGateStore.getState().setPhase('pending');
+    renderWithProviders(
+      <AuthSessionProvider>
+        <div>Test</div>
+      </AuthSessionProvider>
+    );
+    // A later auth event while the screen is up does not add a second call.
+    await waitFor(() => expect(authStateChangeCallback).toBeDefined());
+    await act(async () => {
+      authStateChangeCallback('TOKEN_REFRESHED', (await mockGetSession()).data.session);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(updateUserTimezoneCallCount).toBe(0);
+
+    await act(async () => {
+      useConsentGateStore.getState().setPhase('answered');
+    });
+    await waitFor(() => expect(updateUserTimezoneCallCount).toBe(1));
+    useConsentGateStore.getState().reset();
+  });
+
+  it('does not wait on a failed status read (Story 17.1a AC 10c)', async () => {
+    useConsentGateStore.getState().setPhase('failed-open');
+    renderWithProviders(
+      <AuthSessionProvider>
+        <div>Test</div>
+      </AuthSessionProvider>
+    );
+    await waitFor(() => expect(updateUserTimezoneCallCount).toBeGreaterThan(0));
+    useConsentGateStore.getState().reset();
   });
 
   it('should capture timezone on initial session establishment', async () => {
@@ -283,14 +317,19 @@ describe('AuthSessionProvider timezone capture', () => {
     const sessionOf = (id: string) => ({ access_token: id, user: { id } });
     await act(async () => authStateChangeCallback('SIGNED_IN', sessionOf('user-1')));
     queryClient.setQueryData(['mine'], 'of user-1');
+    useConsentGateStore.getState().setPhase('answered');
 
-    // Same account again, no sign-out in between (a token refresh or another tab): the cache stays.
+    // Same account again, no sign-out in between (a token refresh or another tab): the cache and the consent gate stay.
     await act(async () => authStateChangeCallback('SIGNED_IN', sessionOf('user-1')));
     expect(queryClient.getQueryData(['mine'])).toBe('of user-1');
+    expect(useConsentGateStore.getState().phase).toBe('answered');
 
     // A different account arrives without a SIGNED_OUT event here (sign-in finished in another tab): the cache goes.
     // (A SIGNED_OUT in this tab empties the cache by itself: auth-session-provider.signout.test.tsx.)
     await act(async () => authStateChangeCallback('SIGNED_IN', sessionOf('user-2')));
     expect(queryClient.getQueryData(['mine'])).toBeUndefined();
+    // Story 17.1a (review patch): the first account's `answered` gate is not the second account's.
+    expect(useConsentGateStore.getState().phase).toBe('idle');
+    useConsentGateStore.getState().reset();
   });
 });

@@ -30,6 +30,7 @@ export function ConfirmActionDialog({
   confirmLabel,
   cancelLabel,
   confirmVariant = 'default',
+  confirmDisabled = false,
   onConfirm,
   onCancel,
   children,
@@ -125,7 +126,7 @@ export function ConfirmActionDialog({
             </Button>
             <Button
               variant={confirmVariant === 'destructive' ? 'destructive' : 'default'}
-              disabled={isConfirming}
+              disabled={isConfirming || confirmDisabled}
               onClick={handleConfirm}
             >
               {confirmLabel}

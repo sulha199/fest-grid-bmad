@@ -287,8 +287,9 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
   // mid-visit, and leaving Discovery and coming back must not either (AC 12, AC 10). Once frozen, nothing waits for the flag again.
   const frozenPersonalized = getFrozenPersonalized(viewer)
   const ready = enabled && !authLoading && timezoneSettled && settingsSettled && (flag.settled || frozenPersonalized !== undefined || visitStarted)
-  // `control`, or no answer in time, sends personalized: false; `test` sends the default.
-  const personalizedNow = flagWanted ? flag.variant === "test" : true
+  // Only the answer `control` sends personalized: false (date order). `test`, and no answer in time (`variant: null`, a timeout), send the default:
+  // an opted-in user stays on the personal order when the flag does not load (Story 17.1a AC 14, AD-69 rule 2 amended).
+  const personalizedNow = flagWanted ? flag.variant !== "control" : true
   // The arm is frozen once the first request may go (also when the wait ended by timeout: a late answer then changes nothing for this visit),
   // but not from a settings read that ended in an error: that visit sends the test arm without freezing it. Frozen in an effect (a render that is discarded must not freeze it), together with the visit day.
   const settingsAnswered = !signedIn || settingsQuery.status !== "error"

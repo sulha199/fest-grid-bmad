@@ -20,17 +20,40 @@ test.describe('Settings: personalization', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: 'Privacy and personalization' })).toBeVisible();
 
+    // Story 17.1a (AC 13): the switch going ON opens the 18+ confirmation (Confirm stays disabled until the box is ticked); going off saves at once.
+    const flip = async () => {
+      const turningOn = (await personalization.getAttribute('aria-checked')) !== 'true';
+      await personalization.click();
+      if (turningOn) {
+        const confirm = page.getByRole('alertdialog', { name: 'Turn on personalization?' });
+        await expect(confirm).toBeVisible();
+        await expect(confirm.getByRole('button', { name: 'Turn on' })).toBeDisabled();
+        await confirm.getByRole('checkbox', { name: /I am 18 or older/ }).check();
+        await confirm.getByRole('button', { name: 'Turn on' }).click();
+        await expect(confirm).toBeHidden();
+      }
+    };
+
     const wasOn = (await personalization.getAttribute('aria-checked')) === 'true';
     try {
       await expect(personalization).toBeEnabled();
-      await personalization.click();
+      await flip();
       await expect(personalization).toHaveAttribute('aria-checked', String(!wasOn));
     } finally {
       // Put the stored value back, also when an assertion above failed. The switch is disabled while a save runs: wait for it.
       await expect(personalization).toBeEnabled();
-      if ((await personalization.getAttribute('aria-checked')) === 'true' !== wasOn) await personalization.click();
+      if ((await personalization.getAttribute('aria-checked')) === 'true' !== wasOn) await flip();
       await expect(personalization).toHaveAttribute('aria-checked', String(wasOn));
       await expect(personalization).toBeEnabled();
+    }
+
+    // Cancel leaves an off switch off and writes nothing.
+    if (!wasOn) {
+      await personalization.click();
+      const confirm = page.getByRole('alertdialog', { name: 'Turn on personalization?' });
+      await confirm.getByRole('button', { name: 'Cancel' }).click();
+      await expect(confirm).toBeHidden();
+      await expect(personalization).toHaveAttribute('aria-checked', 'false');
     }
 
     const reset = page.getByRole('button', { name: 'Reset personalization' });

@@ -952,7 +952,8 @@
     "logoutSuccess": "You have been logged out successfully.",
     "loading": "Processing authentication...",
     "popupWaiting": "Finish signing in in the window that opened. This page stays as it is.",
-    "popupCancel": "Cancel"
+    "popupCancel": "Cancel",
+    "legalNotice": "By signing in you will be asked to accept our <terms>Terms of Service</terms> and <privacy>Privacy Policy</privacy>."
   },
   "Nav": {
     "menuHeading": "Main menu",
@@ -1862,6 +1863,24 @@
     "resetError": "Could not save. Try again.",
     "saveError": "Could not save. Try again.",
     "saving": "Saving…",
-    "resetting": "Resetting personalization…"
+    "resetting": "Resetting personalization…",
+    "adultDialogTitle": "Turn on personalization?",
+    "adultDialogBody": "This orders your Discover list by your activity. You can turn it off at any time.",
+    "adultDialogConfirm": "Turn on",
+    "adultDialogCancel": "Cancel"
+  },
+  "Consent": {
+    "screenTitle": "Before you continue",
+    "screenIntro": "Please accept our terms to use FestDaily.",
+    "termsLabel": "I accept the <terms>Terms of Service</terms> and have read the <privacy>Privacy Policy</privacy>",
+    "opensInNewTab": "(opens in a new tab)",
+    "optionalGroupLabel": "Optional: personalization",
+    "adultConfirmLabel": "I am 18 or older. Order the Discover list by my activity, including events I save (health events too)",
+    "optionalHelp": "You can change this later in Settings.",
+    "continue": "Continue",
+    "signOut": "Sign out",
+    "saving": "Saving...",
+    "acceptError": "Could not save. Try again.",
+    "versionChanged": "The terms were updated. Please read and accept them again."
   }
 }

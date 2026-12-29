@@ -1,6 +1,6 @@
 ---
 title: Syarat Layanan
-lastUpdated: 2026-12-28
+lastUpdated: 2026-12-29
 ---
 
 Syarat ini adalah perjanjian antara Anda dan FestDaily ("kami") untuk penggunaan situs web dan aplikasi web FestDaily ("Layanan"). Dengan menggunakan Layanan, Anda menyetujui syarat ini. [Kebijakan Privasi](/privacy) kami menjelaskan cara kami menangani data Anda. Jika Anda tidak setuju, jangan gunakan Layanan.
@@ -11,6 +11,8 @@ FestDaily membantu Anda menemukan acara yang diumumkan dalam unggahan publik di 
 
 FestDaily bukan penyelenggara acara yang ditampilkan, tidak menjual tiket, dan tidak memproses pendaftaran atau pembayaran.
 
+Daftar Temukan diurutkan secara otomatis. Urutan pribadi diperuntukkan bagi pengguna berusia 18 tahun atau lebih yang memilihnya: urutan ini mati sampai Anda menyalakannya, lalu urutannya dapat bergantung pada aktivitas Anda di FestDaily; Anda dapat mematikan atau mengatur ulangnya di halaman Pengaturan privasi, dan Kebijakan Privasi menjelaskan data yang dipakai. Urutan tersebut bukan rekomendasi atau dukungan atas acara mana pun, dan belum tentu menampilkan lebih dulu semua acara yang menarik bagi Anda. Kami dapat mengubah cara kerjanya dan membandingkan urutan yang berbeda.
+
 ## 2. Pastikan detailnya kepada penyelenggara
 
 Tanggal, waktu, tempat, harga, tautan, dan kontak bisa salah, tidak lengkap, atau sudah usang. Konfirmasikan kepada penyelenggara atau lihat unggahan aslinya sebelum Anda berangkat, mendaftar, atau membayar.
@@ -19,7 +21,7 @@ Tautan pendaftaran serta kontak WhatsApp atau telepon mengarah ke pihak ketiga y
 
 ## 3. Akun Anda
 
-- Anda dapat menjelajah tanpa akun. Favorit, kalender, riwayat dilihat, lokasi tersimpan, dan fitur serupa memerlukan masuk dengan Google.
+- Anda dapat menjelajah tanpa akun. Favorit, kalender, riwayat dilihat, lokasi tersimpan, urutan Temukan pribadi, dan fitur serupa memerlukan masuk dengan Google.
 - Mengikuti akun media sosial, menambahkan kunci API Google Gemini, notifikasi push, dan memilih unggahan secara manual hanya untuk moderator kami.
 - Jaga keamanan akun Google Anda. Anda bertanggung jawab atas aktivitas di akun Anda.
 - Jika Anda berusia di bawah 18 tahun, gunakan Layanan hanya dengan izin orang tua atau wali.
@@ -88,7 +90,7 @@ Kami dapat menghapus konten, atau menangguhkan atau menutup akun, yang melanggar
 
 ## 13. Perubahan syarat
 
-Jika kami mengubah syarat ini, kami memperbarui tanggal di bagian atas halaman ini. Jika Anda tetap menggunakan Layanan setelah perubahan, berarti Anda menerima syarat yang baru.
+Jika kami mengubah syarat ini secara material, kami meminta Anda menyetujuinya kembali pada sebuah layar, biasanya saat Anda membuka Layanan lagi setelah perubahan itu. Untuk perubahan yang tidak material, seperti salah ketik atau penjelasan tambahan, kami hanya memperbarui tanggal di bagian atas halaman ini.
 
 ## 14. Hukum dan bahasa
 
