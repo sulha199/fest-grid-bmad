@@ -231,6 +231,21 @@ describe('LoginPromptProvider', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['answers true once it is answered', () => useConsentGateStore.getState().setPhase('answered'), true],
+    ['answers false on a sign-out', () => useConsentGateStore.getState().reset(), false],
+  ])('with a session it still waits for the consent screen and %s', async (_name, finish, expected) => {
+    mockSession = { user: { id: 'u1' } };
+    useConsentGateStore.getState().assertGate('pending', true);
+    const onResult = setup();
+    fireEvent.click(screen.getByText('ask'));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(onResult).not.toHaveBeenCalled();
+    act(finish);
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith(expected));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('requests made while the dialog is open share it and its answer', async () => {
     const first = vi.fn();
     const second = vi.fn();

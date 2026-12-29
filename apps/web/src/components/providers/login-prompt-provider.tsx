@@ -12,7 +12,7 @@ import { waitUntilConsentSettled } from "@/lib/state/consent-gate-store";
 interface LoginPromptContextType {
   /**
    * Asks a signed-out visitor to sign in without leaving the page (Google in a popup window). Resolves `true` once there is a session
-   * (at once when there already is one), `false` when the visitor closes the prompt, leaves the page or sign-in fails. Never resolves
+   * (without a prompt when there already is one), `false` when the visitor closes the prompt, leaves the page or sign-in fails. Never resolves
    * while the prompt is open. Callers asking while it is open share that prompt and its answer. After a sign-in the active queries are
    * refetched before it resolves, so what the caller shows next already belongs to the signed-in user. It also waits until the consent screen
    * (Story 17.1a) is answered, and resolves `false` when the visitor signs out from that screen.
@@ -65,7 +65,11 @@ export function LoginPromptProvider({ children }: { children: React.ReactNode })
   );
 
   const requestLogin = useCallback(() => {
-    if (session) return Promise.resolve(true);
+    // Signed in already: the follow-up still never opens behind the consent screen (Story 17.1a, AC 10a).
+    if (session) {
+      const askedOn = pathnameRef.current;
+      return waitUntilConsentSettled().then((settled) => settled && pathnameRef.current === askedOn);
+    }
     if (pending.current) {
       if (pending.current.pathname === pathnameRef.current) return pending.current.promise;
       // The next page's effects run before the one below: end the old page's request here, or the new page would share its `false`.

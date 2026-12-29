@@ -90,7 +90,7 @@ Kami dapat menghapus konten, atau menangguhkan atau menutup akun, yang melanggar
 
 ## 13. Perubahan syarat
 
-Jika kami mengubah syarat ini secara material, kami meminta Anda menyetujuinya kembali pada sebuah layar sebelum Anda melanjutkan memakai Layanan. Untuk perubahan yang tidak material, seperti salah ketik atau penjelasan tambahan, kami hanya memperbarui tanggal di bagian atas halaman ini.
+Jika kami mengubah syarat ini secara material, kami meminta Anda menyetujuinya kembali pada sebuah layar, biasanya saat Anda membuka Layanan lagi setelah perubahan itu. Untuk perubahan yang tidak material, seperti salah ketik atau penjelasan tambahan, kami hanya memperbarui tanggal di bagian atas halaman ini.
 
 ## 14. Hukum dan bahasa
 

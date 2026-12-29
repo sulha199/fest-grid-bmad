@@ -257,9 +257,12 @@ describe('the optional 18+ box (AC 3, 20)', () => {
     renderGate()
     await screenDialog()
     await waitFor(() => expect(settingsCalls.length).toBeGreaterThan(0))
-    await waitFor(() => expect(screen.queryByTestId('consent-optional-placeholder')).toBeNull())
+    await userEvent.setup().click(requiredBox())
+    await waitFor(() => expect(continueButton()).toBeEnabled())
     expect(optionalBox()).toBeNull()
     expect(screen.queryByRole('group')).toBeNull()
+    // The space held while the answer was pending stays held, so the buttons do not move when "Continue" becomes enabled.
+    expect(screen.getByTestId('consent-optional-placeholder').className).toContain('invisible')
   })
 
   it('is absent for an account that already consented (it accepts a new version without being asked again)', async () => {
@@ -611,5 +614,49 @@ describe('review patches of round 2', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled())
     expect(warn).toHaveBeenCalled()
     warn.mockRestore()
+  })
+})
+
+describe('owner fixes after the third review', () => {
+  it.each([
+    ['a sign-out or another account (reset) while the call runs', null],
+    ['the same, when the call then fails', 'OTHER' as const],
+  ])('drops a late accept answer: %s', async (_name, acceptError) => {
+    api.acceptDelayMs = 100
+    api.acceptError = acceptError
+    const user = userEvent.setup()
+    renderGate()
+    await screenDialog()
+    await user.click(requiredBox())
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+    await user.click(continueButton())
+    await waitFor(() => expect(acceptInputs).toHaveLength(1))
+    act(() => useConsentGateStore.getState().reset())
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    expect(queryClient.getQueryData<any>(CONSENT_STATUS_QUERY_KEY).myConsentStatus.termsAccepted).toBe(false)
+    expect(useConsentGateStore.getState().phase).not.toBe('answered')
+    expect(screen.queryByText('Could not save. Try again.')).toBeNull()
+  })
+
+  it('the required box is exposed as required', async () => {
+    renderGate()
+    await screenDialog()
+    expect(requiredBox()).toBeRequired()
+    expect(await screen.findByRole('checkbox', { name: /I am 18 or older/ })).not.toBeRequired()
+  })
+
+  it('"Sign out" on the screen puts focus on main, not body', async () => {
+    const user = userEvent.setup()
+    const view = renderGate()
+    await screenDialog()
+    signOut.mockImplementation(async () => {
+      // What the `SIGNED_OUT` branch of the session provider does: discard (the gate resets), then drop the session.
+      act(() => useConsentGateStore.getState().reset())
+      mockSession = null
+      view.rerender(tree())
+    })
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(screen.getByTestId('page-main')).toHaveFocus())
   })
 })

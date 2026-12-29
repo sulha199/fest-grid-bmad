@@ -4,14 +4,18 @@ import { useCallback, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { graphqlClient } from '@/lib/graphql-client'
 import { useAcceptConsentMutation, type GetMyConsentStatusQuery } from '@/generated/graphql'
+import { useConsentGateStore } from '@/lib/state/consent-gate-store'
 import { resetDiscoveryClientState } from '@/features/discovery/reset-discovery-client-state'
 import { CONSENT_STATUS_QUERY_KEY } from './use-consent-status'
 import { readConsentErrorCode } from './consent-error'
 
 export type AcceptConsentFailure = 'version-changed' | 'failed'
 
-/** What one accept call ended with: `ok` hides the screen, anything else leaves it up. */
-export type AcceptConsentResult = 'ok' | AcceptConsentFailure
+/**
+ * What one accept call ended with: `ok` hides the screen. `superseded`: the user signed out or another account took over the tab while the call
+ * ran, so the answer belongs to nobody on this screen and nothing is written. Anything else leaves the screen up.
+ */
+export type AcceptConsentResult = 'ok' | 'superseded' | AcceptConsentFailure
 
 /** Every `getMySettings` entry (the Settings page's `{}` variant and the Discovery reader's none), so an opt-in shows without a reload. */
 const MY_SETTINGS_PREFIX = ['getMySettings'] as const
@@ -25,6 +29,9 @@ const MY_SETTINGS_PREFIX = ['getMySettings'] as const
  * client steps (Discovery reset, settings refetch) run in their own try/catch and the status cache is always set, so a throw in them never
  * keeps the screen up for a user who is already accepted. An answer with `termsAccepted: false` is treated as a changed version: the status
  * is read again and the screen shows the notice.
+ *
+ * The status cache belongs to the account that pressed "Continue": if the gate was reset while the call ran (`signOuts`), the answer is
+ * dropped. Writing it would mark the next account as accepted, and it would never see the screen.
  */
 export function useAcceptConsent() {
   const queryClient = useQueryClient()
@@ -41,6 +48,8 @@ export function useAcceptConsent() {
     async (legalVersion: number, optIn: boolean): Promise<AcceptConsentResult> => {
       setIsSaving(true)
       setFailure(null)
+      const startedAt = useConsentGateStore.getState().signOuts
+      const superseded = () => useConsentGateStore.getState().signOuts !== startedAt
       try {
         let answer: Awaited<ReturnType<typeof mutateAsync>>
         try {
@@ -50,6 +59,7 @@ export function useAcceptConsent() {
               : { legalVersion, personalization: null, adultConfirmed: null },
           })
         } catch (error) {
+          if (superseded()) return 'superseded'
           if (readConsentErrorCode(error) === 'LEGAL_VERSION_MISMATCH') {
             setFailure('version-changed')
             await refetchStatus()
@@ -59,6 +69,7 @@ export function useAcceptConsent() {
           setFailure('failed')
           return 'failed'
         }
+        if (superseded()) return 'superseded'
         if (!answer.acceptConsent.termsAccepted) {
           setFailure('version-changed')
           await refetchStatus()

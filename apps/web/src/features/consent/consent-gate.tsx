@@ -11,7 +11,7 @@ import { ConsentScreen } from './consent-screen'
 // `useLayoutEffect` warns on the server in older React; the gate only needs it in the browser.
 const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
-/** After the screen is answered focus goes to the page's `main` landmark, never `body` by accident. */
+/** After the screen is answered or left, focus goes to the page's `main` landmark, never `body` by accident. */
 function focusPageStart(): void {
   const target = document.querySelector<HTMLElement>('main') ?? document.documentElement
   if (!target.hasAttribute('tabindex')) {
@@ -34,7 +34,7 @@ export function ConsentGate() {
   const signedIn = !!session
   const query = useConsentStatus(signedIn && !exempt)
   const assertGate = useConsentGateStore((state) => state.assertGate)
-  // Round 3: every `reset()` (a sign-out, or another account taking over the tab) bumps this, and the gate asserts its phase again.
+  // Every `reset()` (a sign-out, or another account taking over the tab) bumps this, and the gate asserts its phase again.
   const signOuts = useConsentGateStore((state) => state.signOuts)
   const resetGate = useConsentGateStore((state) => state.reset)
 
@@ -62,11 +62,15 @@ export function ConsentGate() {
     }
   }, [phase, signedIn, signOuts, assertGate, resetGate])
 
-  const previous = useRef<ConsentGatePhase>(phase)
+  // A flag, not the previous phase: a sign-out may pass through `loading` (the gate's `reset()` can render before the session is gone).
+  const screenWasUp = useRef(false)
   useEffect(() => {
-    if (previous.current === 'pending' && phase === 'answered') focusPageStart()
-    previous.current = phase
-  }, [phase])
+    if (phase === 'pending') screenWasUp.current = true
+    if (phase !== 'answered' && phase !== 'idle') return
+    // Accepted, or signed out. An exempt page of a signed-in user is also `idle`: the page change owns focus there.
+    if (screenWasUp.current && (phase === 'answered' || !signedIn)) focusPageStart()
+    screenWasUp.current = false
+  }, [phase, signedIn])
 
   if (phase !== 'pending' || !data) return null
   return <ConsentScreen legalVersion={data.legalVersion} personalizationConsented={data.personalizationConsented} />

@@ -114,7 +114,7 @@ If you are under 18, use FestDaily only with the permission of a parent or guard
 
 ## 12. Changes to this policy
 
-When we change this policy in a material way, we ask you to accept the Terms of Service again on a screen, where you also confirm that you have read this policy, before you continue to use the Service. For an immaterial change, such as a typo or a clarification, we only update the date at the top of this page. This policy is provided in English and Indonesian. If the two versions differ, the Indonesian version prevails.
+When we change this policy in a material way, we ask you to accept the Terms of Service again on a screen, where you also confirm that you have read this policy, normally the next time you open the Service after the change. For an immaterial change, such as a typo or a clarification, we only update the date at the top of this page. This policy is provided in English and Indonesian. If the two versions differ, the Indonesian version prevails.
 
 ## 13. Contact
 

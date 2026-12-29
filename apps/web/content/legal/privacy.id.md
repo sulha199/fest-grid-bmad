@@ -114,7 +114,7 @@ Jika Anda berusia di bawah 18 tahun, gunakan FestDaily hanya dengan izin orang t
 
 ## 12. Perubahan kebijakan
 
-Jika kami mengubah kebijakan ini secara material, kami meminta Anda menyetujui kembali Syarat Layanan pada sebuah layar, di mana Anda juga menyatakan telah membaca kebijakan ini, sebelum Anda melanjutkan memakai Layanan. Untuk perubahan yang tidak material, seperti salah ketik atau penjelasan tambahan, kami hanya memperbarui tanggal di bagian atas halaman ini. Kebijakan ini tersedia dalam bahasa Inggris dan bahasa Indonesia. Jika kedua versi berbeda, versi bahasa Indonesia yang berlaku.
+Jika kami mengubah kebijakan ini secara material, kami meminta Anda menyetujui kembali Syarat Layanan pada sebuah layar, di mana Anda juga menyatakan telah membaca kebijakan ini, biasanya saat Anda membuka Layanan lagi setelah perubahan itu. Untuk perubahan yang tidak material, seperti salah ketik atau penjelasan tambahan, kami hanya memperbarui tanggal di bagian atas halaman ini. Kebijakan ini tersedia dalam bahasa Inggris dan bahasa Indonesia. Jika kedua versi berbeda, versi bahasa Indonesia yang berlaku.
 
 ## 13. Kontak
 

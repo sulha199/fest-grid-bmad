@@ -90,7 +90,7 @@ We may remove content, or suspend or close an account, that breaks these terms o
 
 ## 13. Changes to these terms
 
-When we change these terms in a material way, we ask you to accept them again on a screen before you continue to use the Service. For an immaterial change, such as a typo or a clarification, we only update the date at the top of this page.
+When we change these terms in a material way, we ask you to accept them again on a screen, normally the next time you open the Service after the change. For an immaterial change, such as a typo or a clarification, we only update the date at the top of this page.
 
 ## 14. Law and language
 

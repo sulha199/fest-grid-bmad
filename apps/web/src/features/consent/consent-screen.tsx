@@ -25,8 +25,8 @@ interface ConsentScreenProps {
  * Story 17.1a (AC 1, 3 to 7, 12): the blocking consent screen. A Radix modal `Dialog` with no close button; Escape and an outside click do
  * nothing. The required box and "Continue" are drawn at once; the optional 18+ group is added below the required box when `getMySettings`
  * answers `personalizationAvailable` and the account has not consented yet. While that answer is pending the group is drawn invisibly at its
- * real height and "Continue" waits (bounded to 3 s, like the Discovery reader), so nothing moves under the user's finger: the group neither
- * grows nor disappears while "Continue" can be pressed. A raised legal version clears both boxes (nothing is accepted unread). `ph-no-capture`: the choice about personalization and age never goes to session replay.
+ * real height and "Continue" waits (bounded to 3 s, like the Discovery reader). The height stays held when the box is not offered after all,
+ * so nothing moves under the user's finger. A raised legal version clears both boxes (nothing is accepted unread). `ph-no-capture`: the choice about personalization and age never goes to session replay.
  */
 export function ConsentScreen({ legalVersion, personalizationConsented }: ConsentScreenProps) {
   const t = useTranslations('Consent')
@@ -58,10 +58,13 @@ export function ConsentScreen({ legalVersion, personalizationConsented }: Consen
   }, [settingsPending])
   const available = settings.data?.mySettings?.personalizationAvailable === true
   const showOptional = available && !personalizationConsented && !gaveUp
+  // Space held for a pending answer is not given back when the answer is "unavailable" or late: in a centred dialog the buttons would move at
+  // the moment "Continue" becomes enabled, and "Sign out" could land where the finger already is.
+  const [heldSpace] = useState(settingsPending)
 
   const handleContinue = async () => {
     const result = await accept(legalVersion, showOptional && adultChecked)
-    if (result === 'ok') return
+    if (result === 'ok' || result === 'superseded') return
     // Every mismatch outcome clears both boxes, not only a changed `legalVersion` (the status read may fail or answer the same version): nothing is
     // accepted unread, and a stale version is never sent again by one more click.
     if (result === 'version-changed') {
@@ -127,22 +130,23 @@ export function ConsentScreen({ legalVersion, personalizationConsented }: Consen
           checked={termsChecked}
           onChange={setTermsChecked}
           disabled={isSaving}
+          required
           className="min-h-11 w-full !items-start py-2"
           label={t.rich('termsLabel', { terms: link('/terms'), privacy: link('/privacy') })}
         />
 
-        {(settingsPending || showOptional) && (
-          // While the settings answer is pending the group is drawn invisibly and out of the tab order and the accessibility tree: it holds
-          // its real height, so showing it moves nothing.
+        {(settingsPending || showOptional || heldSpace) && (
+          // Until the box is offered the group is drawn invisibly and out of the tab order and the accessibility tree: it holds its real
+          // height, so neither showing it nor giving up on it moves anything.
           <div
-            role={settingsPending ? undefined : 'group'}
-            aria-labelledby={settingsPending ? undefined : optionalGroupId}
-            aria-hidden={settingsPending || undefined}
-            inert={settingsPending || undefined}
-            data-testid={settingsPending ? 'consent-optional-placeholder' : undefined}
-            className={`space-y-2 rounded-md border-2 border-dashed border-ink p-3 ${settingsPending ? 'invisible' : ''}`}
+            role={showOptional ? 'group' : undefined}
+            aria-labelledby={showOptional ? optionalGroupId : undefined}
+            aria-hidden={!showOptional || undefined}
+            inert={!showOptional || undefined}
+            data-testid={showOptional ? undefined : 'consent-optional-placeholder'}
+            className={`space-y-2 rounded-md border-2 border-dashed border-ink p-3 ${showOptional ? '' : 'invisible'}`}
           >
-            <p id={settingsPending ? undefined : optionalGroupId} className="font-mono text-xs font-bold uppercase">
+            <p id={showOptional ? optionalGroupId : undefined} className="font-mono text-xs font-bold uppercase">
               {t('optionalGroupLabel')}
             </p>
             <AdultConfirmationCheckbox checked={adultChecked} onChange={setAdultChecked} disabled={isSaving} />
