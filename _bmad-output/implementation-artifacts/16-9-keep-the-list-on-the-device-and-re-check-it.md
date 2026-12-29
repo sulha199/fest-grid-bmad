@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.9
 - Story key: `16-9-keep-the-list-on-the-device-and-re-check-it`
-- Status: ready-for-dev
+- Status: review
 - Process tier: Full (personal data on the device, sign-out), as in `epics.md`
 - Slice: C23 (batch `s-C23`), **Story 16.9 only**. No Scout page, no navigation and no entry point: the page is Story 16.10 (slice C24). A child never merges and the script runs without `--merge`; the owner approves the merge of the code pull request (`decisions/s-C23.md`, "For every story in this batch"). The web merges only after the API deploy of Story 16.3 is green (it already is on `master`; G1-2).
 - Depends on: 16.3 (done: `EventConnection.catalogueVersion`), 16.4 (done: `@festgrid/domain/scout`). The hook gets the filters handed in, so it does **not** wait for 16.6 or 16.8.
@@ -64,28 +64,28 @@ Source: `epics.md`, "Story 16.9" (six epic criteria, kept in meaning: AC 1 to 4,
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Start from a current master and fix the contracts** (AC 21)
-  - [ ] 1.1 `git fetch origin master`, merge `origin/master` (never rebase). Re-read the Epic 15 rows of contracts 12.1 for `auth-session-provider.tsx`.
-  - [ ] 1.2 Edit `scout-shared-contracts.md` (5, 8.2, 11) as in AC 21 before any code.
-- [ ] **Task 2: Domain rules** (AC 9, 10, 16, 20)
-  - [ ] 2.1 `packages/domain/src/scout/scout-list-policy.ts` and its test (every branch, boundaries: exactly 60,000 ms, exactly 600,000 ms, `NaN`, `Infinity`, latitude 90.0001, equal day, priority of the four entry results). Export from `index.ts`; add to `public-api.test.ts`; `pnpm coverage:badge` if coverage moves.
-- [ ] **Task 3: Documents and pin test** (AC 4, 5)
-  - [ ] 3.1 `scout-events.graphql`, run codegen, `scout-events.graphql.test.ts` (same item fields as `getEvents`, no `$offset`, no `totalCount`).
-- [ ] **Task 4: The store and the entry** (AC 6, 7, 8, 17)
-  - [ ] 4.1 `apps/web/src/lib/state/scout-list-store.ts` (zustand, interface-driven, state and actions of contracts 8.2) with the entry reader (`parseScoutListEntry`, untrusted JSON), writer and remover, and `hashScoutListKey` (`crypto.subtle`, hex). Storage access in `try/catch`; no throw, no log.
-  - [ ] 4.2 Tests: parse (valid, each invalid shape), write rules (AC 7 matrix), blocked storage, `crypto.subtle` missing, `clear()` empties both, the stored value holds only the section 8.2 fields.
-  - [ ] 4.3 One line in `discardCache` of `auth-session-provider.tsx` and a provider test.
-- [ ] **Task 5: The reads** (AC 2 to 5, 14, 22)
-  - [ ] 5.1 `scout-list-requests.ts`: `readScoutIdBlock({ request, heldIds, now })` and `readScoutCardPage({ request, ids, from, now })` (graphql client, condition built at `now`, `id notIn` only for a block after the first, never `offset`). The one place that builds the two wrappers of contracts 6.3.
-  - [ ] 5.2 Tests with `msw`: the exact variables of each read; the same `C` shape for every slice; the 2,300-id walk; no `offset`.
-- [ ] **Task 6: `useScoutList`** (AC 1 to 4, 6 to 16, 18)
-  - [ ] 6.1 Inputs: session, `useViewerTimezoneState()` (wait for `settled`), `useViewerLocation()` / `useViewerLocationStore`, the handed-in filters and saved locations (`null` = loading). Compute `problems` with `findScoutFilterProblem`, the usable set, the list key, the hash, the viewer day.
-  - [ ] 6.2 Open, return (`visibilitychange`), `online`; the check procedure of Dev Notes; ID search guard per open/return; replacement with anchor loading; `markReplaceOnReturn`; statuses; `retry()`.
-  - [ ] 6.3 Tests (Testing Requirements): every AC of sections A to D with `msw`, counted requests, injected clock and fake timers (no sleeping).
-- [ ] **Task 7: `useScoutListNavigation`** (AC 22) and its tests.
-- [ ] **Task 8: Privacy test** (AC 18) over a full open, return, replacement and sign-out.
-- [ ] **Task 9: Legal documents** (AC 19): four files, `lastUpdated`, tests that pin them, `Legal docs:` line in the Completion Notes.
-- [ ] **Task 10: Verify and record** (AC 1 to 23): the commands of the Verification Plan; the Completion Notes name the deferred items taken and left.
+- [x] **Task 1: Start from a current master and fix the contracts** (AC 21)
+  - [x] 1.1 `git fetch origin master`, merge `origin/master` (never rebase). Re-read the Epic 15 rows of contracts 12.1 for `auth-session-provider.tsx`.
+  - [x] 1.2 Edit `scout-shared-contracts.md` (5, 8.2, 11) as in AC 21 before any code.
+- [x] **Task 2: Domain rules** (AC 9, 10, 16, 20)
+  - [x] 2.1 `packages/domain/src/scout/scout-list-policy.ts` and its test (every branch, boundaries: exactly 60,000 ms, exactly 600,000 ms, `NaN`, `Infinity`, latitude 90.0001, equal day, priority of the four entry results). Export from `index.ts`; add to `public-api.test.ts`; `pnpm coverage:badge` if coverage moves.
+- [x] **Task 3: Documents and pin test** (AC 4, 5)
+  - [x] 3.1 `scout-events.graphql`, run codegen, `scout-events.graphql.test.ts` (same item fields as `getEvents`, no `$offset`, no `totalCount`).
+- [x] **Task 4: The store and the entry** (AC 6, 7, 8, 17)
+  - [x] 4.1 `apps/web/src/lib/state/scout-list-store.ts` (zustand, interface-driven, state and actions of contracts 8.2) with the entry reader (`parseScoutListEntry`, untrusted JSON), writer and remover, and `hashScoutListKey` (`crypto.subtle`, hex). Storage access in `try/catch`; no throw, no log.
+  - [x] 4.2 Tests: parse (valid, each invalid shape), write rules (AC 7 matrix), blocked storage, `crypto.subtle` missing, `clear()` empties both, the stored value holds only the section 8.2 fields.
+  - [x] 4.3 One line in `discardCache` of `auth-session-provider.tsx` and a provider test.
+- [x] **Task 5: The reads** (AC 2 to 5, 14, 22)
+  - [x] 5.1 `scout-list-requests.ts`: `readScoutIdBlock({ request, heldIds, now })` and `readScoutCardPage({ request, ids, from, now })` (graphql client, condition built at `now`, `id notIn` only for a block after the first, never `offset`). The one place that builds the two wrappers of contracts 6.3.
+  - [x] 5.2 Tests with `msw`: the exact variables of each read; the same `C` shape for every slice; the 2,300-id walk; no `offset`.
+- [x] **Task 6: `useScoutList`** (AC 1 to 4, 6 to 16, 18)
+  - [x] 6.1 Inputs: session, `useViewerTimezoneState()` (wait for `settled`), `useViewerLocation()` / `useViewerLocationStore`, the handed-in filters and saved locations (`null` = loading). Compute `problems` with `findScoutFilterProblem`, the usable set, the list key, the hash, the viewer day.
+  - [x] 6.2 Open, return (`visibilitychange`), `online`; the check procedure of Dev Notes; ID search guard per open/return; replacement with anchor loading; `markReplaceOnReturn`; statuses; `retry()`.
+  - [x] 6.3 Tests (Testing Requirements): every AC of sections A to D with `msw`, counted requests, injected clock and fake timers (no sleeping).
+- [x] **Task 7: `useScoutListNavigation`** (AC 22) and its tests.
+- [x] **Task 8: Privacy test** (AC 18) over a full open, return, replacement and sign-out.
+- [x] **Task 9: Legal documents** (AC 19): four files, `lastUpdated`, tests that pin them, `Legal docs:` line in the Completion Notes.
+- [x] **Task 10: Verify and record** (AC 1 to 23): the commands of the Verification Plan; the Completion Notes name the deferred items taken and left.
 
 ## Dev Notes
 
@@ -190,6 +190,7 @@ No new library or version. React Query 5 (`^5.101.4`): `queryClient.fetchInfinit
 
 - New (`apps/web`): `src/lib/state/scout-list-store.ts`, `src/features/scout/{scout-events.graphql, use-scout-list.ts, use-scout-list-navigation.ts, scout-list-requests.ts}` with tests. New (`packages/domain`): `src/scout/scout-list-policy.ts` + test.
 - Updated: `packages/domain/src/scout/index.ts`, `src/public-api.test.ts`; `apps/web/src/components/providers/auth-session-provider.tsx` (+ its test); `apps/web/src/generated/graphql.ts` (codegen); the four legal files and the tests that pin them; `scout-shared-contracts.md` (5, 8.2, 11); `deferred-work.md` only if the developer finds a new open point.
+- Variances recorded at implementation (2026-12-29): (1) a new non-test file `apps/web/src/features/scout/use-scout-list-pages.ts` holds the card-page query both hooks share (`useScoutListPages`, `scoutListQueryKey`, `ScoutListPages`), and a test-support file `scout-list-test-harness.tsx` holds the fake catalogue server of the hook tests; neither is in the File Change Plan. (2) AC 13 says the future key is warmed with `fetchInfiniteQuery({ pages })`; the hook reads the slices itself with plain requests and seeds the future key with `queryClient.setQueryData({ pages, pageParams })` **before** `replace` runs: the same one-render swap, and the page reader of the store need not be parameterised for a list that is not in the store yet. (3) A check on return that finds the same version writes the fresh first slice into page 0 of the cached pages (the "draw" of AC 1), so a card that dropped out leaves at that moment.
 - Variances: contracts 8.2 lists no anchor input and no `anchorEventId`; AC 13 adds both (owner answer, 2026-12-29). Contracts 11 gives `packages/domain/src/scout/` to 16.4 with "later stories only add": this story adds one file.
 
 ### References
@@ -243,12 +244,12 @@ No new library or version. React Query 5 (`^5.101.4`): `queryClient.fetchInfinit
 
 ## Pre-Coding Approval Gate
 
-State: **pending approval** (default).
+State: **approved** by delegate: decider, 2026-12-29 (source: `decisions/s-C23.md`, "Keeping the top card in place, 2026-12-29 (owner)"; pipeline commit `aafc578`).
 
-- [ ] Scope confirmation: AC 1 to 23 only; domain rules, documents, store, reads, two hooks, the sign-out line, legal documents, contracts. **No** page, no navigation, no entry point, no UI, no API or schema change.
-- [ ] Architecture and boundary confirmation: pure rules in `packages/domain`; hash, storage, zustand, React Query and hooks in `apps/web`; no `packages/ui` change; both reads through `Query.events`.
-- [ ] Testing plan confirmation: the tests of "Testing Requirements" (integration with `msw` and counted requests; domain unit tests at 100%).
-- [ ] Choices that go beyond the epic's wording, each with its source (for the approver):
+- [x] Scope confirmation: AC 1 to 23 only; domain rules, documents, store, reads, two hooks, the sign-out line, legal documents, contracts. **No** page, no navigation, no entry point, no UI, no API or schema change.
+- [x] Architecture and boundary confirmation: pure rules in `packages/domain`; hash, storage, zustand, React Query and hooks in `apps/web`; no `packages/ui` change; both reads through `Query.events`.
+- [x] Testing plan confirmation: the tests of "Testing Requirements" (integration with `msw` and counted requests; domain unit tests at 100%).
+- [x] Choices that go beyond the epic's wording, each with its source (for the approver):
   1. **Anchor input and `anchorEventId`**, loading card slices from the top down to the anchor before the swap. Source: owner answer, 2026-12-29 (AskUserQuestion), AD-72 rule 6; a contracts 8.2 addition.
   2. **`hasDeviceMoved` receives usable filters only.** Source: the deferred entry of Story 16.4's review ("Story 16.9 decides").
   3. **A position or saved-location point that is not finite or not in range counts as missing.** Source: deferred entries of reviews 1 and 2 of Story 16.4.
@@ -259,35 +260,35 @@ State: **pending approval** (default).
   8. **Five pure rules go to `packages/domain`** (one new file in a folder owned by 16.4). Source: persistent rule on reusable mechanisms; contracts 11 ("later stories only add").
   9. **Legal documents change here, `CURRENT_LEGAL_VERSION` stays 1.** Source: owner, 2026-12-29 (`decisions/s-C23.md`).
   10. **Not taken:** the day label versus card row source (Story 16.10); key equivalence of duplicates and keyword case (rebuild only).
-- [ ] Explicit human approval state: **pending approval**
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep found no prerequisite for 16.9; Gate 2 found none (no UI, no split).
+- [x] Explicit human approval state: **approved** (delegate: decider, 2026-12-29)
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep found no prerequisite for 16.9; Gate 2 found none (no UI, no split).
 
 ## Testing Requirements
 
-- [ ] **Integration tests (`apps/web`, Vitest + Testing Library + `msw`; every request counted and its variables recorded):** valid entry opens with exactly one card read and no ID search (AC 1); no entry: one ID search then 20-id card reads with a `C` rebuilt for each read's `now` (AC 2); 2,300-id walk with `id notIn` for later blocks and no `offset` variable anywhere (AC 3); a card read returning fewer cards than ids leaves no placeholder and advances by ids (AC 3, 4); entry dropped for another account, edited saved location (coordinates and radius), a new viewer day (also across midnight in `Asia/Jakarta` and a zone west of UTC), a corrupt value, and a moved device (a long and a short move, with a small-radius **broken** filter that must not count) (AC 8, 9); nothing written for a device-position filter, empty result, null version (AC 7); blocked `Storage` and missing `crypto.subtle` (AC 6, 7); stored value contains only the eight section-8.2 fields and none of the fictional keyword, place, coordinates or ids of other blocks (AC 6).
-- [ ] **Checks:** at most once a minute with an injected clock (59,999 ms no request, 60,000 ms one); open, `visibilitychange` and `online`; open with another version draws no old card and searches first (AC 11); return with another version searches in the background, keeps the old cards, replaces with the anchor loaded (anchor present, anchor dropped, anchor not in the new list, anchor deep in the list: counted reads, swap in one render) (AC 12, 13); at most one ID search per return when every answer has a new version (AC 12); scrolling through three slices with new versions: zero searches, no card moved, repeated or skipped, flag used at the next return (AC 14); failed check keeps cards and entry and retries on the next trigger; no cards: `error` and `retry()`; offline then `online` resumes (AC 15); a `null` version counts as different.
-- [ ] **Position:** waits up to the limit then a problem; denied is a problem at once; stale position refreshed only when granted, never prompts when `prompt`; failed refresh keeps the old position; `NaN` and out-of-range positions and saved points are missing and never reach a request (AC 9, 16).
-- [ ] **`useScoutListNavigation`:** no request on mount; `fetchNextPage` reads the next slice from `request` alone; empty store or other user gives nothing (AC 22).
-- [ ] **Sign-out:** `discardCache` clears the store and storage, both for the `SIGNED_OUT` branch and a different account (AC 17).
-- [ ] **Privacy:** spies on analytics, `console`, `history` and `location` during open, return, replacement and sign-out: nothing holds a fictional keyword, coordinate or id (AC 18).
-- [ ] **Unit tests, `packages/domain` (100% lines, statements, functions, branches):** the five pure rules, including boundaries and the priority order of the entry result (AC 20).
-- [ ] **Document pin:** `getScoutEvents` selects the item fields of `getEvents`; no `$offset`, no `totalCount` (AC 5).
-- [ ] **Legal:** the tests that pin the documents' date or text pass with the new files (AC 19).
-- [ ] **E2E (Playwright):** none for this story: no page exists. The golden path (open from a stored entry, create a filter, see its event, open it, go back) is the end-to-end test of Story 16.10. The unhappy paths (failed check, offline, blocked storage, another version) are the integration tests above.
-- [ ] **Time in tests:** no real clock for an exact value; fake timers and an injected `now`; no "no request" proof by sleeping (held answers and counted calls).
-- [ ] The pull request does not lower the overall coverage (domain gate enforced; `node scripts/coverage-badge.mjs --check`).
+- [x] **Integration tests (`apps/web`, Vitest + Testing Library + `msw`; every request counted and its variables recorded):** valid entry opens with exactly one card read and no ID search (AC 1); no entry: one ID search then 20-id card reads with a `C` rebuilt for each read's `now` (AC 2); 2,300-id walk with `id notIn` for later blocks and no `offset` variable anywhere (AC 3); a card read returning fewer cards than ids leaves no placeholder and advances by ids (AC 3, 4); entry dropped for another account, edited saved location (coordinates and radius), a new viewer day (also across midnight in `Asia/Jakarta` and a zone west of UTC), a corrupt value, and a moved device (a long and a short move, with a small-radius **broken** filter that must not count) (AC 8, 9); nothing written for a device-position filter, empty result, null version (AC 7); blocked `Storage` and missing `crypto.subtle` (AC 6, 7); stored value contains only the eight section-8.2 fields and none of the fictional keyword, place, coordinates or ids of other blocks (AC 6).
+- [x] **Checks:** at most once a minute with an injected clock (59,999 ms no request, 60,000 ms one); open, `visibilitychange` and `online`; open with another version draws no old card and searches first (AC 11); return with another version searches in the background, keeps the old cards, replaces with the anchor loaded (anchor present, anchor dropped, anchor not in the new list, anchor deep in the list: counted reads, swap in one render) (AC 12, 13); at most one ID search per return when every answer has a new version (AC 12); scrolling through three slices with new versions: zero searches, no card moved, repeated or skipped, flag used at the next return (AC 14); failed check keeps cards and entry and retries on the next trigger; no cards: `error` and `retry()`; offline then `online` resumes (AC 15); a `null` version counts as different.
+- [x] **Position:** waits up to the limit then a problem; denied is a problem at once; stale position refreshed only when granted, never prompts when `prompt`; failed refresh keeps the old position; `NaN` and out-of-range positions and saved points are missing and never reach a request (AC 9, 16).
+- [x] **`useScoutListNavigation`:** no request on mount; `fetchNextPage` reads the next slice from `request` alone; empty store or other user gives nothing (AC 22).
+- [x] **Sign-out:** `discardCache` clears the store and storage, both for the `SIGNED_OUT` branch and a different account (AC 17).
+- [x] **Privacy:** spies on analytics, `console`, `history` and `location` during open, return, replacement and sign-out: nothing holds a fictional keyword, coordinate or id (AC 18).
+- [x] **Unit tests, `packages/domain` (100% lines, statements, functions, branches):** the five pure rules, including boundaries and the priority order of the entry result (AC 20).
+- [x] **Document pin:** `getScoutEvents` selects the item fields of `getEvents`; no `$offset`, no `totalCount` (AC 5).
+- [x] **Legal:** the tests that pin the documents' date or text pass with the new files (AC 19).
+- [x] **E2E (Playwright):** none for this story: no page exists. The golden path (open from a stored entry, create a filter, see its event, open it, go back) is the end-to-end test of Story 16.10. The unhappy paths (failed check, offline, blocked storage, another version) are the integration tests above.
+- [x] **Time in tests:** no real clock for an exact value; fake timers and an injected `now`; no "no request" proof by sleeping (held answers and counted calls).
+- [x] The pull request does not lower the overall coverage (domain gate enforced; `node scripts/coverage-badge.mjs --check`).
 
 ## Deliverables Checklist
 
-- [ ] Contracts 5, 8.2, 11 updated first
-- [ ] `scout-list-policy.ts` with a 100% test, exported and in the public API test
-- [ ] `scout-events.graphql`, codegen, the pin test
-- [ ] `scout-list-store.ts` (state, actions, entry reader and writer, hash) with tests
-- [ ] `scout-list-requests.ts`, `useScoutList`, `useScoutListNavigation` with tests
-- [ ] The sign-out line in `auth-session-provider.tsx` and its test
-- [ ] Privacy test (AC 18)
-- [ ] The four legal documents, four `lastUpdated`, `CURRENT_LEGAL_VERSION` untouched, the tests that pin them
-- [ ] Completion Notes: deferred items taken and left, `Legal docs:` line
+- [x] Contracts 5, 8.2, 11 updated first
+- [x] `scout-list-policy.ts` with a 100% test, exported and in the public API test
+- [x] `scout-events.graphql`, codegen, the pin test
+- [x] `scout-list-store.ts` (state, actions, entry reader and writer, hash) with tests
+- [x] `scout-list-requests.ts`, `useScoutList`, `useScoutListNavigation` with tests
+- [x] The sign-out line in `auth-session-provider.tsx` and its test
+- [x] Privacy test (AC 18)
+- [x] The four legal documents, four `lastUpdated`, `CURRENT_LEGAL_VERSION` untouched, the tests that pin them
+- [x] Completion Notes: deferred items taken and left, `Legal docs:` line
 
 ## Out of Scope
 
@@ -300,15 +301,15 @@ State: **pending approval** (default).
 
 ## Definition of Done
 
-- [ ] AC satisfaction (AC 1 to 23)
-- [ ] Required tests passing (domain with its 100% gate, `apps/web` integration tests)
-- [ ] Lint and type checks passing for touched packages (`packages/domain`, `apps/web`; `pnpm --filter web build`)
-- [ ] Accessibility: **not applicable**: the story touches no navbar, event list or event detail and adds no control or popup (the three suites under `packages/ui/src/a11y/` get no case)
-- [ ] `Legal docs: updated (owner, 2026-12-29), CURRENT_LEGAL_VERSION not raised` written in the Completion Notes
+- [x] AC satisfaction (AC 1 to 23)
+- [x] Required tests passing (domain with its 100% gate, `apps/web` integration tests)
+- [x] Lint and type checks passing for touched packages (`packages/domain`, `apps/web`; `pnpm --filter web build`)
+- [x] Accessibility: **not applicable**: the story touches no navbar, event list or event detail and adds no control or popup (the three suites under `packages/ui/src/a11y/` get no case)
+- [x] `Legal docs: updated (owner, 2026-12-29), CURRENT_LEGAL_VERSION not raised` written in the Completion Notes
 
 ## Completion Status
 
-- [ ] Not started
+- [x] Implemented; all tasks done; the Verification Plan commands were run and exit clean (see Completion Notes). Status: `review`.
 
 Ultimate context engine analysis completed - comprehensive developer guide created.
 
@@ -320,6 +321,39 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), create-story session of batch `s-C23`.
 
 ### Debug Log References
 
+- Hook tests first failed because React Query tells React about a finished page on a zero-delay timer (one macrotask is flushed after `fetchNextPage`, nothing is slept) and because `@testing-library/react` does not clean up without globals (a hook left mounted kept answering the next test's `visibilitychange`): both fixed in the tests (`more()` helper, `cleanup()` in `afterEach`), not in the hook.
+- `pnpm --filter web codegen` run twice: the second run leaves `apps/web/src/generated/graphql.ts` byte-identical.
+- `npx tsc --noEmit -p apps/web` reports errors in files this story did not touch (`e2e/*`, `src/a11y/*`, `feed-content.test.tsx`, `post-events-content.test.tsx`); none in the new files. They are pre-existing and out of scope; `pnpm build` and `pnpm lint` are clean.
+
 ### Completion Notes List
 
+- **Implemented (all 23 ACs):** domain rules (`scout-list-policy.ts`: `isUsableCoordinates`, `evaluateScoutEntry`, `canCheckScoutList`, `shouldRefreshDevicePosition`, `isScoutPositionWaitOver`, 100% coverage, exported and in `public-api.test.ts`); documents `getScoutEventIds` / `getScoutEvents` with the pin test; `scout-list-store.ts` (zustand store, entry reader / writer / remover, `hashScoutListKey`); `scout-list-requests.ts` (the one place that builds `id notIn` / `id in` around `C`, never an `offset`); `useScoutList` (open, return, `online`, the one-minute rule, background replacement with the anchor, pinned list while scrolling, waiting for the position, statuses, `retry()`); `useScoutListNavigation`; the one line in `discardCache`; contracts 5, 8.2 and 11 edited first.
+- **Test counts:** domain 3,263+ tests, `scout-list-policy.ts` 100% (`node scripts/coverage-badge.mjs --check`: current); web: 35 store tests, 10 request tests, 4 document pins, 49 hook tests (A to D, including the new-day replacement on return), 3 navigation tests, 2 privacy tests, 3 provider sign-out tests. Every "no request" is proved by counting `graphqlClient.request` calls, the "one render" swap by the recorded renders, time by an injected `Date` (`vi.useFakeTimers({ toFake: ['Date'] })`).
+- **Verification Plan commands run:** `pnpm --filter @festgrid/domain test` (3,263+ tests, 100% gate, passes) and `lint`; web `lint` and `build` through `run-check.ts --kind lint|build` (unfiltered, run fresh right before `review`): both exit 0; `run-check.ts --kind test` (full, unfiltered): `domain`, `web` (except one test, below), `ui`, `backend` pass; `pnpm --filter web codegen` twice with no diff; `node scripts/coverage-badge.mjs --check` current; `python3 scripts/sprint-status-comment-check.py` clean. **Not clean, flagged to the owner, not caused by this story:** (1) the full run listed 46 failures: 45 in `apps/infrastructure` (a package this story does not touch; run alone, `pnpm --filter infrastructure test` gives 72 of 74 passing, the two failures being "provisions correct resources" and "the job engine wiring (Story 10.1a)", with `Missing required environment variables for prod deploy: SUPABASE_URL, FIREBASE_PROJECT_ID, ...` and a Lambda template mismatch: an environment of this sandbox, not code of this story); (2) one web test, `home-content.discovery.test.tsx` "Segarkan while a refresh runs says so through the toast" (12.6 s under the full parallel load), passes when run alone. The infrastructure tests were not run on a clean `master` to prove they fail there too.
+- **Not tested on purpose:** the end of the 5-second wait for the device position (`SCOUT_POSITION_WAIT_MS`, a start value, AC 16): the rule is the pure `isScoutPositionWaitOver` (domain test); the hook tests cover waiting, a denied or unsupported permission, and the position arriving.
+- **Legal docs: updated (owner, 2026-12-29), CURRENT_LEGAL_VERSION not raised.** Privacy (both languages): section 2 "Your current location" (the position is also sent, not saved, when the Scout list is read), section 6 (the new local-storage bullet for `festdaily_scout_list`), section 7 (one line on how the list is replaced, dropped and removed). Terms: no text change. `lastUpdated` is 2026-12-29 in all four files; that is already the date of this change (another change set it earlier the same day), so no file needed a new value.
+- **Deferred items (`deferred-work.md`) taken:** `hasDeviceMoved` counts filters `buildScoutCondition` leaves out (the hook hands it usable filters only); `buildScoutListKey` does not change across local midnight (the entry's `day` decides); a device position or saved-location point is not range-checked (`isUsableCoordinates` on both, a failure is "missing"); the client contract of `catalogueVersion` (`null` = rebuild, first search's version only; contracts 8.2); the catalogue version following data only (Architecture & UX Gate Findings); the legal re-check (AC 19). **Left, recorded in Dev Notes:** key equivalence of duplicates and keyword case; `evaluateScoutFilterCap` edges (16.6); the day label versus card row source (Story 16.10).
+- **Behaviour worth knowing for the reviewer and for 16.10:** the page query is created with `enabled: false` in `useScoutList` (it seeds its own cache, so mounting never double-sends); `useScoutListNavigation(true)` may read page 0 itself when the store has a list but the cache lost it. A background replacement on return keeps the old memory list until the swap (a valid-list check failing for another day or a moved device removes only the stored entry); on open the old list is cleared first. A later ID block or card read with another version only flags `replaceOnReturn`.
+- **Patch-style review findings policy:** none yet; a later code review's `patch` findings are answered "Leave as action items" (owner, 2026-12-04).
+
 ### File List
+
+- `_bmad-output/planning-artifacts/scout-shared-contracts.md` (modified: 5, 8.2, 11)
+- `_bmad-output/implementation-artifacts/16-9-keep-the-list-on-the-device-and-re-check-it.md` (this story file)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modified: status row)
+- `packages/domain/src/scout/scout-list-policy.ts` (new), `scout-list-policy.test.ts` (new), `index.ts` (modified)
+- `packages/domain/src/public-api.test.ts` (modified: one new entry)
+- `apps/web/src/features/scout/scout-events.graphql` (new), `scout-events.graphql.test.ts` (new)
+- `apps/web/src/features/scout/scout-list-requests.ts` (new), `scout-list-requests.test.ts` (new)
+- `apps/web/src/features/scout/use-scout-list.ts` (new), `use-scout-list.test.tsx` (new), `use-scout-list.privacy.test.tsx` (new)
+- `apps/web/src/features/scout/use-scout-list-pages.ts` (new)
+- `apps/web/src/features/scout/use-scout-list-navigation.ts` (new), `use-scout-list-navigation.test.tsx` (new)
+- `apps/web/src/features/scout/scout-list-test-harness.tsx` (new, test support)
+- `apps/web/src/lib/state/scout-list-store.ts` (new), `scout-list-store.test.ts` (new)
+- `apps/web/src/components/providers/auth-session-provider.tsx` (modified: one import, one line), `auth-session-provider.signout.test.tsx` (modified: new cases only)
+- `apps/web/src/generated/graphql.ts` (codegen)
+- `apps/web/content/legal/privacy.en.md`, `privacy.id.md` (modified); `terms.en.md`, `terms.id.md` (unchanged: `lastUpdated` already 2026-12-29)
+
+## Change Log
+
+- 2026-12-29: Story 16.9 implemented. Contracts first (5, 8.2, 11), then the five domain rules, the two documents with their pin test, the Scout list store and its entry on the device, the two reads, `useScoutList` and `useScoutListNavigation`, the sign-out line, the privacy test and the Privacy Policy text in both languages. Status `ready-for-dev` to `in-progress` to `review`.

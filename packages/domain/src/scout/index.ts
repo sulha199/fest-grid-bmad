@@ -8,3 +8,11 @@ export type { ScoutPlaces, ScoutFilterProblem } from './build-scout-condition.js
 export { buildScoutListKey, hasDeviceMoved } from './scout-list-key.js';
 export { buildPickedPlaceLabel } from './picked-place-label.js';
 export type { PickedPlaceLabelInput } from './picked-place-label.js';
+export {
+  isUsableCoordinates,
+  evaluateScoutEntry,
+  canCheckScoutList,
+  shouldRefreshDevicePosition,
+  isScoutPositionWaitOver,
+} from './scout-list-policy.js';
+export type { ScoutEntryResult } from './scout-list-policy.js';

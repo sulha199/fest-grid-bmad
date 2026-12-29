@@ -1,0 +1,57 @@
+# Story 16.9 (contracts 8.1; AD-72 rules 1 and 2): the two reads of the Scout list through `Query.events`.
+# Neither document has an `$offset` variable or selects `totalCount`: the client advances by ids sent (`id in` / `id notIn`).
+# `getScoutEvents` selects the item fields of `getEvents` (events/queries.graphql); scout-events.graphql.test.ts pins that.
+query getScoutEventIds($limit: Int, $query: EventQueryConditionInput, $timezone: String) {
+  events(limit: $limit, query: $query, timezone: $timezone) {
+    items {
+      id
+    }
+    hasMore
+    catalogueVersion
+  }
+}
+
+query getScoutEvents($limit: Int, $query: EventQueryConditionInput, $timezone: String) {
+  events(limit: $limit, query: $query, timezone: $timezone) {
+    items {
+      id
+      eventName
+      slug
+      isFavorited
+      favoriteCount
+      imageUrl
+      durableImageUrl
+      durableThumbnailUrl
+      location
+      locationKeywords      types
+      categories
+      highlight
+      schedules {
+        stage
+        isDisplay
+        displayStartDate
+        displayEndDate
+        displayIsDummy
+        datePrecision
+        id
+        isMainSchedule
+        eventStartDate
+        eventStartTime
+        eventEndDate
+        eventEndTime
+        ticketPrice
+        timezone
+        timezoneStatus
+        applicableDaysOfWeek
+        locationDetails {
+          coordinates {
+            lat
+            lng
+          }
+        }
+      }
+    }
+    hasMore
+    catalogueVersion
+  }
+}

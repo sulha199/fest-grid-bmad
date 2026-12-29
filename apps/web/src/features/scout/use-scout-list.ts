@@ -1,0 +1,503 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useQueryClient, type InfiniteData } from '@tanstack/react-query'
+import { resolveTodayISO } from '@festgrid/domain/events'
+import {
+  buildScoutListKey,
+  canCheckScoutList,
+  evaluateScoutEntry,
+  findScoutFilterProblem,
+  hasDeviceMoved,
+  isScoutPositionWaitOver,
+  isUsableCoordinates,
+  shouldRefreshDevicePosition,
+  SCOUT_CARD_PAGE_SIZE,
+  type ScoutFilterProblem,
+  type ScoutPlaces,
+} from '@festgrid/domain/scout'
+import type { Coordinates, ScoutFilter } from '@festgrid/shared-types'
+import { useAuthSession } from '@/components/providers/auth-session-provider'
+import { useViewerTimezoneState } from '@/features/events/use-viewer-timezone'
+import { useViewerLocation } from '@/lib/hooks/useViewerLocation'
+import { useViewerLocationStore, type GeolocationPermissionStatus } from '@/lib/state/viewer-location-store'
+import {
+  hashScoutListKey,
+  readScoutListEntry,
+  removeScoutListEntry,
+  scoutListGeneration,
+  useScoutListStore,
+  type ScoutListRequest,
+} from '@/lib/state/scout-list-store'
+import { readScoutCardPage, readScoutIdBlock } from './scout-list-requests'
+import { scoutListQueryKey, useScoutListPages, type ScoutListPage, type ScoutListPages } from './use-scout-list-pages'
+
+export type { ScoutListPages } from './use-scout-list-pages'
+
+/**
+ * How long a filter that waits for the device position waits before it counts as `DEVICE_POSITION_MISSING` (AC 16, AD-73 rule 3). The hook's own
+ * time limit: a start value, untested on purpose.
+ */
+export const SCOUT_POSITION_WAIT_MS = 5000
+
+/** The most card slices a replacement loads to reach its anchor: ceil(1000 / 20). */
+const MAX_ANCHOR_READS = 50
+
+/** waiting: filters, zone or position not settled. */
+export type ScoutListStatus = 'waiting' | 'loading' | 'ready' | 'error' | 'offline'
+
+export interface UseScoutListInput {
+  /** `null` = still loading. */
+  filters: ScoutFilter[] | null
+  /** The user's ACTIVE saved locations; `null` = still loading. */
+  savedLocations: ScoutPlaces['savedLocations'] | null
+  /**
+   * Owner decision 2026-12-29 (contracts 8.2): the id of the topmost visible card, read when a background search replaces the list. A getter,
+   * so the page does not re-render the hook as it scrolls.
+   */
+  getTopVisibleEventId?: () => string | null
+}
+
+export type UseScoutListResult = ScoutListPages & {
+  status: ScoutListStatus
+  problems: ReadonlyMap<string, ScoutFilterProblem>
+  retry(): void
+}
+
+type Trigger = 'open' | 'return' | 'online'
+
+interface Derived {
+  places: ScoutPlaces
+  problems: Map<string, ScoutFilterProblem>
+  usable: ScoutFilter[]
+  /** A filter that is usable except for the device position, which may still come. */
+  needsDevice: boolean
+}
+
+/**
+ * Which filters take part, which have a problem, and whether the device position is still awaited. Every position passes `isUsableCoordinates`
+ * first: one that does not counts as MISSING and never reaches `buildScoutCondition` or a request. Pure.
+ */
+function derive(args: {
+  filters: readonly ScoutFilter[]
+  savedLocations: ScoutPlaces['savedLocations']
+  coordinate: unknown
+  permission: GeolocationPermissionStatus
+  waitOver: boolean
+}): Derived {
+  const devicePosition: Coordinates | null = isUsableCoordinates(args.coordinate) ? args.coordinate : null
+  const savedLocations = new Map([...args.savedLocations].filter(([, point]) => isUsableCoordinates(point)))
+  const places: ScoutPlaces = { devicePosition, savedLocations }
+  const probe: ScoutPlaces = { devicePosition: { latitude: 0, longitude: 0 }, savedLocations }
+  const canWait = args.permission !== 'denied' && args.permission !== 'unsupported'
+  const problems = new Map<string, ScoutFilterProblem>()
+  const usable: ScoutFilter[] = []
+  let needsDevice = false
+  for (const filter of args.filters) {
+    const problem = findScoutFilterProblem(filter, places)
+    if (problem === null) {
+      usable.push(filter)
+    } else if (problem === 'DEVICE_POSITION_MISSING' && canWait && findScoutFilterProblem(filter, probe) === null) {
+      needsDevice = true
+      if (args.waitOver) problems.set(filter.id, problem)
+    } else {
+      problems.set(filter.id, problem)
+    }
+  }
+  return { places, problems, usable, needsDevice }
+}
+
+const usesDevicePosition = (filters: readonly ScoutFilter[]) => filters.some((filter) => filter.location?.kind === 'CURRENT_POSITION')
+
+/** The card to keep in place (AC 13): the topmost visible one if the new list has it, else the first later card of the old list that it has. */
+function pickAnchor(top: string | null, oldIds: readonly string[], newIds: readonly string[]): string | null {
+  if (top === null) return null
+  const fresh = new Set(newIds)
+  if (fresh.has(top)) return top
+  const at = oldIds.indexOf(top)
+  if (at < 0) return null
+  return oldIds.slice(at + 1).find((id) => fresh.has(id)) ?? null
+}
+
+/**
+ * Story 16.9 (AD-72, contracts 8.2): the Scout list, kept on the device and re-checked. The page (Story 16.10) hands in the filters and saved
+ * locations it loaded; the hook reads the zone and the device position itself. No analytics event, log line, URL or storage value holds a
+ * filter, place, position, keyword or id list (AD-73 rule 10). The first slice of cards is both the draw and the check of a valid list.
+ */
+export function useScoutList(input: UseScoutListInput): UseScoutListResult {
+  const { filters, savedLocations, getTopVisibleEventId } = input
+  const { session } = useAuthSession()
+  const userId = session?.user?.id ?? null
+  const { timezone, settled: timezoneSettled } = useViewerTimezoneState()
+  const { captureExplicit } = useViewerLocation()
+  const coordinate = useViewerLocationStore((state) => state.coordinate)
+  const permission = useViewerLocationStore((state) => state.permissionStatus)
+  const queryClient = useQueryClient()
+
+  const [waitOver, setWaitOver] = useState(false)
+  const derived = useMemo(
+    () => (filters && savedLocations ? derive({ filters, savedLocations, coordinate, permission, waitOver }) : null),
+    [filters, savedLocations, coordinate, permission, waitOver],
+  )
+  const waiting = derived !== null && derived.needsDevice && !waitOver
+
+  // The wait for the device position ends at the hook's own limit (one timer, not a poll); it restarts only after nobody awaits a position.
+  const waitStartedAt = useRef<number | null>(null)
+  const needsDevice = derived?.needsDevice ?? false
+  useEffect(() => {
+    if (!needsDevice) {
+      waitStartedAt.current = null
+      setWaitOver(false)
+      return
+    }
+    waitStartedAt.current ??= Date.now()
+    const startedAt = waitStartedAt.current
+    const timer = setTimeout(() => {
+      if (isScoutPositionWaitOver({ waitStartedAt: startedAt, now: Date.now(), waitMs: SCOUT_POSITION_WAIT_MS })) setWaitOver(true)
+    }, Math.max(0, SCOUT_POSITION_WAIT_MS - (Date.now() - startedAt)))
+    return () => clearTimeout(timer)
+  }, [needsDevice])
+
+  // The key text holds places: it stays in memory; only its SHA-256 can leave it (and then only into the entry on the device).
+  const keyText = useMemo(
+    () => (derived ? buildScoutListKey({ filters: derived.usable, places: derived.places, timezone }) : null),
+    [derived, timezone],
+  )
+  const [hashed, setHashed] = useState<{ keyText: string; hash: string } | null>(null)
+  useEffect(() => {
+    if (keyText === null) return
+    let current = true
+    void hashScoutListKey(keyText).then((hash) => {
+      if (current) setHashed({ keyText, hash })
+    })
+    return () => {
+      current = false
+    }
+  }, [keyText])
+  const hash = hashed !== null && hashed.keyText === keyText ? hashed.hash : null
+
+  const ready = userId !== null && derived !== null && timezoneSettled && !waiting && hash !== null
+  const openKey = ready ? `${userId}|${hash}|${timezone}` : null
+
+  // --- what the cards show ----------------------------------------------------------------------------------------------------------
+  const [shown, setShownState] = useState(() => {
+    const state = useScoutListStore.getState()
+    // Back from a detail page: a list of this account, checked less than a minute ago, with its cards still in the cache, shows at once.
+    return (
+      userId !== null &&
+      state.userId === userId &&
+      state.ids.length > 0 &&
+      !canCheckScoutList({ lastCheckedAt: state.lastCheckedAt, now: Date.now() }) &&
+      queryClient.getQueryData(scoutListQueryKey(userId, state.listVersion)) !== undefined
+    )
+  })
+  const shownRef = useRef(shown)
+  const setShown = useCallback((value: boolean) => {
+    shownRef.current = value
+    setShownState(value)
+  }, [])
+  const [status, setStatus] = useState<ScoutListStatus>(shown ? 'ready' : 'loading')
+  const [anchorEventId, setAnchorEventId] = useState<string | null>(null)
+
+  const { pages } = useScoutListPages({ userId, enabled: false })
+
+  // --- the engine -------------------------------------------------------------------------------------------------------------------
+  const latest = useRef({ ready, userId, timezone, hash, derived, filters, savedLocations, captureExplicit, getTopVisibleEventId })
+  useEffect(() => {
+    latest.current = { ready, userId, timezone, hash, derived, filters, savedLocations, captureExplicit, getTopVisibleEventId }
+  })
+  const mounted = useRef(false)
+  const epoch = useRef(0)
+  const running = useRef(false)
+  const queued = useRef<{ trigger: Trigger; force: boolean } | null>(null)
+
+  const doCheck = useCallback(
+    async (trigger: Trigger, force: boolean): Promise<void> => {
+      const current = latest.current
+      const { userId: viewer, timezone: zone, hash: filtersHash, derived: inputs } = current
+      if (!current.ready || viewer === null || filtersHash === null || inputs === null || current.filters === null || current.savedLocations === null) return
+      const store = useScoutListStore
+      const myEpoch = epoch.current
+      let generation = scoutListGeneration()
+      const aborted = () => !mounted.current || epoch.current !== myEpoch || scoutListGeneration() !== generation
+      setAnchorEventId(null)
+
+      // No usable filter: nothing to ask, nothing to show, nothing to keep (AC 7 of the procedure, step 1).
+      if (inputs.usable.length === 0) {
+        if (store.getState().userId !== null) store.getState().clear()
+        setShown(false)
+        setStatus('ready')
+        return
+      }
+      // Offline: no request and no retry loop; the `online` event resumes (AC 15).
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (!shownRef.current) setStatus('offline')
+        return
+      }
+
+      let now = Date.now()
+      // A position older than 10 minutes is asked again, only when the permission is already granted (so it never prompts), as part of a check.
+      if (usesDevicePosition(inputs.usable)) {
+        const viewerLocation = useViewerLocationStore.getState()
+        if (shouldRefreshDevicePosition({ capturedAt: viewerLocation.capturedAt, now, permission: viewerLocation.permissionStatus })) {
+          try {
+            await current.captureExplicit()
+          } catch {
+            // a failed refresh keeps the old position
+          }
+          if (aborted()) return
+          now = Date.now()
+        }
+      }
+      const fresh = derive({
+        filters: current.filters,
+        savedLocations: current.savedLocations,
+        coordinate: useViewerLocationStore.getState().coordinate,
+        permission: useViewerLocationStore.getState().permissionStatus,
+        waitOver: true,
+      })
+      // The position changed which filters take part: the render that follows has another key and runs its own open.
+      if (fresh.usable.length !== inputs.usable.length) return
+      const places = fresh.places
+      const request: ScoutListRequest = { filters: current.filters, places, timezone: zone }
+      const usesDevice = usesDevicePosition(fresh.usable)
+      const day = resolveTodayISO(new Date(now), zone)
+
+      const fail = () => {
+        if (aborted()) return
+        // A failed check keeps the cards and the entry and stamps nothing; with no card to show it is an error (or offline).
+        if (shownRef.current) return
+        setStatus(typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'error')
+      }
+
+      /** Replaces the list: one ID search, the card slices down to the anchor, then the swap in one step. */
+      const rebuild = async (background: boolean): Promise<void> => {
+        const state = store.getState()
+        try {
+          const block = await readScoutIdBlock({ request, heldIds: [], now: new Date() })
+          if (aborted() || block === null) return
+          const anchor = background ? pickAnchor(current.getTopVisibleEventId?.() ?? null, state.ids, block.ids) : null
+          const loaded: ScoutListPage[] = []
+          const params: number[] = []
+          let anchorId = anchor
+          if (block.ids.length > 0) {
+            const order = new Map(block.ids.map((id, index) => [id, index] as const))
+            const anchorIndex = anchorId === null ? -1 : (order.get(anchorId) ?? -1)
+            for (let from = 0; from < block.ids.length && loaded.length < MAX_ANCHOR_READS; from += SCOUT_CARD_PAGE_SIZE) {
+              const page = await readScoutCardPage({ request, ids: block.ids, from, now: new Date() })
+              if (aborted()) return
+              const items = page?.items ?? []
+              loaded.push({ events: { items } })
+              params.push(from)
+              if (anchorId === null) break
+              if (anchorIndex < from + SCOUT_CARD_PAGE_SIZE) {
+                // The slice that holds the anchor (or comes after it): the anchor card, or the next card still present, is the anchor.
+                const found = items.find((item) => (order.get(item.id) ?? -1) >= anchorIndex)
+                if (found) {
+                  anchorId = found.id
+                  break
+                }
+              }
+              if (from + SCOUT_CARD_PAGE_SIZE >= block.ids.length || loaded.length >= MAX_ANCHOR_READS) anchorId = null
+            }
+          } else {
+            loaded.push({ events: { items: [] } })
+            params.push(0)
+            anchorId = null
+          }
+          if (aborted()) return
+          // Warm the future key first, so the swap is one render: the new order from the top, the anchor present, nothing blank in between.
+          queryClient.setQueryData<InfiniteData<ScoutListPage, number>>(scoutListQueryKey(viewer, store.getState().listVersion + 1), {
+            pages: loaded,
+            pageParams: params,
+          })
+          store.getState().replace({
+            userId: viewer,
+            filtersHash,
+            day,
+            catalogueVersion: block.catalogueVersion,
+            ids: block.ids,
+            hasMore: block.hasMore,
+            devicePosition: usesDevice ? places.devicePosition : null,
+            request,
+          })
+          store.getState().markChecked(Date.now())
+          setAnchorEventId(anchorId)
+          setShown(true)
+          setStatus('ready')
+        } catch {
+          fail()
+        }
+      }
+
+      // 1. The entry on the device, read once when memory holds nothing (never at module load: a server render has no storage).
+      let state = store.getState()
+      if (state.userId === null && state.ids.length === 0) {
+        const entry = readScoutListEntry()
+        if (entry !== null) {
+          if (evaluateScoutEntry({ entry, userId: viewer, filtersHash, day }) === 'VALID') {
+            store.getState().replace({
+              userId: entry.userId,
+              filtersHash: entry.filtersHash,
+              day: entry.day,
+              catalogueVersion: entry.catalogueVersion,
+              ids: entry.ids,
+              hasMore: entry.hasMore,
+              devicePosition: null,
+              request,
+            })
+          } else {
+            removeScoutListEntry()
+          }
+        }
+        state = store.getState()
+      }
+
+      // 2. Is the list held still this list? (account, filters, day, a device that did not move far)
+      let valid =
+        state.ids.length > 0 &&
+        state.userId !== null &&
+        evaluateScoutEntry({ entry: { userId: state.userId, filtersHash: state.filtersHash ?? '', day: state.day ?? '' }, userId: viewer, filtersHash, day }) === 'VALID'
+      if (valid && state.devicePosition !== null) {
+        const position = places.devicePosition
+        valid = position !== null && !hasDeviceMoved({ from: state.devicePosition, to: position, filters: fresh.usable })
+      }
+      if (!valid) {
+        // On return the old cards stay on screen until the new list is ready (the entry goes at once, memory is replaced by the swap);
+        // on open nothing is shown, so memory and the entry are emptied and the open goes on as "no entry".
+        const keepOnScreen = trigger !== 'open' && shownRef.current
+        if (keepOnScreen) {
+          removeScoutListEntry()
+        } else {
+          if (state.userId !== null || state.ids.length > 0) {
+            store.getState().clear()
+            generation = scoutListGeneration()
+          }
+          setShown(false)
+        }
+        setStatus(keepOnScreen ? 'ready' : 'loading')
+        await rebuild(keepOnScreen)
+        return
+      }
+
+      // 3. A valid list: shown at once when checked less than a minute ago, else one card read of the first slice (draw and check in one).
+      const key = scoutListQueryKey(viewer, state.listVersion)
+      const cached = queryClient.getQueryData<InfiniteData<ScoutListPage, number>>(key)
+      if (!force && cached !== undefined && !canCheckScoutList({ lastCheckedAt: state.lastCheckedAt, now })) {
+        setShown(true)
+        setStatus('ready')
+        return
+      }
+      if (trigger === 'open' && force) setShown(false)
+      const background = shownRef.current && cached !== undefined
+      setStatus(shownRef.current ? 'ready' : 'loading')
+      // A card read while scrolling reported another version: the next return goes straight to the ID search.
+      if (state.replaceOnReturn) {
+        await rebuild(background)
+        return
+      }
+      let page
+      try {
+        page = await readScoutCardPage({ request: state.request ?? request, ids: state.ids, from: 0, now: new Date() })
+      } catch {
+        fail()
+        return
+      }
+      if (aborted()) return
+      if (page === null) {
+        fail()
+        return
+      }
+      // `null` never equals: it means "rebuild" (AD-71 rule 7).
+      if (page.catalogueVersion !== null && page.catalogueVersion === state.catalogueVersion) {
+        const first: ScoutListPage = { events: { items: page.items } }
+        queryClient.setQueryData<InfiniteData<ScoutListPage, number>>(key, {
+          pages: cached ? [first, ...cached.pages.slice(1)] : [first],
+          pageParams: cached ? cached.pageParams : [0],
+        })
+        store.getState().markChecked(Date.now())
+        setShown(true)
+        setStatus('ready')
+        return
+      }
+      // Another version: on open the old cards are never drawn and the search comes first; on return it runs in the background.
+      if (trigger === 'open' && !background) setShown(false)
+      await rebuild(background)
+    },
+    [queryClient, setShown],
+  )
+
+  const run = useCallback(
+    async (trigger: Trigger, force = false): Promise<void> => {
+      if (!latest.current.ready) return
+      if (trigger === 'open') epoch.current += 1 // a check of other inputs, still running, stops without writing
+      if (running.current) {
+        // At most one check at a time; only an open (other inputs, or a retry) waits its turn.
+        if (trigger === 'open') queued.current = { trigger, force }
+        return
+      }
+      running.current = true
+      try {
+        let job: { trigger: Trigger; force: boolean } | null = { trigger, force }
+        while (job) {
+          queued.current = null
+          await doCheck(job.trigger, job.force)
+          job = queued.current
+        }
+      } finally {
+        running.current = false
+      }
+    },
+    [doCheck],
+  )
+
+  const firstOpen = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      epoch.current += 1 // an unmount during a read stops it without writing
+    }
+  }, [])
+  useEffect(() => {
+    if (openKey === null) return
+    // Other inputs on a mounted hook (an edited filter) are a new open: the old list is not shown for them.
+    if (!firstOpen.current) setShown(false)
+    firstOpen.current = false
+    void run('open')
+  }, [openKey, run, setShown])
+
+  // Return (the tab is visible again) and `online` run the same check; the one-minute rule is the check's own. No timer, no polling.
+  useEffect(() => {
+    if (openKey === null) return
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void run('return')
+    }
+    const onOnline = () => void run('online')
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', onOnline)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', onOnline)
+    }
+  }, [openKey, run])
+
+  const retry = useCallback(() => {
+    setShown(false)
+    void run('open', true) // ignores the one-minute limit
+  }, [run, setShown])
+
+  const problems = useMemo<ReadonlyMap<string, ScoutFilterProblem>>(() => derived?.problems ?? new Map(), [derived])
+  const settledNow = openKey !== null
+
+  return {
+    events: shown ? pages.events : [],
+    hasNextPage: shown && pages.hasNextPage,
+    isFetchingNextPage: shown && pages.isFetchingNextPage,
+    fetchNextPage: pages.fetchNextPage,
+    anchorEventId: shown ? anchorEventId : null,
+    status: settledNow || shown ? status : 'waiting',
+    problems,
+    retry,
+  }
+}
