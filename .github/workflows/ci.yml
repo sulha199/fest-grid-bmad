@@ -601,10 +601,9 @@ jobs:
           FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
           FIREBASE_CLIENT_EMAIL: ${{ vars.FIREBASE_CLIENT_EMAIL }}
           SES_FROM_EMAIL_ADDRESS: ${{ vars.SES_FROM_EMAIL_ADDRESS }}
-          # Personal addresses, so secrets: this public log masks a secret and prints a variable. The variable is the old
-          # place, still read while the secret is unset so that the alerts do not stop; delete it once the secret is set.
-          SYSTEM_ERROR_ALERT_EMAIL: ${{ secrets.SYSTEM_ERROR_ALERT_EMAIL || vars.SYSTEM_ERROR_ALERT_EMAIL }}
-          OPS_ALERT_EMAIL: ${{ secrets.OPS_ALERT_EMAIL || vars.OPS_ALERT_EMAIL }}
+          # Personal addresses, so secrets and not variables: this public log masks a secret and prints a variable.
+          SYSTEM_ERROR_ALERT_EMAIL: ${{ secrets.SYSTEM_ERROR_ALERT_EMAIL }}
+          OPS_ALERT_EMAIL: ${{ secrets.OPS_ALERT_EMAIL }}
           WEB_APP_BASE_URL: ${{ vars.WEB_APP_BASE_URL }}
           API_KEY_USAGE_CYCLE_DAYS: ${{ vars.API_KEY_USAGE_CYCLE_DAYS }}
           SCRAPER_USAGE_CYCLE_DAYS: ${{ vars.SCRAPER_USAGE_CYCLE_DAYS }}
