@@ -4399,7 +4399,7 @@ This document defines the core architectural invariants for the FestDaily applic
 *   **Prevents:** use of a person's activity without a record that they agreed; a consent screen that the client alone enforces.
 *   **Rule:**
     1.  The API decides whether the current legal version is accepted; the web only shows the screen.
-    2.  Terms acceptance is required; personalization consent is a separate, optional, unchecked choice with an 18+ confirmation. No birth date is stored.
+    2.  Terms acceptance is required; personalization consent is a separate choice with an 18+ confirmation, and refusing it costs nothing. **(Amended 2026-12-29, owner)** The consent screen asks it as two options with nothing preselected and needs one of them; a no is sent as `personalization: false`. No birth date is stored.
     3.  Turning personalization on writes a `PERSONALIZATION` consent; turning it off sets `withdrawn_at`. History of consents is kept, not overwritten.
     4.  **(Amended 2026-12-27, owner, Epic 17 readiness)** At launch the API enforces the personalization consent: without an active one it refuses to turn personalization on. Terms acceptance is reported by the API and enforced by the screen only; refusing other writes is `FIND-261227-s2r`. The legal version is one constant, separate from the documents' `lastUpdated`, raised only for a material change.
 
