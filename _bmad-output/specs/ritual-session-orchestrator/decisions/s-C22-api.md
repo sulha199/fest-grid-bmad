@@ -46,3 +46,8 @@ Start condition checked by the root on 2026-12-29: `resolve-slice` accepts C22; 
 - Question: Should Story 16.6 or 16.8 raise CURRENT_LEGAL_VERSION (packages/domain/src/consent/legal-version.ts, now 1)? Raising it makes every user accept the Terms again. Section 8 says to raise it only for a material change such as what data is collected. Scout filters store a new kind of data (a hand-picked place and the user's filter choices), but only for users who create a filter.
 - Answer: Do not raise it; lastUpdated only (Recommended)
 - Request: 9d755c9c-3e79-4dba-b728-6c19728867a1#2
+
+### Gate and error order, 2026-12-29 (owner)
+
+- Pre-Coding Approval Gate of Story 16.6: approved as written. (owner, 2026-12-29, question of the root session)
+- On create, when the user is over the cap **and** the saved location is missing, the answer is `SCOUT_FILTER_CAP_REACHED`; the cap check runs before the saved-location check. (owner, 2026-12-29, question of the root session)
