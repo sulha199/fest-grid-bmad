@@ -24,7 +24,7 @@ graph TD
             L_Scrape[Lambda: Scraper]
             L_ApifyWebhook[Lambda: Apify Webhook]
             L_BDWebhook[Lambda: Bright Data Webhook]
-            L_AI[Lambda: AI Processor]
+            L_AI[Lambda: AI Processor, also decodes QR codes in post images behind a switch]
             L_Ingest[Lambda: Ingestor]
             L_Notify[Lambda: Notifier]
         end

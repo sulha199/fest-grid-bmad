@@ -35,7 +35,7 @@ const projectRoot = path.resolve(__dirname, '../../..');
 const backendSrc = path.resolve(projectRoot, 'apps/backend/src');
 
 const IMAGE_PROCESSING_PATH_PATTERN =
-  /node_modules[\\/](sharp|@vladmandic[\\/]face-api|@tensorflow[\\/]tfjs)/;
+  /node_modules[\\/](sharp|@vladmandic[\\/]face-api|@tensorflow[\\/]tfjs|zxing-wasm)/;
 
 async function bundleInputs(entry: string, external: string[]): Promise<string[]> {
   const result = await esbuild.build({
@@ -111,6 +111,23 @@ test('aiProcessorLambda entry (lambdas/ai-processor.ts) still DOES reach face-ap
   assert.ok(hasFaceApi, 'expected aiProcessorLambda bundle to reach @vladmandic/face-api');
   assert.ok(hasTfjs, 'expected aiProcessorLambda bundle to reach @tensorflow/tfjs');
   assert.ok(hasSharp, 'expected aiProcessorLambda bundle to reach sharp');
+  // Story 12.2: and the QR decoder, which the AI-processor inlines (its `.wasm` is copied next to index.js).
+  assert.ok(inputs.some((p) => p.includes('zxing-wasm')), 'expected aiProcessorLambda bundle to reach zxing-wasm');
+  assert.ok(inputs.some((p) => p.includes('decode-qr-codes.ts')), 'expected aiProcessorLambda bundle to reach decode-qr-codes.ts');
+});
+
+// Story 12.2 (AC 13): the API, scraper and webhook Lambdas never bundle the QR decoder: `zxing-wasm` is on the external list, and the decoder
+// module is a dynamic import behind the `qrDecode` option (checked by the dynamic-import test below).
+for (const entry of ['lambdas/api.ts', 'lambdas/scraper.ts', 'lambdas/webhook.ts', 'lambdas/apify-webhook.ts']) {
+  test(`Lambda entry (${entry}) never bundles zxing-wasm`, async () => {
+    const inputs = await bundleInputs(path.resolve(backendSrc, entry), LAMBDA_IMAGE_PROCESSING_EXTERNAL_MODULES);
+    const offenders = inputs.filter((p) => p.includes('zxing-wasm'));
+    assert.deepStrictEqual(offenders, [], `${entry}'s bundle must never reach zxing-wasm, found: ${offenders.join(', ')}`);
+  });
+}
+
+test('zxing-wasm is on the external list of the Lambdas that must not bundle it', () => {
+  assert.ok(LAMBDA_IMAGE_PROCESSING_EXTERNAL_MODULES.includes('zxing-wasm'));
 });
 
 // Complementary guard: the esbuild-metafile checks above pass purely because the three
@@ -124,6 +141,8 @@ test('aiProcessorLambda entry (lambdas/ai-processor.ts) still DOES reach face-ap
 const EDITED_FILES: { file: string; specifier: string }[] = [
   { file: 'lib/posts/enqueue-post-for-processing.ts', specifier: '../ai-processor/process-ai-job.js' },
   { file: 'lib/ai-processor/build-gemini-request.ts', specifier: './detect-and-blur-faces.js' },
+  // Story 12.2: the decoder module (it imports `zxing-wasm`) is loaded only when a caller passes the `qrDecode` option.
+  { file: 'lib/ai-processor/build-gemini-request.ts', specifier: './decode-qr-codes.js' },
 ];
 
 test('enqueue-post-for-processing.ts / build-gemini-request.ts import their lazy module dynamically, not statically', () => {

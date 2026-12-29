@@ -1020,6 +1020,11 @@ test('FestgridBackendStack: aiProcessorLambda bundle contains sharp native binar
     const wasmFiles = fs.readdirSync(aiProcessorAssetDir).filter((name) => name.endsWith('.wasm'));
     assert.ok(wasmFiles.length > 0, 'expected at least one .wasm file alongside index.js');
 
+    // Story 12.2 (AC 13): the QR decoder's reader `.wasm` sits next to index.js too (decode-qr-codes.ts reads it from LAMBDA_TASK_ROOT), and
+    // the decoder code itself is inlined into index.js (no zxing-wasm package under node_modules).
+    assert.ok(wasmFiles.includes('zxing_reader.wasm'), 'expected zxing_reader.wasm alongside index.js');
+    assert.ok(!fs.existsSync(path.join(aiProcessorAssetDir, 'node_modules', 'zxing-wasm')), 'zxing-wasm is bundled into index.js, not installed');
+
     // AC6: the real synthesized asset's total on-disk (unzipped) size is comfortably within
     // Lambda's 250 MB unzipped deployment-package limit -- regression guard for the AC6 fix
     // (esbuild-inlining the real packages instead of a raw `nodeModules` install, which
@@ -1161,6 +1166,36 @@ test('FestgridBackendStack: TIER_MERGE_ENABLED is on the AI-processor Lambda onl
   } finally {
     if (original === undefined) delete process.env.TIER_MERGE_ENABLED;
     else process.env.TIER_MERGE_ENABLED = original;
+  }
+});
+
+// Story 12.2 (AD-57 Rule 4): QR decoding is off until the owner sets the repository variable QR_DECODE_ENABLED to "true" and redeploys (also the
+// kill switch). Only the AI-processor Lambda reads it, and it is the only Lambda that carries the decoder's `.wasm` next to its code.
+test('FestgridBackendStack: QR_DECODE_ENABLED is on the AI-processor Lambda only, default "false"', () => {
+  const original = process.env.QR_DECODE_ENABLED;
+  const check = (stackId: string, expected: string) => {
+    const template = Template.fromStack(new FestgridBackendStack(new cdk.App(), stackId, { stageName: 'dev' }));
+    const carrying = Object.entries(template.findResources('AWS::Lambda::Function')).filter(
+      ([, resource]) => 'QR_DECODE_ENABLED' in ((resource.Properties as { Environment?: { Variables?: Record<string, unknown> } }).Environment?.Variables ?? {}),
+    );
+    assert.strictEqual(carrying.length, 1, 'exactly one Lambda reads the switch');
+    assert.ok(carrying[0][0].startsWith('AIProcessorLambda'));
+    const vars = (carrying[0][1].Properties as { Environment: { Variables: Record<string, unknown> } }).Environment.Variables;
+    assert.strictEqual(vars.QR_DECODE_ENABLED, expected);
+    const aiProcessor = carrying[0][1].Properties as { MemorySize: number; Timeout: number };
+    assert.strictEqual(aiProcessor.MemorySize, 2048, 'the memory size is not raised to pass the gate');
+    assert.strictEqual(aiProcessor.Timeout, 300);
+  };
+  try {
+    delete process.env.QR_DECODE_ENABLED;
+    check('TestStackQrDecodeDefault', 'false');
+    process.env.QR_DECODE_ENABLED = '';
+    check('TestStackQrDecodeEmpty', 'false');
+    process.env.QR_DECODE_ENABLED = 'true';
+    check('TestStackQrDecodeOn', 'true');
+  } finally {
+    if (original === undefined) delete process.env.QR_DECODE_ENABLED;
+    else process.env.QR_DECODE_ENABLED = original;
   }
 });
 

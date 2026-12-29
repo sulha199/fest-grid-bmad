@@ -73,6 +73,7 @@ test('uploadFaceBlurThumbnail integration/unit tests', async (t) => {
     dedupCoreNameClue: false,
     dedupMonthPlaceholder: 'off',
     tierMergeEnabled: false,
+    qrDecodeEnabled: false,
     geminiMaxOutputTokens: 8192,
     geminiTruncationRetryMaxOutputTokens: 32768,
     extractionRequeueWindowDays: 14,

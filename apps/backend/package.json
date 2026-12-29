@@ -40,7 +40,8 @@
     "node-fetch": "^3.3.2",
     "postgres": "^3.4.4",
     "sharp": "0.34.5",
-    "tldts": "^7.4.10"
+    "tldts": "^7.4.10",
+    "zxing-wasm": "3.1.9"
   },
   "devDependencies": {
     "@festgrid/eslint-config": "workspace:*",

@@ -23,7 +23,7 @@ graph TD
         L_Scrape["Lambda: Scraper"]
         L_HookA["Lambda: Apify webhook"]
         L_HookB["Lambda: Bright Data webhook"]
-        L_AI["Lambda: AI processor"]
+        L_AI["Lambda: AI processor (extraction, face blur, QR decode behind a switch)"]
         L_Ingest["Lambda: Ingestor, dedup and matching"]
         L_Notify["Lambda: Notifier, quota-warning emails, the daily discovery rebuild, the 90-day delete of view history and the 30-day delete of Scout filters, 1024 MB"]
         Q1["SQS: ScrapingQueue and DLQ"]
@@ -145,6 +145,7 @@ graph TD
 | Background jobs | One `jobs` record (with `job_attempts`) for every long vendor-backed action, a handler registry, and one worker that runs in the scraper or AI-processor Lambda. Started and handed off by async Lambda invoke carrying only the job id; ended by a database-only sweep every 5 minutes (a second EventBridge rule beside the hourly vendor sweep). Since Story 10.3 a job holds one of its owner's places (3 at once) from admission, the rest wait in a per-user queue, a due WAITING job is re-admitted through the same queue, the same work started twice is one job, and the same sweep also expires over-waited queued jobs and promotes queued jobs into free places. The subscription cap (5 for every non-moderator, counting reserved slots) uses the same per-user row lock. The same sweep ends with one step that tells each job owner (in-app count, push, and for a moderator one mail), reading the job rows, never hooked into the ending writes; no new Lambda, queue or secret | CDK stack, Architecture Spine AD-53, apps/backend/src/lib/job-engine |
 | Database | Supabase PostgreSQL via the transaction-mode pooler; Drizzle ORM; postgres.js client | docs/infrastructure/3-database.md, package.json |
 | Scraping | Apify and Bright Data (Instagram), with webhook callbacks. Profile lookups go through swappable profile scraper adapters (`PROFILE_SCRAPER_PROVIDER_ORDER`) | CDK stack, docs/infrastructure/testing-brightdata-webhook-locally.md |
+| QR decoding (Story 12.2) | `zxing-wasm` 3.1.9 (a WebAssembly build of ZXing-C++), a dependency of `apps/backend`, bundled into the AI-processor Lambda only. It reads the QR codes of the post images that extraction already fetched, on a downscaled greyscale copy, one image at a time; a usable http(s) link of a one-event post becomes a `registration_options` row with source `QR` (never a payment code). Behind `QR_DECODE_ENABLED` (off by default, the kill switch); its `.wasm` is copied next to `index.js`; no new service, queue, table or secret | apps/backend/src/lib/ai-processor/decode-qr-codes.ts, Architecture Spine AD-57 Rule 4, docs/infrastructure/2-backend.md |
 | AI | Google Gemini via @google/genai. Local operator tool only (Story 11.15, not part of the deployed stack): the owner's logged-in Claude CLI (`claude -p`) re-reads captions and images for the layer 2 backfill, through `apps/backend/scripts/layer2-reread.ts`; no Lambda imports it | package.json, docs/infrastructure/3-database.md |
 | Secrets and keys | AWS KMS for BYOK keys; Secrets Manager for provider tokens and the CDK-generated event-link id key (Story 12.4), the web-to-API proxy secret and the client-IP hash key (Story 0.57) | CDK stack |
 | Media | S3 behind CloudFront (origin access control) for durable post media | CDK stack |

@@ -71,6 +71,8 @@ export interface BackendEnv {
   stageWritesEnabled: boolean;
   /** Story 11.23 (AD-62): tier-merge switch, AI-processor Lambda only. `true` only for the exact string "true"; unset or anything else is off (shadow mode: decided and logged, no event changes). */
   tierMergeEnabled: boolean;
+  /** Story 12.2 (AD-57 Rule 4): QR decode switch, AI-processor Lambda only, and the kill switch. `true` only for the exact string "true"; unset or anything else is off (no decoder module is loaded). */
+  qrDecodeEnabled: boolean;
   /** Story 11.30 (AD-30 Rule 7, planned rule B): core-name dedup clue switch, on every Lambda that runs the matcher. `true` only for the exact string "true"; unset or anything else is off (shadow mode: the with-clue decision is computed and logged, today's decision is used). */
   dedupCoreNameClue: boolean;
   /** Story 11.35 (AD-30 Rule 7, planned rule M): month-placeholder switch, on every Lambda that runs the matcher: `off` (default), `place` or `all`; anything else is `off`. Off: rule M is computed and logged, today's decision is used. */
@@ -539,6 +541,8 @@ export function loadBackendEnv(): BackendEnv {
     stageWritesEnabled: process.env.STAGE_WRITES_ENABLED === 'true',
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     tierMergeEnabled: process.env.TIER_MERGE_ENABLED === 'true',
+    // eslint-disable-next-line turbo/no-undeclared-env-vars
+    qrDecodeEnabled: process.env.QR_DECODE_ENABLED === 'true',
     dedupCoreNameClue: isDedupCoreNameClueOn(),
     dedupMonthPlaceholder: getDedupMonthPlaceholderMode(),
     // eslint-disable-next-line turbo/no-undeclared-env-vars

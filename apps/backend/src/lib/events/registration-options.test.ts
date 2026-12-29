@@ -123,6 +123,40 @@ test('registration_options helpers, merge/undo and deletion', async (t) => {
     assert.strictEqual((await optionsOf(event.id)).length, 2);
   });
 
+  // Story 12.2 (AC 11): a decoded QR link is written, repeated, merged and protected exactly like a link draft.
+  await t.test('QR drafts: written once, a repeat and an existing row for the same URL are left alone, never promoted, kept by a correction, repointed by a merge', async () => {
+    const qr = (url: string, over: Partial<LinkRegistrationOptionDraft> = {}) => draft(url, { source: 'QR', lowConfidence: true, ...over });
+    const event = await makeEvent('Qr Write');
+    await insertRegistrationOptions(db, event.id, [qr('https://forms.gle/qr-one')]);
+    await insertRegistrationOptions(db, event.id, [qr('https://forms.gle/qr-one')]);
+    assert.strictEqual((await optionsOf(event.id)).length, 1, 'a repeat is harmless');
+
+    // An existing caption row for the same normalized URL is neither replaced nor lowered by the QR draft.
+    await insertRegistrationOptions(db, event.id, [draft('https://tally.so/both', { label: 'Daftar' })]);
+    await unionRegistrationOptions(db, event.id, [qr('https://TALLY.so/both/')]);
+    // An existing IMAGE row is not promoted by it either, and a QR row is not promoted by a later caption link.
+    await insertRegistrationOptions(db, event.id, [draft('https://typeform.com/img', { source: 'IMAGE', lowConfidence: true })]);
+    await unionRegistrationOptions(db, event.id, [qr('https://typeform.com/img')]);
+    await unionRegistrationOptions(db, event.id, [draft('https://forms.gle/qr-one', { source: 'CAPTION' })]);
+    const rows = await optionsOf(event.id);
+    const by = (url: string) => rows.find((r) => r.url === url);
+    assert.deepStrictEqual([by('https://forms.gle/qr-one')?.source, by('https://forms.gle/qr-one')?.lowConfidence], ['QR', true]);
+    assert.deepStrictEqual([by('https://tally.so/both')?.source, by('https://tally.so/both')?.lowConfidence], ['CAPTION', false]);
+    assert.deepStrictEqual([by('https://typeform.com/img')?.source, by('https://typeform.com/img')?.lowConfidence], ['IMAGE', true]);
+    assert.strictEqual(rows.length, 3);
+
+    // A correction that sets `links` never deletes a QR row (the caption rows it no longer lists go).
+    await removeLinkOptionsNotListed(db, event.id, [{ url: 'https://example.com/other' }]);
+    assert.deepStrictEqual((await optionsOf(event.id)).map((r) => `${r.source}:${r.url}`), ['QR:https://forms.gle/qr-one']);
+
+    // A merge moves the QR row of the loser like any option, and an undo moves it back.
+    const winner = await makeEvent('Qr Merge Winner');
+    const { merge } = await mergeEvents(db, winner.id, event.id, moderator.id, null);
+    assert.deepStrictEqual((await optionsOf(winner.id)).map((r) => r.source), ['QR']);
+    await undoEventMerge(db, merge.id, moderator.id);
+    assert.deepStrictEqual((await optionsOf(event.id)).map((r) => r.source), ['QR']);
+  });
+
   await t.test('permanent delete of an event removes its options and nothing else\'s; a soft delete leaves them', async () => {
     const gone = await makeEvent('Gone');
     const kept = await makeEvent('Kept');
