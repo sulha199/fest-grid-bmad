@@ -18,7 +18,7 @@ run-name: Dedup Review Export ${{ inputs.run_tag }}
 # job summary holds counts only. The workflow reads no repository variable and no account identity.
 #
 # One-time setup (the owner does this in GitHub; nothing here can create it):
-#   1. Settings -> Environments -> New environment `dedup-review`, with Deployment branches limited
+#   1. Settings -> Environments -> environment `moderation` (shared by every moderator workflow), with Deployment branches limited
 #      to `master`, so a pushed branch cannot run edited code against the secret.
 #   2. In that environment, add the secret DEDUP_REVIEW_READONLY_DATABASE_URL: the URL of an existing
 #      READ-ONLY role that BYPASSES row level security (every table the export reads has RLS, so a plain
@@ -60,7 +60,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/master'
     timeout-minutes: 15
-    environment: dedup-review
+    environment: moderation
     # One group per run_tag: with a single fixed group GitHub keeps one pending run and cancels older
     # pending ones, which would silently drop a caller's tagged run.
     concurrency:
@@ -94,7 +94,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DEDUP_REVIEW_READONLY_DATABASE_URL }}
         run: |
           if [ -z "$DATABASE_URL" ]; then
-            echo "::error::The 'dedup-review' environment has no DEDUP_REVIEW_READONLY_DATABASE_URL secret. See the setup steps at the top of this workflow."
+            echo "::error::The 'moderation' environment has no DEDUP_REVIEW_READONLY_DATABASE_URL secret. See the setup steps at the top of this workflow."
             exit 1
           fi
 

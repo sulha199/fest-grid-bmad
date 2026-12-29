@@ -8216,7 +8216,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** a signed-in account that has not accepted the current legal version, **then** a screen after sign-in blocks the app until it is answered. It has a **required** checkbox, unchecked ("I accept the Terms of Service and have read the Privacy Policy", both linked), with "Continue" disabled until it is ticked, and "Sign out" for a user who does not accept.
 *   **And** the screen does not cover `/terms`, `/privacy`, `/login`, the widget, `/go/` or the other link pages.
-*   **And** the same screen has an **optional** checkbox, unchecked and visually separate: "I am 18 or older. Order the Discover list by my activity, including events I save (health events too)". It is shown only while the server switch is on.
+*   **And** **(Amended 2026-12-29, owner: a no must be a real choice)** the same screen asks "How should Discover be ordered?" with two options, nothing preselected: "By my interests" ("Events that fit me come first. I am 18 or older. Use my activity to order the list, including events I save (health events too)") and "By date" ("Don't use my activity to order the list"). It is asked only while the server switch is on and the account has no active personalization consent. While it is asked, "Continue" needs an answer: "By date" sends `personalization: false`, "By my interests" sends `true` with the 18+ confirmation; when it is not asked, `null` is sent. This replaces the optional, unchecked checkbox; the Settings confirmation keeps its 18+ checkbox.
 *   **And** the follow-up dialog of the login prompt, the view record and the time zone save wait until the screen is answered.
 *   **And** when the consent status cannot be loaded, the app is not blocked; it is checked again on the next page load (owner, 2026-12-27).
 *   **And** after accepting, the discovery queries, the pinned list and `getMySettings` are reset, so that an opt-in shows without a reload.
@@ -8225,7 +8225,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** the sign-in surface links both documents.
 *   **And** date order is used only when the flag `discovery-personalization` answers `control`; a flag that does not load leaves an opted-in user on the personal order (AD-69 rule 2). The rule `variant === "test"` and its tests change.
 *   **And** Terms and Privacy (English and Indonesian) describe the opt-in, the consent record, and that the current location is sent with the Discover list request. This story owns the legal text of the launch.
-*   **And** WCAG 2.2 AA with the three suites; English and Indonesian. The optional box is covered by component tests, because CI leaves the server switch unset.
+*   **And** WCAG 2.2 AA with the three suites; English and Indonesian. The order question is covered by component tests and by one browser test with a mocked settings answer, because CI leaves the server switch unset.
 
 **Depends on:** 17.1 deployed; the web parts of 15.7 to 15.10 merged (see the order note of this epic for the case that they are late).
 

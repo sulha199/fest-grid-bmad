@@ -115,6 +115,7 @@ test('rehostPostImage integration/unit tests', async (t) => {
     jobNotifyGraceSeconds: 45,
     jobNotifyMaxAgeMinutes: 60,
     maxSubscribedAccountsFreeUser: 5,
+    maxScoutFiltersFreeUser: 3,
     faceBlurMinRemainingTimeMs: 60000,
     blurFacesBeforeAi: false,
     apifyScrapingConfirmed: true,

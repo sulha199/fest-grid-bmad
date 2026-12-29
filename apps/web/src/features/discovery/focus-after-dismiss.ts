@@ -13,6 +13,16 @@ const toastActionSelector = (toastTestId: string) => `[data-sonner-toast][data-t
 /** After this long the placement is checked once more: Radix returns focus to the menu trigger in its own `setTimeout(0)`, which can run after ours. */
 const RECLAIM_MS = 60
 
+/**
+ * Runs `run` after `ms`, unless the DOM is gone by then. In a browser it never is; in a test run the environment can be torn down while a timer is
+ * still pending, and the `ReferenceError` it throws fails the whole run although every test passed.
+ */
+function later(run: () => void, ms: number): void {
+  window.setTimeout(() => {
+    if (typeof document !== "undefined") run()
+  }, ms)
+}
+
 /** The card wrapper that holds the open card menu (its trigger is the one with `aria-expanded="true"`), read before the menu closes. */
 export function findOpenMenuCard(root: ParentNode = document): HTMLElement | null {
   const trigger = root.querySelector<HTMLElement>(`${CARD} [data-event-actions-menu][aria-expanded="true"]`)
@@ -78,10 +88,10 @@ export function focusAfterDismiss(slot: number | null, toastTestId?: string): vo
     document.addEventListener("focusout", onFocusOut, true)
   }
 
-  window.setTimeout(place, 0)
+  later(place, 0)
   // Radix's own focus return to the trigger (a node that may now belong to the next card) can land after the placement above: place again only
   // when focus sits on `body` or on a menu trigger, never when the user has already moved on.
-  window.setTimeout(() => {
+  later(() => {
     const active = document.activeElement
     if (!active || active === document.body || active.closest("[data-event-actions-menu]")) place()
   }, RECLAIM_MS)
@@ -113,6 +123,6 @@ export function focusRestoredCard(slot: number | null): void {
     if (!link && heading && !heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1")
     ;(link ?? heading)?.focus()
   }
-  window.setTimeout(place, 0)
-  window.setTimeout(place, RECLAIM_MS)
+  later(place, 0)
+  later(place, RECLAIM_MS)
 }

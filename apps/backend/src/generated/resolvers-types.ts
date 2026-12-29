@@ -978,12 +978,14 @@ export type Mutation = {
   clearAccountDefaultLocation: SocialMediaAccountProfile;
   clearViewHistory: Scalars['Boolean']['output'];
   createApiKey: ApiKey;
+  createScoutFilter: ScoutFilter;
   createUserLocation: UserLocation;
   createWidget: Widget;
   deleteAIEventFilter: AiEventFilter;
   deleteApiKey: ApiKey;
   deleteEventPermanently: Scalars['Boolean']['output'];
   deleteOutboundLinkBlock: OutboundLinkBlock;
+  deleteScoutFilter: ScoutFilterChange;
   deleteUnprocessedPayload: Scalars['Boolean']['output'];
   deleteUserLocation: UserLocation;
   deleteWidget: Widget;
@@ -1051,6 +1053,7 @@ export type Mutation = {
    */
   undoEventMerge: Event;
   unregisterFcmToken: Scalars['Boolean']['output'];
+  updateScoutFilter: ScoutFilter;
   updateUserLocation: UserLocation;
   updateUserSettings: UserSettings;
   updateUserTimezone: Scalars['Boolean']['output'];
@@ -1094,6 +1097,11 @@ export type MutationCreateApiKeyArgs = {
 };
 
 
+export type MutationCreateScoutFilterArgs = {
+  input: ScoutFilterInput;
+};
+
+
 export type MutationCreateUserLocationArgs = {
   input: CreateUserLocationInput;
 };
@@ -1122,6 +1130,12 @@ export type MutationDeleteEventPermanentlyArgs = {
 
 
 export type MutationDeleteOutboundLinkBlockArgs = {
+  action: SoftDeleteAction;
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationDeleteScoutFilterArgs = {
   action: SoftDeleteAction;
   id: Scalars['ID']['input'];
 };
@@ -1377,6 +1391,12 @@ export type MutationUndoEventMergeArgs = {
 
 export type MutationUnregisterFcmTokenArgs = {
   token: Scalars['String']['input'];
+};
+
+
+export type MutationUpdateScoutFilterArgs = {
+  id: Scalars['ID']['input'];
+  input: ScoutFilterInput;
 };
 
 
@@ -1638,6 +1658,7 @@ export type Query = {
   myJobs: JobConnection;
   myLocations: Array<UserLocation>;
   myReports: Array<Report>;
+  myScoutFilters: ScoutFilterList;
   mySettings: UserSettings;
   mySubscriptions: Array<Subscription>;
   myWidgets: Array<Widget>;
@@ -2116,6 +2137,69 @@ export type ScheduleStage =
 export type ScheduleTimezoneStatus =
   | 'NEEDS_CLARIFICATION'
   | 'RESOLVED';
+
+export type ScoutFilter = {
+  __typename?: 'ScoutFilter';
+  categories: Array<EventCategory>;
+  createdAt: Scalars['String']['output'];
+  deletedAt?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  keyword?: Maybe<Scalars['String']['output']>;
+  location?: Maybe<ScoutFilterLocation>;
+  notificationRequested: Scalars['Boolean']['output'];
+  position: Scalars['Int']['output'];
+  time?: Maybe<ScoutTimeWindow>;
+  types: Array<EventType>;
+  updatedAt: Scalars['String']['output'];
+};
+
+export type ScoutFilterChange = {
+  __typename?: 'ScoutFilterChange';
+  filter: ScoutFilter;
+  interestChange: FeatureInterestChange;
+};
+
+export type ScoutFilterInput = {
+  categories?: InputMaybe<Array<EventCategory>>;
+  keyword?: InputMaybe<Scalars['String']['input']>;
+  location?: InputMaybe<ScoutFilterLocationInput>;
+  time?: InputMaybe<ScoutTimeWindow>;
+  types?: InputMaybe<Array<EventType>>;
+};
+
+export type ScoutFilterList = {
+  __typename?: 'ScoutFilterList';
+  items: Array<ScoutFilter>;
+  limit?: Maybe<Scalars['Int']['output']>;
+};
+
+export type ScoutFilterLocation = {
+  __typename?: 'ScoutFilterLocation';
+  coordinates?: Maybe<Coordinates>;
+  kind: ScoutLocationKind;
+  label?: Maybe<Scalars['String']['output']>;
+  locationPreferenceId?: Maybe<Scalars['ID']['output']>;
+  radiusMeters: Scalars['Int']['output'];
+};
+
+export type ScoutFilterLocationInput = {
+  coordinates?: InputMaybe<CoordinatesInput>;
+  kind: ScoutLocationKind;
+  label?: InputMaybe<Scalars['String']['input']>;
+  locationPreferenceId?: InputMaybe<Scalars['ID']['input']>;
+  radiusMeters: Scalars['Int']['input'];
+};
+
+export type ScoutLocationKind =
+  | 'CURRENT_POSITION'
+  | 'PICKED_PLACE'
+  | 'SAVED_LOCATION';
+
+export type ScoutTimeWindow =
+  | 'NEXT_7_DAYS'
+  | 'THIS_MONTH'
+  | 'THIS_WEEKEND'
+  | 'TODAY';
 
 export type ScraperActorRun = {
   __typename?: 'ScraperActorRun';
@@ -2643,6 +2727,14 @@ export type ResolversTypes = ResolversObject<{
   Schedule: ResolverTypeWrapper<ScheduleParent>;
   ScheduleStage: ScheduleStage;
   ScheduleTimezoneStatus: ScheduleTimezoneStatus;
+  ScoutFilter: ResolverTypeWrapper<Omit<ScoutFilter, 'location'> & { location?: Maybe<ResolversTypes['ScoutFilterLocation']> }>;
+  ScoutFilterChange: ResolverTypeWrapper<Omit<ScoutFilterChange, 'filter'> & { filter: ResolversTypes['ScoutFilter'] }>;
+  ScoutFilterInput: ScoutFilterInput;
+  ScoutFilterList: ResolverTypeWrapper<Omit<ScoutFilterList, 'items'> & { items: Array<ResolversTypes['ScoutFilter']> }>;
+  ScoutFilterLocation: ResolverTypeWrapper<Omit<ScoutFilterLocation, 'coordinates'> & { coordinates?: Maybe<ResolversTypes['Coordinates']> }>;
+  ScoutFilterLocationInput: ScoutFilterLocationInput;
+  ScoutLocationKind: ScoutLocationKind;
+  ScoutTimeWindow: ScoutTimeWindow;
   ScraperActorRun: ResolverTypeWrapper<ScraperActorRun>;
   SetAccountDefaultLocationInput: SetAccountDefaultLocationInput;
   SocialMediaAccountProfile: ResolverTypeWrapper<SocialMediaAccountProfileParent>;
@@ -2793,6 +2885,12 @@ export type ResolversParentTypes = ResolversObject<{
   ResolvedAIEventFilterResult: Omit<ResolvedAiEventFilterResult, 'resolvedFilter'> & { resolvedFilter: ResolversParentTypes['EventFilter'] };
   RetryJobResult: RetryJobResult;
   Schedule: ScheduleParent;
+  ScoutFilter: Omit<ScoutFilter, 'location'> & { location?: Maybe<ResolversParentTypes['ScoutFilterLocation']> };
+  ScoutFilterChange: Omit<ScoutFilterChange, 'filter'> & { filter: ResolversParentTypes['ScoutFilter'] };
+  ScoutFilterInput: ScoutFilterInput;
+  ScoutFilterList: Omit<ScoutFilterList, 'items'> & { items: Array<ResolversParentTypes['ScoutFilter']> };
+  ScoutFilterLocation: Omit<ScoutFilterLocation, 'coordinates'> & { coordinates?: Maybe<ResolversParentTypes['Coordinates']> };
+  ScoutFilterLocationInput: ScoutFilterLocationInput;
   ScraperActorRun: ScraperActorRun;
   SetAccountDefaultLocationInput: SetAccountDefaultLocationInput;
   SocialMediaAccountProfile: SocialMediaAccountProfileParent;
@@ -3337,12 +3435,14 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   clearAccountDefaultLocation?: Resolver<ResolversTypes['SocialMediaAccountProfile'], ParentType, ContextType, RequireFields<MutationClearAccountDefaultLocationArgs, 'accountId'>>;
   clearViewHistory?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   createApiKey?: Resolver<ResolversTypes['ApiKey'], ParentType, ContextType, RequireFields<MutationCreateApiKeyArgs, 'input'>>;
+  createScoutFilter?: Resolver<ResolversTypes['ScoutFilter'], ParentType, ContextType, RequireFields<MutationCreateScoutFilterArgs, 'input'>>;
   createUserLocation?: Resolver<ResolversTypes['UserLocation'], ParentType, ContextType, RequireFields<MutationCreateUserLocationArgs, 'input'>>;
   createWidget?: Resolver<ResolversTypes['Widget'], ParentType, ContextType, RequireFields<MutationCreateWidgetArgs, 'input'>>;
   deleteAIEventFilter?: Resolver<ResolversTypes['AIEventFilter'], ParentType, ContextType, RequireFields<MutationDeleteAiEventFilterArgs, 'action' | 'id'>>;
   deleteApiKey?: Resolver<ResolversTypes['ApiKey'], ParentType, ContextType, RequireFields<MutationDeleteApiKeyArgs, 'action' | 'id'>>;
   deleteEventPermanently?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationDeleteEventPermanentlyArgs, 'id'>>;
   deleteOutboundLinkBlock?: Resolver<ResolversTypes['OutboundLinkBlock'], ParentType, ContextType, RequireFields<MutationDeleteOutboundLinkBlockArgs, 'action' | 'id'>>;
+  deleteScoutFilter?: Resolver<ResolversTypes['ScoutFilterChange'], ParentType, ContextType, RequireFields<MutationDeleteScoutFilterArgs, 'action' | 'id'>>;
   deleteUnprocessedPayload?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationDeleteUnprocessedPayloadArgs, 'payloadId'>>;
   deleteUserLocation?: Resolver<ResolversTypes['UserLocation'], ParentType, ContextType, RequireFields<MutationDeleteUserLocationArgs, 'action' | 'id'>>;
   deleteWidget?: Resolver<ResolversTypes['Widget'], ParentType, ContextType, RequireFields<MutationDeleteWidgetArgs, 'action' | 'id'>>;
@@ -3388,6 +3488,7 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   triggerAccountScrape?: Resolver<ResolversTypes['TriggerAccountScrapeResult'], ParentType, ContextType, RequireFields<MutationTriggerAccountScrapeArgs, 'accountId'>>;
   undoEventMerge?: Resolver<ResolversTypes['Event'], ParentType, ContextType, RequireFields<MutationUndoEventMergeArgs, 'mergeId'>>;
   unregisterFcmToken?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationUnregisterFcmTokenArgs, 'token'>>;
+  updateScoutFilter?: Resolver<ResolversTypes['ScoutFilter'], ParentType, ContextType, RequireFields<MutationUpdateScoutFilterArgs, 'id' | 'input'>>;
   updateUserLocation?: Resolver<ResolversTypes['UserLocation'], ParentType, ContextType, RequireFields<MutationUpdateUserLocationArgs, 'id' | 'input'>>;
   updateUserSettings?: Resolver<ResolversTypes['UserSettings'], ParentType, ContextType, RequireFields<MutationUpdateUserSettingsArgs, 'input'>>;
   updateUserTimezone?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationUpdateUserTimezoneArgs, 'timezone'>>;
@@ -3546,6 +3647,7 @@ export type QueryResolvers<ContextType = GraphQLContext, ParentType extends Reso
   myJobs?: Resolver<ResolversTypes['JobConnection'], ParentType, ContextType, RequireFields<QueryMyJobsArgs, 'first' | 'onlyEnded'>>;
   myLocations?: Resolver<Array<ResolversTypes['UserLocation']>, ParentType, ContextType>;
   myReports?: Resolver<Array<ResolversTypes['Report']>, ParentType, ContextType>;
+  myScoutFilters?: Resolver<ResolversTypes['ScoutFilterList'], ParentType, ContextType>;
   mySettings?: Resolver<ResolversTypes['UserSettings'], ParentType, ContextType>;
   mySubscriptions?: Resolver<Array<ResolversTypes['Subscription']>, ParentType, ContextType>;
   myWidgets?: Resolver<Array<ResolversTypes['Widget']>, ParentType, ContextType>;
@@ -3741,6 +3843,42 @@ export type ScheduleResolvers<ContextType = GraphQLContext, ParentType extends R
   timezoneStatus?: Resolver<Maybe<ResolversTypes['ScheduleTimezoneStatus']>, ParentType, ContextType>;
   title?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   updatedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ScoutFilterResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['ScoutFilter'] = ResolversParentTypes['ScoutFilter']> = ResolversObject<{
+  categories?: Resolver<Array<ResolversTypes['EventCategory']>, ParentType, ContextType>;
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  deletedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  keyword?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  location?: Resolver<Maybe<ResolversTypes['ScoutFilterLocation']>, ParentType, ContextType>;
+  notificationRequested?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  position?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  time?: Resolver<Maybe<ResolversTypes['ScoutTimeWindow']>, ParentType, ContextType>;
+  types?: Resolver<Array<ResolversTypes['EventType']>, ParentType, ContextType>;
+  updatedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ScoutFilterChangeResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['ScoutFilterChange'] = ResolversParentTypes['ScoutFilterChange']> = ResolversObject<{
+  filter?: Resolver<ResolversTypes['ScoutFilter'], ParentType, ContextType>;
+  interestChange?: Resolver<ResolversTypes['FeatureInterestChange'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ScoutFilterListResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['ScoutFilterList'] = ResolversParentTypes['ScoutFilterList']> = ResolversObject<{
+  items?: Resolver<Array<ResolversTypes['ScoutFilter']>, ParentType, ContextType>;
+  limit?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ScoutFilterLocationResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['ScoutFilterLocation'] = ResolversParentTypes['ScoutFilterLocation']> = ResolversObject<{
+  coordinates?: Resolver<Maybe<ResolversTypes['Coordinates']>, ParentType, ContextType>;
+  kind?: Resolver<ResolversTypes['ScoutLocationKind'], ParentType, ContextType>;
+  label?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  locationPreferenceId?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  radiusMeters?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -4025,6 +4163,10 @@ export type Resolvers<ContextType = GraphQLContext> = ResolversObject<{
   ResolvedAIEventFilterResult?: ResolvedAiEventFilterResultResolvers<ContextType>;
   RetryJobResult?: RetryJobResultResolvers<ContextType>;
   Schedule?: ScheduleResolvers<ContextType>;
+  ScoutFilter?: ScoutFilterResolvers<ContextType>;
+  ScoutFilterChange?: ScoutFilterChangeResolvers<ContextType>;
+  ScoutFilterList?: ScoutFilterListResolvers<ContextType>;
+  ScoutFilterLocation?: ScoutFilterLocationResolvers<ContextType>;
   ScraperActorRun?: ScraperActorRunResolvers<ContextType>;
   SocialMediaAccountProfile?: SocialMediaAccountProfileResolvers<ContextType>;
   SocialMediaAccountProfileConnection?: SocialMediaAccountProfileConnectionResolvers<ContextType>;

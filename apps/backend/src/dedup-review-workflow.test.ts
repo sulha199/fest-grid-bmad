@@ -140,10 +140,10 @@ test('dedup-review-apply workflow (text checks)', async (t) => {
     assert.ok(extractRunBodies(text).length >= 12, 'the scan found the run bodies');
   });
 
-  await t.test('environments are static: none for the input check, dedup-review for validate, dedup-review-live for apply', () => {
+  await t.test('environments are static: none for the input check, moderation for validate and apply', () => {
     assert.ok(!/environment:/.test(jobs.inputs));
-    assert.match(jobs.validate, /\n\s+environment: dedup-review\n/);
-    assert.match(jobs.apply, /\n\s+environment: dedup-review-live\n/);
+    assert.match(jobs.validate, /\n\s+environment: moderation\n/);
+    assert.match(jobs.apply, /\n\s+environment: moderation\n/);
   });
 
   await t.test('each database secret appears only in its own job, only as a DATABASE_URL value, and never behind a fallback', () => {
@@ -202,7 +202,7 @@ test('dedup-review-apply workflow (text checks)', async (t) => {
     assert.ok(!jobs.inputs.includes('vars.'), 'the input check still reads no variable');
   });
 
-  await t.test('the inputs job rejects a bad ref, mode, live, hash, tag and decisions before anyone is asked to approve', () => {
+  await t.test('the inputs job rejects a bad ref, mode, live, hash, tag and decisions before a job holds a credential', () => {
     const body = jobs.inputs;
     assert.ok(body.includes('[[ "$INVOKER_HASH" =~ ^[0-9a-fA-F]{64}$ ]]') && body.includes('[[ "$RUN_TAG" =~ ^[A-Za-z0-9._-]{1,64}$ ]]'), 'whole-value regexes (grep would match one line of a multi-line value)');
     assert.ok(body.includes('"$MODE" = validate') && body.includes('"$LIVE" = true'));
@@ -230,7 +230,7 @@ test('dedup-review-apply workflow (text checks)', async (t) => {
     assert.match(squash(jobs.inputs), /if ! other=\$\(printf '%s' "\$DECISIONS" \| jq -r .*\); then echo "::error::The decisions could not be checked for rejects\."/, 'a jq failure stops the run: the check fails closed');
     assert.ok(!jobs.inputs.includes('vars.') && !jobs.inputs.includes('secrets.'), 'the input check still uses no variable or secret');
     assert.ok(jobs.validate.includes('ALLOW_REJECTS: ${{ inputs.allow_rejects }}') && jobs.validate.includes('args+=(--allow-rejects)'));
-    assert.ok(!jobs.validate.includes('DEDUP_REVIEW_REJECT_ENABLED'), 'validate runs where the owner variable is not visible');
+    assert.ok(!jobs.validate.includes('DEDUP_REVIEW_REJECT_ENABLED'), 'validate does not read the owner variable');
     assert.ok(jobs.apply.includes('REJECT_ENABLED: ${{ vars.DEDUP_REVIEW_REJECT_ENABLED }}') && jobs.apply.includes('DEDUP_REVIEW_REJECT_ENABLED: ${{ vars.DEDUP_REVIEW_REJECT_ENABLED }}'), 'the switch step and the script both get the variable');
     assert.ok(jobs.apply.includes('args+=(--allow-rejects)'));
     assert.ok(jobs.apply.indexOf('- name: Check the reject switch\n') > 0 && jobs.apply.indexOf('- name: Check the reject switch\n') < jobs.apply.indexOf('- name: Checkout Repository\n'), 'the switch is read before any code is fetched');
@@ -247,7 +247,7 @@ test('dedup-review-apply workflow (text checks)', async (t) => {
     assert.match(inputsBlock, /allow_floor_override:\n(?:\s+.*\n)*?\s+type: boolean\n\s+default: false/, 'allow_floor_override is a boolean that is off by default');
     assert.ok(jobs.inputs.includes('ALLOW_FLOOR_OVERRIDE: ${{ inputs.allow_floor_override }}'));
     assert.ok(jobs.validate.includes('ALLOW_FLOOR_OVERRIDE: ${{ inputs.allow_floor_override }}') && jobs.validate.includes('args+=(--allow-floor-override)'), 'validate judges overrides, so it gets the flag');
-    assert.ok(!jobs.validate.includes('DEDUP_REVIEW_FLOOR_OVERRIDE_ENABLED') && !/vars\.(?!DEDUP_REVIEW_PER_(RUN|DAY|DAY_REJECT)_CAP)/.test(jobs.validate), 'validate runs where the owner variable is not visible');
+    assert.ok(!jobs.validate.includes('DEDUP_REVIEW_FLOOR_OVERRIDE_ENABLED') && !/vars\.(?!DEDUP_REVIEW_PER_(RUN|DAY|DAY_REJECT)_CAP)/.test(jobs.validate), 'validate does not read the owner variable');
     assert.ok(jobs.apply.includes('FLOOR_OVERRIDE_ENABLED: ${{ vars.DEDUP_REVIEW_FLOOR_OVERRIDE_ENABLED }}') && jobs.apply.includes('DEDUP_REVIEW_FLOOR_OVERRIDE_ENABLED: ${{ vars.DEDUP_REVIEW_FLOOR_OVERRIDE_ENABLED }}'), 'the switch step and the script both get the variable');
     assert.ok(jobs.apply.includes('args+=(--allow-floor-override)'));
     const stepAt = jobs.apply.indexOf('- name: Check the floor override switch\n');

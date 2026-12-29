@@ -3237,10 +3237,20 @@ This document defines the core architectural invariants for the FestDaily applic
     `dedup-review-apply.ts` with `lib/events/dedup-review-*.ts`; the judge, floor and caps in
     `packages/domain/src/events/dedup-review-evidence.ts` and `dedup-review-apply.ts`;
     `resolveSuggestedMatch()` and `mergeEvents()` (AD-30 Rule 9); the columns
-    `event_match_candidates.resolved_via` and `event_merges.performed_via`; the GitHub environments
-    `dedup-review` and `dedup-review-live`; PRD 3.7 (Matching) and 3.9.3 (Moderator Tools). Design
+    `event_match_candidates.resolved_via` and `event_merges.performed_via`; the GitHub environment
+    `moderation` (until 2026-12-29: `dedup-review` and `dedup-review-live`); PRD 3.7 (Matching) and 3.9.3 (Moderator Tools). Design
     record: `_bmad-output/specs/ai-dedup-review/DESIGN.md`. Interacts with AD-30 Rules 7 and 9, AD-34
     (the scrape gate is a separate rule) and AD-40 (a write-free preview, unrelated).
+*   **Amended 2026-12-29 (one environment, no reviewer):** on the owner's instruction every moderator workflow (the
+    two here and `moderation-bridge.yml`) runs in the one GitHub environment `moderation`, limited to `master`, with no
+    required reviewer. A dispatched `apply` run, live or dry, starts at once. Below, read `moderation` wherever
+    `dedup-review` or `dedup-review-live` is named. This replaces every statement that a run waits for the owner's
+    approval, that the approval releases the credential or is an independent check (Rules 6 and 7), and that the write
+    secret sits in an environment of its own. What remains: the branch rule, the reviewed `master`, each job naming
+    only its own secret (`moderation-environment.test.ts`), the floor, the caps, the kill switch and the reject and
+    override variables. The override variable starts off and is turned on only while an attended session runs; the
+    reject variable stays on. The owner accepted that a merge now needs no click (it can be undone with
+    `undoEventMerge`) and neither does a reject (reopened by SQL only).
 *   **Amended 2026-12-26:** the owner's instruction is that the moderator skills decide and escalate only what they
     cannot decide. (a) The dedup accepts that `validate` calls eligible are applied live without asking, in scheduled
     sessions too; rejects and floor overrides keep their attended rules below, and the environment's reviewer and kill
@@ -4400,7 +4410,7 @@ This document defines the core architectural invariants for the FestDaily applic
 *   **Prevents:** use of a person's activity without a record that they agreed; a consent screen that the client alone enforces.
 *   **Rule:**
     1.  The API decides whether the current legal version is accepted; the web only shows the screen.
-    2.  Terms acceptance is required; personalization consent is a separate, optional, unchecked choice with an 18+ confirmation. No birth date is stored.
+    2.  Terms acceptance is required; personalization consent is a separate choice with an 18+ confirmation, and refusing it costs nothing. **(Amended 2026-12-29, owner)** The consent screen asks it as two options with nothing preselected and needs one of them; a no is sent as `personalization: false`. No birth date is stored.
     3.  Turning personalization on writes a `PERSONALIZATION` consent; turning it off sets `withdrawn_at`. History of consents is kept, not overwritten.
     4.  **(Amended 2026-12-27, owner, Epic 17 readiness)** At launch the API enforces the personalization consent: without an active one it refuses to turn personalization on. Terms acceptance is reported by the API and enforced by the screen only; refusing other writes is `FIND-261227-s2r`. The legal version is one constant, separate from the documents' `lastUpdated`, raised only for a material change.
 

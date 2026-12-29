@@ -12,7 +12,7 @@ vi.mock("@/lib/graphql-client", () => ({ graphqlClient: { request: vi.fn() } }))
 class MockResizeObserver { observe() {} unobserve() {} disconnect() {} }
 global.ResizeObserver = MockResizeObserver;
 
-import { render, screen, cleanup, waitFor, within } from '@testing-library/react';
+import { act, render, screen, cleanup, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, afterEach } from 'vitest';
 import { graphqlClient } from '@/lib/graphql-client';
@@ -24,11 +24,11 @@ describe('keyboard: consent screen and Settings confirmation (Story 17.1a)', () 
     vi.mocked(graphqlClient.request).mockReset();
   });
 
-  it('focus starts on the heading; Tab goes required box, Terms, Privacy, optional box, Continue (once enabled), Sign out, then stays inside; Escape does nothing', async () => {
+  it('focus starts on the heading; Tab goes required box, Terms, Privacy, the order question, Continue (once answered), Sign out, then stays inside; Escape does nothing', async () => {
     const user = userEvent.setup();
     render(<ConsentScreenHarness />);
     const dialog = await screen.findByRole('dialog');
-    await screen.findByRole('checkbox', { name: /I am 18 or older/ });
+    await screen.findByRole('radiogroup', { name: 'How should Discover be ordered?' });
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Before you continue' })).toHaveFocus());
 
     await user.tab();
@@ -40,7 +40,10 @@ describe('keyboard: consent screen and Settings confirmation (Story 17.1a)', () 
     await user.tab();
     expect(screen.getByRole('link', { name: /Privacy Policy/ })).toHaveFocus();
     await user.tab();
-    expect(screen.getByRole('checkbox', { name: /I am 18 or older/ })).toHaveFocus();
+    expect(screen.getByRole('radio', { name: /By my interests/ })).toHaveFocus();
+    expect(screen.getByRole('radio', { name: /By my interests/ })).not.toBeChecked();
+    await user.keyboard(' ');
+    expect(screen.getByRole('radio', { name: /By my interests/ })).toBeChecked();
     await user.tab();
     expect(screen.getByRole('button', { name: 'Continue' })).toHaveFocus();
     await user.tab();
@@ -53,19 +56,30 @@ describe('keyboard: consent screen and Settings confirmation (Story 17.1a)', () 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it('Continue is skipped while disabled: Tab from the optional box goes to Sign out', async () => {
+  it('Continue is skipped while disabled: Tab from the unanswered question goes to Sign out', async () => {
     const user = userEvent.setup();
     render(<ConsentScreenHarness />);
-    await screen.findByRole('checkbox', { name: /I am 18 or older/ });
-    screen.getByRole('checkbox', { name: /I am 18 or older/ }).focus();
+    await screen.findByRole('radiogroup', { name: 'How should Discover be ordered?' });
+    act(() => screen.getByRole('radio', { name: /By my interests/ }).focus());
     await user.tab();
     expect(screen.getByRole('button', { name: 'Sign out' })).toHaveFocus();
+  });
+
+  it('arrow keys move the choice between the two options', async () => {
+    const user = userEvent.setup();
+    render(<ConsentScreenHarness />);
+    await screen.findByRole('radiogroup', { name: 'How should Discover be ordered?' });
+    act(() => screen.getByRole('radio', { name: /By my interests/ }).focus());
+    await user.keyboard('{ArrowDown>}');
+    await waitFor(() => expect(screen.getByRole('radio', { name: /By date/ })).toBeChecked());
+    await user.keyboard('{/ArrowDown}');
+    expect(screen.getByRole('radio', { name: /By my interests/ })).not.toBeChecked();
   });
 
   it('after a failed save the alert is announced and focus is back on Continue (it was lost while the controls were disabled); a changed version puts it on the required box', async () => {
     const user = userEvent.setup();
     render(<ConsentScreenHarness />);
-    await driveAccept(user, 'error', { tickOptional: true });
+    await driveAccept(user, 'error', { personal: true });
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not save. Try again.');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toHaveFocus());
     cleanup();
