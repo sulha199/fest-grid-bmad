@@ -8,7 +8,7 @@ baseline_commit: b0efc8da97d21399846c42dff2d40338deb21e16
 
 - Epic: 11
 - Story ID: 11.39 (sprint-status key `11-39-add-the-public-service-type-set-from-the-post-extraction-call-through-the-replay-gate`)
-- Status: review (phase 1, the code and its tests, 2026-12-27; phase 2, the owner's gate, run 2026-12-29: PASS, fingerprints recorded; the recall limit of AC 13 waived by the owner, see the Gate run record)
+- Status: done (owner, 2026-12-29; phase 1, the code and its tests, 2026-12-27; phase 2, the owner's gate, run 2026-12-29: PASS, fingerprints recorded; the recall limit of AC 13 waived by the owner, see the Gate run record)
 - Process tier: Full (GraphQL schema change; post-extraction prompt and schema change)
 - Where: local (the replay gate runs real posts with images on the owner's key; the dev agent never makes a live call, never connects to production and never asks for a key)
 - Slice: L15, stage 2, **phase 1: the code, its tests and the story record**. The replay gate is **phase 2 and belongs to the owner**. Branch `claude/p-11-39`. The owner merges; no agent merges (a merge to master deploys production).

@@ -8,7 +8,7 @@ baseline_commit: 0c449e158b508f7de7816ce7467d6ade10838dec
 
 - Epic: 11
 - Story ID: 11.39a (sprint-status key `11-39a-let-the-replay-gate-ab-a-second-call-change`)
-- Status: review
+- Status: done (owner, 2026-12-29)
 - Process tier: Full (a release gate; code and documents only)
 - Where: local, slice L15, after Story 11.38 and before the gate run of Story 11.39. **No live model call, no key, no vendor token, no production read, no AWS, no writer credential, not even in a test**: the tool is built and tested offline with fictional recordings and an injected fake client. Its first live use is the owner's gate run of Story 11.39.
 - Branch: `claude/p-11-39a` (a pipeline child). The owner merges; no agent merges (a merge to master deploys production). The story is never set to `done` by an agent.
