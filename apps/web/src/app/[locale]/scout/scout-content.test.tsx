@@ -407,7 +407,7 @@ describe('Scout page: add rules (AC 5, 6)', () => {
     expect(screen.queryByRole('button', { name: 'Filters' })).toBeNull()
     expect(screen.getByRole('heading', { name: 'Your filters' })).toHaveClass('sr-only')
     expect(block.querySelector('ul')).toHaveClass('grid-cols-3')
-    expect(block.querySelectorAll('[data-scout-filter-or]')).toHaveLength(1)
+    expect(block.querySelectorAll('[data-scout-filter-or]')).toHaveLength(2) // 1 or 2 or the empty slot
   })
 
   it('desktop, slots are the limit, not the number three', async () => {

@@ -18,7 +18,7 @@
 
 - **Bell per filter row**, also shown while the filter is open. It replaces the one page-wide notify button.
 - **Phone:** only the filters that exist, with an add button under them. The button carries the PRO mark only at the limit.
-- **Desktop:** three filter slots (empty ones are placeholders) and a PRO add button. **Exception (owner, 2026-12-30, mockup "Kosong"):** with no filter at all, phone and desktop show only the empty-state card with its one button: no header, no add button, no slots, no PRO mark.
+- **Desktop:** three filter slots (empty ones are placeholders) and a PRO add button. **Exception (owner, 2026-12-30, mockup "Kosong"):** with no filter at all, phone and desktop show only the empty-state card with its one button: no header, no add button, no slots, no PRO mark. **Layout (frame "Desktop" of `mockups/03-menu-desktop-coming-soon.png`, built 2026-12-30):** the slots are three cards side by side with "or" between them; the add button stands at the top right beside the page title; the phone's "my filters" header and hide/show button are not shown.
 - **Day labels** separate the results: by the date the event is sorted by, and an event that is still running sits under a label for its **end date** ("Still running · ends today", "Still running · ends 5 Jan"), above today's.
 - **No "Segarkan" button.** The owner asks why it is needed with a good cache; the architecture step confirms that no case needs it.
 - **Shared coming-soon component** (popup) with a "tell me when it is built" button, and two-stage tracking.

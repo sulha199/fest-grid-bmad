@@ -146,7 +146,13 @@ export function ScoutFilterRows({ status, rows, limit, isDesktop, onEdit, onNew,
               </li>
             ))}
             {Array.from({ length: emptySlots }).map((_, index) => (
-              <li key={`slot-${index}`}>
+              <li key={`slot-${index}`} className="relative">
+                {/* The illustration puts "or" before an empty card too, when something comes before it. */}
+                {rows.length + index > 0 && (
+                  <p className={`absolute text-center font-mono text-xs font-bold uppercase tracking-wide text-foreground ${orPlacement(rows.length + index) === 'above' ? 'inset-x-0 bottom-full mb-1.5' : 'right-full top-1/2 w-10 -translate-y-1/2'}`} data-scout-filter-or>
+                    {t('rowOr')}
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={onNew}
