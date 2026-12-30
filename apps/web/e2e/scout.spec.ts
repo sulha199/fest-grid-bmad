@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { mockChangingScoutList, mockScoutPageApi } from './helpers/scout-page';
+import { madeUpFilter } from './helpers/scout-editor';
 
 /**
  * Story 16.10 (AC 21): the critical flow of the Scout page, signed in as the plain user (`E2E_FAKE_AUTH=1` or
@@ -40,6 +41,37 @@ test.describe('Scout page', () => {
     await expect(page).toHaveURL(/\/en\/scout$/);
     await expect(page.getByText('Fictional Parade', { exact: true }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /^Edit filter 1/ })).toBeVisible();
+  });
+
+  // Story 16.11 (B7, Task 16): the bell. Nothing is sent to anyone (PRO, not built): the popup records the request and the row shows it.
+  test('the bell: on from a row through the popup, the row shows it, and delete then undo keep it', async ({ page }) => {
+    await mockScoutPageApi(page, [madeUpFilter('made-up-filter-1', 1, 'Fictional Parade')]);
+    await page.goto('/en/scout');
+    const bell = page.getByRole('button', { name: 'Notifications for filter 1, PRO' });
+    await expect(bell).toBeVisible({ timeout: 15000 });
+    await expect(bell).toHaveAttribute('aria-pressed', 'false');
+    await expect(bell).toHaveCSS('min-height', '44px');
+
+    // The bell is its own control: pressing it opens the popup, not the editor.
+    await bell.click();
+    const popup = page.getByRole('dialog', { name: 'Filter notifications are coming soon' });
+    await expect(popup).toBeVisible();
+    await expect(page.getByRole('dialog', { name: /^Filter \d/ })).toBeHidden();
+    await popup.getByRole('switch').click();
+    await expect(popup.getByRole('switch')).toBeChecked();
+    await page.keyboard.press('Escape');
+    await expect(popup).toBeHidden();
+    await expect(bell).toBeFocused();
+    await expect(bell).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText('Notifications are waiting for the feature')).toBeVisible();
+
+    // Delete from the editor, then Undo: the bell value comes back with the filter.
+    await page.getByRole('button', { name: /^Edit filter 1/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Filter 1' });
+    await sheet.getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    const back = page.getByRole('button', { name: 'Notifications for filter 1, PRO' });
+    await expect(back).toHaveAttribute('aria-pressed', 'true');
   });
 
   // AC 21: the list is replaced behind the page. Only a real layout shows whether the card stays: jsdom gives every box a made-up position.

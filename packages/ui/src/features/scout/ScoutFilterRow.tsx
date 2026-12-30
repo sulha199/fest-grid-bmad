@@ -4,6 +4,7 @@ import * as React from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { Button } from '../../core/ui/button';
 import { cn } from '../../lib/utils';
+import { ScoutBellButton } from './ScoutBellButton';
 import type { ScoutFilterRowProps } from './ScoutFilterRow.types';
 
 const NUMBER_CLASS = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-md border-2 border-ink bg-brand font-mono text-sm font-bold text-brand-foreground';
@@ -14,8 +15,9 @@ const NUMBER_CLASS = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-
  * text under it (never colour alone) and the button points at it. The unreadable variant has no edit button: it says so and offers Delete.
  * Every part is `ph-no-capture` (AD-73 rule 10).
  */
-export function ScoutFilterRow({ number, title, detail, problem, variant = 'filter', onEdit, onDelete, showOr = false, labels, layout = 'row', orPlacement = 'before', className }: ScoutFilterRowProps) {
+export function ScoutFilterRow({ number, title, detail, problem, variant = 'filter', onEdit, onDelete, bell, showOr = false, labels, layout = 'row', orPlacement = 'before', className }: ScoutFilterRowProps) {
   const problemId = React.useId();
+  const waitingId = React.useId();
   const unreadable = variant === 'unreadable';
   const card = layout === 'card';
   const summary = (
@@ -67,7 +69,18 @@ export function ScoutFilterRow({ number, title, detail, problem, variant = 'filt
             {summary}
           </button>
         )}
+        {/* Story 16.11: the bell is a SIBLING of the edit button (never inside it): two controls, tab order edit then bell. Not for the unreadable row. */}
+        {bell && !unreadable && (
+          <div className="flex shrink-0 items-start pe-3 pt-3">
+            <ScoutBellButton {...bell} waitingId={waitingId} />
+          </div>
+        )}
       </div>
+      {bell && !unreadable && bell.requested && (
+        <p id={waitingId} className="mt-1.5 text-sm font-semibold text-muted-foreground">
+          {bell.waitingText}
+        </p>
+      )}
       {problem && (
         <p id={problemId} className="mt-1.5 flex items-start gap-1.5 text-sm font-semibold text-destructive-text">
           <TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />

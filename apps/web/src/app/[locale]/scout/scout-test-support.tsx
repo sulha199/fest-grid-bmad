@@ -24,6 +24,8 @@ export interface FakeFilter {
   keyword?: string | null
   time?: string | null
   location?: Record<string, unknown> | null
+  /** Story 16.11: the bell (default off). */
+  notificationRequested?: boolean
   /** Replace the whole item (an unreadable one). */
   raw?: Record<string, unknown>
 }
@@ -35,7 +37,7 @@ export const pickedPlace = (radiusMeters = 5000, lat = FICTIONAL_LAT, lng = FICT
 export function filterItem(f: FakeFilter) {
   return f.raw ?? {
     id: f.id, position: f.position, types: f.types ?? [], categories: f.categories ?? [], keyword: f.keyword === undefined ? FICTIONAL_KEYWORD : f.keyword,
-    time: f.time ?? null, location: f.location ?? null, notificationRequested: false, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+    time: f.time ?? null, location: f.location ?? null, notificationRequested: f.notificationRequested ?? false, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
   }
 }
 
@@ -89,10 +91,14 @@ export interface FakeApi {
   filtersGate: Promise<void> | null
   /** Answer a `deleteScoutFilter` RESTORE with the cap error. */
   restoreAtCap: boolean
+  /** Story 16.11: answer `setScoutFilterNotification` with an error. */
+  failBell: boolean
+  /** The filter of the last DELETE (its bell decides what a RESTORE answers). */
+  lastDeleted: FakeFilter | null
 }
 
 export function newApi(): FakeApi {
-  return { filters: [], limit: 3, locations: [], events: [], log: [], variables: [], failFilters: false, failLocations: false, failIds: false, failCards: false, filtersGate: null, restoreAtCap: false }
+  return { filters: [], limit: 3, locations: [], events: [], log: [], variables: [], failFilters: false, failLocations: false, failIds: false, failCards: false, filtersGate: null, restoreAtCap: false, failBell: false, lastDeleted: null }
 }
 
 type Leaf = { field?: string; operator?: string; value?: string[] }
@@ -148,8 +154,30 @@ export function makeServer(api: () => FakeApi) {
         return HttpResponse.json({ errors: [{ message: 'cap', extensions: { code: 'SCOUT_FILTER_CAP_REACHED', cap: a.limit } }], data: null })
       }
       const found = a.filters.find((f) => f.id === variables.id)
-      if (variables.action === 'DELETE') a.filters = a.filters.filter((f) => f.id !== variables.id)
-      return HttpResponse.json({ data: { deleteScoutFilter: { filter: found ? filterItem(found) : null, interestChange: 'NONE' } } })
+      let interestChange = 'NONE'
+      if (variables.action === 'DELETE') {
+        const before = a.filters.some((f) => f.notificationRequested)
+        a.lastDeleted = found ?? null
+        a.filters = a.filters.filter((f) => f.id !== variables.id)
+        const after = a.filters.some((f) => f.notificationRequested)
+        if (found?.notificationRequested || before !== after) interestChange = before === after ? 'UNCHANGED' : 'REMOVED'
+      } else if (a.lastDeleted && a.lastDeleted.id === variables.id && a.lastDeleted.notificationRequested) {
+        // The fake list does not take the filter back (as before); the answer says what the stored entry did.
+        interestChange = a.filters.some((f) => f.notificationRequested) ? 'UNCHANGED' : 'CREATED'
+      }
+      return HttpResponse.json({ data: { deleteScoutFilter: { filter: found ? filterItem(found) : null, interestChange } } })
+    }),
+    graphql.mutation('setScoutFilterNotification', ({ variables }) => {
+      note('setScoutFilterNotification', variables)
+      const a = api()
+      if (a.failBell) return HttpResponse.json({ errors: [{ message: 'boom' }], data: null })
+      const found = a.filters.find((f) => f.id === variables.id)
+      if (!found) return HttpResponse.json({ errors: [{ message: 'nf', extensions: { code: 'NOT_FOUND' } }], data: null })
+      const before = a.filters.some((f) => f.notificationRequested)
+      found.notificationRequested = variables.requested as boolean
+      const after = a.filters.some((f) => f.notificationRequested)
+      const interestChange = before === after ? 'UNCHANGED' : after ? 'CREATED' : 'REMOVED'
+      return HttpResponse.json({ data: { setScoutFilterNotification: { filter: filterItem(found), interestChange } } })
     }),
     graphql.mutation('toggleFavorite', ({ variables }) => {
       note('toggleFavorite', variables)

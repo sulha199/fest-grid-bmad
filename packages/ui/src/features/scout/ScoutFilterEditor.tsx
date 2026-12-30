@@ -7,6 +7,7 @@ import { ResponsiveSheet } from '../../core/responsive-sheet';
 import { ChoiceChips } from '../../core/choice-chips';
 import { Button } from '../../core/ui/button';
 import { cn } from '../../lib/utils';
+import { ScoutBellButton } from './ScoutBellButton';
 import type { ScoutFilterEditorProps } from './ScoutFilterEditor.types';
 
 type TimeChoice = 'ANYTIME' | ScoutTimeWindow;
@@ -39,6 +40,7 @@ export function ScoutFilterEditor({
   categoryOptions,
   onSave,
   onDelete,
+  bell,
   locationRowRef,
   onCloseAutoFocus,
   labels,
@@ -51,6 +53,7 @@ export function ScoutFilterEditor({
   const locationIssueId = `${ids}-location-issue`;
   const reasonId = `${ids}-reason`;
   const alertId = `${ids}-alert`;
+  const waitingId = `${ids}-bell-waiting`;
   const alertRef = React.useRef<HTMLParagraphElement | null>(null);
 
   const keywordRef = React.useRef<HTMLInputElement | null>(null);
@@ -143,9 +146,15 @@ export function ScoutFilterEditor({
       headerTone="brand"
       onCloseAutoFocus={onCloseAutoFocus}
       footer={footer}
+      headerAction={bell ? <ScoutBellButton {...bell} waitingId={waitingId} /> : undefined}
     >
       <div aria-busy={isSaving || undefined} className="flex flex-col gap-5">
         <p className="text-sm text-muted-foreground">{labels.rule}</p>
+        {bell?.requested && (
+          <p id={waitingId} className="-mt-2 text-sm font-semibold text-muted-foreground">
+            {bell.waitingText}
+          </p>
+        )}
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor={keywordId} className={SECTION_LABEL_CLASS}>

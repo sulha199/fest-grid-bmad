@@ -28,6 +28,7 @@ import { scoutLocationLabels, exampleSaved } from '../features/scout/test-labels
 import { ScoutFilterEditor } from '../features/scout/ScoutFilterEditor';
 import { ScoutFilterRow } from '../features/scout/ScoutFilterRow';
 import { editorProps, EditorHarness, rowProps } from './scout-editor-support';
+import { scoutBellProps } from '../features/scout/test-labels';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel } from '../features/events/EventActionPanel';
@@ -1659,6 +1660,24 @@ describe('keyboard: Scout filter editor (Story 16.8)', () => {
     expect(del).toHaveFocus();
     expect(onChange).not.toHaveBeenCalled();
     expect(onDelete).not.toHaveBeenCalled();
+  });
+});
+
+describe('keyboard: Scout filter bell (Story 16.11)', () => {
+  it('Tab goes edit then bell; Enter and Space press the bell and never open the editor', async () => {
+    const user = userEvent.setup();
+    const onEdit = vi.fn();
+    const onPress = vi.fn();
+    render(<ScoutFilterRow {...rowProps({ onEdit, bell: scoutBellProps({ onPress, name: 'Notifications for filter 1, PRO' }) })} />);
+    await user.tab();
+    expect(screen.getByRole('button', { name: /Edit filter 1/ })).toHaveFocus();
+    await user.tab();
+    const bell = screen.getByRole('button', { name: 'Notifications for filter 1, PRO' });
+    expect(bell).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    expect(onPress).toHaveBeenCalledTimes(2);
+    expect(onEdit).not.toHaveBeenCalled();
   });
 });
 

@@ -39,6 +39,8 @@ import { SCOUT_FILTERS_QUERY_KEY, useScoutFilters } from "@/features/scout/use-s
 import { useScoutList } from "@/features/scout/use-scout-list"
 import { useHoldCardsOnSwap } from "@/features/scout/use-hold-cards-on-swap"
 import { useDeleteUnreadableFilter } from "@/features/scout/use-delete-unreadable-filter"
+import { useScoutBell } from "@/features/scout/use-scout-bell"
+import { SCOUT_BELL_FEATURE_ID } from "@/features/scout/scout-bell-cache"
 import { useIsDesktop } from "@/features/scout/use-is-desktop"
 import { focusOpenerOrFallback } from "@/features/scout/focus-after-close"
 
@@ -92,6 +94,8 @@ export function ScoutContent() {
   const locationsQuery = useGetMyLocationsQuery(graphqlClient, {}, { enabled: !!session && needsPlaces })
   const { deleteUnreadable, isDeleting } = useDeleteUnreadableFilter()
   const capText = useComingSoonFeatureText("scout_extra_filter")
+  const bellText = useComingSoonFeatureText(SCOUT_BELL_FEATURE_ID)
+  const bell = useScoutBell(filtersState.filters)
 
   // Saved places as the hook wants them (coordinates of the ACTIVE ones); `null` while they load. A place removed since the filter was made
   // is absent, so its filter gets `SAVED_LOCATION_MISSING` from the hook.
@@ -518,6 +522,7 @@ export function ScoutContent() {
           onEdit={openEdit}
           onNew={openNew}
           onCapAdd={openCap}
+          bellFor={(filter, number) => bell.bellFor(filter, number, "scout_filter_row")}
           headingRef={filtersHeadingRef}
           onDeleteUnreadable={(event, id) => {
             rememberOpener(event)
@@ -537,6 +542,23 @@ export function ScoutContent() {
         filter={editor.filter}
         filterNumber={editor.number}
         restoreFocusTo={restoreFocusRef}
+        bell={
+          editor.filter
+            ? bell.bellFor(readableFilters.find((f) => f.id === editor.filter?.id) ?? editor.filter, editor.number, "scout_filter_editor")
+            : undefined
+        }
+      />
+      {/* The bell's popup (Story 16.11): ONE per page, a sibling of the editor sheet, for the filter whose bell was pressed. Nothing is sent to anyone. */}
+      <ComingSoon
+        featureId={SCOUT_BELL_FEATURE_ID}
+        surface={bell.open?.surface ?? "scout_filter_row"}
+        open={bell.open !== null}
+        onOpenChange={bell.setOpen}
+        title={bellText.title}
+        description={bellText.description}
+        showProBadge
+        interest={bell.interest}
+        restoreFocusTo={bell.restoreFocusTo}
       />
       <ComingSoon
         featureId="scout_extra_filter"

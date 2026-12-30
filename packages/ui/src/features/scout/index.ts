@@ -5,3 +5,5 @@ export * from './ScoutFilterEditor';
 export * from './ScoutFilterEditor.types';
 export * from './ScoutFilterRow';
 export * from './ScoutFilterRow.types';
+export * from './ScoutBellButton';
+export * from './ScoutBellButton.types';

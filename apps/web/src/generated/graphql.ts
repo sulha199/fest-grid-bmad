@@ -3557,6 +3557,14 @@ export type DeleteScoutFilterMutationVariables = Exact<{
 
 export type DeleteScoutFilterMutation = { deleteScoutFilter: { interestChange: FeatureInterestChange, filter: { id: string, position: number, types: Array<EventType>, categories: Array<EventCategory>, keyword: string | null, time: ScoutTimeWindow | null, notificationRequested: boolean, createdAt: string, updatedAt: string, location: { kind: ScoutLocationKind, radiusMeters: number, locationPreferenceId: string | null, label: string | null, coordinates: { lat: number, lng: number } | null } | null } } };
 
+export type SetScoutFilterNotificationMutationVariables = Exact<{
+  id: string | number;
+  requested: boolean;
+}>;
+
+
+export type SetScoutFilterNotificationMutation = { setScoutFilterNotification: { interestChange: FeatureInterestChange, filter: { id: string, position: number, types: Array<EventType>, categories: Array<EventCategory>, keyword: string | null, time: ScoutTimeWindow | null, notificationRequested: boolean, createdAt: string, updatedAt: string, location: { kind: ScoutLocationKind, radiusMeters: number, locationPreferenceId: string | null, label: string | null, coordinates: { lat: number, lng: number } | null } | null } } };
+
 export type DeleteApiKeyMutationVariables = Exact<{
   id: string | number;
   action: SoftDeleteAction;
@@ -8162,6 +8170,54 @@ export const useDeleteScoutFilterMutation = <
       {
     mutationKey: ['deleteScoutFilter'],
     mutationFn: (variables?: DeleteScoutFilterMutationVariables) => fetcher<DeleteScoutFilterMutation, DeleteScoutFilterMutationVariables>(client, DeleteScoutFilterDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const SetScoutFilterNotificationDocument = new TypedDocumentString(`
+    mutation setScoutFilterNotification($id: ID!, $requested: Boolean!) {
+  setScoutFilterNotification(id: $id, requested: $requested) {
+    filter {
+      ...ScoutFilterFields
+    }
+    interestChange
+  }
+}
+    fragment ScoutFilterFields on ScoutFilter {
+  id
+  position
+  types
+  categories
+  keyword
+  time
+  location {
+    kind
+    radiusMeters
+    locationPreferenceId
+    label
+    coordinates {
+      lat
+      lng
+    }
+  }
+  notificationRequested
+  createdAt
+  updatedAt
+}`);
+
+export const useSetScoutFilterNotificationMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<SetScoutFilterNotificationMutation, TError, SetScoutFilterNotificationMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<SetScoutFilterNotificationMutation, TError, SetScoutFilterNotificationMutationVariables, TContext>(
+      {
+    mutationKey: ['setScoutFilterNotification'],
+    mutationFn: (variables?: SetScoutFilterNotificationMutationVariables) => fetcher<SetScoutFilterNotificationMutation, SetScoutFilterNotificationMutationVariables>(client, SetScoutFilterNotificationDocument, variables, headers)(),
     ...options
   }
     )};

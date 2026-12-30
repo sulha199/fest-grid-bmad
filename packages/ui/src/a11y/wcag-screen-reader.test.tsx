@@ -40,6 +40,7 @@ import { scoutLocationLabels, exampleSaved } from '../features/scout/test-labels
 import { ScoutFilterEditor } from '../features/scout/ScoutFilterEditor';
 import { ScoutFilterRow } from '../features/scout/ScoutFilterRow';
 import { editorProps, rowProps } from './scout-editor-support';
+import { scoutBellProps } from '../features/scout/test-labels';
 import { bodyTestLabels } from '../features/events/test-body-labels';
 import { AppHeader } from '../core/app-header';
 
@@ -1083,6 +1084,20 @@ describe('screen reader: Scout filter editor (Story 16.8)', () => {
     render(<ScoutFilterEditor {...editorProps({ isSaving: true, value: { types: ['FESTIVAL' as never], categories: [], keyword: 'jazz', time: null, location: null } })} />);
     expect(screen.getByRole('button', { name: 'Festival' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Concert' })).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
+describe('screen reader: Scout filter bell (Story 16.11)', () => {
+  it('speaks one fixed name with the number and PRO, the pressed state, and the waiting line once; the PRO mark is not read twice', async () => {
+    const { container } = render(<ScoutFilterRow {...rowProps({ bell: scoutBellProps({ requested: true, name: 'Notifications for filter 1, PRO' }) })} />);
+    const log = await spoken(container, 60);
+    const bellSpeech = log.filter((p) => p.includes('Notifications for filter 1, PRO'));
+    expect(bellSpeech.length).toBeGreaterThan(0);
+    expect(bellSpeech.some((p) => p.startsWith('button, Notifications for filter 1, PRO'))).toBe(true);
+    expect(log.some((p) => p === 'PRO')).toBe(false); // the visual mark is aria-hidden: only the name says PRO
+    expect(log.some((p) => p.includes('graphics-document'))).toBe(false);
+    expect(screen.getByRole('button', { name: /Notifications/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /Notifications/ })).toHaveAccessibleDescription('Notifications are waiting for the feature');
   });
 });
 

@@ -614,7 +614,7 @@ interface ScoutFilterEditorProps {
   onCloseAutoFocus?(event: Event): void;     // added by 16.8: passed on to the sheet (the host decides where focus goes)
   busyAction?: 'save' | 'delete';            // added by 16.8 (review round): what the running write is, so the status text says "Saving..." or "Deleting..." (default 'save'); `labels.deleting` is required
   saveBlocked?: boolean;                     // added by 16.8 (review round): Save is off for a reason the validator does not know (the filter is gone elsewhere); `saveError` says why
-  // bell?: ScoutBellProps;                  // NOT in 16.8 (owner gate, 2026-12-29): Story 16.11 adds `bell` with the button and ScoutBellProps; absent for a new filter
+  bell?: ScoutBellProps;                     // 16.11 (built): the bell of a saved filter, in the sheet header, with its waiting line at the top of the body; absent for a new filter (contracts 13 item 4)
   labels: ScoutFilterEditorLabels;
 }
 // packages/ui/src/core/choice-chips.tsx (16.8): domain-agnostic chips. mode 'multi' = group of toggle buttons (aria-pressed), onChange in option order; mode 'single' = radiogroup of native radios. `readOnly?` (review round) keeps the chips focusable (`aria-disabled`, changes ignored) for use while a write runs; `disabled` removes them from the tab order.
@@ -628,11 +628,20 @@ interface ScoutFilterRowProps {
   variant?: 'filter' | 'unreadable';              // 16.10 (owner 2026-12-30): 'unreadable' is the delete-only row, no edit button
   onEdit?(event: React.MouseEvent<HTMLButtonElement>): void; onDelete?(event: React.MouseEvent<HTMLButtonElement>): void;   // onEdit: variant 'filter'; onDelete: variant 'unreadable'; the event lets the caller focus the opener first
   showOr?: boolean;                               // 16.10: the word "or" above the row (every row after the first); text, not decoration
-  // bell?: ScoutBellProps;                       // NOT in 16.10: Story 16.11 adds `bell` as a separate control beside the edit button
+  bell?: ScoutBellProps;                          // 16.11 (built): a separate control beside the edit button (a sibling, never inside it), with its waiting line under the row; never drawn for the 'unreadable' variant
   labels: { edit: string; or: string; delete?: string };   // `edit`: the accessible name "Edit filter {number}: {summary}", built by the caller; `delete`: unreadable variant only
   className?: string;
 }
-interface ScoutBellProps { requested: boolean; name: string; waitingText: string; onPress(): void }   // aria-pressed = requested
+interface ScoutBellProps {   // 16.11, built in packages/ui/src/features/scout/ScoutBellButton(.types).ts; aria-pressed = requested
+  requested: boolean; name: string; waitingText: string;
+  proLabel: string;                               // added by 16.11 (owner 2026-12-30): the visible PRO mark ("PRO"), aria-hidden; `name` already says it ("Notifications for filter 2, PRO"), fixed in both states
+  onPress(event: React.MouseEvent<HTMLButtonElement>): void;   // the event, so the caller focuses the button before the popup opens (Safari and Firefox on macOS)
+  bellId?: string;                                // added by 16.11: the filter id, written as `data-scout-bell-id` so the page finds the bell again after the row was drawn anew (focus return); never shown or sent
+}
+// ScoutBellButton props = ScoutBellProps + `waitingId?` (the element that shows `waitingText`; the button points at it with aria-describedby while on) + `className?`.
+// ResponsiveSheet gains `headerAction?: ReactNode` (16.11): the editor puts its bell between the title and the close button.
+// ComingSoon (web) gains `restoreFocusTo?: RefObject<HTMLElement | null>` (16.11): read at close; the page passes a getter that finds the bell of the filter that was open.
+// LOOK (owner, 2026-12-30): off = outline bell on a white tile; on = ink tile (page colour in the dark theme) with a solid yellow bell that rings (motion-safe only); both carry the PRO mark (yellow tag, ink text); on also has a thicker border for forced colours; at least 44 by 44 px.
 ```
 
 - **16.10 additions (written before the code):** `ScoutFilterRowProps` is as above (16.10 built it with `variant`, `onDelete`, `showOr`, `labels.or`, `labels.delete`); the unreadable row shows `title` and `detail` as given and has no edit button. `EventCardProps.startTimeOnly?: boolean` (the mono line shows the start time in place of the date part; a dummy row shows its label; the month label and every other behaviour stay; an event already happening that ends on a later day shows "till <end date>"; **one that started on an earlier day and ends today shows "till <end time>", or no time when no end time is known** (owner, 2026-12-30, third review, shared by every list); an event that starts today keeps its start time). `EventCardProps.now?: Date` (review round 3): the clock the card reads, so a list that groups by day hands in its one instant; absent, the card reads its own. `mapEventToCardProps` takes `cardClock?` for it; `EventListView` passes its `now` prop. `mapEventToCardProps(event, { now, viewerTimezone, cardLabels, displaySchedule?, startTimeOnly? })` in `packages/ui/src/features/events/map-event-to-card-props.ts`: `viewerTimezone` is a required key (`string | undefined`). `EventListViewProps` gains `getDisplaySchedule?(event)` and `startTimeOnly?`, handed to that function.
@@ -668,8 +677,8 @@ Three events, sent only by the wrapper of 8.4, each with exactly these three pro
 | `coming_soon_subscribed` | the same, `5` | the mutation answered `CREATED` |
 | `coming_soon_unsubscribed` | the same, `-5` | the mutation, or a delete of a filter, answered `REMOVED` |
 
-- A restored filter that answers `CREATED` sends `coming_soon_subscribed`. Delete and restore use the surface `scout_filter_row` **when the bell (16.11) is the caller**.
-- **As built by 16.8 (the editor's Delete and its Undo send no analytics event at all):** the editor's delete and restore send nothing, even when the mutation answers `REMOVED` or `CREATED`; sending `coming_soon_unsubscribed` / `coming_soon_subscribed` for them belongs to Story 16.11, which owns the bell and the interest.
+- A restored filter that answers `CREATED` sends `coming_soon_subscribed`. Delete and restore use the surface `scout_filter_row` (built by 16.11: the editor's Delete and Undo and the delete-only row send it only when `deleteScoutFilter` answers `REMOVED` or `CREATED`).
+- **16.8 built the editor's Delete and Undo without an event; Story 16.11 added them** (`trackComingSoonChange` per `interestChange`, surface `scout_filter_row`, the cache entry `['feature-interests']` follows). The bell from a row sends surface `scout_filter_row`, from the editor header `scout_filter_editor`.
 - `event_favorited`, `event_unfavorited` stay `{ eventId }`. Scout adds no other event and no property about a filter. The Scout page (16.10) adds **no** event of its own.
 
 ## 10. Translations (`apps/web/locales/en.json` and `id.json`, always both)
@@ -680,7 +689,7 @@ Three events, sent only by the wrapper of 8.4, each with exactly these three pro
 | `ScoutLocation` | 16.7 |
 | `ScoutFilterEditor` (time windows as `time.<VALUE>`) | 16.8 |
 | `ScoutPage` (keys listed in the story file of 16.10); `Metadata.scoutTitle`, `Metadata.scoutDescription` | 16.10 |
-| `ScoutPage.bell*` keys | 16.11 |
+| `ScoutPage.bellName` (with `{number}`, holds the PRO fact), `ScoutPage.bellPro` ("PRO"), `ScoutPage.bellWaiting` ("Notifikasi menunggu fitur" in `id`) | 16.11 (built; no `bellOnHint`: the design needs none; the popup texts are `ComingSoon.features.scout_filter_notification`, reused) |
 | `Nav.scout`; `UserMenu.feed` (`Nav.feed` is removed) | 16.12 |
 
 Types and categories use the existing `EventType` and `EventCategory`.

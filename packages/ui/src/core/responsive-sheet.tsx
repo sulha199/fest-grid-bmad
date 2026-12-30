@@ -38,6 +38,7 @@ export function ResponsiveSheet({
   closeLabel,
   subtitle,
   headerTone = 'brand',
+  headerAction,
   onCloseAutoFocus,
   onEscapeKeyDown,
   footer,
@@ -86,6 +87,7 @@ export function ResponsiveSheet({
               <Dialog.Title className="text-lg font-bold leading-tight">{title}</Dialog.Title>
               {subtitle && <div className="mt-0.5 font-mono text-xs font-bold leading-normal">{subtitle}</div>}
             </div>
+            {headerAction && <div className="ms-auto flex shrink-0 items-center pt-2">{headerAction}</div>}
             <Dialog.Close asChild>
               <IconButton
                 label={closeLabel}

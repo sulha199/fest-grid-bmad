@@ -589,6 +589,24 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await expect(page.getByRole('heading', { level: 2 }).nth(1)).toBeVisible({ timeout: 15000 });
         await audit(page, `scout page with a filter and events ${vpName} ${theme}`);
       });
+
+      // Story 16.11 (B7): rows with an off and an on bell (the PRO mark, the waiting line), the editor header with a bell, and forced colours for the on state.
+      test('rows with an off and an on bell, the editor header, and forced colours', async ({ page }) => {
+        await mockScoutPageApi(page, [madeUpFilter('made-up-filter-1', 1, 'Fictional Parade'), madeUpFilter('made-up-filter-2', 2, 'Fictional Market', true)]);
+        await useTheme(page, theme);
+        await page.goto('/en/scout');
+        await expect(page.getByRole('button', { name: 'Notifications for filter 2, PRO' })).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
+        await audit(page, `scout page with an off and an on bell ${vpName} ${theme}`);
+
+        await page.getByRole('button', { name: /^Edit filter 2/ }).click();
+        await expect(page.getByRole('dialog', { name: 'Filter 2' }).getByRole('button', { name: 'Notifications for filter 2, PRO' })).toBeVisible();
+        await audit(page, `scout editor header with a bell ${vpName} ${theme}`);
+        await page.keyboard.press('Escape');
+
+        await page.emulateMedia({ forcedColors: 'active' });
+        await expect(page.getByRole('button', { name: 'Notifications for filter 2, PRO' })).toBeVisible();
+        await audit(page, `scout page bell on, forced colours ${vpName} ${theme}`);
+      });
     });
   }
 }

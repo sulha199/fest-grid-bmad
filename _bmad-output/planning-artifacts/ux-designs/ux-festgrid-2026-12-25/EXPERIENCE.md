@@ -42,7 +42,8 @@
 
 - **Off:** an outline bell on a white tile.
 - **On:** the app's "chosen" look: an ink tile with a solid yellow bell that rings, and the line "Notifikasi menunggu fitur" under the filter summary. The two differ in shape and fill, not only in colour.
-- The bell has a fixed spoken name and `aria-pressed`.
+- **PRO mark (owner, 2026-12-30; a recorded deviation from the approved mockup `04-bell-on-off.png`, which shows a plain bell):** the bell button of every filter shows the PRO mark (a small yellow tag with ink text on the corner of the tile), because notifications are a PRO feature. It is the same in both states, so shape and fill still tell on from off.
+- The bell has one fixed spoken name that holds the filter's number and the PRO fact ("Notifications for filter 2, PRO"), the same in both states, and `aria-pressed`. The visual mark is hidden from assistive technology so it is not read twice. The target is at least 44 by 44 px; the ringing stops under reduced motion; in forced-colours mode the on state has a thicker border.
 - Assumption: "on" means the user asked to be notified about **that filter**. Nothing is sent until the feature exists. Tapping a bell opens the coming-soon popup; its switch turns that bell on or off.
 
 ## Behaviour in the prototype
