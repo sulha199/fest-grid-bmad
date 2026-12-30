@@ -2,7 +2,8 @@ import { and, count, eq, inArray, notInArray, sql, type SQL } from 'drizzle-orm'
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { events, posts, socialMediaAccountProfiles, eventNotInterested } from '@festgrid/database';
 import { activeOnly, buildDrizzleWhere } from '@festgrid/graphql-select';
-import { buildEventsQueryCondition } from '@festgrid/domain/events';
+import { buildEventsQueryCondition, resolveTodayISO } from '@festgrid/domain/events';
+import { DEFAULT_DISCOVERY_CONFIG, rotateBySeen } from '@festgrid/domain/discovery';
 import type { QueryCondition } from '@festgrid/domain/query';
 import { db } from '../../db/client.js';
 import { isPersonalizationOnFor } from './personalization-access.js';
@@ -17,10 +18,11 @@ import { readOwnBucket } from './read-own-bucket.js';
 import type { DiscoveryListName, StoredDiscoveryBucket } from './bucket-types.js';
 import { readAnonymousBucket } from './read-anonymous-bucket.js';
 import { orderAnonymousByLocation } from './order-anonymous-by-location.js';
+import { cachedSharedRead } from './anonymous-read-cache.js';
 
 /** AD-64 rule 1: a merge chain is followed at most this many hops; a longer one is dropped, never served half resolved. */
 export const MERGE_CHAIN_DEPTH_CAP = 5;
-/** AD-65 rule 3: the stored list of one bucket holds at most this many ids. */
+/** AD-65 rule 3: a user's stored list holds at most this many ids, and one answer carries at most this many (the shared list holds more). */
 export const DISCOVERY_STORED_LIST_MAX = 600;
 
 export type DiscoveryReadInput = {
@@ -28,6 +30,8 @@ export type DiscoveryReadInput = {
   ids?: string[] | null;
   excludeIds?: string[] | null;
   personalized?: boolean | null;
+  /** The keys of the events this device has shown, oldest first. Used to order the shared list on a first call; never stored or logged. */
+  seen?: string[] | null;
 };
 
 export type DiscoverySourceName = 'OWN' | 'MERGED' | 'ANONYMOUS' | 'DATE';
@@ -150,7 +154,7 @@ export async function survivingIds(ids: string[], conditions: PipelineConditions
 }
 
 /** The winners of the ids a continuation leaves out (AD-65 rule 3): the ids themselves and what they were merged into. One statement. */
-async function excludedWithWinners(excludeIds: string[]): Promise<string[]> {
+export async function excludedWithWinners(excludeIds: string[]): Promise<string[]> {
   if (excludeIds.length === 0) return [];
   const rows = (await db.execute(sql`
     ${winnersOfIdsSql(excludeIds)}
@@ -168,12 +172,15 @@ function itemsBaseQuery(select: Record<string, PgColumn | SQL>) {
     .$dynamic();
 }
 
-/** Which stored order serves this call (AD-64 rule 1 sources); `null` means the date order. `personalized: false` first, then the signed-out branch (not under the switch), then the switch, flag and settings for a signed-in caller. */
+/**
+ * Which stored order serves this call (AD-64 rule 1 sources); `null` means the date order. `personalized: false` first, then the shared list for
+ * everyone who is not personalized (signed out, not under the switch; or signed in with the switch or the user's setting off, FR154), then the
+ * user's own list.
+ */
 async function resolveStoredBucket(args: DiscoveryReadArgs, personalizationOn: () => Promise<boolean>): Promise<StoredDiscoveryBucket | null> {
   if (args.input.personalized === false) return null;
   // AD-69 rule 1: the anonymous bucket is not under the server switch (FR154, AD-67 rule 3), so a signed-out caller is decided before it.
-  if (!args.userId) return readAnonymousBucket(args.input.list, { now: args.now });
-  if (!(await personalizationOn())) return null;
+  if (!args.userId || !(await personalizationOn())) return readAnonymousBucket(args.input.list, { now: args.now });
   try {
     return await readOwnBucket(args.userId, args.input.list, { now: args.now, timezone: args.timezone, location: args.location ?? null, allowBuild: true });
   } catch (error) {
@@ -189,7 +196,8 @@ async function resolveStoredBucket(args: DiscoveryReadArgs, personalizationOn: (
  * 1. merged ids resolved to the winner (chain depth capped), 2. duplicates dropped (first position wins), 3. the caller's Not interested out,
  * 4. default visibility (past events out at once) and 5. the time window of the list. Steps 1 and 2 are `winnersOfIdsSql`; steps 3 to 5 are
  * `buildPipelineConditions`, applied to a list of ids by `survivingIds` and to the date order by the `WHERE` of the page and the count.
- * The statements run one after another (one connection per Lambda). Read-only, except the one anonymous row that a signed-out first call may claim and build (Story 15.6).
+ * The statements run one after another (one connection per Lambda). Read-only, except the one shared row that a first call may claim and build (Story 15.6).
+ * The shared list is ordered for the visit on top of the pipeline: by the location, then by what the device has seen (`rotateBySeen`).
  */
 export async function readDiscoveryPage(args: DiscoveryReadArgs): Promise<DiscoveryPage> {
   const startedAt = Date.now();
@@ -210,8 +218,8 @@ export async function readDiscoveryPage(args: DiscoveryReadArgs): Promise<Discov
   let personalizationAnswer: Promise<boolean> | null = null;
   const personalizationOn = (): Promise<boolean> => {
     if (!args.userId) return Promise.resolve(false);
-    // A failed settings read never fails the list (AD-66 rule 2 spirit; a record problem never fails it): the answer is `false` (date order, label
-    // `DATE`, nothing recorded). The catch is inside the cached promise, so every later `await` gets `false`, never a re-thrown rejection. Error name only.
+    // A failed settings read never fails the list (AD-66 rule 2 spirit; a record problem never fails it): the answer is `false` (the shared list,
+    // as for a signed-out caller, and nothing recorded). The catch is inside the cached promise, so every later `await` gets `false`, never a re-thrown rejection. Error name only.
     personalizationAnswer ??= isPersonalizationOnFor(args.userId).catch((error: unknown) => {
       console.error(JSON.stringify({ event: 'discovery_personalization_check_failed', list: args.input.list, message: error instanceof Error ? error.name : 'error' }));
       return false;
@@ -219,9 +227,11 @@ export async function readDiscoveryPage(args: DiscoveryReadArgs): Promise<Discov
     return personalizationAnswer;
   };
 
-  async function loadByIds(pageIds: string[]): Promise<EventParent[]> {
+  /** `recheck`: the ids may come from the cache, so the cards are filtered by the pipeline's rules again. */
+  async function loadByIds(pageIds: string[], { recheck = false }: { recheck?: boolean } = {}): Promise<EventParent[]> {
     if (pageIds.length === 0) return [];
-    const rows = (await itemsBaseQuery(select).where(inArray(events.id, pageIds))) as EventParent[];
+    const byPageIds = inArray(events.id, pageIds);
+    const rows = (await itemsBaseQuery(select).where(recheck ? and(conditions.where, byPageIds) : byPageIds)) as EventParent[];
     const byId = new Map(rows.map((row) => [row.id, row]));
     return pageIds.map((id) => byId.get(id)).filter((row): row is EventParent => row !== undefined);
   }
@@ -238,13 +248,17 @@ export async function readDiscoveryPage(args: DiscoveryReadArgs): Promise<Discov
     pageItems = hasMore ? fetched.slice(0, args.limit) : fetched;
   }
 
+  async function countAll(): Promise<number> {
+    const [row] = await db.select({ count: count() }).from(events).where(conditions.where);
+    return row?.count ?? 0;
+  }
+
   if (callKind === 'ids') {
     // The caller pins ids it was given before: they are served exactly, in the order sent, after the same rules. A short page is normal.
-    // Story 15.6 AC 9: a signed-out caller can only hold ids that came from the anonymous bucket, so its label is `ANONYMOUS` (`DATE` with
-    // `personalized: false`). Story 15.9 (contracts 2.3): a signed-in call is `OWN` only when the server switch and the user's setting are on and
-    // `personalized` is not false; otherwise `DATE`. The access check runs on every signed-in call (once).
-    if (!args.userId) source = args.input.personalized !== false ? 'ANONYMOUS' : 'DATE';
-    else source = (await personalizationOn()) && args.input.personalized !== false ? 'OWN' : 'DATE';
+    // Story 15.6 AC 9: the label says which list the ids came from. `DATE` with `personalized: false`; `OWN` for a signed-in caller with the
+    // server switch and the user's setting on; `ANONYMOUS` (the shared list) for everyone else. The access check runs on every signed-in call (once).
+    if (args.input.personalized === false) source = 'DATE';
+    else source = (await personalizationOn()) ? 'OWN' : 'ANONYMOUS';
     const surviving = await survivingIds(args.input.ids ?? [], conditions);
     pageItems = await loadByIds(surviving);
   } else if (callKind === 'continuation') {
@@ -255,30 +269,42 @@ export async function readDiscoveryPage(args: DiscoveryReadArgs): Promise<Discov
     const bucket = await resolveStoredBucket(args, personalizationOn);
     // Story 15.5: the flag survives the `DATE` fallback below, so the client still asks for a rebuild (contracts 2.3).
     stale = bucket?.stale ?? false;
+    const shared = bucket?.source === 'ANONYMOUS';
+    // The shared list's filter result, count and location fields are the same for every signed-out caller of one list, zone and day, so they are
+    // kept 60 s per Lambda. A signed-in caller has own rules (Not interested) and is never served from the cache.
+    let cacheKey: string | undefined;
+    if (bucket && shared && !args.userId) {
+      cacheKey = `${args.input.list}|${args.timezone}|${resolveTodayISO(args.now, args.timezone)}|${bucket.generatedAt.toISOString()}`;
+    }
     if (bucket) {
-      storedSurvivors = await survivingIds(bucket.ids.slice(0, DISCOVERY_STORED_LIST_MAX), conditions);
+      const storedMax = shared ? DEFAULT_DISCOVERY_CONFIG.maxSharedListSize : DISCOVERY_STORED_LIST_MAX;
+      const filter = () => survivingIds(bucket.ids.slice(0, storedMax), conditions);
+      storedSurvivors = cacheKey ? await cachedSharedRead(`ids|${cacheKey}`, filter) : await filter();
     }
     if (bucket && storedSurvivors.length > 0) {
       // AD-65 rule 6: the anonymous list is reordered by the visitor's location before the first response (never an own bucket).
       if (bucket.source === 'ANONYMOUS' && args.location) {
         // A reorder failure never fails the list (AD-66 rule 2, review of 15.6): the stored order is served. Error name only, no coordinate.
         try {
-          storedSurvivors = await orderAnonymousByLocation({ ids: storedSurvivors, location: args.location, now: args.now, timezone: args.timezone, list: args.input.list });
+          storedSurvivors = await orderAnonymousByLocation({ ids: storedSurvivors, location: args.location, now: args.now, timezone: args.timezone, list: args.input.list, cacheKey });
         } catch (error) {
           console.error(JSON.stringify({ event: 'discovery_anonymous_reorder_failed', message: error instanceof Error ? error.name : 'error' }));
         }
       }
+      // FR154: what this device has not seen comes first, with the share of events starting soon; then the list is cut to one answer's size.
+      if (shared) {
+        storedSurvivors = rotateBySeen({ ids: storedSurvivors, soonIds: new Set(bucket.soonIds), seenKeys: args.input.seen ?? [] }).slice(0, DISCOVERY_STORED_LIST_MAX);
+      }
       source = bucket.source;
       generatedAt = bucket.generatedAt.toISOString();
-      pageItems = await loadByIds(storedSurvivors.slice(0, args.limit));
+      pageItems = await loadByIds(storedSurvivors.slice(0, args.limit), { recheck: shared });
     } else {
       // No row, an empty list, or no stored id left after the pipeline (owner, 2026-12-25): the date order, as if there were no bucket.
       pageItems = [];
       await loadDatePage([]);
     }
     if (args.wantsTotalCount) {
-      const [row] = await db.select({ count: count() }).from(events).where(conditions.where);
-      totalCount = row?.count ?? 0;
+      totalCount = cacheKey && source === 'ANONYMOUS' ? await cachedSharedRead(`count|${cacheKey}`, countAll) : await countAll();
     }
   }
 

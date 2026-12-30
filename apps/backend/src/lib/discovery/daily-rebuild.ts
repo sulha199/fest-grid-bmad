@@ -41,8 +41,8 @@ async function runAnonymousStep(now: Date, getRemainingTimeInMillis: () => numbe
   // AC 5: the clock read just before the candidates are loaded. Injected so a test can pin it (testing.md, time in tests).
   const startedAt = Date.now();
   const buildStart = readClock();
-  const { forDay, candidates, lists } = await loadAndBuildAnonymousLists({ now });
-  const written = await writeAnonymousBucket({ lists, forDay, generatedAt: buildStart, builtBy: 'DAILY', dailyRunAt: buildStart });
+  const { forDay, candidates, lists, soonIds, dayAdded } = await loadAndBuildAnonymousLists({ now });
+  const written = await writeAnonymousBucket({ lists, soonIds, dayAdded, forDay, generatedAt: buildStart, builtBy: 'DAILY', dailyRunAt: buildStart });
   logAnonymousBuild({ builtBy: 'DAILY', candidates, lists, written, startedAt });
   return { due: true, built: written, loaded: { candidates, at: buildStart, forDay } };
 }

@@ -5,16 +5,30 @@ import type { DiscoverySignalKind } from './types.js';
  * ranking lives here. Every value is an untested start value. A change that alters the order of
  * any list bumps `DISCOVERY_ALGO_VERSION` (the golden-output test fails until it does).
  */
-export const DISCOVERY_ALGO_VERSION = 1;
+export const DISCOVERY_ALGO_VERSION = 2;
 
 /** M match, S starting soon, N newly posted, X exploration, D date. */
 export type BuildSlot = 'M' | 'S' | 'N' | 'X' | 'D';
 /** Two sources: O the own (old) list, N the other one. */
 export type MergeSlot = 'O' | 'N';
+/** `rotateBySeen`: S from the events starting within `imminentDays`, R from the rest. */
+export type RotationSlot = 'S' | 'R';
 
 export interface DiscoveryConfig {
+  /** Ids one ranking returns per list when the caller passes no `limit` (the next batch). */
   maxNewIdsPerList: number;
+  /** The capacity of a user's stored list, and the most ids one answer carries. */
   maxListSize: number;
+  /** The capacity of a list of the shared (anonymous) row. */
+  maxSharedListSize: number;
+  /** A stored list with no free room takes at most this many new ids per day, over all builds of that day. */
+  maxNewIdsPerDayWhenFull: number;
+  /** The device key of a shown event: this many leading characters of its id. */
+  seenKeyLength: number;
+  /** A device keeps and sends at most this many keys. */
+  maxSeenKeys: number;
+  /** The slot order of the shared list at read time (`rotateBySeen`). */
+  rotationSlots: readonly RotationSlot[];
   /** A signed-in user with at least one counting signal (AD-64 rule 8). */
   slotsBuild: readonly BuildSlot[];
   /** A signed-in user with no counting signal (ranking example 9): date only, in area first. */
@@ -60,6 +74,11 @@ function deepFreeze<T extends object>(value: T): T {
 export const DEFAULT_DISCOVERY_CONFIG: DiscoveryConfig = deepFreeze({
   maxNewIdsPerList: 200,
   maxListSize: 600,
+  maxSharedListSize: 2000,
+  maxNewIdsPerDayWhenFull: 200,
+  seenKeyLength: 8,
+  maxSeenKeys: 2000,
+  rotationSlots: ['R', 'R', 'S', 'R', 'R', 'S', 'R', 'S', 'R', 'R'],
   slotsBuild: ['M', 'M', 'S', 'M', 'N', 'M', 'S', 'M', 'X', 'M'],
   slotsNoSignalUser: ['D', 'D', 'D', 'D', 'D', 'D', 'D', 'D', 'D', 'D'],
   slotsAnonymous: ['D', 'D', 'S', 'D', 'N', 'D', 'S', 'D', 'D', 'D'],

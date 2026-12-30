@@ -97,6 +97,7 @@ import {
   classifyDiscoveryCall, recordDiscoveryRead, assertViewerInputs, viewerLocation, lookupViewerTimezone, refreshDiscoveryBucket, readDiscoveryInfo, setNotInterested, nextDiscoveryBatch,
   updateSettingsWithPersonalization, resetPersonalization, ConsentRequiredError,
 } from '../lib/discovery/index.js';
+import { DEFAULT_DISCOVERY_CONFIG } from '@festgrid/domain/discovery';
 import { readDiscoverySettings } from '../lib/user-settings/read-discovery-settings.js';
 import { acceptConsent, readConsentStatus, LegalVersionMismatchError } from '../lib/consent/accept-consent.js';
 import { sendDangerousReportModeratorAlerts } from '../lib/notifications/send-dangerous-report-moderator-alerts.js';
@@ -127,6 +128,9 @@ function toOutboundLinkBlockResponse(row: OutboundLinkBlockRow) {
 const DISCOVERY_PAGE_LIMIT_MAX = 50;
 const DISCOVERY_IDS_MAX = 50;
 const DISCOVERY_EXCLUDE_IDS_MAX = 1000;
+/** The keys a device sends with its first call: at most this many, each the first 8 hex characters of an event id (FR154). */
+const DISCOVERY_SEEN_KEYS_MAX = DEFAULT_DISCOVERY_CONFIG.maxSeenKeys;
+const SEEN_KEY_PATTERN = new RegExp(`^[0-9a-f]{${DEFAULT_DISCOVERY_CONFIG.seenKeyLength}}$`, 'i');
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -4693,6 +4697,8 @@ export const resolvers: Resolvers = {
       if (input.ids != null && input.ids.length > DISCOVERY_IDS_MAX) throw badInput(`ids holds at most ${DISCOVERY_IDS_MAX} ids.`);
       if (input.excludeIds != null && input.excludeIds.length > DISCOVERY_EXCLUDE_IDS_MAX) throw badInput(`excludeIds holds at most ${DISCOVERY_EXCLUDE_IDS_MAX} ids.`);
       if ([...(input.ids ?? []), ...(input.excludeIds ?? [])].some((id) => !UUID_PATTERN.test(id))) throw badInput('ids and excludeIds must be UUIDs.');
+      if (input.seen != null && input.seen.length > DISCOVERY_SEEN_KEYS_MAX) throw badInput(`seen holds at most ${DISCOVERY_SEEN_KEYS_MAX} keys.`);
+      if ((input.seen ?? []).some((key) => !SEEN_KEY_PATTERN.test(key))) throw badInput('Each seen key is 8 hexadecimal characters.');
       // Story 15.5 AC 15: the timezone and coordinate checks (same order, codes and messages) live in one helper.
       assertViewerInputs({ timezone: timezoneArg, latitude: input.latitude, longitude: input.longitude });
 
@@ -4712,7 +4718,7 @@ export const resolvers: Resolvers = {
 
       const page = await readDiscoveryPage({
         userId,
-        input: { list: input.list, ids: input.ids, excludeIds: input.excludeIds, personalized: input.personalized },
+        input: { list: input.list, ids: input.ids, excludeIds: input.excludeIds, personalized: input.personalized, seen: input.seen },
         limit: qLimit,
         offset: qOffset,
         now,

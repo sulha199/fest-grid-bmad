@@ -54,7 +54,7 @@ describe('screen reader: consent screen and Settings confirmation (Story 17.1a)'
     expect(log.some((p) => p.includes('link') && p.includes('Privacy Policy') && p.includes('(opens in a new tab)'))).toBe(true);
     expect(log.some((p) => p.includes('radiogroup') && p.includes('How should Discover be ordered?'))).toBe(true);
     expect(log.some((p) => p.includes('radio') && p.includes('By my interests') && p.includes('I am 18 or older'))).toBe(true);
-    expect(log.some((p) => p.includes('radio') && p.includes('By date'))).toBe(true);
+    expect(log.some((p) => p.includes('radio') && p.includes('General order'))).toBe(true);
     expect(has(log, 'You can change this later in Settings.')).toBe(true);
     expect(log.some((p) => p.includes('button') && p.includes('Continue') && /disabled|dimmed|unavailable/i.test(p))).toBe(true);
     expect(log.some((p) => p.includes('button') && p.includes('Sign out'))).toBe(true);

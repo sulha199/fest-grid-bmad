@@ -3,7 +3,7 @@ import { DISCOVERY_ALGO_VERSION, DEFAULT_DISCOVERY_CONFIG, type DiscoveryBuiltBy
 import { db } from '../../db/client.js';
 import { isDiscoveryPersonalizationOn } from '../../env.js';
 import { readDiscoverySettings } from '../user-settings/read-discovery-settings.js';
-import type { DiscoveryListName } from './bucket-types.js';
+import type { DiscoveryListName, PreviousBucket } from './bucket-types.js';
 import { lockUserDiscoveryState, type Tx } from './user-discovery-state.js';
 
 /** AD-65 rule 3: the stored list of one bucket holds at most this many ids (the migration CHECK, `DEFAULT_DISCOVERY_CONFIG.maxListSize`). */
@@ -54,15 +54,24 @@ export async function readUserBucketRow(userId: string, list: DiscoveryListName)
   };
 }
 
-/** The three stored lists of a user in one statement (the previous lists of a rebuild); `null` for no row. */
-export async function readUserBucketLists(userId: string): Promise<DiscoveryLists<string[]> | null> {
+/** The previous lists of a rebuild, their day and the new ids beyond free room each list took that day, in one statement; empty with no day for no row. */
+export async function readUserBucketPrevious(userId: string): Promise<PreviousBucket> {
   const rows = (await db.execute(sql`
-    SELECT to_json(anytime_ids) AS anytime, to_json(today_ids) AS today, to_json(next7_ids) AS next7
+    SELECT to_json(anytime_ids) AS anytime, to_json(today_ids) AS today, to_json(next7_ids) AS next7, for_day::text AS for_day, to_json(day_added) AS day_added
     FROM discovery_buckets WHERE user_id = ${userId}::uuid LIMIT 1
-  `)) as unknown as Array<{ anytime: string[] | null; today: string[] | null; next7: string[] | null }>;
+  `)) as unknown as Array<{ anytime: string[] | null; today: string[] | null; next7: string[] | null; for_day: string; day_added: number[] | null }>;
   const row = rows[0];
-  if (!row) return null;
-  return { anytime: row.anytime ?? [], today: row.today ?? [], next7: row.next7 ?? [] };
+  return {
+    lists: { anytime: row?.anytime ?? [], today: row?.today ?? [], next7: row?.next7 ?? [] },
+    forDay: row?.for_day ?? null,
+    dayAdded: row?.day_added ?? [],
+  };
+}
+
+/** The three stored lists of a user; `null` for no row. */
+export async function readUserBucketLists(userId: string): Promise<DiscoveryLists<string[]> | null> {
+  const previous = await readUserBucketPrevious(userId);
+  return previous.forDay === null ? null : previous.lists;
 }
 
 /** No duplicate, no NULL, no malformed id, at most 600, first position wins: the CHECKs of the table reject, they never trim. */
@@ -92,7 +101,8 @@ const uuidArraySql = (ids: string[]): SQL => sql`string_to_array(${ids.join(',')
  */
 export async function writeUserBucket(args: {
   userId: string;
-  lists: DiscoveryLists<string[]>;
+  /** `dayAdded` comes with a build's lists (`buildUserLists`); without it the row counts nothing for the day. */
+  lists: DiscoveryLists<string[]> & { dayAdded?: number[] };
   forDay: string;
   generatedAt: Date;
   builtBy: DiscoveryBuiltBy;
@@ -102,6 +112,7 @@ export async function writeUserBucket(args: {
   const anytime = cleanStoredList(args.lists.anytime);
   const today = cleanStoredList(args.lists.today);
   const next7 = cleanStoredList(args.lists.next7);
+  const dayAdded = (args.lists.dayAdded ?? [0, 0, 0]).join(',');
   const generatedIso = generatedAt.toISOString();
   const dailyColumn = dailyRunAt ? sql`, daily_run_at` : sql``;
   const dailyValue = dailyRunAt ? sql`, ${dailyRunAt.toISOString()}::timestamptz` : sql``;
@@ -114,11 +125,11 @@ export async function writeUserBucket(args: {
     if (!settings.personalizationEnabled) return 'REVOKED';
     if (state.resetAt && state.resetAt.getTime() > generatedAt.getTime()) return 'REVOKED';
     const written = (await tx.execute(sql`
-      INSERT INTO discovery_buckets (user_id, anytime_ids, today_ids, next7_ids, for_day, generated_at, built_by, algo_version, created_at, updated_at${dailyColumn})
-      VALUES (${userId}::uuid, ${uuidArraySql(anytime)}, ${uuidArraySql(today)}, ${uuidArraySql(next7)}, ${forDay}::date, ${generatedIso}::timestamptz,
+      INSERT INTO discovery_buckets (user_id, anytime_ids, today_ids, next7_ids, day_added, for_day, generated_at, built_by, algo_version, created_at, updated_at${dailyColumn})
+      VALUES (${userId}::uuid, ${uuidArraySql(anytime)}, ${uuidArraySql(today)}, ${uuidArraySql(next7)}, string_to_array(${dayAdded}, ',')::integer[], ${forDay}::date, ${generatedIso}::timestamptz,
         ${builtBy}, ${DISCOVERY_ALGO_VERSION}, now(), now()${dailyValue})
       ON CONFLICT (user_id) DO UPDATE SET
-        anytime_ids = excluded.anytime_ids, today_ids = excluded.today_ids, next7_ids = excluded.next7_ids, for_day = excluded.for_day,
+        anytime_ids = excluded.anytime_ids, today_ids = excluded.today_ids, next7_ids = excluded.next7_ids, day_added = excluded.day_added, for_day = excluded.for_day,
         generated_at = excluded.generated_at, built_by = excluded.built_by, algo_version = excluded.algo_version, updated_at = now()${dailySet}
       WHERE discovery_buckets.generated_at < excluded.generated_at
       RETURNING 1 AS written

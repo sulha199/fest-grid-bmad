@@ -8,6 +8,7 @@ import { DiscoveryList, DiscoverySource } from '@/generated/graphql'
 import { useDiscoveryListStore, selectShownIds, bumpListEpoch, batchGuard, MAX_PINNED_ENTRIES, getFrozenPersonalized } from '@/lib/state/discovery-list-store'
 import { useViewerLocationStore } from '@/lib/state/viewer-location-store'
 import { resetDiscoveryVisitForTests, useDiscoveryEvents } from './use-discovery-events'
+import { DISCOVERY_SEEN_STORAGE_KEY } from '@/lib/state/discovery-seen'
 
 // ---- seams: who is signed in, the viewer zone, the flag ----
 let mockSession: { user: { id: string } } | null = null
@@ -43,6 +44,9 @@ const api = {
   stale: false,
   dateOrder: range('d', 25),
   personalizationAvailable: true,
+  personalizationEnabled: true,
+  /** An API that does not know `DiscoveryInput.seen` yet (the web is deployed first). */
+  apiWithoutSeen: false,
   refreshBucket: null as null | { ids: string[]; source: string; stale: boolean },
   refreshFails: false,
   failFirst: false,
@@ -65,7 +69,7 @@ const server = setupServer(
     requests.push({ operation, variables })
     if (operation === 'getMySettings') {
       if (api.settingsDelayMs) await delay(api.settingsDelayMs)
-      return HttpResponse.json({ data: { mySettings: { id: 's', hidePastEventsAfterDays: 0, pushNotificationsEnabled: false, keepViewHistory: true, personalizationAvailable: api.personalizationAvailable, createdAt: 'x', updatedAt: 'x' } } })
+      return HttpResponse.json({ data: { mySettings: { id: 's', hidePastEventsAfterDays: 0, pushNotificationsEnabled: false, keepViewHistory: true, personalizationEnabled: api.personalizationEnabled, personalizationAvailable: api.personalizationAvailable, createdAt: 'x', updatedAt: 'x' } } })
     }
     if (operation === 'nextDiscoveryBatch') {
       if (api.batchGate) await api.batchGate
@@ -87,6 +91,9 @@ const server = setupServer(
         return HttpResponse.json({ errors: [{ message: 'boom' }], data: null })
       }
       const { input, limit, offset } = variables
+      if (api.apiWithoutSeen && input.seen) {
+        return HttpResponse.json({ errors: [{ message: 'Variable "$input" got invalid value; Field "seen" is not defined by type "DiscoveryInput".' }] })
+      }
       if (api.todayDelayMs && input.list === 'TODAY' && !input.ids && !input.excludeIds) await delay(api.todayDelayMs)
       if (input.ids) {
         if (api.idsDelayMs) await delay(api.idsDelayMs)
@@ -127,7 +134,7 @@ beforeEach(() => {
   flagCalls.length = 0
   flagResult = { settled: true, variant: 'test' }
   mockSession = { user: { id: 'u1' } }
-  Object.assign(api, { bucket: range('b', 12), source: 'OWN', stale: false, dateOrder: range('d', 25), personalizationAvailable: true, refreshBucket: null, refreshFails: false, failFirst: false, failContinuation: false, refreshDelayMs: 0, idsDelayMs: 0, todayDelayMs: 0, settingsDelayMs: 0, marked: [], batch: [], batchGate: null })
+  Object.assign(api, { bucket: range('b', 12), source: 'OWN', stale: false, dateOrder: range('d', 25), personalizationAvailable: true, personalizationEnabled: true, apiWithoutSeen: false, refreshBucket: null, refreshFails: false, failFirst: false, failContinuation: false, refreshDelayMs: 0, idsDelayMs: 0, todayDelayMs: 0, settingsDelayMs: 0, marked: [], batch: [], batchGate: null })
   tzState = { timezone: 'Asia/Jakarta', settled: true }
   useDiscoveryListStore.getState().clear()
   useViewerLocationStore.setState({ coordinate: null, permissionStatus: 'prompt' })
@@ -624,6 +631,127 @@ describe('refreshDiscovery (AC 6)', () => {
     expect(count('refreshDiscoveryBucket')).toBe(2) // the user's own refresh; the stale answer after it is not a loop
     await waitFor(() => expect(result.current.isBuilding).toBe(false))
     expect(count('refreshDiscoveryBucket')).toBe(2)
+  })
+})
+
+describe('what the device has been shown (FR154)', () => {
+  const uuid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`
+  const key = (n: number) => uuid(n).slice(0, 8)
+  const stored = () => JSON.parse(window.localStorage.getItem(DISCOVERY_SEEN_STORAGE_KEY) ?? '[]') as string[]
+  const load = async () => {
+    const view = renderHook(() => useDiscoveryEvents(), { wrapper })
+    await waitFor(() => expect(view.result.current.status).toBe('success'))
+    return view
+  }
+  beforeEach(() => {
+    window.localStorage.clear()
+    api.bucket = Array.from({ length: 25 }, (_, i) => uuid(i + 1))
+    api.source = 'ANONYMOUS'
+    mockSession = null
+  })
+  afterEach(() => {
+    window.localStorage.clear()
+    vi.restoreAllMocks()
+  })
+
+  it('a shared list records the cards of each answer and sends the keys with the next first call only', async () => {
+    const view = await load()
+    expect(discoveryCalls()[0].input.seen).toBeUndefined()
+    expect(stored()).toEqual(Array.from({ length: 10 }, (_, i) => key(i + 1)))
+    await act(async () => { await view.result.current.fetchNextPage() })
+    expect(discoveryCalls()[1].input.ids).toHaveLength(10)
+    expect(discoveryCalls()[1].input.seen).toBeUndefined()
+    expect(stored()).toHaveLength(20)
+    await act(async () => { await view.result.current.refreshDiscovery() })
+    expect(discoveryCalls().at(-1)!.input.seen).toEqual(Array.from({ length: 20 }, (_, i) => key(i + 1)))
+    // Shown again: the key moves to the newest end, no key is doubled.
+    expect(stored()).toHaveLength(20)
+    expect(stored().at(-1)).toBe(key(10))
+  })
+
+  it('a personal or a date-order list records nothing', async () => {
+    mockSession = { user: { id: 'u1' } }
+    api.source = 'OWN'
+    await load()
+    expect(stored()).toEqual([])
+  })
+
+  it('keeps at most 2,000 keys, the oldest leaving first, and drops what is not a key', async () => {
+    const old = Array.from({ length: 1995 }, (_, i) => `a${String(i).padStart(7, '0')}`)
+    window.localStorage.setItem(DISCOVERY_SEEN_STORAGE_KEY, JSON.stringify(['not-a-key', 7, ...old]))
+    await load()
+    expect(discoveryCalls()[0].input.seen).toEqual(old)
+    expect(stored()).toHaveLength(2000)
+    expect(stored()[0]).toBe(old[5])
+    expect(stored().at(-1)).toBe(key(10))
+  })
+
+  it('blocked storage: the list loads, nothing is sent and nothing throws', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+    const view = await load()
+    expect(view.result.current.items).toHaveLength(10)
+    expect(discoveryCalls()[0].input.seen).toBeUndefined()
+  })
+
+  it('a value that is not a list reads as nothing', async () => {
+    window.localStorage.setItem(DISCOVERY_SEEN_STORAGE_KEY, '{"a":1}')
+    await load()
+    expect(discoveryCalls()[0].input.seen).toBeUndefined()
+  })
+
+  const storeKeys = (...n: number[]) => window.localStorage.setItem(DISCOVERY_SEEN_STORAGE_KEY, JSON.stringify(n.map(key)))
+
+  it('an API that does not know `seen` yet is asked again without it, and the list loads', async () => {
+    storeKeys(1, 2)
+    api.apiWithoutSeen = true
+    const view = await load()
+    expect(discoveryCalls().map((call) => call.input.seen)).toEqual([[key(1), key(2)], undefined])
+    expect(view.result.current.items).toHaveLength(10)
+  })
+
+  it('another refusal of a request with `seen` is not retried', async () => {
+    storeKeys(1)
+    api.failFirst = true
+    const view = renderHook(() => useDiscoveryEvents(), { wrapper })
+    await waitFor(() => expect(view.result.current.status).toBe('error'))
+    expect(discoveryCalls()).toHaveLength(1)
+  })
+
+  it('a signed-in viewer on their own list sends no keys', async () => {
+    storeKeys(1)
+    mockSession = { user: { id: 'u1' } }
+    api.source = 'OWN'
+    await load()
+    expect(discoveryCalls()[0].input.seen).toBeUndefined()
+  })
+
+  it('an opted-out viewer reads the shared list whatever the flag says, and sends the keys', async () => {
+    storeKeys(1)
+    mockSession = { user: { id: 'u1' } }
+    api.personalizationEnabled = false
+    flagResult = { settled: true, variant: 'control' }
+    await load()
+    expect(discoveryCalls()[0].input).toMatchObject({ personalized: true, seen: [key(1)] })
+    expect(flagCalls.every((call) => call.options.enabled === false)).toBe(true)
+  })
+
+  it('a cached "opted out" that is being read again is not taken as the answer: the flag is read', async () => {
+    mockSession = { user: { id: 'u1' } }
+    flagResult = { settled: true, variant: 'control' }
+    queryClient.setQueryData(['getMySettings'], { mySettings: { personalizationAvailable: true, personalizationEnabled: false } })
+    await queryClient.invalidateQueries({ queryKey: ['getMySettings'] })
+    api.settingsDelayMs = 50
+    await load()
+    expect(discoveryCalls()[0].input.personalized).toBe(false)
+  })
+
+  it('a signed-in viewer on the shared list asks for no next batch', async () => {
+    mockSession = { user: { id: 'u1' } }
+    api.bucket = Array.from({ length: 12 }, (_, i) => uuid(i + 1))
+    await load()
+    await act(async () => { await delay(50) })
+    expect(count('nextDiscoveryBatch')).toBe(0)
   })
 })
 
