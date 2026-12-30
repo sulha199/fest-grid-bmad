@@ -1,6 +1,6 @@
 ---
 title: Terms of Service
-lastUpdated: 2026-12-29
+lastUpdated: 2026-12-30
 ---
 
 These terms are the agreement between you and FestDaily ("we", "us") for using the FestDaily website and web app (the "Service"). By using the Service you agree to them. Our [Privacy Policy](/privacy) explains how we handle your data. If you do not agree, do not use the Service.
@@ -16,6 +16,8 @@ The Discover list is ordered automatically. The personal order is for users who 
 ## 2. Check the details with the organizer
 
 Dates, times, places, prices, links and contacts may be wrong, incomplete or out of date. Confirm them with the organizer or the original post before you travel, register or pay.
+
+The original post can be edited, deleted or made private after we collect it, and the event may still be listed. A deleted post does not mean the event is cancelled, and a post that is still online does not mean the event will take place.
 
 Registration links and WhatsApp or phone contacts lead to third parties that we do not control. Be careful with any request for money or personal data.
 

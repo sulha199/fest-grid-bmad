@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-lastUpdated: 2026-12-29
+lastUpdated: 2026-12-30
 ---
 
 This policy explains what personal data FestDaily ("we", "us") collects, why, who receives it and what choices you have. It is written with Indonesia's Law No. 27 of 2022 on Personal Data Protection in mind. Our [Terms of Service](/terms) apply to your use of FestDaily.

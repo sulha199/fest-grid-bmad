@@ -1,6 +1,6 @@
 ---
 title: Kebijakan Privasi
-lastUpdated: 2026-12-29
+lastUpdated: 2026-12-30
 ---
 
 Kebijakan ini menjelaskan data pribadi apa yang dikumpulkan FestDaily ("kami"), untuk apa, siapa yang menerimanya, dan pilihan apa yang Anda miliki. Kebijakan ini disusun dengan memperhatikan Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi. [Syarat Layanan](/terms) kami berlaku atas penggunaan FestDaily.
