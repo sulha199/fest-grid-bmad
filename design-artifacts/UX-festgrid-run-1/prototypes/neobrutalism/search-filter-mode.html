@@ -45,6 +45,12 @@ header{position:sticky;top:8px;z-index:10}
 .body{padding:8px 10px 10px}.body .when{font-size:10px;color:var(--muted)}.body h3{font-size:14px;margin:3px 0}.body p{font-size:11px;color:var(--muted)}
 .match{margin-top:6px;padding:4px 6px;border:2px dashed var(--ink);border-radius:6px;font-size:11px;background:#fff6c2}
 .empty{padding:28px;text-align:center}
+/* time chosen: one accordion per group; every header stays on screen, stacked at the top or at the bottom */
+.gh{position:sticky;z-index:4;width:100%;height:48px;display:flex;align-items:center;gap:8px;margin-top:8px;padding:0 12px;border:2px solid var(--ink);border-radius:6px;background:var(--brand);text-align:left;font-weight:700;font-size:14px}
+.gh span:first-child{flex:1}
+.gh .count{background:var(--card)}
+.gh[aria-expanded="false"]{background:var(--card)}
+.gb{padding:12px 0 8px}
 nav{position:fixed;left:12px;right:12px;bottom:12px;max-width:560px;margin:auto;height:70px;display:flex;background:var(--ink);color:var(--bg);border-radius:10px;padding:6px;z-index:5}
 nav div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:700;border-radius:6px}
 nav div.on{background:var(--brand);color:var(--ink)}
@@ -177,10 +183,16 @@ const EVENTS = [
   E('Bazar Buku Awal Tahun','Pasar','Pendidikan','2027-01-02','2027-01-05','Sleman','Gedung Pustaka',['Bedah buku','Dongeng anak']),
   E('Lomba Robot Pelajar','Kompetisi','Teknologi','2027-01-03','2027-01-03','Bantul','Balai Inovasi',['Babak penyisihan','Final']),
   E('Jazz di Kebun','Pertunjukan','Musik','2027-01-09','2027-01-09','Sleman','Kebun Suara',['Kuartet Embun']),
+  E('Kelas Keramik Santai','Workshop','Seni & Budaya','2027-01-02','2027-01-02','Bantul','Rumah Tanah',['Putar tembikar']),
+  E('Festival Layang-Layang','Festival','Keluarga & Anak','2027-01-02','2027-01-02','Bantul','Pantai Teduh',['Lomba layang']),
+  E('Seminar Usaha Kecil','Seminar','Bisnis','2027-01-02','2027-01-02','Kota Yogyakarta','Balai Warga',['Sesi modal']),
+  E('Pasar Tani Pagi','Pasar','Makanan & Minuman','2027-01-03','2027-01-03','Sleman','Lapangan Desa',['Panen segar']),
+  E('Senam Bersama Warga','Aktivitas','Kesehatan','2027-01-03','2027-01-03','Sleman','Taman Lembah',['Senam pagi']),
+  E('Pentas Wayang Cerita','Pertunjukan','Seni & Budaya','2027-01-03','2027-01-03','Kota Yogyakarta','Pendopo Ayu',['Cerita anak']),
   E('Peragaan Kain Nusantara','Pameran','Fashion & Gaya','2027-01-15','2027-01-17','Kota Yogyakarta','Pendopo Ayu',['Peragaan busana'])
 ];
 const empty = () => ({q:'',time:'all',date:'',place:PLACES[0],types:[],topics:[]});
-let S = {...empty(), searching:false, open:'', all:false, one:false};
+let S = {...empty(), searching:false, open:'', all:false, one:false, groups:{}};
 
 const $ = id => document.getElementById(id);
 const icon = d => `<svg viewBox="0 0 24 24">${d}</svg>`;
@@ -215,13 +227,34 @@ function renderList(){
   const found=results(), r=range(), grid=items=>`<div class="grid ${S.one?'one':''}">${items.map(card).join('')}</div>`;
   $('total').textContent=found.length;
   if(!found.length){ $('list').innerHTML='<div class="box empty"><b>Acara tidak ditemukan</b><p>Coba kata lain atau tekan Reset.</p></div>'; return; }
-  const from = r ? r[0] : TODAY;
-  const starting=found.filter(e=>e.from>=from).sort((a,b)=>a.from.localeCompare(b.from));
-  const running=found.filter(e=>e.from<from).sort((a,b)=>a.to.localeCompare(b.to));
-  const soon = starting.length?`<h2 class="group mono">${r ? 'Mulai '+nice(r[0]) : 'Akan datang'}</h2>${grid(starting)}`:'';
-  const now = running.length?`<h2 class="group mono">Sedang berlangsung</h2>${grid(running)}`:'';
-  // FR162: running events first by default; with a time choice, events that start in it come first.
-  $('list').innerHTML = r ? soon+now : now+soon;
+  if(r) return renderGroups(found, r, grid);
+  // No time choice: the endpoint's default order, running events first (FR162).
+  const starting=found.filter(e=>e.from>=TODAY).sort((x,y)=>x.from.localeCompare(y.from));
+  const running=found.filter(e=>e.from<TODAY).sort((x,y)=>x.to.localeCompare(y.to));
+  $('list').innerHTML = (running.length?`<h2 class="group mono">Sedang berlangsung</h2>${grid(running)}`:'')
+    + (starting.length?`<h2 class="group mono">Akan datang</h2>${grid(starting)}`:'');
+}
+const dayBefore = iso => new Date(Date.parse(iso+'T00:00:00Z')-864e5).toISOString().slice(0,10);
+const onDay = (e,d) => e.from<=d && e.to>=d;
+const dayName = d => d===TODAY ? 'hari ini' : S.time==='tomorrow' ? 'besok' : S.time==='weekend' ? new Date(d+'T00:00:00Z').toLocaleDateString('id-ID',{weekday:'long',timeZone:'UTC'}) : nice(d);
+function renderGroups(found, r, grid){
+  const days = r[0]===r[1] ? [r[0]] : r;
+  const groups = [{key:'run', title:'Sudah berlangsung', items:found.filter(e=>onDay(e,days[0]) && onDay(e,dayBefore(days[0]))).sort((x,y)=>x.to.localeCompare(y.to))},
+    ...days.map(d=>({key:d, title:'Mulai '+dayName(d), items:found.filter(e=>onDay(e,d) && !onDay(e,dayBefore(d)))}))].filter(g=>g.items.length);
+  // Running starts closed, unless it is the only group.
+  $('list').innerHTML = groups.map((g,i)=>{
+    const open = S.groups[g.key] ?? (g.key!=='run' || groups.length===1);
+    return `<button class="gh" data-group="${g.key}" data-i="${i}" aria-expanded="${open}" style="top:calc(var(--top) + ${i*48}px);bottom:calc(var(--bottom) + ${(groups.length-1-i)*48}px)"><span>${esc(g.title)}</span><span class="count mono">${g.items.length}</span><span aria-hidden="true">${open?'▴':'▾'}</span></button><div class="gb" ${open?'':'hidden'}>${grid(g.items)}</div>`;
+  }).join('');
+}
+// Tap on a header: open it, or jump to its cards when it is stuck away from them; a second tap at its own place closes it.
+function tapGroup(head){
+  const key=head.dataset.group, i=+head.dataset.i, open=head.getAttribute('aria-expanded')==='true';
+  const away = open && Math.abs(head.nextElementSibling.getBoundingClientRect().top - head.getBoundingClientRect().bottom) > 12;
+  if(!away){ S.groups[key]=!open; render(); if(open) return; }
+  const body=document.querySelector(`[data-group="${key}"]`).nextElementSibling;
+  const stack=parseFloat(document.documentElement.style.getPropertyValue('--top'))+(i+1)*48;
+  window.scrollBy({top:body.getBoundingClientRect().top-stack, behavior:'smooth'});
 }
 function chip(label,on,data){ return `<button class="chip" aria-pressed="${on}" ${data}>${on&&!data.startsWith('data-time')?'✓ ':''}${esc(label)}</button>`; }
 function accordion(key,label,value,set,body){
@@ -253,6 +286,9 @@ function render(){
   $('cols').innerHTML=icon(S.one?'<path d="M4 6h16M4 12h16M4 18h16"/>':'<path d="M4 4h16v16H4zM12 4v16M4 12h16"/>');
   $('apply').textContent=`Lihat ${results().length} acara`;
   if(S.searching) renderPanel();
+  const root=document.documentElement.style;
+  root.setProperty('--top', (S.searching?0:document.querySelector('header').offsetHeight+8)+'px');
+  root.setProperty('--bottom', (wide?8:88)+'px');
   renderList();
 }
 function enter(focus){
@@ -284,11 +320,12 @@ $('reset').onclick=()=>{ Object.assign(S,empty()); render(); };
 $('cols').onclick=()=>{ S.one=!S.one; render(); toast(S.one?'Tampilan 1 kolom':'Tampilan 2 kolom'); };
 $('ai').onclick=()=>$('pro').showModal();
 $('proClose').onclick=()=>$('pro').close();
-$('date').onchange=e=>{ S.date=e.target.value; render(); };
+$('date').onchange=e=>{ S.date=e.target.value; S.groups={}; render(); };
 document.addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.group) return tapGroup(b);
   const d=b.dataset, flip=(k,v)=>S[k]=S[k].includes(v)?S[k].filter(x=>x!==v):[...S[k],v];
-  if(d.time){ S.time=d.time; if(d.time!=='date') S.date=''; $('q').blur(); }
+  if(d.time){ S.time=d.time; S.groups={}; if(d.time!=='date') S.date=''; $('q').blur(); }
   else if(d.open){ S.open=S.open===d.open?'':d.open; $('q').blur(); }
   else if(d.place){ S.place=d.place; S.open=''; }
   else if(d.types) flip('types',d.types);

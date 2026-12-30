@@ -41,6 +41,8 @@ Short, everyday Indonesian. "Jenis acara" (what form it takes) replaces "Tipe"; 
 | all topics | Lihat semua topik / Tampilkan yang populer saja | See all topics / Show popular only |
 | primary | Lihat {n} acara | Show {n} events |
 | edit | Ubah filter | Edit filters |
+| groups | Sudah berlangsung · Mulai {day} | Already on · Starts {day} |
+| load more | Muat lebih banyak | Load more |
 | reset | Reset | Reset |
 | schedule match | Cocok di jadwal: {name} | Matches schedule: {name} |
 
@@ -50,7 +52,7 @@ Short, everyday Indonesian. "Jenis acara" (what form it takes) replaces "Tipe"; 
 
 **Field.** The list and the count update while the person types, after a short pause, as today. Enter closes the panel. The clear button empties the field and keeps the cursor there.
 
-**Time.** Single choice, "Semua" by default. "Akhir pekan" is the coming Saturday and Sunday; on a Saturday or Sunday it is today through Sunday. `[ASSUMPTION]` "Tanggal" opens a date picker for one day, today or later; the chip then shows that day. `[ASSUMPTION]` Days are the viewer's time zone.
+**Time.** Single choice, "Semua" by default. "Akhir pekan" is the coming Saturday and Sunday; on a Saturday or Sunday it is today through Sunday. `[ASSUMPTION]` "Tanggal" opens a date picker for one day, today or later; the chip then shows that day. It picks one day only, never a range (owner, 2026-12-30). Today or later `[ASSUMPTION]`. Days are the viewer's time zone.
 
 **Location.** The current location control and its rules (saved places, device position, radius, sign-in for a signed-out visitor) are kept; only its place in the panel is new. `[ASSUMPTION]` The mockup's simple list is a stand-in.
 
@@ -91,8 +93,28 @@ Short, everyday Indonesian. "Jenis acara" (what form it takes) replaces "Tipe"; 
 - A keyword matches the event name, performers, location and **the name of any schedule**. Performers are searched on every schedule too, not only the main one. A `#` phrase still matches hashtags only.
 - The keyword rule is shared, so the AI filter's keyword and Scout filters widen with it.
 - With no time choice, order stays FR162, the endpoint's default: running events first, by end date (owner, 2026-12-30). The mockup shows them last; this file wins.
-- With a time choice, events that start inside it come first; events that started before it follow under "Sedang berlangsung". `[ASSUMPTION]`
-- Group headings appear only on date-ordered lists, never on the personal Discovery order.
+- With a time choice the order stays the same, and the results are split into accordion groups (below).
+- Group headings and accordions appear only on date-ordered lists, never on the personal Discovery order.
+
+## Time-group accordions
+
+Only when a time is chosen in the header filter, on the lists in Scope. Not on Scout, which has its own filters. `[ASSUMPTION]` (owner, 2026-12-30).
+
+| Time choice | Groups, in this order |
+|---|---|
+| Hari ini, Besok, Tanggal | Sudah berlangsung · Mulai {hari ini / besok / date} |
+| Akhir pekan | Sudah berlangsung · Mulai Sabtu · Mulai Minggu |
+| Akhir pekan, chosen on a Saturday | Sudah berlangsung · Mulai hari ini · Mulai Minggu |
+| Akhir pekan, chosen on a Sunday | Sudah berlangsung · Mulai hari ini |
+
+- An event is in one group only. "Sudah berlangsung" holds events on both the first chosen day and the day before; each "Mulai {day}" holds events on that day that are not on the day before it. `[ASSUMPTION]` for events with several schedules.
+- Each header shows the group name, its count and open or closed. A group with no event has no header. `[ASSUMPTION]`
+- **All headers stay on screen** (owner): they stick, stacked under the app header once passed, and above the tab bar until reached. At most 3.
+- Each group opens and closes on its own. "Mulai" groups start open; "Sudah berlangsung" starts closed, and open when it is the only group.
+- Tapping a header whose cards are out of view jumps to them; tapping it at its own place closes it. `[ASSUMPTION]`
+- Each group loads its own events: a closed group loads no cards, only its count. Every group but the last has "Muat lebih banyak"; the last keeps infinite scroll. `[ASSUMPTION]`
+- Open and closed state survives a visit to an event and back; a new time choice resets it. `[ASSUMPTION]`
+- One query per group. The filter language has `not`, so this may need no endpoint change; to be confirmed.
 
 ## Interaction Primitives
 
@@ -120,7 +142,8 @@ Tap to choose; no swipe or long press is needed. Time chips scroll sideways on a
 2. She taps the magnifier; the keyboard opens.
 3. She types "jazz" and taps "Akhir pekan". The keyboard closes.
 4. The button reads "Lihat 3 acara". She taps it.
-5. A card says "Cocok di jadwal: Sesi Jazz Senja", so she knows why a New Year festival is in the list.
+5. She sees three headers, and jumps to "Mulai Minggu" with one tap.
+6. A card says "Cocok di jadwal: Sesi Jazz Senja", so she knows why a New Year festival is in the list.
 
 ## Open Questions
 
