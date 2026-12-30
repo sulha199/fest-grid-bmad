@@ -14,9 +14,10 @@ const NUMBER_CLASS = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-
  * text under it (never colour alone) and the button points at it. The unreadable variant has no edit button: it says so and offers Delete.
  * Every part is `ph-no-capture` (AD-73 rule 10).
  */
-export function ScoutFilterRow({ number, title, detail, problem, variant = 'filter', onEdit, onDelete, showOr = false, labels, className }: ScoutFilterRowProps) {
+export function ScoutFilterRow({ number, title, detail, problem, variant = 'filter', onEdit, onDelete, showOr = false, labels, layout = 'row', orPlacement = 'before', className }: ScoutFilterRowProps) {
   const problemId = React.useId();
   const unreadable = variant === 'unreadable';
+  const card = layout === 'card';
   const summary = (
     <span className="min-w-0 flex-1">
       <span className="block break-words text-sm font-bold text-card-foreground">{title}</span>
@@ -24,32 +25,43 @@ export function ScoutFilterRow({ number, title, detail, problem, variant = 'filt
     </span>
   );
   return (
-    <div className={cn('ph-no-capture w-full', className)} data-scout-filter-row={unreadable ? 'unreadable' : 'filter'}>
+    <div className={cn('ph-no-capture w-full', card && 'relative flex h-full flex-col', className)} data-scout-filter-row={unreadable ? 'unreadable' : 'filter'}>
       {showOr && (
-        <p className="mb-2 text-center font-mono text-xs font-bold uppercase tracking-wide text-foreground" data-scout-filter-or>
+        <p
+          className={cn(
+            'text-center font-mono text-xs font-bold uppercase tracking-wide text-foreground',
+            !card && 'mb-2',
+            card && orPlacement === 'before' && 'absolute right-full top-1/2 w-10 -translate-y-1/2',
+            card && orPlacement === 'above' && 'absolute inset-x-0 bottom-full mb-1.5',
+          )}
+          data-scout-filter-or
+        >
           {labels.or}
         </p>
       )}
-      <div className="flex items-stretch gap-2 rounded-lg border-2 border-ink bg-card shadow-sm">
+      <div className={cn('flex items-stretch gap-2 rounded-lg border-2 border-ink bg-card shadow-sm', card && 'min-h-28 flex-1')}>
         {unreadable ? (
-          <>
-            <div className="flex min-h-11 min-w-0 flex-1 items-start gap-3 p-3">
+          <div className={cn('flex min-w-0 flex-1 gap-2', card && 'flex-col')}>
+            <div className={cn('flex min-h-11 min-w-0 flex-1 items-start gap-3 p-3', card && 'flex-col')}>
               <span aria-hidden="true" className={NUMBER_CLASS}>{number}</span>
               {summary}
             </div>
-            <div className="flex shrink-0 items-center pe-3">
+            <div className={cn('flex shrink-0 items-center pe-3', card && 'px-3 pb-3')}>
               <Button type="button" variant="outline" className="min-h-11" onClick={onDelete}>
                 {labels.delete}
               </Button>
             </div>
-          </>
+          </div>
         ) : (
           <button
             type="button"
             aria-label={labels.edit}
             aria-describedby={problem ? problemId : undefined}
             onClick={onEdit}
-            className="flex min-h-11 min-w-0 flex-1 items-start gap-3 rounded-lg p-3 text-start ring-offset-background hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className={cn(
+              'flex min-h-11 min-w-0 flex-1 items-start gap-3 rounded-lg p-3 text-start ring-offset-background hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+              card && 'flex-col',
+            )}
           >
             <span aria-hidden="true" className={NUMBER_CLASS}>{number}</span>
             {summary}
