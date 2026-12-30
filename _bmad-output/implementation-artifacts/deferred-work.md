@@ -2065,3 +2065,27 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 ## Deferred from: deploy of Story 13.1 part A (2026-12-30)
 
 - The API Lambda environment is about 100 bytes under Lambda's 4096-byte limit: the deploy failed at 4151 with four new variables. Nothing checks the size before CloudFormation does, so the next added variable can fail a production deploy. Move secrets or long values out of the environment, or add a test that fails when the API Lambda's variables grow.
+
+## Deferred from: bmad-code-review Story 13.1 part B, round 4 (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions.md`
+  summary: `Query.moderatorEventGroups` pages by an offset cursor ordered `createdAt DESC, id ASC`; a group created by a detector or dissolved by another moderator while the moderator pages can repeat or be skipped between pages. The web screen uses no `needsReview` filter, so its own actions do not cause it; back to page 1 recovers. A keyset cursor on (`createdAt`, `id`) would fix it.
+  evidence: `apps/backend/src/lib/event-groups/read-event-groups.ts`, `apps/web/src/app/[locale]/moderator/tools/event-groups-hooks.ts`. Web-only batch, no backend change allowed.
+
+## Deferred from: bmad-code-review Story 13.1 part B, round 2 (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions.md`
+  summary: Low, cosmetic items of the Event groups tab: pagination meta shows the earlier page's values after the last row of a later page is dissolved; `formatDay` shows a raw string for a datetime or month value; a rename that trims to the same name returns with no message; client name counting does not mirror server normalisation; event hrefs do not URL-encode the slug; fixed `id` on the members heading; `event-groups-mock-state.ts` imports `vitest` under `src/a11y/`. (The second history entry on a tab change was fixed in the extra follow-up round of part B: one `useQueryStates` update.)
+  evidence: `apps/web/src/app/[locale]/moderator/tools/event-groups-*.ts(x)`, `apps/web/src/a11y/event-groups-mock-state.ts`. None breaks AC 16 or loses data.
+
+## Deferred from: mobile filter drawer layering fix (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-mobile-filter-drawer-under-tab-bar.md`
+  summary: The sticky header card (`z-10`) and the ambient banner (`z-20`) use bare Local-tier classes without owning an `isolate`, which AD-33 does not allow; the ratchet only catches raw `z-40` and `z-50`.
+  evidence: `packages/ui/src/core/app-header.tsx`, `packages/ui/src/core/app-shell/AppShell.tsx` (banner wrapper). A related cosmetic edge: with a short drawer open the user menu's backdrop (`z-chrome`) does not dim the raised header.
+
+## Deferred from: bmad-code-review Story 13.1 part B, round 3 (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions.md`
+  summary: Low items of the Event groups tab: browser Back from an open group leaves the page (nuqs `history: 'replace'`); a wasted detail refetch and a double list fetch after Dissolve; the rename input stays editable during an action and a second Confirm click closes the dissolve dialog; unchanged rename gives no message; member links are not 44 px targets; the e2e scenario takes the first dialog.
+  evidence: `apps/web/src/app/[locale]/moderator/tools/event-groups-content.tsx`, `event-groups-members.tsx`, `apps/web/e2e/responsive-popups.spec.ts`. None breaks AC 16 or loses data.

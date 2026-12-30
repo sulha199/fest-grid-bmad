@@ -329,6 +329,24 @@ const scenarios: PopupScenario[] = [
       return page.getByRole('alertdialog').or(page.getByRole('dialog')).first();
     },
   },
+  {
+    // Story 13.1 part B: the Dissolve confirm of the "Event groups" tab. The answers are made up (fictional names and uuids), nothing is written;
+    // the dialog is cancelled, never confirmed. Needs `E2E_FAKE_AUTH=1` (a moderator session); may be recorded as not run in a sandbox.
+    name: 'moderator event groups: Dissolve confirm dialog',
+    route: '/en/moderator/tools?tab=event-groups&group=3f2b8c1e-5a4d-4e6f-8a9b-0c1d2e3f4a5b',
+    session: 'moderator',
+    open: async (page) => {
+      const group = {
+        id: '3f2b8c1e-5a4d-4e6f-8a9b-0c1d2e3f4a5b', name: 'Sample Run With A Rather Long Made-Up Group Name', kind: 'SERIES', source: 'SERIES_CROSS_ACCOUNT', status: 'ACTIVE',
+        needsReview: true, memberCount: 1, windowStartDate: '2026-03-01', windowEndDate: '2026-06-14', anchorEvent: null,
+        members: [{ id: 'made-up-e1', slug: 'sample-run-one', eventName: 'Sample Run One', location: 'Sample Park', schedules: [{ id: 'made-up-s1', isMainSchedule: true, eventStartDate: '2026-03-01', eventEndDate: null }] }],
+      };
+      await mockGraphqlOperations(page, { ModeratorEventGroup: () => ({ moderatorEventGroup: group }) });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: 'Dissolve group' }).click();
+      return page.getByRole('alertdialog').or(page.getByRole('dialog')).first();
+    },
+  },
   // Story 16.8 (AC 22): the Scout filter editor on its fixture page (the GraphQL answers are made up; nothing is written). Run once with
   // E2E_FAKE_AUTH=1 in the round-2 fix session; the CI end-to-end job runs it again.
   {

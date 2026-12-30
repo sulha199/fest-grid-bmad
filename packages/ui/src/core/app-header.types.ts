@@ -17,6 +17,8 @@ export interface AppHeaderProps {
   bar?: ReactNode;
   /** Keeps the header still while something of it is open (the discovery filter drawer). */
   nudgeDisabled?: boolean;
+  /** Draws the card over the app chrome (AD-33 `Overlay-sticky`): set while the card holds an open panel tall enough to reach the tab bar. */
+  aboveChrome?: boolean;
   /** `data-testid` of the card. Default `app-header`. */
   testId?: string;
   /** Horizontal margin only, for a page block without side padding (`mx-4 sm:mx-8`). Never restyle the card. */
