@@ -72,6 +72,8 @@ context: []
 **Manual checks:**
 - Screenshot of the switch off and on, light and dark.
 
+**Results (2026-12-30):** lint and build pass; web 3020 and UI 2960 tests pass; the touched backend test file passes (2 tests). The whole `pnpm test` did not finish inside the 20-minute limit of `run-check.ts` (backend tests still running), so the full backend suite is left to CI. The screenshot was rendered from the built CSS, not from a signed-in page. No keyboard-only pass was done on the event detail page.
+
 Legal docs: no change.
 
 ## Suggested Review Order
