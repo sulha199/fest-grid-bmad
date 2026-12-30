@@ -43,3 +43,13 @@ Start condition checked by the root on 2026-12-30: `resolve-slice` accepts C25; 
 - Question: Story 16.11 (bell per Scout filter), API half: should `setScoutFilterNotification` get a per-user rate limit? Today `setFeatureInterest` has none. A user can flip a bell on and off, and each flip answers CREATED or REMOVED. In part B the web would send `coming_soon_subscribed` (+5) or `coming_soon_unsubscribed` (-5) for each answer, so flipping inflates the interest score. The same flipping is possible with delete and undo of a filter, which also has no limit. The earlier deferred finding left this decision to part B.
 - Answer: No limit now. Owner, 2026-12-30: 'the notification is pro feature, dont build now. We only build the button'. Nothing is sent. The popup switch is per filter (story as written). The bell button shows the PRO mark (part B). See the decisions file, 'Owner answers, 2026-12-30'.
 - Request: ec9e0413-00d5-47ef-8daf-33287d0fb67e
+
+### Gate, 2026-12-30 (owner)
+
+- Pre-Coding Approval Gate: approved by the owner on 2026-12-30, all choices as written in the story file.
+- Choice 6, confirmed: the Terms and Privacy documents are not edited in the part A (API) pull request; they are checked and updated with part B. `CURRENT_LEGAL_VERSION` is not raised by this story. (owner, 2026-12-30, gate question of the root session)
+- Choice 4, confirmed: a bell set to the value it already has does not write the filter; the interest entry is still synced. (owner, 2026-12-30, gate question of the root session)
+
+### Gate approval 2026-12-30
+
+- Pre-Coding Approval Gate: approved by the owner on 2026-12-30.
