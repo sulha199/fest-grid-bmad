@@ -515,7 +515,7 @@ Scout is a page where a signed-in user saves up to three filters once and then o
     *   A signed-out visitor who opens it is asked to sign in, with the project's shared sign-in popup over the title and subtitle. After sign-in the page loads; closing the popup leads to Discovery.
     *   With no filter saved, the page shows an empty state with one button to create the first filter, never the whole catalogue.
     *   **Phone:** only the filters that exist are listed, with an add button below them. The button carries a PRO mark only once the limit is reached.
-    *   **Desktop:** three filter slots are always shown, empty ones as placeholders that open a new filter, plus an add button that always carries the PRO mark.
+    *   **Desktop:** three filter slots are shown, empty ones as placeholders that open a new filter, plus an add button that always carries the PRO mark. **Exception, no filter at all (owner, 2026-12-30, mockup "Kosong"):** on phone and desktop the page shows only the empty-state card with its one button: no "my filters" header, no add button, no slots, no PRO mark. The rules above apply once at least one filter exists.
 *   **Filters (FR158):**
     *   A filter has exactly five parts: type, category, keyword, location and time. **An account is not a filter part** (owner, 2026-12-25). **All filled parts must match (AND)**; inside type and category, any one chosen value is enough. The list shows an event when it matches **at least one filter (OR)**; an event that matches several filters appears once.
     *   A part left empty does not limit the filter. A filter with no part filled cannot be saved. Keyword works as the search box does, `#` hashtags included (Section 3.1).

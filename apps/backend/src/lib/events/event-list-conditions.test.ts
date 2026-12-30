@@ -17,11 +17,11 @@ test('the default order is the list\'s three-step next-timestamp key ending in t
   const stamp = (a: string) =>
     `((CASE WHEN ${a}.date_precision = 'month' THEN COALESCE(${a}.display_end_date, ${a}.display_start_date) ELSE ${a}.display_start_date END) + ` +
     `CASE WHEN ${a}.date_precision = 'month' THEN time '23:59:59.999999' ELSE COALESCE(${a}.event_start_time, time '23:59:59.999998') END)`;
-  // Story 16.10 (owner, 2026-12-30): running events first, by END date (`s5` chooses the row as `s2` does; NULL when it is not running).
+  // Story 16.10 (owner, 2026-12-30): running events first, by END date (`s8` chooses the row as `s2` does; NULL when it is not running).
   const running =
-    "(SELECT CASE WHEN s5.date_precision <> 'month' AND s5.display_start_date < $1 THEN COALESCE(s5.display_end_date, s5.display_start_date) END " +
-    'FROM schedules s5 WHERE s5.event_id = "events"."id" AND s5.is_display AND COALESCE(s5.display_end_date, s5.display_start_date) >= $2 ' +
-    `ORDER BY ${stamp('s5')} ASC LIMIT 1) ASC NULLS LAST, `;
+    "(SELECT CASE WHEN s8.date_precision <> 'month' AND s8.display_start_date < $1 THEN COALESCE(s8.display_end_date, s8.display_start_date) END " +
+    'FROM schedules s8 WHERE s8.event_id = "events"."id" AND s8.is_display AND COALESCE(s8.display_end_date, s8.display_start_date) >= $2 ' +
+    `ORDER BY ${stamp('s8')} ASC LIMIT 1) ASC NULLS LAST, `;
   const expected =
     running +
     'COALESCE( ' +

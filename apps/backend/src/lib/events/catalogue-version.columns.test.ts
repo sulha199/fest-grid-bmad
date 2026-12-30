@@ -93,10 +93,10 @@ function readByTheList(): ColumnRef[] {
     collectColumns(fieldMap[field], `default visibility ${field}`, read);
   }
   collectColumns(activeOnly(events), 'default visibility (active events only)', read);
-  // The default order: rendered to text, read for the columns it names (the s2 to s5 aliases are raw text of `nextSortTimestampSql`).
+  // The default order: rendered to text, read for the columns it names (the s2 to s4 and s8 aliases are raw text of `nextSortTimestampSql`).
   const rendered = new PgDialect().sqlToQuery(buildDefaultEventDateOrder('2037-01-01')).sql;
   for (const match of rendered.matchAll(/"(events|schedules|posts)"\."(\w+)"/g)) read.push({ table: match[1], column: match[2], source: 'default order' });
-  for (const match of rendered.matchAll(/\bs[2345]\.(\w+)/g)) read.push({ table: 'schedules', column: match[1], source: 'default order' });
+  for (const match of rendered.matchAll(/\bs[2348]\.(\w+)/g)) read.push({ table: 'schedules', column: match[1], source: 'default order' });
   return read;
 }
 
