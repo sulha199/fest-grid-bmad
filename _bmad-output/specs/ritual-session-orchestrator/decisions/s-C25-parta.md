@@ -36,7 +36,7 @@ Start condition checked by the root on 2026-12-30: `resolve-slice` accepts C25; 
 - Notifications are a PRO feature and are not built now; only the button is built: "the notification is pro feature, dont build now. We only build the button". Nothing is sent. (owner, 2026-12-30, chat of the root session)
 - The popup's switch is **per filter**: it turns that filter's bell on or off, and the state is saved with the filter. The story stays as written in `epics.md` and PRD 3.23 ("Notification Bell on Each Filter"); `setScoutFilterNotification` is built. (owner, 2026-12-30, question of the root session; `mockups/04-bell-on-off.png`)
 - The bell button of each Scout filter shows the **PRO** mark. The approved mockup shows a plain bell, so this is an addition. It is web work (part B), and part B updates the documents that describe the bell's look. (owner, 2026-12-30, question of the root session)
-- `setScoutFilterNotification` gets **no** per-user rate limit in this story; no new budget constant. (root reading of the owner's "only build the button", on the question of the story-writing child)
+- `setScoutFilterNotification` gets **no** per-user rate limit in this story; no new budget constant. A later limit is kept as backlog row `IDEA-261230-6uw`. (owner, 2026-12-30, chat of the root session: "no limit, put limit as note in backlog for future dev")
 
 ### Relayed answer 2026-12-30 (owner)
 

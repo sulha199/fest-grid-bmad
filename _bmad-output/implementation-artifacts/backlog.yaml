@@ -5217,3 +5217,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:infrastructure],
      note: "Deferred from: deploy of Story 13.1 part A (2026-12-30): 4151 bytes, limit 4096; fixed by removing the four detector switches from the API. The next variable added to the API Lambda can break the deploy again."}
+
+  IDEA-261230-6uw:
+    {type: idea, status: backlog, created: 2026-12-30, impact: internal, effort: s,
+     title: "Per-user rate limit for the Scout bell (setScoutFilterNotification), whose toggling and delete or undo are unlimited",
+     ref: [specs/ritual-session-orchestrator/decisions/s-C25-parta.md],
+     touches: [app:backend],
+     note: "Owner 2026-12-30: no limit in 16.11. See also FIND-261226-tew."}
