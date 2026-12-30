@@ -80,4 +80,11 @@ export interface EventListViewProps<TEvent extends EventListViewItem> {
    * `useScopedTimezone()`: no page sets that zone. Absent: the UTC day, as before the story.
    */
   viewerTimezone?: string;
+  /**
+   * Story 16.10 (owner 2026-12-30): the schedule row a card shows, handed to `mapEventToCardProps`. The Scout list passes the row its day
+   * heading was made from. Absent: each card chooses its own row, as before.
+   */
+  getDisplaySchedule?: (event: TEvent) => EventListViewScheduleShape | null;
+  /** Story 16.10: handed to each card (`EventCardProps.startTimeOnly`): the mono line shows the start time in place of the date. */
+  startTimeOnly?: boolean;
 }

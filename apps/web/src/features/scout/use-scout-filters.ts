@@ -16,6 +16,8 @@ export interface UseScoutFiltersResult {
   limit: number | null;
   /** Rows the web could not read (a malformed or unknown stored value): left out, so one bad row never takes the list down. */
   unreadableCount: number;
+  /** Story 16.10 (owner 2026-12-30): the id and `position` of each unreadable row (`unreadableCount` equals its length), so the page can offer Delete for it. Never a part of the filter. */
+  unreadable: { id: string; position: number }[];
   status: 'pending' | 'error' | 'success';
 }
 
@@ -24,17 +26,17 @@ export function useScoutFilters(): UseScoutFiltersResult {
   const { session } = useAuthSession();
   const query = useGetMyScoutFiltersQuery(graphqlClient, undefined, { queryKey: SCOUT_FILTERS_QUERY_KEY, enabled: !!session });
   const data = query.data;
-  const { filters, unreadableCount } = useMemo(() => {
+  const { filters, unreadable } = useMemo(() => {
     const readable: ScoutFilter[] = [];
-    let unreadable = 0;
+    const unreadable: { id: string; position: number }[] = [];
     for (const item of data?.myScoutFilters.items ?? []) {
       try {
         readable.push(mapScoutFilter(item));
       } catch {
-        unreadable += 1; // the mapper's message holds no filter content, and nothing is logged here
+        unreadable.push({ id: item.id, position: item.position }); // the mapper's message holds no filter content, and nothing is logged here
       }
     }
-    return { filters: readable.sort((a, b) => a.position - b.position), unreadableCount: unreadable };
+    return { filters: readable.sort((a, b) => a.position - b.position), unreadable: unreadable.sort((a, b) => a.position - b.position) };
   }, [data]);
-  return { filters, limit: data?.myScoutFilters.limit ?? null, unreadableCount, status: query.status };
+  return { filters, limit: data?.myScoutFilters.limit ?? null, unreadableCount: unreadable.length, unreadable, status: query.status };
 }

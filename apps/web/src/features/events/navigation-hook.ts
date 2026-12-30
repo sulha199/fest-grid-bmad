@@ -10,6 +10,8 @@ import { useViewerTimezone } from "@/features/events/use-viewer-timezone"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { selectHistoryEntriesFor, useHistoryOrderStore } from "@/features/history/history-order-store"
 import { useDiscoveryEvents, asEventListItems } from "@/features/discovery/use-discovery-events"
+import { useScoutListNavigation } from "@/features/scout/use-scout-list-navigation"
+import { asScoutEventItems } from "@/features/scout/scout-list-requests"
 import { discoveryViewerKey, selectPinnedList, useDiscoveryListStore } from "@/lib/state/discovery-list-store"
 
 const FAVORITES_PAGE_SIZE = 10;
@@ -40,6 +42,11 @@ export function useListNavigationForEvent(currentEventId: string, isModal: boole
   // Story 15.7 (AC 9, AD-65 rule 5): the Discovery page's pinned list. The link carries nothing but `fromList=discovery`; the order is in the
   // store and the cards in the query cache, read here through the same hook as the page (`enabled: false`: no request on mount).
   const isDiscoveryContext = fromList === 'discovery';
+  // Story 16.10 (AC 16, AD-72 rule 9): the Scout page's pinned list. The link carries nothing but `fromList=scout`; the cards are in the
+  // query cache and the request in the store (16.9), read through `useScoutListNavigation`, enabled only in this context (no request on
+  // mount for any other list). After a full reload the store is empty, so there are no events and no list context.
+  const isScoutContext = fromList === 'scout';
+  const scout = useScoutListNavigation(isScoutContext);
   const { session } = useAuthSession();
   const discovery = useDiscoveryEvents({ enabled: false });
   const hasPinnedDiscoveryList = useDiscoveryListStore((state) =>
@@ -93,7 +100,7 @@ export function useListNavigationForEvent(currentEventId: string, isModal: boole
     getNextPageParam: (lastPage, allPages) => {
       return lastPage.events.hasMore ? allPages.length * 10 : undefined
     },
-    enabled: shouldFetchList && !isFavoritesContext && !isHistoryContext && !isDiscoveryContext,
+    enabled: shouldFetchList && !isFavoritesContext && !isHistoryContext && !isDiscoveryContext && !isScoutContext,
   })
 
   const {
@@ -209,7 +216,9 @@ export function useListNavigationForEvent(currentEventId: string, isModal: boole
   })
 
   type EventItem = GetEventsQuery['events']['items'][number];
-  const items: EventItem[] = isDiscoveryContext
+  const items: EventItem[] = isScoutContext
+    ? asScoutEventItems(scout.events)
+    : isDiscoveryContext
     ? asEventListItems(discovery.items)
     : isHistoryContext
     ? historyEntries
@@ -222,16 +231,18 @@ export function useListNavigationForEvent(currentEventId: string, isModal: boole
   const nav = useContextAwareListNavigation({
     items,
     currentId: currentEventId,
-    hasNextPage: isDiscoveryContext ? !!discovery.hasNextPage : isHistoryContext ? false : isFavoritesContext ? !!hasNextFavoritePage : isPostContext ? !!hasNextPostPage : !!hasNextPage,
-    isFetchingNextPage: isDiscoveryContext ? discovery.isFetchingNextPage : isHistoryContext ? false : isFavoritesContext ? isFetchingNextFavoritePage : isPostContext ? isFetchingNextPostPage : isFetchingNextPage,
-    fetchNextPage: isDiscoveryContext ? discovery.fetchNextPage : isHistoryContext ? noopFetchNextPage : isFavoritesContext ? fetchNextFavoritePage : isPostContext ? fetchNextPostPage : fetchNextPage,
+    hasNextPage: isScoutContext ? scout.hasNextPage : isDiscoveryContext ? !!discovery.hasNextPage : isHistoryContext ? false : isFavoritesContext ? !!hasNextFavoritePage : isPostContext ? !!hasNextPostPage : !!hasNextPage,
+    isFetchingNextPage: isScoutContext ? scout.isFetchingNextPage : isDiscoveryContext ? discovery.isFetchingNextPage : isHistoryContext ? false : isFavoritesContext ? isFetchingNextFavoritePage : isPostContext ? isFetchingNextPostPage : isFetchingNextPage,
+    fetchNextPage: isScoutContext ? scout.fetchNextPage : isDiscoveryContext ? discovery.fetchNextPage : isHistoryContext ? noopFetchNextPage : isFavoritesContext ? fetchNextFavoritePage : isPostContext ? fetchNextPostPage : fetchNextPage,
   })
 
   // We explicitly declare list context exists ONLY if:
   // 1. We are in the modal (always has list context) OR the URL carries filter context
   // AND
   // 2. The item was actually found in the list (nav.hasContext)
-  const isContextValidForRoute = isDiscoveryContext
+  const isContextValidForRoute = isScoutContext
+    ? scout.events.length > 0
+    : isDiscoveryContext
     ? hasPinnedDiscoveryList
     : isHistoryContext
     ? historyEntries.length > 0

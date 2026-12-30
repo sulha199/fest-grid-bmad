@@ -1,0 +1,465 @@
+"use client"
+
+import { useCallback, useMemo, useRef, useState, type MouseEvent } from "react"
+import { useLocale, useTranslations } from "next-intl"
+import { useQueryClient } from "@tanstack/react-query"
+import { useQueryState, parseAsString } from "nuqs"
+import { toast } from "sonner"
+import {
+  AppHeader,
+  BUTTON_PRESS_CLASS,
+  BlockingLoader,
+  EventListView,
+  GridColumnsProvider,
+  PageContainer,
+  PageHeader,
+  formatLocalizedNearbyBadgeDistance,
+  useInfiniteScroll,
+} from "@festgrid/ui"
+import { EventCategory, EventType, type Coordinates, type ScoutFilter } from "@festgrid/shared-types"
+import { DayOfWeek as DomainDayOfWeek, groupEventsByDay, type EventDayGroup } from "@festgrid/domain/events"
+import { collectScoutDistancePlaces, resolveScoutCardDistanceKm } from "@festgrid/domain/scout"
+import { usePostHog } from "@festgrid/analytics"
+import { useGetMyLocationsQuery, useToggleFavoriteMutation } from "@/generated/graphql"
+import { graphqlClient } from "@/lib/graphql-client"
+import { useRouter } from "@/i18n/navigation"
+import { useAuthSession } from "@/components/providers/auth-session-provider"
+import { useRequireSession } from "@/features/auth/use-require-session"
+import { useViewerTimezoneState } from "@/features/events/use-viewer-timezone"
+import { useViewerLocationStore } from "@/lib/state/viewer-location-store"
+import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping"
+import { buildDummyDateCardLabel } from "@/features/events/dummy-date-card-label"
+import { buildMonthDateCardLabels } from "@/features/events/month-date-card-label"
+import { applyOptimisticFavorite, confirmFavorite, rollbackFavorite } from "@/features/discovery/favorite-cache"
+import { ComingSoon, useComingSoonFeatureText } from "@/features/coming-soon/ComingSoon"
+import { ScoutFilterEditorConnected } from "@/features/scout/ScoutFilterEditorConnected"
+import { ScoutFilterRows, type ScoutRowModel } from "@/features/scout/scout-filter-rows"
+import { describeScoutFilter } from "@/features/scout/describe-scout-filter"
+import { SCOUT_FILTERS_QUERY_KEY, useScoutFilters } from "@/features/scout/use-scout-filters"
+import { useScoutList } from "@/features/scout/use-scout-list"
+import { useDeleteUnreadableFilter } from "@/features/scout/use-delete-unreadable-filter"
+import { useIsDesktop } from "@/features/scout/use-is-desktop"
+
+const ACTION_BUTTON_CLASS = `${BUTTON_PRESS_CLASS} inline-flex min-h-11 items-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-highlight hover:text-highlight-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`
+
+function buildEnumLabels(values: string[], translate: (key: string) => string) {
+  return Object.fromEntries(
+    values.map((value) => {
+      try {
+        return [value, translate(value)]
+      } catch {
+        return [value, value]
+      }
+    })
+  )
+}
+
+/**
+ * Story 16.10 (AD-72, AD-73, AD-75): the Scout page. Signed in only (`useRequireSession`: a signed-out visitor sees the static title and
+ * subtitle under the shared sign-in popup, and nothing is fetched). It shows the user's filters (`ScoutFilterRow`), the editor, and the
+ * list of every event that matches any usable filter, under one heading per start day. Everything it reads comes through `useScoutFilters`
+ * and `useScoutList` (16.8, 16.9); it adds no analytics event, no URL state beyond `?cols`, and no storage. `ph-no-capture` marks the filter
+ * block and the list region (AD-73 rule 10): no filter, place, position or id list reaches analytics, a log, a toast or a URL.
+ */
+export function ScoutContent() {
+  const t = useTranslations("ScoutPage")
+  const tEditor = useTranslations("ScoutFilterEditor")
+  const tCategory = useTranslations("EventCategory")
+  const tType = useTranslations("EventType")
+  const tDayOfWeek = useTranslations("DayOfWeek")
+  const tEventCard = useTranslations("EventCard")
+  const locale = useLocale()
+  const router = useRouter()
+  const queryClient = useQueryClient()
+  const posthog = usePostHog()
+  const { session, isLoading: authLoading } = useAuthSession()
+  const { timezone } = useViewerTimezoneState()
+  const isDesktop = useIsDesktop()
+  const devicePosition = useViewerLocationStore((state) => state.coordinate)
+  const [columnsParam] = useQueryState("cols", parseAsString.withDefault("2"))
+
+  // A signed-out visitor gets the sign-in popup over the static title and subtitle; nothing is fetched until there is a session.
+  useRequireSession()
+
+  const filtersState = useScoutFilters()
+  const locationsQuery = useGetMyLocationsQuery(graphqlClient, {}, { enabled: !!session })
+  const { deleteUnreadable, isDeleting } = useDeleteUnreadableFilter()
+  const capText = useComingSoonFeatureText("scout_extra_filter")
+
+  // Saved places as the hook wants them (coordinates of the ACTIVE ones); `null` while they load. A place removed since the filter was made
+  // is absent, so its filter gets `SAVED_LOCATION_MISSING` from the hook.
+  const savedLocations = useMemo(
+    () =>
+      locationsQuery.data
+        ? new Map<string, Coordinates>(locationsQuery.data.myLocations.map((place) => [place.id, { latitude: place.locationDetails.coordinates.lat, longitude: place.locationDetails.coordinates.lng }]))
+        : null,
+    [locationsQuery.data]
+  )
+  const savedNames = useMemo(
+    () => (locationsQuery.data ? locationsQuery.data.myLocations.map((place) => ({ id: place.id, name: place.name })) : null),
+    [locationsQuery.data]
+  )
+
+  const filtersReady = filtersState.status === "success"
+  const readableFilters = filtersState.filters
+  const listRef = useRef<HTMLDivElement>(null)
+  // The topmost card on screen, read only when a background search replaces the list (a getter: scrolling never re-renders the hook).
+  const getTopVisibleEventId = useCallback((): string | null => {
+    const cards = listRef.current?.querySelectorAll<HTMLElement>("[data-event-id]")
+    for (const card of cards ?? []) {
+      if (card.getBoundingClientRect().bottom > 0) return card.dataset.eventId ?? null
+    }
+    return null
+  }, [])
+
+  const list = useScoutList({ filters: filtersReady ? readableFilters : null, savedLocations, getTopVisibleEventId })
+
+  // ---- rows ----
+  const filterTextLabels = useMemo(
+    () => ({
+      allEvents: t("allEvents"),
+      anytime: tEditor("time.ANYTIME"),
+      time: {
+        TODAY: tEditor("time.TODAY"),
+        NEXT_7_DAYS: tEditor("time.NEXT_7_DAYS"),
+        THIS_WEEKEND: tEditor("time.THIS_WEEKEND"),
+        THIS_MONTH: tEditor("time.THIS_MONTH"),
+      },
+      typeLabel: (value: string) => buildEnumLabels([value], tType)[value],
+      categoryLabel: (value: string) => buildEnumLabels([value], tCategory)[value],
+      location: {
+        everywhere: tEditor("location.everywhere"),
+        currentPosition: tEditor("location.currentPosition"),
+        savedGone: tEditor("location.savedGone"),
+        saved: tEditor("location.saved"),
+        radius: (km: number) => tEditor("location.radius", { km }),
+      },
+    }),
+    [t, tEditor, tType, tCategory]
+  )
+
+  const rows: ScoutRowModel[] = useMemo(() => {
+    const merged = [
+      ...readableFilters.map((filter) => ({ kind: "filter" as const, filter, position: filter.position })),
+      ...filtersState.unreadable.map((item) => ({ kind: "unreadable" as const, id: item.id, position: item.position })),
+    ].sort((a, b) => a.position - b.position)
+    return merged.map((item, index): ScoutRowModel => {
+      const number = index + 1
+      if (item.kind === "unreadable") return { kind: "unreadable", id: item.id, number }
+      const text = describeScoutFilter(item.filter, savedNames, filterTextLabels)
+      const problem = list.problems.get(item.filter.id)
+      return {
+        kind: "filter",
+        filter: item.filter,
+        number,
+        title: text.title,
+        detail: text.detail,
+        summary: [text.title, text.detail].filter(Boolean).join(" · "),
+        problem: problem ? t(`problem.${problem}`) : null,
+      }
+    })
+  }, [readableFilters, filtersState.unreadable, savedNames, filterTextLabels, list.problems, t])
+
+  const usableFilters = useMemo(() => readableFilters.filter((filter) => !list.problems.has(filter.id)), [readableFilters, list.problems])
+
+  // ---- editor and popup ----
+  const openerRef = useRef<HTMLElement | null>(null)
+  const [editor, setEditor] = useState<{ open: boolean; filter: ScoutFilter | null; number: number }>({ open: false, filter: null, number: 1 })
+  const [capOpen, setCapOpen] = useState(false)
+  // Focus must be on the opener before a popup is asked for: Safari and Firefox on macOS do not focus a button on click.
+  const rememberOpener = (event: MouseEvent<HTMLElement>) => {
+    event.currentTarget.focus()
+    openerRef.current = event.currentTarget
+  }
+  const openNew = (event: MouseEvent<HTMLButtonElement>) => {
+    rememberOpener(event)
+    setEditor({ open: true, filter: null, number: rows.length + 1 })
+  }
+  const openEdit = (event: MouseEvent<HTMLButtonElement>, filter: ScoutFilter, number: number) => {
+    rememberOpener(event)
+    setEditor({ open: true, filter, number })
+  }
+  const openCap = (event: MouseEvent<HTMLButtonElement>) => {
+    rememberOpener(event)
+    setCapOpen(true)
+  }
+
+  // ---- favorite ----
+  const { mutate: toggleFavorite } = useToggleFavoriteMutation(graphqlClient, {
+    onMutate: async (variables) => ({ previousFavorited: applyOptimisticFavorite(queryClient, String(variables.eventId)) }),
+    onError: (_err, variables, context) => {
+      rollbackFavorite(queryClient, String(variables.eventId), context?.previousFavorited)
+      toast.error(t("favoriteError"))
+    },
+    onSuccess: (data, variables) => {
+      confirmFavorite(queryClient, String(variables.eventId), data.toggleFavorite.isFavorited)
+      posthog.capture(data.toggleFavorite.isFavorited ? "event_favorited" : "event_unfavorited", { eventId: variables.eventId })
+    },
+  })
+
+  // ---- list ----
+  const canLoadMore = list.hasNextPage && !list.nextPageError
+  const { sentinelRef } = useInfiniteScroll({
+    hasNextPage: canLoadMore,
+    isFetchingNextPage: list.isFetchingNextPage,
+    fetchNextPage: list.fetchNextPage,
+    progressKey: list.events.length,
+  })
+
+  // `now` is the clock of the data it groups, so a page left open past midnight does not regroup under the user's eyes.
+  const items = useMemo(
+    () =>
+      list.events.map((event) => ({
+        ...event,
+        schedules: (event.schedules ?? []).map((schedule) => ({ ...schedule, applicableDaysOfWeek: mapDaysOfWeekToDomain(schedule.applicableDaysOfWeek) })),
+      })),
+    [list.events]
+  )
+  const groups = useMemo(() => groupEventsByDay(items, new Date(), timezone), [items, timezone])
+  const places = useMemo(
+    () => collectScoutDistancePlaces({ filters: usableFilters, savedLocations: savedLocations ?? new Map(), devicePosition }),
+    [usableFilters, savedLocations, devicePosition]
+  )
+
+  const categoryLabels = useMemo(() => buildEnumLabels(Object.values(EventCategory), tCategory), [tCategory])
+  const typeLabels = useMemo(() => buildEnumLabels(Object.values(EventType), tType), [tType])
+  const dayOfWeekLabels = useMemo(() => buildEnumLabels(Object.values(DomainDayOfWeek), tDayOfWeek), [tDayOfWeek])
+  const dayFormatter = useMemo(() => new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }), [locale])
+  const monthFormatter = useMemo(() => new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }), [locale])
+
+  const header = (
+    <>
+      <AppHeader />
+      <div className="mb-4">
+        <PageHeader title={t("title")} description={t("subtitle")} />
+      </div>
+    </>
+  )
+
+  // Signed out: the static title and subtitle under the shared sign-in popup, and nothing else.
+  if (!session && !authLoading) return <PageContainer>{header}</PageContainer>
+
+  const cardLabels = {
+    favoriteToggle: tEventCard("favoriteToggle"),
+    priceFrom: t("priceFrom"),
+    categoryLabels,
+    typeLabels,
+    dayOfWeekLabels,
+    tillLabel: tEventCard("tillLabel"),
+    statusEnded: tEventCard("statusEnded"),
+    statusHappeningNow: tEventCard("statusHappeningNow"),
+    statusEndsToday: tEventCard("statusEndsToday"),
+    statusEndsAt: tEventCard.raw("statusEndsAt"),
+    statusInHours: tEventCard.raw("statusInHours"),
+    statusInDays: tEventCard.raw("statusInDays"),
+    statusUpcoming: tEventCard("statusUpcoming"),
+    dummyDateLabel: buildDummyDateCardLabel(tEventCard),
+    ...buildMonthDateCardLabels(tEventCard),
+    tomorrow: tEventCard("tomorrow"),
+    nearbyBadge: (distanceKm: number) => formatLocalizedNearbyBadgeDistance(locale, distanceKm),
+  }
+
+  const headingText = (group: EventDayGroup<(typeof items)[number]>) => {
+    const date = group.kind === "month" ? monthFormatter.format(new Date(`${group.date}T00:00:00Z`)) : dayFormatter.format(new Date(`${group.date}T00:00:00Z`))
+    if (group.isRunning) return t("dayRunning", { date })
+    if (group.isToday) return t("dayToday", { date })
+    if (group.isTomorrow) return t("dayTomorrow", { date })
+    return date
+  }
+
+  const skeleton = (
+    <div role="status" aria-busy="true" aria-label={t("listLoadingLabel")} data-testid="scout-list-skeleton">
+      <EventListView
+        status="loading"
+        events={[]}
+        emptyState={null}
+        getCardProps={() => ({})}
+        sentinelRef={() => undefined}
+        isFetchingNextPage={false}
+        loadingMoreLabel={t("loadingMore")}
+        endOfListLabel={t("endOfList")}
+        viewerTimezone={timezone}
+        showListFooter={false}
+      />
+    </div>
+  )
+
+  const message = (title: string, body: string, action?: React.ReactNode) => (
+    <div className="rounded-lg border-2 border-ink bg-card p-6 text-center shadow" data-testid="scout-message">
+      <h2 className="text-lg font-bold">{title}</h2>
+      <p className="mt-2 text-sm text-muted-foreground">{body}</p>
+      {action && <div className="mt-4 flex justify-center">{action}</div>}
+    </div>
+  )
+
+  const filtersFailed = filtersState.status === "error" || (locationsQuery.isError && !locationsQuery.data)
+  const filtersLoading = authLoading || filtersState.status === "pending" || (locationsQuery.isPending && !locationsQuery.isError)
+  const hasRows = rows.length > 0
+  const noneUsable = hasRows && (readableFilters.length === 0 || (list.problems.size > 0 && usableFilters.length === 0))
+  const hasCards = groups.length > 0
+  const loadMoreAlert = list.nextPageError ? (
+    <div role="alert" className="py-4 text-center">
+      <p className="text-destructive dark:text-red-400">{t("loadMoreError")}</p>
+      <button type="button" onClick={() => void list.fetchNextPage()} className={`mt-3 ${ACTION_BUTTON_CLASS}`}>
+        {t("retry")}
+      </button>
+    </div>
+  ) : null
+
+  let body: React.ReactNode = null
+  if (!session) {
+    body = skeleton
+  } else if (filtersFailed) {
+    body = (
+      <div role="alert" className="py-10 text-center" data-testid="scout-filters-error">
+        <p className="text-destructive dark:text-red-400">{t("filtersLoadError")}</p>
+        <button
+          type="button"
+          onClick={() => {
+            void queryClient.refetchQueries({ queryKey: SCOUT_FILTERS_QUERY_KEY })
+            if (locationsQuery.isError) void locationsQuery.refetch()
+          }}
+          className={`mt-4 ${ACTION_BUTTON_CLASS}`}
+        >
+          {t("retry")}
+        </button>
+      </div>
+    )
+  } else if (filtersLoading) {
+    body = skeleton
+  } else if (!hasRows) {
+    body = message(
+      t("emptyTitle"),
+      t("emptyBody"),
+      <button type="button" onClick={openNew} className={ACTION_BUTTON_CLASS}>
+        {t("emptyCreate")}
+      </button>
+    )
+  } else if (noneUsable) {
+    body = message(t("noUsableTitle"), t("noUsableBody"))
+  } else if ((list.status === "waiting" || list.status === "loading") && !hasCards) {
+    body = skeleton
+  } else if (list.status === "error" && !hasCards) {
+    body = (
+      <div role="alert" className="py-10 text-center" data-testid="scout-list-error">
+        <p className="text-destructive dark:text-red-400">{t("listLoadError")}</p>
+        <button type="button" onClick={() => list.retry()} className={`mt-4 ${ACTION_BUTTON_CLASS}`}>
+          {t("retry")}
+        </button>
+      </div>
+    )
+  } else if (list.status === "offline" && !hasCards) {
+    body = (
+      <p role="status" className="py-10 text-center text-muted-foreground" data-testid="scout-offline">
+        {t("offline")}
+      </p>
+    )
+  } else if (!hasCards) {
+    // Ready with no card. The hook passes over its bounded empty slices: with more ids left the list goes on, so this is not "no match".
+    body = list.hasNextPage ? (
+      <div ref={sentinelRef} className="flex min-h-16 items-center justify-center py-4 [overflow-anchor:none]" data-testid="scout-sentinel">
+        <div className="flex items-center gap-2 text-muted-foreground">
+          <span aria-hidden="true" className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+          <span>{t("loadingMore")}</span>
+        </div>
+        {loadMoreAlert}
+      </div>
+    ) : (
+      message(t("noMatchTitle"), t("noMatchBody"))
+    )
+  } else {
+    body = (
+      <div className="space-y-6">
+        {groups.map((group, index) => {
+          const isLast = index === groups.length - 1
+          const headingId = `scout-group-${index}-${group.key.replace(/[^a-zA-Z0-9-]/g, "-")}`
+          const rowOf = new Map(group.events.map((event, position) => [event.id, group.rows[position]]))
+          return (
+            <section key={group.key} aria-labelledby={headingId}>
+              <h2 id={headingId} className="mb-2 font-mono text-sm font-bold uppercase tracking-wide">
+                {headingText(group)}
+              </h2>
+              <EventListView
+                status="success"
+                viewerTimezone={timezone}
+                events={group.events}
+                emptyState={null}
+                cardLabels={cardLabels}
+                getDisplaySchedule={(event) => rowOf.get(event.id) ?? null}
+                startTimeOnly
+                cardWrapper={(event, card) => <div data-event-id={event.id}>{card}</div>}
+                getCardProps={(event) => {
+                  const coordinates = rowOf.get(event.id)?.locationDetails?.coordinates
+                  return {
+                    distanceKm: resolveScoutCardDistanceKm({
+                      event: coordinates ? { latitude: coordinates.lat, longitude: coordinates.lng } : null,
+                      places,
+                      devicePosition,
+                    }),
+                    isFavorited: event.isFavorited,
+                    favoriteCount: event.favoriteCount,
+                    onFavoriteToggle: () => toggleFavorite({ eventId: event.id }),
+                    // Nothing but the list name in the URL: the order Next and Previous walk is the Scout list store.
+                    onClick: () => router.push(`/events/${event.slug}?fromList=scout`),
+                  }
+                }}
+                sentinelRef={isLast ? sentinelRef : () => undefined}
+                isFetchingNextPage={isLast && list.isFetchingNextPage}
+                hasNextPage={isLast && canLoadMore}
+                loadingMoreLabel={t("loadingMore")}
+                endOfListLabel={t("endOfList")}
+                // The end-of-list line would contradict the alert below it.
+                showListFooter={isLast && !list.nextPageError}
+              />
+            </section>
+          )
+        })}
+        {loadMoreAlert}
+      </div>
+    )
+  }
+
+  return (
+    <PageContainer>
+      {header}
+      {session && !filtersFailed && (
+        <ScoutFilterRows
+          status={filtersState.status === "success" ? "success" : "pending"}
+          rows={rows}
+          limit={filtersState.limit}
+          isDesktop={isDesktop}
+          onEdit={openEdit}
+          onNew={openNew}
+          onCapAdd={openCap}
+          onDeleteUnreadable={(event, id, number) => {
+            rememberOpener(event)
+            void deleteUnreadable(id, number)
+          }}
+        />
+      )}
+      <GridColumnsProvider value={columnsParam === "1" ? 1 : 2}>
+        <div ref={listRef} className="ph-no-capture" data-testid="scout-list">
+          {body}
+        </div>
+      </GridColumnsProvider>
+
+      <ScoutFilterEditorConnected
+        open={editor.open}
+        onOpenChange={(open) => setEditor((current) => ({ ...current, open }))}
+        filter={editor.filter}
+        filterNumber={editor.number}
+        restoreFocusTo={openerRef}
+      />
+      <ComingSoon
+        featureId="scout_extra_filter"
+        surface="scout_add_filter"
+        open={capOpen}
+        onOpenChange={setCapOpen}
+        title={capText.title}
+        description={capText.description}
+        showProBadge
+      />
+      <BlockingLoader active={isDeleting} label={t("deletingLabel")} />
+    </PageContainer>
+  )
+}

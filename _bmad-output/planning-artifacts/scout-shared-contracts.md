@@ -275,6 +275,14 @@ export function isHeldScoutListCurrent(args: { held: { userId: string | null; fi
 - `buildScoutListKey` is the canonical text of the filters that take part, sorted, with the coordinates of saved and picked places, the radii and the zone. The device position is **not** in it (`hasDeviceMoved` judges that). It holds places, so only its SHA-256 leaves memory (8.2).
 - **16.4 also edits `buildEventsQueryCondition.ts`:** the `notEnded` leaf, written twice inside `buildTemporalCondition`, becomes the exported `buildNotEndedCondition(now: Date, timezone?: string | null): QueryCondition`, used there and here. Output unchanged.
 - The start-time sort and the day of an event live in `packages/domain/src/events` (6.4), not here.
+- **`scout-card-distance.ts` (16.10, owner 2026-12-30):** the distance on a Scout card. Pure geometry, the client never works out which filter matched.
+
+```ts
+// scout-card-distance.ts
+export interface ScoutDistancePlace { coordinates: Coordinates; radiusKm: number }
+export function collectScoutDistancePlaces(args: { filters: readonly ScoutFilterParts[]; savedLocations: ScoutPlaces['savedLocations']; devicePosition: Coordinates | null }): ScoutDistancePlace[];   // places of the usable filters; a place that fails isUsableCoordinates is not a place; a device-position filter's place is the device position
+export function resolveScoutCardDistanceKm(args: { event: Coordinates | null | undefined; places: readonly ScoutDistancePlace[]; devicePosition: Coordinates | null }): number | null;   // nearest place whose radius contains the event (distance <= radius); else the device position; else null; never prompts
+```
 
 ## 6. Query condition
 
@@ -341,6 +349,7 @@ export function resolveEventSortDay(schedules: SelectableSchedule[] | null | und
 - `SelectableSchedule` gains `datePrecision?: string | null`.
 - SQL: a new `nextSortTimestampSql(alias)` beside `nextDateSortSql`, which stays (the Discovery candidate loader uses it): sort date + start time, `23:59:59.999998` without a time, `23:59:59.999999` for a month row.
 - The cards call `selectCardDisplaySchedule`, a wrapper the spine does not name: it passes the viewer's zone on and keeps its own correction for flagged label rows. `EventListView` gets `viewerTimezone?: string` from every page that renders it, and does not take it from `useScopedTimezone()` (no page sets that zone today). A Scout day label and its card use `resolveEventSortDay` and the same row.
+- **16.10 (owner, 2026-12-30): the heading row and the card row are one row.** The row is `selectDisplaySchedule(schedules, now, viewerTimezone)`, the one `resolveEventSortDay` reads. The card under a Scout heading takes that row (`mapEventToCardProps` takes it as an input), not the row `selectCardDisplaySchedule` would pick. A row that is a dummy date (registration, announcement, pickup or submission label) shows its label in place of the start time. Sorting and date search do not change.
 - Known and unchanged: an event with one schedule that ended earlier today and a later one is still sorted under today.
 
 ## 7. API
@@ -475,7 +484,7 @@ compactCatalogueChanges(): Promise<number>;                                   //
 | Query key | Holds |
 |---|---|
 | `['scout-filters']` | `getMyScoutFilters` |
-| `['scout', { userId, listVersion }]` | card pages, `pageParam` = index into the ids. Pages have the shape `{ events: { items }, nextFrom? }` (`nextFrom` = where the slice after the page starts, set when empty slices were passed over; absent means `pageParam + 20`), so the favorite updates (`patchListCache` in `EventDetailWrapper.tsx`) only add the prefix `['scout']` |
+| `['scout', { userId, listVersion }]` | card pages, `pageParam` = index into the ids. Pages have the shape `{ events: { items }, nextFrom? }` (`nextFrom` = where the slice after the page starts, set when empty slices were passed over; absent means `pageParam + 20`), so the favorite updates only add the prefix `['scout']` to `CARD_KEYS` in `features/discovery/favorite-cache.ts` (16.10; the code does the update there through `confirmFavorite`, not in a `patchListCache` of `EventDetailWrapper.tsx`) |
 | `['feature-interests']` | `getMyFeatureInterests` |
 
 The ID search is a plain request, not a cached query. Every query is `enabled` only with a session.
@@ -607,26 +616,40 @@ interface ScoutFilterEditorProps {
 // Focus on close goes to `restoreFocusTo` when it is still there and enabled, else to the page's first `h1`, else `main` (a deleted row is gone); never `body`.
 // The Blocking loader is the one live region of a write; the editor's status line shows the same text but is not read twice.
 // ScoutFilterRow.tsx (16.10) and ScoutBellButton.tsx (16.11)
-interface ScoutFilterRowProps { number: number; title: string; detail: string; problem: string | null; onEdit(): void; bell?: ScoutBellProps; labels: { edit: string } }
+interface ScoutFilterRowProps {
+  number: number; title: string; detail: string; problem: string | null;
+  variant?: 'filter' | 'unreadable';              // 16.10 (owner 2026-12-30): 'unreadable' is the delete-only row, no edit button
+  onEdit?(event: React.MouseEvent<HTMLButtonElement>): void; onDelete?(event: React.MouseEvent<HTMLButtonElement>): void;   // onEdit: variant 'filter'; onDelete: variant 'unreadable'; the event lets the caller focus the opener first
+  showOr?: boolean;                               // 16.10: the word "or" above the row (every row after the first); text, not decoration
+  // bell?: ScoutBellProps;                       // NOT in 16.10: Story 16.11 adds `bell` as a separate control beside the edit button
+  labels: { edit: string; or: string; delete?: string };   // `edit`: the accessible name "Edit filter {number}: {summary}", built by the caller; `delete`: unreadable variant only
+  className?: string;
+}
 interface ScoutBellProps { requested: boolean; name: string; waitingText: string; onPress(): void }   // aria-pressed = requested
 ```
 
+- **16.10 additions (written before the code):** `ScoutFilterRowProps` is as above (16.10 built it with `variant`, `onDelete`, `showOr`, `labels.or`, `labels.delete`); the unreadable row shows `title` and `detail` as given and has no edit button. `EventCardProps.startTimeOnly?: boolean` (the mono line shows the start time in place of the date part; a dummy row shows its label; the month label and every other behaviour stay). `mapEventToCardProps(event, { now, viewerTimezone, cardLabels, displaySchedule?, startTimeOnly? })` in `packages/ui/src/features/events/map-event-to-card-props.ts`: `viewerTimezone` is a required key (`string | undefined`). `EventListViewProps` gains `getDisplaySchedule?(event)` and `startTimeOnly?`, handed to that function.
 - Default radius: that of a chosen saved location, else 5 km (the existing default). Slider 1 to 50 km, whole kilometres.
 - **Only a place picked by hand is stored** (owner, 2026-12-25). `LocationPickerField` gains `showCurrentLocation?: boolean` (default `true`, so the saved-location form keeps its button); Scout passes `false`. The map marker is never set from the device position.
 - Row text: `title` = keyword in quotes, types, categories; `detail` = time, place, radius; joined with " · "; a filter with only a time or place has the title "Semua acara" / "All events". One function, `describe-scout-filter.ts` (16.10).
 - Web wrapper (16.5): `<ComingSoon featureId surface open onOpenChange title description showProBadge interest? />`. Without `interest` it reads and writes `setFeatureInterest`; the bell passes `interest = { interested, status, set(next): Promise<FeatureInterestChange> }`, so the switch shows **that filter's** bell. The wrapper alone sends the analytics.
 - Rows, editor, dialog and picker carry `ph-no-capture`.
-- **`useScoutFilters().limit` is `null` in two cases:** a moderator (no cap) and before the first load. Story 16.10 must read `status` first and treat `limit === null` as "no cap" only once `status` says loaded.
+- **`useScoutFilters()` returns `unreadable: { id: string; position: number }[]` (16.10, owner 2026-12-30); `unreadableCount` stays and equals its length.** The page shows a delete-only row for each. **`useScoutFilters().limit` is `null` in two cases:** a moderator (no cap) and before the first load. Story 16.10 must read `status` first and treat `limit === null` as "no cap" only once `status` says loaded.
 
 ### 8.5 Day groups (16.10)
 
 ```ts
 // packages/domain/src/events/event-day-groups.ts
-export interface EventDayGroup<T> { key: string; kind: 'day' | 'month'; date: string; isRunning: boolean; events: T[] }
-export function groupEventsByDay<T extends { schedules: SelectableSchedule[] }>(events: readonly T[], now: Date, viewerTimezone: string): EventDayGroup<T>[];
+export interface EventDayGroup<T extends { schedules?: SelectableSchedule[] | null }> {
+  key: string;                 // unique inside one result (a repeat of a day, in a list not ordered by date, gets "#2")
+  kind: 'day' | 'month'; date: string;   // a month group: the first day of the month
+  isRunning: boolean; isToday: boolean; isTomorrow: boolean;
+  events: T[]; rows: NonNullable<T['schedules']>[number][];   // rows[i]: the schedule row chosen for events[i]
+}
+export function groupEventsByDay<T extends { schedules?: SelectableSchedule[] | null }>(events: readonly T[], now: Date, viewerTimezone: string): EventDayGroup<T>[];
 ```
 
-A group is a run of neighbours with the same day; it never reorders. `isRunning`: a `day` before the viewer's day. A heading is an `h2`.
+A group is a run of neighbours with the same day; it never reorders; an event with no displayable row is left out. `isRunning`: a `day` before the viewer's day. `isToday` and `isTomorrow` (16.10) are for a `day` group on the viewer's day or the next. `rows[i]` is the schedule row chosen for `events[i]`: the heading's row, which the card takes too (6.4). A heading is an `h2`.
 
 ## 9. Analytics
 
@@ -640,7 +663,7 @@ Three events, sent only by the wrapper of 8.4, each with exactly these three pro
 
 - A restored filter that answers `CREATED` sends `coming_soon_subscribed`. Delete and restore use the surface `scout_filter_row` **when the bell (16.11) is the caller**.
 - **As built by 16.8 (the editor's Delete and its Undo send no analytics event at all):** the editor's delete and restore send nothing, even when the mutation answers `REMOVED` or `CREATED`; sending `coming_soon_unsubscribed` / `coming_soon_subscribed` for them belongs to Story 16.11, which owns the bell and the interest.
-- `event_favorited`, `event_unfavorited` stay `{ eventId }`. Scout adds no other event and no property about a filter.
+- `event_favorited`, `event_unfavorited` stay `{ eventId }`. Scout adds no other event and no property about a filter. The Scout page (16.10) adds **no** event of its own.
 
 ## 10. Translations (`apps/web/locales/en.json` and `id.json`, always both)
 
@@ -649,7 +672,7 @@ Three events, sent only by the wrapper of 8.4, each with exactly these three pro
 | `ComingSoon` (shared labels, and `features.<featureId>.title` and `.description`) | 16.5 |
 | `ScoutLocation` | 16.7 |
 | `ScoutFilterEditor` (time windows as `time.<VALUE>`) | 16.8 |
-| `ScoutPage`; `Metadata.scoutTitle`, `Metadata.scoutDescription` | 16.10 |
+| `ScoutPage` (keys listed in the story file of 16.10); `Metadata.scoutTitle`, `Metadata.scoutDescription` | 16.10 |
 | `ScoutPage.bell*` keys | 16.11 |
 | `Nav.scout`; `UserMenu.feed` (`Nav.feed` is removed) | 16.12 |
 
@@ -671,7 +694,8 @@ Types and categories use the existing `EventType` and `EventCategory`.
 | `apps/infrastructure`, `ci.yml` | 16.6 (one variable) | nobody |
 | `auth-session-provider.tsx`, `lib/state/scout-list-store.ts` | 16.9 | nobody |
 | `apps/web/src/features/scout/scout-events.graphql`, `scout-list-requests.ts`, `use-scout-list.ts`, `use-scout-list-navigation.ts` | 16.9 | 16.10 calls the two hooks |
-| `navigation-hook.ts`, `EventDetailWrapper.tsx` | 16.10 | nobody |
+| `navigation-hook.ts` | 16.10 | nobody |
+| `features/discovery/favorite-cache.ts` (`CARD_KEYS` gains `['scout']`), `EventCard.tsx` (`startTimeOnly`), `map-event-to-card-props.ts`, `ScoutFilterRow.tsx`, `packages/domain/src/events/event-day-groups.ts`, `packages/domain/src/scout/scout-card-distance.ts`, `app/[locale]/scout/` | 16.10 | 16.11 adds the bell to `ScoutFilterRow` |
 | `nav-entries.ts`, `profile-menu-entries.ts`, `AppShell.tsx`, `AppShellWrapper.tsx`, `wizard-registry.ts`, `feed-content.tsx` | 16.12 | 16.2 passes the zone in `feed-content.tsx` |
 | `apps/web/src/features/scout/describe-scout-location.ts` | 16.8 | 16.10 calls it for the place part of a row's text (`describe-scout-filter.ts` never writes a second one) |
 | `apps/web/src/features/scout/scout-filter-error.ts`, `map-scout-filter.ts`, `use-scout-filters.ts` | 16.8 | 16.9, 16.10, 16.11 read them (`use-scout-filters.ts` also returns `unreadableCount`: rows the mapper could not read are left out and counted, never thrown) |

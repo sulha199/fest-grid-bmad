@@ -1,0 +1,97 @@
+/// <reference types="@testing-library/jest-dom" />
+import React from "react";
+import { vi } from "vitest";
+
+vi.mock("@/i18n/navigation", async () => (await import("./history-pages-mocks")).navigationMock);
+vi.mock("@/components/providers/auth-session-provider", async () => (await import("./history-pages-mocks")).authMock);
+vi.mock("@/components/providers/login-prompt-provider", async () => (await import("./history-pages-mocks")).loginPromptMock);
+vi.mock("@/features/events/use-viewer-timezone", async () => (await import("./history-pages-mocks")).timezoneMock);
+vi.mock("@/lib/graphql-client", async () => (await import("./history-pages-mocks")).graphqlClientMock());
+vi.mock("@/lib/hooks/useViewerLocation", () => ({ useViewerLocation: () => ({ captureExplicit: () => undefined, captureAmbient: () => undefined }) }));
+vi.mock("@/features/scout/ScoutFilterEditorConnected", async () => (await import("./scout-page-mocks")).editorMock);
+// The sentinel observer does not exist in jsdom.
+vi.mock("@festgrid/ui", async (importOriginal) => ({ ...(await importOriginal<typeof import("@festgrid/ui")>()), useInfiniteScroll: () => ({ sentinelRef: vi.fn() }) }));
+class MockResizeObserver { observe() {} unobserve() {} disconnect() {} }
+global.ResizeObserver = MockResizeObserver;
+Object.defineProperty(window, "matchMedia", {
+  writable: true,
+  value: vi.fn().mockImplementation((query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), onchange: null, dispatchEvent: vi.fn() })),
+});
+
+import { screen, cleanup, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, it, expect, afterEach, beforeAll, afterAll } from 'vitest';
+import { server, arrange, renderScoutPage, useFixedScoutClock, useRealClock } from './scout-page-support';
+
+beforeAll(() => { useFixedScoutClock(); server.listen(); });
+afterAll(() => { server.close(); useRealClock(); });
+afterEach(() => { cleanup(); server.resetHandlers(); });
+
+describe('keyboard: the real Scout page (Story 16.10)', () => {
+  it('Tab order is the filter block (hide button, rows, add) and then the list; Enter and Space on a row open the editor', async () => {
+    arrange('filled');
+    const user = userEvent.setup();
+    renderScoutPage();
+    await screen.findByText('Fictional event e1');
+    const block = screen.getByTestId('scout-filters');
+    const list = screen.getByTestId('scout-list');
+    const order = Array.from(document.body.querySelectorAll<HTMLElement>('button, a[href]')).filter((el) => block.contains(el) || list.contains(el));
+    const names = order.map((el) => el.getAttribute('aria-label') ?? el.textContent ?? '');
+    expect(names.slice(0, 4)).toEqual(['Hide filters', expect.stringMatching(/^Edit filter 1/), expect.stringMatching(/^Edit filter 2/), 'Add a filter']);
+    expect(order.findIndex((el) => list.contains(el))).toBeGreaterThan(3);
+
+    const second = screen.getByRole('button', { name: /^Edit filter 2/ });
+    second.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByTestId('editor-probe')).toHaveAttribute('data-open', 'true');
+    expect(screen.getByTestId('editor-probe')).toHaveAttribute('data-number', '2');
+    cleanup();
+    arrange('filled');
+    renderScoutPage();
+    const first = await screen.findByRole('button', { name: /^Edit filter 1/ });
+    first.focus();
+    await user.keyboard(' ');
+    expect(screen.getByTestId('editor-probe')).toHaveAttribute('data-filter-id', 'a');
+  });
+
+  it('the hide and show button works from the keyboard and keeps focus', async () => {
+    arrange('filled');
+    const user = userEvent.setup();
+    renderScoutPage();
+    const toggle = await screen.findByRole('button', { name: 'Hide filters' });
+    toggle.focus();
+    await user.keyboard('{Enter}');
+    const shown = screen.getByRole('button', { name: 'Show filters' });
+    expect(shown).toHaveAttribute('aria-expanded', 'false');
+    expect(shown).toHaveFocus();
+    await user.keyboard(' ');
+    expect(screen.getByRole('button', { name: 'Hide filters' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('the popup opened from the add button at the limit takes focus, closes on Escape and gives focus back to the button', async () => {
+    arrange('at-limit');
+    const user = userEvent.setup();
+    renderScoutPage();
+    const add = await screen.findByRole('button', { name: 'Add a filter (PRO)' });
+    add.focus();
+    await user.keyboard('{Enter}');
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(add).toHaveFocus());
+  });
+
+  it('the delete-only row is reached by Tab and has a Delete button, no edit stop', async () => {
+    arrange('unreadable');
+    const user = userEvent.setup();
+    renderScoutPage();
+    const del = await screen.findByRole('button', { name: 'Delete filter 2' });
+    const row = del.closest('[data-scout-filter-row]') as HTMLElement;
+    expect(within(row).getAllByRole('button')).toHaveLength(1);
+    del.focus();
+    expect(del).toHaveFocus();
+    await user.tab();
+    expect(del).not.toHaveFocus();
+  });
+});

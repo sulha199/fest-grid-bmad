@@ -9,7 +9,7 @@ import { readScoutCardPage, readScoutIdBlock, type ScoutEventItem } from './scou
 // Story 16.9 (contracts 8.1 and 8.2): the card pages of the Scout list, shared by `useScoutList` and `useScoutListNavigation`. Both read the
 // same store and the same query key, so a detail page's Next and Previous walk the cards the list page loaded.
 
-/** The shape the favorite updates of `EventDetailWrapper.tsx` patch (`patchListCache`): they only need the prefix `['scout']` (Story 16.10). */
+/** The shape `favorite-cache.ts` patches (`CARD_KEYS` holds the prefix `['scout']` since Story 16.10): `{ events: { items } }`. */
 export interface ScoutListPage {
   events: { items: ScoutEventItem[] }
   /** Where the slice after this page starts, when empty slices were passed over; absent = `pageParam + SCOUT_CARD_PAGE_SIZE`. */

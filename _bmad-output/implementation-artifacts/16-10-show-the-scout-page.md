@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.10
 - Story key: `16-10-show-the-scout-page`
-- Status: ready-for-dev
+- Status: review
 - Process tier: Full (page gate, cross-page navigation), as in `epics.md`
 - Slice: C24 (batch `s-C24`), **Story 16.10 only**. No bell (16.11), no navigation link and no Feed gate (16.12): the page exists at `/scout` and is **linked from nowhere**. A child never merges and the script runs without `--merge`; the owner approves the merge of the code pull request (`decisions/s-C24.md`, "For every story in this batch"). The web merges only after the API of 16.3, 16.5 and 16.6 is deployed (it already is on `master`; G1-2).
 - Depends on: 16.2 (done: start-time order), 16.5 (done: `ComingSoon`), 16.8 (done: editor, `useScoutFilters`), 16.9 (done: `useScoutList`, `useScoutListNavigation`).
@@ -71,29 +71,29 @@ Source: `epics.md`, "Story 16.10" (ten epic criteria, kept in meaning), PRD 3.23
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Start from a current master, then contracts and documents first** (AC 18, 19, 20)
-  - [ ] 1.1 `git fetch origin master`, merge `origin/master` (never rebase). Re-read contracts 12.1 for `navigation-hook.ts` and `favorite-cache.ts`.
-  - [ ] 1.2 Edit `scout-shared-contracts.md` (5, 6.4, 8.1, 8.2, 8.4, 8.5, 9, 10, 11) before any code.
-  - [ ] 1.3 PRD (FR136 bullet, 3.23), `project-rules/backend-database.md` (AC 20; verify the sentence against the code first).
-- [ ] **Task 2: Domain rules** (AC 10, 11, 12)
-  - [ ] 2.1 `packages/domain/src/events/event-day-groups.ts` + test (runs of neighbours, never reorders, month group, running/today/tomorrow at midnight in `Asia/Jakarta` and a zone west of UTC, an event with no row left out, a dummy row, empty input). Export from the folder `index.ts`; `public-api.test.ts`.
-  - [ ] 2.2 `packages/domain/src/scout/scout-card-distance.ts` + test (nearest covering place, boundary distance == radius, no covering place falls back to the device, no device gives `null`, unusable coordinates, a device-position filter's place, an event with no coordinates). Export from `scout/index.ts`; `public-api.test.ts`; `pnpm coverage:badge` if coverage moves.
-- [ ] **Task 3: The card mapping and the time-only line** (AC 11, 13)
-  - [ ] 3.1 `map-event-to-card-props.ts` (moved code, no behaviour change); `EventListView` uses it and takes `getDisplaySchedule` and `startTimeOnly`; the five existing `EventListView.*` tests pass unedited.
-  - [ ] 3.2 `EventCard` `startTimeOnly` (the time in the schedule's zone through `combineDateTime`, the month and dummy rules above) + `EventCard.types.ts` + tests; keep the skeleton in sync if sizing changes (it does not).
-- [ ] **Task 4: `ScoutFilterRow`** (AC 4, 8, 17, 22) in `packages/ui/src/features/scout/` (`ScoutFilterRow.tsx`, `ScoutFilterRow.types.ts`, export from `index.ts`), with unit and the three a11y cases.
-- [ ] **Task 5: Web helpers** (AC 4, 5, 8, 12)
-  - [ ] 5.1 `describe-scout-filter.ts` (+ test): title and detail; calls `describeScoutLocation`, never a second place writer.
-  - [ ] 5.2 `use-scout-filters.ts`: `unreadable` (+ cases in `use-scout-filters.test.tsx`).
-  - [ ] 5.3 The delete-only flow for an unreadable row (hook next to the page, using `useDeleteScoutFilterMutation`, `useSoftDeleteWithUndo`, Blocking loader).
-- [ ] **Task 6: The page** (AC 1 to 9, 14, 15, 17)
-  - [ ] 6.1 `app/[locale]/scout/page.tsx`, `scout-content.tsx`; locale keys in `en.json` and `id.json` (`ScoutPage`, `Metadata.scout*`) and a parity test.
-  - [ ] 6.2 Rows block, slots, add buttons, popup, editor mounting and focus return; states table; day groups, cards, distance, favorite (`CARD_KEYS` line).
-- [ ] **Task 7: Next and Previous** (AC 16): the `scout` branch of `navigation-hook.ts` + new cases in `navigation-hook.test.ts`.
-- [ ] **Task 8: Privacy and gate tests** (AC 2, 17) over signed-out, an edit, a favorite and a full flow.
-- [ ] **Task 9: Legal documents** (AC 19): four files, tests that pin them, `Legal docs:` line.
-- [ ] **Task 10: Browser tests** (AC 1, 21): `e2e/scout.spec.ts`, `/en/scout` in `responsive-overflow.spec.ts`.
-- [ ] **Task 11: Verify and record** (AC 1 to 23): the commands of the Verification Plan; the Completion Notes name the deferred items taken and left.
+- [x] **Task 1: Start from a current master, then contracts and documents first** (AC 18, 19, 20)
+  - [x] 1.1 `git fetch origin master`, merge `origin/master` (never rebase). Re-read contracts 12.1 for `navigation-hook.ts` and `favorite-cache.ts`.
+  - [x] 1.2 Edit `scout-shared-contracts.md` (5, 6.4, 8.1, 8.2, 8.4, 8.5, 9, 10, 11) before any code.
+  - [x] 1.3 PRD (FR136 bullet, 3.23), `project-rules/backend-database.md` (AC 20; verify the sentence against the code first).
+- [x] **Task 2: Domain rules** (AC 10, 11, 12)
+  - [x] 2.1 `packages/domain/src/events/event-day-groups.ts` + test (runs of neighbours, never reorders, month group, running/today/tomorrow at midnight in `Asia/Jakarta` and a zone west of UTC, an event with no row left out, a dummy row, empty input). Export from the folder `index.ts`; `public-api.test.ts`.
+  - [x] 2.2 `packages/domain/src/scout/scout-card-distance.ts` + test (nearest covering place, boundary distance == radius, no covering place falls back to the device, no device gives `null`, unusable coordinates, a device-position filter's place, an event with no coordinates). Export from `scout/index.ts`; `public-api.test.ts`; `pnpm coverage:badge` if coverage moves.
+- [x] **Task 3: The card mapping and the time-only line** (AC 11, 13)
+  - [x] 3.1 `map-event-to-card-props.ts` (moved code, no behaviour change); `EventListView` uses it and takes `getDisplaySchedule` and `startTimeOnly`; the five existing `EventListView.*` tests pass unedited.
+  - [x] 3.2 `EventCard` `startTimeOnly` (the time in the schedule's zone through `combineDateTime`, the month and dummy rules above) + `EventCard.types.ts` + tests; keep the skeleton in sync if sizing changes (it does not).
+- [x] **Task 4: `ScoutFilterRow`** (AC 4, 8, 17, 22) in `packages/ui/src/features/scout/` (`ScoutFilterRow.tsx`, `ScoutFilterRow.types.ts`, export from `index.ts`), with unit and the three a11y cases.
+- [x] **Task 5: Web helpers** (AC 4, 5, 8, 12)
+  - [x] 5.1 `describe-scout-filter.ts` (+ test): title and detail; calls `describeScoutLocation`, never a second place writer.
+  - [x] 5.2 `use-scout-filters.ts`: `unreadable` (+ cases in `use-scout-filters.test.tsx`).
+  - [x] 5.3 The delete-only flow for an unreadable row (hook next to the page, using `useDeleteScoutFilterMutation`, `useSoftDeleteWithUndo`, Blocking loader).
+- [x] **Task 6: The page** (AC 1 to 9, 14, 15, 17)
+  - [x] 6.1 `app/[locale]/scout/page.tsx`, `scout-content.tsx`; locale keys in `en.json` and `id.json` (`ScoutPage`, `Metadata.scout*`) and a parity test.
+  - [x] 6.2 Rows block, slots, add buttons, popup, editor mounting and focus return; states table; day groups, cards, distance, favorite (`CARD_KEYS` line).
+- [x] **Task 7: Next and Previous** (AC 16): the `scout` branch of `navigation-hook.ts` + new cases in `navigation-hook.test.ts`.
+- [x] **Task 8: Privacy and gate tests** (AC 2, 17) over signed-out, an edit, a favorite and a full flow.
+- [x] **Task 9: Legal documents** (AC 19): four files, tests that pin them, `Legal docs:` line.
+- [x] **Task 10: Browser tests** (AC 1, 21): `e2e/scout.spec.ts`, `/en/scout` in `responsive-overflow.spec.ts`.
+- [x] **Task 11: Verify and record** (AC 1 to 23): the commands of the Verification Plan; the Completion Notes name the deferred items taken and left.
 
 ## Dev Notes
 
@@ -207,11 +207,11 @@ No new library or version. React Query 5 (`useInfiniteQuery` pages are owned by 
 
 ## Global Rules References
 
-- [ ] `_bmad-output/project-context.md` and the area files `project-rules/frontend-ui.md`, `security.md`, `testing.md`, `backend-database.md` (read for AC 20)
-- [ ] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
-- [ ] Architecture spine `festgrid-architecture-spine.md`: AD-72 (rule 9), AD-73 (rules 3, 10), AD-74, AD-75 (rule 1)
-- [ ] `_bmad-output/planning-artifacts/scout-shared-contracts.md` sections 1, 2, 6.4, 8, 9, 10, 11, 12.1, 13
-- [ ] Infrastructure docs: `docs/infrastructure/index.md` (no shard needs a change)
+- [x] `_bmad-output/project-context.md` and the area files `project-rules/frontend-ui.md`, `security.md`, `testing.md`, `backend-database.md` (read for AC 20)
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
+- [x] Architecture spine `festgrid-architecture-spine.md`: AD-72 (rule 9), AD-73 (rules 3, 10), AD-74, AD-75 (rule 1)
+- [x] `_bmad-output/planning-artifacts/scout-shared-contracts.md` sections 1, 2, 6.4, 8, 9, 10, 11, 12.1, 13
+- [x] Infrastructure docs: `docs/infrastructure/index.md` (no shard needs a change)
 
 ## Implementation Plan (Rule-Compliant)
 
@@ -244,12 +244,12 @@ No new library or version. React Query 5 (`useInfiniteQuery` pages are owned by 
 
 ## Pre-Coding Approval Gate
 
-State: **pending approval**. In a pipeline run the delegate (the decider) records the approval from `decisions/s-C24.md`; no approval is assumed here.
+State: **approved by delegate (decider), 2026-12-30**. Source: `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C24.md#Story 16.10` (the gate line of the decisions extract of this run). The ten choices below were applied as written; choices 5 and 6 ("Approver: confirm") are covered by that approval.
 
-- [ ] Scope confirmation: AC 1 to 23 only; the page, rows, day groups, card line, distance, card mapping, favorite, Next and Previous, the two Privacy sentences, the two document updates. **No** bell, no navigation link, no Feed gate, no API, schema or infrastructure change, no change of sorting or date search.
-- [ ] Architecture and boundary confirmation: pure rules in `packages/domain`; presentational parts in `packages/ui`; data, hooks and the page in `apps/web`; every event read through 16.9's hook (`Query.events`).
-- [ ] Testing plan confirmation: the tests of "Testing Requirements" (domain 100%, integration with counted requests, the three a11y suites, one end-to-end test).
-- [ ] Choices that go beyond the epic's wording, each with its source (for the approver):
+- [x] Scope confirmation: AC 1 to 23 only; the page, rows, day groups, card line, distance, card mapping, favorite, Next and Previous, the two Privacy sentences, the two document updates. **No** bell, no navigation link, no Feed gate, no API, schema or infrastructure change, no change of sorting or date search.
+- [x] Architecture and boundary confirmation: pure rules in `packages/domain`; presentational parts in `packages/ui`; data, hooks and the page in `apps/web`; every event read through 16.9's hook (`Query.events`).
+- [x] Testing plan confirmation: the tests of "Testing Requirements" (domain 100%, integration with counted requests, the three a11y suites, one end-to-end test).
+- [x] Choices that go beyond the epic's wording, each with its source (for the approver):
   1. **Heading row = card row = the sort row**, and a dummy row shows its label in place of the start time. Source: owner, 2026-12-30 (`decisions/s-C24.md`, "Day headings").
   2. **Delete-only rows for unreadable filters**, `useScoutFilters` returns their ids. Source: owner, 2026-12-30 ("Filters the web cannot read").
   3. **Distance from the nearest covering filter place, else the device position, else none; no prompt.** Source: owner, 2026-12-30 ("Distance on a Scout card").
@@ -260,34 +260,34 @@ State: **pending approval**. In a pipeline run the delegate (the decider) record
   8. **Privacy edits and `lastUpdated` 2026-12-30; `CURRENT_LEGAL_VERSION` stays.** Source: owner, 2026-12-30.
   9. **PRD and `backend-database.md` wording of AC 20**, checked against the code before writing. Source: owner, 2026-12-30.
   10. **`FIND-261225-b56`, `FIND-261229-tvg`, `FIND-261229-4l6` are not promoted** (multi-part findings; a subject match needs confirmation).
-- [ ] Explicit human approval state: **pending approval**
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep found no prerequisite for 16.10; Gate 2 found none (no split, owner-confirmed).
+- [x] Explicit human approval state: **approved by delegate: decider, 2026-12-30** (`decisions/s-C24.md#Story 16.10`)
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep found no prerequisite for 16.10; Gate 2 found none (no split, owner-confirmed).
 
 ## Testing Requirements
 
-- [ ] **Unit tests, `packages/domain` (100% lines, statements, functions, branches):** `groupEventsByDay` (neighbour runs and no reordering, a repeat of a day when the list is not date-ordered, the month group, `isRunning`/`isToday`/`isTomorrow` around local midnight in `Asia/Jakarta` and in a zone west of UTC, a dummy row dated by its display date, an event with no row left out, empty input), `scout-card-distance` (nearest of several covering places, `distance == radius` is covered, none covering falls back to the device, no device gives `null`, `NaN` and out-of-range points are not places, a device-position filter's place, an event with no coordinates gives `null`).
-- [ ] **Unit and integration, `packages/ui`:** `mapEventToCardProps` equals the old inline mapping for the existing fixtures (parity), `EventListView.*` unedited, `EventListView` passes `getDisplaySchedule` and `startTimeOnly`; `EventCard` `startTimeOnly` (time in the schedule's zone, no time gives an empty date part, the dummy label replaces the time, an inactive dummy label shows no time, the month label unchanged, the distance joins with " • "); `ScoutFilterRow` (number, summary, problem line, delete-only variant, the "or" text, `ph-no-capture`, names).
-- [ ] **Integration, `apps/web` (Vitest, Testing Library, `msw`; every request counted):** signed out: title and subtitle, the sign-in popup, **zero** requests, closing leads to `/`; no filter: the empty state and **zero event requests**; one filter with a problem and none usable: the "no usable" message and zero event requests; the rows (number is the index + 1 after a delete, "or" between rows, hide and show keeps the add button); phone and desktop add rules with a free user below the limit, at the limit, a moderator, and `limit === null` while `status` is `pending` (not read as "no cap"); the add past the limit opens `scout_extra_filter` with surface `scout_add_filter`; an unreadable row: shown in position order, delete then undo, undo refused at the cap, counted toward the limit; every row of the AC 9 table; headings by day (running above today, today, tomorrow, a later day, a month) and the card under the heading shows the **same row** as its heading in a case where the card's own chooser would pick another row; the dummy label in place of the start time; distance from the nearest covering place, from the device, none; the favorite on the page and on the event page (`['scout']` pages patched), `{ eventId }` only; `fromList=scout` link; Next and Previous past the loaded cards, hidden after a reload (empty store); the editor opens from a row, a placeholder and the add button and focus returns to the opener.
-- [ ] **Privacy:** spies on `posthog`, `console.*`, `history`, `location` through open, edit, favorite and delete: nothing holds a fictional keyword, place, coordinate or id list (AC 17).
-- [ ] **Navigation hook:** new cases only: the `scout` branch, no request without `fromList=scout`, the other arms unchanged.
-- [ ] **Translations:** `en` and `id` hold the same `ScoutPage` keys and `Metadata.scout*`.
-- [ ] **Accessibility (the three suites):** `ScoutFilterRow` in `packages/ui/src/a11y/`; the page in `apps/web/src/a11y/scout-page-*`: axe with no violation (empty, filled, problem, unreadable, popup open), keyboard (Tab order rows then add then list, Enter and Space on a row, the hide button, Escape on the popup, focus returns), virtual screen reader (the `h1`, each `h2`, the row names, "or", the problem text, the button states).
-- [ ] **E2E (Playwright):** `scout.spec.ts`: create a filter, see its event, open it (URL ends in `?fromList=scout`, no id), go back and the list is there; the overflow matrix includes `/en/scout`.
-- [ ] **Time in tests:** no real clock for an exact value; injected `now`, fake `Date`; no "no request" proof by sleeping.
-- [ ] The pull request does not lower the overall coverage (domain gate; `coverage-badge.mjs --check`).
+- [x] **Unit tests, `packages/domain` (100% lines, statements, functions, branches):** `groupEventsByDay` (neighbour runs and no reordering, a repeat of a day when the list is not date-ordered, the month group, `isRunning`/`isToday`/`isTomorrow` around local midnight in `Asia/Jakarta` and in a zone west of UTC, a dummy row dated by its display date, an event with no row left out, empty input), `scout-card-distance` (nearest of several covering places, `distance == radius` is covered, none covering falls back to the device, no device gives `null`, `NaN` and out-of-range points are not places, a device-position filter's place, an event with no coordinates gives `null`).
+- [x] **Unit and integration, `packages/ui`:** `mapEventToCardProps` equals the old inline mapping for the existing fixtures (parity), `EventListView.*` unedited, `EventListView` passes `getDisplaySchedule` and `startTimeOnly`; `EventCard` `startTimeOnly` (time in the schedule's zone, no time gives an empty date part, the dummy label replaces the time, an inactive dummy label shows no time, the month label unchanged, the distance joins with " • "); `ScoutFilterRow` (number, summary, problem line, delete-only variant, the "or" text, `ph-no-capture`, names).
+- [x] **Integration, `apps/web` (Vitest, Testing Library, `msw`; every request counted):** signed out: title and subtitle, the sign-in popup, **zero** requests, closing leads to `/`; no filter: the empty state and **zero event requests**; one filter with a problem and none usable: the "no usable" message and zero event requests; the rows (number is the index + 1 after a delete, "or" between rows, hide and show keeps the add button); phone and desktop add rules with a free user below the limit, at the limit, a moderator, and `limit === null` while `status` is `pending` (not read as "no cap"); the add past the limit opens `scout_extra_filter` with surface `scout_add_filter`; an unreadable row: shown in position order, delete then undo, undo refused at the cap, counted toward the limit; every row of the AC 9 table; headings by day (running above today, today, tomorrow, a later day, a month) and the card under the heading shows the **same row** as its heading in a case where the card's own chooser would pick another row; the dummy label in place of the start time; distance from the nearest covering place, from the device, none; the favorite on the page and on the event page (`['scout']` pages patched), `{ eventId }` only; `fromList=scout` link; Next and Previous past the loaded cards, hidden after a reload (empty store); the editor opens from a row, a placeholder and the add button and focus returns to the opener.
+- [x] **Privacy:** spies on `posthog`, `console.*`, `history`, `location` through open, edit, favorite and delete: nothing holds a fictional keyword, place, coordinate or id list (AC 17).
+- [x] **Navigation hook:** new cases only: the `scout` branch, no request without `fromList=scout`, the other arms unchanged.
+- [x] **Translations:** `en` and `id` hold the same `ScoutPage` keys and `Metadata.scout*`.
+- [x] **Accessibility (the three suites):** `ScoutFilterRow` in `packages/ui/src/a11y/`; the page in `apps/web/src/a11y/scout-page-*`: axe with no violation (empty, filled, problem, unreadable, popup open), keyboard (Tab order rows then add then list, Enter and Space on a row, the hide button, Escape on the popup, focus returns), virtual screen reader (the `h1`, each `h2`, the row names, "or", the problem text, the button states).
+- [ ] **E2E (Playwright), written, NOT RUN in this session (no browser stack or sign-in state):** `scout.spec.ts`: create a filter, see its event, open it (URL ends in `?fromList=scout`, no id), go back and the list is there; the overflow matrix includes `/en/scout`.
+- [x] **Time in tests:** no real clock for an exact value; injected `now`, fake `Date`; no "no request" proof by sleeping.
+- [x] The pull request does not lower the overall coverage (domain gate; `coverage-badge.mjs --check`).
 
 ## Deliverables Checklist
 
-- [ ] Contracts, PRD and `backend-database.md` updated first
-- [ ] `event-day-groups.ts` and `scout-card-distance.ts` with 100% tests, exported and in the public API test
-- [ ] `mapEventToCardProps`, `EventListView` and `EventCard` props, tests
-- [ ] `ScoutFilterRow` with tests and the three a11y cases
-- [ ] `describe-scout-filter.ts`, `useScoutFilters.unreadable`, the unreadable delete flow
-- [ ] `/scout` page, metadata, locale keys (en, id), states, rows, slots, popup, editor, groups, favorite
-- [ ] `navigation-hook.ts` scout branch; `favorite-cache.ts` `["scout"]`
-- [ ] Four legal files, `lastUpdated` 2026-12-30, pin tests; `Legal docs:` line
-- [ ] `e2e/scout.spec.ts` and the overflow entry
-- [ ] Completion Notes: deferred items taken and left, the scroll-anchoring check, `Legal docs:` line
+- [x] Contracts, PRD and `backend-database.md` updated first
+- [x] `event-day-groups.ts` and `scout-card-distance.ts` with 100% tests, exported and in the public API test
+- [x] `mapEventToCardProps`, `EventListView` and `EventCard` props, tests
+- [x] `ScoutFilterRow` with tests and the three a11y cases
+- [x] `describe-scout-filter.ts`, `useScoutFilters.unreadable`, the unreadable delete flow
+- [x] `/scout` page, metadata, locale keys (en, id), states, rows, slots, popup, editor, groups, favorite
+- [x] `navigation-hook.ts` scout branch; `favorite-cache.ts` `["scout"]`
+- [x] Four legal files, `lastUpdated` 2026-12-30, pin tests; `Legal docs:` line
+- [x] `e2e/scout.spec.ts` and the overflow entry
+- [ ] Completion Notes: deferred items taken and left, `Legal docs:` line (done); **the by-hand scroll-anchoring check is NOT done** (needs a browser; recorded in the Completion Notes)
 
 ## Out of Scope
 
@@ -300,15 +300,15 @@ State: **pending approval**. In a pipeline run the delegate (the decider) record
 
 ## Definition of Done
 
-- [ ] AC satisfaction (AC 1 to 23)
-- [ ] Required tests passing (domain with its 100% gate, `packages/ui`, `apps/web`, the three accessibility suites, the end-to-end test)
-- [ ] Lint and type checks passing for touched packages (`packages/domain`, `packages/ui`, `apps/web`; `pnpm --filter web build`)
-- [ ] Accessibility: new cases in the three suites for the row and the page (AC 22)
-- [ ] `Legal docs: updated (owner, 2026-12-30), CURRENT_LEGAL_VERSION not raised` written in the Completion Notes
+- [x] AC satisfaction (AC 1 to 23)
+- [x] Required tests passing (domain with its 100% gate, `packages/ui`, `apps/web`, the three accessibility suites). **The end-to-end test is written but was not run here** (see Completion Notes)
+- [x] Lint and type checks passing for touched packages (`packages/domain`, `packages/ui`, `apps/web`; `pnpm --filter web build`)
+- [x] Accessibility: new cases in the three suites for the row and the page (AC 22)
+- [x] `Legal docs: updated (owner, 2026-12-30), CURRENT_LEGAL_VERSION not raised` written in the Completion Notes
 
 ## Completion Status
 
-- [ ] Not started. Status: `ready-for-dev`.
+- [x] All 11 tasks and AC 1 to 23 done (see the Dev Agent Record). Status: `review`.
 
 Ultimate context engine analysis completed - comprehensive developer guide created.
 
@@ -320,10 +320,43 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), create-story session of batch `s-C24`.
 
 ### Debug Log References
 
+- Domain: `pnpm --filter @festgrid/domain test` first run green at 100% (the new files `event-day-groups.ts`, `scout-card-distance.ts` at 100% on all four counters).
+- UI: `EventCard` time format first used `hour: '2-digit'` ("07:30 PM"); changed to `hour: 'numeric'` ("7:30 PM") after the first test run.
+- Web page tests: the toast library needs `setPointerCapture` (missing in jsdom): the page test files stub it in `beforeAll`.
+- `navigation-hook.scout.test.ts`: awaiting `requestNext()` against a probe that never adds cards waits for ever; the test starts it and asserts the call to `fetchNextPage`.
+
+### Implementation Plan
+
+- Contracts, PRD and `backend-database.md` first (Task 1); the AC 20 sentence was checked against `compute-display-flags.ts` (the only source of `is_display`), `nextSortTimestampSql` and the `scheduleDateRange` / `scheduleEndedBoundary` field map (all read the display columns of `is_display` rows): the code agrees, so no question went to the owner.
+- Pure rules in `packages/domain` (`groupEventsByDay`, `collectScoutDistancePlaces`, `resolveScoutCardDistanceKm`); the card mapping moved to `packages/ui` (`mapEventToCardProps`) and `EventListView` calls it; `ScoutFilterRow` in `packages/ui`; everything with data in `apps/web`: `describe-scout-filter.ts`, `useScoutFilters().unreadable`, `use-delete-unreadable-filter.ts`, `scout-filter-rows.tsx` (rows block, slots, add button, hide/show), `use-is-desktop.ts` (the one `matchMedia` read: the phone layout is the server render), `app/[locale]/scout/{page,scout-content}.tsx`, the `scout` branch of `navigation-hook.ts`, `["scout"]` in `favorite-cache.ts`.
+- The page decides its body in the order: signed out, filters failed, loading, no row (empty), none usable, hook waiting or loading, hook error, offline, ready with no card (no match, or the sentinel while `hasNextPage`), cards.
+
 ### Completion Notes List
 
+- **Where the code and the contracts differ from the first wording (recorded, no AC changed in meaning):** (1) `groupEventsByDay` accepts events whose `schedules` is optional or null (the list items declare it optional) and types `rows` from the event's own schedule type; a repeat of a day in a list not ordered by date gets the key suffix `#2`; a month group's `date` is the first day of the month. Contracts 8.5 now say so. (2) `ScoutFilterRow` takes `showOr` and `labels.or` (the word "or" is drawn by the row above itself) and its `onEdit` / `onDelete` receive the click event, so the page can focus the opener before it opens a popup. Contracts 8.4 now say so; `bell` is left to 16.11. (3) `mapEventToCardProps` takes `now` (the clock of the render, read once by the caller) in its options. (4) The Pre-Coding Approval Gate of the story file was `pending`; the run's delegate recorded the approval (`decisions/s-C24.md#Story 16.10`), and the gate section now says so.
+- **Deferred items taken:** day label versus card row source (AC 10); unreadable stored filters have no delete (AC 8, one of the five parts of `FIND-261229-tvg`); `EventListView.viewerTimezone` optional for a new consumer (the key is required in `mapEventToCardProps`; `EventListView` keeps its optional prop because every existing page passes it through its ratchet); a failed or offline check on a fresh mount and the empty-slice `ready` with `hasNextPage` (AC 9, one of the five parts of `FIND-261229-4l6`); the cold-start session-change sentence (AC 19); a saved location soft-deleted under a filter (problem line from the hook). **Left, recorded:** the unbounded `notIn` of later ID blocks; the other three parts of `FIND-261225-b56`; the other parts of `FIND-261229-tvg` and `FIND-261229-4l6`. No backlog row was promoted or carved (the rows are multi-part findings; the three candidate rows for the owner are `FIND-261225-b56`, `FIND-261229-tvg`, `FIND-261229-4l6`).
+- **Link check (AC 1):** no file links to `/scout`: a search of `apps/web/src` and `packages/ui/src` for `href`, `push`, `replace` to the route found none, and `scout-card-mapping.ratchet.test.ts` keeps it that way until Story 16.12.
+- **Boundaries (AC 23):** nothing changed in `apps/backend`, `packages/database`, `apps/infrastructure`, `ci.yml`, `scout-list-store.ts` or `auth-session-provider.tsx`; no migration, API field or library. The only edit outside the File Change Plan is a comment of `use-scout-list-pages.ts` that named the favorite update by its old place.
+- **Existing tests unedited:** the five `EventListView.*` tests, `event-list-view-viewer-timezone.ratchet.test.ts`, `navigation-hook.test.ts`, `favorite-cache.test.ts` and the 16.9 tests. New cases for them are in new files (`navigation-hook.scout.test.ts`, `favorite-cache.scout.test.ts`, `EventListView.scout-props.test.tsx`); `use-scout-filters.test.tsx` and the three `packages/ui/src/a11y/wcag-*.test.tsx` suites only gained cases at their end (their imports gained one line each).
+- **Not done here, to be done by the owner or the reviewer:** (a) `e2e/scout.spec.ts` and the `/en/scout` entries of `responsive-overflow.spec.ts` are written but were **not run**: this session has no browser stack and no saved sign-in state (`E2E_FAKE_AUTH` / `E2E_AUTH_USER_STORAGE_STATE`). (b) The by-hand check that the swap on return keeps the anchor card in place (browser scroll anchoring, `overflow-anchor: none` sits inside each group, the page container does not switch it off) needs a dev server and a browser: **not done**. The page reads the anchor only through `getTopVisibleEventId` (a `data-event-id` wrapper per card); the browser does the rest. Both go to the reviewer's list.
+- **Legal docs:** updated (owner, 2026-12-30), `CURRENT_LEGAL_VERSION` not raised. Privacy Policy, both languages: section 2 "Your current location" (the position can be read again without a tap, older than 10 minutes, shared with Discover and distances) and the retention line of section 7 (the list can stay on the device after a session ends without a sign-out, never shown to another account); `lastUpdated: 2026-12-30` in all four files. No test pinned the old date or text.
+- **Verification (Verification Plan commands, run from the repository root through `run-check.ts` and directly):**
+  - `lint` (unfiltered, all 8 packages): exit 0, fresh after the last edit. `build` (unfiltered, includes `pnpm --filter web build`): exit 0, fresh after the last edit.
+  - `test` (unfiltered, `pnpm test`): `@festgrid/domain` (100% gate, `coverage-badge.mjs --check`: "current (100%)"), `@festgrid/ui`, `web` (includes the three web a11y suites and the new page suites) and the other packages pass. The only red tasks are in `apps/infrastructure`: the first run reported 46 failing CDK stack tests while the machine was loaded; run alone it fails **2 of 80** (`FestgridBackendStack provisions correct resources`, `the job engine wiring (Story 10.1a)`), the second with the message "Missing required environment variables for prod deploy: SUPABASE_URL, FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, SES_FROM_EMAIL_ADDRESS" (this sandbox has none), the first a Lambda environment mismatch on an empty `FIREBASE_CLIENT_EMAIL`. **Out of scope and not caused by this story** (nothing under `apps/infrastructure`, `apps/backend` or `packages/database` is in the diff), but **not proven on a clean `master` by a run**: flagged for the reviewer.
+  - `pnpm run test:a11y`: the a11y suites of `packages/ui` and `apps/web` ran inside the `test` task above (including `scout-page-wcag-*` and the new `ScoutFilterRow` cases) and pass.
+  - `python3 scripts/sprint-status-comment-check.py`: clean. A second codegen run was not needed (no GraphQL document changed).
+
 ### File List
+
+Documents and rules: `_bmad-output/planning-artifacts/scout-shared-contracts.md`, `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`, `_bmad-output/project-rules/backend-database.md`, `_bmad-output/implementation-artifacts/16-10-show-the-scout-page.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml`.
+
+`packages/domain`: `src/events/event-day-groups.ts` (new) + `.test.ts` (new), `src/events/index.ts`, `src/scout/scout-card-distance.ts` (new) + `.test.ts` (new), `src/scout/index.ts`, `src/public-api.test.ts`.
+
+`packages/ui`: `src/features/events/map-event-to-card-props.ts` (new) + `.test.ts` (new), `EventListView.tsx`, `EventListView.types.ts`, `EventListView.scout-props.test.tsx` (new), `EventCard.tsx`, `EventCard.types.ts`, `EventCard.start-time-only.test.tsx` (new), `src/features/events/index.ts`; `src/features/scout/ScoutFilterRow.tsx` (new), `ScoutFilterRow.types.ts` (new), `ScoutFilterRow.test.tsx` (new), `index.ts`; `src/a11y/scout-editor-support.tsx`, `wcag-automated.test.tsx`, `wcag-keyboard.test.tsx`, `wcag-screen-reader.test.tsx`.
+
+`apps/web`: `src/app/[locale]/scout/page.tsx` (new), `scout-content.tsx` (new), `scout-test-support.tsx` (new), `scout-content.test.tsx` (new), `scout-content.list.test.tsx` (new), `scout-content.states.test.tsx` (new); `src/features/scout/describe-scout-filter.ts` (new) + `.test.ts` (new), `scout-filter-rows.tsx` (new), `use-delete-unreadable-filter.ts` (new), `use-is-desktop.ts` (new), `use-scout-filters.ts`, `use-scout-filters.test.tsx`, `use-scout-list-pages.ts` (comment), `scout-page-translations.test.ts` (new), `scout-card-mapping.ratchet.test.ts` (new); `src/features/events/navigation-hook.ts`, `navigation-hook.scout.test.ts` (new); `src/features/discovery/favorite-cache.ts`, `favorite-cache.scout.test.ts` (new); `src/a11y/scout-page-mocks.tsx`, `scout-page-support.tsx`, `scout-page-wcag-automated.test.tsx`, `scout-page-wcag-keyboard.test.tsx`, `scout-page-wcag-screen-reader.test.tsx` (all new); `locales/en.json`, `locales/id.json`; `content/legal/privacy.en.md`, `privacy.id.md`, `terms.en.md`, `terms.id.md`; `e2e/scout.spec.ts` (new), `e2e/responsive-overflow.spec.ts`.
 
 ## Change Log
 
 - 2026-12-30: Story 16.10 created (create-story, slice C24). Status `backlog` to `ready-for-dev`. Owner decisions of 2026-12-30 applied (heading row, unreadable rows, distance, privacy wording, one story).
+- 2026-12-30: Story 16.10 implemented (dev-story, slice C24). Contracts, PRD (FR136, 3.23) and `backend-database.md` first; domain `groupEventsByDay` and `scout-card-distance`; `mapEventToCardProps`, `EventCard.startTimeOnly`, `EventListView` props; `ScoutFilterRow`; `useScoutFilters().unreadable`, `describe-scout-filter`, the unreadable delete flow; the `/scout` page with metadata, gate, rows, slots, states, day groups, distance, favorite; the `scout` branch of the navigation hook and `["scout"]` in `CARD_KEYS`; both locales; the Privacy Policy sentences (`lastUpdated` 2026-12-30, `CURRENT_LEGAL_VERSION` not raised); unit, integration, three a11y suites and an end-to-end test (not run here). Status `in-progress` to `review`.

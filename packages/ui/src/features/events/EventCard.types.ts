@@ -191,6 +191,13 @@ export interface EventCardProps {
   /** Caller-computed distance in kilometers from the viewer to this event (client-side geolocation math — EventCard performs no location/distance logic itself). The grid card shows it as text in the date row ("4.8 km") whenever it is a known, non-negative number. Omit/null when the viewer has not granted location permission. */
   distanceKm?: number | null;
 
+  /**
+   * Story 16.10 (owner 2026-12-30): the card sits under a day heading, so the date part of the mono line is the start time (in the schedule's
+   * zone; empty when there is none) instead of the date. A flagged dummy-date row shows its label in that place while the label is active, else
+   * nothing (never the stage date as a start time). The month label, the status pill and every other behaviour are unchanged.
+   */
+  startTimeOnly?: boolean;
+
   /** Accepted for callers, currently unused: the grid card no longer has a separate Nearby badge (the distance is plain text in the date row). */
   nearbyBadgeThreshold?: number;
 

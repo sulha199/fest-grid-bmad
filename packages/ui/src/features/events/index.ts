@@ -10,6 +10,7 @@ export * from './EventDetailView';
 export * from './EventDetailView.types';
 export * from './EventListView';
 export * from './EventListView.types';
+export * from './map-event-to-card-props';
 export * from './GridColumnsContext';
 export * from './DiscoveryTitleRow';
 export * from './EventDiscoveryPanel';

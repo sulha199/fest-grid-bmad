@@ -103,6 +103,7 @@ export function EventCard({
   endDate,
   endTime,
   distanceKm,
+  startTimeOnly = false,
   categories,
   highlight,
   highlightKind,
@@ -336,7 +337,14 @@ export function EventCard({
   const distanceKnown = distanceKm != null && Number.isFinite(distanceKm) && distanceKm >= 0;
   const dateLine = [tillBadgeText, dateBoxLine].filter(Boolean).join(' ');
   const nearbyText = distanceKnown ? defaultLabels.nearbyBadge(distanceKm as number) : '';
-  const metaLine = [monthDateLabelText ?? dummyDateLabelText ?? dateLine, nearbyText].filter(Boolean).join(' • ');
+  // Story 16.10 (`startTimeOnly`, owner 2026-12-30): under a day heading the date part is the start time in the schedule's zone (or empty without
+  // one). A flagged dummy row (or a month row) never falls back to a time: its label shows while it is active, else nothing.
+  const startTimeText =
+    startTimeOnly && !dummyDate && !monthDate && startTime && dateIsValid
+      ? new Intl.DateTimeFormat(activeLocale, { hour: 'numeric', minute: '2-digit', timeZone: activeTimezone }).format(dateObj)
+      : '';
+  const datePart = startTimeOnly ? (monthDateLabelText ?? dummyDateLabelText ?? startTimeText) : (monthDateLabelText ?? dummyDateLabelText ?? dateLine);
+  const metaLine = [datePart, nearbyText].filter(Boolean).join(' • ');
   // A month row's line is read as the full sentence, not as the short label.
   const metaLineSpoken = monthSentence ? [monthSentence, nearbyText].filter(Boolean).join(' • ') : null;
 

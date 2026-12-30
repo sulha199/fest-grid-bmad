@@ -1,6 +1,6 @@
 ---
 title: Syarat Layanan
-lastUpdated: 2026-12-29
+lastUpdated: 2026-12-30
 ---
 
 Syarat ini adalah perjanjian antara Anda dan FestDaily ("kami") untuk penggunaan situs web dan aplikasi web FestDaily ("Layanan"). Dengan menggunakan Layanan, Anda menyetujui syarat ini. [Kebijakan Privasi](/privacy) kami menjelaskan cara kami menangani data Anda. Jika Anda tidak setuju, jangan gunakan Layanan.
