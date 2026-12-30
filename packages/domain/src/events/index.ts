@@ -16,6 +16,7 @@ export * from './types.js';
 export * from './transform-gemini-response-to-event-info.js';
 export * from './build-event-insert-values.js';
 export * from './normalize-overnight-end-date.js';
+export * from './repair-schedule-end-date.js';
 export * from './normalize-extracted-time.js';
 export * from './resolve-schedule-timezone.js';
 export * from './validate-correction-consistency.js';

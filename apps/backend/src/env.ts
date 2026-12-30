@@ -1,6 +1,7 @@
 import * as dotenv from 'dotenv';
 import { resolve } from 'path';
 import { REEXTRACT_MAX_CAROUSEL_IMAGES } from '@festgrid/domain/posts';
+import { normalizePrivateKey } from './lib/notifications/normalize-private-key.js';
 
 export interface BackendEnv {
   port: number;
@@ -430,7 +431,7 @@ export function loadBackendEnv(): BackendEnv {
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     firebaseClientEmail: process.env.FIREBASE_CLIENT_EMAIL,
     // eslint-disable-next-line turbo/no-undeclared-env-vars
-    firebasePrivateKey: process.env.FIREBASE_PRIVATE_KEY ? process.env.FIREBASE_PRIVATE_KEY.replace(/\\\\n/g, '\\n') : undefined,
+    firebasePrivateKey: process.env.FIREBASE_PRIVATE_KEY ? normalizePrivateKey(process.env.FIREBASE_PRIVATE_KEY) : undefined,
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     sesFromEmailAddress: process.env.SES_FROM_EMAIL_ADDRESS,
     // eslint-disable-next-line turbo/no-undeclared-env-vars
