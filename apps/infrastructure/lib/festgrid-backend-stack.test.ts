@@ -1265,8 +1265,9 @@ test('FestgridBackendStack: DEDUP_MONTH_PLACEHOLDER is on the Ingestor, AI-proce
 });
 
 // Story 13.1 part A (AD-63 Rule 5): the four event-group detector switches are off until the owner sets a repository variable to the instant the
-// detector is switched on. They are on the Ingestor and API Lambdas only, default ''.
-test('FestgridBackendStack: the four EVENT_GROUP_DETECTOR_* switches are on the Ingestor and API Lambdas only, default empty', () => {
+// detector is switched on. They are on the Ingestor Lambda only, default '':
+// the API Lambda's environment is close to Lambda's 4 KB limit (the deploy of 2026-12-30 failed on it).
+test('FestgridBackendStack: the four EVENT_GROUP_DETECTOR_* switches are on the Ingestor Lambda only, default empty', () => {
   const names = [
     'EVENT_GROUP_DETECTOR_ACTIVITY',
     'EVENT_GROUP_DETECTOR_PROGRAMME_TITLE',
@@ -1280,8 +1281,8 @@ test('FestgridBackendStack: the four EVENT_GROUP_DETECTOR_* switches are on the 
       const carrying = Object.entries(template.findResources('AWS::Lambda::Function')).filter(
         ([, resource]) => name in ((resource.Properties as { Environment?: { Variables?: Record<string, unknown> } }).Environment?.Variables ?? {}),
       );
-      assert.strictEqual(carrying.length, 2, `exactly two Lambdas read ${name}`);
-      for (const prefix of ['IngestorLambda', 'ApiLambda']) assert.ok(carrying.some(([id]) => id.startsWith(prefix)), `${prefix} carries ${name}`);
+      assert.strictEqual(carrying.length, 1, `exactly one Lambda reads ${name}`);
+      assert.ok(carrying[0][0].startsWith('IngestorLambda'), `the Ingestor carries ${name}`);
       for (const [, resource] of carrying) {
         const vars = (resource.Properties as { Environment: { Variables: Record<string, unknown> } }).Environment.Variables;
         assert.strictEqual(vars[name], expected(name));
