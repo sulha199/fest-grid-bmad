@@ -72,7 +72,7 @@ describe('keyboard: the real Scout page (Story 16.10)', () => {
     arrange('at-limit');
     const user = userEvent.setup();
     renderScoutPage();
-    const add = await screen.findByRole('button', { name: 'Add a filter (PRO)' });
+    const add = await screen.findByRole('button', { name: 'Add a filter PRO' });
     add.focus();
     await user.keyboard('{Enter}');
     const dialog = await screen.findByRole('dialog');

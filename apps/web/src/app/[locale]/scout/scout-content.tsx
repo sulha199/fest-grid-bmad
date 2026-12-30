@@ -17,7 +17,7 @@ import {
   useInfiniteScroll,
 } from "@festgrid/ui"
 import { EventCategory, EventType, type Coordinates, type ScoutFilter } from "@festgrid/shared-types"
-import { DayOfWeek as DomainDayOfWeek, groupEventsByDay, type EventDayGroup } from "@festgrid/domain/events"
+import { DayOfWeek as DomainDayOfWeek, groupEventsByDay, resolveTodayISO, type EventDayGroup } from "@festgrid/domain/events"
 import { collectScoutDistancePlaces, resolveScoutCardDistanceKm } from "@festgrid/domain/scout"
 import { usePostHog } from "@festgrid/analytics"
 import { useGetMyLocationsQuery, useToggleFavoriteMutation } from "@/generated/graphql"
@@ -155,7 +155,8 @@ export function ScoutContent() {
         number,
         title: text.title,
         detail: text.detail,
-        summary: [text.title, text.detail].filter(Boolean).join(" · "),
+        // A space, not " · ": the accessible name must hold the visible words (title, then detail) and nothing the eye does not see (WCAG 2.5.3).
+        summary: [text.title, text.detail].filter(Boolean).join(" "),
         problem: problem ? t(`problem.${problem}`) : null,
       }
     })
@@ -196,6 +197,9 @@ export function ScoutContent() {
   }
 
   // ---- favorite ----
+  // Event ids with a toggle under way (review round 2): a second tap before the first answers would send a second toggle, let the first
+  // `confirmFavorite` land while the second is pending, and send two analytics events.
+  const favoriteInFlight = useRef<Set<string>>(new Set())
   const { mutate: toggleFavorite } = useToggleFavoriteMutation(graphqlClient, {
     onMutate: async (variables) => ({ previousFavorited: applyOptimisticFavorite(queryClient, String(variables.eventId)) }),
     onError: (_err, variables, context) => {
@@ -205,6 +209,9 @@ export function ScoutContent() {
     onSuccess: (data, variables) => {
       confirmFavorite(queryClient, String(variables.eventId), data.toggleFavorite.isFavorited)
       posthog.capture(data.toggleFavorite.isFavorited ? "event_favorited" : "event_unfavorited", { eventId: variables.eventId })
+    },
+    onSettled: (_data, _err, variables) => {
+      favoriteInFlight.current.delete(String(variables.eventId))
     },
   })
 
@@ -217,9 +224,14 @@ export function ScoutContent() {
     progressKey: list.events.length,
   })
 
-  // `now` is the clock of the data it groups, so a page left open past midnight does not regroup under the user's eyes.
+  // ONE clock for the page (review round 2): the groups, the heading words and the cards (`EventListView now`) all read `now`, so a heading never
+  // says "Today" over a card that says "Ended". It is read again when the data, the zone or the viewer's DAY changes (never on every render),
+  // so a page left open past midnight regroups at the next render after midnight, all of it at once.
   const items = useMemo(() => withDomainSchedules(list.events), [list.events])
-  const groups = useMemo(() => groupEventsByDay(items, new Date(), timezone), [items, timezone])
+  const viewerDay = resolveTodayISO(new Date(), timezone)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `viewerDay` is the reason to read the clock again
+  const now = useMemo(() => new Date(), [items, timezone, viewerDay])
+  const groups = useMemo(() => groupEventsByDay(items, now, timezone), [items, now, timezone])
   const places = useMemo(
     () => collectScoutDistancePlaces({ filters: usableFilters, savedLocations: savedLocations ?? new Map(), devicePosition }),
     [usableFilters, savedLocations, devicePosition]
@@ -229,6 +241,7 @@ export function ScoutContent() {
   const typeLabels = useMemo(() => buildEnumLabels(Object.values(EventType), tType), [tType])
   const dayOfWeekLabels = useMemo(() => buildEnumLabels(Object.values(DomainDayOfWeek), tDayOfWeek), [tDayOfWeek])
   const dayFormatter = useMemo(() => new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }), [locale])
+  const shortDayFormatter = useMemo(() => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }), [locale])
   const monthFormatter = useMemo(() => new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }), [locale])
 
   const header = (
@@ -264,8 +277,9 @@ export function ScoutContent() {
   }
 
   const headingText = (group: EventDayGroup<(typeof items)[number]>) => {
+    // A running group is headed by its END date (owner, 2026-12-30): "Still running · ends today" / "ends 5 Jan".
+    if (group.isRunning) return group.endsToday ? t("dayRunningToday") : t("dayRunning", { date: shortDayFormatter.format(new Date(`${group.date}T00:00:00Z`)) })
     const date = group.kind === "month" ? monthFormatter.format(new Date(`${group.date}T00:00:00Z`)) : dayFormatter.format(new Date(`${group.date}T00:00:00Z`))
-    if (group.isRunning) return t("dayRunning", { date })
     if (group.isToday) return t("dayToday", { date })
     if (group.isTomorrow) return t("dayTomorrow", { date })
     return date
@@ -301,6 +315,8 @@ export function ScoutContent() {
   const filtersFailed = filtersState.status === "error"
   const placesFailed = locationsQuery.isError && !locationsQuery.data
   const filtersLoading = authLoading || !timezoneSettled || filtersState.status === "pending" || (locationsQuery.isPending && !locationsQuery.isError)
+  // The first read is paused (offline): it never settles, so the skeleton would stay for ever. Say so; the reads resume by themselves online.
+  const firstLoadOffline = filtersState.paused || (locationsQuery.fetchStatus === "paused" && !locationsQuery.data)
   const hasRows = rows.length > 0
   const allUnreadable = hasRows && readableFilters.length === 0
   const noneUsable = hasRows && (allUnreadable || (list.problems.size > 0 && usableFilters.length === 0))
@@ -332,6 +348,12 @@ export function ScoutContent() {
           {t("retry")}
         </button>
       </div>
+    )
+  } else if (filtersLoading && firstLoadOffline) {
+    body = (
+      <p role="status" className="py-10 text-center text-muted-foreground" data-testid="scout-offline">
+        {t("offline")}
+      </p>
     )
   } else if (filtersLoading) {
     body = skeleton
@@ -397,6 +419,7 @@ export function ScoutContent() {
                 cardLabels={cardLabels}
                 getDisplaySchedule={(event) => rowOf.get(event.id) ?? null}
                 startTimeOnly
+                now={now}
                 cardWrapper={(event, card) => <div data-event-id={event.id}>{card}</div>}
                 getCardProps={(event) => {
                   const coordinates = rowOf.get(event.id)?.locationDetails?.coordinates
@@ -408,7 +431,11 @@ export function ScoutContent() {
                     }),
                     isFavorited: event.isFavorited,
                     favoriteCount: event.favoriteCount,
-                    onFavoriteToggle: () => toggleFavorite({ eventId: event.id }),
+                    onFavoriteToggle: () => {
+                      if (favoriteInFlight.current.has(event.id)) return
+                      favoriteInFlight.current.add(event.id)
+                      toggleFavorite({ eventId: event.id })
+                    },
                     // Nothing but the list name in the URL: the order Next and Previous walk is the Scout list store.
                     onClick: () => router.push(`/events/${event.slug}?fromList=scout`),
                   }

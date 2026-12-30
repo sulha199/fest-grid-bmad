@@ -13,10 +13,15 @@ export interface EventDayGroup<T extends { schedules?: SelectableSchedule[] | nu
   /** Unique inside one result, even when a non-date-ordered list repeats a day. */
   key: string;
   kind: 'day' | 'month';
-  /** `YYYY-MM-DD`: the sort date of a `day` group, the first day of the month of a `month` group. */
+  /**
+   * `YYYY-MM-DD`: the sort date of a `day` group, the first day of the month of a `month` group, and the END date of a running group
+   * (owner, 2026-12-30: running events are grouped by end date, soonest first, above today).
+   */
   date: string;
-  /** A `day` before the viewer's day: the event began earlier and is still going on. */
+  /** The event began before the viewer's day and has not ended (`resolveEventSortDay`): the group is headed by its end date. */
   isRunning: boolean;
+  /** A running group whose end date is the viewer's day ("Still running · ends today"). */
+  endsToday: boolean;
   isToday: boolean;
   isTomorrow: boolean;
   events: T[];
@@ -45,9 +50,10 @@ export function groupEventsByDay<T extends { schedules?: SelectableSchedule[] | 
     if (sortDay === null) continue;
     // `sortDay` exists, so `event.schedules` is a non-empty array and the same call finds the row.
     const row = selectDisplaySchedule(event.schedules as NonNullable<T['schedules']>, now, viewerTimezone) as NonNullable<T['schedules']>[number];
-    const date = sortDay.kind === 'month' ? `${sortDay.date.slice(0, 7)}-01` : sortDay.date;
-    const base = `${sortDay.kind}:${date}`;
-    if (current !== null && current.kind === sortDay.kind && current.date === date) {
+    const isRunning = sortDay.isRunning;
+    const date = isRunning ? (sortDay.endDate as string) : sortDay.kind === 'month' ? `${sortDay.date.slice(0, 7)}-01` : sortDay.date;
+    const base = `${isRunning ? 'running' : sortDay.kind}:${date}`;
+    if (current !== null && current.isRunning === isRunning && current.kind === sortDay.kind && current.date === date) {
       current.events.push(event);
       current.rows.push(row);
       continue;
@@ -58,9 +64,10 @@ export function groupEventsByDay<T extends { schedules?: SelectableSchedule[] | 
       key: seen === 0 ? base : `${base}#${seen + 1}`,
       kind: sortDay.kind,
       date,
-      isRunning: sortDay.kind === 'day' && date < today,
-      isToday: sortDay.kind === 'day' && date === today,
-      isTomorrow: sortDay.kind === 'day' && date === tomorrow,
+      isRunning,
+      endsToday: isRunning && date === today,
+      isToday: !isRunning && sortDay.kind === 'day' && date === today,
+      isTomorrow: !isRunning && sortDay.kind === 'day' && date === tomorrow,
       events: [event],
       rows: [row],
     };

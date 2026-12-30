@@ -44,6 +44,15 @@ const FIXTURES: Record<string, Row[]> = {
   'registration-label-ends-06-10': [{ date: '2033-06-05', end: '2033-06-10', time: '09:00:00', stage: 'registration', main: true }, { date: '2033-06-25', time: '10:00:00', main: false }],
   // A month row with no end date sorts by its start date (the SQL `COALESCE(display_end_date, display_start_date)`) with the month marker.
   'month-no-end-date': [{ date: '2033-06-18', precision: 'month' }],
+  // Story 16.10 (owner, 2026-12-30): running events (started before the viewer's day, not ended) come first, ordered by END date.
+  // Ends 06-10, 06-12, 06-12 (two with the same end: the row key, then the id, break the tie), and one that starts today (not running).
+  'running-ends-06-12-early-start': [{ date: '2033-05-20', end: '2033-06-12', time: '08:00:00', main: true }],
+  'running-ends-06-12-late-start': [{ date: '2033-06-01', end: '2033-06-12', time: '08:00:00', main: true }],
+  'running-ends-06-14': [{ date: '2033-05-01', end: '2033-06-14', main: true }],
+  'running-ends-06-11-first-day-multi': [{ date: '2033-06-09', end: '2033-06-11', time: '20:00:00', main: true }],
+  'starts-today-multi-day': [{ date: '2033-06-10', end: '2033-06-13', time: '10:00:00', main: true }],
+  // A month row that started in a past month is not running (it keeps its place by its last day).
+  'month-running-not': [{ date: '2033-06-01', end: '2033-06-30', precision: 'month' }],
   // A hidden row (not flagged) never counts, whatever its date.
   'hidden-early-row': [{ date: '2033-06-02', time: '01:00:00', display: false, main: false }, { date: '2033-06-15', time: '11:00:00', main: true }],
 };

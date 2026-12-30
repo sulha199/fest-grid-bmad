@@ -34,6 +34,7 @@ export function EventListView<TEvent extends EventListViewItem>({
   showListFooter = true,
   getDisplaySchedule,
   startTimeOnly,
+  now,
 }: EventListViewProps<TEvent>) {
   // The header's column toggle (owner prototype 2026-12-22): "wide" is one column on a phone or tablet and two wide columns from `lg` up,
   // the other mode is the multi-column masonry that adds a column per breakpoint.
@@ -90,7 +91,7 @@ export function EventListView<TEvent extends EventListViewItem>({
           {events.map((event) => {
             // Story 16.10: the mapping is `mapEventToCardProps` (shared with the Scout page); a caller's own props win over it.
             const derivedProps = mapEventToCardProps(event, {
-              now: new Date(),
+              now: now ?? new Date(),
               viewerTimezone,
               cardLabels,
               ...(getDisplaySchedule ? { displaySchedule: getDisplaySchedule(event) } : {}),

@@ -28,6 +28,8 @@ export const a11yFiles = [
   "src/features/go/**/*.{ts,tsx}",
   // Story 16.7: the connected Scout location dialog and the map sheet moved out of settings (rule 8: a new `apps/web` surface joins).
   "src/features/scout/**/*.{ts,tsx}",
+  // Story 16.10 (review round 2, rule 8): the Scout page itself.
+  "src/app/[[]locale]/scout/**/*.{ts,tsx}",
   "src/features/locations/place-picker-map-sheet.tsx",
   // Story 16.5 (review patch): the web side of the shared coming-soon popup (rule 8: a new `apps/web` surface with a dialog joins).
   "src/features/coming-soon/**/*.{ts,tsx}",

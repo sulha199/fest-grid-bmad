@@ -82,4 +82,35 @@ describe('EventCard startTimeOnly (Story 16.10)', () => {
     const { container } = renderCard({ startTimeOnly: false });
     expect(meta(container)).toHaveTextContent(/Nov/);
   });
+
+  describe('an event that is already happening (owner, 2026-12-30)', () => {
+    it('ends on a later day: "till <end date>" in place of the start time, then the distance', () => {
+      vi.setSystemTime(new Date('2026-11-07T05:00:00Z'));
+      const { container } = renderCard({ endDate: '2026-11-10', distanceKm: 3 });
+      const text = meta(container)?.textContent ?? '';
+      expect(text).toMatch(/^till /);
+      expect(text).toMatch(/10/);
+      expect(text).not.toMatch(/7:30/);
+      expect(text).toContain(' • ');
+    });
+
+    it('ends today: the start time stays (no till)', () => {
+      vi.setSystemTime(new Date('2026-11-07T05:00:00Z'));
+      const { container } = renderCard({ startDate: '2026-11-06', endDate: '2026-11-07' });
+      expect(meta(container)).toHaveTextContent(/^7:30\s?PM$/);
+    });
+
+    it('an upcoming multi-day event shows no end date', () => {
+      const { container } = renderCard({ endDate: '2026-11-10' });
+      const text = meta(container)?.textContent ?? '';
+      expect(text).toMatch(/^7:30\s?PM$/);
+      expect(text).not.toMatch(/till/);
+    });
+
+    it('a dummy label still wins over the till line', () => {
+      vi.setSystemTime(new Date('2026-11-07T05:00:00Z'));
+      const { container } = renderCard({ endDate: '2026-11-10', dummyDate: { stage: 'registration', day: '2026-11-09', lastDay: '2026-11-09' } });
+      expect(meta(container)).toHaveTextContent(/^Register by Nov 9$/);
+    });
+  });
 });

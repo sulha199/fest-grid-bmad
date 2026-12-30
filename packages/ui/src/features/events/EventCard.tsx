@@ -344,7 +344,12 @@ export function EventCard({
     startTimeOnly && !dummyDate && !monthDate && startTime && dateIsValid
       ? formatEventTime(activeLocale, activeTimezone, dateObj) // retries without the zone, then without the locale, when the scraped zone is invalid
       : '';
-  const datePart = startTimeOnly ? (monthDateLabelText ?? dummyDateLabelText ?? startTimeText) : (monthDateLabelText ?? dummyDateLabelText ?? dateLine);
+  // Owner, 2026-12-30: an event that is already happening and ends on a later day shows the same "till <end date>" line as the other lists
+  // (`tillBadgeText` is set only then), in place of the start time. Every other card keeps the start time; an upcoming multi-day event shows no end.
+  const happeningTillLater = Boolean(tillBadgeText) && !dummyDate && !monthDate && dateIsValid
+  const datePart = startTimeOnly
+    ? (monthDateLabelText ?? dummyDateLabelText ?? (happeningTillLater ? dateLine : startTimeText))
+    : (monthDateLabelText ?? dummyDateLabelText ?? dateLine);
   const metaLine = [datePart, nearbyText].filter(Boolean).join(' • ');
   // A month row's line is read as the full sentence, not as the short label.
   const metaLineSpoken = monthSentence ? [monthSentence, nearbyText].filter(Boolean).join(' • ') : null;

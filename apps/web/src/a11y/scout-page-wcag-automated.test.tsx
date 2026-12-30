@@ -74,7 +74,7 @@ describe('WCAG automated ratchet: the real Scout page (Story 16.10)', () => {
   it('the coming-soon popup open from the add button at the limit', async () => {
     arrange('at-limit');
     renderScoutPage();
-    await userEvent.click(await screen.findByRole('button', { name: 'Add a filter (PRO)' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a filter PRO' }));
     await screen.findByRole('dialog');
     await expectClean();
   });

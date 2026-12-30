@@ -98,6 +98,6 @@ describe('screen reader: the real Scout page (Story 16.10)', () => {
     arrange('none-usable');
     renderScoutPage();
     await screen.findByText('No filter can run right now');
-    expect(has(await spoken(document.body), 'Look at the lines under your filters')).toBe(true);
+    expect(has(await spoken(document.body), 'Each filter above has a note that says what to fix')).toBe(true);
   });
 });

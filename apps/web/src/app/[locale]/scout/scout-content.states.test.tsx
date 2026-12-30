@@ -1,10 +1,12 @@
 import '@testing-library/jest-dom/vitest'
 import React from 'react'
-import { render, screen, cleanup, within } from '@testing-library/react'
+import { render, screen, cleanup, within, act, waitFor } from '@testing-library/react'
+import { onlineManager } from '@tanstack/react-query'
+import { graphql, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from 'vitest'
 import { ScoutContent } from './scout-content'
-import { makeProviders, makeServer, newApi, cardOf as fakeCard, type FakeApi } from './scout-test-support'
+import { makeProviders, makeServer, newApi, countOps, cardOf as fakeCard, type FakeApi } from './scout-test-support'
 
 // Story 16.10 (AC 9, 14): how the page draws each state the list hook (16.9) can report. The hook is replaced by a probe so every status can be
 // held; its own behaviour is proved by its 16.9 tests. The filters, saved places and the page itself are real (msw).
@@ -20,7 +22,8 @@ vi.mock('@/lib/graphql-client', async () => {
   const { GraphQLClient } = await import('graphql-request')
   return { graphqlClient: new GraphQLClient('http://localhost:4000/graphql') }
 })
-vi.mock('@festgrid/analytics', () => ({ usePostHog: () => ({ capture: vi.fn() }) }))
+const capture = vi.hoisted(() => vi.fn())
+vi.mock('@festgrid/analytics', () => ({ usePostHog: () => ({ capture }) }))
 vi.mock('@/features/scout/ScoutFilterEditorConnected', () => ({ ScoutFilterEditorConnected: () => null }))
 vi.mock('@/features/coming-soon/ComingSoon', () => ({ useComingSoonFeatureText: () => ({ title: 't', description: 'd' }), ComingSoon: () => null }))
 const scrollOptions = vi.hoisted(() => ({ last: null as null | { hasNextPage: boolean; isFetchingNextPage: boolean } }))
@@ -57,6 +60,7 @@ beforeEach(() => {
   api = newApi()
   api.filters = [{ id: 'f1', position: 1 }]
   hook.inputs = []
+  capture.mockClear()
   hook.value = baseHook()
   zone.settled = true
 })
@@ -109,7 +113,56 @@ describe('Scout page: list statuses', () => {
     api.filters = [{ id: 'u', position: 1, raw: { id: 'u', position: 1, types: [], categories: [], keyword: 'x', time: 'NEXT_CENTURY', location: null, notificationRequested: false, createdAt: 'x', updatedAt: 'x' } }]
     renderPage()
     expect(await screen.findByText(/Every filter here is one this version of the app cannot show/)).toBeInTheDocument()
-    expect(screen.queryByText(/Look at the lines under your filters/)).toBeNull()
+    expect(screen.queryByText(/Each filter above has a note/)).toBeNull()
+  })
+
+  it('a failed BACKGROUND refetch of the filters keeps the rows and the page (only a first failure is the error)', async () => {
+    api.filters = [{ id: 'a', position: 1, keyword: 'jazz' }]
+    const { Providers, client } = makeProviders()
+    render(<ScoutContent />, { wrapper: Providers })
+    expect(await screen.findByRole('button', { name: /^Edit filter 1/ })).toBeInTheDocument()
+    api.failFilters = true
+    await act(async () => { await client.invalidateQueries({ queryKey: ['scout-filters'] }) })
+    await waitFor(() => expect(client.getQueryState(['scout-filters'])?.status).toBe('error'))
+    expect(screen.queryByTestId('scout-filters-error')).toBeNull()
+    expect(screen.getByRole('button', { name: /^Edit filter 1/ })).toBeInTheDocument()
+  })
+
+  it('offline on the first load: the offline message, not a skeleton for ever; back online the rows come', async () => {
+    api.filters = [{ id: 'a', position: 1, keyword: 'jazz' }]
+    onlineManager.setOnline(false)
+    try {
+      renderPage()
+      expect(await screen.findByTestId('scout-offline')).toHaveTextContent('You are offline.')
+      expect(screen.queryByTestId('scout-list-skeleton')).toBeNull()
+      expect(countOps(api, 'getMyScoutFilters')).toBe(0)
+      await act(async () => onlineManager.setOnline(true))
+      expect(await screen.findByRole('button', { name: /^Edit filter 1/ })).toBeInTheDocument()
+      expect(screen.queryByTestId('scout-offline')).toBeNull()
+    } finally {
+      onlineManager.setOnline(true)
+    }
+  })
+
+  it('a second tap on a heart before the first answers sends one toggle and one analytics event', async () => {
+    hook.value = { ...baseHook(), events: [item('e1')] }
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    let toggles = 0
+    server.use(graphql.mutation('toggleFavorite', async ({ variables }) => {
+      toggles += 1
+      await gate
+      return HttpResponse.json({ data: { toggleFavorite: { eventId: variables.eventId, isFavorited: true, favoriteCount: 1 } } })
+    }))
+    renderPage()
+    const heart = await screen.findByRole('button', { name: /^Toggle favorite/ })
+    await userEvent.dblClick(heart)
+    expect(toggles).toBe(1)
+    await act(async () => release())
+    await waitFor(() => expect(capture).toHaveBeenCalledTimes(1))
+    // Answered: the heart works again.
+    await userEvent.click(screen.getByRole('button', { name: /^Toggle favorite/ }))
+    await waitFor(() => expect(toggles).toBe(2))
   })
 
   it('ready, no card, nothing more: the no-match message', async () => {

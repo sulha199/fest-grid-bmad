@@ -18,7 +18,13 @@ export interface UseScoutFiltersResult {
   unreadableCount: number;
   /** Story 16.10 (owner 2026-12-30): the id and `position` of each unreadable row (`unreadableCount` equals its length), so the page can offer Delete for it. Never a part of the filter. */
   unreadable: { id: string; position: number }[];
+  /**
+   * `error` only when nothing has ever loaded: TanStack reports `error` with the old data kept when a BACKGROUND refetch fails (after the editor's
+   * or a delete's invalidation, a focus refetch), and that must not hide a page that already has its rows (review round 2).
+   */
   status: 'pending' | 'error' | 'success';
+  /** The first read is waiting for the network (paused, offline): `pending` for ever until the connection returns (review round 2). */
+  paused: boolean;
 }
 
 /** Story 16.8 (AC 19): `getMyScoutFilters` under `['scout-filters']`; requested only with a session. Story 16.10 consumes it. */
@@ -38,5 +44,5 @@ export function useScoutFilters(): UseScoutFiltersResult {
     }
     return { filters: readable.sort((a, b) => a.position - b.position), unreadable: unreadable.sort((a, b) => a.position - b.position) };
   }, [data]);
-  return { filters, limit: data?.myScoutFilters.limit ?? null, unreadableCount: unreadable.length, unreadable, status: query.status };
+  return { filters, limit: data?.myScoutFilters.limit ?? null, unreadableCount: unreadable.length, unreadable, status: query.status === 'error' && data ? 'success' : query.status, paused: !data && query.fetchStatus === 'paused' };
 }

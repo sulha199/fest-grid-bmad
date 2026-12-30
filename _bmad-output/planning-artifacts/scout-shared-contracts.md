@@ -341,15 +341,19 @@ export interface EventSortDay {
   kind: 'day' | 'month';
   date: string;               // the display start date; for a month its first day
   startTime: string | null;
-  sortKey: string;            // comparable text, the same order as the SQL key without the id
+  isRunning: boolean;         // 16.10 (owner, 2026-12-30): a day row that started before the viewer's day and has not ended
+  endDate: string | null;     // the row's display end date when running, else null
+  sortKey: string;            // comparable text, the same order as the SQL key without the id: `0|<end date>|<row key>` running, `1|<row key>` the rest
 }
 export function resolveEventSortDay(schedules: SelectableSchedule[] | null | undefined, now: Date, viewerTimezone: string): EventSortDay | null;
 ```
 
 - `SelectableSchedule` gains `datePrecision?: string | null`.
 - SQL: a new `nextSortTimestampSql(alias)` beside `nextDateSortSql`, which stays (the Discovery candidate loader uses it): sort date + start time, `23:59:59.999998` without a time, `23:59:59.999999` for a month row.
+- **16.10 (owner, 2026-12-30): running events come first, ordered by END date.** In the default order (every list that uses it: Discover, search, Scout) an event whose chosen row (the next-upcoming row, never a `month` row) started before the viewer's day and has not ended sorts **above every other event**, the soonest end first; ties break by the row key, then the id. In SQL this is a first key in `buildDefaultEventDateOrder` (`s5`, the row `s2` chooses; its display end date when that row is running, else NULL, `NULLS LAST`); in the domain it is `resolveEventSortDay` (`isRunning`, `endDate`, the `0|`/`1|` prefix of `sortKey`). The parity test covers it. The personalized list, History and a single day of the calendar do not change. An event whose rows have all ended is not running (the fallback main row keeps its place).
 - The cards call `selectCardDisplaySchedule`, a wrapper the spine does not name: it passes the viewer's zone on and keeps its own correction for flagged label rows. `EventListView` gets `viewerTimezone?: string` from every page that renders it, and does not take it from `useScopedTimezone()` (no page sets that zone today). A Scout day label and its card use `resolveEventSortDay` and the same row.
-- **16.10 (owner, 2026-12-30): the heading row and the card row are one row.** The row is `selectDisplaySchedule(schedules, now, viewerTimezone)`, the one `resolveEventSortDay` reads. The card under a Scout heading takes that row (`mapEventToCardProps` takes it as an input), not the row `selectCardDisplaySchedule` would pick. A row that is a dummy date (registration, announcement, pickup or submission label) shows its label in place of the start time. Sorting and date search do not change.
+- **16.10 (owner, 2026-12-30): the heading row and the card row are one row.** The row is `selectDisplaySchedule(schedules, now, viewerTimezone)`, the one `resolveEventSortDay` reads. The card under a Scout heading takes that row (`mapEventToCardProps` takes it as an input), not the row `selectCardDisplaySchedule` would pick. A row that is a dummy date (registration, announcement, pickup or submission label) shows its label in place of the start time. Date search does not change; the default order gains the running-events rule above.
+- **Where the Scout card row and the sort row can differ (review round 2):** "Sorting and date search use the same schedules as the card date" (PRD FR136, `backend-database.md`) holds **on Scout**, where the card takes the sort row. The other lists still draw the card through `selectCardDisplaySchedule`, whose row can differ from the sort row for an event with a registration or deadline row; they are not changed by 16.10.
 - Known and unchanged: an event with one schedule that ended earlier today and a later one is still sorted under today.
 
 ## 7. API
@@ -642,14 +646,14 @@ interface ScoutBellProps { requested: boolean; name: string; waitingText: string
 // packages/domain/src/events/event-day-groups.ts
 export interface EventDayGroup<T extends { schedules?: SelectableSchedule[] | null }> {
   key: string;                 // unique inside one result (a repeat of a day, in a list not ordered by date, gets "#2")
-  kind: 'day' | 'month'; date: string;   // a month group: the first day of the month
-  isRunning: boolean; isToday: boolean; isTomorrow: boolean;
+  kind: 'day' | 'month'; date: string;   // a month group: the first day of the month; a running group: the END date
+  isRunning: boolean; endsToday: boolean; isToday: boolean; isTomorrow: boolean;
   events: T[]; rows: NonNullable<T['schedules']>[number][];   // rows[i]: the schedule row chosen for events[i]
 }
 export function groupEventsByDay<T extends { schedules?: SelectableSchedule[] | null }>(events: readonly T[], now: Date, viewerTimezone: string): EventDayGroup<T>[];
 ```
 
-A group is a run of neighbours with the same day; it never reorders; an event with no displayable row is left out. `isRunning`: a `day` before the viewer's day. `isToday` and `isTomorrow` (16.10) are for a `day` group on the viewer's day or the next. `rows[i]` is the schedule row chosen for `events[i]`: the heading's row, which the card takes too (6.4). A heading is an `h2`.
+A group is a run of neighbours with the same day; it never reorders; an event with no displayable row is left out. `isRunning` (owner, 2026-12-30): the event started before the viewer's day and has not ended (`resolveEventSortDay`); running events are grouped by **end date** (key `running:<end date>`), one group per end date, soonest first, above today's group; `endsToday` marks the one whose end date is the viewer's day. `isToday` and `isTomorrow` (16.10) are for a non-running `day` group on the viewer's day or the next. `rows[i]` is the schedule row chosen for `events[i]`: the heading's row, which the card takes too (6.4). A heading is an `h2`.
 
 ## 9. Analytics
 

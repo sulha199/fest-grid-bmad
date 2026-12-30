@@ -20,7 +20,8 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string) =>
   const queryClient = useQueryClient();
   const { mutateAsync } = useDeleteScoutFilterMutation(graphqlClient);
   const { markPending } = useSoftDeleteWithUndo<string>();
-  const [isDeleting, setIsDeleting] = useState(false);
+  // How many deletes are under way (review round 2): one boolean let the Blocking loader go while another delete still ran.
+  const [deleting, setDeleting] = useState(0);
   // Ids with a delete under way: a second press on the same row (a double click, Enter held) must not start a second delete.
   const inFlight = useRef<Set<string>>(new Set());
 
@@ -32,7 +33,7 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string) =>
     async (id: string) => {
       if (inFlight.current.has(id)) return;
       inFlight.current.add(id);
-      setIsDeleting(true);
+      setDeleting((count) => count + 1);
       try {
         await mutateAsync({ id, action: SoftDeleteAction.Delete });
       } catch (err) {
@@ -41,7 +42,7 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string) =>
         if (failure.kind === 'not-found' || failure.kind === 'invalid-state') invalidate();
         else toast.error(t('unreadableDeleteError'));
         inFlight.current.delete(id);
-        setIsDeleting(false);
+        setDeleting((count) => Math.max(0, count - 1));
         return;
       }
       // The server has deleted: nothing below may report a failure. The cache step is best effort (the invalidate puts the truth back).
@@ -55,7 +56,7 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string) =>
       }
       invalidate();
       inFlight.current.delete(id);
-      setIsDeleting(false);
+      setDeleting((count) => Math.max(0, count - 1));
       try {
         markPending(
           id,
@@ -80,5 +81,5 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string) =>
     [mutateAsync, queryClient, invalidate, markPending, t],
   );
 
-  return { deleteUnreadable, isDeleting };
+  return { deleteUnreadable, isDeleting: deleting > 0 };
 }

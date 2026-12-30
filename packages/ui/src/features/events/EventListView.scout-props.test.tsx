@@ -39,4 +39,11 @@ describe('EventListView getDisplaySchedule and startTimeOnly (Story 16.10)', () 
     expect(cardProps.calls[0].eventName).toBe('Mine');
     expect(cardProps.calls[0].startTimeOnly).toBe(false);
   });
+
+  it('the clock a caller hands in (`now`) decides the row each card chooses, not a fresh clock (review round 2)', () => {
+    cardProps.calls.length = 0;
+    // Real clock: far before both rows, so a fresh clock would choose row a (06-10). With `now` after row a, row b (06-12) is chosen.
+    render(<EventListView {...base} status="success" events={[event]} getCardProps={() => ({})} viewerTimezone="UTC" now={new Date('2033-06-11T12:00:00Z')} />);
+    expect(cardProps.calls[0].startDate).toBe('2033-06-12');
+  });
 });

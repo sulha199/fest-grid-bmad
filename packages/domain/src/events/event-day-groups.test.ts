@@ -59,7 +59,7 @@ test('running, today and tomorrow in Asia/Jakarta around local midnight', () => 
   const events = [ev('run', [day('r', '2026-06-01', '2026-06-05')]), ev('today', [day('t', '2026-06-02')]), ev('tomorrow', [day('m', '2026-06-03')]), ev('later', [day('l', '2026-06-04')])];
   const groups = groupEventsByDay(events, late, 'Asia/Jakarta');
   assert.deepEqual(groups.map((g) => [g.date, g.isRunning, g.isToday, g.isTomorrow]), [
-    ['2026-06-01', true, false, false],
+    ['2026-06-05', true, false, false],
     ['2026-06-02', false, true, false],
     ['2026-06-03', false, false, true],
     ['2026-06-04', false, false, false],
@@ -72,6 +72,32 @@ test('running, today and tomorrow in Asia/Jakarta around local midnight', () => 
     ['2026-06-03', false, false, false],
     ['2026-06-04', false, false, false],
   ]);
+});
+
+test('running events are grouped by END date, not start date (owner, 2026-12-30); "ends today" is flagged', () => {
+  const groups = groupEventsByDay(
+    [
+      ev('a', [day('a1', '2026-05-20', '2026-06-01')]),
+      ev('b', [day('b1', '2026-05-28', '2026-06-01')]),
+      ev('c', [day('c1', '2026-05-29', '2026-06-05')]),
+      ev('d', [day('d1', '2026-06-01', '2026-06-01', { eventStartTime: '10:00' })]),
+    ],
+    NOW,
+    'UTC'
+  );
+  assert.deepEqual(groups.map((g) => [g.key, g.date, g.isRunning, g.endsToday, g.isToday]), [
+    ['running:2026-06-01', '2026-06-01', true, true, false],
+    ['running:2026-06-05', '2026-06-05', true, false, false],
+    ['day:2026-06-01', '2026-06-01', false, false, true],
+  ]);
+  assert.deepEqual(groups[0].events.map((e) => e.id), ['a', 'b']);
+});
+
+test('an event whose rows all ended is not "still running" and has no running group', () => {
+  const groups = groupEventsByDay([ev('e', [day('e1', '2026-05-01', '2026-05-03', { isMainSchedule: true })])], NOW, 'UTC');
+  assert.equal(groups[0].isRunning, false);
+  assert.equal(groups[0].endsToday, false);
+  assert.equal(groups[0].key, 'day:2026-05-01');
 });
 
 test('a zone west of UTC: the viewer is still on the previous day', () => {

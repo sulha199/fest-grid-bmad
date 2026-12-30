@@ -87,4 +87,9 @@ export interface EventListViewProps<TEvent extends EventListViewItem> {
   getDisplaySchedule?: (event: TEvent) => EventListViewScheduleShape | null;
   /** Story 16.10: handed to each card (`EventCardProps.startTimeOnly`): the mono line shows the start time in place of the date. */
   startTimeOnly?: boolean;
+  /**
+   * Story 16.10 (review round 2): the clock the cards are mapped with. A caller that also groups the events by day (the Scout page) passes
+   * the one `now` it grouped with, so a heading and the card under it never read two different days. Default: a fresh `new Date()` per card.
+   */
+  now?: Date;
 }

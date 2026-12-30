@@ -75,6 +75,7 @@ describe('Scout page: day groups (AC 10, 11)', () => {
   beforeEach(() => {
     api.filters = [{ id: 'f1', position: 1 }]
     api.events = [
+      { id: 'runtoday', schedules: [{ id: 's0', date: '2030-05-29', endDate: '2030-06-01', time: '20:00' }] },
       { id: 'run', schedules: [{ id: 's1', date: '2030-05-30', endDate: '2030-06-03', time: '18:00' }] },
       { id: 'today', schedules: [{ id: 's2', date: '2030-06-01', time: '19:00' }] },
       { id: 'today2', schedules: [{ id: 's3', date: '2030-06-01' }] },
@@ -88,7 +89,8 @@ describe('Scout page: day groups (AC 10, 11)', () => {
     renderPage()
     await screen.findByText('Fictional event run')
     expect(headings().filter((text) => text !== 'Your filters')).toEqual([
-      'Still running · started Thursday, May 30, 2030',
+      'Still running · ends today',
+      'Still running · ends Jun 3',
       'Today · Saturday, June 1, 2030',
       'Tomorrow · Sunday, June 2, 2030',
       'Wednesday, June 5, 2030',
@@ -107,6 +109,25 @@ describe('Scout page: day groups (AC 10, 11)', () => {
     expect(metaOf('tomorrow')).toMatch(/^9:30\s?AM/)
     expect(metaOf('today')).not.toMatch(/Jun/)
     expect(metaOf('later')).toBe('')
+    // Owner, 2026-12-30: an event already happening that ends on a later day shows "till <end date>" in place of the start time; one that
+    // ends today keeps its start time.
+    expect(metaOf('run')).toMatch(/^till /)
+    expect(metaOf('run')).not.toMatch(/6:00/)
+    expect(metaOf('runtoday')).toMatch(/^8:00\s?PM/)
+  })
+
+  it('running events are headed by END date, soonest first, above today (owner, 2026-12-30)', async () => {
+    api.events = [
+      { id: 'a', schedules: [{ id: 'a1', date: '2030-05-01', endDate: '2030-06-02', time: '10:00' }] },
+      { id: 'b', schedules: [{ id: 'b1', date: '2030-05-25', endDate: '2030-06-02', time: '10:00' }] },
+      { id: 'c', schedules: [{ id: 'c1', date: '2030-06-01', time: '19:00' }] },
+    ]
+    renderPage()
+    await screen.findByText('Fictional event a')
+    expect(headings().filter((text) => text !== 'Your filters')).toEqual(['Still running · ends Jun 2', 'Today · Saturday, June 1, 2030'])
+    const group = screen.getByRole('region', { name: 'Still running · ends Jun 2' })
+    expect(within(group).getByText('Fictional event a')).toBeInTheDocument()
+    expect(within(group).getByText('Fictional event b')).toBeInTheDocument()
   })
 
   it('the end-of-list line is the translated label, on the last group only', async () => {

@@ -5,7 +5,7 @@ import { graphqlClient } from "@/lib/graphql-client"
 import { useContextAwareListNavigation } from "@festgrid/ui"
 import { useSearchParams } from "next/navigation"
 import { useMemo } from "react"
-import { buildEventsQueryCondition } from "@festgrid/domain/events"
+import { buildEventsQueryCondition, resolveTodayISO } from "@festgrid/domain/events"
 import { useViewerTimezone } from "@/features/events/use-viewer-timezone"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { selectHistoryEntriesFor, useHistoryOrderStore } from "@/features/history/history-order-store"
@@ -216,9 +216,16 @@ export function useListNavigationForEvent(currentEventId: string, isModal: boole
     enabled: shouldFetchPostList,
   })
 
+  // The Scout day order is read with ONE clock per data and per viewer day (review round 2), the rule the Scout page groups by: never a fresh
+  // `new Date()` on every render, which could regroup differently from the screen right after midnight.
+  const scoutViewerDay = resolveTodayISO(new Date(), timezone)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the viewer's day is the reason to read the clock again
+  const scoutNow = useMemo(() => new Date(), [scout.events, timezone, scoutViewerDay])
+  const scoutItems = useMemo(() => asScoutEventItems(scoutEventsInDayOrder(scout.events, scoutNow, timezone)), [scout.events, scoutNow, timezone])
+
   type EventItem = GetEventsQuery['events']['items'][number];
   const items: EventItem[] = isScoutContext
-    ? asScoutEventItems(scoutEventsInDayOrder(scout.events, new Date(), timezone))
+    ? scoutItems
     : isDiscoveryContext
     ? asEventListItems(discovery.items)
     : isHistoryContext
