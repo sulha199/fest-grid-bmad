@@ -1720,3 +1720,32 @@ describe('EventDetailView related events and month rows (Story 11.33 part B revi
     expect(within(screen.getByTestId('event-card-compact')).queryByText('This month')).toBeNull();
   });
 });
+
+// BUG-261224-wu4: the related-event cards of a day row take the caller's words, not the compact card's English defaults.
+describe('EventDetailView related events: localized words of day rows', () => {
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+  const future = { id: 'ev-f', slug: 'ev-f', eventName: 'Future Event', isMainSchedule: true, eventStartDate: '2027-05-08' };
+  const running = { id: 'ev-r', slug: 'ev-r', eventName: 'Running Event', isMainSchedule: true, eventStartDate: '2027-04-28', eventEndDate: '2027-05-20' };
+
+  it('shows the Indonesian status words and TILL tag it is given', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-05-01T10:00:00Z'));
+    render(
+      <EventDetailView
+        eventName="Fictional Fest"
+        location="Fictional Hall"
+        schedules={[]}
+        labels={{ ...bodyTestLabels, relatedCardLabels: { tillLabel: 's.d.', statusInDays: '{n} hari lagi', statusHappeningNow: 'Hari ini' } } as never}
+        locale="id-ID"
+        relatedEventGroups={[{ postId: 'p1', accountLabel: 'Events from Acme', events: [future, running] as never, totalCount: 2 }]}
+      />,
+    );
+    expect(screen.getByText(/hari lagi/)).toBeInTheDocument();
+    expect(screen.getByText('s.d.')).toBeInTheDocument();
+    expect(screen.queryByText(/^In \d+ days$|^till$|Happening/i)).toBeNull();
+  });
+});
+

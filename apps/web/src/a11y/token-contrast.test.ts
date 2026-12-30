@@ -60,10 +60,12 @@ const PAIRS: Pair[] = [
   // Story 16.8: the Scout filter editor. A chosen chip is `bg-ink text-background`; an unchosen one is `bg-card text-card-foreground`
   // (already listed) with the ink outline against the card (`ink` on `card`, listed). The Delete button is `text-destructive` on the card in
   // the light theme (the dark theme uses `dark:text-red-400`, a palette colour, not a token). The focus ring is read on the cream page
-  // and on the yellow Save button. The switch track pair is the one deferred from the review of Story 16.5 part B.
+  // and on the yellow Save button. The switch pair is below (BUG-261230-6hx).
   { fg: 'background', bg: 'ink', min: TEXT, what: 'a chosen chip of the Scout filter editor (Story 16.8)' },
   { fg: 'ring', bg: 'brand', min: UI, what: 'the focus ring on the yellow Save button and sheet header (Story 16.8); dark theme: the ring token is the yellow itself, so there the ring is read through its 2 px page-coloured offset (`ring-offset-2`), the pair above', only: 'light' },
-  { fg: 'input', bg: 'card', min: UI, what: 'the unchecked track of the coming-soon switch against the dialog surface (Story 16.5 part B, taken by Story 16.8)' },
+  // BUG-261230-6hx: a switch that is off is a `muted` track with an ink outline and an ink knob (`ink` on `card` and on `muted` are
+  // listed above); on, it is a `primary` track with a page-colour knob.
+  { fg: 'background', bg: 'primary', min: UI, what: 'the knob of a switch that is on' },
   { fg: 'wizard-secondary', bg: 'background', min: TEXT, what: 'wizard secondary text' },
   { fg: 'wizard-primary', bg: 'background', min: UI, what: 'wizard primary as a UI colour' },
   { fg: 'ring', bg: 'background', min: UI, what: 'focus ring' },
