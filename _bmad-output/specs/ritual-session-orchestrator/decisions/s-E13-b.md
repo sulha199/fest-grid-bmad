@@ -35,3 +35,8 @@ Start condition checked by the root on 2026-12-30: part A is merged (pull reques
 
 - Run part B on autopilot, including the merge and the status updates; ask the owner only when a decision would have to change. (owner, 2026-12-30, root session: "jalankan auto pilot. termasuk merge dan update status. hanya tanya ke saya jika ada perlu perubahan keputusan.")
 - Applied by the root: when the reviews are done and the tests pass, the root opens the pull request, merges it when its checks are green, watches the deploy and moves the status. This replaces, for this batch, "every merge of a code pull request" above. `patch` items that remain after the pipeline's last round are fixed by one more session and are not a question for the owner.
+
+### Extra follow-up round after the second review, 2026-12-30
+
+- The second review of part B left `patch` items only: run one extra follow-up round and a third review. (applied by the root under the autopilot rule above, owner 2026-12-29 and 2026-12-30; the owner was not asked this question)
+- Infrastructure and backend tests in this sandbox: a failure that comes from a leftover row of an earlier test run in the local database is not the story's; remove the row in the local database and rerun.

@@ -2071,3 +2071,9 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - source_spec: `_bmad-output/implementation-artifacts/13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions.md`
   summary: `Query.moderatorEventGroups` pages by an offset cursor ordered `createdAt DESC, id ASC`; a group created by a detector or dissolved by another moderator while the moderator pages can repeat or be skipped between pages. The web screen uses no `needsReview` filter, so its own actions do not cause it; back to page 1 recovers. A keyset cursor on (`createdAt`, `id`) would fix it.
   evidence: `apps/backend/src/lib/event-groups/read-event-groups.ts`, `apps/web/src/app/[locale]/moderator/tools/event-groups-hooks.ts`. Web-only batch, no backend change allowed.
+
+## Deferred from: bmad-code-review Story 13.1 part B, round 2 (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions.md`
+  summary: Low, cosmetic items of the Event groups tab: pagination meta shows the earlier page's values after the last row of a later page is dissolved; `formatDay` shows a raw string for a datetime or month value; a rename that trims to the same name returns with no message; client name counting does not mirror server normalisation; event hrefs do not URL-encode the slug; fixed `id` on the members heading; `event-groups-mock-state.ts` imports `vitest` under `src/a11y/`; two nuqs updates on a tab change may add a second history entry.
+  evidence: `apps/web/src/app/[locale]/moderator/tools/event-groups-*.ts(x)`, `apps/web/src/a11y/event-groups-mock-state.ts`. None breaks AC 16 or loses data.

@@ -5224,3 +5224,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:infrastructure],
      note: "Deferred from: deploy of Story 13.1 part A (2026-12-30): 4151 bytes, limit 4096; fixed by removing the four detector switches from the API. The next variable added to the API Lambda can break the deploy again."}
+
+  FIND-261230-6ia:
+    {type: finding, status: backlog, created: 2026-12-30, impact: latent, effort: s,
+     title: "Event groups tab: small cosmetic gaps (pagination meta after the last row of a page, raw date strings, rename no-op message, slug encoding, test-only import)",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:moderation],
+     note: "Deferred from: bmad-code-review Story 13.1 part B, round 2 (2026-12-30). 1 batch of related findings, all low."}
