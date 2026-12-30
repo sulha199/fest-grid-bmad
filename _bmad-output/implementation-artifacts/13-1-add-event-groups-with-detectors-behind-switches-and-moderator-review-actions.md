@@ -5,7 +5,7 @@
 - Epic: 13 (Event Groups)
 - Story ID: 13.1
 - Story key: `13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions`
-- Status: in-progress (part A built, round 3 follow-up done and ready for the third review; the story stays `in-progress` until part B, owner 2026-12-29)
+- Status: in-progress (part A built, the four round 3 patches fixed and not reviewed again; the story stays `in-progress` until part B, owner 2026-12-29)
 - Process tier: Full
 - Slice: E13 (batch `s-E13`), the first story of the epic
 - **Two pull requests, API first** (owner, 2026-12-29). **Part A** (this batch): tables, the single writer, the detectors with their switches off, the moderator mutations and reads, the group review queue and the moderator skill. **Part B** (a second batch and pull request, started only after part A is merged and its `deploy-infrastructure` job is green): the web moderator screen. Part B's tasks are written below so the story is complete, but **nothing marked Part B is built in the part A batch**; the only web file part A touches is the regenerated, committed GraphQL types file.
