@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { eq, sql } from 'drizzle-orm';
 import { discoveryBuckets, userDiscoveryState, userSettings, users } from '@festgrid/database';
+import { DISCOVERY_ALGO_VERSION } from '@festgrid/domain/discovery';
 import { db } from '../../db/client.js';
 import { DiscoveryFixtures } from '../test-support/discovery-fixtures.js';
 import { setDailyScrapeGateForTest } from './daily-rebuild-gate.js';
@@ -386,7 +387,7 @@ test('the daily user rebuild (Story 15.12)', async (t) => {
       process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
       // The anonymous write loses to a newer row, so the row stays due and no user is built (AC 4).
       setAnonymousCandidatesLoaderForTest(async (args) => {
-        await db.execute(sql`INSERT INTO discovery_buckets (user_id, for_day, generated_at, built_by, algo_version) VALUES (NULL, '2036-03-10', '2036-03-10T09:00:00Z', 'INLINE', 1) ON CONFLICT ((1)) WHERE user_id IS NULL DO NOTHING`);
+        await db.execute(sql`INSERT INTO discovery_buckets (user_id, for_day, generated_at, built_by, algo_version) VALUES (NULL, '2036-03-10', '2036-03-10T09:00:00Z', 'INLINE', ${DISCOVERY_ALGO_VERSION}::int) ON CONFLICT (area_key) WHERE user_id IS NULL DO NOTHING`);
         return loadDiscoveryCandidatesByList(args);
       });
       const stuck = await tick();

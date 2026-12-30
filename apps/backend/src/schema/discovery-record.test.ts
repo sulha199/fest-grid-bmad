@@ -3,8 +3,8 @@ import * as assert from 'node:assert';
 import * as fs from 'fs';
 import * as path from 'path';
 import { createSchema, createYoga } from 'graphql-yoga';
-import { eq } from 'drizzle-orm';
-import { userDiscoveryState, userSettings } from '@festgrid/database';
+import { eq, isNull } from 'drizzle-orm';
+import { discoveryBuckets, userDiscoveryState, userSettings } from '@festgrid/database';
 import { resolvers } from './resolvers.js';
 import { db, enableQueryDebug, resetExecutedQueryCount, getExecutedQueryCount } from '../db/client.js';
 import { snapshotUserSettingsUserIds, deleteUserSettingsCreatedSince } from '../lib/test-support/user-settings-cleanup.js';
@@ -27,6 +27,9 @@ const REFRESH = `mutation { refreshDiscoveryBucket(timezone: "Asia/Jakarta") { b
 
 test('the discovered record, the ids label and the ranking of the next build (Story 15.9)', async (t) => {
   const settingsBefore = await snapshotUserSettingsUserIds();
+  // A call without a personal order builds the shared list (no user id): remove it when this file made it.
+  const sharedRows = () => db.select({ id: discoveryBuckets.id }).from(discoveryBuckets).where(isNull(discoveryBuckets.userId));
+  const hadSharedRow = (await sharedRows()).length > 0;
   const envBefore = process.env.DISCOVERY_PERSONALIZATION_ENABLED;
   process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
   const fixtures = new DiscoveryFixtures();
@@ -42,21 +45,23 @@ test('the discovered record, the ids label and the ranking of the next build (St
     else process.env.DISCOVERY_PERSONALIZATION_ENABLED = envBefore;
     enableQueryDebug(false);
     await fixtures.cleanup();
+    if (!hadSharedRow) await db.delete(discoveryBuckets).where(isNull(discoveryBuckets.userId));
     await deleteUserSettingsCreatedSince(settingsBefore);
   });
   const state = async (userId: string) => (await db.select().from(userDiscoveryState).where(eq(userDiscoveryState.userId, userId)))[0];
   const asUser = async (label: string) => { const userId = await fixtures.user(label); mockUser = { userId, role: 'user' }; return userId; };
 
-  await t.test('the signed-in ids label: OWN with personalization on; DATE when the setting is off, the switch is off, or personalized is false', async () => {
+  await t.test('the signed-in ids label: OWN with personalization on; ANONYMOUS (the shared list) when the setting or the switch is off; DATE when personalized is false', async () => {
     const userId = await asUser('lab');
     const label = async (extra: Record<string, unknown> = {}) => (await gql(QUERY, { input: { list: 'ANYTIME', ids: [a], ...extra }, tz: 'Asia/Jakarta' })).data.discovery.discovery.source;
     assert.strictEqual(await label(), 'OWN');
     assert.strictEqual(await label({ personalized: false }), 'DATE');
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'false';
-    assert.strictEqual(await label(), 'DATE');
+    assert.strictEqual(await label(), 'ANONYMOUS');
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
     await db.insert(userSettings).values({ userId, personalizationEnabled: false }).onConflictDoUpdate({ target: userSettings.userId, set: { personalizationEnabled: false } });
-    assert.strictEqual(await label(), 'DATE');
+    assert.strictEqual(await label(), 'ANONYMOUS');
+    assert.strictEqual(await label({ personalized: false }), 'DATE');
   });
 
   await t.test('every call kind records its cards; the record is not written for a signed-out caller, the switch off or the setting off', async () => {
@@ -93,7 +98,7 @@ test('the discovered record, the ids label and the ranking of the next build (St
     assert.deepStrictEqual(await db.select().from(userDiscoveryState), signedOutBefore, 'a signed-out call writes no state row');
   });
 
-  await t.test('a failed settings read never fails the list: ids, continuation and first calls are served, labelled DATE, and nothing is recorded', async () => {
+  await t.test('a failed settings read never fails the list: ids, continuation and first calls are served, served as not personalized, and nothing is recorded', async () => {
     // Review round 15.9: before this story only a first call read the setting; now every signed-in call asks once, and a settings error must not fail the list.
     const userId = await asUser('setfail');
     const mutableDb = db as unknown as { select: (...args: unknown[]) => any };
@@ -124,8 +129,11 @@ test('the discovered record, the ids label and the ranking of the next build (St
     for (const result of results) {
       assert.ok(!result.errors, JSON.stringify(result.errors));
       assert.ok(result.data.discovery.items.length > 0, 'the list is still served');
-      assert.strictEqual(result.data.discovery.discovery.source, 'DATE');
     }
+    // The ids and first calls read the shared list (nothing personal is in it); the continuation is the date order.
+    assert.strictEqual(results[0].data.discovery.discovery.source, 'ANONYMOUS');
+    assert.strictEqual(results[1].data.discovery.discovery.source, 'DATE');
+    assert.strictEqual(results[2].data.discovery.discovery.source, 'ANONYMOUS');
     assert.ok(lines.some((l) => l.includes('discovery_personalization_check_failed') && l.includes('TypeError')));
     assert.ok(lines.every((l) => !l.includes(a) && !l.includes('forced settings failure')), 'error name only');
     assert.strictEqual(await state(userId), undefined, 'nothing is recorded');

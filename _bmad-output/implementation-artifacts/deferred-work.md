@@ -2012,6 +2012,17 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
   summary: The `EventCard` status words are mapped to card labels by hand on each surface; a shared hook would stop the next surface from missing them.
   evidence: the same block in `home-content.tsx`, the feed, favorites, archive, history, post and account pages, and `mapper.ts`. (FIND-261230-d0l)
 
+
+## Deferred from: bmad-quick-dev discovery rotation review (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-discovery-rotation.md`
+  summary: Drop the index `discovery_buckets_one_anonymous_idx` in a later release, before any second `area_key` is written.
+  evidence: migration 0119 keeps it because the previous API writes the shared row with `ON CONFLICT ((1))`; while it exists, a shared row of a second area cannot be inserted. Drop it only when no deployed or rollback-target API uses that statement. (IDEA-261230-ig4)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-discovery-rotation.md`
+  summary: Make the suite pass on a Windows checkout and stop two order- or timing-dependent tests from failing on their own.
+  evidence: about 56 backend, web and infrastructure tests fail only locally (CRLF reads, backslash paths, machine time zone, `BYOK_KMS_KEY_ID` from `.env`, database clock ahead of Node's); the `EventDetailWrapper` "without list context" test counts header buttons before the event has loaded; one backend run left one `brightdata` row in `scraper_provider_usage` (writer not found).
+
 ## Deferred from: launch checks (2026-12-30)
 
 - The data ingestion dead-letter queue keeps a message for 1 day from its first enqueue and no alarm watches its depth, so a failed post is dropped without notice. Alarm on depth above 0. Do not raise the retention: 1 day is the owner's privacy decision (Story 12.8 AC 6, a message can carry a phone number).

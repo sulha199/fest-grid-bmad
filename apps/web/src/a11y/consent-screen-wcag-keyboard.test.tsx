@@ -71,7 +71,7 @@ describe('keyboard: consent screen and Settings confirmation (Story 17.1a)', () 
     await screen.findByRole('radiogroup', { name: 'How should Discover be ordered?' });
     act(() => screen.getByRole('radio', { name: /By my interests/ }).focus());
     await user.keyboard('{ArrowDown>}');
-    await waitFor(() => expect(screen.getByRole('radio', { name: /By date/ })).toBeChecked());
+    await waitFor(() => expect(screen.getByRole('radio', { name: /General order/ })).toBeChecked());
     await user.keyboard('{/ArrowDown}');
     expect(screen.getByRole('radio', { name: /By my interests/ })).not.toBeChecked();
   });

@@ -12,6 +12,7 @@ import { setOwnBucketQueryForTest, setAnonymousBucketQueryForTest } from '../lib
 import { isRowStale } from '../lib/discovery/read-own-bucket.js';
 import { readUserBucketRow } from '../lib/discovery/user-bucket-store.js';
 import { requireAuth } from '../lib/auth/context.js';
+import { DISCOVERY_ALGO_VERSION } from '@festgrid/domain/discovery';
 
 // Story 15.4: `Query.discovery` and `UserSettings.personalizationAvailable` on the real test database, through the real Yoga harness. Every
 // fixture lives on far-future, uniquely prefixed dates; `context.now` is pinned (testing.md "Time in Tests").
@@ -141,7 +142,7 @@ test('Query.discovery (Story 15.4)', async (t) => {
     forDay: '2036-03-10',
     generatedAt,
     builtBy: 'ON_DEMAND',
-    algoVersion: 1,
+    algoVersion: DISCOVERY_ALGO_VERSION,
   });
 
   // Story 15.5: a signed-in first call with no row, or a day change on TODAY and NEXT_7_DAYS, now BUILDS the bucket, and on a shared database the
@@ -274,7 +275,7 @@ test('Query.discovery (Story 15.4)', async (t) => {
     await db.insert(userSettings).values({ userId: viewer.id, personalizationEnabled: true });
     await db.insert(reports).values({ eventId: e2, reporterUserId: viewer.id, reason: 'cancelled' });
     await db.insert(discoveryBuckets).values({
-      userId: viewer.id, anytimeIds: [e2, e1, e3], todayIds: [e2, e1], next7Ids: [e2, e1, e3], forDay: '2036-03-10', generatedAt, builtBy: 'ON_DEMAND', algoVersion: 1,
+      userId: viewer.id, anytimeIds: [e2, e1, e3], todayIds: [e2, e1], next7Ids: [e2, e1, e3], forDay: '2036-03-10', generatedAt, builtBy: 'ON_DEMAND', algoVersion: DISCOVERY_ALGO_VERSION,
     });
     try {
       mockUser = { userId: viewer.id, role: 'user' };
@@ -303,7 +304,7 @@ test('Query.discovery (Story 15.4)', async (t) => {
     }
   });
 
-  await t.test('a signed-out caller is decided before the server switch: the anonymous bucket is read with the switch off (AD-69 rule 1, FR154)', async () => {
+  await t.test('the shared list is not under the server switch: signed out, and signed in with the switch off, read it (AD-69 rule 1, FR154)', async () => {
     mockUser = null;
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'false';
     setAnonymousBucketQueryForTest(async () => ({ ids: [e3, e2], generatedAt, source: 'ANONYMOUS' }));
@@ -312,10 +313,11 @@ test('Query.discovery (Story 15.4)', async (t) => {
       assert.strictEqual(page.discovery.source, 'ANONYMOUS');
       assert.deepStrictEqual(page.discovery.ids, [e3, e2]);
       assert.deepStrictEqual(page.items.map((i) => i.id), [e3, e2]);
-      // `personalized: false` still wins, and a signed-in caller stays under the switch.
+      // `personalized: false` still wins; a signed-in caller with the switch off is not personalized, so it reads the same list.
       assert.strictEqual((await ok({ list: 'ANYTIME', personalized: false })).discovery.source, 'DATE');
       mockUser = { userId: me.id, role: 'user' };
-      assert.strictEqual((await ok({ list: 'ANYTIME' })).discovery.source, 'DATE');
+      assert.strictEqual((await ok({ list: 'ANYTIME' })).discovery.source, 'ANONYMOUS');
+      assert.strictEqual((await ok({ list: 'ANYTIME', personalized: false })).discovery.source, 'DATE');
     } finally {
       setAnonymousBucketQueryForTest(noAnonymousRow);
     }
@@ -352,7 +354,7 @@ test('Query.discovery (Story 15.4)', async (t) => {
     createdUserIds.push(other.id);
     await db.insert(userSettings).values({ userId: other.id, personalizationEnabled: true });
     await db.insert(discoveryBuckets).values({
-      userId: other.id, anytimeIds: [], todayIds: [e4, e5], next7Ids: [], forDay: '2036-03-10', generatedAt, builtBy: 'ON_DEMAND', algoVersion: 1,
+      userId: other.id, anytimeIds: [], todayIds: [e4, e5], next7Ids: [], forDay: '2036-03-10', generatedAt, builtBy: 'ON_DEMAND', algoVersion: DISCOVERY_ALGO_VERSION,
     });
     try {
       mockUser = { userId: other.id, role: 'user' };

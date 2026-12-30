@@ -38,6 +38,7 @@ interface RankContext {
   discoveredIds: readonly string[];
   signalEventIds: readonly string[];
   interestOf: (candidate: DiscoveryCandidate) => number;
+  limit: number;
   areas: BuildBucketInput['areas'];
   browserLocation: BuildBucketInput['browserLocation'];
 }
@@ -194,7 +195,7 @@ function rankList(raw: readonly DiscoveryCandidate[], ctx: RankContext): string[
   const soon = new Set(
     items.filter((i) => startsWithin(i.candidate, ctx.today, config.startingSoonDays)).map((i) => i.candidate.id),
   );
-  const filler = new ListFiller(config.maxNewIdsPerList, ctx);
+  const filler = new ListFiller(ctx.limit, ctx);
   filler.fill(buildGroups(items.filter((i) => !demoted.has(i.candidate.id)), ctx, soon));
   filler.fill(buildGroups(items.filter((i) => demoted.has(i.candidate.id)), ctx, soon));
   return filler.placed.map((item) => item.candidate.id);
@@ -202,8 +203,9 @@ function rankList(raw: readonly DiscoveryCandidate[], ctx: RankContext): string[
 
 /**
  * `buildBucket` (AD-64 rules 3 to 9, Story 15.1): ranks each list's candidates independently and
- * returns at most `maxNewIdsPerList` ids per list. Pure and deterministic: no clock read, no
- * randomness (exploration is a seeded hash of user, viewer day and event id).
+ * returns per list at most `limit` ids (default `maxNewIdsPerList`). The first ids are the same
+ * for any limit. Pure and deterministic: no clock read, no randomness (exploration is a seeded
+ * hash of user, viewer day and event id).
  *
  * Three paths (owner answer 2026-12-24): a `USER` with a counting signal follows the slot mix of
  * `slotsBuild`; a `USER` with none follows ranking example 9 (in area by date, then the rest by
@@ -234,6 +236,7 @@ export function buildBucket(input: BuildBucketInput): DiscoveryLists<string[]> {
     discoveredIds: anonymous ? [] : input.discoveredIds,
     signalEventIds: anonymous ? [] : [...input.signals.map((signal) => signal.eventId), ...(input.openedIds ?? [])],
     interestOf: model.interestOf,
+    limit: input.limit ?? config.maxNewIdsPerList,
     areas: anonymous ? [] : input.areas,
     browserLocation: anonymous ? null : input.browserLocation,
   };

@@ -5,6 +5,7 @@ import {
   accumulateBucket,
   buildBucket,
   selectDemotedIds,
+  selectSoonIds,
   DEFAULT_DISCOVERY_CONFIG,
   type BuildBucketInput,
   type DiscoveryCandidate,
@@ -15,13 +16,16 @@ import { resolveTodayISO } from '@festgrid/domain/events';
 import { db } from '../../db/client.js';
 import { EVENT_VIEW_RETENTION_DAYS } from './event-view-retention.js';
 import { buildPipelineConditions, survivingIds, MERGE_CHAIN_DEPTH_CAP } from './read-pipeline.js';
-import { readUserBucketLists } from './user-bucket-store.js';
+import { readUserBucketPrevious } from './user-bucket-store.js';
+import { readDiscoveredIds } from './user-discovery-state.js';
 import type { DiscoveryListName } from './bucket-types.js';
 
 /** What a build reads about the user (AD-64 rules 5 and 8, PRD FR149). Subscriptions are not an input. */
 export type UserBuildInputs = Required<Pick<BuildBucketInput, 'signals' | 'notInterested' | 'discoveredIds' | 'openedIds' | 'areas'>>;
 
 type Location = { latitude: number; longitude: number };
+/** The lists of a rebuild and the new ids beyond free room each list has taken on that day (anytime, today, next 7 days), for the writer. */
+export type BuiltUserLists = DiscoveryLists<string[]> & { dayAdded: number[] };
 type Winner = { winnerId: string; categories: string[]; types: string[] };
 
 const LISTS: ReadonlyArray<[keyof DiscoveryLists<unknown>, DiscoveryListName]> = [['anytime', 'ANYTIME'], ['today', 'TODAY'], ['next7', 'NEXT_7_DAYS']];
@@ -69,10 +73,7 @@ export async function loadUserBuildInputs({ userId, now }: { userId: string; now
     .where(and(eq(eventViews.userId, userId), gte(eventViews.lastViewedAt, since)));
   const markRows = await db.select({ eventId: eventNotInterested.eventId, at: eventNotInterested.createdAt }).from(eventNotInterested)
     .where(eq(eventNotInterested.userId, userId));
-  const stateRows = (await db.execute(sql`
-    SELECT to_json(discovered_ids) AS discovered_ids FROM user_discovery_state WHERE user_id = ${userId}::uuid LIMIT 1
-  `)) as unknown as Array<{ discovered_ids: string[] | null }>;
-  const discoveredRaw = stateRows[0]?.discovered_ids ?? [];
+  const discoveredRaw = await readDiscoveredIds(userId);
   const locationRows = await db.select({ latitude: userLocations.latitude, longitude: userLocations.longitude, radius: userLocations.radius }).from(userLocations)
     .where(and(eq(userLocations.userId, userId), activeOnly(userLocations)));
 
@@ -123,6 +124,9 @@ export async function loadUserBuildInputs({ userId, now }: { userId: string; now
  * `USER`), the previous list read here and filtered through the one pipeline (`survivingIds`), the demoted (discovered) ids chosen, then
  * `accumulateBucket`. It works with candidates loaded for `userId: null`. `inputs` may be passed when the caller already loaded them (to time
  * the parts). Statements run in series.
+ *
+ * A build fills the free room of a list completely (discovered events count as room); a list with no room takes at most
+ * `maxNewIdsPerDayWhenFull` new ids per viewer day, and events starting soon are not pushed out.
  */
 export async function buildUserLists(args: {
   userId: string;
@@ -131,7 +135,7 @@ export async function buildUserLists(args: {
   candidates: DiscoveryLists<DiscoveryCandidate[]>;
   browserLocation: Location | null;
   inputs?: UserBuildInputs;
-}): Promise<DiscoveryLists<string[]>> {
+}): Promise<BuiltUserLists> {
   const { userId, now, timezone, browserLocation } = args;
   const inputs = args.inputs ?? (await loadUserBuildInputs({ userId, now }));
   const refused = new Set(inputs.notInterested.map((mark) => mark.eventId));
@@ -152,19 +156,24 @@ export async function buildUserLists(args: {
     userSeed: userId,
     now,
     timeZone: timezone,
+    limit: DEFAULT_DISCOVERY_CONFIG.maxListSize,
   });
-  const previous = (await readUserBucketLists(userId)) ?? { anytime: [], today: [], next7: [] };
+  const previous = await readUserBucketPrevious(userId);
   const today = resolveTodayISO(now, timezone);
+  const protectedIds = new Set(selectSoonIds([...candidates.anytime, ...candidates.today, ...candidates.next7], today));
   const signalEventIds = [
     ...inputs.signals.filter((s) => s.kind === 'FAVORITE' || s.kind === 'CALENDAR').map((s) => s.eventId),
     ...(inputs.openedIds ?? []),
   ];
-  const result: DiscoveryLists<string[]> = { anytime: [], today: [], next7: [] };
-  for (const [key, list] of LISTS) {
+  const result: BuiltUserLists = { anytime: [], today: [], next7: [], dayAdded: [] };
+  for (const [index, [key, list]] of LISTS.entries()) {
     const conditions = buildPipelineConditions({ userId, now, timezone, list });
-    const previousKept = await survivingIds(previous[key], conditions);
+    const previousKept = await survivingIds(previous.lists[key], conditions);
     const demotedIds = selectDemotedIds({ discoveredIds: inputs.discoveredIds, candidates: candidates[key], signalEventIds, today, config: DEFAULT_DISCOVERY_CONFIG });
-    result[key] = accumulateBucket({ mode: 'USER', previous: previousKept, today: built[key], demotedIds });
+    const used = previous.forDay === today ? (previous.dayAdded[index] ?? 0) : 0;
+    const grown = accumulateBucket({ mode: 'USER', previous: previousKept, today: built[key], demotedIds, protectedIds, dayAdded: used });
+    result[key] = grown.ids;
+    result.dayAdded.push(used + grown.added);
   }
   return result;
 }

@@ -22,7 +22,7 @@ describe('WCAG automated ratchet: personalization panel (Story 15.10)', () => {
       </QueryClientProvider>,
     );
     const sw = screen.getByRole('switch', { name: 'Personalize the Discover order' });
-    expect(sw).toHaveAccessibleDescription(/date order/);
+    expect(sw).toHaveAccessibleDescription(/not based on your interests/);
     const closed = await wcagViolations(document.body);
     expect(closed, '\n' + describeViolations(closed)).toEqual([]);
     await user.click(screen.getByRole('button', { name: 'Reset personalization' }));

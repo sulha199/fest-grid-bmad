@@ -140,7 +140,7 @@ describe('PersonalizationPanel (Story 15.10, AC 15 and 16)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Privacy and personalization' })).toBeInTheDocument();
     const sw = await personalSwitch();
     expect(sw).toBeChecked();
-    expect(sw).toHaveAccessibleDescription('When off, the Discover list uses date order and your stored list is deleted.');
+    expect(sw).toHaveAccessibleDescription('When off, the Discover list is not based on your interests or past actions, events this device already showed move down, and your stored list is deleted.');
     expect(screen.getByText(/the Discovery order uses your favorites, calendar, events you read/)).toBeInTheDocument();
     // The panel comes before the history panel (the app header above them may draw its own section).
     const sections = Array.from(container.querySelectorAll('section[aria-labelledby]'));

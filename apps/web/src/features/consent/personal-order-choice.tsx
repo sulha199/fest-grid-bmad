@@ -22,7 +22,7 @@ interface PersonalOrderChoiceProps {
 
 /**
  * The question of the consent screen (owner decision of 2026-12-29): two options that look the same, neither preselected, one of them needed
- * before "Continue". "By date" is a real no; "By my interests" carries the 18+ confirmation and says what is used, health included.
+ * before "Continue". "General order" is a real no; "By my interests" carries the 18+ confirmation and says what is used, health included.
  */
 export function PersonalOrderChoice({ value, onChange, disabled, labelledBy, describedBy }: PersonalOrderChoiceProps) {
   const t = useTranslations('Consent')

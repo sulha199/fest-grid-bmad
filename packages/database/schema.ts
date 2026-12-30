@@ -952,10 +952,11 @@ export const favorites = pgTable('favorites', {
 /** AD-64: the stored discovery lists of one user, or of everyone who is not signed in (the one row whose `user_id` is null). */
 export const discoveryBuckets = pgTable('discovery_buckets', {
   id: uuid('id').defaultRandom().primaryKey(),
-  // Null = the anonymous bucket. A unique constraint lets any number of null rows in, so migration 0114 adds the partial unique index
-  // `discovery_buckets_one_anonymous_idx` (one row where user_id IS NULL).
+  // Null = the anonymous (shared) bucket. A unique constraint lets any number of null rows in, so migration 0119 adds the partial unique
+  // index `discovery_buckets_one_shared_per_area_idx` (one row per `area_key` where user_id IS NULL). The one-shared-row index of 0114
+  // stays until a later release drops it (the previous API's ON CONFLICT needs it), so today there is at most one shared row in all.
   userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).unique(),
-  // CHECK (cardinality(col) <= 600) on each of the three lists, in the migration.
+  // CHECK on each of the three lists, in the migration: at most 2,000 ids in a shared row, 600 in a user's row.
   anytimeIds: uuid('anytime_ids').array().notNull().default(sql`'{}'::uuid[]`),
   todayIds: uuid('today_ids').array().notNull().default(sql`'{}'::uuid[]`),
   next7Ids: uuid('next7_ids').array().notNull().default(sql`'{}'::uuid[]`),
@@ -967,6 +968,12 @@ export const discoveryBuckets = pgTable('discovery_buckets', {
   // CHECK (built_by IN ('DAILY','ON_DEMAND','INLINE')): DISCOVERY_BUCKET_BUILT_BY in @festgrid/shared-types.
   builtBy: text('built_by').$type<DiscoveryBucketBuiltBy>().notNull(),
   algoVersion: integer('algo_version').notNull(),
+  // The area a shared row is for; only 'all' today (multi-city, IDEA-261230-ig4). Migration 0119 adds the one-shared-row-per-area index.
+  areaKey: text('area_key').notNull().default('all'),
+  // Shared row only: the ids of its lists' candidates that start within 3 days of `for_day`, worked out by the build.
+  soonIds: uuid('soon_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  // New ids beyond free room each list (anytime, today, next 7 days) has taken on `for_day`, over all builds of that day.
+  dayAdded: integer('day_added').array().notNull().default(sql`'{0,0,0}'::integer[]`),
   ...timestamps,
 });
 

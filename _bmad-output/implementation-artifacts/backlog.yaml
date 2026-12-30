@@ -5102,6 +5102,26 @@ items:
      ref: [implementation-artifacts/deferred-work.md], touches: [web:events, cross:i18n],
      note: "Deferred from: quick batch toggle, related-card words, quota link (2026-12-30). BUG-261224-wu4 came from this."}
 
+  IDEA-261230-ig4:
+    {type: idea, status: backlog, created: 2026-12-30, impact: latent, effort: l,
+     title: "Multi-city Discovery: detect the visitor's area and build a list that is mostly local events",
+     ref: [implementation-artifacts/backlog/IDEA-261230-ig4-multi-city-discovery-bucket.md],
+     touches: [web:locations, app:backend, pkg:domain, pkg:database]}
+
+  FIND-261230-k6t:
+    {type: finding, status: backlog, created: 2026-12-30, impact: latent, effort: s,
+     title: "Drop the old one-anonymous-row index of discovery_buckets before a second area is written",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:database],
+     note: "Deferred from: bmad-quick-dev discovery rotation review (2026-12-30). 1 finding."}
+
+  FIND-261230-5rg:
+    {type: finding, status: backlog, created: 2026-12-30, impact: internal, effort: m,
+     title: "Test suite fails on a Windows checkout and has two timing- or order-dependent tests",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, web:events],
+     note: "Deferred from: bmad-quick-dev discovery rotation review (2026-12-30). 1 finding."}
+
   BUG-261230-163:
     {type: bug, status: done, created: 2026-12-30, impact: user-visible, effort: xs,
      title: "No push was ever sent in production: the Firebase private key could not be parsed",

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query"
 import { useFeatureFlagVariant } from "@festgrid/analytics"
+import { ClientError } from "graphql-request"
 import {
   GetDiscoveryDocument,
   useGetMySettingsQuery,
@@ -18,6 +19,7 @@ import { graphqlClient } from "@/lib/graphql-client"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { useViewerTimezoneState } from "@/features/events/use-viewer-timezone"
 import { useViewerLocationStore } from "@/lib/state/viewer-location-store"
+import { readSeenKeys, recordSeenIds } from "@/lib/state/discovery-seen"
 import {
   batchGuard,
   bumpListEpoch,
@@ -66,6 +68,8 @@ interface LoaderContext {
   viewer: string
   day: string
   coordinate: { latitude: number; longitude: number } | null
+  /** False for a signed-in viewer known to be on their own list: the shown keys are only for the shared one (FR154). */
+  sendSeen: boolean
 }
 
 // The visit's state lives in the pinned store module (`visitGeneration`, the visit day, the rebuild ask, the frozen arm and the per-list
@@ -89,6 +93,21 @@ const BUCKET_FIELD = {
 
 const EMPTY_PAGE: GetDiscoveryQuery = { events: { items: [], hasMore: false, totalCount: 0, discovery: null } } as unknown as GetDiscoveryQuery
 
+/** The pinned list of this viewer is the shared one (signed out, or not personalized): its cards are remembered on the device. */
+function isSharedList(list: DiscoveryList, viewer: string): boolean {
+  return selectPinnedList(useDiscoveryListStore.getState(), list, viewer)?.entries[0]?.source === DiscoverySource.Anonymous
+}
+
+const recordShown = (response: GetDiscoveryQuery) => recordSeenIds(response.events.items.map((item) => item.id))
+
+/**
+ * The web is deployed a few minutes before the API, and an API can be rolled back: one that does not know `DiscoveryInput.seen` refuses the whole
+ * request. Only that refusal; every other error is the request's own.
+ */
+function isSeenUnknownToApi(error: unknown): boolean {
+  return error instanceof ClientError && (error.response.errors ?? []).some((e) => e.message.includes('Field "seen" is not defined by type "DiscoveryInput"'))
+}
+
 /**
  * One request of a list; it also keeps the pinned store in step with what it returned (AD-65 rule 4).
  *
@@ -106,16 +125,27 @@ async function loadPage(ctx: LoaderContext, param: DiscoveryPageParam, supersede
   const stale = () => !sameVisit() || (!supersede && epoch !== listEpoch(viewer, list))
 
   if (param.kind === "first") {
-    const response = await graphqlClient.request<GetDiscoveryQuery>(GetDiscoveryDocument, {
-      input: {
-        list,
-        personalized: ctx.personalized,
-        ...(ctx.coordinate ? { latitude: ctx.coordinate.latitude, longitude: ctx.coordinate.longitude } : {}),
-      },
-      limit: DISCOVERY_PAGE_SIZE,
-      offset: 0,
-      timezone: ctx.timezone,
-    })
+    // FR154: what this device has been shown goes with the first call only; the server orders the shared list with it and stores nothing.
+    const seen = ctx.personalized && ctx.sendSeen ? readSeenKeys() : []
+    const askFirst = (keys: string[]) =>
+      graphqlClient.request<GetDiscoveryQuery>(GetDiscoveryDocument, {
+        input: {
+          list,
+          personalized: ctx.personalized,
+          ...(keys.length > 0 ? { seen: keys } : {}),
+          ...(ctx.coordinate ? { latitude: ctx.coordinate.latitude, longitude: ctx.coordinate.longitude } : {}),
+        },
+        limit: DISCOVERY_PAGE_SIZE,
+        offset: 0,
+        timezone: ctx.timezone,
+      })
+    let response: GetDiscoveryQuery
+    try {
+      response = await askFirst(seen)
+    } catch (error) {
+      if (seen.length === 0 || !isSeenUnknownToApi(error)) throw error
+      response = await askFirst([])
+    }
     // A stale first request answers no cards, like the other two kinds: `nextPageParam` then asks again from the order that is pinned now.
     if (stale()) return staleRequestPage()
     if (supersede) bumpListEpoch(viewer, list)
@@ -132,6 +162,7 @@ async function loadPage(ctx: LoaderContext, param: DiscoveryPageParam, supersede
       // A date-order answer is the first page of the continuation: `entries` stays empty.
       store.appendContinuation(list, response.events.items.map((item) => item.id))
     }
+    if (info?.source === DiscoverySource.Anonymous) recordShown(response)
     return response
   }
 
@@ -148,6 +179,7 @@ async function loadPage(ctx: LoaderContext, param: DiscoveryPageParam, supersede
     if (stale()) return staleRequestPage()
     // The client advances by the ids sent, not by the events returned: a short page is normal (AD-65 rule 2).
     useDiscoveryListStore.getState().markRequested(list, param.from + slice.length)
+    if (isSharedList(list, viewer)) recordShown(response)
     return response
   }
 
@@ -159,6 +191,7 @@ async function loadPage(ctx: LoaderContext, param: DiscoveryPageParam, supersede
   })
   if (stale()) return staleRequestPage()
   useDiscoveryListStore.getState().appendContinuation(list, response.events.items.map((item) => item.id))
+  if (isSharedList(list, viewer)) recordShown(response)
   return response
 }
 
@@ -261,7 +294,12 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
   // "not available" after `settingsTimeoutMs`. A signed-out visitor never waits.
   const settingsQuery = useGetMySettingsQuery(graphqlClient, undefined, { enabled: enabled && signedIn })
   const [settingsGaveUp, setSettingsGaveUp] = useState(false)
-  const settingsPending = enabled && signedIn && settingsQuery.status === "pending"
+  const storeViewer = useDiscoveryListStore((state) => state.viewer)
+  const visitStarted = enabled && storeViewer === viewer && storePersonalized != null
+  // A cached "opted out" that is being read again before a visit starts (right after the consent screen) is not an answer yet: taking it would
+  // skip the flag for a viewer who has just opted in. `enabled` comes first so a hook that is off (the detail page) does not subscribe to `isFetching`.
+  const rereadingOptOut = enabled && !visitStarted && settingsQuery.isFetching && settingsQuery.data?.mySettings?.personalizationEnabled === false
+  const settingsPending = enabled && signedIn && (settingsQuery.status === "pending" || rereadingOptOut)
   useEffect(() => {
     if (!settingsPending) {
       setSettingsGaveUp(false)
@@ -274,13 +312,14 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
   const personalizationAvailable = settingsQuery.data?.mySettings?.personalizationAvailable === true
   // A visit whose first request has been sent (the store holds this viewer's pin and its arm) keeps that arm for the whole visit: a settings
   // answer that comes after the wait neither reads the flag nor changes the key (15.7: the visit is frozen; review 2 item 1).
-  const storeViewer = useDiscoveryListStore((state) => state.viewer)
-  const visitStarted = enabled && storeViewer === viewer && storePersonalized != null
   // The flag read stays on once it began before the visit started (a flag that is still being read keeps its settled state); it is never begun
   // after the first request has gone.
   const flagLatch = useRef<string | null>(null)
   const latchKey = `${viewer}:${visitGeneration()}`
-  const flagWanted = enabled && signedIn && settingsSettled && personalizationAvailable && (!visitStarted || flagLatch.current === latchKey)
+  // A viewer who is opted out has no personal order to compare with: the flag is not read, and they get the shared list (FR154).
+  const personalizationSetting = settingsQuery.data?.mySettings?.personalizationEnabled
+  const flagWanted =
+    enabled && signedIn && settingsSettled && personalizationAvailable && personalizationSetting !== false && (!visitStarted || flagLatch.current === latchKey)
   if (flagWanted) flagLatch.current = latchKey
   const flag = useFeatureFlagVariant(DISCOVERY_FLAG_KEY, { timeoutMs: DISCOVERY_FLAG_TIMEOUT_MS, enabled: flagWanted })
   // Frozen for the visit (kept with the pinned store's visit state, emptied by its `clear()`): a late flag answer must not refetch the list
@@ -312,8 +351,10 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
     [viewer, list, day, timezone, personalized],
   )
 
-  const loaderContext = useRef<LoaderContext>({ list, personalized, timezone, viewer, day, coordinate })
-  loaderContext.current = { list, personalized, timezone, viewer, day, coordinate }
+  // Unknown settings (still pending, failed) may send the keys: the server ignores them for an own list and stores nothing.
+  const sendSeen = !(signedIn && personalizationAvailable && personalizationSetting === true)
+  const loaderContext = useRef<LoaderContext>({ list, personalized, timezone, viewer, day, coordinate, sendSeen })
+  loaderContext.current = { list, personalized, timezone, viewer, day, coordinate, sendSeen }
 
   const query = useInfiniteQuery<
     GetDiscoveryQuery,
@@ -489,8 +530,8 @@ export function useDiscoveryEvents({ list: listOption, enabled = true, settingsT
     if (batchGuard.crossingUsed(viewer, list) || batchCalls >= MAX_NEXT_BATCH_CALLS || batchGuard.hasGivenUp(viewer, list)) return
     const store = useDiscoveryListStore.getState()
     const pinned = selectPinnedList(store, list, viewer)
-    // Nothing can be added past the cut: no call is spent.
-    if (!pinned || pinned.entries.length >= MAX_PINNED_ENTRIES) return
+    // Nothing can be added past the cut, and the shared list has no next batch (it already holds every event): no call is spent.
+    if (!pinned || pinned.entries.length >= MAX_PINNED_ENTRIES || isSharedList(list, viewer)) return
     if (!batchGuard.begin(viewer, list)) return
     if (!store.claimNextBatchCall(list)) {
       batchGuard.release(viewer, list)
