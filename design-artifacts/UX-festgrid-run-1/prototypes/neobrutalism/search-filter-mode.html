@@ -282,11 +282,9 @@ function render(){
   if(S.searching) renderPanel();
   renderList();
 }
-function enter(focus){
+function enter(){
   if(!S.searching){ S.searching=true; if(location.hash!=='#cari') location.hash='cari'; }
   render();
-  // Focus in the same tap: iOS only opens the keyboard then.
-  if(focus) $('q').focus();
 }
 function leave(){
   S.searching=false; $('q').blur();
@@ -298,9 +296,9 @@ function toast(msg){ $('toast').textContent=msg; $('toast').hidden=false; clearT
 $('open').innerHTML=icon('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>');
 $('back').innerHTML=icon('<path d="M19 12H5m6-6-6 6 6 6"/>');
 $('clear').innerHTML=icon('<path d="M6 6l12 12M18 6 6 18"/>');
-$('open').onclick=()=>enter(true);
-$('q').onfocus=()=>{ if(!S.searching) enter(false); };
-$('q').oninput=e=>{ S.q=e.target.value; render(); };
+$('open').onclick=()=>enter();
+$('q').onclick=()=>{ if(!S.searching) enter(); };
+$('q').oninput=e=>{ S.q=e.target.value; if(S.searching) render(); else enter(); };
 $('q').onkeydown=e=>{ if(e.key==='Enter') leave(); if(e.key==='Escape') leave(); };
 $('clear').onclick=()=>{ S.q=''; render(); $('q').focus(); };
 // Back: closes the panel first; from the results it leaves search and clears everything.
@@ -325,7 +323,7 @@ document.addEventListener('click',e=>{
   else if(d.types) flip('types',d.types);
   else if(d.topics) flip('topics',d.topics);
   else if(d.all!==undefined) S.all=!S.all;
-  else if(d.edit!==undefined) return enter(false);
+  else if(d.edit!==undefined) return enter();
   else if(d.drop){ if(d.drop==='time'){S.time='all';S.date='';} else if(d.drop==='place') S.place='off'; else flip(d.drop,d.v); }
   else return;
   render();
@@ -334,7 +332,8 @@ window.addEventListener('hashchange',()=>{ const want=location.hash==='#cari'; i
 matchMedia('(min-width:900px)').addEventListener('change',render);
 
 window.claude?.hot?.snapshot(()=>S);
-const start=data=>{ if(data&&data.types) S={...S,...data}; render(); };
+// Autofocus on desktop only; the panel stays closed until a click or typing.
+const start=data=>{ if(data&&data.types) S={...S,...data}; render(); if(matchMedia('(min-width:900px)').matches) $('q').focus(); };
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
 </script>
 </body>

@@ -55,7 +55,9 @@ Short, everyday Indonesian. "Jenis acara" (what form it takes) replaces "Tipe"; 
 
 ## Component Patterns
 
-**Opening search.** The search button opens search mode and puts the cursor in the field in the same tap (iOS opens the keyboard only then, so the field must already be in the page). Loading a page whose address carries a keyword shows Results and focuses nothing.
+**Opening search (phone, tablet).** The search button opens search mode and focuses no input, so the keyboard stays closed and every filter is visible. The person taps the field to type (owner, 2026-12-30).
+
+**Autofocus (desktop only, owner, 2026-12-30).** When a list page loads, the field takes focus and the panel stays closed; a click in the field or typing opens it. `[ASSUMPTION]`
 
 **Field.** The list and the count update while the person types, after a short pause, as today. Enter closes the panel. The clear button empties the field and keeps the cursor there.
 
@@ -119,15 +121,15 @@ Tap to choose; no swipe or long press is needed. Time chips scroll sideways on a
 ## Responsive & Platform
 
 - 320 px wide must fit the header with the full app name and no sideways page scroll.
-- Desktop: the panel drops under the field on focus, with a shaded page; a click outside or Escape closes it. Footer: Reset at the left, AI filter and the primary at the right.
+- Desktop: the panel drops under the field on a click or on typing, with a shaded page; a click outside or Escape closes it. Footer: Reset at the left, AI filter and the primary at the right.
 
 ## Key Flows
 
 **Rina looks for something this weekend** `[ASSUMPTION]`
 
 1. Rina opens FestDaily on her phone and sees the list.
-2. She taps the magnifier; the keyboard opens.
-3. She types "jazz" and taps "Akhir pekan". The keyboard closes.
+2. She taps the magnifier; the filters show.
+3. She taps the field, types "jazz", then taps "Akhir pekan". The keyboard closes.
 4. The button reads "Lihat 3 acara". She taps it.
 5. A New Year festival is in the list; she opens it and finds the jazz session among its schedules.
 
