@@ -21,16 +21,28 @@ export const MEMBER_2 = { id: 'e2', slug: 'sample-run-two', eventName: 'Sample R
 export const DETAIL = { ...LIST_GROUP, anchorEvent: null, members: [MEMBER_1, MEMBER_2] };
 export const ACTIVITY_DETAIL = { ...LIST_GROUP_2, needsReview: false, anchorEvent: { id: 'm1', slug: 'sample-main', eventName: 'Sample Main' }, members: [MEMBER_1] };
 
-export type EventGroupsState = { list: unknown[]; page2: unknown[]; detail: unknown; isLoading: boolean; error: unknown; hasNextPage: boolean };
-export const eventGroupsState: EventGroupsState = { list: [LIST_GROUP, LIST_GROUP_2], page2: [], detail: DETAIL, isLoading: false, error: null, hasNextPage: false };
-export const eventGroupsCalls: { detach: Mock; rename: Mock; changeKind: Mock; dissolve: Mock; markReviewed: Mock; refetchList: Mock; refetchDetail: Mock; listQuery: Mock } = {
-  detach: vi.fn(), rename: vi.fn(), changeKind: vi.fn(), dissolve: vi.fn(), markReviewed: vi.fn(), refetchList: vi.fn(), refetchDetail: vi.fn(), listQuery: vi.fn(),
+export type EventGroupsState = {
+  list: unknown[]; page2: unknown[]; detail: unknown; isLoading: boolean; error: unknown; hasNextPage: boolean;
+  /** The list answers as `placeholderData` (the previous page while the next loads). */
+  placeholder: boolean;
+  /** The detail query is fetching in the background (cached data shown first). */
+  detailFetching: boolean;
+  /** The detail refetch failed but the query still has its data (React Query keeps `data` and sets `error`). */
+  detailRefetchError: boolean;
+};
+const INITIAL_STATE: EventGroupsState = {
+  list: [LIST_GROUP, LIST_GROUP_2], page2: [], detail: DETAIL, isLoading: false, error: null, hasNextPage: false,
+  placeholder: false, detailFetching: false, detailRefetchError: false,
+};
+export const eventGroupsState: EventGroupsState = { ...INITIAL_STATE };
+export const eventGroupsCalls: { detach: Mock; rename: Mock; changeKind: Mock; dissolve: Mock; markReviewed: Mock; refetchList: Mock; refetchDetail: Mock; listQuery: Mock; dropDetail: Mock } = {
+  detach: vi.fn(), rename: vi.fn(), changeKind: vi.fn(), dissolve: vi.fn(), markReviewed: vi.fn(), refetchList: vi.fn(), refetchDetail: vi.fn(), listQuery: vi.fn(), dropDetail: vi.fn(),
 };
 
 export const FAILURE = new Error('boom');
 
 export function resetEventGroups(partial: Partial<EventGroupsState> = {}) {
-  Object.assign(eventGroupsState, { list: [LIST_GROUP, LIST_GROUP_2], page2: [], detail: DETAIL, isLoading: false, error: null, hasNextPage: false }, partial);
+  Object.assign(eventGroupsState, INITIAL_STATE, partial);
   eventGroupsCalls.detach.mockReset().mockResolvedValue({ id: GROUP_ID, status: 'ACTIVE', memberCount: 1 });
   eventGroupsCalls.rename.mockReset().mockResolvedValue({ id: GROUP_ID, name: 'x' });
   eventGroupsCalls.changeKind.mockReset().mockResolvedValue({ id: GROUP_ID, kind: 'PROGRAMME' });
@@ -39,6 +51,7 @@ export function resetEventGroups(partial: Partial<EventGroupsState> = {}) {
   eventGroupsCalls.refetchList.mockReset().mockResolvedValue({ isError: false });
   eventGroupsCalls.refetchDetail.mockReset().mockResolvedValue({ isError: false });
   eventGroupsCalls.listQuery.mockReset();
+  eventGroupsCalls.dropDetail.mockReset();
 }
 
 /** The factory of `vi.mock('.../event-groups-hooks')`. */
@@ -58,18 +71,20 @@ export function eventGroupsHooksMock() {
           },
         },
         isLoading: eventGroupsState.isLoading,
-        isPlaceholderData: false,
+        isPlaceholderData: eventGroupsState.placeholder,
         error: eventGroupsState.error,
         refetch: eventGroupsCalls.refetchList,
       };
     },
     // The second group of the list opens as its own (activity) detail, so a test can move from one group to another.
     useQueryEventGroup: (id: string | null) => ({
-      data: eventGroupsState.isLoading || eventGroupsState.error ? undefined : { moderatorEventGroup: id === OTHER_GROUP_ID ? ACTIVITY_DETAIL : eventGroupsState.detail },
+      data: eventGroupsState.isLoading || (eventGroupsState.error && !eventGroupsState.detailRefetchError) ? undefined : { moderatorEventGroup: id === OTHER_GROUP_ID ? ACTIVITY_DETAIL : eventGroupsState.detail },
       isLoading: eventGroupsState.isLoading,
-      error: eventGroupsState.error,
+      isFetching: eventGroupsState.detailFetching,
+      error: eventGroupsState.detailRefetchError ? FAILURE : eventGroupsState.error,
       refetch: eventGroupsCalls.refetchDetail,
     }),
+    useDropEventGroupDetail: () => eventGroupsCalls.dropDetail,
     useDetachEventMutation: () => ({ mutateAsync: eventGroupsCalls.detach, isPending: false }),
     useRenameGroupMutation: () => ({ mutateAsync: eventGroupsCalls.rename, isPending: false }),
     useChangeGroupKindMutation: () => ({ mutateAsync: eventGroupsCalls.changeKind, isPending: false }),

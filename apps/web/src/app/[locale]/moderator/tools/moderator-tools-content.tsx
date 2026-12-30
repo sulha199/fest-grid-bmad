@@ -1,6 +1,6 @@
 "use client"
 
-import { useQueryState, parseAsString, parseAsStringEnum } from "nuqs"
+import { useQueryStates, parseAsString, parseAsStringEnum } from "nuqs"
 import { useTranslations } from "next-intl"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { useRequireSession } from "@/features/auth/use-require-session"
@@ -17,9 +17,8 @@ const tabEnum = parseAsStringEnum(['actor-runs', 'unprocessed-payloads', 'accoun
 
 export function ModeratorToolsContent() {
   const t = useTranslations("ModeratorToolsPage")
-  const [tab, setTab] = useQueryState("tab", tabEnum)
-  // The open group of the "Event groups" tab lives in `?group=`; it must not outlive the tab.
-  const [, setGroup] = useQueryState("group", parseAsString)
+  // The open group of the "Event groups" tab lives in `?group=`; it must not outlive the tab, so both change in ONE update (one history entry).
+  const [{ tab }, setParams] = useQueryStates({ tab: tabEnum, group: parseAsString })
   const { session, isLoading: authLoading } = useAuthSession()
   useRequireSession()
 
@@ -74,7 +73,11 @@ export function ModeratorToolsContent() {
       <TabbedShell
         tabs={tabs}
         activeKey={tab}
-        onTabChange={(key) => { void setGroup(null); void setTab(key as typeof tab); }}
+        onTabChange={(key) => {
+          // The tab that is already active keeps its state: an open group stays open.
+          if (key === tab) return
+          void setParams({ tab: key as typeof tab, group: null })
+        }}
       />
     </div>
   )

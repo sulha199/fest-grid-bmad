@@ -1,13 +1,15 @@
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import enMessages from '../../../../../locales/en.json';
 import idMessages from '../../../../../locales/id.json';
 import { useQueryState, parseAsString } from 'nuqs';
-import { ACTIVITY_DETAIL, FAILURE, GROUP_ID, LIST_GROUP, LIST_GROUP_2, OTHER_GROUP_ID, eventGroupsCalls, renderEventGroups, resetEventGroups } from '@/a11y/event-groups-support';
+import { EventGroupKind, EventGroupSource } from '@/generated/graphql';
+import { KIND_KEY, SOURCE_KEY } from './event-groups-format';
+import { ACTIVITY_DETAIL, DETAIL, FAILURE, GROUP_ID, LIST_GROUP, LIST_GROUP_2, OTHER_GROUP_ID, eventGroupsCalls, renderEventGroups, resetEventGroups } from '@/a11y/event-groups-support';
 
 vi.mock('./event-groups-hooks', async () => (await import('@/a11y/event-groups-mock-state')).eventGroupsHooksMock());
 vi.mock('@/features/auth/use-require-moderator', () => ({ useRequireModerator: () => ({ status: 'authorized' }) }));
@@ -166,12 +168,12 @@ describe('Event groups tab (Story 13.1 part B, AC 16)', () => {
     expect(keys(idMessages)).toEqual(keys(enMessages));
     for (const key of keys(enMessages)) expect(placeholders(ns(idMessages)[key]), key).toEqual(placeholders(ns(enMessages)[key]));
     expect(keys(enMessages).filter((k) => k.startsWith('eventGroups'))).toEqual([
-      'eventGroupsAnchor', 'eventGroupsBack', 'eventGroupsCancel', 'eventGroupsChangeKind', 'eventGroupsDescription', 'eventGroupsDetach', 'eventGroupsDetached',
+      'eventGroupsAnchor', 'eventGroupsBack', 'eventGroupsCancel', 'eventGroupsChangeKind', 'eventGroupsChangedElsewhere', 'eventGroupsDescription', 'eventGroupsDetach', 'eventGroupsDetached',
       'eventGroupsDissolve', 'eventGroupsDissolveConfirmBody', 'eventGroupsDissolveConfirmTitle', 'eventGroupsDissolved', 'eventGroupsEmpty', 'eventGroupsErrorGeneric',
       'eventGroupsKindActivity', 'eventGroupsKindChanged', 'eventGroupsKindProgramme', 'eventGroupsKindSeries', 'eventGroupsLoading', 'eventGroupsMarkReviewed',
-      'eventGroupsMemberCount', 'eventGroupsMembersHeading', 'eventGroupsNotFound', 'eventGroupsOpensInNewTab', 'eventGroupsRename', 'eventGroupsRenameError',
+      'eventGroupsMemberCount', 'eventGroupsMembersHeading', 'eventGroupsMembersHidden', 'eventGroupsNoMembers', 'eventGroupsNotFound', 'eventGroupsOpensInNewTab', 'eventGroupsRename', 'eventGroupsRenameError',
       'eventGroupsRenameLabel', 'eventGroupsRenamed', 'eventGroupsRetry', 'eventGroupsReviewed', 'eventGroupsSourceActivityType', 'eventGroupsSourceProgrammeTitle',
-      'eventGroupsSourceSeriesContainment', 'eventGroupsSourceSeriesCrossAccount', 'eventGroupsSourceSeriesExact', 'eventGroupsTabLabel', 'eventGroupsViewEvent',
+      'eventGroupsSourceSeriesContainment', 'eventGroupsSourceSeriesCrossAccount', 'eventGroupsSourceSeriesExact', 'eventGroupsTabLabel', 'eventGroupsUnknownValue', 'eventGroupsViewEvent',
       'eventGroupsWaitingForReview',
     ]);
     expect(ns(idMessages).pageDescription).toContain('grup event');
@@ -345,6 +347,170 @@ describe('Event groups tab (Story 13.1 part B, AC 16)', () => {
       await user.clear(screen.getByLabelText('Group name'));
       await user.click(screen.getByRole('button', { name: 'Rename' }));
       expect(screen.getByText('Enter a name of 1 to 120 characters.')).toHaveClass('text-destructive', 'dark:text-red-400');
+    });
+  });
+
+  describe('round 2 of part B follow-up (the review patches)', () => {
+    const quiet = () => vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    it('a failed background refetch after a successful action keeps the detail and the typed draft, and says so in a toast', async () => {
+      const spy = quiet();
+      eventGroupsCalls.refetchDetail.mockImplementation(async () => {
+        eventGroupsState.detailRefetchError = true;
+        return { isError: true };
+      });
+      renderEventGroups('en', 'detail');
+      const user = userEvent.setup();
+      await user.type(screen.getByLabelText('Group name'), ' draft');
+      await user.click(screen.getByRole('button', { name: 'Mark reviewed' }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Something went wrong. Try again.'));
+      expect(screen.getByRole('heading', { name: 'Sample Run', level: 2 })).toBeInTheDocument();
+      expect(screen.getByLabelText('Group name')).toHaveValue('Sample Run draft');
+      expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+      spy.mockRestore();
+    });
+
+    it('an analytics call that throws does not turn a successful action into a failed one', async () => {
+      const spy = quiet();
+      capture.mockImplementation(() => { throw new Error('blocked'); });
+      renderEventGroups('en', 'detail');
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Detach: Sample Run Two' }));
+      expect(await screen.findByText('Event detached.')).toBeInTheDocument();
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(eventGroupsCalls.refetchDetail).toHaveBeenCalled();
+      spy.mockRestore();
+    });
+
+    it('two activations in the same tick send one mutation (rename form, dissolve Confirm)', async () => {
+      renderEventGroups('en', 'detail');
+      const user = userEvent.setup();
+      const input = screen.getByLabelText('Group name');
+      await user.type(input, ' 2');
+      const form = input.closest('form') as HTMLFormElement;
+      // One `act` for both: React renders between two separate `fireEvent` calls, which would hide the stale `working` of the closure.
+      act(() => {
+        fireEvent.submit(form);
+        fireEvent.submit(form);
+      });
+      await waitFor(() => expect(eventGroupsCalls.rename).toHaveBeenCalledTimes(1));
+      await user.click(screen.getByRole('button', { name: 'Dissolve group' }));
+      const confirm = within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Dissolve group' });
+      act(() => {
+        fireEvent.click(confirm);
+        fireEvent.click(confirm);
+      });
+      await waitFor(() => expect(eventGroupsCalls.dissolve).toHaveBeenCalledTimes(1));
+    });
+
+    it('a dissolved group drops its cached detail (Dissolve and a dissolving detach); an ordinary detach does not', async () => {
+      renderEventGroups('en', 'detail');
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Detach: Sample Run Two' }));
+      await screen.findByText('Event detached.');
+      expect(eventGroupsCalls.dropDetail).not.toHaveBeenCalled();
+      cleanup();
+      renderEventGroups('en', 'detail');
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Dissolve group' }));
+      await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Dissolve group' }));
+      await waitFor(() => expect(eventGroupsCalls.dropDetail).toHaveBeenCalledWith(GROUP_ID));
+      cleanup();
+      eventGroupsCalls.dropDetail.mockClear();
+      eventGroupsCalls.detach.mockResolvedValue({ id: GROUP_ID, status: 'DISSOLVED', memberCount: 0 });
+      renderEventGroups('en', 'detail');
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Detach: Sample Run One' }));
+      await waitFor(() => expect(eventGroupsCalls.dropDetail).toHaveBeenCalledWith(GROUP_ID));
+    });
+
+    it('every control is disabled while the detail is fetching (a cached detail shown first)', () => {
+      resetEventGroups({ detailFetching: true });
+      renderEventGroups('en', 'detail');
+      for (const name of ['Mark reviewed', 'Rename', 'Dissolve group', 'Detach: Sample Run One']) expect(screen.getByRole('button', { name })).toBeDisabled();
+      expect(screen.getByLabelText('Change kind')).toBeDisabled();
+    });
+
+    it('the rename error is an alert, so it is announced without moving focus', async () => {
+      renderEventGroups('en', 'detail');
+      const user = userEvent.setup();
+      await user.clear(screen.getByLabelText('Group name'));
+      await user.click(screen.getByRole('button', { name: 'Rename' }));
+      expect(screen.getByRole('alert')).toHaveTextContent('Enter a name of 1 to 120 characters.');
+    });
+
+    it('a group opened from the list that turns out to be gone puts focus on a heading, not on <body>', async () => {
+      resetEventGroups({ detail: null });
+      renderEventGroups('en');
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Sample Run' }));
+      const heading = await screen.findByRole('heading', { name: 'Event groups', level: 2 });
+      await waitFor(() => expect(heading).toHaveFocus());
+    });
+
+    it('Back while the list is still loading focuses the list heading at once and leaves no pending focus to fire later', async () => {
+      resetEventGroups({ isLoading: true });
+      renderEventGroups('en', 'detail');
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Back to groups' }));
+      const heading = await screen.findByRole('heading', { name: 'Event groups', level: 2 });
+      await waitFor(() => expect(heading).toHaveFocus());
+      // The moderator moves on; a later render (the list arrives) must not pull focus back.
+      const skeleton = screen.getByRole('status', { name: 'Loading groups' });
+      skeleton.tabIndex = -1;
+      skeleton.focus();
+      resetEventGroups();
+      fireEvent.focus(skeleton);
+      expect(skeleton).toHaveFocus();
+    });
+
+    it('a detach answered for ANOTHER group does not act on the open one: it refreshes, tells the moderator, and reports the answer\'s group', async () => {
+      eventGroupsCalls.detach.mockResolvedValue({ id: OTHER_GROUP_ID, status: 'DISSOLVED', memberCount: 0 });
+      renderEventGroups('en', 'detail');
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Detach: Sample Run Two' }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('This group was changed by someone else. The screen was refreshed.'));
+      expect(capture).toHaveBeenCalledWith('moderator_event_group_detached', { groupId: OTHER_GROUP_ID, eventId: 'e2', groupDissolved: true });
+      expect(screen.getByRole('heading', { name: 'Sample Run', level: 2 })).toBeInTheDocument();
+      expect(eventGroupsCalls.refetchDetail).toHaveBeenCalled();
+      expect(eventGroupsCalls.dropDetail).not.toHaveBeenCalled();
+    });
+
+    it('a detach with no answer is handled like a mismatch and does not crash', async () => {
+      eventGroupsCalls.detach.mockResolvedValue(null);
+      renderEventGroups('en', 'detail');
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Detach: Sample Run Two' }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('This group was changed by someone else. The screen was refreshed.'));
+      expect(screen.getByRole('heading', { name: 'Sample Run', level: 2 })).toBeInTheDocument();
+    });
+
+    it('every kind and source the API defines has a key, and a value without one reads "Other (CODE)" instead of breaking the list and the detail', () => {
+      expect(Object.keys(KIND_KEY).sort()).toEqual(Object.values(EventGroupKind).sort());
+      expect(Object.keys(SOURCE_KEY).sort()).toEqual(Object.values(EventGroupSource).sort());
+      resetEventGroups({ list: [{ ...LIST_GROUP, kind: 'FUTURE_KIND', source: 'FUTURE_SOURCE' }], detail: { ...DETAIL, kind: 'FUTURE_KIND', source: 'FUTURE_SOURCE' } });
+      renderEventGroups('en');
+      expect(screen.getByText('Other (FUTURE_KIND)')).toBeInTheDocument();
+      expect(screen.getByText('Other (FUTURE_SOURCE)')).toBeInTheDocument();
+      cleanup();
+      renderEventGroups('en', 'detail');
+      expect(screen.getByText('Other (FUTURE_KIND)')).toBeInTheDocument();
+    });
+
+    it('a group with no members left says so (and can still be dissolved); a shorter list than the count carries a hint', () => {
+      resetEventGroups({ detail: { ...DETAIL, members: [] } });
+      renderEventGroups('en', 'detail');
+      expect(screen.getByText(/No member is left in this group/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Dissolve group' })).toBeEnabled();
+      cleanup();
+      resetEventGroups({ detail: { ...DETAIL, members: [DETAIL.members[0]] } });
+      renderEventGroups('en', 'detail');
+      expect(screen.getByText(/Some members are no longer available/)).toBeInTheDocument();
+      expect(screen.queryByText(/No member is left/)).not.toBeInTheDocument();
+      cleanup();
+      resetEventGroups();
+      renderEventGroups('en', 'detail');
+      expect(screen.queryByText(/Some members are no longer available/)).not.toBeInTheDocument();
+    });
+
+    it('while the list shows placeholder data it is dimmed and its pagination is disabled', () => {
+      resetEventGroups({ placeholder: true, hasNextPage: true });
+      renderEventGroups('en');
+      expect(screen.getByRole('button', { name: 'Sample Run' }).closest('.opacity-60')).not.toBeNull();
+      expect(screen.getByRole('button', { name: 'Next' })).toHaveAttribute('aria-disabled', 'true');
     });
   });
 });

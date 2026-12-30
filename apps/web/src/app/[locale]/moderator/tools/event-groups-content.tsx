@@ -24,6 +24,7 @@ import {
   EventGroupStatus,
   useChangeGroupKindMutation,
   useDetachEventMutation,
+  useDropEventGroupDetail,
   useDissolveGroupMutation,
   useMarkGroupReviewedMutation,
   useQueryEventGroup,
@@ -31,7 +32,7 @@ import {
   useRenameGroupMutation,
 } from './event-groups-hooks';
 import { EventGroupMembers, type GroupMember } from './event-groups-members';
-import { dayRangeLabel } from './event-groups-format';
+import { KIND_KEY, SOURCE_KEY, dayRangeLabel, groupValueLabel, type GroupLabelTranslate } from './event-groups-format';
 
 const PAGE_SIZE = 10;
 const NO_FILTERS = {};
@@ -44,20 +45,11 @@ const NAME_INPUT_MAX_UNITS = NAME_MAX * 2;
 const INPUT_CLASS =
   'min-h-11 w-full rounded-md border-2 border-field-border bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[invalid=true]:border-destructive';
 
-const KIND_KEY = { SERIES: 'eventGroupsKindSeries', PROGRAMME: 'eventGroupsKindProgramme', ACTIVITY: 'eventGroupsKindActivity' } as const;
-const SOURCE_KEY = {
-  SERIES_EXACT: 'eventGroupsSourceSeriesExact',
-  SERIES_CONTAINMENT: 'eventGroupsSourceSeriesContainment',
-  SERIES_CROSS_ACCOUNT: 'eventGroupsSourceSeriesCrossAccount',
-  PROGRAMME_TITLE: 'eventGroupsSourceProgrammeTitle',
-  ACTIVITY_TYPE: 'eventGroupsSourceActivityType',
-} as const;
-
 type GroupSummary = {
   id: string;
   name: string;
-  kind: keyof typeof KIND_KEY;
-  source: keyof typeof SOURCE_KEY;
+  kind: string;
+  source: string;
   needsReview: boolean;
   memberCount: number;
 };
@@ -98,7 +90,10 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
   const t = useTranslations('ModeratorToolsPage');
   const posthog = usePostHog();
   const uid = useId();
+  const kindLabel = (code: string) => groupValueLabel(t as unknown as GroupLabelTranslate, KIND_KEY, code);
+  const sourceLabel = (code: string) => groupValueLabel(t as unknown as GroupLabelTranslate, SOURCE_KEY, code);
   const detail = useQueryEventGroup(groupId, true);
+  const dropDetail = useDropEventGroupDetail();
   const detach = useDetachEventMutation();
   const rename = useRenameGroupMutation();
   const changeKind = useChangeGroupKindMutation();
@@ -106,7 +101,11 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
   const markReviewed = useMarkGroupReviewedMutation();
   // One flag for a whole action: the mutation AND the refetch after it, so nothing can be pressed again on stale data.
   const [working, setWorking] = useState(false);
+  // The same flag as a ref, set synchronously: two activations in one tick (Enter repeat, a double click) both see `working` false in their closure.
+  const inFlight = useRef(false);
   const busy = working || detach.isPending || rename.isPending || changeKind.isPending || dissolve.isPending || markReviewed.isPending;
+  // The controls also wait for a running detail fetch (a cached detail is shown first, then refetched): nothing acts on data about to change.
+  const controlsDisabled = busy || detail.isFetching;
   const [dissolveOpen, setDissolveOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [nameError, setNameError] = useState(false);
@@ -125,32 +124,69 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
   const members = (group?.members ?? []) as GroupMember[];
   const loadedId = group?.id;
 
-  // Opened from the list: the list row that held focus is gone, so focus goes to the group's heading.
+  // Opened from the list: the list row that held focus is gone, so focus goes to the group's heading once the load has ended. The heading
+  // exists in every branch (loaded, error, not found), so focus never falls to `<body>`; `openFocusDone` makes it happen once.
+  const openFocusDone = useRef(false);
   useEffect(() => {
-    if (focusOnOpen && loadedId && headingRef.current) {
+    if (focusOnOpen && !openFocusDone.current && !detail.isLoading && headingRef.current) {
+      openFocusDone.current = true;
       headingRef.current.focus();
       consumeFocusOnOpen();
     }
-  }, [focusOnOpen, loadedId, consumeFocusOnOpen]);
+  }, [focusOnOpen, detail.isLoading, loadedId, detail.error, consumeFocusOnOpen]);
 
-  const refreshAll = async () => {
-    await Promise.allSettled([refetchList(), detail.refetch()]);
+  /** Refetches both queries. A refetch that fails keeps the screen (the data is still there) and says so in a toast, unless the caller already did. */
+  const refreshAll = async (quiet = false) => {
+    const results = await Promise.allSettled([refetchList(), detail.refetch()]);
+    const failed = results.some((r) => r.status === 'rejected' || (r.value as { isError?: boolean } | undefined)?.isError);
+    if (failed && !quiet) toast.error(t('eventGroupsErrorGeneric'));
   };
 
-  /** Runs one action under the `working` flag. A failure (also "another moderator acted first") toasts and refreshes the detail and the list. */
-  const run = async (what: string, action: () => Promise<void>) => {
-    if (working) return;
+  /** Analytics never decides whether an action worked: a throwing SDK or an ad-blocker wrapper is logged and ignored. */
+  const track = (event: string, properties: Record<string, unknown>) => {
+    try {
+      posthog.capture(event, properties);
+    } catch (err) {
+      console.error(`Analytics event ${event} failed`, err);
+    }
+  };
+
+  /**
+   * Runs one action under the `working` flag (a ref guards against a second activation in the same tick). Only the mutation decides "failed":
+   * a failure (also "another moderator acted first") toasts and refreshes the detail and the list. What follows a successful mutation
+   * (analytics, announcement, refetch, leaving) is logged if it throws, and never shown as a failed action.
+   */
+  const run = async <T,>(what: string, mutate: () => Promise<T>, onSuccess: (result: T) => Promise<void> | void) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setWorking(true);
     try {
-      await action();
-    } catch (err) {
-      console.error(`Failed to ${what}`, err);
-      toast.error(t('eventGroupsErrorGeneric'));
-      await refreshAll();
+      let result: T;
+      try {
+        result = await mutate();
+      } catch (err) {
+        console.error(`Failed to ${what}`, err);
+        toast.error(t('eventGroupsErrorGeneric'));
+        await refreshAll(true);
+        return;
+      }
+      try {
+        await onSuccess(result);
+      } catch (err) {
+        console.error(`Failed after the action to ${what}`, err);
+      }
     } finally {
+      inFlight.current = false;
       setWorking(false);
     }
   };
+
+  // The three states that replace the group still carry a focusable heading, so focus has somewhere to go when the opened group is gone.
+  const statusHeading = (
+    <h2 ref={headingRef} tabIndex={-1} className="sr-only focus:outline-none">
+      {t('eventGroupsTabLabel')}
+    </h2>
+  );
 
   const backButton = (
     <Button variant="outline" onClick={onBack}>
@@ -161,14 +197,17 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
   if (detail.isLoading) {
     return (
       <div className="space-y-4">
+        {statusHeading}
         {backButton}
         <Skeleton label={t('eventGroupsLoading')} />
       </div>
     );
   }
-  if (detail.error) {
+  // A failed background refetch keeps the data it already has: only a screen with no group to show becomes the error block.
+  if (detail.error && !group) {
     return (
       <div className="space-y-4">
+        {statusHeading}
         {backButton}
         <StatusBlock message={t('eventGroupsErrorGeneric')} retryLabel={t('eventGroupsRetry')} onRetry={() => void detail.refetch()} />
       </div>
@@ -177,6 +216,7 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
   if (!group || group.status !== EventGroupStatus.Active) {
     return (
       <div className="space-y-4">
+        {statusHeading}
         <p>{t('eventGroupsNotFound')}</p>
         {backButton}
       </div>
@@ -184,20 +224,31 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
   }
 
   const handleDetach = (member: GroupMember) =>
-    run('detach an event from its group', async () => {
-      const result = await detach.mutateAsync(member.id);
-      const groupDissolved = result.status === EventGroupStatus.Dissolved;
-      posthog.capture('moderator_event_group_detached', { groupId: group.id, eventId: member.id, groupDissolved });
-      announce(t('eventGroupsDetached'));
-      if (groupDissolved) {
-        // The detail has nothing left to show: refresh the list only, then leave (the announcement lives above this component).
-        await refetchList();
-        onBack();
-      } else {
-        await refreshAll();
-        focusAfterWork.current = membersHeadingRef;
-      }
-    });
+    run(
+      'detach an event from its group',
+      () => detach.mutateAsync(member.id),
+      async (result) => {
+        // `detachEventFromGroup(eventId)` answers with the event's CURRENT group, which is not this one if someone moved the event meanwhile.
+        const answerId = result?.id;
+        const groupDissolved = result?.status === EventGroupStatus.Dissolved;
+        track('moderator_event_group_detached', { groupId: answerId ?? group.id, eventId: member.id, groupDissolved });
+        if (!answerId || answerId !== group.id) {
+          toast.error(t('eventGroupsChangedElsewhere'));
+          await refreshAll(true);
+          return;
+        }
+        announce(t('eventGroupsDetached'));
+        if (groupDissolved) {
+          // The detail has nothing left to show: refresh the list only, then leave (the announcement lives above this component).
+          await refetchList();
+          onBack();
+          dropDetail(group.id);
+        } else {
+          await refreshAll();
+          focusAfterWork.current = membersHeadingRef;
+        }
+      },
+    );
 
   const handleRename = (event: React.FormEvent) => {
     event.preventDefault();
@@ -212,50 +263,60 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
       setNameDraft(null);
       return;
     }
-    void run('rename an event group', async () => {
-      await rename.mutateAsync({ id: group.id, name });
-      posthog.capture('moderator_event_group_renamed', { groupId: group.id });
-      setNameDraft(null);
-      announce(t('eventGroupsRenamed'));
-      await refreshAll();
-    });
+    void run(
+      'rename an event group',
+      () => rename.mutateAsync({ id: group.id, name }),
+      async () => {
+        track('moderator_event_group_renamed', { groupId: group.id });
+        setNameDraft(null);
+        announce(t('eventGroupsRenamed'));
+        await refreshAll();
+      },
+    );
   };
 
   const handleChangeKind = (kind: EventGroupKind) => {
     if (kind === group.kind) return;
-    void run('change the kind of an event group', async () => {
-      await changeKind.mutateAsync({ id: group.id, kind });
-      posthog.capture('moderator_event_group_kind_changed', { groupId: group.id, fromKind: group.kind, toKind: kind });
-      announce(t('eventGroupsKindChanged'));
-      await refreshAll();
-    });
+    void run(
+      'change the kind of an event group',
+      () => changeKind.mutateAsync({ id: group.id, kind }),
+      async () => {
+        track('moderator_event_group_kind_changed', { groupId: group.id, fromKind: group.kind, toKind: kind });
+        announce(t('eventGroupsKindChanged'));
+        await refreshAll();
+      },
+    );
   };
 
   const handleMarkReviewed = () =>
-    run('mark an event group reviewed', async () => {
-      await markReviewed.mutateAsync(group.id);
-      posthog.capture('moderator_event_group_reviewed', { groupId: group.id });
-      announce(t('eventGroupsReviewed'));
-      await refreshAll();
-      // The button that held focus is gone now.
-      focusAfterWork.current = headingRef;
-    });
+    run(
+      'mark an event group reviewed',
+      () => markReviewed.mutateAsync(group.id),
+      async () => {
+        track('moderator_event_group_reviewed', { groupId: group.id });
+        announce(t('eventGroupsReviewed'));
+        await refreshAll();
+        // The button that held focus is gone now.
+        focusAfterWork.current = headingRef;
+      },
+    );
 
-  const handleDissolve = () => {
+  const handleDissolve = async () => {
     const memberCount = group.memberCount;
-    return run('dissolve an event group', async () => {
-      try {
-        await dissolve.mutateAsync(group.id);
-      } catch (err) {
+    await run(
+      'dissolve an event group',
+      () => dissolve.mutateAsync(group.id),
+      async () => {
+        track('moderator_event_group_dissolved', { groupId: group.id, memberCount });
         setDissolveOpen(false);
-        throw err;
-      }
-      posthog.capture('moderator_event_group_dissolved', { groupId: group.id, memberCount });
-      setDissolveOpen(false);
-      toast.success(t('eventGroupsDissolved'));
-      await refetchList();
-      onBack();
-    });
+        // Dissolve is announced by this toast (a polite live region of its own), not by the screen's live region.
+        toast.success(t('eventGroupsDissolved'));
+        await refetchList();
+        onBack();
+        dropDetail(group.id);
+      },
+    );
+    setDissolveOpen(false);
   };
 
   const isActivity = group.kind === EventGroupKind.Activity;
@@ -272,8 +333,8 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
           {group.name}
         </h2>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge>{t(KIND_KEY[group.kind as GroupSummary['kind']])}</Badge>
-          <span className="text-sm text-muted-foreground">{t(SOURCE_KEY[group.source as GroupSummary['source']])}</span>
+          <Badge>{kindLabel(group.kind)}</Badge>
+          <span className="text-sm text-muted-foreground">{sourceLabel(group.source)}</span>
           <span className="font-mono text-sm">{t('eventGroupsMemberCount', { count: group.memberCount })}</span>
           {window && <span className="font-mono text-sm text-muted-foreground">{window}</span>}
           {group.needsReview && <StatusBadge variant="pendingReview" label={t('eventGroupsWaitingForReview')} />}
@@ -291,7 +352,7 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
 
       <div className="flex flex-wrap items-end gap-6">
         {group.needsReview && (
-          <Button disabled={busy} onClick={() => void handleMarkReviewed()}>
+          <Button disabled={controlsDisabled} onClick={() => void handleMarkReviewed()}>
             {t('eventGroupsMarkReviewed')}
           </Button>
         )}
@@ -300,13 +361,13 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
             <label htmlFor={kindId} className="block text-sm font-medium">
               {t('eventGroupsChangeKind')}
             </label>
-            <select id={kindId} className={INPUT_CLASS} value={group.kind} disabled={busy} onChange={(e) => handleChangeKind(e.target.value as EventGroupKind)}>
+            <select id={kindId} className={INPUT_CLASS} value={group.kind} disabled={controlsDisabled} onChange={(e) => handleChangeKind(e.target.value as EventGroupKind)}>
               <option value={EventGroupKind.Series}>{t('eventGroupsKindSeries')}</option>
               <option value={EventGroupKind.Programme}>{t('eventGroupsKindProgramme')}</option>
             </select>
           </div>
         )}
-        <Button variant="destructive" disabled={busy} onClick={() => setDissolveOpen(true)}>
+        <Button variant="destructive" disabled={controlsDisabled} onClick={() => setDissolveOpen(true)}>
           {t('eventGroupsDissolve')}
         </Button>
       </div>
@@ -328,12 +389,12 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
               setNameError(false);
             }}
           />
-          <Button type="submit" variant="outline" disabled={busy}>
+          <Button type="submit" variant="outline" disabled={controlsDisabled}>
             {t('eventGroupsRename')}
           </Button>
         </div>
         {nameError && (
-          <p id={nameErrorId} className="text-sm text-destructive dark:text-red-400">
+          <p id={nameErrorId} role="alert" className="text-sm text-destructive dark:text-red-400">
             {t('eventGroupsRenameError')}
           </p>
         )}
@@ -341,14 +402,17 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
 
       <EventGroupMembers
         members={members}
+        memberCount={group.memberCount}
         locale={locale}
-        disabled={busy}
+        disabled={controlsDisabled}
         headingRef={membersHeadingRef}
         labels={{
           heading: t('eventGroupsMembersHeading'),
           detach: t('eventGroupsDetach'),
           viewEvent: t('eventGroupsViewEvent'),
           opensInNewTab: t('eventGroupsOpensInNewTab'),
+          empty: t('eventGroupsNoMembers'),
+          hidden: t('eventGroupsMembersHidden'),
         }}
         onDetach={(m) => void handleDetach(m)}
       />
@@ -360,7 +424,7 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
         confirmLabel={t('eventGroupsDissolve')}
         cancelLabel={t('eventGroupsCancel')}
         confirmVariant="destructive"
-        confirmDisabled={busy}
+        confirmDisabled={controlsDisabled}
         onConfirm={() => void handleDissolve()}
         onCancel={() => setDissolveOpen(false)}
       />
@@ -402,6 +466,7 @@ export function EventGroupsContent() {
 
   const announce = (text: string) => setAnnouncement((p) => ({ text, n: p.n + 1 }));
   const openGroup = (id: string) => {
+    focusListRef.current = false;
     focusDetailRef.current = true;
     void setGroupId(id);
   };
@@ -419,15 +484,26 @@ export function EventGroupsContent() {
   );
 
   const renderList = () => {
-    if (list.isLoading) return <Skeleton label={t('eventGroupsLoading')} />;
+    // The heading exists from the first render (also while loading), so focus handed to it after "Back" is never left waiting for it.
+    const listHeading = (
+      <h2 ref={listHeadingRef} tabIndex={-1} className="sr-only focus:outline-none">
+        {t('eventGroupsTabLabel')}
+      </h2>
+    );
+    if (list.isLoading) {
+      return (
+        <div className="space-y-6">
+          {listHeading}
+          <Skeleton label={t('eventGroupsLoading')} />
+        </div>
+      );
+    }
     const edges = connection?.edges ?? [];
     const isEmpty = edges.length === 0 && !pagination.hasPrevPage;
     const endCursor = connection?.pageInfo?.endCursor;
     return (
       <div className="space-y-6">
-        <h2 ref={listHeadingRef} tabIndex={-1} className="sr-only focus:outline-none">
-          {t('eventGroupsTabLabel')}
-        </h2>
+        {listHeading}
         <p className="text-sm text-muted-foreground">{t('eventGroupsDescription')}</p>
         {list.error ? <StatusBlock message={t('eventGroupsErrorGeneric')} retryLabel={t('eventGroupsRetry')} onRetry={() => void list.refetch()} /> : null}
         {isEmpty && !list.error && (
@@ -452,8 +528,8 @@ export function EventGroupsContent() {
                       {g.name}
                     </button>
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge>{t(KIND_KEY[g.kind])}</Badge>
-                      <span className="text-sm text-muted-foreground">{t(SOURCE_KEY[g.source])}</span>
+                      <Badge>{groupValueLabel(t as unknown as GroupLabelTranslate, KIND_KEY, g.kind)}</Badge>
+                      <span className="text-sm text-muted-foreground">{groupValueLabel(t as unknown as GroupLabelTranslate, SOURCE_KEY, g.source)}</span>
                       <span className="font-mono text-sm">{t('eventGroupsMemberCount', { count: g.memberCount })}</span>
                       {window && <span className="font-mono text-sm text-muted-foreground">{window}</span>}
                       {g.needsReview && <StatusBadge variant="pendingReview" label={t('eventGroupsWaitingForReview')} />}

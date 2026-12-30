@@ -11,7 +11,7 @@ import {
   EventGroupKind,
   EventGroupStatus,
 } from '@/generated/graphql';
-import { keepPreviousData } from '@tanstack/react-query';
+import { keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import { graphqlClient } from '@/lib/graphql-client';
 
 /** All active groups, newest first (no `needsReview` filter: the mark on each row says which wait for review). */
@@ -19,8 +19,16 @@ export function useQueryEventGroups(first: number, after: string | undefined, en
   return useModeratorEventGroupsQuery(graphqlClient, { first, after }, { enabled, staleTime: 0, gcTime: 1000 * 60 * 5, placeholderData: keepPreviousData });
 }
 
+const detailKey = (id: string) => ['ModeratorEventGroup', { id }] as const;
+
 export function useQueryEventGroup(id: string | null, enabled: boolean) {
-  return useModeratorEventGroupQuery(graphqlClient, { id: id ?? '' }, { enabled: enabled && !!id, staleTime: 0, gcTime: 1000 * 60 * 5 });
+  return useModeratorEventGroupQuery(graphqlClient, { id: id ?? '' }, { enabled: enabled && !!id, staleTime: 0, gcTime: 1000 * 60 * 5, queryKey: detailKey(id ?? '') });
+}
+
+/** Drops the cached detail of a group that was dissolved, so reopening it (link, browser Back) never shows the old ACTIVE detail first. */
+export function useDropEventGroupDetail() {
+  const queryClient = useQueryClient();
+  return (id: string) => queryClient.removeQueries({ queryKey: detailKey(id) });
 }
 
 export function useDetachEventMutation() {

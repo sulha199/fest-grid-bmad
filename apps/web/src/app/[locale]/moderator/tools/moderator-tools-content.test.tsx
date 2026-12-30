@@ -49,12 +49,11 @@ vi.mock('./event-groups-content', () => ({
 }));
 
 let mockTab = 'actor-runs';
-const mockSetTab = vi.fn((val) => { mockTab = typeof val === 'function' ? val(mockTab) : val; });
-
-const mockSetGroup = vi.fn();
+// One call changes both URL parameters (`useQueryStates`): `{ tab, group }`.
+const mockSetParams = vi.fn((val: { tab?: string; group?: string | null }) => { if (val.tab) mockTab = val.tab; });
 
 vi.mock('nuqs', () => ({
-  useQueryState: (k: string) => k === 'tab' ? [mockTab, mockSetTab] : k === 'group' ? ['made-up-group-id', mockSetGroup] : ['', vi.fn()],
+  useQueryStates: () => [{ tab: mockTab, group: 'made-up-group-id' }, mockSetParams],
   parseAsString: {},
   parseAsStringEnum: () => ({ withDefault: (val: any) => ({ defaultValue: val }) }),
 }));
@@ -122,8 +121,8 @@ describe('ModeratorToolsContent Integration', () => {
     const user = userEvent.setup();
     await user.click(unprocessedTrigger);
 
-    // Expect mockSetTab to have been called to update query param
-    expect(mockSetTab).toHaveBeenCalledWith('unprocessed-payloads');
+    // Expect mockSetParams to have been called to update query param
+    expect(mockSetParams).toHaveBeenCalledWith({ tab: 'unprocessed-payloads', group: null });
 
     // Simulate query param change
     mockTab = 'unprocessed-payloads';
@@ -143,8 +142,8 @@ describe('ModeratorToolsContent Integration', () => {
     // Click accounts trigger
     await user.click(accountsTrigger);
 
-    // Expect mockSetTab to have been called to update query param
-    expect(mockSetTab).toHaveBeenCalledWith('accounts');
+    // Expect mockSetParams to have been called to update query param
+    expect(mockSetParams).toHaveBeenCalledWith({ tab: 'accounts', group: null });
 
     // Simulate query param change
     mockTab = 'accounts';
@@ -171,8 +170,21 @@ describe('ModeratorToolsContent Integration', () => {
       </QueryClientProvider>
     );
     await userEvent.setup().click(screen.getByRole('tab', { name: /accounts/i }));
-    expect(mockSetGroup).toHaveBeenCalledWith(null);
-    expect(mockSetTab).toHaveBeenCalledWith('accounts');
+    expect(mockSetParams).toHaveBeenCalledWith({ tab: 'accounts', group: null });
+  });
+
+  it('a click on the tab that is already active changes nothing, so an open group stays open', async () => {
+    mockTab = 'event-groups';
+    render(
+      <QueryClientProvider client={qc}>
+        <NextIntlClientProvider locale="en" messages={mergedMessages}>
+          <ModeratorToolsContent />
+        </NextIntlClientProvider>
+      </QueryClientProvider>
+    );
+    await userEvent.setup().click(screen.getByRole('tab', { name: 'Event groups' }));
+    expect(mockSetParams).not.toHaveBeenCalled();
+    mockTab = 'actor-runs';
   });
 
   it('has a Link Blocks tab that opens through ?tab=link-blocks', async () => {
@@ -184,7 +196,7 @@ describe('ModeratorToolsContent Integration', () => {
       </QueryClientProvider>
     );
     await userEvent.setup().click(screen.getByRole('tab', { name: 'Link Blocks' }));
-    expect(mockSetTab).toHaveBeenCalledWith('link-blocks');
+    expect(mockSetParams).toHaveBeenCalledWith({ tab: 'link-blocks', group: null });
     mockTab = 'link-blocks';
     rerender(
       <QueryClientProvider client={qc}>
@@ -208,7 +220,7 @@ describe('ModeratorToolsContent Integration', () => {
     );
     const { rerender } = render(tree());
     await userEvent.setup().click(screen.getByRole('tab', { name: 'Event groups' }));
-    expect(mockSetTab).toHaveBeenCalledWith('event-groups');
+    expect(mockSetParams).toHaveBeenCalledWith({ tab: 'event-groups', group: null });
     mockTab = 'event-groups';
     rerender(tree());
     expect(screen.getByTestId('event-groups-content')).toBeInTheDocument();

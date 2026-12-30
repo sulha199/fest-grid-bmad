@@ -22,10 +22,13 @@ afterEach(cleanup);
 
 async function spoken(container: HTMLElement, steps = 120): Promise<string[]> {
   await virtual.start({ container });
-  for (let i = 0; i < steps; i++) {
+  // The reader repeats its last phrase at the end of the document. Stop after three equal phrases in a row (the end), not after two: two
+  // consecutive equal phrases can be real content, and stopping there would hide everything after them.
+  let repeats = 0;
+  for (let i = 0; i < steps && repeats < 2; i++) {
     const before = (await virtual.lastSpokenPhrase()) as string;
     await virtual.next();
-    if ((await virtual.lastSpokenPhrase()) === before && i > 0) break;
+    repeats = i > 0 && (await virtual.lastSpokenPhrase()) === before ? repeats + 1 : 0;
   }
   const log = (await virtual.spokenPhraseLog()) as string[];
   await virtual.stop();
@@ -62,7 +65,19 @@ describe('Event groups tab: screen reader (Story 13.1 part B)', () => {
     await screen.findByText('Enter a name of 1 to 120 characters.');
     const log = await spoken(container);
     expect(has(log, 'Enter a name of 1 to 120 characters.')).toBe(true);
-    expect(has(log, 'invalid')).toBe(true);
+    // The invalid mark belongs to the name field itself, not to any phrase that happens to contain the word.
+    expect(log.some((p) => p.includes('Group name') && p.includes('invalid'))).toBe(true);
+  });
+
+  it('the invalid-name message is an alert, so it is spoken at once while focus stays on the button', async () => {
+    renderEventGroups('en', 'detail');
+    const user = userEvent.setup();
+    await user.clear(screen.getByLabelText('Group name'));
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Enter a name of 1 to 120 characters.');
+    expect(screen.getByRole('button', { name: 'Rename' })).toHaveFocus();
+    expect(screen.getByLabelText('Group name')).toHaveAccessibleDescription('Enter a name of 1 to 120 characters.');
   });
 
   it('the dissolve dialog is named and the result of a detach goes to a polite live region', async () => {

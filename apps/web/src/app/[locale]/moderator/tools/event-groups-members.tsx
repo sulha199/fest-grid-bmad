@@ -15,6 +15,10 @@ export type MembersLabels = {
   detach: string;
   viewEvent: string;
   opensInNewTab: string;
+  /** Shown when no member is left (all deleted or merged). */
+  empty: string;
+  /** Shown when fewer members are listed than the group's count. */
+  hidden: string;
 };
 
 export function memberDateLabel(locale: string, member: GroupMember): string | null {
@@ -25,6 +29,7 @@ export function memberDateLabel(locale: string, member: GroupMember): string | n
 /** The members of one group: event name (a link to the event page), date, place and a Detach button named after the event. */
 export function EventGroupMembers({
   members,
+  memberCount,
   locale,
   labels,
   disabled,
@@ -32,6 +37,8 @@ export function EventGroupMembers({
   onDetach,
 }: {
   members: GroupMember[];
+  /** The group's own count, to notice members that are no longer there. */
+  memberCount: number;
   locale: string;
   labels: MembersLabels;
   disabled: boolean;
@@ -43,6 +50,8 @@ export function EventGroupMembers({
       <h3 id="event-group-members-heading" ref={headingRef} tabIndex={-1} className="text-lg font-semibold focus:outline-none">
         {labels.heading}
       </h3>
+      {members.length === 0 && <p className="text-sm text-muted-foreground">{labels.empty}</p>}
+      {members.length > 0 && memberCount !== members.length && <p className="text-sm text-muted-foreground">{labels.hidden}</p>}
       <ul className="space-y-3">
         {members.map((member) => {
           const date = memberDateLabel(locale, member);
