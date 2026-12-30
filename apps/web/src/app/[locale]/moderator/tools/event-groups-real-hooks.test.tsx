@@ -146,6 +146,29 @@ describe('Event groups tab over the real hooks (Story 13.1 part B)', () => {
     spy.mockRestore();
   });
 
+  it('a rename and a kind change whose detail refetch fails still show what the server saved (the answer is written to the cache first)', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    answers.ModeratorEventGroup = (_v, n) => {
+      if (n > 1) throw new Error('network');
+      return { moderatorEventGroup: DETAIL };
+    };
+    answers.RenameEventGroup = (v) => ({ renameEventGroup: { id: v.id, name: v.name } });
+    renderEventGroups('en', 'detail');
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Sample Run', level: 2 });
+    await user.clear(screen.getByLabelText('Group name'));
+    await user.type(screen.getByLabelText('Group name'), 'Saved Name');
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(screen.getByRole('heading', { name: 'Saved Name', level: 2 })).toBeInTheDocument();
+    expect(screen.getByLabelText('Group name')).toHaveValue('Saved Name');
+    await waitFor(() => expect(screen.getByLabelText('Change kind')).toBeEnabled());
+    await user.selectOptions(screen.getByLabelText('Change kind'), 'PROGRAMME');
+    await waitFor(() => expect(lastOf('ChangeEventGroupKind')).toEqual({ id: GROUP_ID, kind: 'PROGRAMME' }));
+    await waitFor(() => expect(screen.getByLabelText('Change kind')).toHaveValue('PROGRAMME'));
+    spy.mockRestore();
+  });
+
   it('after Dissolve the cached detail is gone: reopening the group shows the loading state, never the old ACTIVE detail with live buttons', async () => {
     renderEventGroups('en');
     const user = userEvent.setup();

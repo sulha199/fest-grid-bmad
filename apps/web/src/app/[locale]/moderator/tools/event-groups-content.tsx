@@ -27,6 +27,7 @@ import {
   useDropEventGroupDetail,
   useDissolveGroupMutation,
   useMarkGroupReviewedMutation,
+  usePatchEventGroupDetail,
   useQueryEventGroup,
   useQueryEventGroups,
   useRenameGroupMutation,
@@ -94,6 +95,7 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
   const sourceLabel = (code: string) => groupValueLabel(t as unknown as GroupLabelTranslate, SOURCE_KEY, code);
   const detail = useQueryEventGroup(groupId, true);
   const dropDetail = useDropEventGroupDetail();
+  const patchDetail = usePatchEventGroupDetail();
   const detach = useDetachEventMutation();
   const rename = useRenameGroupMutation();
   const changeKind = useChangeGroupKindMutation();
@@ -104,21 +106,43 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
   // The same flag as a ref, set synchronously: two activations in one tick (Enter repeat, a double click) both see `working` false in their closure.
   const inFlight = useRef(false);
   const busy = working || detach.isPending || rename.isPending || changeKind.isPending || dissolve.isPending || markReviewed.isPending;
-  // The controls also wait for a running detail fetch (a cached detail is shown first, then refetched): nothing acts on data about to change.
-  const controlsDisabled = busy || detail.isFetching;
+  // The controls wait for the FIRST detail fetch to end (a cached detail is shown first, then refetched): nothing acts on data about to change.
+  // A later background refetch (the window regains focus) never disables them: that would take the control the moderator is using away.
+  const firstFetchDone = useRef(false);
+  if (!detail.isFetching) firstFetchDone.current = true;
+  const controlsDisabled = busy || (detail.isFetching && !firstFetchDone.current);
   const [dissolveOpen, setDissolveOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [nameError, setNameError] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const membersHeadingRef = useRef<HTMLHeadingElement>(null);
   // Focus moves only once the blocking loader is gone (`working` false): while it is up, it holds focus and gives it back to the old control.
-  const focusAfterWork = useRef<React.RefObject<HTMLHeadingElement | null> | null>(null);
+  // `onlyIfLost`: a failure path that moves focus only when the control that held it is gone (it never takes focus from a control still there).
+  const focusAfterWork = useRef<{ target: React.RefObject<HTMLHeadingElement | null>; onlyIfLost: boolean } | null>(null);
+  const [focusTick, setFocusTick] = useState(0);
+  const requestFocus = (target: React.RefObject<HTMLHeadingElement | null>, onlyIfLost = false) => {
+    focusAfterWork.current = { target, onlyIfLost };
+    setFocusTick((n) => n + 1);
+  };
   useEffect(() => {
-    if (!working && focusAfterWork.current) {
-      focusAfterWork.current.current?.focus();
-      focusAfterWork.current = null;
-    }
-  }, [working]);
+    const pending = focusAfterWork.current;
+    if (working || !pending) return;
+    focusAfterWork.current = null;
+    const active = document.activeElement;
+    const lost = !active || active === document.body || !document.body.contains(active);
+    if (!pending.onlyIfLost || lost) pending.target.current?.focus();
+  }, [working, focusTick]);
+  // Set once the screen is gone: a late answer of an action started here must not close a group opened afterwards.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const leave = () => {
+    if (mounted.current) onBack();
+  };
 
   const group = detail.data?.moderatorEventGroup ?? null;
   const members = (group?.members ?? []) as GroupMember[];
@@ -168,6 +192,8 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
         console.error(`Failed to ${what}`, err);
         toast.error(t('eventGroupsErrorGeneric'));
         await refreshAll(true);
+        // The refresh can remove the row or button that was clicked.
+        requestFocus(headingRef, true);
         return;
       }
       try {
@@ -179,6 +205,12 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
       inFlight.current = false;
       setWorking(false);
     }
+  };
+
+  /** Retry: the error block and its focused button unmount when it succeeds, so focus goes to the group's heading. */
+  const retryDetail = async () => {
+    const result = await detail.refetch();
+    if (!result.isError) requestFocus(headingRef);
   };
 
   // The three states that replace the group still carry a focusable heading, so focus has somewhere to go when the opened group is gone.
@@ -209,7 +241,7 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
       <div className="space-y-4">
         {statusHeading}
         {backButton}
-        <StatusBlock message={t('eventGroupsErrorGeneric')} retryLabel={t('eventGroupsRetry')} onRetry={() => void detail.refetch()} />
+        <StatusBlock message={t('eventGroupsErrorGeneric')} retryLabel={t('eventGroupsRetry')} onRetry={() => void retryDetail()} />
       </div>
     );
   }
@@ -235,17 +267,19 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
         if (!answerId || answerId !== group.id) {
           toast.error(t('eventGroupsChangedElsewhere'));
           await refreshAll(true);
+          // The screen was just replaced by fresh data: the moderator starts again from the heading.
+          requestFocus(headingRef);
           return;
         }
         announce(t('eventGroupsDetached'));
         if (groupDissolved) {
           // The detail has nothing left to show: refresh the list only, then leave (the announcement lives above this component).
           await refetchList();
-          onBack();
+          leave();
           dropDetail(group.id);
         } else {
           await refreshAll();
-          focusAfterWork.current = membersHeadingRef;
+          requestFocus(membersHeadingRef);
         }
       },
     );
@@ -266,8 +300,10 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
     void run(
       'rename an event group',
       () => rename.mutateAsync({ id: group.id, name }),
-      async () => {
+      async (result) => {
         track('moderator_event_group_renamed', { groupId: group.id });
+        // What the server saved goes into the cache first, so a failing refetch does not bring the old name back.
+        patchDetail(group.id, { name: result?.name ?? name });
         setNameDraft(null);
         announce(t('eventGroupsRenamed'));
         await refreshAll();
@@ -280,8 +316,9 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
     void run(
       'change the kind of an event group',
       () => changeKind.mutateAsync({ id: group.id, kind }),
-      async () => {
+      async (result) => {
         track('moderator_event_group_kind_changed', { groupId: group.id, fromKind: group.kind, toKind: kind });
+        patchDetail(group.id, { kind: (result?.kind as EventGroupKind | undefined) ?? kind });
         announce(t('eventGroupsKindChanged'));
         await refreshAll();
       },
@@ -297,7 +334,7 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
         announce(t('eventGroupsReviewed'));
         await refreshAll();
         // The button that held focus is gone now.
-        focusAfterWork.current = headingRef;
+        requestFocus(headingRef);
       },
     );
 
@@ -312,7 +349,7 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
         // Dissolve is announced by this toast (a polite live region of its own), not by the screen's live region.
         toast.success(t('eventGroupsDissolved'));
         await refetchList();
-        onBack();
+        leave();
         dropDetail(group.id);
       },
     );
@@ -364,6 +401,12 @@ function EventGroupDetail({ groupId, locale, announce, refetchList, onBack, focu
             <select id={kindId} className={INPUT_CLASS} value={group.kind} disabled={controlsDisabled} onChange={(e) => handleChangeKind(e.target.value as EventGroupKind)}>
               <option value={EventGroupKind.Series}>{t('eventGroupsKindSeries')}</option>
               <option value={EventGroupKind.Programme}>{t('eventGroupsKindProgramme')}</option>
+              {/* A kind this screen has no choice for (a later detector): shown as the current value, never chosen, so the select does not lie. */}
+              {group.kind !== EventGroupKind.Series && group.kind !== EventGroupKind.Programme && (
+                <option value={group.kind} disabled>
+                  {kindLabel(group.kind)}
+                </option>
+              )}
             </select>
           </div>
         )}

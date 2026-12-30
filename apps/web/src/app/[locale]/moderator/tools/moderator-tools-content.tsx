@@ -74,8 +74,7 @@ export function ModeratorToolsContent() {
         tabs={tabs}
         activeKey={tab}
         onTabChange={(key) => {
-          // The tab that is already active keeps its state: an open group stays open.
-          if (key === tab) return
+          // `TabbedShell` calls this only for a tab that differs from the last one, so an open group stays open on a click on the active tab.
           void setParams({ tab: key as typeof tab, group: null })
         }}
       />

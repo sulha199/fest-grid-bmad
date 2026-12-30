@@ -31,6 +31,18 @@ export function useDropEventGroupDetail() {
   return (id: string) => queryClient.removeQueries({ queryKey: detailKey(id) });
 }
 
+/**
+ * Writes what a mutation answered (new name, new kind) into the cached detail, before the refetch, so a refetch that fails still leaves the
+ * screen showing what the server saved.
+ */
+export function usePatchEventGroupDetail() {
+  const queryClient = useQueryClient();
+  return (id: string, patch: { name?: string; kind?: EventGroupKind }) =>
+    queryClient.setQueryData<{ moderatorEventGroup?: Record<string, unknown> | null } | undefined>(detailKey(id), (old) =>
+      old?.moderatorEventGroup ? { ...old, moderatorEventGroup: { ...old.moderatorEventGroup, ...patch } } : old,
+    );
+}
+
 export function useDetachEventMutation() {
   const mutation = useGeneratedDetach(graphqlClient);
   return {

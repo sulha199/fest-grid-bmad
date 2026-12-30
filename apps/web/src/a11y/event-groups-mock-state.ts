@@ -35,8 +35,8 @@ const INITIAL_STATE: EventGroupsState = {
   placeholder: false, detailFetching: false, detailRefetchError: false,
 };
 export const eventGroupsState: EventGroupsState = { ...INITIAL_STATE };
-export const eventGroupsCalls: { detach: Mock; rename: Mock; changeKind: Mock; dissolve: Mock; markReviewed: Mock; refetchList: Mock; refetchDetail: Mock; listQuery: Mock; dropDetail: Mock } = {
-  detach: vi.fn(), rename: vi.fn(), changeKind: vi.fn(), dissolve: vi.fn(), markReviewed: vi.fn(), refetchList: vi.fn(), refetchDetail: vi.fn(), listQuery: vi.fn(), dropDetail: vi.fn(),
+export const eventGroupsCalls: { detach: Mock; rename: Mock; changeKind: Mock; dissolve: Mock; markReviewed: Mock; refetchList: Mock; refetchDetail: Mock; listQuery: Mock; dropDetail: Mock; patchDetail: Mock } = {
+  detach: vi.fn(), rename: vi.fn(), changeKind: vi.fn(), dissolve: vi.fn(), markReviewed: vi.fn(), refetchList: vi.fn(), refetchDetail: vi.fn(), listQuery: vi.fn(), dropDetail: vi.fn(), patchDetail: vi.fn(),
 };
 
 export const FAILURE = new Error('boom');
@@ -52,6 +52,7 @@ export function resetEventGroups(partial: Partial<EventGroupsState> = {}) {
   eventGroupsCalls.refetchDetail.mockReset().mockResolvedValue({ isError: false });
   eventGroupsCalls.listQuery.mockReset();
   eventGroupsCalls.dropDetail.mockReset();
+  eventGroupsCalls.patchDetail.mockReset();
 }
 
 /** The factory of `vi.mock('.../event-groups-hooks')`. */
@@ -85,6 +86,7 @@ export function eventGroupsHooksMock() {
       refetch: eventGroupsCalls.refetchDetail,
     }),
     useDropEventGroupDetail: () => eventGroupsCalls.dropDetail,
+    usePatchEventGroupDetail: () => eventGroupsCalls.patchDetail,
     useDetachEventMutation: () => ({ mutateAsync: eventGroupsCalls.detach, isPending: false }),
     useRenameGroupMutation: () => ({ mutateAsync: eventGroupsCalls.rename, isPending: false }),
     useChangeGroupKindMutation: () => ({ mutateAsync: eventGroupsCalls.changeKind, isPending: false }),

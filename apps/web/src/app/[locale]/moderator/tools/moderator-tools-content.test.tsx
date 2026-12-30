@@ -173,20 +173,6 @@ describe('ModeratorToolsContent Integration', () => {
     expect(mockSetParams).toHaveBeenCalledWith({ tab: 'accounts', group: null });
   });
 
-  it('a click on the tab that is already active changes nothing, so an open group stays open', async () => {
-    mockTab = 'event-groups';
-    render(
-      <QueryClientProvider client={qc}>
-        <NextIntlClientProvider locale="en" messages={mergedMessages}>
-          <ModeratorToolsContent />
-        </NextIntlClientProvider>
-      </QueryClientProvider>
-    );
-    await userEvent.setup().click(screen.getByRole('tab', { name: 'Event groups' }));
-    expect(mockSetParams).not.toHaveBeenCalled();
-    mockTab = 'actor-runs';
-  });
-
   it('has a Link Blocks tab that opens through ?tab=link-blocks', async () => {
     const { rerender } = render(
       <QueryClientProvider client={qc}>

@@ -9,7 +9,7 @@ import idMessages from '../../../../../locales/id.json';
 import { useQueryState, parseAsString } from 'nuqs';
 import { EventGroupKind, EventGroupSource } from '@/generated/graphql';
 import { KIND_KEY, SOURCE_KEY } from './event-groups-format';
-import { ACTIVITY_DETAIL, DETAIL, FAILURE, GROUP_ID, LIST_GROUP, LIST_GROUP_2, OTHER_GROUP_ID, eventGroupsCalls, renderEventGroups, resetEventGroups } from '@/a11y/event-groups-support';
+import { ACTIVITY_DETAIL, DETAIL, FAILURE, GROUP_ID, LIST_GROUP, LIST_GROUP_2, OTHER_GROUP_ID, eventGroupsCalls, eventGroupsState, renderEventGroups, resetEventGroups } from '@/a11y/event-groups-support';
 
 vi.mock('./event-groups-hooks', async () => (await import('@/a11y/event-groups-mock-state')).eventGroupsHooksMock());
 vi.mock('@/features/auth/use-require-moderator', () => ({ useRequireModerator: () => ({ status: 'authorized' }) }));
@@ -444,19 +444,119 @@ describe('Event groups tab (Story 13.1 part B, AC 16)', () => {
       await waitFor(() => expect(heading).toHaveFocus());
     });
 
-    it('Back while the list is still loading focuses the list heading at once and leaves no pending focus to fire later', async () => {
+    it('Back while the list is still loading focuses the list heading at once, and the list arriving later does not pull focus back', async () => {
+      const Probe = () => {
+        const [, setX] = useQueryState('x', parseAsString);
+        return <button onClick={() => void setX('1')}>probe-rerender</button>;
+      };
       resetEventGroups({ isLoading: true });
-      renderEventGroups('en', 'detail');
-      await userEvent.setup().click(screen.getByRole('button', { name: 'Back to groups' }));
+      const view = renderEventGroups('en', 'detail', <Probe />);
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Back to groups' }));
       const heading = await screen.findByRole('heading', { name: 'Event groups', level: 2 });
       await waitFor(() => expect(heading).toHaveFocus());
-      // The moderator moves on; a later render (the list arrives) must not pull focus back.
-      const skeleton = screen.getByRole('status', { name: 'Loading groups' });
-      skeleton.tabIndex = -1;
-      skeleton.focus();
+      // The moderator moves on to another control; then the list arrives through a real re-render.
+      const probe = screen.getByRole('button', { name: 'probe-rerender' });
+      probe.focus();
       resetEventGroups();
-      fireEvent.focus(skeleton);
-      expect(skeleton).toHaveFocus();
+      await user.click(probe);
+      expect(await screen.findByRole('button', { name: 'Sample Run' })).toBeInTheDocument();
+      expect(probe).toHaveFocus();
+      view.unmount();
+    });
+
+    it('a late Dissolve of group A does not close group B that the moderator opened meanwhile', async () => {
+      const Probe = () => {
+        const [, setGroup] = useQueryState('group', parseAsString);
+        return <button onClick={() => void setGroup(OTHER_GROUP_ID)}>probe-go-other</button>;
+      };
+      let finish: (v: unknown) => void = () => {};
+      eventGroupsCalls.dissolve.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+      renderEventGroups('en', 'detail', <Probe />);
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Dissolve group' }));
+      await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Dissolve group' }));
+      await waitFor(() => expect(eventGroupsCalls.dissolve).toHaveBeenCalled());
+      fireEvent.click(screen.getByText('probe-go-other'));
+      expect(await screen.findByRole('heading', { name: 'Sample Fest', level: 2 })).toBeInTheDocument();
+      await act(async () => finish({ id: GROUP_ID, status: 'DISSOLVED', memberCount: 0 }));
+      expect(screen.getByRole('heading', { name: 'Sample Fest', level: 2 })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Sample Run' })).not.toBeInTheDocument();
+    });
+
+    it('a background refetch after the first load (window focus) leaves the controls enabled', async () => {
+      renderEventGroups('en', 'detail');
+      const user = userEvent.setup();
+      expect(screen.getByRole('button', { name: 'Rename' })).toBeEnabled();
+      eventGroupsState.detailFetching = true;
+      await user.type(screen.getByLabelText('Group name'), ' 2');
+      for (const name of ['Mark reviewed', 'Rename', 'Dissolve group', 'Detach: Sample Run One']) expect(screen.getByRole('button', { name })).toBeEnabled();
+      expect(screen.getByLabelText('Change kind')).toBeEnabled();
+    });
+
+    it('a rename or kind change whose refetch fails writes the saved value into the cache first', async () => {
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      eventGroupsCalls.rename.mockResolvedValue({ id: GROUP_ID, name: 'Saved Name' });
+      eventGroupsCalls.changeKind.mockResolvedValue({ id: GROUP_ID, kind: 'PROGRAMME' });
+      eventGroupsCalls.refetchDetail.mockResolvedValue({ isError: true });
+      renderEventGroups('en', 'detail');
+      const user = userEvent.setup();
+      await user.type(screen.getByLabelText('Group name'), ' 2');
+      await user.click(screen.getByRole('button', { name: 'Rename' }));
+      await waitFor(() => expect(eventGroupsCalls.patchDetail).toHaveBeenCalledWith(GROUP_ID, { name: 'Saved Name' }));
+      await user.selectOptions(screen.getByLabelText('Change kind'), 'PROGRAMME');
+      await waitFor(() => expect(eventGroupsCalls.patchDetail).toHaveBeenCalledWith(GROUP_ID, { kind: 'PROGRAMME' }));
+      spy.mockRestore();
+    });
+
+    it('a kind the screen has no choice for is shown as the select\'s current value, disabled', () => {
+      resetEventGroups({ detail: { ...DETAIL, kind: 'FUTURE_KIND' } });
+      renderEventGroups('en', 'detail');
+      const select = screen.getByLabelText('Change kind');
+      expect(select).toHaveValue('FUTURE_KIND');
+      expect(within(select).getByRole('option', { name: 'Other (FUTURE_KIND)' })).toBeDisabled();
+    });
+
+    it('after a successful Retry focus is on the heading, not on <body>', async () => {
+      resetEventGroups({ error: FAILURE });
+      renderEventGroups('en', 'detail');
+      eventGroupsCalls.refetchDetail.mockImplementation(async () => {
+        eventGroupsState.error = null;
+        return { isError: false };
+      });
+      await userEvent.setup().click(within(screen.getByRole('alert')).getByRole('button', { name: 'Try again' }));
+      const heading = await screen.findByRole('heading', { name: 'Sample Run', level: 2 });
+      await waitFor(() => expect(heading).toHaveFocus());
+    });
+
+    it('a detach answered for another group hands focus to the heading', async () => {
+      eventGroupsCalls.detach.mockResolvedValue({ id: OTHER_GROUP_ID, status: 'ACTIVE', memberCount: 1 });
+      renderEventGroups('en', 'detail');
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Detach: Sample Run Two' }));
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Sample Run', level: 2 })).toHaveFocus());
+    });
+
+    it('a failed action whose refresh removes the clicked row hands focus to the heading, and one that leaves its control keeps focus there', async () => {
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      eventGroupsCalls.detach.mockRejectedValue(FAILURE);
+      eventGroupsCalls.refetchDetail.mockImplementation(async () => {
+        eventGroupsState.detail = { ...DETAIL, members: [DETAIL.members[0]] };
+        return { isError: false };
+      });
+      renderEventGroups('en', 'detail');
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Detach: Sample Run Two' }));
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Sample Run', level: 2 })).toHaveFocus());
+      cleanup();
+      resetEventGroups();
+      eventGroupsCalls.rename.mockRejectedValue(FAILURE);
+      renderEventGroups('en', 'detail');
+      const user = userEvent.setup();
+      await user.type(screen.getByLabelText('Group name'), ' 2');
+      await user.click(screen.getByRole('button', { name: 'Rename' }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalled());
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Rename' })).toBeEnabled());
+      expect(screen.getByRole('heading', { name: 'Sample Run', level: 2 })).not.toHaveFocus();
+      spy.mockRestore();
     });
 
     it('a detach answered for ANOTHER group does not act on the open one: it refreshes, tells the moderator, and reports the answer\'s group', async () => {
@@ -487,7 +587,8 @@ describe('Event groups tab (Story 13.1 part B, AC 16)', () => {
       expect(screen.getByText('Other (FUTURE_SOURCE)')).toBeInTheDocument();
       cleanup();
       renderEventGroups('en', 'detail');
-      expect(screen.getByText('Other (FUTURE_KIND)')).toBeInTheDocument();
+      // The badge and the select's disabled current-value option.
+      expect(screen.getAllByText('Other (FUTURE_KIND)')).toHaveLength(2);
     });
 
     it('a group with no members left says so (and can still be dissolved); a shorter list than the count carries a hint', () => {
