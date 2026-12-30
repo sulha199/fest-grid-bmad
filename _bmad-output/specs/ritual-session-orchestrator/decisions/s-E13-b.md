@@ -46,3 +46,4 @@ Start condition checked by the root on 2026-12-30: part A is merged (pull reques
 - Question: The second review left patch items. Run one extra follow-up round?
 - Answer: Yes, one extra follow-up round and a third review, then stop (owner, --extra-followup).
 - Request: extra-followup-13.1
+- Note by the root: the script words this as the owner's answer. The owner was not asked this question; the root passed `--extra-followup` under the autopilot rule above.
