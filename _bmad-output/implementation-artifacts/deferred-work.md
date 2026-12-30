@@ -2061,3 +2061,9 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - source_spec: `_bmad-output/implementation-artifacts/13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions.md`
   summary: Event-group repair and retry work for Story 13.3 (backfill) or part B: events left unevaluated or marked evaluated are never re-driven; a group keeps a stale window, a dead anchor or one member after a merge or soft delete; the same-account candidate query cuts at 200 rows by date distance with no key filter, so a prolific account can miss its sibling; no unique index stops two ACTIVE ACTIVITY groups on one anchor; a one-sided missing place lets two same-day same-title events of one account form a series (which then blocks their automatic merge); `series_key` is written once and not refreshed; a group counts toward the daily cap even when dissolved; `sameAccount` in the bridge evidence is relative to the first member by random id.
   evidence: `detect-event-groups.ts` (`fetchCandidates` limit, `markEventEvaluated` for every non-off reason), `event-group-writer.ts` (`releaseMembershipForMerge`, cap count), `event-group-detectors.ts` (`samePlace`, `bothPlacesMissing`), `read-event-groups.ts` (`sameAccount`). Off by default; no switch is on.
+
+## Deferred from: mobile filter drawer layering fix (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-mobile-filter-drawer-under-tab-bar.md`
+  summary: The sticky header card (`z-10`) and the ambient banner (`z-20`) use bare Local-tier classes without owning an `isolate`, which AD-33 does not allow; the ratchet only catches raw `z-40` and `z-50`.
+  evidence: `packages/ui/src/core/app-header.tsx`, `packages/ui/src/core/app-shell/AppShell.tsx` (banner wrapper). A related cosmetic edge: with a short drawer open the user menu's backdrop (`z-chrome`) does not dim the raised header.

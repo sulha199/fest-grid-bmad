@@ -319,14 +319,20 @@ describe('EventDiscoveryPanel', () => {
       expect(screen.getByPlaceholderText('Search events...')).not.toBeVisible();
     });
 
-    it('caps the drawer below lg so it ends above the bottom tab bar, ambient banner included', () => {
+    it('draws the open header over the tab bar (AD-33 Overlay-sticky) and keeps the drawer on screen under the ambient banner', () => {
       render(<EventDiscoveryPanel {...defaultProps} />);
+      const header = screen.getByTestId('discovery-header');
       const bar = screen.getByRole('button', { name: 'Show filters' });
       const drawer = document.getElementById(bar.getAttribute('aria-controls')!)!;
-      // jsdom has no layout: this pins the classes, the geometry is measured in a browser.
-      expect(drawer.className).toContain('max-h-[calc(100dvh-var(--ambient-banner-h,0px)-13.5rem-env(safe-area-inset-bottom))]');
-      expect(drawer.className).toContain('lg:max-h-[calc(100dvh-9rem)]');
-      expect(drawer.className).toContain('overflow-y-auto');
+      expect(header.classList).toContain('z-10');
+      expect(header.classList).not.toContain('z-overlay-sticky');
+      fireEvent.click(bar);
+      expect(header.classList).toContain('z-overlay-sticky');
+      expect(header.classList).not.toContain('z-10');
+      // jsdom has no layout: this pins the class, the geometry is measured in a browser.
+      expect(drawer.className).toContain('max-h-[calc(100dvh-var(--ambient-banner-h,0px)-9rem-env(safe-area-inset-bottom))]');
+      fireEvent.click(bar);
+      expect(header.classList).toContain('z-10');
     });
 
     it('opens and closes the drawer with the bar', () => {
