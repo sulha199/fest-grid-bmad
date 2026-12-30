@@ -1,0 +1,32 @@
+# Decisions for slice C25, part A (batch s-C25-parta)
+
+Handed to every child of the batch with `--decisions <this file>`. A child applies what is written
+here without asking, and asks about everything else.
+
+Batch `s-C25-parta` runs slice C25 (`epic-11-12-execution-slices.md`, "Bells"), branch `claude/s-C25-parta` from `master` 231f284. Root session title `root C25 2026-12-30`.
+Start condition checked by the root on 2026-12-30: `resolve-slice` accepts C25; row 16.11 is `backlog`.
+
+## For every story in this batch
+
+- Scope is slice C25, which is **Story 16.11** only. No navigation link and no Feed change (16.12). (owner, root session command `/ritual-run-slice C25`, 2026-12-30)
+- Story 16.11 ships in two pull requests, API first. Part A (this batch) is the **API half**. Part B is the web half, started only after the part A pull request is merged and its `deploy-infrastructure` job on `master` is green. (`scout-shared-contracts.md` section 12; split applied by the root)
+- The data structure conventions come first: every shape and name comes from `scout-shared-contracts.md`. (owner, 2026-12-25, `decisions/s-C19.md`)
+- The owner accepted the defaults of section 13 of the shared contracts. (owner, 2026-12-25)
+- A code review that asks how to handle its `patch` findings is answered "Leave as action items". (owner, 2026-12-04, `root-consultant-spec.md` section 11.1)
+- The repository is public: no real post URLs, captions, account or event names, keys, tokens or database URLs in any committed file or pull request text. (`CLAUDE.md` section 5)
+- A child never merges, and the script runs without `--merge`. A merge to `master` deploys production; the owner approves each merge of a code pull request. (`epic-11-12-execution-slices.md`, "Each slice is one batch and one pull request")
+
+## Shared references
+
+- `_bmad-output/planning-artifacts/scout-shared-contracts.md`, headings "1. Conventions", "2. What exists and is reused", "11. Who owns which file", "12. Order of merging", "13. Defaults, accepted by the owner (2026-12-25)"
+- `_bmad-output/planning-artifacts/epics.md`, heading "Story 16.11: Ask for notifications per filter with a bell"
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, heading "AD-74"
+- `_bmad-output/project-context.md`; `_bmad-output/project-rules/backend-database.md`, `security.md`, `testing.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`: the entries that name Story 16.11 (grep; do not read the whole file)
+
+## Story 16.11
+
+- Also read: `scout-shared-contracts.md`, headings "3. Database", "4. Shared types", "7. API" and "9. Analytics"
+- This batch builds the API half only: `setScoutFilterNotification`, the sync of the `scout_filter_notification` entry in `feature_interests` (bell on and off, delete and restore of a filter, two changes at once) and their tests. NOT in this batch: the bell button, the popup wiring, the editor and row changes, analytics events in the web, translations, and any client call or new `.graphql` document in `apps/web` (the regenerated, committed types file is allowed). They stay unchecked tasks of the story file for part B. (root, applying the split above)
+- Status after dev: in-progress
+- Status after review: in-progress
