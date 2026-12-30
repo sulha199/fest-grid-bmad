@@ -17,11 +17,13 @@ import {
   createScoutFilter as createScoutFilterRow,
   updateScoutFilter as updateScoutFilterRow,
   changeScoutFilterDeletion,
+  setScoutFilterNotification as setScoutFilterNotificationRow,
   ScoutFilterNotFoundError,
   ScoutFilterLocationNotFoundError,
   ScoutFilterStateTransitionError,
   ScoutFilterUserGoneError,
 } from '../lib/scout/scout-filter-store.js';
+import { ScoutNotificationSyncError } from '../lib/scout/sync-notification-interest.js';
 import { buildEventAccountMatchCondition } from '../lib/events/event-account-match.js';
 import { buildEventFieldMap, buildEventListVisibilityConditions, buildDefaultEventDateOrder, eventListRowProjection, mainSchedulesOnly, flaggedOrNoFlaggedRowSql, pastRowRangeSql } from '../lib/events/event-list-conditions.js';
 import { deleteRegistrationPhonesOfEvent, removeLinkOptionsNotListed } from '../lib/events/registration-options.js';
@@ -316,7 +318,8 @@ function toScoutFilterGraphQLError(err: unknown): unknown {
   // Any other failure (a driver error: CHECK, FK, a refused character...) carries the failing row in its text. Answer a fixed sentence and
   // log the SQLSTATE code only, never the driver's message, detail or cause (AC 9: no message or log line holds a part of a filter).
   const sqlState = scoutFilterSqlState(err);
-  console.error(`[scoutFilter] database statement failed${sqlState ? ` (SQLSTATE ${sqlState})` : ''}`);
+  if (err instanceof ScoutNotificationSyncError) console.error('[scoutFilter] bell sync failed: its read returned no boolean row');
+  else console.error(`[scoutFilter] database statement failed${sqlState ? ` (SQLSTATE ${sqlState})` : ''}`);
   return new GraphQLError('Scout filter could not be saved', { extensions: { code: 'INTERNAL_SERVER_ERROR' } });
 }
 
@@ -701,6 +704,16 @@ export const resolvers: Resolvers = {
       const authUser = requireAuth(context);
       try {
         const { row, activeSavedLocationId, interestChange } = await changeScoutFilterDeletion({ userId: authUser.userId, id, action });
+        return { filter: scoutFilterRowToGraphQL({ row, activeSavedLocationId }), interestChange };
+      } catch (err) {
+        throw toScoutFilterGraphQLError(err);
+      }
+    },
+    // Story 16.11 (AD-74 rule 5, contracts 7.1) -- the bell of one own filter; records the request only, nothing is sent.
+    setScoutFilterNotification: async (_, { id, requested }, context) => {
+      const authUser = requireAuth(context);
+      try {
+        const { row, activeSavedLocationId, interestChange } = await setScoutFilterNotificationRow({ userId: authUser.userId, id, requested });
         return { filter: scoutFilterRowToGraphQL({ row, activeSavedLocationId }), interestChange };
       } catch (err) {
         throw toScoutFilterGraphQLError(err);

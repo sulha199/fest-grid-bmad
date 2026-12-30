@@ -7,9 +7,10 @@ import { db } from '../../db/client.js';
 import { loadBackendEnv } from '../../env.js';
 import { lockUserRow, type DbTransaction } from '../subscriptions/subscription-cap.js';
 import { scoutFilterPartsToColumns, type ScoutFilterDbRow, type ScoutFilterRow } from './map-scout-filter.js';
+import { syncScoutNotificationInterest } from './sync-notification-interest.js';
 
 /**
- * Story 16.6 (AD-73 rules 6 to 8, contracts 7.2). The ONLY writer of `scout_filters` (the bell column is Story 16.11's, through this file).
+ * Story 16.6 (AD-73 rules 6 to 8, contracts 7.2). The ONLY writer of `scout_filters` (the bell column `notification_requested` is written by `setScoutFilterNotification` below, Story 16.11).
  * Every message below is a fixed sentence: none holds a keyword, label, coordinate, id or any client string (contracts 7.1).
  * Inside a transaction the statements run one after another, never `Promise.all` (the API's `db` is one connection).
  */
@@ -140,7 +141,7 @@ export async function updateScoutFilter({ userId, id, parts, database = db }: { 
 /**
  * Delete or restore (AC 7, 8). One transaction that starts with `lockUserRow`. DELETE of a deleted filter and RESTORE of an active one
  * are state errors; RESTORE runs the cap first. The filter returns to its place (`position` is not touched) with its bell value
- * (`notification_requested` is not touched). `interestChange` is `UNCHANGED` until Story 16.11.
+ * (`notification_requested` is not touched). `interestChange` is the answer of `syncScoutNotificationInterest` (Story 16.11), called after the UPDATE.
  */
 export async function changeScoutFilterDeletion({
   userId,
@@ -175,8 +176,51 @@ export async function changeScoutFilterDeletion({
       .where(and(eq(scoutFilters.id, id), eq(scoutFilters.userId, userId), action === 'DELETE' ? activeOnly(scoutFilters) : isNotNull(scoutFilters.deletedAt)))
       .returning();
     if (!row) throw new ScoutFilterNotFoundError();
-    // Story 16.11 calls `syncScoutNotificationInterest(tx, userId)` HERE (inside this transaction, after the write) and returns its
-    // change as `interestChange`. Until then no bell can be on, so nothing is written to `feature_interests`.
-    return { row, activeSavedLocationId: found.activeSavedLocationId, interestChange: 'UNCHANGED' as FeatureInterestChange };
+    // Story 16.11: the entry follows the active bells; a refusal above rolled everything back, so the entry is then unchanged.
+    const interestChange = await syncScoutNotificationInterest(tx, userId);
+    return { row, activeSavedLocationId: found.activeSavedLocationId, interestChange };
+  });
+}
+
+/**
+ * The bell (Story 16.11, AD-74 rule 5, contracts 7.1). One transaction that starts with `lockUserRow`. Reads the caller's ACTIVE filter
+ * (a foreign, unknown, deleted or non-UUID id is one `ScoutFilterNotFoundError`, and nothing is written, not even to `feature_interests`),
+ * sets `notification_requested` only when the value differs (an equal value writes no row, so `updatedAt` stays), then ALWAYS syncs the
+ * entry, so it equals the truth whatever it was. Nothing is sent: the bell only records a request (PRO feature, not built).
+ */
+export async function setScoutFilterNotification({
+  userId,
+  id,
+  requested,
+  database = db,
+}: {
+  userId: string;
+  id: string;
+  requested: boolean;
+  database?: typeof db;
+}): Promise<{ row: ScoutFilterDbRow; activeSavedLocationId: string | null; interestChange: FeatureInterestChange }> {
+  if (!UUID_PATTERN.test(id)) throw new ScoutFilterNotFoundError();
+  return database.transaction(async (tx) => {
+    const user = await lockUserRow(tx, userId);
+    if (!user) throw new ScoutFilterUserGoneError();
+    const [found] = await tx
+      .select({ row: scoutFilters, activeSavedLocationId: userLocations.id })
+      .from(scoutFilters)
+      .leftJoin(userLocations, and(eq(userLocations.id, scoutFilters.savedLocationId), eq(userLocations.userId, scoutFilters.userId), activeOnly(userLocations)))
+      .where(and(eq(scoutFilters.id, id), eq(scoutFilters.userId, userId), activeOnly(scoutFilters)));
+    if (!found) throw new ScoutFilterNotFoundError();
+    let row = found.row;
+    if (row.notificationRequested !== requested) {
+      const [updated] = await tx
+        .update(scoutFilters)
+        .set({ notificationRequested: requested, updatedAt: new Date() })
+        // The daily sweep takes no user lock and may remove the row after the read: keep the state predicate.
+        .where(and(eq(scoutFilters.id, id), eq(scoutFilters.userId, userId), activeOnly(scoutFilters)))
+        .returning();
+      if (!updated) throw new ScoutFilterNotFoundError();
+      row = updated;
+    }
+    const interestChange = await syncScoutNotificationInterest(tx, userId);
+    return { row, activeSavedLocationId: found.activeSavedLocationId, interestChange };
   });
 }

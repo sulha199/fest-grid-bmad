@@ -85,7 +85,7 @@ test('feature interest store (real database)', async (t) => {
     assert.deepStrictEqual(await listFeatureInterestIds(db, userA.id), ['scout_extra_filter', 'scout_filter_notification']);
   });
 
-  await t.test('the store itself does not refuse the bell id (Story 16.11 writes it)', async () => {
+  await t.test('the store itself does not refuse the bell id (the bell sync of Story 16.11 writes it)', async () => {
     await db.delete(featureInterests).where(eq(featureInterests.userId, userA.id));
     assert.strictEqual(await setFeatureInterestRow(db, { userId: userA.id, featureId: 'scout_filter_notification', interested: true }), 'CREATED');
     assert.strictEqual(await setFeatureInterestRow(db, { userId: userA.id, featureId: 'scout_filter_notification', interested: false }), 'REMOVED');

@@ -4,14 +4,14 @@ import { isComingSoonFeatureId, type ComingSoonFeatureId, type FeatureInterestCh
 import type { db } from '../../db/client.js';
 import type { DbTransaction } from '../subscriptions/subscription-cap.js';
 
-/** `db` or a transaction: Story 16.11 calls the writer inside its own transaction. */
+/** `db` or a transaction: the bell sync (Story 16.11) calls the writer inside its own transaction. */
 export type FeatureInterestExecutor = typeof db | DbTransaction;
 
 /**
  * Story 16.5 (AD-74 rule 4, contracts 7.2). The ONLY writer of `feature_interests`. One atomic statement, so two requests of one user
  * at the same moment cannot double-create or error, and no lock is needed. `change` describes the stored entry, not the tap.
  * The store does not check the id: the resolver does (`assertSettableFeatureId`), and refuses the bell id there, not here, because
- * Story 16.11 calls this function with it. Hard delete: no `deleted_at`.
+ * `syncScoutNotificationInterest` (Story 16.11) calls this function with it. Hard delete: no `deleted_at`.
  */
 export async function setFeatureInterestRow(
   executor: FeatureInterestExecutor,

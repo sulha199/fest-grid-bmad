@@ -32,6 +32,8 @@ const CREATE = `mutation($input: ScoutFilterInput!) { createScoutFilter(input: $
 const UPDATE = `mutation($id: ID!, $input: ScoutFilterInput!) { updateScoutFilter(id: $id, input: $input) { ${FILTER_FIELDS} } }`;
 const DELETE = `mutation($id: ID!, $action: SoftDeleteAction!) { deleteScoutFilter(id: $id, action: $action) { interestChange filter { ${FILTER_FIELDS} } } }`;
 
+const BELL = `mutation($id: ID!, $requested: Boolean!) { setScoutFilterNotification(id: $id, requested: $requested) { interestChange filter { ${FILTER_FIELDS} } } }`;
+
 const SECRET_KEYWORD = 'zzsecretkeywordzz';
 const SECRET_LABEL = 'Secret Label Place 9137';
 
@@ -58,7 +60,8 @@ test('Scout filter resolvers (yoga + real database)', async (t) => {
   const moderator = await mk('mod', 'moderator');
   const as = (u: any) => { mockUser = { userId: u.id, role: u.role }; };
   const rowsOf = async (userId: string) => db.select().from(scoutFilters).where(eq(scoutFilters.userId, userId));
-  const clear = async (userId: string) => { await db.delete(scoutFilters).where(eq(scoutFilters.userId, userId)); };
+  /** Filters and the bell entry together: deleting filters straight in the table would leave an entry that no bell explains. */
+  const clear = async (userId: string) => { await db.delete(scoutFilters).where(eq(scoutFilters.userId, userId)); await db.delete(featureInterests).where(eq(featureInterests.userId, userId)); };
   const makeLocation = async (userId: string, name = 'Home', deletedAt: Date | null = null) => {
     const [loc] = await db.insert(userLocations).values({
       userId, name, latitude: -6.2, longitude: 106.8, radius: 5000, deletedAt,
@@ -68,21 +71,22 @@ test('Scout filter resolvers (yoga + real database)', async (t) => {
   };
   const picked = { kind: 'PICKED_PLACE', radiusMeters: 5000, label: SECRET_LABEL, coordinates: { lat: -6.1234, lng: 106.5678 } };
 
-  await t.test('signed out: UNAUTHENTICATED for all four fields, nothing written', async () => {
+  await t.test('signed out: UNAUTHENTICATED for all five fields, nothing written', async () => {
     mockUser = null;
     const before = (await db.select().from(scoutFilters)).length;
-    for (const [q, v] of [[LIST, undefined], [CREATE, { input: { keyword: 'a' } }], [UPDATE, { id: '00000000-0000-4000-8000-000000000001', input: { keyword: 'a' } }], [DELETE, { id: '00000000-0000-4000-8000-000000000001', action: 'DELETE' }]] as const) {
+    for (const [q, v] of [[LIST, undefined], [CREATE, { input: { keyword: 'a' } }], [UPDATE, { id: '00000000-0000-4000-8000-000000000001', input: { keyword: 'a' } }], [DELETE, { id: '00000000-0000-4000-8000-000000000001', action: 'DELETE' }], [BELL, { id: '00000000-0000-4000-8000-000000000001', requested: true }]] as const) {
       const res = await gql(q, v as any);
       assert.strictEqual(res.errors?.[0]?.extensions?.code, 'UNAUTHENTICATED');
     }
     assert.strictEqual((await db.select().from(scoutFilters)).length, before);
   });
 
-  await t.test('schema: no argument names a user, and the bell mutation is not here', async () => {
+  await t.test('schema: no argument names a user, and the bell mutation exists and takes no user argument', async () => {
     const res = await gql(`{ __schema { queryType { fields { name args { name } } } mutationType { fields { name args { name } } } } }`);
     const fields = [...res.data.__schema.queryType.fields, ...res.data.__schema.mutationType.fields].filter((f: any) => /ScoutFilter/.test(f.name));
-    assert.deepStrictEqual(fields.map((f: any) => f.name).sort(), ['createScoutFilter', 'deleteScoutFilter', 'myScoutFilters', 'updateScoutFilter']);
+    assert.deepStrictEqual(fields.map((f: any) => f.name).sort(), ['createScoutFilter', 'deleteScoutFilter', 'myScoutFilters', 'setScoutFilterNotification', 'updateScoutFilter']);
     for (const f of fields) for (const a of f.args) assert.ok(!/user/i.test(a.name), `${f.name}.${a.name}`);
+    assert.deepStrictEqual(fields.find((f: any) => f.name === 'setScoutFilterNotification').args.map((a: any) => a.name).sort(), ['id', 'requested']);
   });
 
   await t.test('an empty list is [] with the cap as limit; a moderator has limit null', async () => {
@@ -141,13 +145,19 @@ test('Scout filter resolvers (yoga + real database)', async (t) => {
     assert.strictEqual(res.errors[0].extensions.code, 'SCOUT_FILTER_CAP_REACHED');
   });
 
-  await t.test('restore returns the filter to its place with its bell value, and writes no feature interest', async () => {
+  await t.test('restore returns the filter to its place with its bell value (the entry follows it)', async () => {
     as(userA);
     await clear(userA.id);
     const created = (await gql(CREATE, { input: { keyword: 'restoreme' } })).data.createScoutFilter;
-    await db.update(scoutFilters).set({ notificationRequested: true }).where(eq(scoutFilters.id, created.id));
-    const interestsBefore = (await db.select().from(featureInterests).where(eq(featureInterests.userId, userA.id))).length;
+    // The bell is switched on through the API, the only way a user reaches it: the entry is made (CREATED), then follows delete and restore.
+    const entryOf = async () => (await db.select().from(featureInterests).where(eq(featureInterests.userId, userA.id))).length;
+    assert.strictEqual(await entryOf(), 0);
+    const on = await gql(BELL, { id: created.id, requested: true });
+    assert.strictEqual(on.data.setScoutFilterNotification.interestChange, 'CREATED');
+    assert.strictEqual(await entryOf(), 1);
     const del = await gql(DELETE, { id: created.id, action: 'DELETE' });
+    assert.strictEqual(del.data.deleteScoutFilter.interestChange, 'REMOVED', 'the deleted filter held the last bell');
+    assert.strictEqual(await entryOf(), 0);
     assert.strictEqual(del.data.deleteScoutFilter.filter.position, created.position);
     assert.strictEqual(del.data.deleteScoutFilter.filter.notificationRequested, true);
     assert.strictEqual((await gql(LIST)).data.myScoutFilters.items.length, 0, 'a deleted filter is not listed');
@@ -155,8 +165,8 @@ test('Scout filter resolvers (yoga + real database)', async (t) => {
     assert.strictEqual(res.data.deleteScoutFilter.filter.deletedAt, null);
     assert.strictEqual(res.data.deleteScoutFilter.filter.position, created.position);
     assert.strictEqual(res.data.deleteScoutFilter.filter.notificationRequested, true);
-    assert.strictEqual(res.data.deleteScoutFilter.interestChange, 'UNCHANGED');
-    assert.strictEqual((await db.select().from(featureInterests).where(eq(featureInterests.userId, userA.id))).length, interestsBefore);
+    assert.strictEqual(res.data.deleteScoutFilter.interestChange, 'CREATED');
+    assert.strictEqual(await entryOf(), 1);
   });
 
   await t.test('DELETE twice and RESTORE of an active filter give INVALID_STATE_TRANSITION', async () => {
@@ -174,7 +184,7 @@ test('Scout filter resolvers (yoga + real database)', async (t) => {
     as(userA);
     await clear(userA.id);
     const created = (await gql(CREATE, { input: { types: ['MARKET'], categories: ['MUSIC'], keyword: 'old', time: 'THIS_MONTH', location: picked } })).data.createScoutFilter;
-    await db.update(scoutFilters).set({ notificationRequested: true }).where(eq(scoutFilters.id, created.id));
+    assert.strictEqual((await gql(BELL, { id: created.id, requested: true })).data.setScoutFilterNotification.interestChange, 'CREATED');
     const res = await gql(UPDATE, { id: created.id, input: { keyword: 'new', location: { kind: 'CURRENT_POSITION', radiusMeters: 1500 } } });
     assert.deepStrictEqual(res.errors, undefined);
     const f = res.data.updateScoutFilter;
@@ -186,6 +196,7 @@ test('Scout filter resolvers (yoga + real database)', async (t) => {
     const [row] = await rowsOf(userA.id);
     assert.deepStrictEqual([row.placeLabel, row.latitude, row.longitude, row.savedLocationId], [null, null, null, null]);
     assert.strictEqual(row.notificationRequested, true, 'the bell is not touched');
+    assert.strictEqual((await db.select().from(featureInterests).where(eq(featureInterests.userId, userA.id))).length, 1, 'nor is the entry');
     assert.ok(row.updatedAt.getTime() >= new Date(created.updatedAt).getTime());
     // every kind to every other kind, so the CHECK is exercised by real writes
     const loc = await makeLocation(userA.id, 'Work');
@@ -374,8 +385,8 @@ test('Scout filter resolvers (yoga + real database)', async (t) => {
       assert.strictEqual(again, createCounts[0], 'the same input runs the same statements every time');
       assert.strictEqual(await countOf(() => gql(UPDATE, { id: created[0], input: { keyword: 'u' } })), 1, 'update: the one UPDATE');
       assert.strictEqual(await countOf(() => gql(UPDATE, { id: created[0], input: saved })), 2, 'update with a saved location: the check + the UPDATE');
-      assert.strictEqual(await countOf(() => gql(DELETE, { id: created[0], action: 'DELETE' })), 5, 'delete: BEGIN + lock + read + UPDATE + COMMIT');
-      assert.strictEqual(await countOf(() => gql(DELETE, { id: created[0], action: 'RESTORE' })), 6, 'restore: BEGIN + lock + read + cap count + UPDATE + COMMIT');
+      assert.strictEqual(await countOf(() => gql(DELETE, { id: created[0], action: 'DELETE' })), 7, 'delete: BEGIN + lock + read + UPDATE + sync (exists + entry write) + COMMIT');
+      assert.strictEqual(await countOf(() => gql(DELETE, { id: created[0], action: 'RESTORE' })), 8, 'restore: BEGIN + lock + read + cap count + UPDATE + sync (exists + entry write) + COMMIT');
     } finally {
       enableQueryDebug(false);
     }
