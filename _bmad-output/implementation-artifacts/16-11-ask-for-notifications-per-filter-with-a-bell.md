@@ -1,0 +1,335 @@
+# Story 16.11: Ask for notifications per filter with a bell
+
+## Story Details
+
+- Epic: 16 (Scout)
+- Story ID: 16.11
+- Story key: `16-11-ask-for-notifications-per-filter-with-a-bell`
+- Status: ready-for-dev
+- Process tier: Full (database write, GraphQL schema)
+- Slice: C25, **two pull requests, API first** (`scout-shared-contracts.md` 12; epics, "For every story"). **Part A** (batch `s-C25-parta`, this batch) is the **API half**: `setScoutFilterNotification`, the sync of the `scout_filter_notification` entry, their tests. **Part B** is the web half (button, popup wiring, editor and row changes, analytics, translations, the web `.graphql` document), started only after the part A pull request is merged and its `deploy-infrastructure` job on `master` is green. Part B's tasks stay **unchecked** in this file until part B runs. (Source: `decisions/s-C25-parta.md`.)
+- Status after part A dev: `in-progress`. Status after part A review: `in-progress` (the story is not `review` until part B is done). (Source: `decisions/s-C25-parta.md`, "Story 16.11".)
+- Depends on: 16.5 (done: `feature_interests`, `setFeatureInterestRow`, the `ComingSoon` wrapper with its `interest` source, `FeatureInterestChange` in the schema), 16.6 (done: `scout.graphql`, `scout-filter-store.ts`, the marked place in `changeScoutFilterDeletion`), 16.10 (done: `ScoutFilterRow`, the page). Part B also needs 16.8 (done: `ScoutFilterEditor`, `ScoutFilterEditorConnected`).
+- Used by: 16.12 (navigation; the Scout page must work in production first).
+- Owner answers recorded for this story (2026-12-30, `decisions/s-C25-parta.md`, "Owner answers"): notifications are a PRO feature and **nothing is built except the button**; the popup's switch is **per filter**; the bell button shows the **PRO mark** (part B); `setScoutFilterNotification` gets **no** per-user rate limit and no new budget constant.
+
+## Story
+
+As a Scout user,
+I want a bell on each filter,
+so that I can say which filters I want to hear about.
+
+## Acceptance Criteria
+
+Source: `epics.md`, "Story 16.11" (its four ACs, kept in meaning and split between the halves); `scout-shared-contracts.md` 3.1, 3.2, 4.2, 7 (7.1, 7.2), 8.4, 9, 10, 11, 12, 13; AD-74 (rules 3 to 5) and AD-73 rule 7; PRD 3.23 (FR164, FR165), 4.25, 4.26. Where this file and the contracts differ, the contracts win; a change to a shape is made in the contracts first, in the same pull request.
+
+### Part A: the API (this batch)
+
+A1. **Schema.** `apps/backend/src/schema/scout.graphql` gains, in `extend type Mutation`, exactly `setScoutFilterNotification(id: ID!, requested: Boolean!): ScoutFilterChange!` (contracts 7.1; no other type changes). The header comment and the comment on `ScoutFilterChange.interestChange` say the bell is built by Story 16.11. No argument names a user. `pnpm --filter backend codegen` and `pnpm --filter web codegen` are run and the two generated files are committed as generated (`apps/backend/src/generated/resolvers-types.ts`, `apps/web/src/generated/graphql.ts`); **no `.graphql` document and no client call is added in `apps/web`** (the document is part B).
+A2. **Own filters only, `requireAuth` first.** The resolver starts with `requireAuth(context)` (the auth-surface ratchet passes with **no change** to its lists; nothing is added to `PUBLIC_ROOT_FIELDS` or `OPTIONAL_AUTH_ROOT_FIELDS`). The user id comes only from the session. A filter id that is not a UUID, does not exist, belongs to another user or is **deleted** gives the same `NOT_FOUND` (contracts 7.1) and writes nothing, not even to `feature_interests`. A test with two users proves neither can switch the other's bell.
+A3. **The bell write.** `setScoutFilterNotification({ userId, id, requested })` in `scout-filter-store.ts` runs in **one transaction that starts with `lockUserRow`** (a missing user row is `ScoutFilterUserGoneError`, answered `UNAUTHENTICATED` as for the other writers), statements one after another (never `Promise.all`). It reads the caller's **active** filter, sets `notification_requested = requested` **only when the value differs** (and then sets `updated_at` itself; an equal value writes no row, so `updatedAt` stays), then calls `syncScoutNotificationInterest(tx, userId)` (A4), and returns the filter (with the same "is the saved location still active" join the other writers use, so `locationPreferenceId` is `null` when the location is gone) and the `interestChange`. The sync runs **also when the value did not change**: it makes the entry equal the truth, whatever it was.
+A4. **The entry follows the bells.** `apps/backend/src/lib/scout/sync-notification-interest.ts` exports `syncScoutNotificationInterest(tx, userId): Promise<FeatureInterestChange>` (contracts 7.2). In **one statement** it reads whether the user has **at least one active filter (`activeOnly(scoutFilters)`) with `notification_requested = true`**, then writes through the existing single writer `setFeatureInterestRow(tx, { userId, featureId: 'scout_filter_notification', interested })` and returns its result unchanged: `CREATED` when the entry was made, `REMOVED` when it was removed, `UNCHANGED` otherwise. It never inserts or deletes in `feature_interests` itself. It is called **only** inside a transaction that already holds `lockUserRow` for that user, and its comment says so.
+A5. **Delete and restore call the sync.** `changeScoutFilterDeletion` (the place its comment marks) calls the sync inside its transaction **after** the `UPDATE` and returns its result as `interestChange` for both `DELETE` and `RESTORE`; the `as FeatureInterestChange` cast and the "until Story 16.11" comment go. The cap refusal on restore (`SCOUT_FILTER_CAP_REACHED`) and every other refusal roll the transaction back, so the entry is unchanged. `createScoutFilter` (bell false) and `updateScoutFilter` (never touches the bell) **do not** call the sync.
+A6. **The entry exists exactly while it should (AD-74 rule 5), proved by tests.** A user has the entry `scout_filter_notification` **if and only if** they have an active filter with its bell on, after every one of: first bell on (`CREATED`); a second bell on (`UNCHANGED`, one row); one of two bells off (`UNCHANGED`, row stays); the last bell off (`REMOVED`, no row); a bell set to the value it already has (`UNCHANGED`, no row change, `updatedAt` unchanged); delete of the only filter with a bell on (`REMOVED`); its restore (`CREATED`, with the bell value it had); delete of a filter whose bell is off while another bell is on (`UNCHANGED`); delete of one of two bell-on filters (`UNCHANGED`) and then of the last (`REMOVED`); a restore refused at the cap (entry unchanged); a bell on a **deleted** filter (`NOT_FOUND`, entry unchanged); an `updateScoutFilter` of a bell-on filter (bell and entry kept). Every assertion reads the table, not only the answer. The entry of one user is never touched by another's request.
+A7. **Two changes at once, proved on a real database with several connections** (the pattern of `scout-filter-store.test.ts`: a second client passed as `database`, because the app's `db` is `max: 1`): two bell-ons of two filters of one user at the same moment give exactly one `CREATED` and one `UNCHANGED` and one row; two bell-offs of the last two bells give one `UNCHANGED`, one `REMOVED` and no row; a bell-off of the last bell racing the **delete** of the same filter, and a delete racing a restore of another filter, never leave the entry and the bells disagreeing (run the pair several times; after each, the table equals the rule of A6 and the results are one of the allowed pairs). The lock is what makes this true; the test must fail if `lockUserRow` is removed from the bell write (check once by hand, state it in the Completion Notes).
+A8. **The general mutation still refuses the bell id.** `setFeatureInterest` with `scout_filter_notification` (true and false) still gives `BAD_USER_INPUT` and writes nothing (its existing test stays green); the bell's id is written **only** by the sync.
+A9. **A ratchet makes "the only writer" true (answers the 16.5 deferred finding).** A source-scan test (the pattern of the other `*.ratchet.test.ts` files in `apps/backend/src`) fails when a non-test file under `apps/backend/src` other than `lib/feature-interests/feature-interest-store.ts` inserts into, updates or deletes from `featureInterests`; and when any non-test file other than `lib/scout/sync-notification-interest.ts` passes the bell id to `setFeatureInterestRow`. The test lists what it scanned (a count of files above a floor, so an empty scan cannot pass) and has one negative case on a made-up source string.
+A10. **Errors and no leakage.** The error table of contracts 7.1 applies: `UNAUTHENTICATED`, `NOT_FOUND`, plus the database-error answer already used by `toScoutFilterGraphQLError` (a fixed sentence, SQLSTATE only in the log). Every message is a **fixed sentence**; no message and no log line holds a part of a filter, a place, a coordinate, an id with a user id, or the bell value. A test searches the refusal messages and the captured console output of a failing request for the keyword, label and coordinates sent when the filter was made.
+A11. **No limit, nothing sent, nothing else changes.** No per-user rate limit and no budget constant (owner, 2026-12-30). No notification, email or push is sent or queued: the bell only records a request. No migration (contracts 3: a story that thinks it must stops and asks), no change to `packages/database`, `packages/domain`, `packages/shared-types`, `packages/ui`, `apps/web/src` (apart from the regenerated `apps/web/src/generated/graphql.ts`), locale files, `apps/web/content/legal/`, `apps/infrastructure`, `.github/workflows` or `epics.md`. `git diff --stat origin/master` lists only the files of the File List.
+A12. **Documents say what is built.** `scout-shared-contracts.md` 7.1 (the sentence "Until 16.11 `interestChange` is `UNCHANGED`: no bell can be on" becomes the shipped rule) and 7.2 (the two function lines marked built); `docs/infrastructure/2-backend.md` (the "Scout filters API (Story 16.6)" section gets a short own part "Scout bell (Story 16.11)" and its stale sentence "`interestChange` is `UNCHANGED` until Story 16.11" is corrected; the "Feature interests API" refusal line already names 16.11); `docs/infrastructure/3-database.md` (`feature_interests`: written by `setFeatureInterestRow`, for `scout_filter_notification` only through `syncScoutNotificationInterest`; the bell column `notification_requested` is written by `setScoutFilterNotification`). `docs/infrastructure/architecture-diagram.md` and `high-level-overview.md` are **unchanged** (no service, queue, Lambda, scraper, database, host or library is added); say so in the Completion Notes.
+
+### Part B: the web half (a later batch; every task unchecked here)
+
+B1. **The bell opens the popup for this filter.** A filter row and the open editor of a **saved** filter show a bell (a new filter has none, contracts 13 item 4). It opens `<ComingSoon featureId="scout_filter_notification">` (Story 16.5) with `interest = { interested, status, set }` built **for that filter**: `interested` is that filter's `notificationRequested`, `set(next)` calls `setScoutFilterNotification(id, next)` and returns its `interestChange`. The switch never flips before the answer; a failed save keeps the previous state and says so (the wrapper's `error`). Surface is `scout_filter_row` from a row and `scout_filter_editor` from the editor. **Nothing is sent to anyone** (PRO feature, not built; owner 2026-12-30).
+B2. **The button.** `ScoutBellButton` (new, `packages/ui/src/features/scout/ScoutBellButton.tsx` with `.types.ts`, exported from the index; contracts 8.4 `ScoutBellProps { requested, name, waitingText, onPress }`, labels as props, no data access, no analytics). On and off differ in **shape and fill, not only colour**: off is an outline bell on a white tile, on is an ink tile with a solid yellow bell that rings; the ringing stops under `prefers-reduced-motion`; the on state also shows the line `waitingText` ("Notifikasi menunggu fitur" / its English text) under the filter summary, tied to the button with `aria-describedby`. **It shows the PRO mark** (owner addition 2026-12-30; the approved mockup `04-bell-on-off.png` shows a plain bell, so this is a recorded deviation: the story's Completion Notes and the UX document note it). The accessible name is **one fixed phrase** that includes the filter's number and the PRO fact (for example "Notifications for filter 2, PRO"), is the same in both states (state is `aria-pressed = requested`), and is not read twice (the visual mark is hidden from assistive tech or is the name). The target is at least 44 by 44 px.
+B3. **Row and editor.** `ScoutFilterRow` and `ScoutFilterEditor` gain the optional `bell?: ScoutBellProps` (contracts 8.4). In the row the bell is a **sibling** of the edit button, never inside it: two separate controls, tab order edit then bell, pressing the bell does not open the editor; at 360 px the bell and PRO mark do not shrink the summary or the edit target. In the editor the bell sits in the header, only when `bell` is given. After the popup closes by switch, Escape, backdrop or close button, **focus returns to the bell of the same filter**, also after a delete and its undo (the row is drawn again).
+B4. **Analytics follows the stored entry, once.** `coming_soon_subscribed` and `coming_soon_unsubscribed` are sent by the wrapper only when the mutation answers `CREATED` or `REMOVED` (contracts 9, `trackComingSoonChange`): the first bell on sends one `subscribed`, a second bell sends none, the last bell off sends one `unsubscribed`. A **delete or a restore of a filter** (from the row's flow, the editor's Delete and its Undo, and the delete-only row) sends the same event only when `deleteScoutFilter` answers `REMOVED` or `CREATED`, once per entry, surface `scout_filter_row`; a repeated or failed request sends nothing. Properties are exactly `{ featureId, surface, interestScore }` and nothing about a filter or a place (AD-73 rule 10).
+B5. **State and loaders.** Server state in React Query: the bell answer updates the `['scout-filters']` cache in place (the filter's `notificationRequested`) and the `['feature-interests']` entry; the popup's open state is local component state; no URL state and no zustand. The loader is **Non-Blocking**: the switch's own `saving` status is the indicator, as the wrapper already does; the page does not overlay.
+B6. **Translations** exist in `en.json` and `id.json` under `ScoutPage` with the same keys: `bellName` (with `{number}`), `bellPro`, `bellWaiting`, `bellOnHint` only if the design needs it, plus any popup title and description the wrapper takes (`ComingSoon.features.scout_filter_notification.title` and `.description` already exist from 16.5: reuse, do not copy). The Indonesian waiting line is exactly "Notifikasi menunggu fitur". A translations test pins both locales.
+B7. **Privacy and accessibility.** The bell carries `ph-no-capture` with the rest of the row; WCAG 2.2 AA with the three suites (the responsive-overflow test, the a11y spec and the visual audit include the row with an off and an on bell, the editor header, and forced-colors for the on state; yellow on ink and the PRO mark meet contrast).
+B8. **Documents of the bell's look and the legal check.** Part B updates the documents that describe the bell's look (UX `EXPERIENCE.md` "Bell states", the PRD wording of 3.23 FR164 where it says a plain bell) for the PRO mark, and runs the legal check of `CLAUDE.md` section 8 against its own diff (the privacy text must say what is built: a bell per filter that records the request; nothing is sent).
+
+## Tasks / Subtasks
+
+### Part A (this batch)
+
+- [ ] **Task 1: Start from a current master** (A11)
+  - [ ] `git fetch origin master` and merge `origin/master` into the working branch (merge, never rebase). Read `apps/backend/src/schema/resolvers.ts` around `Mutation:` and the Scout and feature-interest resolvers, `scout-filter-store.ts`, `feature-interest-store.ts`, `assert-settable-feature-id.ts` and `scout.test.ts` before editing. `resolvers.ts` is shared: add only your own lines (contracts 11).
+  - [ ] Note the baseline of `pnpm --filter backend test` for the files you touch (known unrelated failures: record which, do not fix them).
+- [ ] **Task 2: The schema** (A1)
+  - [ ] Add the mutation and update the comments in `scout.graphql`; run both codegens (no diff on a second run). `schema-consistency` and `codegen-consistency` pass.
+- [ ] **Task 3: The sync** (A3, A4)
+  - [ ] `lib/scout/sync-notification-interest.ts`: one `EXISTS` statement over `activeOnly(scoutFilters)` and `notification_requested`, then `setFeatureInterestRow(tx, ...)`. Export the feature id constant once, typed `ComingSoonFeatureId` (no third literal copy: `assert-settable-feature-id.ts` keeps its own private one; a test pins that both are `'scout_filter_notification'`).
+- [ ] **Task 4: The store** (A3, A5)
+  - [ ] `setScoutFilterNotification` in `scout-filter-store.ts` (lock, read active owned filter with the location join, conditional update, sync, return). `changeScoutFilterDeletion` calls the sync after its `UPDATE`. Update the file's header comment ("the bell column is Story 16.11's, through this file") to say it is built.
+- [ ] **Task 5: The resolver** (A2, A10)
+  - [ ] `Mutation.setScoutFilterNotification` beside the other Scout mutations: `requireAuth` first, store call inside the existing `try`/`toScoutFilterGraphQLError`, return `{ filter: scoutFilterRowToGraphQL(...), interestChange }`. No new error mapper is needed; if the generic database-error sentence says "could not be saved" it already fits.
+- [ ] **Task 6: The ratchet** (A9)
+  - [ ] The single-writer source-scan test. Also remove the "deferred to 16.11" row's reason in `deferred-work.md` only as the dev workflow directs (mark the 16.5 finding answered here).
+- [ ] **Task 7: Tests** (A2, A6 to A8, A10; see "Testing Requirements")
+  - [ ] Update `scout.test.ts`: the test "the bell mutation is not here" becomes "the bell mutation exists and takes no user argument" and the `interestChange: 'UNCHANGED'` assertions of delete and restore keep their meaning only where no bell is on (add the bell-on cases). New `lib/scout/sync-notification-interest.test.ts`, bell cases in `scout-filter-store.test.ts` (or a new `scout-bell.test.ts`), the race tests, and the ratchet. Tests delete the users they create (`feature_interests` and `scout_filters` go by `ON DELETE CASCADE`) so the row-count ratchet stays green.
+- [ ] **Task 8: Documents** (A12)
+  - [ ] Contracts 7.1 and 7.2, `2-backend.md`, `3-database.md` as in A12. `Legal docs: no change in the API pull request` in the Completion Notes (see "Legal documents").
+- [ ] **Task 9: Verify** (A1 to A12)
+  - [ ] From the repository root: both codegens leave no diff on a second run; `pnpm --filter backend test` for the new files, then as a whole (record failures that are not yours); the row-count ratchet on the new test files (`npx tsx scripts/run-tests-with-row-count-ratchet.ts <file>` from `apps/backend`, seeded database, `GEOAPIFY_API_KEY=test-geoapify-key`); `pnpm --filter backend lint` (includes `lint:invariants`) and `build`; `pnpm --filter web build` (the generated file is type-checked there). `git diff --stat origin/master` lists only this story's files.
+
+### Part B (a later batch; leave unchecked in part A)
+
+- [ ] **Task 10: Start from a current master, after part A is merged and its `deploy-infrastructure` job on `master` is green** (B1)
+- [ ] **Task 11: Contracts and UX documents first** (B2, B8): `scout-shared-contracts.md` 8.4 (the `bell` props are in; record the PRO mark and any prop it needs, e.g. a `proLabel`), 10 (`ScoutPage.bell*` keys), and the UX/PRD wording of the bell for the PRO mark.
+- [ ] **Task 12: `ScoutBellButton`** (B2): component, types, labels, tests (states, `aria-pressed`, fixed name, reduced motion, 44 px, `ph-no-capture`), index export. Built and tested first, on its own commit.
+- [ ] **Task 13: Row and editor** (B3): the `bell` prop on `ScoutFilterRow` and `ScoutFilterEditor`; tests for DOM order, separate controls, no editor opening from the bell, header placement and absence for a new filter.
+- [ ] **Task 14: Document and wiring** (B1, B4, B5): `setScoutFilterNotification` in `features/scout/scout-filters.graphql` (the file's header already says so) with `ScoutFilterFields` and `interestChange`; a hook that holds the popup state and builds the per-filter `interest` source; the page and `ScoutFilterEditorConnected` mount it; delete, restore and unreadable-row delete call `trackComingSoonChange` per `interestChange`; focus return; cache updates.
+- [ ] **Task 15: Translations and accessibility** (B6, B7): both locale files, the translations test, the responsive-overflow, a11y and visual-audit entries.
+- [ ] **Task 16: Browser test and legal check** (B7, B8): one scenario: bell on from a row, popup switch on, row shows on state; delete and undo keep the bell value; sign-out and the legal check of section 8.
+- [ ] **Task 17: Verify** (B1 to B8): web build, lint, the three suites, the translations test.
+
+## Dev Notes
+
+### Planned-changes block and read-before-edit list
+
+- Read before editing: `_bmad-output/project-context.md`, `_bmad-output/project-rules/backend-database.md`, `security.md` and `testing.md` (`apps/backend`, `packages/database`). `apps/backend/CLAUDE.md` says the same. Part B also reads `frontend-ui.md` and the UX document `planning-artifacts/ux-designs/ux-festgrid-2026-12-25/EXPERIENCE.md` ("Bell states") and `mockups/04-bell-on-off.png`.
+- The Epic 11 and 12 block of `project-context.md` is **not** in play: the story touches none of extraction, schedules, `Query.events`, the event card, registration, outbound links or geocoding. `resolvers.ts` is shared: add one resolver and nothing else.
+- PRD: 3.23 (FR164, FR165), 4.25, 4.26. Spine: AD-74 (rules 3 to 5), AD-73 rule 7 (the lock), AD-8 rule 4 and its recorded departure, AD-7. Contracts: 7, 8.4, 9, 10, 11, 12, 13.
+- Decisions: owner, 2026-12-30 (see Story Details): the bell is a button only, the switch is per filter, the PRO mark, no rate limit. From `decisions/s-C25-parta.md`: scope is slice C25 / Story 16.11 only; no navigation link and no Feed change (16.12); API first; every shape and name from `scout-shared-contracts.md`; the defaults of contracts 13 accepted; a review that asks how to handle `patch` findings is answered "Leave as action items"; the repository is public (no real post URLs, captions, account or event names, keys or database URLs in any committed file or pull request text); a child never merges.
+
+### Current code state, what this story changes, what must be preserved
+
+- `apps/backend/src/lib/scout/scout-filter-store.ts` (UPDATE; read in full). Today: `listScoutFilters`, `createScoutFilter`, `updateScoutFilter`, `changeScoutFilterDeletion` (all with an optional `database` argument for races), typed errors (`ScoutFilterNotFoundError`, `ScoutFilterStateTransitionError`, `ScoutFilterUserGoneError`, ...), the UUID check before any statement, `lockUserRow` imported from `../subscriptions/subscription-cap.js`. `changeScoutFilterDeletion` ends with a comment "Story 16.11 calls `syncScoutNotificationInterest(tx, userId)` HERE" and returns `interestChange: 'UNCHANGED' as FeatureInterestChange`. **Changes:** one new function, one call and the removal of the cast and comment. **Preserve:** the lock first, the cap before the `UPDATE` on restore, the state predicates in the `UPDATE`, the order of statements, the UUID check, the fixed-sentence errors.
+- `apps/backend/src/lib/feature-interests/feature-interest-store.ts` (READ ONLY): `setFeatureInterestRow(executor, { userId, featureId, interested })` is one atomic statement (`INSERT ... ON CONFLICT DO NOTHING RETURNING` or `DELETE ... RETURNING`), takes `db` or a transaction, does not check the id. **Do not change it** and do not add a second writer.
+- `apps/backend/src/lib/feature-interests/assert-settable-feature-id.ts` (READ ONLY): refuses unknown ids and the bell id with fixed sentences; holds a private `BELL_FEATURE_ID`. The 16.5 review dismissed the local constant; leave it.
+- `apps/backend/src/schema/resolvers.ts` (UPDATE, shared): the Scout mutations (`createScoutFilter`, `updateScoutFilter`, `deleteScoutFilter`) and `setFeatureInterest`; `toScoutFilterGraphQLError` maps the typed errors. **Change:** one resolver beside `deleteScoutFilter`. **Preserve:** every other resolver and the ratchets' lists.
+- `apps/backend/src/schema/scout.graphql` (UPDATE): header says "`setScoutFilterNotification` (the bell) is Story 16.11's and is not here"; `ScoutFilterChange.interestChange` comment. **Change:** add the mutation, fix the comments. **Preserve:** every type and field.
+- `apps/backend/src/schema/scout.test.ts` (UPDATE): holds the test "schema: no argument names a user, and the bell mutation is not here" (its list of four field names) and the `interestChange: 'UNCHANGED'` assertions. These **must change on purpose**, not be worked around.
+- `packages/database/schema.ts` `scoutFilters.notificationRequested` and `featureInterests` (READ ONLY; migration A, Story 16.1): `notification_requested boolean not null default false`; `feature_interests (user_id, feature_id)` primary key, hard delete, RLS on with no policy. **No migration.**
+- `packages/shared-types/src/coming-soon.ts` (READ ONLY): `COMING_SOON_FEATURES` includes `scout_filter_notification`; `FeatureInterestChange`.
+- Generated files `apps/backend/src/generated/resolvers-types.ts`, `apps/web/src/generated/graphql.ts` (UPDATE by codegen only).
+- Part B read-and-change list (for the part B session): `packages/ui/src/features/scout/ScoutFilterRow.tsx` and `.types.ts`, `ScoutFilterEditor.tsx` and `.types.ts` (each gains `bell?`; contracts 8.4 has commented placeholders), `apps/web/src/features/scout/scout-filter-rows.tsx`, `ScoutFilterEditorConnected.tsx` (its delete and undo send **no** analytics today, contracts 9, "As built by 16.8"), `use-delete-unreadable-filter.ts`, `use-scout-filters.ts`, `scout-filters.graphql`, `apps/web/src/features/coming-soon/ComingSoon.tsx`, `use-feature-interest.ts` (`FeatureInterestSource`) and `coming-soon-analytics.ts` (`trackComingSoonChange`, written for this story's delete and restore), and the page under `apps/web/src/app/[locale]/scout/`.
+
+### The bell write and the sync, step by step
+
+1. `setScoutFilterNotification`: UUID check (not a UUID gives `ScoutFilterNotFoundError` before any statement) -> `database.transaction` -> `lockUserRow` (null: `ScoutFilterUserGoneError`) -> `SELECT` the filter with the `LEFT JOIN` on the user's active location, `WHERE id = ? AND user_id = ? AND deleted_at IS NULL` (none: `ScoutFilterNotFoundError`) -> if `row.notificationRequested !== requested`, `UPDATE ... SET notification_requested, updated_at = now WHERE id = ? AND user_id = ? AND deleted_at IS NULL RETURNING *` (no row back: the daily sweep or a delete took it: `ScoutFilterNotFoundError`) -> `syncScoutNotificationInterest(tx, userId)` -> return.
+2. `syncScoutNotificationInterest`: `SELECT EXISTS (SELECT 1 FROM scout_filters WHERE user_id = ? AND deleted_at IS NULL AND notification_requested)` expressed with `activeOnly(scoutFilters)` (a hand-written `isNull(deletedAt)` fails `lint:invariants`) -> `setFeatureInterestRow(tx, ...)`. Two statements in series, inside the caller's transaction.
+3. Why the lock is enough: `lockUserRow` is `FOR NO KEY UPDATE` on the user row, so two requests of one user queue; the second starts its statements after the first commits and (READ COMMITTED) sees its writes. The key-share lock that the `feature_interests` foreign-key insert takes on `users` does not conflict with it, so the write inside the transaction does not block itself. A request for **another** user never waits.
+4. Delete and restore: the sync comes **after** the `UPDATE` in the same transaction, so a refusal (cap, state, not found) rolls everything back and leaves the entry as it was. A restore returns `CREATED` when the restored filter's bell is on and no other bell is on; a delete returns `REMOVED` when the deleted filter held the last bell.
+5. The daily sweep hard-deletes only filters that are already deleted, which never count as bells, so it needs no sync.
+6. A filter row can hold `notification_requested = true` and be deleted: the value is kept so an undo restores the bell (contracts 3.1). It does not count while deleted.
+7. Account deletion removes both tables' rows by cascade.
+
+### Deferred findings this story answers (grep of `deferred-work.md`, entries that name Story 16.11)
+
+| Finding | Answer here |
+|---|---|
+| 16.5: `setFeatureInterestRow` is documented as the only writer of `feature_interests`, but no ratchet enforces it; add one when Story 16.11 adds its caller | A9, Task 6: the source-scan ratchet. |
+| 16.5: `setFeatureInterest` has no per-user throttle; each toggle returns `CREATED` or `REMOVED`, so the score events of part B can be inflated by toggling | Owner, 2026-12-30: no limit, nothing is sent (the feature is PRO and not built). A11 says so; the finding is recorded as **accepted for the API**. Part B does not add a throttle either unless the owner asks. |
+
+Mark both as answered in `deferred-work.md` as the dev workflow directs (do not rewrite the file).
+
+### Architecture & UX Gate Findings
+
+- **Source of Gates 1 and 3:** `epic-readiness/epic-16-readiness.md` exists and is `swept: true` (2026-12-25), so they were not re-run. It lists **G1-2** (the web deploys minutes before the API: two pull requests, API first, 16.11 named) and **G1-3** (`ScoutFilterChange`, the departure from AD-8 rule 4, already built by 16.6). It lists no prerequisite story for 16.11.
+- **Lightweight guard (anything the sweep did not anticipate?):** the API half adds one mutation and one helper over two existing tables and an existing writer; no external service, queue, Lambda, schedule, library, table, column or environment variable. It uses no queue of the three-queue pipeline and no AI Gateway adapter. It sends nothing. **No gap found.**
+- **Gate 2 (UI complexity and reusability), run 2026-12-30 with Freya's lens by a subagent on the web half (the bell button, the `bell` prop of row and editor, the popup wiring, the delete and restore analytics, translations): `GATE 2: NO GAP`.** One small stateless presentational button with two states, used only inside two existing components that each gain one optional prop; the popup, the wrapper and the soft-delete hook already exist, so no new complex hook or util. It stays one story; part B builds and tests the button first. The four UI risks it named are pinned in B2 and B3: nested interactive controls (the bell is a sibling of the edit button, tab order, 44 px target, 360 px width); focus return and popup state (focus to the same filter's bell on every way of closing and after delete and undo, `aria-pressed` changes only when the answer arrives, a failed save keeps the old state); the accessible name and the PRO mark (one fixed name with the number and PRO, not changing with state, not read twice); reduced motion and non-colour cues (`aria-describedby` on the waiting line, contrast, forced colours). The PRO mark is the owner's addition to the approved mockup.
+- **No new prerequisite story key was added to `sprint-status.yaml` or `epics.md`.**
+- **Infrastructure shard check** (`docs/infrastructure/index.md`): `2-backend.md` and `3-database.md` get their lines (Task 8); `architecture-diagram.md` and `high-level-overview.md` unchanged. **Cloud or external service setup:** none, so `SETUP_WALKTHROUGH.md` is not touched.
+- **Merge order:** part A first; part B waits for part A's merge and a green `deploy-infrastructure` job on `master` (a push to `master` deploys the web minutes before the API, G1-2). Story 16.12 (navigation) waits for both.
+
+### Data Type Compatibility & Migration Requirements
+
+- **Compatibility finding: no mismatch, no migration.** Alignment points the code keeps:
+
+| Thing | Database | TypeScript | GraphQL |
+|---|---|---|---|
+| the bell | `scout_filters.notification_requested` `boolean` not null default `false` | `ScoutFilter.notificationRequested: boolean` (shared-types 4.1) | `ScoutFilter.notificationRequested: Boolean!`; argument `requested: Boolean!` |
+| the entry | `feature_interests (user_id uuid, feature_id text 1..64, created_at)`; id `scout_filter_notification` | `ComingSoonFeatureId`, `FeatureInterestChange` (`CREATED`, `REMOVED`, `UNCHANGED`) | `FeatureInterestChange` enum (16.5), `ScoutFilterChange { filter, interestChange }` |
+| the mutation | | `setScoutFilterNotification({ userId, id, requested })` | `setScoutFilterNotification(id: ID!, requested: Boolean!): ScoutFilterChange!` |
+| web enums | | the web codegen makes `FeatureInterestChange` a TypeScript enum, not assignable to the shared union: part B maps with the existing `toChange` in `use-feature-interest.ts` | |
+
+- **Required DB migration changes:** none. **Required TypeScript changes:** the sync, the store function, the resolver, the regenerated types. **Backward compatibility and rollout:** purely additive; an old client never calls the new field. Existing rows all have the bell off, so the entry is absent for everyone and stays consistent with the rule at deploy; no backfill is needed (and the sync is self-correcting on the first bell call anyway).
+- **Verification checks:** the real-database tests of A6 and A7 read the two tables; `codegen-consistency` and `schema-consistency`; the unchanged `row-level-security.test.ts` (both tables already hold a row).
+
+### State management and async loaders
+
+- **Part A:** none (no web code).
+- **Part B:** Server State (React Query): `['scout-filters']` and `['feature-interests']`; Client Global State: none; URL State: none (`/scout` has no query parameter, contracts 8.3). Popup open state is local. **Loader category: Non-Blocking** (the popup's switch shows `saving`; no overlay), unlike the editor's Save and Delete, which keep the Blocking loader.
+
+### Analytics (AD-5), translations (AD-6)
+
+- **Part A:** none; no analytics event, no locale key, no UI string. Error messages are fixed English sentences for developers; the web maps `extensions.code`.
+- **Part B, events (all sent by the existing wrapper and `trackComingSoonChange`, never by the button):** `coming_soon_opened { featureId: 'scout_filter_notification', surface, interestScore: 1 }` once per opening; `coming_soon_subscribed { featureId, surface, interestScore: 5 }` when the answer is `CREATED`; `coming_soon_unsubscribed { featureId, surface, interestScore: -5 }` when the answer is `REMOVED`, **from the bell, and from a delete or restore of a filter**. `surface` is `scout_filter_row` (row, and delete and restore) or `scout_filter_editor` (the bell in the editor header). Exactly three properties; no filter content, place, position or id.
+- **Part B, locale keys (`en` and `id`, same keys):** `ScoutPage.bellName` (with `{number}`), `ScoutPage.bellPro`, `ScoutPage.bellWaiting` ("Notifikasi menunggu fitur" in `id`); the popup texts are `ComingSoon.features.scout_filter_notification.title` and `.description` from 16.5 (reuse).
+
+### Legal documents (`CLAUDE.md` section 8)
+
+- **Triggers that may apply:** a new use of existing user data (a bell per filter, stored with the filter) and a feature the documents do not mention by name. Today's privacy text already says "When you ask to be told when an announced feature is ready, we store which feature it is and when you asked" and describes Scout filters; it does not mention a bell.
+- **Part A:** the change is reachable only by a client that calls the API directly (no screen has a bell), so, as for 16.5 and 16.6 (owner answers of 2026-12-26 and 2026-12-29), the documents change with the web half. **Choice for the owner to approve at the gate (item 6 below).** The Completion Notes of part A say `Legal docs: no change in the API pull request`; `CURRENT_LEGAL_VERSION` is not raised by this story.
+- **Part B:** Task 16 checks the diff against the triggers and updates `apps/web/content/legal/{terms,privacy}.{en,id}.md` (both languages, the same sections, `lastUpdated` in all four files) if the bell makes them wrong. Describe only what is built: a bell per filter that records the request; nothing is sent; no notification feature exists.
+- **Residual window:** between part A's deploy and part B's, the bell can be written only by a direct API call. Mention it in the Completion Notes.
+
+### Package boundaries
+
+- **Reusable function or mechanism:** the sync is database-coupled (Drizzle, `tx`), so it lives in `apps/backend/src/lib/scout/`, **not** `packages/domain` (DB/ORM code does not belong there). No `packages/domain` change, so no 100% coverage task; tests use `node:test` in `apps/backend`.
+- **Reusable UI component (part B):** `ScoutBellButton` is a presentational component: it is created in **`packages/ui`** (`src/features/scout/`), with labels as props, no data access and no analytics (AD-33; contracts 8.4).
+- **Dependency rules:** react-query, nuqs, zustand, zod, Playwright, Firebase JS stay in `apps/web` only (part B uses React Query only); `ajv` is not needed. No new package.
+- **Schema changes:** none, so the "Drizzle-kit generated migration" rule does not apply; if a migration seems needed, stop and ask.
+- **Query DSL rule (AD-1, AD-2):** no event collection is retrieved; no endpoint is added beyond the one mutation of contracts 7.1.
+- **Cloud or external service setup:** none, so `SETUP_WALKTHROUGH.md` is not touched.
+
+### Previous story intelligence
+
+- **Story 16.6 part A (done, same files):** copy its test harness (`scout.test.ts`: yoga with a mocked `context.user`, real database, `enableQueryDebug`/`getExecutedQueryCount`; `scout-filter-store.test.ts`: a second `postgres` client with `max: 12` passed as `database`, because `db` is `max: 1`). Its review habit: findings were missing negative tests and one-sided comparisons; assert both directions (a refusal writes nothing **and** a row count proves it; an unknown id and a foreign id answer the same).
+- **Story 16.5 part A (done):** `setFeatureInterestRow` and the refusal of the bell id; the part B wrapper takes an `interest` source for this story's switch. The review of 16.5 deferred the writer ratchet to here.
+- **Story 16.10 (done, and its reviews):** `ScoutFilterRow` was built with a `// bell?` comment as the placeholder; the row is one `<li>` with the edit button and (for the unreadable variant) a delete button, so the bell is a third control beside them; focus handling after delete and undo exists in the page (`focus-after-close.ts`) and must not break.
+- **Story 16.8 (done):** the editor's Delete and Undo send no analytics (contracts 9); part B adds them with the bell.
+
+### Git intelligence
+
+`origin/master` was at the merge of PR 595 (Story 16.10's follow-up) when this story was created; the working branch is `claude/s-C25-parta` (its head is the decisions commit). Recent commits are Story 16.10 rounds (scroll hold, card line, running events) and `s-E13`; none touches `scout-filter-store.ts`, `feature-interest-store.ts` or the Scout resolvers. Merge `origin/master` first (Task 1).
+
+### Latest technical information
+
+No new library or version. Drizzle: `db.transaction(async (tx) => ...)`; `lockUserRow(tx, userId)` is `.for('no key update')`; an `EXISTS` read can be written as `tx.select({ found: sql<boolean>\`exists (select 1 from ${scoutFilters} where ${scoutFilters.userId} = ${userId} and ${scoutFilters.notificationRequested} and ${activeOnly(scoutFilters)})\` })` or as a `select ... limit 1` with `activeOnly`, whichever passes `lint:invariants`; `postgres.js` returns `boolean` as a JS boolean. A race test needs **two or more connections** (open a second `postgres()` client with `max` above 1 and pass its Drizzle handle as `database`).
+
+### Project Structure Notes
+
+- New: `apps/backend/src/lib/scout/sync-notification-interest.ts` and `.test.ts`; the writer ratchet test (beside the other ratchets, e.g. `apps/backend/src/lib/feature-interests/feature-interest-writers.ratchet.test.ts`). Names are kebab-case (contracts 1). Part B: `packages/ui/src/features/scout/ScoutBellButton.tsx` (+ `.types.ts`, test).
+- Updated: `scout-filter-store.ts` (+ its tests), `schema/scout.graphql`, `schema/resolvers.ts`, `schema/scout.test.ts`, the two generated files, `scout-shared-contracts.md`, `docs/infrastructure/2-backend.md` and `3-database.md`, `deferred-work.md` (answers).
+- Conflicts or variances: contracts 7.2 names `setScoutFilterNotification({ userId, id, requested })` in `lib/scout/`; this story puts it in `scout-filter-store.ts` (the only writer of `scout_filters`, whose header comment says the bell column goes through it) and the sync in its own file as the contract says.
+
+### References
+
+- [Source: `_bmad-output/planning-artifacts/epics.md`, "Epic 16 (Scout)" and "Story 16.11"; "Story 16.5", "16.6", "16.10", "16.12"]
+- [Source: `_bmad-output/planning-artifacts/scout-shared-contracts.md`, sections 1, 2, 3 (3.1, 3.2), 4.2, 7 (7.1, 7.2), 8.4, 9, 10, 11, 12, 13]
+- [Source: `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, AD-74 (rules 3 to 5), AD-73 (rule 7), AD-8, AD-7]
+- [Source: `_bmad-output/planning-artifacts/epic-readiness/epic-16-readiness.md`, G1-2, G1-3]
+- [Source: PRD `prd.md`, 3.23 (FR164, FR165), 4.25, 4.26]
+- [Source: `_bmad-output/planning-artifacts/ux-designs/ux-festgrid-2026-12-25/EXPERIENCE.md`, "Bell states"; `mockups/04-bell-on-off.png`]
+- [Source: `_bmad-output/project-context.md`; `_bmad-output/project-rules/backend-database.md`, `security.md`, `testing.md`]
+- [Source: `apps/backend/src/lib/scout/scout-filter-store.ts`; `apps/backend/src/lib/feature-interests/`; `apps/backend/src/lib/subscriptions/subscription-cap.ts`; `apps/backend/src/schema/scout.test.ts`; `apps/backend/src/schema/auth-surface.ratchet.test.ts`]
+- [Source: `_bmad-output/implementation-artifacts/deferred-work.md` (entries naming Story 16.11)]
+- [Source: `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C25-parta.md` (owner answers of 2026-12-30)]
+- [Source: `_bmad-output/implementation-artifacts/16-5-show-one-coming-soon-popup-and-record-interest.md`, `16-6-save-scout-filters-for-the-account.md`, `16-8-create-and-edit-a-filter.md`, `16-10-show-the-scout-page.md`]
+
+## Global Rules References
+
+- [ ] `_bmad-output/project-context.md` and the area files `project-rules/backend-database.md`, `security.md`, `testing.md` (part B adds `frontend-ui.md`)
+- [ ] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
+- [ ] Architecture spine `festgrid-architecture-spine.md`: AD-74 rules 3 to 5, AD-73 rule 7, AD-8, AD-7; AD-3 (no schema change)
+- [ ] `_bmad-output/planning-artifacts/scout-shared-contracts.md` sections 1, 2, 3, 4.2, 7, 8.4, 9, 10, 11, 12, 13
+- [ ] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`, `3-database.md`, `architecture-diagram.md`
+
+## Implementation Plan (Rule-Compliant)
+
+### File Change Plan
+
+Part A:
+- `apps/backend/src/schema/scout.graphql` (one mutation, comments)
+- `apps/backend/src/lib/scout/sync-notification-interest.ts` and its test (new)
+- `apps/backend/src/lib/scout/scout-filter-store.ts` (`setScoutFilterNotification`; the sync call in `changeScoutFilterDeletion`) and its tests
+- `apps/backend/src/schema/resolvers.ts` (one resolver)
+- `apps/backend/src/schema/scout.test.ts` (updated assertions, bell cases)
+- the writer ratchet test (new)
+- `apps/backend/src/generated/resolvers-types.ts`, `apps/web/src/generated/graphql.ts` (codegen)
+- `_bmad-output/planning-artifacts/scout-shared-contracts.md` (7.1, 7.2); `docs/infrastructure/2-backend.md`, `3-database.md`; `deferred-work.md` (answers)
+- Not touched: `packages/database` (no migration), `packages/domain`, `packages/shared-types`, `packages/ui`, `apps/web/src` apart from the generated file, `apps/web/locales`, `apps/web/content/legal`, `apps/infrastructure`, `.github/workflows`, `epics.md`.
+
+Part B (for the later batch): `packages/ui/src/features/scout/ScoutBellButton.tsx` and types, `ScoutFilterRow`, `ScoutFilterEditor` (+ types, tests, index); `apps/web/src/features/scout/scout-filters.graphql`, a bell hook, `scout-filter-rows.tsx`, `ScoutFilterEditorConnected.tsx`, `use-delete-unreadable-filter.ts`, the page; `apps/web/locales/en.json` and `id.json`; the browser specs; the UX and PRD wording; the legal files if the check says so.
+
+### Rule Mapping
+
+- AD-74 rule 5 (the entry exists exactly while an active filter has its bell on; every write that can change it sets it in its own transaction under the user lock and returns the result of rule 3) -> A3 to A7.
+- AD-74 rule 3 (tracking follows the stored entry; `UNCHANGED` sends nothing) -> A4, A5; B4.
+- AD-74 rule 4 and the "general mutation refuses this id" clause -> A8, A9.
+- AD-73 rule 7 (`lockUserRow`, statements in series) -> A3, A7; AD-73 rule 8 (`requireAuth` first, only the session's user id) -> A2; AD-73 rule 10 (no filter content in logs or analytics) -> A10, B4.
+- AD-7 (auth surface) -> A1, A2. AD-8 rule 4 departure (`ScoutFilterChange`) is already built.
+- Contracts 7.1, 7.2, 8.4, 9, 10, 11 -> the names and shapes above; contracts 13 item 4 (no bell until saved) -> B1, B3.
+- Backend rule "one connection, never four queries in flight" -> every write path is a single transaction of statements one after another.
+- Soft-delete convention (`activeOnly`) -> A4.
+- Persistent rules: reusable UI in `packages/ui` (B2); the sync is DB-coupled and stays in `apps/backend`; no external service so no `SETUP_WALKTHROUGH.md`; analytics events listed (B4); locale keys listed (B6); state and loader categories stated; no schema change; docs updated (A12).
+
+### Verification Plan
+
+- From the repository root: both codegens twice (no diff the second time); `pnpm --filter backend test` for the new and changed files, then as a whole (record failures that are not yours); the row-count ratchet on the new test files; `pnpm --filter backend lint` (with `lint:invariants`) and `build`; `pnpm --filter web build`.
+- Runtime proof: the race tests of A7 on a real Postgres with several connections; the invariant "entry iff an active bell" checked against the tables after every step of A6.
+- Boundary proof: `git diff --stat origin/master` lists only the files of the File List.
+- Part B (later): web build, lint, the three suites, the translations test, one browser scenario.
+
+## Pre-Coding Approval Gate
+
+State: **pending** (nobody has approved the choices below for the dev work of this story; a code session asks the owner and records the answer here).
+
+- [ ] Scope confirmation: part A only, A1 to A12 (schema, `setScoutFilterNotification`, the sync, the delete and restore call, the writer ratchet, tests, contracts and infrastructure documents, regenerated types). No migration, no web code apart from the regenerated types file, no `packages/*` change, no legal change. Part B (B1 to B8) stays unchecked.
+- [ ] Architecture and boundary confirmation: names and shapes exactly as contracts 7.1 and 7.2; the bell write in `scout-filter-store.ts` (the one writer of `scout_filters`), the sync in `lib/scout/sync-notification-interest.ts`, the one writer of `feature_interests` untouched; every bell, delete and restore write under `lockUserRow`.
+- [ ] Testing plan confirmation: the invariant checks of A6, the real-database races of A7 with several connections, the refusal and leakage tests, the writer ratchet, the updated `scout.test.ts`, the unchanged auth-surface and row-level-security tests.
+- [ ] Choices that go beyond the epic's wording, each with its source (for the human to approve):
+  1. **No per-user rate limit and no new budget constant.** Source: owner, 2026-12-30 (answers in `decisions/s-C25-parta.md`: "the notification is pro feature, dont build now. We only build the button").
+  2. **The switch is per filter** (state saved with the filter, entry shared across bells). Source: owner, 2026-12-30; epics 16.11 AC 1; PRD 3.23 FR164.
+  3. **The bell button shows the PRO mark** (part B; a deviation from the approved mockup). Source: owner, 2026-12-30.
+  4. **A bell set to the value it already has writes no row and does not change `updatedAt`, but the sync still runs** (it makes the entry equal the truth). Source: a mechanical choice of this story; consistent with the "no request on an unchanged edit" rule of 16.8.
+  5. **The bell write takes the user lock; `updateScoutFilter` stays lock-free and never touches the bell.** Source: contracts 7.2 ("Create, restore, delete and the bell run in one transaction that starts with `lockUserRow`") and 7.1.
+  6. **Legal documents change with part B, not part A; `CURRENT_LEGAL_VERSION` is not raised by this story.** Source: the owner's answers of 2026-12-26 (16.5) and 2026-12-29 (16.6, 16.8) for the same situation; **not yet stated by the owner for 16.11**: confirm.
+  7. **The single-writer ratchet is added here** (answers the 16.5 deferred finding). Source: `deferred-work.md`.
+  8. **The sync's feature id constant is exported once from the new file; `assert-settable-feature-id.ts` keeps its own private copy**, pinned equal by a test. Source: the 16.5 review dismissed the local constant.
+- [ ] Explicit approval state: **pending approval**
+- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep (`epic-16-readiness.md`, swept) lists no prerequisite for 16.11 beyond the done stories (16.5, 16.6, 16.10); Gate 2 ran on the web half: no gap. Confirm only that no gap was found.
+
+## Testing Requirements
+
+- [ ] Backend tests, real database (the testing trophy; the 100% rule is for `packages/domain` only, and this story changes none):
+  - **Sync** (`sync-notification-interest.test.ts`): no active bell gives no entry; one active bell gives `CREATED` once then `UNCHANGED`; a deleted filter's bell does not count; a user with the entry and no active bell gets `REMOVED`; another user's bells and entry are untouched; the feature id equals the one `assertSettableFeatureId` refuses.
+  - **Resolver and store** (yoga with a mocked `context.user`, the pattern of `scout.test.ts`): signed out gives `UNAUTHENTICATED` and writes nothing; bell on and off round trip with `notificationRequested` and `interestChange` as in A6; `updatedAt` changes on a real change and not on an equal value; position, keyword and the other parts are never touched; a non-UUID id, an unknown id, another user's id and a deleted filter's id give the same `NOT_FOUND` and write nothing (row count of both tables unchanged); the filter comes back with `locationPreferenceId: null` when its saved location is gone; a moderator's bell works the same.
+  - **Entry invariants** (A6): the full sequence listed there, each step asserting the table; delete and restore return `REMOVED`/`CREATED`/`UNCHANGED` as listed; a refused restore at the cap leaves the entry and the filter unchanged; `updateScoutFilter` keeps bell and entry.
+  - **Races** (A7): several connections, pairs run in a loop, final state checked against the rule; the allowed result pairs are listed in the test; one manual run without the lock shows the test can fail (record it in the Completion Notes).
+  - **Refusals and leakage** (A10): messages and captured console output hold no keyword, label or coordinate; the four-field schema introspection no longer says the bell is absent: it lists five Scout fields and no argument names a user.
+  - **Query counts** (`enableQueryDebug`, `getExecutedQueryCount`): the bell write runs a fixed small number of statements in series (assert the count, never parallel).
+  - **Writer ratchet** (A9): passes on the repository, fails on a made-up offending source, and the scanned-file count is above its floor.
+  - Unchanged and green: `auth-surface.ratchet.test.ts` (no allow-list edit), `row-level-security.test.ts`, `schema-consistency`, `codegen-consistency`, `migrations-journal-order.ratchet.test.ts`, `feature-interests.test.ts` (the bell id still refused), the existing Scout store and sweep tests, `lint:invariants`, the row-count ratchet (tests delete the users they create).
+  - **Time in tests:** never assert `created_at`/`updated_at` to a value; assert "changed" or "equal to the previous value".
+- [ ] E2E (Playwright): none in part A (no screen). Part B: one scenario (B7, Task 16).
+- [ ] Part B tests (later): `ScoutBellButton` states, name, `aria-pressed`, reduced motion, size; row and editor DOM order, separate controls, no editor opening; the hook (per-filter `interest`, no flip before the answer, failed save keeps the old state); analytics: exactly one event per entry change, none for `UNCHANGED`, none for a failed request, exactly three properties; translations in both locales; focus return; the responsive-overflow, a11y and visual-audit entries.
+
+## Deliverables Checklist
+
+- [ ] Part A: the schema change, the sync, the store function, the resolver, the writer ratchet, the tests, regenerated types, contracts and infrastructure documents
+- [ ] `pnpm --filter backend lint`, `build` and the named tests pass; the row-count ratchet is green for the new files; codegen leaves no diff; `pnpm --filter web build` passes
+- [ ] Completion Notes (part A) record: the pre-coding choices as approved, the commands run with results (failures that are not this story's named), `Legal docs: no change in the API pull request` with the reason, that `CURRENT_LEGAL_VERSION` was not raised, that `architecture-diagram.md` and `high-level-overview.md` needed none, that no E2E applies yet, the manual run that shows the race test fails without the lock, the residual window, and which deferred findings were answered
+- [ ] Part B deliverables stay unchecked until part B: `ScoutBellButton`, row and editor props, document, wiring, analytics, translations, accessibility entries, browser scenario, the legal check, the UX and PRD wording
+
+## Out of Scope
+
+- Sending any notification, email or push; a notification feature of any kind (PRO, not built; owner 2026-12-30). A per-user rate limit or budget for the bell (owner 2026-12-30).
+- The navigation link to `/scout` and the Feed change: Story 16.12.
+- In part A: every file of `apps/web` except the regenerated types file; the bell button, the popup wiring, the editor and row changes, the analytics events of the web, translations, any client call or new `.graphql` document in `apps/web` (all of it is part B, unchecked above); the legal documents.
+- A change to `setFeatureInterest`, `setFeatureInterestRow` or `assertSettableFeatureId`; a migration, a new index or column; a change to `packages/domain`, `packages/shared-types` or `packages/ui` in part A; reordering filters; the cap rules.
+- No gate found a deferred item, so there is no prerequisite story key.
+
+## Definition of Done
+
+- [ ] AC satisfaction: A1 to A12 for part A; B1 to B8 for part B
+- [ ] Required tests passing (sync, store, resolver, invariants, races, leakage, ratchet)
+- [ ] Lint and type checks passing for the touched packages (`backend`, and the type-check of `web` through its build)
+- [ ] Accessibility: not applicable to part A (no UI); part B meets B2, B3 and B7
+- [ ] Legal docs: checked against `CLAUDE.md` section 8; part A `Legal docs: no change in the API pull request` (to be confirmed by the owner, choice 6); part B runs the check on its own diff
+- [ ] Architecture diagram: unchanged (no service, queue, Lambda, scraper, database, host or major library added); `high-level-overview.md` unchanged
+- [ ] Status handling: after part A dev and its review the story file and `sprint-status.yaml` stay `in-progress`; it moves to `review` only when part B is done
+
+## Completion Status
+
+- [ ] Part A implementation complete (status stays `in-progress`).
+- [ ] Part B implementation complete (status `review`).
+
+Ultimate context engine analysis completed - comprehensive developer guide created.
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Implementation Plan
+
+- Schema and codegen first, then the sync, then the store function and the change to `changeScoutFilterDeletion`, then the resolver, the tests (invariants, then races), the ratchet, then documents.
+
+### Debug Log References
+
+### Completion Notes List
+
+### File List
