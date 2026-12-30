@@ -85,8 +85,25 @@ test('parseDetectorSwitch: a valid instant is on, everything else is off', () =>
   assert.strictEqual(parseDetectorSwitch('2026-12-30T08:00:00Z')?.toISOString(), '2026-12-30T08:00:00.000Z');
   assert.strictEqual(parseDetectorSwitch(' 2026-12-30T08:00Z ')?.toISOString(), '2026-12-30T08:00:00.000Z');
   assert.strictEqual(parseDetectorSwitch('2026-12-30T15:00:00.5+07:00')?.toISOString(), '2026-12-30T08:00:00.500Z');
+  assert.strictEqual(parseDetectorSwitch('2026-12-30T23:59:59Z')?.toISOString(), '2026-12-30T23:59:59.000Z');
+  assert.strictEqual(parseDetectorSwitch('2026-12-30T00:00:00-23:59')?.toISOString(), '2026-12-30T23:59:00.000Z');
   for (const bad of [undefined, null, '', '   ', 'true', 'garbage', '2026-12-30', '2026-12-30T08:00:00', '2026-02-30T00:00:00Z']) {
     assert.strictEqual(parseDetectorSwitch(bad), null, String(bad));
+  }
+});
+
+test('parseDetectorSwitch: an hour, minute, second, month or zone offset out of range is off, never rolled over to another instant', () => {
+  for (const bad of [
+    '2026-12-30T24:00:00Z',
+    '2026-12-30T24:00Z',
+    '2026-12-30T08:60:00Z',
+    '2026-12-30T08:00:60Z',
+    '2026-13-01T08:00:00Z',
+    '2026-00-10T08:00:00Z',
+    '2026-12-30T08:00:00+24:00',
+    '2026-12-30T08:00:00+07:60',
+  ]) {
+    assert.strictEqual(parseDetectorSwitch(bad), null, bad);
   }
 });
 
@@ -276,6 +293,30 @@ test('PROGRAMME: with no umbrella in the title, or its switch off, the series de
   const sibling = cand({ eventName: 'Rama Mall Fest – Kids Run', firstDate: '2026-07-10', lastDate: '2026-07-10' });
   const plan = planGroupAssignment(named, [sibling], { ...ALL_ON, programmeTitle: null });
   assert.strictEqual(plan.action === 'create' && plan.kind, 'SERIES');
+});
+
+// --- PROGRAMME and SERIES never recruit an event with an activity type of its own ---
+
+test('PROGRAMME, SERIES same and cross account: an ungrouped candidate with an activity type is not recruited (it belongs to its main event\'s ACTIVITY group)', () => {
+  const pickupFields = { activityType: 'RACE_PACK_COLLECTION', firstDate: '2026-07-10', lastDate: '2026-07-10' } as const;
+  // same account, same series key, another date: would be a SERIES with the marathon without the guard
+  const event = facts({ eventName: 'Rama Run', firstDate: '2026-06-10', lastDate: '2026-06-10' });
+  const pickup = cand({ eventName: 'Rama Run', ...pickupFields });
+  assert.deepStrictEqual(planGroupAssignment(event, [pickup], ALL_ON), { action: 'none', reason: 'no-link' });
+  // PROGRAMME peer by title
+  const programmeEvent = facts({ eventName: 'Rama Mall Fest – Band Night' });
+  const programmePeer = cand({ eventName: 'Rama Mall Fest – Kids Run', activityType: 'REGISTRATION' });
+  assert.notStrictEqual(planGroupAssignment(programmeEvent, [programmePeer], { ...ALL_OFF, programmeTitle: T0 }).action, 'create');
+  // across accounts
+  const crossPickup = cand({ eventName: 'Rama Run', accountId: 'acc-2', similarity: 0.95, placeText: 'Gedung Sinta', ...pickupFields });
+  assert.deepStrictEqual(planGroupAssignment(event, [crossPickup], { ...ALL_OFF, seriesCrossAccount: T0 }), { action: 'none', reason: 'no-link' });
+  // a plain candidate (NONE or null) still links, and so does the event with the pickup beside it
+  const plain = cand({ eventName: 'Rama Run', firstDate: '2026-07-10', lastDate: '2026-07-10' });
+  const plan = planGroupAssignment(event, [pickup, plain], ALL_ON);
+  assert.strictEqual(plan.action === 'create' && plan.kind, 'SERIES');
+  assert.deepStrictEqual(plan.action === 'create' && plan.memberEventIds, [event.id, plain.id]);
+  const nullType = cand({ eventName: 'Rama Run', activityType: null, firstDate: '2026-07-10', lastDate: '2026-07-10' });
+  assert.strictEqual(planGroupAssignment(event, [nullType], ALL_ON).action, 'create');
 });
 
 // --- SERIES, same account ---

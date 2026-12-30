@@ -53,7 +53,9 @@ export function normalizeEventGroupName(name: string | null | undefined): string
 // Switches
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-const SWITCH_INSTANT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
+// Every field is range-checked here: `Date` reads hour 24 as the next day 00:00 and would switch a detector on a day later than written.
+const SWITCH_INSTANT_RE =
+  /^\d{4}-(?:0[1-9]|1[0-2])-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
 
 /**
  * A detector's switch is the instant it was switched on (ISO 8601 with a time and a zone). Unset, empty, a date without a time or
@@ -376,6 +378,10 @@ export function planGroupAssignment(
   if (!isSettledCountry(event)) return none('unsettled-country');
 
   const linkable = candidates.filter((c) => c.id !== event.id && c.detailLevel !== 'stub' && c.firstDate !== null && sameCountry(event, c));
+  // PROGRAMME and SERIES never recruit an ungrouped event that has an activity type of its own (a race pack pickup belongs to its main
+  // event's ACTIVITY group, AC 6): it would then be kept out of that group. A candidate already in a group stays, so that "the best link
+  // is a member of another group" still stops the event.
+  const linkableForSeries = linkable.filter((c) => c.group !== null || c.activityType === null || c.activityType === ACTIVITY_TYPE_NONE);
 
   if (event.activityType !== null && event.activityType !== ACTIVITY_TYPE_NONE) {
     return createdAfterSwitch(event.createdAt, instants.activity) ? planActivity(event, linkable) : none('detector-off');
@@ -386,19 +392,19 @@ export function planGroupAssignment(
   if (createdAfterSwitch(event.createdAt, instants.programmeTitle)) {
     const umbrella = parseUmbrellaTitle(event.eventName);
     if (umbrella !== null) {
-      last = planProgramme(event, umbrella, linkable, instants.programmeTitle);
+      last = planProgramme(event, umbrella, linkableForSeries, instants.programmeTitle);
       if (last.action !== 'none') return last;
     }
   }
 
   if (createdAfterSwitch(event.createdAt, instants.seriesSameAccount)) {
-    last = planSeriesSameAccount(event, linkable, instants.seriesSameAccount);
+    last = planSeriesSameAccount(event, linkableForSeries, instants.seriesSameAccount);
     // The best link is a member of a PROGRAMME or ACTIVITY group: one group per event, so the event is not grouped at all.
     if (last.action !== 'none' || last.reason === 'linked-group-other-kind') return last;
   }
 
   if (createdAfterSwitch(event.createdAt, instants.seriesCrossAccount)) {
-    const cross = planSeriesCrossAccount(event, linkable, instants.seriesCrossAccount);
+    const cross = planSeriesCrossAccount(event, linkableForSeries, instants.seriesCrossAccount);
     // Keep the more telling reason when an earlier detector ran and found nothing.
     last = cross.action === 'none' && last.action === 'none' && last.reason !== 'detector-off' ? last : cross;
   }
