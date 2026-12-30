@@ -90,8 +90,8 @@ Short, everyday Indonesian. "Jenis acara" (what form it takes) replaces "Tipe"; 
 
 - A keyword matches the event name, performers, location and **the name of any schedule**. Performers are searched on every schedule too, not only the main one. A `#` phrase still matches hashtags only.
 - The keyword rule is shared, so the AI filter's keyword and Scout filters widen with it.
-- With no time choice, order stays FR162: running events first, by end date.
-- With a time choice, events that start inside it come first; events that started before it follow under "Sudah berlangsung". `[ASSUMPTION]`
+- With no time choice, order stays FR162, the endpoint's default: running events first, by end date (owner, 2026-12-30). The mockup shows them last; this file wins.
+- With a time choice, events that start inside it come first; events that started before it follow under "Sedang berlangsung". `[ASSUMPTION]`
 - Group headings appear only on date-ordered lists, never on the personal Discovery order.
 
 ## Interaction Primitives
@@ -124,5 +124,4 @@ Tap to choose; no swipe or long press is needed. Time chips scroll sideways on a
 
 ## Open Questions
 
-1. **Running events.** FR162 (owner, 2026-12-30) puts them first; the mockup shows them last. Keep FR162 when no time is chosen, or move them down everywhere?
-2. **Downstream.** The PRD needs the new time choices and the schedule-name search. The filter drawer's prototype frames and parity gate are replaced by frames of this mockup.
+1. **Downstream.** The PRD needs the new time choices and the schedule-name search. The filter drawer's prototype frames and parity gate are replaced by frames of this mockup.

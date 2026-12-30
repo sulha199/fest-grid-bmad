@@ -218,10 +218,10 @@ function renderList(){
   const from = r ? r[0] : TODAY;
   const starting=found.filter(e=>e.from>=from).sort((a,b)=>a.from.localeCompare(b.from));
   const running=found.filter(e=>e.from<from).sort((a,b)=>a.to.localeCompare(b.to));
-  const head = r ? 'Mulai '+nice(r[0]) : 'Akan datang';
-  $('list').innerHTML =
-    (starting.length?`<h2 class="group mono">${head}</h2>${grid(starting)}`:'') +
-    (running.length?`<h2 class="group mono">Sudah berlangsung</h2>${grid(running)}`:'');
+  const soon = starting.length?`<h2 class="group mono">${r ? 'Mulai '+nice(r[0]) : 'Akan datang'}</h2>${grid(starting)}`:'';
+  const now = running.length?`<h2 class="group mono">Sedang berlangsung</h2>${grid(running)}`:'';
+  // FR162: running events first by default; with a time choice, events that start in it come first.
+  $('list').innerHTML = r ? soon+now : now+soon;
 }
 function chip(label,on,data){ return `<button class="chip" aria-pressed="${on}" ${data}>${on&&!data.startsWith('data-time')?'✓ ':''}${esc(label)}</button>`; }
 function accordion(key,label,value,set,body){
