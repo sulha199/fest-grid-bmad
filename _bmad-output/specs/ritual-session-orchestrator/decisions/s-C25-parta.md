@@ -78,3 +78,7 @@ Start condition checked by the root on 2026-12-30: `resolve-slice` accepts C25; 
 ### Extra follow-up round, 2026-12-30 (root, on the owner's autopilot delegation)
 
 - The six open patch items of "Review Findings (round 2)" are fixed in one extra follow-up round (`--extra-followup 16.11`), followed by one third review. They are text and test hardening; none changes an acceptance criterion, the scope, the architecture or a recorded decision. (root, under "Autopilot for slice C25")
+
+### After the third review, 2026-12-30 (root, on the owner's autopilot delegation)
+
+- The four open patch items of "Review Findings (round 3)" are fixed in one more fix pass outside the pipeline, then lint and the backend tests run and the root checks only the changes of that pass; there is no fourth review. This follows what the owner chose for Story 16.10 (`decisions/s-C24.md`, "After the third review of 16.10"). The items are text and test hardening; none changes an acceptance criterion, the scope, the architecture or a recorded decision. (root, under "Autopilot for slice C25")
