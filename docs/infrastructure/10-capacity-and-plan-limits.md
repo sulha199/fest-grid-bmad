@@ -5,7 +5,7 @@ Written for the public announcement (Story 17.4). Figures are from 2026-12-29 an
 ## In short
 
 - For a launch of about 100 people the API has room: 900 test requests gave no HTTP or GraphQL error, at about 45 Discovery reads a second.
-- The 500 ms read budget holds for one reader at a time. With 20 warm requests in flight the p95 is 519 ms; with 50 it is 1.2 s. The first requests of a burst took up to 3 s.
+- The 500 ms read budget holds for one reader at a time. With 20 warm requests in flight the p95 is 519 ms; with 50 it is 1.2 s. The first requests of a burst took up to 3 s. These are the figures of 29 December, before the Discovery rotation: after it the server's own read time under the same test fell from a p95 of 976 ms to 240 ms (see "After the Discovery rotation"). The measurement from outside Indonesia was not repeated.
 - A personal build is far inside its 2 s budget on a local database. In production it took 443 to 691 ms (read on 2026-12-30).
 - Nothing tells anyone when AWS costs rise: there is no budget alarm.
 - **AWS is on the free plan and its access ends.** Read by the owner on 2026-12-30: USD 97.32 of credits and 53 days left (about 2027-02-21). It is not charged, but access stops when either runs out: upgrade to a paid plan before that.
@@ -41,6 +41,50 @@ The web's own first request (10 events, anonymous), 100 requests in each pass, w
 - **The API runs in `us-east-1`.** A visitor in Indonesia adds a long network round trip to each request. It was not measured.
 
 This run counted HTTP and GraphQL errors only. `apps/backend/scripts/load-test-discovery.ts` now also fails an answer that is not the anonymous list; a two-request check with it at 11:01 UTC got that list.
+
+## After the Discovery rotation (30 December 2026)
+
+Measured after PR #588 was deployed (12:23 UTC): the shared list now holds every event of the 60-day window and each read orders it for the device. The same script and levels as above (`load-test-discovery.ts`, 900 requests, 600 of them reads) ran from 12:24 to 12:30 UTC. No request failed, and the API log had no `ERROR` line.
+
+**Server time, from the API Lambda's log.** It does not depend on where the test runs from. The earlier run's reads are in the same log at 10:45 UTC on 29 December.
+
+| Server time | Before | After |
+|---|---|---|
+| Discovery read (`discovery_read`), p50 / p95 | 299 / 976 ms | 29 / 240 ms |
+| Lambda invocation (reads and control), p50 / p95 | 58 / 958 ms | 34 / 145 ms |
+| New Lambdas started during the run | 47 | 25 |
+| Highest memory used, of 1,024 MB | 273 MB | 282 MB |
+
+The test sends one identical request, so after the change almost every read is answered from the 60 s cache; before it there was no cache. Separate small samples of the other paths, server p50 / p95:
+
+| Read | Requests | Server time |
+|---|---|---|
+| First visit | 20 | 22 / 75 ms |
+| Return visit, 200 seen keys | 20 | 19 / 51 ms |
+| Return visit with a location | 20 | 27 / 179 ms |
+| With a location, nothing cached | 8 | 167 / 233 ms |
+
+**From Indonesia, direct to the API.** Not comparable with the table above this section, which was measured from another place.
+
+| In flight | Read, first pass p50 / p95 | Read, second pass p50 / p95 | Control p50 / p95 | Reads a second (second pass) | Errors |
+|---|---|---|---|---|---|
+| 1 | 1222 / 1264 ms | 1217 / 1266 ms | 736 / 759 ms | 0.9 | 0 |
+| 20 | 1224 / 3893 ms | 530 / 1258 ms | 278 / 749 ms | 22 | 0 |
+| 50 | 1209 / 1339 ms | 806 / 1259 ms | 469 / 755 ms | 42 | 0 |
+
+- **One reader went from 1.02 s to 1.22 s on this path.** The answer now carries 600 ids: 46 KB, of which the ids are 24 KB, and API Gateway does not compress it.
+- **Through the web's `/api/graphql` route, which is what a browser uses,** the same answer is 17 KB (Brotli) and took 0.69 to 0.74 s warm, 1.8 s on the first request (three requests).
+- **The shared list held 1,165 events after its first build** (today 536, next 7 days 770, 240 starting soon), up from 356. The build took 2.05 s; the request that started it, the first after the deploy, waited 5.8 s.
+- **Not measured:** the signed-in personal list and its build (none ran after the deploy), the refresh of a used-up list, and the throughput limit from the same place as on 29 December.
+
+**To measure again after a change,** from `apps/backend`, off-peak and while no deploy runs. The URL and the log group are read from the AWS account and are never committed.
+
+```
+npx tsx scripts/load-test-discovery.ts --url <GraphQL URL>
+npx tsx scripts/measure-discovery-read.ts --url <GraphQL URL> --log-group <API Lambda log group>
+```
+
+The first is the load test (compare its server time with the table above, over the same minutes of the API log). The second times the other read paths one request at a time, prints their server time and checks that the rotation works.
 
 ## Personal build
 
