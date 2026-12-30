@@ -82,3 +82,8 @@ Start condition checked by the root on 2026-12-30: `resolve-slice` accepts C25; 
 ### After the third review, 2026-12-30 (root, on the owner's autopilot delegation)
 
 - The four open patch items of "Review Findings (round 3)" are fixed in one more fix pass outside the pipeline, then lint and the backend tests run and the root checks only the changes of that pass; there is no fourth review. This follows what the owner chose for Story 16.10 (`decisions/s-C24.md`, "After the third review of 16.10"). The items are text and test hardening; none changes an acceptance criterion, the scope, the architecture or a recorded decision. (root, under "Autopilot for slice C25")
+
+### Merge conflicts with `master`, 2026-12-30 (owner)
+
+- Question: merging `origin/master` conflicts in `backlog.yaml` (both sides appended new rows) and in the story file of 16.11 (master holds only the copy of the claim, pull request 596, identical to this branch's claim commit). May the root resolve them by keeping all rows and the branch's newer story file?
+- Answer: "Ya, juga seterusnya" (owner, 2026-12-30): resolve now, and resolve these two kinds the same way without asking again, in 16.11 part B and in 16.12. `sprint-status.yaml` keeps its rule of `CLAUDE.md` section 6. Any other conflict still goes to the owner.
