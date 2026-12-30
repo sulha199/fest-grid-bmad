@@ -564,7 +564,7 @@ Scout is a page where a signed-in user saves up to three filters once and then o
 *   **Personalization Opt-in (FR168):** personalized discovery is opt-in, through an optional, unchecked box with an 18+ confirmation, recorded and withdrawable. No birth date is stored.
 *   **Analytics Identity (FR169, built, Story 17.2):** signing out resets the analytics identity.
 
-### 3.25 Search and Filter Redesign (added 2026-12-30; FR170 to FR173) **[PLANNED: no epic yet; not yet built]**
+### 3.25 Search and Filter Redesign (added 2026-12-30; FR170 to FR173) **[PLANNED: Epic 18; not yet built]**
 
 The users are not technical: every control says what it does in everyday words, and choosing comes before typing. It applies to the event lists of Discovery, Feed, Favorites and the account page. Scout and the embeddable widget keep their own controls; only the keyword rule (FR172) changes for them. Layout, copy and detailed behaviour are in the UX specification `ux-designs/ux-festgrid-2026-12-30/` (`EXPERIENCE.md`, `DESIGN.md`).
 

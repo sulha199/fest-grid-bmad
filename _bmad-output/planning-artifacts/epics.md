@@ -7,6 +7,8 @@ inputDocuments: [
   "design-artifacts/UX-festgrid-run-1/EXPERIENCE.md",
   "design-artifacts/UX-wizard-page-run-1/DESIGN.md",
   "design-artifacts/UX-wizard-page-run-1/EXPERIENCE.md",
+  "_bmad-output/planning-artifacts/ux-designs/ux-festgrid-2026-12-30/DESIGN.md",
+  "_bmad-output/planning-artifacts/ux-designs/ux-festgrid-2026-12-30/EXPERIENCE.md",
   "_bmad-output/project-context.md",
   "docs/infrastructure/index.md"
 ]
@@ -382,6 +384,10 @@ This document provides the complete epic and story breakdown for festgrid, decom
 - FR167: Epic 17 - Public Launch Readiness (Stories 17.1 and 17.1a; PRD 3.24, added 2026-12-27, planned)
 - FR168: Epic 17 - Public Launch Readiness (Stories 17.1 and 17.1a; PRD 3.21 and 3.24, added 2026-12-27, planned)
 - FR169: Epic 17 - Public Launch Readiness (Story 17.2; PRD 3.24, added 2026-12-27, planned)
+- FR170: Epic 18 - Search and Filter Redesign (Story 18.4; PRD 3.25, added 2026-12-30, planned)
+- FR171: Epic 18 - Search and Filter Redesign (Stories 18.3, 18.4, 18.5; PRD 3.25, added 2026-12-30, planned)
+- FR172: Epic 18 - Search and Filter Redesign (Stories 18.1, 18.2; PRD 3.25, added 2026-12-30, planned)
+- FR173: Epic 18 - Search and Filter Redesign (Story 18.6; PRD 3.25, added 2026-12-30, planned)
 
 ## Epic List
 
@@ -8276,3 +8282,114 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** the plan limits of Vercel, Supabase (with the pooler connections, one per API Lambda), AWS (Lambda concurrency, API Gateway), PostHog and Geoapify, current use and the alert path are written down. The infrastructure code has no budget alarm.
 
 **Depends on:** none.
+
+## Epic 18 (Search and Filter Redesign) — feature epic
+
+**Source:** PRD Section 3.25 (FR170 to FR173); spine AD-77 to AD-79 (with AD-20, AD-33, AD-58, AD-65, AD-73, AD-74); UX `ux-designs/ux-festgrid-2026-12-30/` (`EXPERIENCE.md`, `DESIGN.md`, `mockups/search-filter-mode.html`; the text wins over the mockup); owner decisions of 2026-12-30. **Planned, not yet built.**
+
+### Epic 18: Search and Filter Redesign
+
+**Capability:** A person who is not technical finds an event by any name they remember, the event's or one of its schedules', and narrows the list with plain choices in one place that is easy to open and to close.
+**FRs covered:** FR170, FR171, FR172, FR173.
+**Order:** 18.1, then 18.2 once the 18.1 API deploy is green. 18.3 and 18.4 do not need 18.1; 18.3 comes after 18.2 (both edit the shared query builder). 18.4 after 18.3, 18.5 and 18.6 after 18.4.
+**For every story:** a story that changes what the web renders uses a `-preview` branch (`CLAUDE.md` section 7); UI meets WCAG 2.2 AA with the three suites, in English and Indonesian; every story checks `CLAUDE.md` section 8. Scout and the widget keep their own controls; only the keyword rule changes for them. Read the "Planned changes in flight: Epic 11 and Epic 12" block of `project-context.md` before touching the list query.
+
+### Story 18.1: Answer a text search over every schedule name and performer, with indexes
+
+**Process tier:** Full.
+
+**As a** user, **I want** the search to be quick even though it now looks through every schedule, **so that** finding an event by a session name does not make the list slow.
+
+**Acceptance Criteria:**
+
+*   **Given** a query condition with the leaf `textSearch` `contains` a word, **then** the API returns every visible event whose name, location, any schedule name or any schedule performer contains it, ignoring case, including schedules that are not the main one; an event is returned once (AD-77 rule 2).
+*   **And** the server answers the leaf as `events.id IN` a `UNION` of one id select per searched part, never an `OR` of those parts.
+*   **And** a migration adds `pg_trgm` GIN indexes on `events.location`, `schedules.title` and the schedule performers (an `IMMUTABLE` function joining the array with a line break); `events.event_name` already has one. The query uses the indexed expressions (AD-77 rules 3 and 4).
+*   **And** every field map that serves events answers `textSearch`, with a test that fails for one that does not, because an unknown field is dropped silently and would match everything.
+*   **And** everything the old name, performers and location condition matched is still matched (parity test), and a negated leaf keeps events with no location.
+*   **And** `explain-events-queries.ts` shows the indexes used by the real list query; the measured times for a rare, a common and a two-character word are written in the Completion Notes.
+*   **And** nothing a current client sends changes its result.
+
+**Depends on:** none. **Note:** API only. It must be deployed before 18.2 is merged (AD-77 rule 5).
+
+### Story 18.2: Find an event by a schedule name everywhere
+
+**Process tier:** Light.
+
+**As a** user, **I want** typing the name of a session or a performer to find its event, **so that** I do not have to remember the event's own name.
+
+**Acceptance Criteria:**
+
+*   **Given** a keyword without `#`, **then** the shared query builder sends the single leaf of 18.1, so the event lists, Scout filters (including an excluded keyword) and the AI filter's keyword widen together; a `#` phrase still matches hashtags only.
+*   **And** a match in a schedule that is not an event day (for example a registration) finds the event but does not change which dates the time choices and the order use: those stay the event-day display dates (AD-58).
+*   **And** the placeholder reads "Search events, schedules, places…" / "Cari acara, jadwal, tempat…"; result cards are unchanged and do not say what matched.
+*   **And** the search end-to-end specs cover a schedule name and a performer of a schedule that is not the main one.
+
+**Depends on:** 18.1 deployed.
+
+### Story 18.3: Choose Today, Tomorrow, Weekend or a date
+
+**Process tier:** Full.
+
+**As a** user, **I want** to jump straight to the day I mean, **so that** I do not scroll past earlier days.
+
+**Acceptance Criteria:**
+
+*   **Given** an event list, **then** the time choices are Any, Today, Tomorrow, Weekend and Date (one day, today or later, never a range), in the existing filter control; "Next 7 days" is not offered. Scout and saved AI filters keep their own values.
+*   **And** `?temporal=` accepts `TODAY`, `TOMORROW`, `WEEKEND` or `yyyy-mm-dd`; any other value, a past date and `NEXT_7_DAYS` open as Any and the key is dropped with `replace` (AD-78 rule 1).
+*   **And** one domain builder makes the conditions; Weekend is Scout's weekend rule, moved where both use it; days are the viewer's (FR140).
+*   **And** every header time condition, Today included, is wrapped in a one-child `or`, so the list keeps the default order (FR162) with running events first; a test asserts that no header value pins an exact date. The calendar's own day fetch is unchanged, and a calendar view hides the time choices as today.
+*   **And** only Any and Today read a Discovery bucket; Tomorrow, Weekend and a date show the date-ordered list, and no unknown value falls through to Any.
+*   **And** the server still builds and serves the Next 7 days bucket for older clients (`IDEA-261230-n7d`).
+
+**Depends on:** 18.2 (same builder). **Note:** changes today's behaviour of "Today" combined with a search or filter (owner, 2026-12-30).
+
+### Story 18.4: Open search from the header and filter in one panel
+
+**Process tier:** Full.
+
+**As a** user on a phone, **I want** one clear place to search and filter that I can easily open and close, **so that** I notice it and do not get stuck in it.
+
+**Acceptance Criteria:**
+
+*   **Given** Discovery, Feed, Favorites and the account page, **then** the filter bar and its drawer are gone; on a phone or tablet the header holds logo, app name, search button and column toggle, and fits 320 px. The widget keeps its field and search only.
+*   **And** the search button opens search mode over the page and the tab bar: back, keyword field, column toggle; time, location, event type and topic (the existing controls); a sticky footer with the AI filter (behaviour unchanged), Reset and "Show {n} events" ("Show events" while counting).
+*   **And** on a phone or tablet no input takes focus; on desktop the field is in the header, takes focus when the page loads with the panel closed, and a click or typing drops the panel below it over a shaded page.
+*   **And** every choice applies at once; "Show {n} events" closes the panel; Reset clears keyword and filters and keeps the panel open; with no result the button reads "Show 0 events" and still closes.
+*   **And** with the panel closed and a keyword or filter set, the header shows back, field, column toggle, "Edit filters" and one removable tag per filter; removing the last one with an empty field returns to the normal header.
+*   **And** one hook owns the filter history writes: a filter change adds no Back step; Back from the open panel closes it and keeps the choices; Back from the results clears keyword and filters; returning from an event keeps the search (AD-79 rule 2).
+*   **And** the panel is on the `Overlay-modal` tier, a modal dialog on a phone (focus inside, page behind inert, focus returned on close); popups open above it, a toast shown while it is open is visible, and the drawer's `aboveChrome` use is removed (AD-33, AD-79 rule 3).
+*   **And** controls are at least 44 px, icon buttons have spoken names and the result count is announced.
+*   **And** the look follows the mockup; the parity frames and end-to-end helpers of the old drawer are replaced; Back and the keyboard are checked on a real phone before merge.
+
+**Depends on:** 18.3.
+
+### Story 18.5: Make location, event type and topic easy to choose
+
+**Process tier:** Light.
+
+**As a** user, **I want** filters in everyday words that I can clear one at a time, **so that** a long list of choices does not overwhelm me.
+
+**Acceptance Criteria:**
+
+*   **Given** the panel, **then** event type ("Jenis acara") and topic ("Topik") are two collapsed rows showing the chosen labels or "All", one open at a time, several values each.
+*   **And** a row with a choice has a "Clear" button for that row only, open or closed.
+*   **And** topic opens on the chosen values plus Music, Food and drink, Arts and culture, Family and kids, Sports, Education, Fashion and beauty, Technology; "See all topics" shows all, grouped as in `EXPERIENCE.md`. A test fails when a category is missing from the groups.
+*   **And** filter chips carry no category colour and state their choice to assistive technology.
+*   **And** location is one row and the popup uses the wording of `EXPERIENCE.md`; choices, distance range, permission, saved places and sign-in behave as today.
+
+**Depends on:** 18.4.
+
+### Story 18.6: Offer the AI filter through the coming-soon popup
+
+**Process tier:** Small.
+
+**As a** user, **I want** the AI filter button to behave like the other PRO buttons, **so that** I understand it is coming and can ask to be told.
+
+**Acceptance Criteria:**
+
+*   **Given** `AI_FILTER_ENTRY_AVAILABLE` is off, **then** the button with its PRO mark opens the shared coming-soon popup with its "Tell me when it is ready" switch, feature id `ai_filter` and surface `event_search_panel` (AD-74, AD-79 rule 4); a signed-out visitor is asked to sign in first.
+*   **And** the id and surface are in the closed lists of `shared-types`, the API first (two pull requests; no database migration).
+*   **And** with the switch on, the real AI filter opens as today and an active one is one removable tag.
+
+**Depends on:** 18.4.
