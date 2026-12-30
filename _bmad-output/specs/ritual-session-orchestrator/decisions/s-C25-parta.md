@@ -62,3 +62,9 @@ Start condition checked by the root on 2026-12-30: `resolve-slice` accepts C25; 
 - The root session answers the gates, the review questions and the need for one extra follow-up round itself, from the recorded decisions and the project documents. It asks the owner when an acceptance criterion, the scope, the architecture or a recorded decision would have to change, or production data would be deleted or rewritten. (owner; root reading)
 - A red check, a review layer that did not run or a merge conflict that no rule covers is not merged over; the root reports it.
 - This covers slice C25 only. Slice C26 (Story 16.12) is not started by it.
+
+### Continuation, 2026-12-30 (owner)
+
+- "jika story selesai, auto lanjut ke story epic 16 selanjutnya dengan mode autopilot yang sama. mulai di sesi baru jika context sudah terlalu besar" (owner, 2026-12-30, chat of the root session). In English: when the story is done, go on to the next Epic 16 story in the same autopilot mode; start a new session if the context has grown too large.
+- The next story is 16.12 (slice C26). This replaces "Slice C26 (Story 16.12) is not started by it" above. (owner; root reading of which story is next)
+- Story 16.12's own condition stays: its pull request is merged "when the Scout page works in production" (`epics.md`, "Story 16.12"; AD-75 rule 3). The root asks the owner to confirm that before it merges, unless it can verify it itself.
