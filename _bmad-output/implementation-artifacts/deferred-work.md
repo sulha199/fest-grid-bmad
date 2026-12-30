@@ -2077,3 +2077,9 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - source_spec: `_bmad-output/implementation-artifacts/13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions.md`
   summary: Low, cosmetic items of the Event groups tab: pagination meta shows the earlier page's values after the last row of a later page is dissolved; `formatDay` shows a raw string for a datetime or month value; a rename that trims to the same name returns with no message; client name counting does not mirror server normalisation; event hrefs do not URL-encode the slug; fixed `id` on the members heading; `event-groups-mock-state.ts` imports `vitest` under `src/a11y/`. (The second history entry on a tab change was fixed in the extra follow-up round of part B: one `useQueryStates` update.)
   evidence: `apps/web/src/app/[locale]/moderator/tools/event-groups-*.ts(x)`, `apps/web/src/a11y/event-groups-mock-state.ts`. None breaks AC 16 or loses data.
+
+## Deferred from: mobile filter drawer layering fix (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-mobile-filter-drawer-under-tab-bar.md`
+  summary: The sticky header card (`z-10`) and the ambient banner (`z-20`) use bare Local-tier classes without owning an `isolate`, which AD-33 does not allow; the ratchet only catches raw `z-40` and `z-50`.
+  evidence: `packages/ui/src/core/app-header.tsx`, `packages/ui/src/core/app-shell/AppShell.tsx` (banner wrapper). A related cosmetic edge: with a short drawer open the user menu's backdrop (`z-chrome`) does not dim the raised header.

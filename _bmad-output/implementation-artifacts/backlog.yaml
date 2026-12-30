@@ -5231,3 +5231,17 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:moderation],
      note: "Deferred from: bmad-code-review Story 13.1 part B, round 2 (2026-12-30). 1 batch of related findings, all low."}
+
+  FIND-261230-s70:
+    {type: finding, status: backlog, created: 2026-12-30, impact: latent, effort: s,
+     title: "Sticky header and ambient banner use bare z-10 and z-20 outside the AD-33 tiers",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui],
+     note: "Deferred from: mobile filter drawer layering fix (2026-12-30). 1 finding."}
+
+  IDEA-261230-n7d:
+    {type: idea, status: backlog, created: 2026-12-30, impact: latent, effort: s,
+     title: "Stop building the Next 7 days Discovery bucket once no client reads it",
+     ref: [planning-artifacts/festgrid-architecture-spine.md],
+     touches: [app:backend, pkg:database],
+     note: "AD-78 rule 6 (owner, 2026-12-30): after the search redesign is out and older clients have gone."}

@@ -2685,7 +2685,7 @@ development_status:
   16-8-create-and-edit-a-filter: done
   16-9-keep-the-list-on-the-device-and-re-check-it: done
   16-10-show-the-scout-page: done
-  16-11-ask-for-notifications-per-filter-with-a-bell: backlog
+  16-11-ask-for-notifications-per-filter-with-a-bell: in-progress
   16-12-put-scout-in-the-navigation-and-give-the-feed-to-moderators: backlog
   epic-16-retrospective: optional
 
@@ -2696,6 +2696,15 @@ development_status:
   17-3-harden-what-a-technical-audience-will-probe: done
   17-4-check-capacity-and-plan-limits: done
   epic-17-retrospective: optional
+  # Added 2026-12-30: Search and Filter Redesign (PRD 3.25, FR170 to FR173; spine AD-77 to AD-79).
+  epic-18: backlog
+  18-1-answer-a-text-search-over-every-schedule-name-and-performer: backlog
+  18-2-find-an-event-by-a-schedule-name-everywhere: backlog
+  18-3-choose-today-tomorrow-weekend-or-a-date: backlog
+  18-4-open-search-from-the-header-and-filter-in-one-panel: backlog
+  18-5-make-location-event-type-and-topic-easy-to-choose: backlog
+  18-6-offer-the-ai-filter-through-the-coming-soon-popup: backlog
+  epic-18-retrospective: optional
 
 action_items:
   - id: correct-course-2026-09-02-1
