@@ -680,8 +680,8 @@ only, not a parity contract; the tokens and the rules above win).*
 The page a group box of the detail page opens. It lists the group's **active** members; every member is reachable
 (PRD 3.20).
 
-- **Shell:** the app header and the bottom tab bar, as on an account page. No filter bar, no view tabs, and no back or
-  share button of its own.
+- **Shell:** the app header and the bottom tab bar, as on an account page. No search button (owner, 2026-12-30; the filter
+  bar no longer exists after Epic 18), no view tabs, and no back or share button of its own.
 - **Title block:** a kind tag, the group name as the `h1`, and one line.
 
 | Group | Tag (ID / EN) | Line |
