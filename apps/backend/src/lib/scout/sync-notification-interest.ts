@@ -18,8 +18,11 @@ export const SCOUT_NOTIFICATION_FEATURE_ID: ComingSoonFeatureId = 'scout_filter_
  */
 export async function syncScoutNotificationInterest(tx: DbTransaction, userId: string): Promise<FeatureInterestChange> {
   // `execute` returns the rows as an array with the postgres.js driver (the pattern of the other raw reads in this app).
-  const [row] = (await tx.execute(
+  const rows = (await tx.execute(
     sql`select exists (select 1 from ${scoutFilters} where ${and(eq(scoutFilters.userId, userId), eq(scoutFilters.notificationRequested, true), activeOnly(scoutFilters))}) as interested`,
-  )) as unknown as Array<{ interested: boolean }>;
-  return setFeatureInterestRow(tx, { userId, featureId: SCOUT_NOTIFICATION_FEATURE_ID, interested: row?.interested === true });
+  )) as unknown as Array<{ interested?: unknown }>;
+  // An unexpected result shape must never read as "no bell": that would silently remove a valid entry. The message is fixed text.
+  const interested = Array.isArray(rows) ? rows[0]?.interested : undefined;
+  if (typeof interested !== 'boolean') throw new Error('syncScoutNotificationInterest: the bell read returned no boolean row');
+  return setFeatureInterestRow(tx, { userId, featureId: SCOUT_NOTIFICATION_FEATURE_ID, interested });
 }

@@ -72,4 +72,21 @@ test('syncScoutNotificationInterest (real database)', async (t) => {
     assert.strictEqual(await sync(b), 'UNCHANGED');
     assert.strictEqual(await entries(a), 1);
   });
+
+  await t.test('an unexpected result shape throws and never removes a valid entry', async () => {
+    const user = await mk('shape');
+    await addFilter(user, true);
+    assert.strictEqual(await sync(user), 'CREATED');
+    for (const shape of [[], undefined, [{}], [{ interested: 'true' }], [{ interested: null }], { rows: [] }]) {
+      await assert.rejects(
+        db.transaction(async (tx) => {
+          await lockUserRow(tx, user);
+          const fake = { execute: async () => shape } as unknown as typeof tx;
+          return syncScoutNotificationInterest(fake, user);
+        }),
+        /returned no boolean row/,
+      );
+    }
+    assert.strictEqual(await entries(user), 1, 'the entry is still there');
+  });
 });

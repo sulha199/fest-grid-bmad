@@ -131,19 +131,34 @@ test('Scout bell (yoga + real database)', async (t) => {
     assert.strictEqual(await entryCount(userA.id), 0);
   });
 
-  await t.test('A6: a restore refused at the cap leaves the entry and the filter as they were', async () => {
+  await t.test('A6: a restore refused at the cap leaves the entry and the filter as they were (a rollback, not a sync never reached)', async () => {
     as(userA);
     await clear(userA.id);
     const first = await make('cap-first');
     await bell(first, true);
     await gql(DELETE, { id: first, action: 'DELETE' });
     assert.strictEqual(await entryCount(userA.id), 0);
-    await make('cap-2');
+    // Another active bell keeps the entry at 1 across the refused restore. If the restore's transaction committed its sync (or the sync ran
+    // and was not rolled back), the entry would still be 1, so the filter row and the entry are both read: the restored filter stays deleted
+    // AND the entry stays exactly as it was. A bell turned off in the same test (below) proves the sync is rolled back, not merely skipped.
+    const other = await make('cap-2');
+    await bell(other, true);
+    assert.strictEqual(await entryCount(userA.id), 1);
     await make('cap-3');
     await make('cap-4'); // the cap is 3, so the deleted one cannot come back
     const refused = await gql(DELETE, { id: first, action: 'RESTORE' });
     assert.strictEqual(refused.errors[0].extensions.code, 'SCOUT_FILTER_CAP_REACHED');
-    assert.strictEqual(await entryCount(userA.id), 0, 'no entry was made');
+    assert.strictEqual(await entryCount(userA.id), 1, 'the entry the other bell owns is untouched');
+    const stillDeleted = await rowOf(first);
+    assert.ok(stillDeleted.deletedAt, 'still deleted');
+    assert.strictEqual(stillDeleted.notificationRequested, true, 'its bell value is kept');
+    await assertEntryMatchesBells(userA.id, 'after the refused restore');
+    // Now the only active bell goes off: the entry is 0, and a refused restore of the bell-on filter must not bring it back to 1.
+    await bell(other, false);
+    assert.strictEqual(await entryCount(userA.id), 0);
+    const refusedAgain = await gql(DELETE, { id: first, action: 'RESTORE' });
+    assert.strictEqual(refusedAgain.errors[0].extensions.code, 'SCOUT_FILTER_CAP_REACHED');
+    assert.strictEqual(await entryCount(userA.id), 0, 'a refused restore never creates the entry');
     assert.ok((await rowOf(first)).deletedAt, 'still deleted');
   });
 
@@ -259,6 +274,7 @@ test('Scout bell (yoga + real database)', async (t) => {
     console.error = (...a: unknown[]) => { logged.push(a.map(String).join(' ')); };
     console.warn = (...a: unknown[]) => { logged.push(a.map(String).join(' ')); };
     const messages: string[] = [];
+    const secrets = [SECRET_KEYWORD, SECRET_LABEL, '-6.1234', '106.5678', id];
     try {
       await gql(DELETE, { id, action: 'DELETE' });
       messages.push((await gql(BELL, { id, requested: true })).errors[0].message);
@@ -270,13 +286,33 @@ test('Scout bell (yoga + real database)', async (t) => {
       // a user who is gone: the session is valid but the row is not
       mockUser = { userId: '00000000-0000-4000-8000-00000000abcd', role: 'user' };
       messages.push((await gql(BELL, { id, requested: true })).errors[0].message);
+      // the database-error path: a driver failure whose own text carries the filter's keyword, label and coordinates
+      as(userA);
+      const liveId = (await gql(CREATE, { input: { keyword: SECRET_KEYWORD } })).data.createScoutFilter.id;
+      const realTransaction = db.transaction;
+      (db as any).transaction = async () => {
+        throw Object.assign(new Error(`insert failed for ("${SECRET_KEYWORD}", "${SECRET_LABEL}", -6.1234, 106.5678, ${liveId})`), { code: '23514' });
+      };
+      try {
+        const failed = await gql(BELL, { id: liveId, requested: true });
+        assert.strictEqual(failed.errors[0].extensions.code, 'INTERNAL_SERVER_ERROR');
+        assert.strictEqual(failed.errors[0].message, 'Scout filter could not be saved');
+        messages.push(failed.errors[0].message);
+        messages.push(JSON.stringify(failed));
+      } finally {
+        (db as any).transaction = realTransaction;
+      }
+      assert.ok(logged.some((l) => l.includes('SQLSTATE 23514')), 'the SQLSTATE code alone is logged');
+      secrets.push(liveId);
     } finally {
       console.log = originals.log;
       console.error = originals.error;
       console.warn = originals.warn;
     }
+    // the bell value is a request, not a secret, but no message or log line may state it either ("requested", the boolean, the column name)
     for (const text of [...messages, ...logged]) {
-      for (const secret of [SECRET_KEYWORD, SECRET_LABEL, '-6.1234', '106.5678', id]) assert.ok(!text.includes(secret), `leaked ${secret}: ${text}`);
+      assert.ok(!/notification_requested|notificationRequested|requested["']?\s*[:=]\s*(true|false)/i.test(text), `bell value in output: ${text}`);
+      for (const secret of secrets) assert.ok(!text.includes(secret), `leaked ${secret}: ${text}`);
     }
   });
 

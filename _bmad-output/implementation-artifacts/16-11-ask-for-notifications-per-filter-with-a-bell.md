@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.11
 - Story key: `16-11-ask-for-notifications-per-filter-with-a-bell`
-- Status: in-progress (part A developed 2026-12-30; part B not started; the story stays `in-progress` until part B is done)
+- Status: in-progress (part A developed 2026-12-30, follow-up round after review done 2026-12-30; part B not started; the story stays `in-progress` until part B is done)
 - Process tier: Full (database write, GraphQL schema)
 - Slice: C25, **two pull requests, API first** (`scout-shared-contracts.md` 12; epics, "For every story"). **Part A** (batch `s-C25-parta`, this batch) is the **API half**: `setScoutFilterNotification`, the sync of the `scout_filter_notification` entry, their tests. **Part B** is the web half (button, popup wiring, editor and row changes, analytics, translations, the web `.graphql` document), started only after the part A pull request is merged and its `deploy-infrastructure` job on `master` is green. Part B's tasks stay **unchecked** in this file until part B runs. (Source: `decisions/s-C25-parta.md`.)
 - Status after part A dev: `in-progress`. Status after part A review: `in-progress` (the story is not `review` until part B is done). (Source: `decisions/s-C25-parta.md`, "Story 16.11".)
@@ -350,6 +350,7 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, 2026-12-30, batch `s-
 - **No E2E applies yet** (no screen); part B owns the browser scenario.
 - **Residual window:** between part A's deploy and part B's, the bell can be written only by a direct API call; nothing is sent in any case.
 - **Deferred findings answered:** the 16.5 writer-ratchet finding (answered by `feature-interest-writers.ratchet.test.ts`) and the 16.5 per-user throttle finding (accepted for the API, owner 2026-12-30, backlog `IDEA-261230-6uw`); both are marked in `deferred-work.md`.
+- **Follow-up round (2026-12-30), 4 review patches:** (1) `3-database.md` and `2-backend.md` stale sentences fixed; (2) `syncScoutNotificationInterest` throws a fixed-message error unless the read is one row with a boolean; (3) A6 refused-restore test keeps another bell on (entry 1 across the refusal) and checks a second refusal with entry 0; (4) A10 test now stubs a driver failure whose text holds the secrets, asserts the fixed answer, the SQLSTATE-only log line, and searches the bell value in messages and output. Tests that fail without the fix: the sync shape test (new, in `sync-notification-interest.test.ts`) and the A6 and A10 tests. Other instances searched: `delete-expired-scout-filters.ts` is the only other raw `execute` read; it uses `rows.length`, no coercion, so no change. `Legal docs: no change`.
 - **Status:** the story and its `sprint-status.yaml` row stay `in-progress` (owner decision: not `review` until part B). Part B tasks 10 to 17 stay unchecked.
 
 ### File List
@@ -366,19 +367,20 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, 2026-12-30, batch `s-
 - `apps/backend/src/generated/resolvers-types.ts` (regenerated)
 - `apps/web/src/generated/graphql.ts` (regenerated)
 - `_bmad-output/planning-artifacts/scout-shared-contracts.md` (7.1, 7.2)
-- `docs/infrastructure/2-backend.md`, `docs/infrastructure/3-database.md`
+- `docs/infrastructure/2-backend.md`, `docs/infrastructure/3-database.md` (also touched in the follow-up round)
 - `_bmad-output/implementation-artifacts/deferred-work.md` (two findings marked answered)
 - `_bmad-output/implementation-artifacts/16-11-ask-for-notifications-per-filter-with-a-bell.md` (this file)
 
 ## Change Log
 
 - 2026-12-30: Part A (API half) of Story 16.11 implemented: `setScoutFilterNotification`, `syncScoutNotificationInterest`, the sync call in delete and restore, the single-writer ratchet, tests (including races on several connections), regenerated types, contracts and infrastructure documents. Status stays `in-progress` until part B.
+- 2026-12-30: Follow-up round after the code review of part A: 4 patch items resolved (stale doc sentences, the sync throws on an unexpected result shape, A6 refused-restore test and A10 database-error test strengthened).
 
 ### Review Findings
 
 Code review of part A (commit range `153e494..4b9505c`), 2026-12-30. Layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor (all three ran). Owner's answer for `patch` findings: leave as action items (`decisions/s-C25-parta.md`).
 
-- [ ] [Review][Patch] Stale sentence in the database shard: "the bell column joins it in Story 16.11" and "Written by Stories 16.5 and 16.6" contradict the new bell lines; also `2-backend.md` says Story 16.11 "calls it" in the future tense [docs/infrastructure/3-database.md:116, docs/infrastructure/2-backend.md:177]
-- [ ] [Review][Patch] The sync turns an unexpected driver result shape into `interested = false` and would silently remove a valid entry; throw when no row comes back instead [apps/backend/src/lib/scout/sync-notification-interest.ts:21-24]
-- [ ] [Review][Patch] A6 "restore refused at the cap" cannot tell a rollback from a sync never reached (entry is 0 before and after); keep another bell on or the entry at 1 across the refused restore [apps/backend/src/schema/scout-bell.test.ts]
-- [ ] [Review][Patch] A10 test does not cover the database-error answer path nor search the bell value in messages and console output [apps/backend/src/schema/scout-bell.test.ts]
+- [x] [Review][Patch] Stale sentence in the database shard: "the bell column joins it in Story 16.11" and "Written by Stories 16.5 and 16.6" contradict the new bell lines; also `2-backend.md` says Story 16.11 "calls it" in the future tense [docs/infrastructure/3-database.md:116, docs/infrastructure/2-backend.md:177] (fixed in the follow-up round: both sentences now say what is built; the same pattern was searched in `docs/` and `apps/backend/src`, no other future-tense mention of 16.11)
+- [x] [Review][Patch] The sync turns an unexpected driver result shape into `interested = false` and would silently remove a valid entry; throw when no row comes back instead [apps/backend/src/lib/scout/sync-notification-interest.ts:21-24] (fixed: throws unless the read is one row with a boolean; test with six wrong shapes)
+- [x] [Review][Patch] A6 "restore refused at the cap" cannot tell a rollback from a sync never reached (entry is 0 before and after); keep another bell on or the entry at 1 across the refused restore [apps/backend/src/schema/scout-bell.test.ts] (fixed: another bell keeps the entry at 1, then a second refused restore with the entry at 0)
+- [x] [Review][Patch] A10 test does not cover the database-error answer path nor search the bell value in messages and console output [apps/backend/src/schema/scout-bell.test.ts] (fixed: a stubbed driver failure carrying the secrets, the fixed answer and the SQLSTATE-only log are asserted, the bell value is searched too)
