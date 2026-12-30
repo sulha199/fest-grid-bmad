@@ -90,6 +90,9 @@ const PAIRS: Pair[] = [
   // is `secondary-foreground` on `secondary` (a pair above), not white.
   { fg: 'destructive', bg: 'brand', min: UI, what: 'the check mark of the chosen row of the Scout location dialog (Story 16.7)' },
   { fg: 'destructive', bg: 'background', min: TEXT, what: 'error and refusal lines in the body of the Scout location dialog (Story 16.7; light only, the dark theme uses text-red-400)', only: 'light' },
+  // Story 16.10 review: `destructive-text` is the error text of the Scout page and rows, both themes, on the page and on a card.
+  { fg: 'destructive-text', bg: 'background', min: TEXT, what: 'error text of the Scout page and filter rows (Story 16.10)' },
+  { fg: 'destructive-text', bg: 'card', min: TEXT, what: 'error text of the Scout page and filter rows on a card (Story 16.10)' },
   { fg: 'brand', bg: 'ink', min: TEXT, what: '"Use this place" of the Scout location dialog (Story 16.7)', only: 'light' },
   { fg: 'brand', bg: 'background', min: TEXT, what: '"Use this place" of the Scout location dialog in the dark theme (Story 16.7)', only: 'dark' },
 ];

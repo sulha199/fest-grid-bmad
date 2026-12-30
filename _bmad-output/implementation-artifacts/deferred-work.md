@@ -2017,6 +2017,16 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - A background check refreshes the device position through `captureExplicit()`, which also updates the shared viewer-location store that Discover reads; the Privacy text does not name it. Owner call.
 - Low: the warmed query entry is not removed if a swap throws and old versions stay until `gcTime`; the clock-back rule differs between `canCheckScoutList` and `shouldRefreshDevicePosition`; `day` comes from an earlier `now` than the request conditions (one spurious `OTHER_DAY` across midnight); `setAnchorEventId(null)` runs on a one-minute short-circuit; `scout-list-test-harness.tsx` is production source by name.
 
+## Deferred from: Story 16.10 (code review round 2) (2026-12-30)
+
+- A failed or pending saved-places read blocks the Scout list (and the skeleton waits) even when no filter uses a saved place; wait only when some filter is `SAVED_LOCATION` (`scout-content.tsx`).
+- Small Scout page items: `restoreCap` English text has no plural at a cap of 1; `ScoutFilterRow` `labels.delete` is optional in the type; one `<section aria-labelledby>` per day group makes many landmarks; the focus-rescue effect on `[rows]` can move focus later; the skeleton shows for ever if the viewer zone never settles; weak assertions in `scout-content.list.test.tsx`; Terms files carry only a new `lastUpdated`; duplicate event ids in one group are not checked.
+
+## Deferred from: Story 16.10 (code review round 3) (2026-12-30)
+
+- A held Scout list is ordered by the server for the viewer's day at search time while the page regroups against the current day at the next render: a page left open across midnight, or a later ID block read after midnight, can show a second "Still running" group mid-list or "Today" over a row the server ordered as tomorrow (`scout-content.tsx`, `event-day-groups.ts`, `use-scout-list.ts`). By design of 16.9; a rebuild at the day change is an owner call.
+- Rare SQL and domain differences in the running-events key, none reachable with today's flags: an event with no `is_display` row; a flagged dummy row spanning days counted as running; equal start stamps with different end dates break differently in `s8`, `s2` and the JS sort; "ends today" for an event whose end time has passed (`event-sort-day.ts`, `event-list-conditions.ts`).
+- Small Scout items: no year in "Still running · ends 5 Jan"; bare locale code in `Intl` calls; same name "Add a filter" for desktop slots and the add button; one landmark per day group; `confirmFavorite` without the server count; background refetch errors turned into success; dead try/catch in `buildEnumLabels`; Undo of an unreadable filter restores a still-unreadable row; `scout-test-support.tsx` in the production route folder; link ratchet regex gaps; translations test does not check key use or placeholders; "12:00 AM" for an all-day `startTimeOnly` event; `restoreCap` plural.
 ## Deferred from: quick batch toggle, related-card words, quota link (2026-12-30)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-quick-batch-toggle-related-status-quota-link.md`

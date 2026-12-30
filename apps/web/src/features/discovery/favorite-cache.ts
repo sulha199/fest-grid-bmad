@@ -1,11 +1,11 @@
 import type { QueryClient } from "@tanstack/react-query"
 
 /**
- * The cards live under `['events']` (filtered lists, the calendar, the feed), `['discovery']` (the pinned list) and `['favoriteEvents']` (the
- * Favorites page). This file is the one place that writes a favorite into them: the list page (optimistic flip, rollback, confirm) and the
+ * The cards live under `['events']` (filtered lists, the calendar, the feed), `['discovery']` (the pinned list), `['favoriteEvents']` (the
+ * Favorites page) and `['scout']` (the Scout list, Story 16.10: its pages have the same `{ events: { items } }` shape). This file is the one place that writes a favorite into them: the list page (optimistic flip, rollback, confirm) and the
  * detail page (`confirmFavorite`) both use it, so the two can never disagree about a card.
  */
-const CARD_KEYS = [["events"], ["discovery"], ["favoriteEvents"]] as const
+const CARD_KEYS = [["events"], ["discovery"], ["favoriteEvents"], ["scout"]] as const
 
 interface CardLike {
   id: string

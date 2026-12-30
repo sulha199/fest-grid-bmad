@@ -26,7 +26,8 @@ import { LocationFilterDialog } from '../features/events/LocationFilterDialog';
 import { ScoutLocationDialog } from '../features/scout/ScoutLocationDialog';
 import { scoutLocationLabels, exampleSaved } from '../features/scout/test-labels';
 import { ScoutFilterEditor } from '../features/scout/ScoutFilterEditor';
-import { editorProps, EditorHarness } from './scout-editor-support';
+import { ScoutFilterRow } from '../features/scout/ScoutFilterRow';
+import { editorProps, EditorHarness, rowProps } from './scout-editor-support';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel } from '../features/events/EventActionPanel';
@@ -1658,5 +1659,32 @@ describe('keyboard: Scout filter editor (Story 16.8)', () => {
     expect(del).toHaveFocus();
     expect(onChange).not.toHaveBeenCalled();
     expect(onDelete).not.toHaveBeenCalled();
+  });
+});
+
+describe('keyboard: Scout filter row (Story 16.10)', () => {
+  it('Tab reaches the row button once and Enter and Space both open the editor', async () => {
+    const user = userEvent.setup();
+    const onEdit = vi.fn();
+    render(<ScoutFilterRow {...rowProps({ onEdit })} />);
+    await user.tab();
+    const button = screen.getByRole('button', { name: /Edit filter 1/ });
+    expect(button).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    expect(onEdit).toHaveBeenCalledTimes(2);
+    await user.tab();
+    expect(button).not.toHaveFocus();
+  });
+
+  it('the delete-only row is reached by Tab and Delete works from the keyboard; there is no edit stop', async () => {
+    const user = userEvent.setup();
+    const onDelete = vi.fn();
+    render(<ScoutFilterRow {...rowProps({ variant: 'unreadable', onDelete })} />);
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Delete filter 1' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
   });
 });

@@ -1,3 +1,4 @@
+import type { ScoutFilterRowProps } from '../features/scout/ScoutFilterRow.types';
 import React from 'react';
 import type { EventCategory, EventType, ScoutFilterParts } from '@festgrid/shared-types';
 import type { ScoutFilterIssue } from '@festgrid/domain/scout';
@@ -90,3 +91,22 @@ export function EditorHarness({ onOpenChangeSpy, initial = emptyParts }: { onOpe
     </div>
   );
 }
+
+// Story 16.10: fixtures of the three accessibility suites for `ScoutFilterRow` (fictional text only).
+export function rowProps(over: Partial<ScoutFilterRowProps> = {}): ScoutFilterRowProps {
+  return {
+    number: 1,
+    title: '"jazz", Music',
+    detail: 'Today · Fictional Park · 5 km',
+    problem: null,
+    onEdit: () => {},
+    labels: { edit: 'Edit filter 1: "jazz", Music', or: 'or', delete: 'Delete filter 1' },
+    ...over,
+  };
+}
+export const rowStates: Array<[string, Partial<ScoutFilterRowProps>]> = [
+  ['normal', {}],
+  ['with the word or', { number: 2, showOr: true, labels: { edit: 'Edit filter 2: "jazz", Music', or: 'or' } }],
+  ['with a problem line', { problem: 'Turn on your location to use this filter.' }],
+  ['delete-only', { variant: 'unreadable', title: 'This filter cannot be shown', detail: 'It uses a setting this version does not know.' }],
+];

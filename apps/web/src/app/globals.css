@@ -49,6 +49,7 @@
 
     --destructive: 0 84% 46%; /* error: #D81313, white text 4.5:1 (the prototype's #E04A3F gives 4.0:1, so it stays an icon colour only) */
     --destructive-foreground: 210 40% 98%;
+    --destructive-text: 0 84% 46%; /* error TEXT on the page or a card: the same red as --destructive in light */
 
     --muted: 55 40% 92%;
     --muted-foreground: 0 0% 25.1%; /* #404040 */
@@ -103,6 +104,7 @@
 
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 210 40% 98%;
+    --destructive-text: 0 91% 71%; /* error TEXT in dark (red-400, #f87171): --destructive is a button fill there */
 
     --success: 160 84% 28%; /* same as light: white text 4.5:1 */
     --success-foreground: 210 40% 98%;

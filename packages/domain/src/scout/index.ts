@@ -19,3 +19,5 @@ export {
   isHeldScoutListCurrent,
 } from './scout-list-policy.js';
 export type { ScoutEntryResult, ScoutDevicePermission, ScoutListInputs } from './scout-list-policy.js';
+export { collectScoutDistancePlaces, resolveScoutCardDistanceKm } from './scout-card-distance.js';
+export type { ScoutDistancePlace } from './scout-card-distance.js';

@@ -11,15 +11,22 @@ const text = (query: Parameters<PgDialect['sqlToQuery']>[0]) => dialect.sqlToQue
 
 test('the default order is the list\'s three-step next-timestamp key ending in the unique events.id', () => {
   const rendered = dialect.sqlToQuery(buildDefaultEventDateOrder('2036-03-10'));
-  assert.deepStrictEqual(rendered.params, ['2036-03-10']);
+  // Story 16.10: the running-events key reads the viewer's day twice (start before it, end on or after it); s2 reads it once.
+  assert.deepStrictEqual(rendered.params, ['2036-03-10', '2036-03-10', '2036-03-10']);
   // Story 16.2 (AD-70 rule 1): each subquery returns ONE timestamp (date + start time), so the time belongs to the schedule that gives the date.
   const stamp = (a: string) =>
     `((CASE WHEN ${a}.date_precision = 'month' THEN COALESCE(${a}.display_end_date, ${a}.display_start_date) ELSE ${a}.display_start_date END) + ` +
     `CASE WHEN ${a}.date_precision = 'month' THEN time '23:59:59.999999' ELSE COALESCE(${a}.event_start_time, time '23:59:59.999998') END)`;
+  // Story 16.10 (owner, 2026-12-30): running events first, by END date (`s8` chooses the row as `s2` does; NULL when it is not running).
+  const running =
+    "(SELECT CASE WHEN s8.date_precision <> 'month' AND s8.display_start_date < $1 THEN COALESCE(s8.display_end_date, s8.display_start_date) END " +
+    'FROM schedules s8 WHERE s8.event_id = "events"."id" AND s8.is_display AND COALESCE(s8.display_end_date, s8.display_start_date) >= $2 ' +
+    `ORDER BY ${stamp('s8')} ASC LIMIT 1) ASC NULLS LAST, `;
   const expected =
+    running +
     'COALESCE( ' +
     `(SELECT ${stamp('s2')} FROM schedules s2 ` +
-    'WHERE s2.event_id = "events"."id" AND s2.is_display AND COALESCE(s2.display_end_date, s2.display_start_date) >= $1 ' +
+    'WHERE s2.event_id = "events"."id" AND s2.is_display AND COALESCE(s2.display_end_date, s2.display_start_date) >= $3 ' +
     `ORDER BY ${stamp('s2')} ASC LIMIT 1), ` +
     `(SELECT ${stamp('s3')} FROM schedules s3 ` +
     'WHERE s3.event_id = "events"."id" AND s3.is_main_schedule = true AND s3.is_display ' +

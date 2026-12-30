@@ -49,7 +49,7 @@ function describeRoutes(title: string, routes: string[], options: { signedIn: bo
 }
 
 test.describe('signed out', () => {
-  describeRoutes('signed out', ['/en', '/en/login', EVENT_ROUTE, '/en/events/past-jazz-night-2025-fixed', '/en/events/upcoming-family-workshop-2027-fixed', '/en/test-swipe', ...(process.env.E2E_FAKE_AUTH === '1' ? ['/en/test-bottom-bar', '/en/test-scout-editor'] : [])]);
+  describeRoutes('signed out', ['/en', '/en/login', EVENT_ROUTE, '/en/events/past-jazz-night-2025-fixed', '/en/events/upcoming-family-workshop-2027-fixed', '/en/test-swipe', '/en/scout', ...(process.env.E2E_FAKE_AUTH === '1' ? ['/en/test-bottom-bar', '/en/test-scout-editor'] : [])]);
 });
 
 test.describe('signed in', () => {
@@ -69,6 +69,8 @@ test.describe('signed in', () => {
     // Story 15.3 (AC 11): the Privacy settings page, open to every signed-in user.
     '/en/settings/privacy',
     '/en/history',
+    // Story 16.10 (AC 1): the Scout page, signed in (signed out: the static title under the sign-in popup, listed above).
+    '/en/scout',
     // Story 10.4: the Jobs page and a job's own page (an open job with the stepper, and a failed one).
     '/en/jobs',
     `/en/jobs/${FIXTURE_JOB_IDS.userRunning}`,

@@ -48,7 +48,7 @@ function collect(dir: string, out: Record<string, string>) {
 }
 
 /**
- * The six pages of Story 16.2 Task 6. A new page with an `<EventListView>` fails the first case until it is added here, on purpose.
+ * The pages of Story 16.2 Task 6, plus the Scout page (Story 16.10). A new page with an `<EventListView>` fails the first case until it is added here, on purpose.
  * The second case checks that the `viewerTimezone` attribute is present on every use; it does not check its value.
  */
 const EXPECTED_PAGES = [
@@ -59,6 +59,7 @@ const EXPECTED_PAGES = [
   "apps/web/src/app/[locale]/archive/archive-content.tsx",
   "apps/web/src/app/[locale]/[platformSlug]/[username]/account-content.tsx",
   "apps/web/src/app/[locale]/posts/[platformSlug]/[postType]/[platformPostId]/events/post-events-content.tsx",
+  "apps/web/src/app/[locale]/scout/scout-content.tsx",
 ]
 
 describe("every <EventListView> passes viewerTimezone (Story 16.2)", () => {
@@ -66,7 +67,7 @@ describe("every <EventListView> passes viewerTimezone (Story 16.2)", () => {
   collect(path.join(repoRoot, SCANNED_ROOT), sources)
   const counts = Object.entries(sources).map(([file, source]) => ({ file, ...countEventListViews(file, source) })).filter((c) => c.total > 0)
 
-  it("finds the six pages that render the list", () => {
+  it("finds the pages that render the list", () => {
     expect(counts.map((c) => c.file).sort()).toEqual([...EXPECTED_PAGES].sort())
   })
 

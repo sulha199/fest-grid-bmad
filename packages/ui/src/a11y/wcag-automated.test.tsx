@@ -38,8 +38,9 @@ import { ScoutLocationDialog } from '../features/scout/ScoutLocationDialog';
 import type { ScoutLocationDialogProps } from '../features/scout/ScoutLocationDialog.types';
 import { scoutLocationLabels, exampleSaved } from '../features/scout/test-labels';
 import { ScoutFilterEditor } from '../features/scout/ScoutFilterEditor';
+import { ScoutFilterRow } from '../features/scout/ScoutFilterRow';
 import { ChoiceChips } from '../core/choice-chips';
-import { editorProps, editorStates } from './scout-editor-support';
+import { editorProps, editorStates, rowProps, rowStates } from './scout-editor-support';
 import { FilterHub } from '../features/events/FilterHub';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { describeViolations, wcagViolations } from './axe-helper';
@@ -760,6 +761,23 @@ describe('Scout filter editor (Story 16.8): axe, every state', () => {
         <ChoiceChips mode="multi" legend="Multi chosen" options={options} value={['b']} onChange={vi.fn()} />
         <ChoiceChips mode="single" legend="Single" options={options} value="a" onChange={vi.fn()} />
       </div>,
+    );
+    await expectNoViolations(container);
+  });
+});
+
+describe('Scout filter row (Story 16.10): axe, every state', () => {
+  it.each(rowStates)('%s', async (_name, over) => {
+    const { container } = render(<ScoutFilterRow {...rowProps(over)} />);
+    await expectNoViolations(container);
+  });
+  it('a list of rows with the word or between them', async () => {
+    const { container } = render(
+      <ul>
+        <li><ScoutFilterRow {...rowProps()} /></li>
+        <li><ScoutFilterRow {...rowProps({ number: 2, showOr: true, problem: 'Turn on your location to use this filter.' })} /></li>
+        <li><ScoutFilterRow {...rowProps({ number: 3, showOr: true, variant: 'unreadable' })} /></li>
+      </ul>,
     );
     await expectNoViolations(container);
   });

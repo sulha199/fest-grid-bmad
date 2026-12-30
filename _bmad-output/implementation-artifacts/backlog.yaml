@@ -5076,6 +5076,19 @@ items:
      touches: [web:system],
      note: "Deferred from: slice review C23 (round 1, Story 16.9) (2026-12-29). 5 findings."}
 
+  FIND-261230-lfu:
+    {type: finding, status: backlog, created: 2026-12-30, impact: internal, effort: s,
+     title: "Scout page leftovers: list waits for saved places even when no filter needs them, a11y and test nits",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system, pkg:ui],
+     note: "Deferred from: Story 16.10 (code review round 2) (2026-12-30). 2 findings."}
+
+  FIND-261230-yae:
+    {type: finding, status: backlog, created: 2026-12-30, impact: internal, effort: s,
+     title: "Scout page day-change regroup, rare running-key SQL/domain gaps, small a11y and test nits",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system, pkg:ui],
+     note: "Deferred from: Story 16.10 (code review round 3) (2026-12-30). 3 findings."}
   IDEA-261230-gz8:
     {type: idea, status: backlog, created: 2026-12-30, impact: user-visible, effort: m,
      title: "Warn on an upcoming event when the organizer post is gone, and send it to a moderator",
