@@ -5211,6 +5211,13 @@ items:
      ref: [implementation-artifacts/backlog/IDEA-261230-yso-scout-filter-on-off-and-richer-operators.md],
      touches: [web:events, pkg:ui, pkg:domain, app:backend, pkg:database, cross:i18n]}
 
+  FIND-261230-ljq:
+    {type: finding, status: backlog, created: 2026-12-30, impact: latent, effort: s,
+     title: "The API Lambda environment is about 100 bytes under the 4 KB limit, and no check fails before the deploy does",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:infrastructure],
+     note: "Deferred from: deploy of Story 13.1 part A (2026-12-30): 4151 bytes, limit 4096; fixed by removing the four detector switches from the API. The next variable added to the API Lambda can break the deploy again."}
+
   FIND-261230-s70:
     {type: finding, status: backlog, created: 2026-12-30, impact: latent, effort: s,
      title: "Sticky header and ambient banner use bare z-10 and z-20 outside the AD-33 tiers",

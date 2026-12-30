@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mockScoutPageApi } from './helpers/scout-page';
+import { mockChangingScoutList, mockScoutPageApi } from './helpers/scout-page';
 
 /**
  * Story 16.10 (AC 21): the critical flow of the Scout page, signed in as the plain user (`E2E_FAKE_AUTH=1` or
@@ -41,4 +41,51 @@ test.describe('Scout page', () => {
     await expect(page.getByText('Fictional Parade', { exact: true }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /^Edit filter 1/ })).toBeVisible();
   });
+
+  // AC 21: the list is replaced behind the page. Only a real layout shows whether the card stays: jsdom gives every box a made-up position.
+  for (const viewport of [
+    { name: 'desktop', width: 1280, height: 720 },
+    { name: 'phone', width: 390, height: 844 },
+  ]) {
+    test(`the card on screen stays put when the list changes while away (${viewport.name})`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const list = await mockChangingScoutList(page);
+      await page.goto('/en/scout');
+      const cards = page.getByTestId('scout-list').locator('[data-event-id]');
+      await expect(cards).toHaveCount(12, { timeout: 15000 });
+
+      await page.locator('[data-event-id="made-up-list-6"]').evaluate((element) => element.scrollIntoView());
+      await page.waitForTimeout(1000); // the masonry grid places its cards
+      const kept = await cards.evaluateAll((all) => {
+        const first = all.find((element) => element.getBoundingClientRect().bottom > 0) as HTMLElement;
+        return { id: first.dataset.eventId, top: first.getBoundingClientRect().top };
+      });
+      const topNow = () => page.locator(`[data-event-id="${kept.id}"]`).evaluate((element) => element.getBoundingClientRect().top);
+      const scrolledBefore = await page.evaluate(() => window.scrollY);
+      expect(scrolledBefore).toBeGreaterThan(0);
+
+      /** Back after more than a minute: the page's clock moves on, then the tab says it is visible. */
+      const comeBack = () =>
+        page.evaluate(() => {
+          const now = Date.now.bind(Date);
+          Date.now = () => now() + 61_000;
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+      /** Past the hold, so a late move by the grid would be seen. */
+      const settle = () => page.waitForTimeout(1500);
+
+      list.addEventOnTop();
+      await comeBack();
+      await expect(cards).toHaveCount(13);
+      await settle();
+      expect(Math.abs((await topNow()) - kept.top)).toBeLessThan(2);
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(scrolledBefore);
+
+      list.removeItAgain();
+      await comeBack();
+      await expect(cards).toHaveCount(12);
+      await settle();
+      expect(Math.abs((await topNow()) - kept.top)).toBeLessThan(2);
+    });
+  }
 });

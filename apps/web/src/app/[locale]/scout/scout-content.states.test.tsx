@@ -35,10 +35,12 @@ vi.mock('@festgrid/ui', async (importOriginal) => {
 const hook = vi.hoisted(() => ({
   inputs: [] as Array<{ filters: unknown; savedLocations: unknown }>,
   value: {} as any,
+  beforeSwap: undefined as undefined | (() => void),
 }))
 vi.mock('@/features/scout/use-scout-list', () => ({
   useScoutList: (input: any) => {
     hook.inputs.push({ filters: input.filters, savedLocations: input.savedLocations })
+    hook.beforeSwap = input.onBeforeSwap
     return hook.value
   },
 }))
@@ -80,6 +82,22 @@ describe('Scout page: list statuses', () => {
       expect(screen.queryByText('No events match your filters right now')).toBeNull()
       cleanup()
     }
+  })
+
+  it('when the list announces a swap, the page keeps the card on screen where it was (AC 21)', async () => {
+    hook.value = { ...baseHook(), events: [item('e1')] }
+    renderPage()
+    await screen.findByText('Fictional event e1')
+    const card = document.querySelector<HTMLElement>('[data-event-id="e1"]')!
+    let top = 50
+    card.getBoundingClientRect = () => ({ top, bottom: top + 400 }) as DOMRect
+    Object.defineProperty(window, 'scrollY', { configurable: true, get: () => 800 })
+    const scrollBy = vi.fn()
+    window.scrollBy = scrollBy as never
+    act(() => hook.beforeSwap!())
+    top = 350
+    await waitFor(() => expect(scrollBy).toHaveBeenCalledWith(0, 300))
+    Object.defineProperty(window, 'scrollY', { configurable: true, get: () => 0 })
   })
 
   it('ready, no card, and more ids left (the hook passed over empty slices): not the no-match message; the sentinel and the spinner stay', async () => {
