@@ -53,3 +53,12 @@ Start condition checked by the root on 2026-12-30: `resolve-slice` accepts C25; 
 ### Gate approval 2026-12-30
 
 - Pre-Coding Approval Gate: approved by the owner on 2026-12-30.
+
+## Autopilot for slice C25, 2026-12-30 (owner)
+
+- "jalankan auto pilot. termasuk merge dan update status. hanya tanya ke saya jika ada perlu perubahan keputusan." (owner, 2026-12-30, chat of the root session). In English: run on autopilot, merge and status updates included; ask only when a decision has to change.
+- The root session opens the code pull requests of this slice (part A, then part B) and merges each once its required checks are green. This replaces "the owner approves each merge of a code pull request" above for slice C25. It includes a diff that adds or calls an auth check, which the script alone would hold. Children still never merge. (owner; root reading for the auth case)
+- The root session updates the story status as the work and its reviews allow. A check or manual verification that was not run is reported as not done. (owner; root reading)
+- The root session answers the gates, the review questions and the need for one extra follow-up round itself, from the recorded decisions and the project documents. It asks the owner when an acceptance criterion, the scope, the architecture or a recorded decision would have to change, or production data would be deleted or rewritten. (owner; root reading)
+- A red check, a review layer that did not run or a merge conflict that no rule covers is not merged over; the root reports it.
+- This covers slice C25 only. Slice C26 (Story 16.12) is not started by it.
