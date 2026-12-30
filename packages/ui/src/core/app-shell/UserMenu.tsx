@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Check, Languages, LogIn, LogOut, X } from 'lucide-react';
+import { Check, Languages, LogIn, LogOut, X, ChartColumn } from 'lucide-react';
 import { legalMenuEntries, profileMenuEntries, ProfileMenuEntry } from './profile-menu-entries';
 import { CountBadge } from '../count-badge';
 import { OVERLAY_MODAL_Z } from '../overlay-z';
@@ -24,6 +24,8 @@ export interface UserMenuProps {
   languageOptions?: LanguageOption[];
   currentLanguage?: string;
   onSelectLanguage?: (code: string) => void;
+  /** Signed out only: reopens the analytics question (signed in, the Privacy settings page has the switch). Omitted: no entry. */
+  onOpenAnalyticsChoice?: () => void;
   /** From `lg`, in a collapsed sidebar: the menu opens beside the 76 px sidebar instead of over it. */
   collapsed?: boolean;
   isOpen: boolean;
@@ -56,6 +58,7 @@ export function UserMenu({
   languageOptions = [],
   currentLanguage,
   onSelectLanguage,
+  onOpenAnalyticsChoice,
   collapsed = false,
   isOpen,
   onClose,
@@ -275,6 +278,22 @@ export function UserMenu({
                   })}
                 </div>
               </div>
+            </li>
+          )}
+
+          {!isAuthenticated && onOpenAnalyticsChoice && (
+            <li>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenAnalyticsChoice();
+                }}
+                className={ITEM_CLASS}
+              >
+                <ChartColumn aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
+                <span className="flex-1">{labels.analyticsChoice || 'analyticsChoice'}</span>
+              </button>
             </li>
           )}
 

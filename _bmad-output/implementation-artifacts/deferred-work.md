@@ -1520,6 +1520,7 @@ Not implemented here per this investigation's explicit scope (investigation only
   summary: Some personal data has no deletion period: raw scraper run output, captions of posts with no linked event or no event date, stored post images and server logs.
   evidence: nothing clears `scraper_actor_runs.raw_output`; `blank-expired-post-captions.ts` skips posts without a linked, dated event; the media bucket has no lifecycle rule and the log groups no retention in `festgrid-backend-stack.ts`.
   confirmed: 2026-12-26 (Story 11.38, read only): the raw run output also still holds captions that were already cleared from posts, seen for curator-guide accounts (cleared at extraction). The 30-day clearing of Story 12.8a writes to posts only, so both rules need a deletion period on `scraper_actor_runs.raw_output` to take effect.
+  **Partly resolved 2026-12-30 (FIND-261227-emq):** `raw_output` is cleared 30 days after the run. Captions of posts with no linked or dated event, stored images and server logs still have no period.
 - source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
   summary: The durable cover image is kept unblurred on the scraping account's image-storage opt-in, while face blurring is decided by the publisher's opt-in.
   evidence: `process-ai-job.ts` computes `skipImageRehost` from `isOptedIntoImageStorage` (the scraping account) next to the separate `resolvePostPublisherOptIn` read.
@@ -1945,6 +1946,7 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - A "was identified" guard so that a `SIGNED_OUT` for a browser with no session does not rotate an anonymous visitor's id (needs a flag kept in step with `identify`; harmless today).
 - Analytics before the Terms are accepted (identify, session replay and autocapture for a signed-in user, and for signed-out visitors): as built, owner decision 2026-12-28; row `FIND-261227-9k2`.
 - Deleting what PostHog already recorded for an account on account deletion: not part of this story.
+- Resolved 2026-12-30 (FIND-261227-9k2): a banner asks before PostHog starts.
 
 ## Deferred from: code review of 17-2-reset-analytics-on-sign-out (2026-12-29)
 

@@ -4,6 +4,7 @@ import * as orchestration from '../lib/notifications/send-quota-warning-emails.j
 import * as scraperProviderAlerts from '../lib/notifications/send-scraper-provider-down-alerts.js';
 import { deleteExpiredEventViews } from '../lib/discovery/delete-expired-event-views.js';
 import { deleteExpiredScoutFilters } from '../lib/scout/delete-expired-scout-filters.js';
+import { deleteExpiredCollectionCopies } from '../lib/scraper/delete-expired-collection-copies.js';
 
 const defaultDeps = {
   runDiscoveryRebuildTick,
@@ -13,6 +14,8 @@ const defaultDeps = {
   deleteExpiredEventViews: (args: { now: Date }) => deleteExpiredEventViews(args),
   // Story 16.6 (AD-73 rule 6): the 30-day hard delete of soft-deleted Scout filters, whatever the server switch says. Last key (contracts 7.2, 12.1).
   deleteExpiredScoutFilters: (args: { now: Date }) => deleteExpiredScoutFilters(args),
+  // FIND-261227-emq, BUG-261220-zhp: the 30-day clearing of the raw copies of collected posts. Last key.
+  deleteExpiredCollectionCopies: (args: { now: Date }) => deleteExpiredCollectionCopies(args),
 };
 
 export const handler = async (
@@ -20,7 +23,7 @@ export const handler = async (
   context: Context | any,
   deps: Partial<typeof defaultDeps> = defaultDeps
 ): Promise<void> => {
-  const { runDiscoveryRebuildTick: rebuildTick, sendQuotaWarningEmails, sendScraperProviderDownAlerts, deleteExpiredEventViews: deleteViews, deleteExpiredScoutFilters: deleteScoutFilters } = { ...defaultDeps, ...deps };
+  const { runDiscoveryRebuildTick: rebuildTick, sendQuotaWarningEmails, sendScraperProviderDownAlerts, deleteExpiredEventViews: deleteViews, deleteExpiredScoutFilters: deleteScoutFilters, deleteExpiredCollectionCopies: deleteCopies } = { ...defaultDeps, ...deps };
   console.log('Notifier lambda invoked', JSON.stringify({ event }));
 
   // Story 15.11 (AD-67 rule 5): the daily discovery rebuild tick returns before the sweeps. It never throws, so no Lambda-level retry runs it twice.
@@ -64,12 +67,19 @@ export const handler = async (
     console.error('Notifier Lambda: deleteExpiredEventViews failed:', err);
   }
 
-  // Story 16.6: LAST step, after Story 15.3's, so a failure of any earlier one does not stop it and a failure of it stops none.
+  // Story 16.6: after Story 15.3's, so a failure of any earlier one does not stop it and a failure of it stops none.
   try {
     await deleteScoutFilters({ now: new Date() });
   } catch (err) {
     hadFailure = true;
     console.error('Notifier Lambda: deleteExpiredScoutFilters failed:', err);
+  }
+
+  try {
+    await deleteCopies({ now: new Date() });
+  } catch (err) {
+    hadFailure = true;
+    console.error('Notifier Lambda: deleteExpiredCollectionCopies failed:', err);
   }
 
   if (hadFailure) {

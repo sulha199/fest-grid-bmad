@@ -4,4 +4,4 @@
  * users must accept again; a typo or a clarification raises `lastUpdated` only. See `CLAUDE.md` section 8.
  * Typed `number` on purpose: a literal type `1` would break a later raise.
  */
-export const CURRENT_LEGAL_VERSION: number = 1;
+export const CURRENT_LEGAL_VERSION: number = 2;
