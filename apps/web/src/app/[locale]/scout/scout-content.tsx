@@ -459,7 +459,9 @@ export function ScoutContent() {
   return (
     <PageContainer>
       {header}
-      {session && !filtersFailed && (
+      {/* With no filter at all the page is the empty-state card and its one button, on phone and desktop (owner, 2026-12-30, mockup "Kosong"):
+          no filters header, no add button, no slots, no PRO mark. The block comes with the first filter. */}
+      {session && !filtersFailed && !(filtersState.status === "success" && !hasRows) && (
         <ScoutFilterRows
           status={filtersState.status === "success" ? "success" : "pending"}
           rows={rows}

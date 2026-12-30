@@ -73,8 +73,6 @@ export function ScoutFilterRows({ status, rows, limit, isDesktop, onEdit, onNew,
             <div className="h-16 rounded-lg border-2 border-ink bg-muted motion-safe:animate-pulse" />
           </div>
         ) : (
-          // With no row and no slot (a phone with no filter) there is no list at all: an empty `<ul>` is read as an empty list.
-          (rows.length > 0 || emptySlots > 0) && (
           <ul className="space-y-3">
             {rows.map((row, index) => (
               <li key={row.kind === 'filter' ? row.filter.id : row.id}>
@@ -115,7 +113,6 @@ export function ScoutFilterRows({ status, rows, limit, isDesktop, onEdit, onNew,
               </li>
             ))}
           </ul>
-          )
         )}
       </div>
 

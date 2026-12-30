@@ -131,6 +131,17 @@ describe('Scout page: states of the body (AC 9)', () => {
     expect(countOps(api, ...EVENT_OPS)).toBe(0)
   })
 
+  it.each([[false, 'phone'], [true, 'desktop']])('no filter at all, %s (%s): only the empty-state card and its one button: no filters block, no add button, no slots, no PRO mark (owner, 2026-12-30)', async (isDesktop) => {
+    desktop = isDesktop
+    renderPage()
+    await screen.findByText('Add your first filter')
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    expect(screen.queryByTestId('scout-filters')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Add a filter/ })).toBeNull()
+    expect(screen.queryByText('PRO')).toBeNull()
+    expect(screen.queryByRole('list')).toBeNull()
+  })
+
   it('filters exist but none can run: the "no filter can run" message, the problem line, and no event request', async () => {
     api.filters = [{ id: 'f1', position: 1, location: { kind: 'SAVED_LOCATION', radiusMeters: 3000, locationPreferenceId: 'gone', label: null, coordinates: null } }]
     renderPage()
@@ -349,18 +360,20 @@ describe('Scout page: add rules (AC 5, 6)', () => {
   it('desktop, slots are the limit, not the number three', async () => {
     desktop = true
     api.limit = 5
+    api.filters = [{ id: 'a', position: 1 }]
     renderPage()
-    await screen.findByText('No filters yet')
-    expect(screen.getAllByRole('button', { name: 'Add a filter' })).toHaveLength(5)
+    await screen.findAllByRole('button', { name: /^Edit filter/ })
+    expect(screen.getAllByRole('button', { name: 'Add a filter' })).toHaveLength(4) // five slots - one filter; the add button is the PRO one
   })
 
   it('a moderator (limit null once loaded): no PRO anywhere, the add button opens the editor, desktop has three slots and one more after the last filter', async () => {
     desktop = true
     api.limit = null
+    api.filters = [{ id: 'a', position: 1 }]
     renderPage()
-    await screen.findByText('No filters yet')
+    await screen.findAllByRole('button', { name: /^Edit filter/ })
     expect(screen.queryByText('PRO')).toBeNull()
-    expect(screen.getAllByRole('button', { name: 'Add a filter' })).toHaveLength(4) // three slots + the add button
+    expect(screen.getAllByRole('button', { name: 'Add a filter' })).toHaveLength(3) // two empty slots (three minus one filter) + the add button
     cleanup()
     api.filters = [{ id: 'a', position: 1 }, { id: 'b', position: 2 }, { id: 'c', position: 3 }]
     renderPage()
