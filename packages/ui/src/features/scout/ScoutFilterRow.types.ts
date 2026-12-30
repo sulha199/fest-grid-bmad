@@ -28,5 +28,9 @@ export interface ScoutFilterRowProps {
     /** The Delete button of the unreadable variant (its name, e.g. "Delete filter 2"). */
     delete?: string;
   };
+  /** `'row'` (default): the phone list row. `'card'`: the upright card of the desktop slots (AC 5, mockup "Desktop"). */
+  layout?: 'row' | 'card';
+  /** Card layout only: where "or" sits. `'before'` (default): in the gap to the left. `'above'`: the first card of a later line. */
+  orPlacement?: 'before' | 'above';
   className?: string;
 }

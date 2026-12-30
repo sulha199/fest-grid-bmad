@@ -5183,3 +5183,9 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, pkg:domain],
      note: "Deferred from: launch checks (2026-12-30). 2 findings."}
+
+  IDEA-261230-yso:
+    {type: idea, status: backlog, created: 2026-12-30, impact: user-visible, effort: l,
+     title: "Scout filters: switch each filter on or off, and richer plain-language operators",
+     ref: [implementation-artifacts/backlog/IDEA-261230-yso-scout-filter-on-off-and-richer-operators.md],
+     touches: [web:events, pkg:ui, pkg:domain, app:backend, pkg:database, cross:i18n]}

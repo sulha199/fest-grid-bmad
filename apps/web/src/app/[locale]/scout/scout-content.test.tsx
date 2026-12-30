@@ -343,7 +343,7 @@ describe('Scout page: the filter rows (AC 4, 7)', () => {
 
 describe('Scout page: add rules (AC 5, 6)', () => {
   const popup = () => screen.getByTestId('coming-soon')
-  // The add button is the last of the buttons with that name (the desktop slots come before it).
+  // The one add button: below the rows on a phone, at the top right on desktop (the desktop slots are "Fill filter N").
   const addButton = () => screen.queryAllByRole('button', { name: /^Add a filter( PRO)?$/ }).at(-1) ?? null
 
   it('phone, below the limit: no PRO mark, the add button opens the editor for filter number rows + 1', async () => {
@@ -385,8 +385,8 @@ describe('Scout page: add rules (AC 5, 6)', () => {
     api.filters = [{ id: 'a', position: 1 }]
     renderPage()
     await screen.findAllByRole('button', { name: /^Edit filter/ })
-    const slots = screen.getAllByRole('button', { name: 'Add a filter' })
-    expect(slots).toHaveLength(2) // limit 3 - 1 filter = 2 empty slots; the add button is the PRO one
+    const slots = screen.getAllByRole('button', { name: /^Fill filter/ })
+    expect(slots.map((slot) => slot.textContent)).toEqual(['Fill filter 2Type, category, keyword, location, time', 'Fill filter 3Type, category, keyword, location, time']) // limit 3 - 1 filter
     await userEvent.click(slots[0])
     expect(screen.getByTestId('editor')).toHaveAttribute('data-open', 'true')
     expect(screen.getByTestId('editor')).toHaveAttribute('data-number', '2')
@@ -395,13 +395,28 @@ describe('Scout page: add rules (AC 5, 6)', () => {
     expect(popup()).toHaveAttribute('data-open', 'true')
   })
 
+  it('desktop (mockup "Desktop"): one add button beside the title, outside the filters block; no visible filters header and no hide button', async () => {
+    desktop = true
+    api.filters = [{ id: 'a', position: 1 }, { id: 'b', position: 2 }]
+    renderPage()
+    await screen.findAllByRole('button', { name: /^Edit filter/ })
+    const block = screen.getByTestId('scout-filters')
+    const adds = screen.getAllByRole('button', { name: /^Add a filter/ })
+    expect(adds).toHaveLength(1)
+    expect(block).not.toContainElement(adds[0])
+    expect(screen.queryByRole('button', { name: 'Filters' })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Your filters' })).toHaveClass('sr-only')
+    expect(block.querySelector('ul')).toHaveClass('grid-cols-3')
+    expect(block.querySelectorAll('[data-scout-filter-or]')).toHaveLength(2) // 1 or 2 or the empty slot
+  })
+
   it('desktop, slots are the limit, not the number three', async () => {
     desktop = true
     api.limit = 5
     api.filters = [{ id: 'a', position: 1 }]
     renderPage()
     await screen.findAllByRole('button', { name: /^Edit filter/ })
-    expect(screen.getAllByRole('button', { name: 'Add a filter' })).toHaveLength(4) // five slots - one filter; the add button is the PRO one
+    expect(screen.getAllByRole('button', { name: /^Fill filter/ })).toHaveLength(4) // five slots - one filter
   })
 
   it('a moderator (limit null once loaded): no PRO anywhere, the add button opens the editor, desktop has three slots and one more after the last filter', async () => {
@@ -411,12 +426,13 @@ describe('Scout page: add rules (AC 5, 6)', () => {
     renderPage()
     await screen.findAllByRole('button', { name: /^Edit filter/ })
     expect(screen.queryByText('PRO')).toBeNull()
-    expect(screen.getAllByRole('button', { name: 'Add a filter' })).toHaveLength(3) // two empty slots (three minus one filter) + the add button
+    expect(screen.getAllByRole('button', { name: /^Fill filter/ })).toHaveLength(2) // two empty slots (three minus one filter)
+    expect(screen.getAllByRole('button', { name: 'Add a filter' })).toHaveLength(1)
     cleanup()
     api.filters = [{ id: 'a', position: 1 }, { id: 'b', position: 2 }, { id: 'c', position: 3 }]
     renderPage()
     await screen.findAllByRole('button', { name: /^Edit filter/ })
-    expect(screen.getAllByRole('button', { name: 'Add a filter' })).toHaveLength(2) // one extra slot + the add button
+    expect(screen.getAllByRole('button', { name: /^Fill filter/ })).toHaveLength(1) // one extra slot after the last filter
     await userEvent.click(addButton()!)
     expect(screen.getByTestId('editor')).toHaveAttribute('data-open', 'true')
     expect(popup()).toHaveAttribute('data-open', 'false')
@@ -481,18 +497,18 @@ describe('Scout page: filters the web cannot read (AC 8)', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Your filters' })).toHaveFocus())
   })
 
-  it('after saving into an empty slot (the slot that was clicked leaves the page), focus goes to the filters heading, not to body', async () => {
+  it('after saving into an empty slot (the slot that was clicked leaves the page), focus goes to the header add button, not to body', async () => {
     desktop = true
     api.filters = [{ id: 'a', position: 1 }]
     const { client } = renderPage()
     await screen.findAllByRole('button', { name: /^Edit filter/ })
-    const slots = screen.getAllByRole('button', { name: 'Add a filter' })
+    const slots = screen.getAllByRole('button', { name: /^Fill filter/ })
     await userEvent.click(slots[slots.length - 1]) // the last slot: the one that disappears when the saved filter fills a slot
     expect(screen.getByTestId('editor')).toHaveAttribute('data-open', 'true')
     api.filters = [{ id: 'a', position: 1 }, { id: 'n', position: 2, keyword: 'newone' }]
     await act(async () => { await client.invalidateQueries({ queryKey: ['scout-filters'] }) })
     await waitFor(() => expect(rowButtons()).toHaveLength(2))
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Your filters' })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add a filter PRO' })).toHaveFocus())
   })
 
   it('an Undo refused at the cap says so; no toast, request or log holds a part of a filter', async () => {
