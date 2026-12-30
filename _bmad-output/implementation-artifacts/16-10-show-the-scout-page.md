@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.10
 - Story key: `16-10-show-the-scout-page`
-- Status: review
+- Status: done
 - Process tier: Full (page gate, cross-page navigation), as in `epics.md`
 - Slice: C24 (batch `s-C24`), **Story 16.10 only**. No bell (16.11), no navigation link and no Feed gate (16.12): the page exists at `/scout` and is **linked from nowhere**. A child never merges and the script runs without `--merge`; the owner approves the merge of the code pull request (`decisions/s-C24.md`, "For every story in this batch"). The web merges only after the API of 16.3, 16.5 and 16.6 is deployed (it already is on `master`; G1-2).
 - Depends on: 16.2 (done: start-time order), 16.5 (done: `ComingSoon`), 16.8 (done: editor, `useScoutFilters`), 16.9 (done: `useScoutList`, `useScoutListNavigation`).
@@ -466,7 +466,8 @@ Run in Chrome at the owner's request (desktop, 2560x889 viewport, signed in). Th
 - **Before the fix, on production: failed.** The card moved 462 px down on return; the scroll position did not change. Cause: `globals.css` sets `overflow-anchor: none` on `body` (BUG-046), so no page has browser scroll anchoring, which this story relied on.
 - **Fix** (commit `2d9c5f048`): the page holds the cards itself (`use-hold-cards-on-swap.ts`, called through the new `onBeforeSwap` input of `useScoutList`); contracts 8.2 amended.
 - **After the fix, on the preview deployment: passed.** Card added above while the tab was in the background: moved 0 px, scroll position +462. Card removed again while in the background: moved 0 px, scroll position -462. The page's own log had the tab hidden for about 20 s and 58 s; more than a minute had passed since the list's last check both times, and the check ran on each return.
-- **Not covered:** phone width and iPhone Safari.
+- **Automated test:** `e2e/scout.spec.ts` now covers it in a real browser at desktop (1280 px) and phone (390 px) width, for a card added and removed above. On a local production build it passes with the fix; with the fix taken out the card moves 363 px (desktop) and 307 px (phone) and both cases fail.
+- **Not covered:** iPhone Safari.
 - **Legal docs: no change.**
 
 ### File List
@@ -481,7 +482,7 @@ Documents and rules: `_bmad-output/planning-artifacts/scout-shared-contracts.md`
 
 Fix pass after review round 3: `packages/ui/src/features/events/EventCard.tsx`, `EventCard.types.ts`, `EventCard.start-time-only.test.tsx`, `EventListView.tsx`, `EventListView.types.ts`, `EventListView.scout-props.test.tsx`, `map-event-to-card-props.ts`; `apps/web/src/app/[locale]/scout/scout-content.tsx`, `scout-content.focus.test.tsx` (new), `scout-content.test.tsx`, `scout-content.list.test.tsx`, `scout-content.states.test.tsx`, `scout-test-support.tsx`; `apps/web/src/features/scout/scout-filter-rows.tsx`, `scout-page-translations.test.ts`; `apps/web/src/a11y/scout-page-wcag-keyboard.test.tsx`; `apps/web/locales/en.json`, `id.json`; documents: `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`, `epics.md`, `scout-shared-contracts.md`, `ux-designs/ux-festgrid-2026-12-25/EXPERIENCE.md`, `_bmad-output/project-rules/backend-database.md`, this story file, `sprint-status.yaml`.
 
-Scroll check fix (AC 21): `apps/web/src/features/scout/use-hold-cards-on-swap.ts` (new) + `.test.tsx` (new), `use-scout-list.ts`, `use-scout-list.test.tsx`; `apps/web/src/app/[locale]/scout/scout-content.tsx`, `scout-content.states.test.tsx`; `_bmad-output/planning-artifacts/scout-shared-contracts.md`; this story file.
+Scroll check fix (AC 21): `apps/web/src/features/scout/use-hold-cards-on-swap.ts` (new) + `.test.tsx` (new), `use-scout-list.ts`, `use-scout-list.test.tsx`; `apps/web/src/app/[locale]/scout/scout-content.tsx`, `scout-content.states.test.tsx`; `apps/web/e2e/scout.spec.ts`, `e2e/helpers/scout-page.ts`; `_bmad-output/planning-artifacts/scout-shared-contracts.md`; this story file, `sprint-status.yaml`.
 
 ## Change Log
 
@@ -491,3 +492,4 @@ Scroll check fix (AC 21): `apps/web/src/features/scout/use-hold-cards-on-swap.ts
 - 2026-12-30: Addressed code review findings, round 2 (the one extra follow-up round) - 16 items resolved; owner decisions applied (running events by end date, till line, no-filter page). Status `in-progress` to `review`.
 - 2026-12-30: Addressed code review findings, round 3 (fix pass, outside the pipeline) - 9 items resolved (card line of a running event that ends today, focus rescue, saved-places wait, card clock, dropped events, database cost recorded, documents, heading focus ring, test quality). Status `in-progress` to `review`.
 - 2026-12-30: Scroll check on return (AC 21) run in Chrome: failed on production, fixed (the page holds the cards on a list swap), passed on the preview. Status stays `review`.
+- 2026-12-30: Browser test added for the scroll check. Status `review` to `done` (owner's decision, 2026-12-30).

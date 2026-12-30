@@ -47,3 +47,41 @@ export async function mockScoutPageApi(page: Page, initial: ReturnType<typeof ma
   });
 }
 
+/**
+ * A Scout list long enough to scroll, which can gain an event above the others and lose it again. One event per day, so each has its own day
+ * group and its own row at every width.
+ */
+export async function mockChangingScoutList(page: Page) {
+  const listed = (id: string, eventName: string, date: string) => ({
+    ...card, id, eventName, slug: id,
+    schedules: [{ ...card.schedules[0], id: `${id}-schedule`, displayStartDate: date, displayEndDate: date, eventStartDate: date, eventEndDate: date }],
+  });
+  const held = Array.from({ length: 12 }, (_, i) => listed(`made-up-list-${i + 1}`, `Fictional Fair ${i + 1}`, `2099-06-${String(i + 1).padStart(2, '0')}`));
+  const added = listed('made-up-list-added', 'Fictional Newcomer', '2099-05-01');
+  let events = held;
+  let catalogueVersion = 'v1';
+
+  await mockScoutPageApi(page, [madeUpFilter('made-up-filter-1', 1, 'Fictional')]);
+  // Registered after the page mock, so it answers the two list reads first and hands everything else back.
+  await page.route(GRAPHQL_URL, async (route) => {
+    const name = operationNamesOf(route)?.[0];
+    if (name !== 'getScoutEventIds' && name !== 'getScoutEvents') return route.fallback();
+    const { variables } = route.request().postDataJSON() as { variables: { query: { conditions?: { value?: unknown }[] } } };
+    // A card read is `and [ id in <slice>, condition ]`; only the ids asked for are answered.
+    const asked = variables.query.conditions?.[0]?.value;
+    const items =
+      name === 'getScoutEventIds' ? events.map(({ id }) => ({ id })) : events.filter(({ id }) => Array.isArray(asked) && asked.includes(id));
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { events: { items, hasMore: false, catalogueVersion } } }) });
+  });
+
+  return {
+    addEventOnTop() {
+      events = [added, ...held];
+      catalogueVersion = 'v2';
+    },
+    removeItAgain() {
+      events = held;
+      catalogueVersion = 'v3';
+    },
+  };
+}
