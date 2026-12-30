@@ -31,7 +31,6 @@ header{position:sticky;top:8px;z-index:10}
 .field{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:44px;padding:0 4px 0 10px;border:2px solid var(--ink);border-radius:6px;background:var(--card)}
 .field input{flex:1;min-width:0;border:0;outline:0;background:none;font-size:16px}
 .field button{width:36px;height:36px;display:grid;place-items:center}
-.field input::-webkit-search-cancel-button{-webkit-appearance:none}
 .field:focus-within{box-shadow:0 0 0 3px var(--brand)}
 .active{display:flex;gap:8px;overflow-x:auto;padding:0 12px 10px}
 .tag{flex:none;display:flex;align-items:center;gap:6px;min-height:36px;padding:0 10px;border:2px solid var(--ink);border-radius:6px;background:var(--brand);font-size:12px;font-weight:700}
@@ -103,7 +102,7 @@ dialog label{display:flex;justify-content:space-between;align-items:center;min-h
       <span class="name" id="name">Fest<span>Daily</span></span>
       <div class="field" id="field">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-        <input id="q" type="search" placeholder="Cari acara, jadwal, tempat…" aria-label="Cari acara" autocomplete="off" enterkeyhint="search">
+        <input id="q" type="text" inputmode="search" placeholder="Cari acara, jadwal, tempat…" aria-label="Cari acara" autocomplete="off" enterkeyhint="search">
         <button id="clear" aria-label="Hapus teks"></button>
       </div>
       <button class="sq" id="open" aria-label="Cari dan filter"></button>
