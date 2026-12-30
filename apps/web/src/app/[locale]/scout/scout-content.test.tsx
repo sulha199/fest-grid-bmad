@@ -173,13 +173,17 @@ describe('Scout page: states of the body (AC 9)', () => {
     expect(await screen.findByText('No events match your filters right now')).toBeInTheDocument()
   })
 
-  it('the saved places could not be read: the same error state, and the list waits', async () => {
-    api.filters = [{ id: 'f1', position: 1 }]
+  it('the saved places could not be read: the filter rows stay (the place unknown), the body says so with a retry that asks for both, and the list waits', async () => {
+    api.filters = [{ id: 'f1', position: 1, keyword: 'jazz', location: pickedPlace(5000) }]
     api.failLocations = true
     renderPage()
     await screen.findByTestId('scout-filters-error')
+    expect(await screen.findByRole('button', { name: /^Edit filter 1/ })).toBeInTheDocument()
     await settle()
     expect(countOps(api, ...EVENT_OPS)).toBe(0)
+    api.failLocations = false
+    await userEvent.click(within(screen.getByTestId('scout-filters-error')).getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByTestId('scout-filters-error')).toBeNull())
   })
 
   it('while the filters load: skeletons for the rows and the list, labelled and busy', async () => {
@@ -254,15 +258,15 @@ describe('Scout page: the filter rows (AC 4, 7)', () => {
     two()
     renderPage()
     await screen.findAllByRole('button', { name: /^Edit filter/ })
-    const toggle = screen.getByRole('button', { name: 'Hide filters' })
+    const toggle = screen.getByRole('button', { name: 'Filters' })
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(toggle).toHaveAttribute('aria-controls')
     await userEvent.click(toggle)
-    expect(screen.getByRole('button', { name: 'Show filters' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: 'Filters' })).toHaveAttribute('aria-expanded', 'false')
     expect(rowButtons()).toHaveLength(0)
     expect(screen.getByRole('button', { name: 'Add a filter' })).toBeInTheDocument()
     expect(screen.getByTestId('scout-list')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Show filters' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Filters' }))
     expect(rowButtons()).toHaveLength(2)
   })
 
@@ -401,11 +405,28 @@ describe('Scout page: filters the web cannot read (AC 8)', () => {
     const del = await screen.findByRole('button', { name: 'Delete filter 2' })
     await userEvent.click(del)
     await waitFor(() => expect(api.variables.filter((v) => v.op === 'deleteScoutFilter').map((v) => v.variables.action)).toEqual(['DELETE']))
-    expect(await screen.findByText('Filter 2 deleted')).toBeInTheDocument()
+    expect(await screen.findByText('Filter deleted')).toBeInTheDocument()
     expect(screen.queryByText('This filter cannot be shown')).toBeNull()
     api.filters = [{ id: 'a', position: 1 }, unreadable('u', 2)]
     await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(api.variables.filter((v) => v.op === 'deleteScoutFilter').map((v) => v.variables.action)).toEqual(['DELETE', 'RESTORE']))
+  })
+
+  it('a double activation of Delete starts one delete, and the undo toast names no row number', async () => {
+    api.filters = [{ id: 'a', position: 1 }, unreadable('u', 2)]
+    renderPage()
+    await userEvent.dblClick(await screen.findByRole('button', { name: 'Delete filter 2' }))
+    await waitFor(() => expect(screen.queryByText('This filter cannot be shown')).toBeNull())
+    expect(api.variables.filter((v) => v.op === 'deleteScoutFilter')).toHaveLength(1)
+    expect(await screen.findByText('Filter deleted')).toBeInTheDocument()
+  })
+
+  it('after the row is deleted, focus goes to the filters heading, not to body', async () => {
+    api.filters = [{ id: 'a', position: 1 }, unreadable('u', 2)]
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete filter 2' }))
+    await waitFor(() => expect(screen.queryByText('This filter cannot be shown')).toBeNull())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Your filters' })).toHaveFocus())
   })
 
   it('an Undo refused at the cap says so; no toast, request or log holds a part of a filter', async () => {

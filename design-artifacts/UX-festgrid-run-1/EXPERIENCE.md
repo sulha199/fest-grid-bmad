@@ -574,7 +574,7 @@ project-wide rules are in `_bmad-output/project-context.md`, "Accessibility (WCA
 - **A-1 Colours come from the semantic tokens** as changed by the contrast work of 2026-11-27
   (`_bmad-output/planning-artifacts/a11y-contrast-proposal-2026-11-27.md`, `design-artifacts/a11y-contrast-proposal/`,
   `apps/web/src/app/globals.css`): `text-foreground`, `text-muted-foreground`, `bg-success`/`text-success-foreground`,
-  `border-field-border` for text-entry controls, `text-destructive` with `dark:text-red-400`. Test: a new colour
+  `border-field-border` for text-entry controls, `text-destructive` with `dark:text-red-400` (or the one token `text-destructive-text`, which is both: the Scout page uses it). Test: a new colour
   pair is added to `apps/web/src/a11y/token-contrast.test.ts` and passes 4.5:1 (text) or 3:1 (large text, UI parts),
   in light and dark.
 - **A-2 Banned pairings:** no `text-slate-400` (or `text-gray-400` on a light surface) text; no muted text faded by

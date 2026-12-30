@@ -12,6 +12,7 @@ import { selectHistoryEntriesFor, useHistoryOrderStore } from "@/features/histor
 import { useDiscoveryEvents, asEventListItems } from "@/features/discovery/use-discovery-events"
 import { useScoutListNavigation } from "@/features/scout/use-scout-list-navigation"
 import { asScoutEventItems } from "@/features/scout/scout-list-requests"
+import { scoutEventsInDayOrder } from "@/features/scout/scout-day-events"
 import { discoveryViewerKey, selectPinnedList, useDiscoveryListStore } from "@/lib/state/discovery-list-store"
 
 const FAVORITES_PAGE_SIZE = 10;
@@ -217,7 +218,7 @@ export function useListNavigationForEvent(currentEventId: string, isModal: boole
 
   type EventItem = GetEventsQuery['events']['items'][number];
   const items: EventItem[] = isScoutContext
-    ? asScoutEventItems(scout.events)
+    ? asScoutEventItems(scoutEventsInDayOrder(scout.events, new Date(), timezone))
     : isDiscoveryContext
     ? asEventListItems(discovery.items)
     : isHistoryContext

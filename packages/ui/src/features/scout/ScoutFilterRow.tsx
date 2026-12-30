@@ -57,7 +57,7 @@ export function ScoutFilterRow({ number, title, detail, problem, variant = 'filt
         )}
       </div>
       {problem && (
-        <p id={problemId} className="mt-1.5 flex items-start gap-1.5 text-sm font-semibold text-destructive dark:text-red-400">
+        <p id={problemId} className="mt-1.5 flex items-start gap-1.5 text-sm font-semibold text-destructive-text">
           <TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{problem}</span>
         </p>

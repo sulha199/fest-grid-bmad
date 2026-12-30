@@ -219,7 +219,7 @@ describe('Scout page: favorite (AC 15) and privacy (AC 17)', () => {
     await user.click(heart('e1'))
     await waitFor(() => expect(posthogCapture).toHaveBeenCalled())
     await user.click(screen.getByText('Fictional event e1'))
-    await user.click(screen.getByRole('button', { name: 'Hide filters' }))
+    await user.click(screen.getByRole('button', { name: 'Filters' }))
     const secrets = [FICTIONAL_KEYWORD, FICTIONAL_PLACE, String(FICTIONAL_LAT), String(FICTIONAL_LNG), 'f1']
     const seen = JSON.stringify([posthogCapture.mock.calls, consoleSpies.map((spy) => spy.mock.calls), pushState.mock.calls, replaceState.mock.calls, mockPush.mock.calls, window.location.href])
     for (const secret of secrets) expect(seen).not.toContain(secret)

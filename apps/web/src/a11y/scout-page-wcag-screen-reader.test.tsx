@@ -60,16 +60,16 @@ describe('screen reader: the real Scout page (Story 16.10)', () => {
     expect(log.some((phrase) => phrase.startsWith('button, Edit filter 1:'))).toBe(true);
     expect(log.some((phrase) => phrase.startsWith('button, Edit filter 2:'))).toBe(true);
     expect(log).toContain('or');
-    expect(log.some((phrase) => phrase.includes('Hide filters') && /expanded/.test(phrase) && !phrase.includes('not expanded'))).toBe(true);
+    expect(log.some((phrase) => phrase.includes('Filters') && /expanded/.test(phrase) && !phrase.includes('not expanded'))).toBe(true);
     expect(log.some((phrase) => phrase.includes('graphics-document'))).toBe(false);
   });
 
   it('the hide button says it is not expanded after a press', async () => {
     arrange('filled');
     renderScoutPage();
-    await userEvent.click(await screen.findByRole('button', { name: 'Hide filters' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Filters' }));
     const log = await spoken(screen.getByTestId('scout-filters'));
-    expect(log.some((phrase) => phrase.includes('Show filters') && phrase.includes('not expanded'))).toBe(true);
+    expect(log.some((phrase) => phrase.includes('Filters') && phrase.includes('not expanded'))).toBe(true);
   });
 
   it('speaks the problem text and the delete-only row; the problem text describes its row button', async () => {

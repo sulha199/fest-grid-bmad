@@ -73,6 +73,11 @@ describe('EventCard startTimeOnly (Story 16.10)', () => {
     expect(meta(container)).toHaveTextContent('Nov 2026 · date TBC');
   });
 
+  it('an invalid scraped zone does not throw: the time is still shown', () => {
+    const { container } = renderCard({ timezone: 'Not/A_Zone' });
+    expect(meta(container)?.textContent ?? '').toMatch(/\d{1,2}:30\s?(AM|PM)/);
+  });
+
   it('without the prop the card is as before (date line)', () => {
     const { container } = renderCard({ startTimeOnly: false });
     expect(meta(container)).toHaveTextContent(/Nov/);

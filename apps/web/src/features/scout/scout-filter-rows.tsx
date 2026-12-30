@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type MouseEvent } from 'react';
+import { useId, useState, type MouseEvent, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import { Plus } from 'lucide-react';
 import { BUTTON_PRESS_CLASS, ScoutFilterRow } from '@festgrid/ui';
@@ -24,6 +24,8 @@ export interface ScoutFilterRowsProps {
   onNew: (event: MouseEvent<HTMLButtonElement>) => void;
   onCapAdd: (event: MouseEvent<HTMLButtonElement>) => void;
   onDeleteUnreadable: (event: MouseEvent<HTMLButtonElement>, id: string, number: number) => void;
+  /** Where the page puts focus when the control that opened a dialog or started a delete has left the page. */
+  headingRef?: RefObject<HTMLHeadingElement | null>;
 }
 
 const ACTION_CLASS = `${BUTTON_PRESS_CLASS} inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`;
@@ -32,7 +34,7 @@ const ACTION_CLASS = `${BUTTON_PRESS_CLASS} inline-flex min-h-11 items-center ju
  * Story 16.10 (AC 4 to 8): the filter rows of the Scout page, with the hide/show button, the desktop slots and the add button. State here is
  * only the hide/show choice (local, not URL, not storage, shown by default). It sends no request and no analytics. `ph-no-capture`.
  */
-export function ScoutFilterRows({ status, rows, limit, isDesktop, onEdit, onNew, onCapAdd, onDeleteUnreadable }: ScoutFilterRowsProps) {
+export function ScoutFilterRows({ status, rows, limit, isDesktop, onEdit, onNew, onCapAdd, onDeleteUnreadable, headingRef }: ScoutFilterRowsProps) {
   const t = useTranslations('ScoutPage');
   const tComingSoon = useTranslations('ComingSoon');
   const [expanded, setExpanded] = useState(true);
@@ -52,7 +54,7 @@ export function ScoutFilterRows({ status, rows, limit, isDesktop, onEdit, onNew,
   return (
     <section aria-labelledby={headingId} className="ph-no-capture mb-6" data-testid="scout-filters">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 id={headingId} className="font-mono text-sm font-bold uppercase tracking-wide">{t('filtersHeading')}</h2>
+        <h2 id={headingId} ref={headingRef} tabIndex={-1} className="font-mono focus:outline-none text-sm font-bold uppercase tracking-wide">{t('filtersHeading')}</h2>
         <button
           type="button"
           aria-expanded={expanded}
@@ -60,7 +62,7 @@ export function ScoutFilterRows({ status, rows, limit, isDesktop, onEdit, onNew,
           onClick={() => setExpanded((value) => !value)}
           className="min-h-11 shrink-0 px-2 text-sm font-semibold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
-          {expanded ? t('hideFilters') : t('showFilters')}
+          {t('filtersToggle')}
         </button>
       </div>
 

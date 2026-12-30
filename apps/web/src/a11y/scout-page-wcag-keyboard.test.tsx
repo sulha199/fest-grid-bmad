@@ -37,7 +37,7 @@ describe('keyboard: the real Scout page (Story 16.10)', () => {
     const list = screen.getByTestId('scout-list');
     const order = Array.from(document.body.querySelectorAll<HTMLElement>('button, a[href]')).filter((el) => block.contains(el) || list.contains(el));
     const names = order.map((el) => el.getAttribute('aria-label') ?? el.textContent ?? '');
-    expect(names.slice(0, 4)).toEqual(['Hide filters', expect.stringMatching(/^Edit filter 1/), expect.stringMatching(/^Edit filter 2/), 'Add a filter']);
+    expect(names.slice(0, 4)).toEqual(['Filters', expect.stringMatching(/^Edit filter 1/), expect.stringMatching(/^Edit filter 2/), 'Add a filter']);
     expect(order.findIndex((el) => list.contains(el))).toBeGreaterThan(3);
 
     const second = screen.getByRole('button', { name: /^Edit filter 2/ });
@@ -58,14 +58,14 @@ describe('keyboard: the real Scout page (Story 16.10)', () => {
     arrange('filled');
     const user = userEvent.setup();
     renderScoutPage();
-    const toggle = await screen.findByRole('button', { name: 'Hide filters' });
+    const toggle = await screen.findByRole('button', { name: 'Filters' });
     toggle.focus();
     await user.keyboard('{Enter}');
-    const shown = screen.getByRole('button', { name: 'Show filters' });
+    const shown = screen.getByRole('button', { name: 'Filters' });
     expect(shown).toHaveAttribute('aria-expanded', 'false');
     expect(shown).toHaveFocus();
     await user.keyboard(' ');
-    expect(screen.getByRole('button', { name: 'Hide filters' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Filters' })).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('the popup opened from the add button at the limit takes focus, closes on Escape and gives focus back to the button', async () => {

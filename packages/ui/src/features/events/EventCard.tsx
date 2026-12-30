@@ -17,6 +17,7 @@ import { isDummyDateLabelActive, isRealCalendarDay, getMonthRowStatus } from '@f
 import {
   formatEventCardDateBoxLine,
   formatEventStatus,
+  formatEventTime,
   combineDateTime,
   getLocalDateInTimezone,
   getCalendarDayDifference,
@@ -341,7 +342,7 @@ export function EventCard({
   // one). A flagged dummy row (or a month row) never falls back to a time: its label shows while it is active, else nothing.
   const startTimeText =
     startTimeOnly && !dummyDate && !monthDate && startTime && dateIsValid
-      ? new Intl.DateTimeFormat(activeLocale, { hour: 'numeric', minute: '2-digit', timeZone: activeTimezone }).format(dateObj)
+      ? formatEventTime(activeLocale, activeTimezone, dateObj) // retries without the zone, then without the locale, when the scraped zone is invalid
       : '';
   const datePart = startTimeOnly ? (monthDateLabelText ?? dummyDateLabelText ?? startTimeText) : (monthDateLabelText ?? dummyDateLabelText ?? dateLine);
   const metaLine = [datePart, nearbyText].filter(Boolean).join(' • ');

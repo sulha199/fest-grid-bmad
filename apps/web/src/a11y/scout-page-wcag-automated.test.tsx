@@ -46,7 +46,7 @@ describe('WCAG automated ratchet: the real Scout page (Story 16.10)', () => {
     renderScoutPage();
     await screen.findByText(/saved place of this filter was removed/);
     await expectClean();
-    await userEvent.click(screen.getByRole('button', { name: 'Hide filters' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
     await expectClean();
   });
 

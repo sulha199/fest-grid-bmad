@@ -14,7 +14,8 @@ vi.mock('@/i18n/navigation', () => ({
 }))
 vi.mock('@/components/providers/auth-session-provider', () => ({ useAuthSession: () => ({ session: { user: { id: 'user-1' } }, isLoading: false }) }))
 vi.mock('@/components/providers/login-prompt-provider', () => ({ useLoginPrompt: () => ({ requestLogin: vi.fn(() => new Promise<boolean>(() => undefined)) }) }))
-vi.mock('@/features/events/use-viewer-timezone', () => ({ useViewerTimezoneState: () => ({ timezone: 'UTC', settled: true }), useViewerTimezone: () => 'UTC' }))
+const zone = vi.hoisted(() => ({ settled: true }))
+vi.mock('@/features/events/use-viewer-timezone', () => ({ useViewerTimezoneState: () => ({ timezone: 'UTC', settled: zone.settled }), useViewerTimezone: () => 'UTC' }))
 vi.mock('@/lib/graphql-client', async () => {
   const { GraphQLClient } = await import('graphql-request')
   return { graphqlClient: new GraphQLClient('http://localhost:4000/graphql') }
@@ -57,6 +58,7 @@ beforeEach(() => {
   api.filters = [{ id: 'f1', position: 1 }]
   hook.inputs = []
   hook.value = baseHook()
+  zone.settled = true
 })
 afterEach(() => cleanup())
 
@@ -82,6 +84,32 @@ describe('Scout page: list statuses', () => {
     expect(await screen.findByTestId('scout-sentinel')).toHaveTextContent('Loading more events...')
     expect(screen.queryByText('No events match your filters right now')).toBeNull()
     expect(scrollOptions.last?.hasNextPage).toBe(true)
+  })
+
+  it('ready, no card, more ids left, but the next page failed: the alert with its retry stands alone, no spinner', async () => {
+    hook.value = { ...baseHook(), hasNextPage: true, nextPageError: true }
+    renderPage()
+    expect(await screen.findByText('More events could not be loaded.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.queryByText('Loading more events...')).toBeNull()
+  })
+
+  it('the viewer zone not settled yet: the skeleton, no day groups built with the fallback zone; settled: the groups', async () => {
+    zone.settled = false
+    hook.value = { ...baseHook(), events: [item('e1')] }
+    const view = renderPage()
+    expect(await screen.findByTestId('scout-list-skeleton')).toBeInTheDocument()
+    expect(screen.queryByText('Fictional event e1')).toBeNull()
+    zone.settled = true
+    view.rerender(<ScoutContent />)
+    expect(await screen.findByText('Fictional event e1')).toBeInTheDocument()
+  })
+
+  it('every filter unreadable: the "nothing to run" text speaks of deleting, not of lines under the filters', async () => {
+    api.filters = [{ id: 'u', position: 1, raw: { id: 'u', position: 1, types: [], categories: [], keyword: 'x', time: 'NEXT_CENTURY', location: null, notificationRequested: false, createdAt: 'x', updatedAt: 'x' } }]
+    renderPage()
+    expect(await screen.findByText(/Every filter here is one this version of the app cannot show/)).toBeInTheDocument()
+    expect(screen.queryByText(/Look at the lines under your filters/)).toBeNull()
   })
 
   it('ready, no card, nothing more: the no-match message', async () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -15,19 +15,23 @@ import { SCOUT_FILTERS_QUERY_KEY } from './use-scout-filters';
  * (`isDeleting`), then the app's undo toast offers Restore. An undo refused at the cap says so (`restoreCap`), any other failure says
  * `restoreError`; the list of filters is invalidated after each. No message, toast or log line holds a part of the filter or its id.
  */
-export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string, number: number) => Promise<void>; isDeleting: boolean } {
+export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string) => Promise<void>; isDeleting: boolean } {
   const t = useTranslations('ScoutPage');
   const queryClient = useQueryClient();
   const { mutateAsync } = useDeleteScoutFilterMutation(graphqlClient);
   const { markPending } = useSoftDeleteWithUndo<string>();
   const [isDeleting, setIsDeleting] = useState(false);
+  // Ids with a delete under way: a second press on the same row (a double click, Enter held) must not start a second delete.
+  const inFlight = useRef<Set<string>>(new Set());
 
   const invalidate = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: SCOUT_FILTERS_QUERY_KEY });
   }, [queryClient]);
 
   const deleteUnreadable = useCallback(
-    async (id: string, number: number) => {
+    async (id: string) => {
+      if (inFlight.current.has(id)) return;
+      inFlight.current.add(id);
       setIsDeleting(true);
       try {
         await mutateAsync({ id, action: SoftDeleteAction.Delete });
@@ -36,6 +40,7 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string, nu
         // Already gone elsewhere: nothing to undo, the refreshed list drops the row. Any other failure says so.
         if (failure.kind === 'not-found' || failure.kind === 'invalid-state') invalidate();
         else toast.error(t('unreadableDeleteError'));
+        inFlight.current.delete(id);
         setIsDeleting(false);
         return;
       }
@@ -49,6 +54,7 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string, nu
         // best effort
       }
       invalidate();
+      inFlight.current.delete(id);
       setIsDeleting(false);
       try {
         markPending(
@@ -65,7 +71,7 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string, nu
               throw new Error('Restoring a Scout filter failed');
             }
           },
-          { message: t('unreadableDeleted', { number }), undoLabel: t('undo') },
+          { message: t('unreadableDeleted'), undoLabel: t('undo') },
         );
       } catch {
         // the toast is the only thing that failed; the filter is deleted

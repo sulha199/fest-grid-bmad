@@ -21,7 +21,7 @@ vi.mock('@/lib/graphql-client', () => ({ graphqlClient: { request: (...args: unk
 
 const scoutState = vi.hoisted(() => ({
   enabledCalls: [] as boolean[],
-  value: { events: [] as Array<{ id: string; slug: string; eventName: string }>, hasNextPage: false, isFetchingNextPage: false, nextPageError: false, anchorEventId: null as string | null, fetchNextPage: vi.fn() },
+  value: { events: [] as Array<{ id: string; slug: string; eventName: string; schedules?: unknown[] }>, hasNextPage: false, isFetchingNextPage: false, nextPageError: false, anchorEventId: null as string | null, fetchNextPage: vi.fn() },
 }));
 vi.mock('@/features/scout/use-scout-list-navigation', () => ({
   useScoutListNavigation: (enabled: boolean) => {
@@ -30,7 +30,8 @@ vi.mock('@/features/scout/use-scout-list-navigation', () => ({
   },
 }));
 
-const events = (...ids: string[]) => ids.map((id) => ({ id, slug: id, eventName: `Event ${id}` }));
+const dated = [{ id: 'row', isMainSchedule: true, eventStartDate: '2099-06-01', applicableDaysOfWeek: [] }];
+const events = (...ids: string[]) => ids.map((id) => ({ id, slug: id, eventName: `Event ${id}`, schedules: dated }));
 const wrapper = ({ children }: { children: React.ReactNode }) =>
   React.createElement(NuqsTestingAdapter, null, React.createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }, children));
 
@@ -53,6 +54,13 @@ describe('useListNavigationForEvent: fromList=scout (Story 16.10)', () => {
     expect(mockRequest).not.toHaveBeenCalled();
     expect(mockSearchParams.toString()).toBe('fromList=scout');
     expect(scoutState.enabledCalls.every((enabled) => enabled)).toBe(true);
+  });
+
+  it('walks only the events the page shows: one with no displayable schedule row is left out, as groupEventsByDay leaves it out', () => {
+    mockSearchParams = new URLSearchParams('fromList=scout');
+    scoutState.value.events = [...events('s1'), { id: 's2', slug: 's2', eventName: 'Event s2', schedules: [] }, ...events('s3')];
+    const { result } = renderHook(() => useListNavigationForEvent('s1', false), { wrapper });
+    expect(result.current.next.target?.id).toBe('s3');
   });
 
   it('at the end of the loaded cards it asks the Scout hook for the next slice', async () => {

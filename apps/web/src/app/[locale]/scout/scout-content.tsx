@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useMemo, useRef, useState, type MouseEvent } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { useQueryClient } from "@tanstack/react-query"
 import { useQueryState, parseAsString } from "nuqs"
@@ -27,7 +27,7 @@ import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { useRequireSession } from "@/features/auth/use-require-session"
 import { useViewerTimezoneState } from "@/features/events/use-viewer-timezone"
 import { useViewerLocationStore } from "@/lib/state/viewer-location-store"
-import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping"
+import { withDomainSchedules } from "@/features/scout/scout-day-events"
 import { buildDummyDateCardLabel } from "@/features/events/dummy-date-card-label"
 import { buildMonthDateCardLabels } from "@/features/events/month-date-card-label"
 import { applyOptimisticFavorite, confirmFavorite, rollbackFavorite } from "@/features/discovery/favorite-cache"
@@ -58,7 +58,7 @@ function buildEnumLabels(values: string[], translate: (key: string) => string) {
  * Story 16.10 (AD-72, AD-73, AD-75): the Scout page. Signed in only (`useRequireSession`: a signed-out visitor sees the static title and
  * subtitle under the shared sign-in popup, and nothing is fetched). It shows the user's filters (`ScoutFilterRow`), the editor, and the
  * list of every event that matches any usable filter, under one heading per start day. Everything it reads comes through `useScoutFilters`
- * and `useScoutList` (16.8, 16.9); it adds no analytics event, no URL state beyond `?cols`, and no storage. `ph-no-capture` marks the filter
+ * and `useScoutList` (16.8, 16.9); it adds no analytics event of its own (the favorite heart sends the existing `event_favorited` / `event_unfavorited` with the event id only, as the story's Analytics section lists), no URL state beyond `?cols`, and no storage. `ph-no-capture` marks the filter
  * block and the list region (AD-73 rule 10): no filter, place, position or id list reaches analytics, a log, a toast or a URL.
  */
 export function ScoutContent() {
@@ -73,7 +73,7 @@ export function ScoutContent() {
   const queryClient = useQueryClient()
   const posthog = usePostHog()
   const { session, isLoading: authLoading } = useAuthSession()
-  const { timezone } = useViewerTimezoneState()
+  const { timezone, settled: timezoneSettled } = useViewerTimezoneState()
   const isDesktop = useIsDesktop()
   const devicePosition = useViewerLocationStore((state) => state.coordinate)
   const [columnsParam] = useQueryState("cols", parseAsString.withDefault("2"))
@@ -103,6 +103,7 @@ export function ScoutContent() {
   const filtersReady = filtersState.status === "success"
   const readableFilters = filtersState.filters
   const listRef = useRef<HTMLDivElement>(null)
+  const filtersHeadingRef = useRef<HTMLHeadingElement>(null)
   // The topmost card on screen, read only when a background search replaces the list (a getter: scrolling never re-renders the hook).
   const getTopVisibleEventId = useCallback((): string | null => {
     const cards = listRef.current?.querySelectorAll<HTMLElement>("[data-event-id]")
@@ -164,6 +165,16 @@ export function ScoutContent() {
 
   // ---- editor and popup ----
   const openerRef = useRef<HTMLElement | null>(null)
+  // The opener can leave the page before the dialog gives focus back (the slot that was just filled, the row that was just deleted): focus
+  // would then fall to `body`. When the rows change and focus is on `body`, it goes to the filters heading instead (WCAG 2.4.3).
+  useEffect(() => {
+    const opener = openerRef.current
+    if (!opener || opener.isConnected) return
+    const active = document.activeElement
+    if (active && active !== document.body) return
+    openerRef.current = null
+    filtersHeadingRef.current?.focus()
+  }, [rows])
   const [editor, setEditor] = useState<{ open: boolean; filter: ScoutFilter | null; number: number }>({ open: false, filter: null, number: 1 })
   const [capOpen, setCapOpen] = useState(false)
   // Focus must be on the opener before a popup is asked for: Safari and Firefox on macOS do not focus a button on click.
@@ -207,14 +218,7 @@ export function ScoutContent() {
   })
 
   // `now` is the clock of the data it groups, so a page left open past midnight does not regroup under the user's eyes.
-  const items = useMemo(
-    () =>
-      list.events.map((event) => ({
-        ...event,
-        schedules: (event.schedules ?? []).map((schedule) => ({ ...schedule, applicableDaysOfWeek: mapDaysOfWeekToDomain(schedule.applicableDaysOfWeek) })),
-      })),
-    [list.events]
-  )
+  const items = useMemo(() => withDomainSchedules(list.events), [list.events])
   const groups = useMemo(() => groupEventsByDay(items, new Date(), timezone), [items, timezone])
   const places = useMemo(
     () => collectScoutDistancePlaces({ filters: usableFilters, savedLocations: savedLocations ?? new Map(), devicePosition }),
@@ -292,14 +296,18 @@ export function ScoutContent() {
     </div>
   )
 
-  const filtersFailed = filtersState.status === "error" || (locationsQuery.isError && !locationsQuery.data)
-  const filtersLoading = authLoading || filtersState.status === "pending" || (locationsQuery.isPending && !locationsQuery.isError)
+  // Only a failed read of the filters is the AC 9 error that hides the rows. A failed read of the saved places leaves the rows on screen (the
+  // place of a saved-place filter is unknown); the list waits for them, so the body says so with the same alert and a retry for both.
+  const filtersFailed = filtersState.status === "error"
+  const placesFailed = locationsQuery.isError && !locationsQuery.data
+  const filtersLoading = authLoading || !timezoneSettled || filtersState.status === "pending" || (locationsQuery.isPending && !locationsQuery.isError)
   const hasRows = rows.length > 0
-  const noneUsable = hasRows && (readableFilters.length === 0 || (list.problems.size > 0 && usableFilters.length === 0))
+  const allUnreadable = hasRows && readableFilters.length === 0
+  const noneUsable = hasRows && (allUnreadable || (list.problems.size > 0 && usableFilters.length === 0))
   const hasCards = groups.length > 0
   const loadMoreAlert = list.nextPageError ? (
     <div role="alert" className="py-4 text-center">
-      <p className="text-destructive dark:text-red-400">{t("loadMoreError")}</p>
+      <p className="text-destructive-text">{t("loadMoreError")}</p>
       <button type="button" onClick={() => void list.fetchNextPage()} className={`mt-3 ${ACTION_BUTTON_CLASS}`}>
         {t("retry")}
       </button>
@@ -309,10 +317,10 @@ export function ScoutContent() {
   let body: React.ReactNode = null
   if (!session) {
     body = skeleton
-  } else if (filtersFailed) {
+  } else if (filtersFailed || placesFailed) {
     body = (
       <div role="alert" className="py-10 text-center" data-testid="scout-filters-error">
-        <p className="text-destructive dark:text-red-400">{t("filtersLoadError")}</p>
+        <p className="text-destructive-text">{t("filtersLoadError")}</p>
         <button
           type="button"
           onClick={() => {
@@ -336,13 +344,13 @@ export function ScoutContent() {
       </button>
     )
   } else if (noneUsable) {
-    body = message(t("noUsableTitle"), t("noUsableBody"))
+    body = message(t("noUsableTitle"), allUnreadable ? t("noUsableUnreadableBody") : t("noUsableBody"))
   } else if ((list.status === "waiting" || list.status === "loading") && !hasCards) {
     body = skeleton
   } else if (list.status === "error" && !hasCards) {
     body = (
       <div role="alert" className="py-10 text-center" data-testid="scout-list-error">
-        <p className="text-destructive dark:text-red-400">{t("listLoadError")}</p>
+        <p className="text-destructive-text">{t("listLoadError")}</p>
         <button type="button" onClick={() => list.retry()} className={`mt-4 ${ACTION_BUTTON_CLASS}`}>
           {t("retry")}
         </button>
@@ -356,13 +364,15 @@ export function ScoutContent() {
     )
   } else if (!hasCards) {
     // Ready with no card. The hook passes over its bounded empty slices: with more ids left the list goes on, so this is not "no match".
-    body = list.hasNextPage ? (
+    // With a load-more error and no card the alert (with its retry) stands alone: nothing is loading, so no spinner.
+    body = list.hasNextPage && list.nextPageError ? (
+      loadMoreAlert
+    ) : list.hasNextPage ? (
       <div ref={sentinelRef} className="flex min-h-16 items-center justify-center py-4 [overflow-anchor:none]" data-testid="scout-sentinel">
         <div className="flex items-center gap-2 text-muted-foreground">
           <span aria-hidden="true" className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
           <span>{t("loadingMore")}</span>
         </div>
-        {loadMoreAlert}
       </div>
     ) : (
       message(t("noMatchTitle"), t("noMatchBody"))
@@ -431,9 +441,10 @@ export function ScoutContent() {
           onEdit={openEdit}
           onNew={openNew}
           onCapAdd={openCap}
-          onDeleteUnreadable={(event, id, number) => {
+          headingRef={filtersHeadingRef}
+          onDeleteUnreadable={(event, id) => {
             rememberOpener(event)
-            void deleteUnreadable(id, number)
+            void deleteUnreadable(id)
           }}
         />
       )}
