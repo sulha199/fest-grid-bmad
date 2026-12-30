@@ -28,7 +28,7 @@ We collect public posts from public accounts that our moderators follow, includi
 
 - Faces detected in images are blurred by default before the image is sent to Gemini in automated processing and before we store a thumbnail. Detection can miss faces. When our team re-checks an event, or uses Claude to read a post our automatic processing could not complete, the original images may be used. If our moderators turn on image storage for an account, original images of posts collected through it are stored without blurring.
 - A phone or WhatsApp number that an organizer publishes for registration becomes a contact entry used only for that purpose, and the entry is deleted one day after the event ends. The same number can still be in the stored text of the post, see the next point. We try to remove other personal mobile numbers.
-- The stored text of a post that is linked to events is deleted 30 days after the last of those events ends. Text of posts without a linked event or an event date, raw copies from our collection runs and copies of posts that failed processing currently have no automatic deletion period.
+- The stored text of a post that is linked to events is deleted 30 days after the last of those events ends. Raw copies from our collection runs and copies of posts that failed processing are deleted 30 days after we collect them. Text of posts without a linked event or an event date currently has no automatic deletion period.
 
 If your post, number, name or image appears and you want it removed, write to <festdailyapps@gmail.com>.
 

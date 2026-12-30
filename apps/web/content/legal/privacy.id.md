@@ -28,7 +28,7 @@ Kami mengumpulkan unggahan publik dari akun publik yang diikuti moderator kami, 
 
 - Secara bawaan, wajah yang terdeteksi dalam gambar diburamkan sebelum gambar dikirim ke Gemini pada pemrosesan otomatis dan sebelum kami menyimpan gambar mini (thumbnail). Deteksi bisa melewatkan sebagian wajah. Saat tim kami memeriksa ulang suatu acara, atau memakai Claude untuk membaca unggahan yang tidak berhasil diselesaikan pemrosesan otomatis kami, gambar asli dapat dipakai. Jika moderator kami mengaktifkan penyimpanan gambar untuk suatu akun, gambar asli dari unggahan yang dikumpulkan lewat akun itu disimpan tanpa diburamkan.
 - Nomor telepon atau WhatsApp yang dipublikasikan penyelenggara untuk pendaftaran dijadikan entri kontak yang hanya dipakai untuk tujuan itu, dan entri tersebut dihapus satu hari setelah acara berakhir. Nomor yang sama masih dapat ada di teks unggahan yang tersimpan, lihat butir berikutnya. Kami berupaya menghapus nomor seluler pribadi lainnya.
-- Teks unggahan yang tersimpan dan tertaut ke acara dihapus 30 hari setelah acara terakhir di antaranya berakhir. Teks unggahan tanpa acara tertaut atau tanpa tanggal acara, salinan mentah dari proses pengumpulan, dan salinan unggahan yang gagal diproses saat ini belum punya masa penghapusan otomatis.
+- Teks unggahan yang tersimpan dan tertaut ke acara dihapus 30 hari setelah acara terakhir di antaranya berakhir. Salinan mentah dari proses pengumpulan dan salinan unggahan yang gagal diproses dihapus 30 hari setelah kami mengumpulkannya. Teks unggahan tanpa acara tertaut atau tanpa tanggal acara saat ini belum punya masa penghapusan otomatis.
 
 Jika unggahan, nomor, nama, atau gambar Anda tampil dan Anda ingin menghapusnya, kirim email ke <festdailyapps@gmail.com>.
 

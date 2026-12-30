@@ -3950,7 +3950,7 @@ items:
      note: "Deferred from: code review of story-11-15, round 3 (2026-12-18). 3 findings."}
 
   BUG-261220-zhp:
-    {type: bug, status: backlog, created: 2026-12-20, parent: CC-261124-vjh,
+    {type: bug, status: done, created: 2026-12-20, parent: CC-261124-vjh,
      impact: compliance, effort: s,
      title: "unprocessed_scraper_payloads rows are never purged: UNPROCESSED_PAYLOAD_RETENTION_DAYS is passed to the Lambda and no code reads it",
      ref: [planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md, _bmad-output/poc/registration-extraction/findings.md],
@@ -4812,7 +4812,7 @@ items:
      touches: [web:system],
      note: "Deferred from: slice review of C20 (Story 16.5 part B), round 2 (2026-12-27). 7 findings."}
   FIND-261227-emq:
-    {type: finding, status: backlog, created: 2026-12-27, impact: compliance, effort: s,
+    {type: finding, status: done, created: 2026-12-27, impact: compliance, effort: s,
      parent: BUG-261225-kcu,
      title: "Raw copies of collection runs keep post captions that the clearing rules remove from posts, with no deletion period",
      ref: [implementation-artifacts/deferred-work.md],
