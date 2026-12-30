@@ -68,3 +68,7 @@ Start condition checked by the root on 2026-12-30: `resolve-slice` accepts C25; 
 - "jika story selesai, auto lanjut ke story epic 16 selanjutnya dengan mode autopilot yang sama. mulai di sesi baru jika context sudah terlalu besar" (owner, 2026-12-30, chat of the root session). In English: when the story is done, go on to the next Epic 16 story in the same autopilot mode; start a new session if the context has grown too large.
 - The next story is 16.12 (slice C26). This replaces "Slice C26 (Story 16.12) is not started by it" above. (owner; root reading of which story is next)
 - Story 16.12's own condition stays: its pull request is merged "when the Scout page works in production" (`epics.md`, "Story 16.12"; AD-75 rule 3). The root asks the owner to confirm that before it merges, unless it can verify it itself.
+
+### Extra follow-up round, 2026-12-30 (root, on the owner's autopilot delegation)
+
+- The six open patch items of "Review Findings (round 2)" are fixed in one extra follow-up round (`--extra-followup 16.11`), followed by one third review. They are text and test hardening; none changes an acceptance criterion, the scope, the architecture or a recorded decision. (root, under "Autopilot for slice C25")
