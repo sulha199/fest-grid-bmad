@@ -27,6 +27,7 @@ Filter chips carry no category colour. Every chip (time, location, event type, t
 - **Header (phone, tablet):** logo tile, app name, search button, column toggle. No filter bar.
 - **Search mode header:** back button, search field, column toggle.
 - **Filter sections:** a mono uppercase caption (`Waktu`, `Lokasi`, `Filter lainnya`) that is text, not a control, then the controls.
+- **Clear button:** a small bordered "✕ Hapus" at the end of a filter row that has a choice.
 - **Chips:** a chosen event type or topic chip also shows a check mark, so the state does not rest on colour. Time and location chips are single choice and show no check mark.
 - **Time-group header:** a full-width bar with the group name, a count pill and a chevron. It is opaque, so cards pass under it.
 - **Panel footer:** AI filter with a `PRO` mark, Reset, and the primary "Lihat N acara".

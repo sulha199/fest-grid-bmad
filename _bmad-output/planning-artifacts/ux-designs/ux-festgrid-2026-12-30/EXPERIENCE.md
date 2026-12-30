@@ -34,7 +34,15 @@ Short, everyday Indonesian. "Jenis acara" (what form it takes) replaces "Tipe"; 
 | search placeholder | Cari acara, jadwal, tempat… | Search events, schedules, places… |
 | time caption | Waktu | When |
 | time choices | Semua · Hari ini · Besok · Akhir pekan · Tanggal | Any · Today · Tomorrow · Weekend · Date |
-| location caption | Lokasi | Where |
+| location caption | Di mana? | Where? |
+| no location | Di mana saja | Anywhere |
+| device position | Dekat saya (Pakai posisi HP saat ini) | Near me (Uses this phone's position) |
+| saved place | Dekat {name} | Near {name} |
+| chosen place | {place} · sampai {km} km | {place} · up to {km} km |
+| popup title | Cari acara di mana? | Find events where? |
+| distance | Seberapa jauh? | How far? |
+| popup buttons | Hapus lokasi · Selesai | Clear location · Done |
+| clear a row | Hapus | Clear |
 | other filters caption | Filter lainnya | More filters |
 | type | Jenis acara | Event type |
 | topic | Topik | Topic |
@@ -54,9 +62,9 @@ Short, everyday Indonesian. "Jenis acara" (what form it takes) replaces "Tipe"; 
 
 **Time.** Single choice, "Semua" by default. "Akhir pekan" is the coming Saturday and Sunday; on a Saturday or Sunday it is today through Sunday. `[ASSUMPTION]` "Tanggal" opens a date picker for one day, today or later; the chip then shows that day. It picks one day only, never a range (owner, 2026-12-30). Today or later `[ASSUMPTION]`. Days are the viewer's time zone.
 
-**Location.** The current location control and its rules (saved places, device position, radius, sign-in for a signed-out visitor) are kept; only its place in the panel is new. `[ASSUMPTION]` The mockup's simple list is a stand-in.
+**Location.** One row in the panel shows the choice ("Di mana saja", or "Dekat saya · sampai 10 km") and opens the current location popup: anywhere, this device's position, or a saved place, then a distance slider of 1 to 50 km. The rules stay as today (a saved place brings its own radius, permission and loading messages, sign-in for a signed-out visitor); only the wording changes. A choice applies at once; "Selesai" closes, "Hapus lokasi" returns to "Di mana saja".
 
-**Event type and topic.** Two collapsed rows showing the chosen labels or "Semua"; one open at a time; several values can be chosen. Topic opens on the chosen values plus 8 popular ones, in a fixed order `[ASSUMPTION]`: Musik, Makanan & Minuman, Seni & Budaya, Keluarga & Anak, Olahraga, Pendidikan, Fashion & Gaya, Teknologi. "Lihat semua topik" groups all 25:
+**Event type and topic.** Two collapsed rows showing the chosen labels or "Semua"; one open at a time; several values can be chosen. A row with a choice has a "Hapus" button that clears that row only, open or closed (owner). Topic opens on the chosen values plus 8 popular ones, in a fixed order `[ASSUMPTION]`: Musik, Makanan & Minuman, Seni & Budaya, Keluarga & Anak, Olahraga, Pendidikan, Fashion & Gaya, Teknologi. "Lihat semua topik" groups all 25:
 
 | Group | Categories |
 |---|---|
@@ -98,7 +106,7 @@ Short, everyday Indonesian. "Jenis acara" (what form it takes) replaces "Tipe"; 
 
 ## Time-group accordions
 
-Only when a time is chosen in the header filter, on the lists in Scope. Not on Scout, which has its own filters. `[ASSUMPTION]` (owner, 2026-12-30).
+Only when a time is chosen in the header filter, on the lists in Scope. Not on Scout, which has its own filters (owner, 2026-12-30).
 
 | Time choice | Groups, in this order |
 |---|---|
@@ -147,4 +155,5 @@ Tap to choose; no swipe or long press is needed. Time chips scroll sideways on a
 
 ## Open Questions
 
-1. **Downstream.** The PRD needs the new time choices and the schedule-name search. The filter drawer's prototype frames and parity gate are replaced by frames of this mockup.
+1. **Accordion labels.** The owner finds "Sudah berlangsung" and "Mulai {day}" confusing; new labels are not chosen yet.
+2. **Downstream.** The PRD needs the new time choices and the schedule-name search. The filter drawer's prototype frames and parity gate are replaced by frames of this mockup.

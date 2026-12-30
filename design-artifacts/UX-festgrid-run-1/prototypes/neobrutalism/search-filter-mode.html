@@ -70,6 +70,15 @@ body.searching .panel{flex:1}
 .row .value{flex:1;min-width:0;font-size:13px;font-weight:500;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .row .value.set{color:var(--ink);font-weight:700}
 .acc{margin-bottom:12px;overflow:hidden}
+.head{display:flex;align-items:center}.head .row{flex:1;min-width:0}
+.clr{flex:none;min-height:44px;margin-right:8px;padding:0 10px;border:2px solid var(--ink);border-radius:6px;font-size:12px;font-weight:700}
+#place h2{margin-bottom:12px;font-size:18px}
+#place .opt{width:100%;display:block;min-height:52px;margin-bottom:8px;padding:6px 12px;border:2px solid var(--ink);border-radius:6px;text-align:left;font-weight:700}
+#place .opt small{display:block;font-weight:500;color:var(--muted)}
+#place .opt[aria-pressed="true"]{background:var(--brand)}
+.km{display:flex;justify-content:space-between;margin-top:6px;font-weight:700;font-size:14px}
+#radius{width:100%;height:44px;accent-color:var(--ink)}
+.two{display:flex;justify-content:space-between;gap:10px;margin-top:8px}.two .btn{flex:1}
 .opts{border-top:2px solid var(--ink);padding:12px;background:var(--bg);display:flex;flex-wrap:wrap;gap:8px}
 .opts h4{width:100%;margin-top:6px;font-size:11px;text-transform:uppercase;color:var(--muted)}
 .opts .more{width:100%;min-height:44px;border:2px dashed var(--ink);border-radius:6px;font-weight:700}
@@ -123,8 +132,8 @@ dialog label{display:flex;justify-content:space-between;align-items:center;min-h
           <input class="date" id="date" type="date" min="2026-12-30" aria-label="Pilih tanggal" hidden>
         </div>
         <div class="section">
-          <span class="label mono">Lokasi</span>
-          <div class="box acc" id="loc"></div>
+          <span class="label mono">Di mana?</span>
+          <div class="box acc"><button class="row" id="loc" aria-haspopup="dialog"></button></div>
         </div>
         <div class="section">
           <span class="label mono">Filter lainnya</span>
@@ -154,12 +163,28 @@ dialog label{display:flex;justify-content:space-between;align-items:center;min-h
   <label>Beri tahu saya <input type="checkbox" id="notify"></label>
   <button class="btn" id="proClose" style="width:100%">Tutup</button>
 </dialog>
+<dialog id="place" aria-labelledby="placeTitle">
+  <h2 id="placeTitle">Cari acara di mana?</h2>
+  <div id="places"></div>
+  <div id="far">
+    <div class="km"><span>Seberapa jauh?</span><span id="kmText"></span></div>
+    <input id="radius" type="range" min="1" max="50" aria-label="Seberapa jauh, dalam kilometer">
+  </div>
+  <div class="two"><button class="btn" data-place="off">Hapus lokasi</button><button class="btn" id="placeDone" style="background:var(--brand)">Selesai</button></div>
+</dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script>
 const TODAY = '2026-12-30';
 const TIMES = [['all','Semua'],['today','Hari ini'],['tomorrow','Besok'],['weekend','Akhir pekan'],['date','📅 Tanggal']];
-const PLACES = ['Semua lokasi','Sleman','Kota Yogyakarta','Bantul'];
+// Fictional distances from each starting point to an event's area, in km.
+const PLACES = {
+  off:{name:'Di mana saja', hint:'Tanpa batas jarak'},
+  me:{name:'Dekat saya', hint:'Pakai posisi HP saat ini', km:10, far:{Sleman:4,'Kota Yogyakarta':8,Bantul:18}},
+  home:{name:'Dekat Rumah', hint:'Lokasi tersimpan', km:5, far:{Bantul:3,'Kota Yogyakarta':9,Sleman:20}},
+  work:{name:'Dekat Kantor', hint:'Lokasi tersimpan', km:10, far:{'Kota Yogyakarta':2,Sleman:7,Bantul:14}}
+};
+const placeText = () => S.place==='off' ? PLACES.off.name : `${PLACES[S.place].name} · sampai ${S.radius} km`;
 const TYPES = ['Pertunjukan','Pameran','Festival','Kompetisi','Workshop','Seminar','Pasar','Kumpul-kumpul','Aktivitas','Promosi','Penggalangan dana','Kemasyarakatan','Layanan publik','Lainnya'];
 const POPULAR = ['Musik','Makanan & Minuman','Seni & Budaya','Keluarga & Anak','Olahraga','Pendidikan','Fashion & Gaya','Teknologi'];
 const GROUPS = [
@@ -191,7 +216,7 @@ const EVENTS = [
   E('Pentas Wayang Cerita','Pertunjukan','Seni & Budaya','2027-01-03','2027-01-03','Kota Yogyakarta','Pendopo Ayu',['Cerita anak']),
   E('Peragaan Kain Nusantara','Pameran','Fashion & Gaya','2027-01-15','2027-01-17','Kota Yogyakarta','Pendopo Ayu',['Peragaan busana'])
 ];
-const empty = () => ({q:'',time:'all',date:'',place:PLACES[0],types:[],topics:[]});
+const empty = () => ({q:'',time:'all',date:'',place:'off', radius:10,types:[],topics:[]});
 let S = {...empty(), searching:false, open:'', all:false, one:false, groups:{}};
 
 const $ = id => document.getElementById(id);
@@ -205,14 +230,14 @@ function results(){
   return EVENTS.filter(e =>
     (!q || e.name.toLowerCase().includes(q) || e.venue.toLowerCase().includes(q) || scheduleHit(e)) &&
     (!r || (e.from<=r[1] && e.to>=r[0])) &&
-    (S.place===PLACES[0] || e.area===S.place) &&
+    (S.place==='off' || PLACES[S.place].far[e.area]<=S.radius) &&
     (!S.types.length || S.types.includes(e.type)) &&
     (!S.topics.length || S.topics.includes(e.topic)));
 }
 function activeTags(){
   const t=[];
   if(range()) t.push(['time', S.time==='date' ? nice(S.date) : TIMES.find(x=>x[0]===S.time)[1]]);
-  if(S.place!==PLACES[0]) t.push(['place', S.place]);
+  if(S.place!=='off') t.push(['place', placeText()]);
   S.types.forEach(v=>t.push(['types', v]));
   S.topics.forEach(v=>t.push(['topics', v]));
   return t;
@@ -258,13 +283,16 @@ function tapGroup(head){
 }
 function chip(label,on,data){ return `<button class="chip" aria-pressed="${on}" ${data}>${on&&!data.startsWith('data-time')?'✓ ':''}${esc(label)}</button>`; }
 function accordion(key,label,value,set,body){
-  $(key).innerHTML = `<button class="row" data-open="${key}" aria-expanded="${S.open===key}"><span>${label}</span><span class="value ${set?'set':''}">${esc(value)}</span><span aria-hidden="true">${S.open===key?'▴':'▾'}</span></button>`
+  $(key).innerHTML = `<div class="head"><button class="row" data-open="${key}" aria-expanded="${S.open===key}"><span>${label}</span><span class="value ${set?'set':''}">${esc(value)}</span><span aria-hidden="true">${S.open===key?'▴':'▾'}</span></button>${set?`<button class="clr" data-clear="${key}" aria-label="Hapus pilihan ${label}">✕ Hapus</button>`:''}</div>`
     + (S.open===key?`<div class="opts">${body}</div>`:'');
 }
 function renderPanel(){
   $('times').innerHTML=TIMES.map(([k,l])=>chip(k==='date'&&S.date?'📅 '+nice(S.date):l, S.time===k, `data-time="${k}"`)).join('');
   $('date').hidden=S.time!=='date'; $('date').value=S.date;
-  accordion('loc','📍',S.place,S.place!==PLACES[0],PLACES.map(p=>chip(p,S.place===p,`data-place="${p}"`)).join(''));
+  $('loc').innerHTML=`<span aria-hidden="true">📍</span><span class="value set">${esc(placeText())}</span><span aria-hidden="true">›</span>`;
+  $('places').innerHTML=Object.entries(PLACES).map(([k,p])=>`<button class="opt" aria-pressed="${S.place===k}" data-place="${k}">${p.name}<small>${p.hint}</small></button>`).join('');
+  $('far').hidden=S.place==='off';
+  $('radius').value=S.radius; $('kmText').textContent=`sampai ${S.radius} km`;
   accordion('types','Jenis acara',S.types.join(', ')||'Semua',S.types.length,TYPES.map(v=>chip(v,S.types.includes(v),`data-types="${v}"`)).join(''));
   const pick=v=>chip(v,S.topics.includes(v),`data-topics="${v}"`);
   const popular=[...new Set([...S.topics,...POPULAR])];
@@ -320,6 +348,9 @@ $('reset').onclick=()=>{ Object.assign(S,empty()); render(); };
 $('cols').onclick=()=>{ S.one=!S.one; render(); toast(S.one?'Tampilan 1 kolom':'Tampilan 2 kolom'); };
 $('ai').onclick=()=>$('pro').showModal();
 $('proClose').onclick=()=>$('pro').close();
+$('loc').onclick=()=>{ $('q').blur(); $('place').showModal(); };
+$('placeDone').onclick=()=>$('place').close();
+$('radius').oninput=e=>{ S.radius=+e.target.value; render(); };
 $('date').onchange=e=>{ S.date=e.target.value; S.groups={}; render(); };
 document.addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b) return;
@@ -327,12 +358,13 @@ document.addEventListener('click',e=>{
   const d=b.dataset, flip=(k,v)=>S[k]=S[k].includes(v)?S[k].filter(x=>x!==v):[...S[k],v];
   if(d.time){ S.time=d.time; S.groups={}; if(d.time!=='date') S.date=''; $('q').blur(); }
   else if(d.open){ S.open=S.open===d.open?'':d.open; $('q').blur(); }
-  else if(d.place){ S.place=d.place; S.open=''; }
+  else if(d.place){ S.place=d.place; if(d.place==='off') $('place').close(); else S.radius=PLACES[d.place].km; }
+  else if(d.clear) S[d.clear]=[];
   else if(d.types) flip('types',d.types);
   else if(d.topics) flip('topics',d.topics);
   else if(d.all!==undefined) S.all=!S.all;
   else if(d.edit!==undefined) return enter(false);
-  else if(d.drop){ if(d.drop==='time'){S.time='all';S.date='';} else if(d.drop==='place') S.place=PLACES[0]; else flip(d.drop,d.v); }
+  else if(d.drop){ if(d.drop==='time'){S.time='all';S.date='';} else if(d.drop==='place') S.place='off'; else flip(d.drop,d.v); }
   else return;
   render();
 });
