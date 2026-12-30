@@ -40,3 +40,9 @@ Start condition checked by the root on 2026-12-30: part A is merged (pull reques
 
 - The second review of part B left `patch` items only: run one extra follow-up round and a third review. (applied by the root under the autopilot rule above, owner 2026-12-29 and 2026-12-30; the owner was not asked this question)
 - Infrastructure and backend tests in this sandbox: a failure that comes from a leftover row of an earlier test run in the local database is not the story's; remove the row in the local database and rerun.
+
+### Relayed answer 2026-12-30 (owner)
+
+- Question: The second review left patch items. Run one extra follow-up round?
+- Answer: Yes, one extra follow-up round and a third review, then stop (owner, --extra-followup).
+- Request: extra-followup-13.1
