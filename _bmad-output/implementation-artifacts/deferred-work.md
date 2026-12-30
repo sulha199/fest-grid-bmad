@@ -2008,7 +2008,7 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - Unsettled, capped, no-day-row and activity events without a main event yet are marked or left unevaluated and never retried; cross-account SQL sees only events with a stored `series_key`; `series_key` and the window are not refreshed on name or schedule change (Story 13.3 backfill).
 - The same-group guard leaves an already pending `mid` suggestion for two siblings in the dedup queue.
 - `moderatorEventGroups` offset cursor skips groups while a moderator reviews with `needsReview` (part B).
-- Small: NBSP around the dash, edition markers `5th`/`#5`/`ke 5`/`2026/27`, evidence `organizerName` and `sameAccount` basis, invalid-JSON `location_details` aborting the evidence page, ingestion hook awaited with no lock timeout, migration 0119 `ADD COLUMN` without `IF NOT EXISTS`, regex-scan ratchet limits.
+- Small: NBSP around the dash, edition markers `5th`/`#5`/`ke 5`/`2026/27`, evidence `organizerName` and `sameAccount` basis, invalid-JSON `location_details` aborting the evidence page, ingestion hook awaited with no lock timeout, migration 0120 (`0120_event_groups`) `ADD COLUMN` without `IF NOT EXISTS`, regex-scan ratchet limits.
 ## Deferred from: slice review C23 (round 1, Story 16.9) (2026-12-29)
 
 - An ID block after the first sends `id notIn <every held id>`, growing by up to 1,000 per block (block 6: 5,000 ids), with no cap and no test against the server's GraphQL limits (`use-scout-list-pages.ts`, `scout-list-requests.ts`). Decide a block cap.

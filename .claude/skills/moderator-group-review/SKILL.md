@@ -11,7 +11,7 @@ Actions: `keep`, `dissolve`, `detach` (with `memberEventId`), `to-series` or `to
 
 * `keep`: the server withholds `keep`, `to-series`, `to-programme` and `rename` when `membersTruncated` is true (members past the 20 listed were not seen); such an item offers only `detach` and `dissolve`, so escalate it with `no-fitting-action` unless one of those is clearly right. Otherwise the members are one activity or one brand held on other dates or at other places.
 * `dissolve`: the members are unrelated: a promo of different brands, one venue with different tenants, a registration date stored as an event date, two separate events with similar words.
-* `detach`: one member is wrong and the rest are right. A group left with fewer than two members dissolves itself.
+* `detach`: one member is wrong and the rest are right. A group left with fewer than two members dissolves itself. The member left is not judged and stays eligible for a later group; only the detached event is locked out. (An explicit `dissolve` locks every member out.)
 * `rename`: a member's stored core name reads better than the group name; pick that member.
 * `to-programme` or `to-series`: only when the members are plainly different activities under one named umbrella on one date and place (programme), or the same activity again (series).
 * Never guess on thin evidence. Escalate with one issue and a reason code only (`no-fitting-action`; `harm-risk` is not expected), never with a name or a link in the issue body.

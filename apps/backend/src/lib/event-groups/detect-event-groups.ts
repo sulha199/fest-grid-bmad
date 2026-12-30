@@ -207,8 +207,7 @@ export async function detectGroupsForEvent(eventId: string, options: { executor?
     // LOCK ORDER: the group write lock comes first, before any row of `events` is read or written, and the candidates are read under it.
     // A transaction that holds the lock may update the same event row (attach it), so row-then-lock here could deadlock; and with the
     // lock held, a concurrent detection has finished (and is visible) before this one plans, so a plan is not made on stale candidates.
-    // A stuck lock gives up after 10 s instead of holding the Ingestor until its own timeout (the error is caught by the hook).
-    await executor.execute(sql`SET LOCAL lock_timeout = '10s'`);
+    // (A stuck lock gives up after 10 s, set below in the transaction this function opens itself.)
     await takeEventGroupWriteLock(executor);
     const row = await readEventRow(executor, eventId);
     if (!row) return { outcome: 'skipped', reason: 'not-found' };
@@ -267,7 +266,15 @@ export async function detectGroupsForEvent(eventId: string, options: { executor?
     return { outcome: 'none', reason: plan.reason };
   };
 
-  const result = options.executor ? await run(options.executor) : await db.transaction((tx) => run(tx));
+  // `SET LOCAL` lasts to the end of the transaction, so it is set only in the transaction opened here: a caller's own transaction keeps
+  // its own `lock_timeout` for its later row locks. A stuck lock gives up after 10 s instead of holding the Ingestor until its own
+  // timeout (the error is caught by the hook).
+  const result = options.executor
+    ? await run(options.executor)
+    : await db.transaction(async (tx) => {
+        await tx.execute(sql`SET LOCAL lock_timeout = '10s'`);
+        return run(tx);
+      });
   applyLog(eventId, result);
   return result;
 }

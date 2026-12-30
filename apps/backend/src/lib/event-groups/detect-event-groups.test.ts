@@ -240,6 +240,22 @@ test('event group detection (local Postgres)', async (t) => {
     void a;
   });
 
+  await t.test("a caller's executor keeps its own lock_timeout: detection sets its 10 s bound only in a transaction it opens itself", async () => {
+    setSwitches({ EVENT_GROUP_DETECTOR_SERIES_SAME_ACCOUNT: ON });
+    const e = await fx.createEvent({ name: 'Timeout Run', date: '2026-06-10' });
+    const readTimeout = async (tx: Parameters<Parameters<typeof db.transaction>[0]>[0]) => {
+      const rows = (await tx.execute(sql`SHOW lock_timeout`)) as unknown as Array<{ lock_timeout: string }>;
+      return rows[0].lock_timeout;
+    };
+    await db.transaction(async (tx) => {
+      const before = await readTimeout(tx);
+      const result = await detectGroupsForEvent(e.id, { executor: tx });
+      assert.strictEqual(result.outcome, 'none');
+      assert.strictEqual(await readTimeout(tx), before, 'the caller transaction keeps its own lock_timeout');
+      assert.notStrictEqual(before, '10s');
+    });
+  });
+
   await t.test('a failure in detection never reaches the caller', async () => {
     setSwitches({ EVENT_GROUP_DETECTOR_SERIES_SAME_ACCOUNT: ON });
     const errors: string[] = [];
