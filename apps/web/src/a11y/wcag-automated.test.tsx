@@ -72,7 +72,8 @@ vi.mock('next-intl/server', () => ({
 let realMessagesLocale: 'en' | 'id' | null = null;
 vi.mock('next-intl', () => ({
   useLocale: () => 'en',
-  useTranslations: (namespace: string) => (key: string, values?: Record<string, string | number>) => {
+  useTranslations: (namespace: string) => {
+    const translate = (key: string, values?: Record<string, string | number>) => {
     if (!realMessagesLocale) return `${namespace}.${key}`;
     const messages = ({ en: enMessages, id: idMessages } as const)[realMessagesLocale] as unknown as Record<string, Record<string, string>>;
     let text = messages[namespace][key];
@@ -82,6 +83,14 @@ vi.mock('next-intl', () => ({
       text = (match ? match[1] : text).replace('#', String(count));
     }
     return text.replace(/\{(\w+)\}/g, (whole, name) => (values && name in values ? String(values[name]) : whole));
+    };
+    // `raw`: the message with its placeholders, for the views that fill them themselves.
+    return Object.assign(translate, {
+      raw: (key: string) =>
+        realMessagesLocale
+          ? (({ en: enMessages, id: idMessages } as const)[realMessagesLocale] as unknown as Record<string, Record<string, string>>)[namespace][key]
+          : `${namespace}.${key}`,
+    });
   },
 }));
 

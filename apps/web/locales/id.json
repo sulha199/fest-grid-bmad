@@ -906,6 +906,7 @@
     "dummyDateLabelPreparation": "Ambil kit {date}",
     "dummyDateLabelSubmission": "Submit s/d {date}",
     "statusThisMonth": "Bulan ini",
+    "repeatsOn": "Berulang setiap {days}",
     "monthDateLabel": "{month} · tgl menyusul",
     "monthDateLabelRegistration": "Daftar {month} · tgl menyusul",
     "monthDateLabelAnnouncement": "Pengumuman {month} · tgl menyusul",

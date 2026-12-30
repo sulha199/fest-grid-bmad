@@ -906,6 +906,7 @@
     "dummyDateLabelPreparation": "Pickup {date}",
     "dummyDateLabelSubmission": "Due {date}",
     "statusThisMonth": "This month",
+    "repeatsOn": "Repeats on {days}",
     "monthDateLabel": "{month} · date TBC",
     "monthDateLabelRegistration": "Reg. {month} · date TBC",
     "monthDateLabelAnnouncement": "Notice {month} · date TBC",
