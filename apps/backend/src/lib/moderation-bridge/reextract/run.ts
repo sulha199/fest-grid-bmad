@@ -6,7 +6,7 @@
 import { eq, inArray } from 'drizzle-orm';
 import { eventPosts, events, manualExtractionJobs, posts, schedules } from '@festgrid/database';
 import { decideIsFree } from '@festgrid/domain';
-import { applyMonthPrecision, pairPostEventsToItems, type GeminiEventPayload } from '@festgrid/domain/events';
+import { applyMonthPrecision, pairPostEventsToItems, repairScheduleEndDates, type GeminiEventPayload } from '@festgrid/domain/events';
 import type { ProcessingJobMessage } from '@festgrid/domain/posts';
 import { db } from '../../../db/client.js';
 import { compileValidator } from '../../../validation/validate.js';
@@ -86,7 +86,7 @@ export async function previewReextraction(shortcode: string, payload: ReextractP
   if (errors) return { valid: false as const, errors };
   const post = await loadPost(shortcode);
   const caption = post.content ?? payload.caption ?? '';
-  const previewEvents = applyMonthPrecision(structuredClone(payload.events)).events;
+  const previewEvents = repairScheduleEndDates(applyMonthPrecision(structuredClone(payload.events)).events).events;
   for (const event of previewEvents) {
     if (decideIsFree(event.isFree, caption) === null) delete event.isFree;
   }

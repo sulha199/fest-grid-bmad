@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { posts, socialMediaAccountProfiles } from '@festgrid/database';
 import type { GeminiEventPayload, GeminiExtractionPayload } from '@festgrid/domain';
-import { stripMalformedLocationKeywords, applyMonthPrecision, formatMonthPrecisionLog } from '@festgrid/domain/events';
+import { stripMalformedLocationKeywords, applyMonthPrecision, formatMonthPrecisionLog, repairScheduleEndDates } from '@festgrid/domain/events';
 import type { ExtractionAuditEventCompleteness } from '@festgrid/domain/events';
 import {
   PER_CALL_EVENT_CAP,
@@ -199,7 +199,8 @@ export async function processExtractionStep(message: ProcessingJobMessage, deps:
           // Story 11.34: a month-only row is normalised HERE, before `newEventsByKey` reads the key (name plus earliest start date), so the
           // same month item dated with two different invented days in two steps is one event. One log line per request.
           const monthPrecision = applyMonthPrecision(parsed.events);
-          parsed.events = monthPrecision.events;
+          // Same order as `processAiJob`: the month rule, then the repair of an end date before the start.
+          parsed.events = repairScheduleEndDates(monthPrecision.events).events;
           const monthPrecisionLog = formatMonthPrecisionLog('processExtractionStep', postId, monthPrecision.counts);
           if (monthPrecisionLog) console.info(monthPrecisionLog);
           payload = parsed;

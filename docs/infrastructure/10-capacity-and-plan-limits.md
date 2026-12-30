@@ -8,6 +8,7 @@ Written for the public announcement (Story 17.4). Figures are from 2026-12-29 an
 - The 500 ms read budget holds for one reader at a time. With 20 warm requests in flight the p95 is 519 ms; with 50 it is 1.2 s. The first requests of a burst took up to 3 s.
 - A personal build is far inside its 2 s budget on a local database. The production figure has not been read.
 - Nothing tells anyone when AWS costs rise: there is no budget alarm.
+- **AWS is on the free plan and its access ends.** Read by the owner on 2026-12-30: USD 97.32 of credits and 53 days left (about 2027-02-21). It is not charged, but access stops when either runs out: upgrade to a paid plan before that.
 
 ## Load test of the Discovery read
 
