@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-28"
+last_updated: "2026-12-30"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -5060,3 +5060,27 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:system],
      note: "Deferred from: slice review C23 (round 1, Story 16.9) (2026-12-29). 5 findings."}
+
+  IDEA-261230-gz8:
+    {type: idea, status: backlog, created: 2026-12-30, impact: user-visible, effort: m,
+     title: "Warn on an upcoming event when the organizer post is gone, and send it to a moderator",
+     ref: [implementation-artifacts/backlog/IDEA-261230-gz8-warn-when-the-organizer-post-is-gone.md],
+     touches: [web:events, web:moderation, app:backend]}
+
+  IDEA-261230-xbu:
+    {type: idea, status: backlog, created: 2026-12-30, impact: user-visible, effort: m,
+     title: "Detect posts that announce a cancellation or postponement of a stored event",
+     ref: [implementation-artifacts/backlog/IDEA-261230-xbu-detect-cancellation-and-postponement-posts.md],
+     touches: [cross:ai-extraction, app:backend, web:events, web:moderation]}
+
+  IDEA-261230-pt4:
+    {type: idea, status: backlog, created: 2026-12-30, impact: user-visible, effort: s,
+     title: "Show another source post when the primary post cannot be embedded",
+     ref: [implementation-artifacts/backlog/IDEA-261230-pt4-embed-another-source-post-when-the-primary-is-gone.md],
+     touches: [web:events, pkg:ui, app:backend]}
+
+  FIND-261230-591:
+    {type: finding, status: backlog, created: 2026-12-30, impact: latent, effort: s,
+     title: "The public embed-by-slug query calls Meta for any well-formed slug, with no limit of its own",
+     ref: [implementation-artifacts/backlog/FIND-261230-591-public-embed-lookup-has-no-limit.md],
+     touches: [app:backend]}
