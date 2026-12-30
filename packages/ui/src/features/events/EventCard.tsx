@@ -17,6 +17,7 @@ import { isDummyDateLabelActive, isRealCalendarDay, getMonthRowStatus } from '@f
 import {
   formatEventCardDateBoxLine,
   formatEventStatus,
+  formatEventTime,
   combineDateTime,
   getLocalDateInTimezone,
   getCalendarDayDifference,
@@ -103,6 +104,8 @@ export function EventCard({
   endDate,
   endTime,
   distanceKm,
+  startTimeOnly = false,
+  now: nowProp,
   categories,
   highlight,
   highlightKind,
@@ -231,7 +234,7 @@ export function EventCard({
   // Case Hunter independently flagged separate `new Date()`/`Date.now()` reads for the date-box,
   // TILL badge, and status badge as a theoretical millisecond-boundary disagreement risk between
   // the three) — every "current instant" use below shares this one value instead.
-  const now = new Date();
+  const now = nowProp ?? new Date();
 
   // AC14's TILL badge and BUG-047's date-box content both need the same effective-end-date
   // computation — hoisted here and computed unconditionally (previously only derived inside the
@@ -336,7 +339,30 @@ export function EventCard({
   const distanceKnown = distanceKm != null && Number.isFinite(distanceKm) && distanceKm >= 0;
   const dateLine = [tillBadgeText, dateBoxLine].filter(Boolean).join(' ');
   const nearbyText = distanceKnown ? defaultLabels.nearbyBadge(distanceKm as number) : '';
-  const metaLine = [monthDateLabelText ?? dummyDateLabelText ?? dateLine, nearbyText].filter(Boolean).join(' • ');
+  // Story 16.10 (`startTimeOnly`, owner 2026-12-30): under a day heading the date part is the start time in the schedule's zone (or empty without
+  // one). A flagged dummy row (or a month row) never falls back to a time: its label shows while it is active, else nothing.
+  const startTimeText =
+    startTimeOnly && !dummyDate && !monthDate && startTime && dateIsValid
+      ? formatEventTime(activeLocale, activeTimezone, dateObj) // retries without the zone, then without the locale, when the scraped zone is invalid
+      : '';
+  // Owner, 2026-12-30: an event that is already happening and ends on a later day shows the same "till <end date>" line as the other lists
+  // (`tillBadgeText` is set only then), in place of the start time. Every other card keeps the start time; an upcoming multi-day event shows no end.
+  const happeningTillLater = Boolean(tillBadgeText) && !dummyDate && !monthDate && dateIsValid
+  // Owner, 2026-12-30 (third review): an event that started on an EARLIER day and ends TODAY shows "till <end time>" in place of the old start
+  // time (which would read as if it starts today); with no known end time it shows no time. An event that starts today keeps its start time.
+  const runningEndsToday =
+    startTimeOnly &&
+    started &&
+    dateIsValid &&
+    !dummyDate &&
+    !monthDate &&
+    getCalendarDayDifference(getLocalDateInTimezone(now, activeTimezone), getLocalDateInTimezone(dateObj, activeTimezone)) < 0 &&
+    getCalendarDayDifference(getLocalDateInTimezone(now, activeTimezone), getLocalDateInTimezone(endDateTime, activeTimezone)) === 0
+  const endTimeLine = runningEndsToday && endTime ? `${defaultLabels.tillLabel} ${formatEventTime(activeLocale, activeTimezone, endDateTime)}` : ''
+  const datePart = startTimeOnly
+    ? (monthDateLabelText ?? dummyDateLabelText ?? (happeningTillLater ? dateLine : runningEndsToday ? endTimeLine : startTimeText))
+    : (monthDateLabelText ?? dummyDateLabelText ?? dateLine);
+  const metaLine = [datePart, nearbyText].filter(Boolean).join(' • ');
   // A month row's line is read as the full sentence, not as the short label.
   const metaLineSpoken = monthSentence ? [monthSentence, nearbyText].filter(Boolean).join(' • ') : null;
 

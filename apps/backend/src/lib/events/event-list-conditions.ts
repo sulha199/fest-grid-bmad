@@ -226,9 +226,21 @@ export const eventListRowProjection = {
  * no display date, so the key falls through to the earliest flagged row.
  * Story 11.33 (AD-58 planned amendment 3): a `month` row sorts by the LAST day of its month (`nextDateSortSql`), so a month-only event
  * never rises above events dated earlier in that month.
+ * Story 16.10 (owner, 2026-12-30, FR162): RUNNING events come first and are ordered by END date. An event is running when the row the next-
+ * upcoming subquery (s2) chooses is not a month row, starts before the viewer's day and has not ended (end >= today). The first key is
+ * that row's display end date (`s8`, the same choice as s2), NULL for every other event, `NULLS LAST`: running events, the soonest ending
+ * first, then everyone else by the key below (which also breaks ties inside one end date). The domain mirrors it (`resolveEventSortDay`).
  */
 export function buildDefaultEventDateOrder(today: string): SQL {
   return sql`
+            (SELECT CASE WHEN s8.date_precision <> 'month' AND s8.display_start_date < ${today}
+                         THEN COALESCE(s8.display_end_date, s8.display_start_date) END
+               FROM schedules s8
+              WHERE s8.event_id = ${events.id}
+                AND s8.is_display
+                AND COALESCE(s8.display_end_date, s8.display_start_date) >= ${today}
+              ORDER BY ${nextSortTimestampSql('s8')} ASC
+              LIMIT 1) ASC NULLS LAST,
             COALESCE(
               (SELECT ${nextSortTimestampSql('s2')} FROM schedules s2
                 WHERE s2.event_id = ${events.id}

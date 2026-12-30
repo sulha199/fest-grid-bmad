@@ -68,3 +68,16 @@ describe('useScoutFilters', () => {
     expect(result.current.status).toBe('pending');
   });
 });
+
+describe('useScoutFilters unreadable ids (Story 16.10, owner 2026-12-30)', () => {
+  it('returns the id and position of each unreadable row, in position order, equal to unreadableCount', async () => {
+    const unknownKind = { ...item('y', 4), location: { kind: 'FUTURE_KIND', radiusMeters: 5000, locationPreferenceId: null, label: null, coordinates: null } };
+    const unknownTime = { ...item('z', 2), time: 'NEXT_CENTURY' };
+    answer = { myScoutFilters: { items: [unknownKind, item('a', 1), unknownTime], limit: 3 } };
+    const { result } = renderHook(() => useScoutFilters(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('success'));
+    expect(result.current.unreadable).toEqual([{ id: 'z', position: 2 }, { id: 'y', position: 4 }]);
+    expect(result.current.unreadableCount).toBe(result.current.unreadable.length);
+    expect(result.current.filters.map((f) => f.id)).toEqual(['a']);
+  });
+});

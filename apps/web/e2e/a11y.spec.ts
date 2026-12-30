@@ -8,7 +8,8 @@ import { SHEET_EVENT_PATH, mockRegistrationSheetApi } from './registration-sheet
 import { settleLayout } from '@festgrid/visual-audit/page-overflow';
 import { openFilterDrawer } from './helpers/filters';
 import { removeLeftoverBlock } from './helpers/link-blocks';
-import { mockScoutApi, SCOUT_EDITOR_ROUTE } from './helpers/scout-editor';
+import { madeUpFilter, mockScoutApi, SCOUT_EDITOR_ROUTE } from './helpers/scout-editor';
+import { mockScoutPageApi } from './helpers/scout-page';
 import { profileMenuTrigger } from './helpers/profile-menu';
 
 /**
@@ -560,6 +561,33 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await expect(page.getByRole('dialog', { name: 'More saved filters are coming soon' })).toBeVisible();
         await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^((?!dark).)*$/);
         await audit(page, `scout editor cap popup ${vpName} ${theme}`);
+      });
+    });
+  }
+}
+
+// Story 16.10 (review round 2, frontend-ui.md Accessibility rule 8): the Scout page itself, signed in with made-up GraphQL answers (E2E_FAKE_AUTH=1):
+// the empty state, then the filter rows with their event list under a day heading, at phone and desktop width in both themes. Not run in the
+// session that wrote it (no browser stack there): the owner or CI runs it.
+for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
+  for (const theme of THEMES) {
+    test.describe(`scout page (${vpName}, ${theme})`, () => {
+      const storageState = process.env.E2E_AUTH_USER_STORAGE_STATE;
+      test.skip(!storageState, 'Set E2E_FAKE_AUTH=1 to run the signed-in scenarios.');
+      test.use({ viewport, storageState: storageState as string });
+
+      test('empty state, then the rows and the event list', async ({ page }) => {
+        await mockScoutPageApi(page);
+        await useTheme(page, theme);
+        await page.goto('/en/scout');
+        await expect(page.getByRole('button', { name: 'Add your first filter' })).toBeVisible({ timeout: 15000 });
+        await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^((?!dark).)*$/);
+        await audit(page, `scout page empty ${vpName} ${theme}`);
+
+        await mockScoutPageApi(page, [madeUpFilter('made-up-filter-1', 1, 'Fictional Parade')]);
+        await page.goto('/en/scout');
+        await expect(page.getByRole('heading', { level: 2 }).nth(1)).toBeVisible({ timeout: 15000 });
+        await audit(page, `scout page with a filter and events ${vpName} ${theme}`);
       });
     });
   }

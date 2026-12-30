@@ -38,7 +38,8 @@ import { FilterHub } from '../features/events/FilterHub';
 import { ScoutLocationDialog } from '../features/scout/ScoutLocationDialog';
 import { scoutLocationLabels, exampleSaved } from '../features/scout/test-labels';
 import { ScoutFilterEditor } from '../features/scout/ScoutFilterEditor';
-import { editorProps } from './scout-editor-support';
+import { ScoutFilterRow } from '../features/scout/ScoutFilterRow';
+import { editorProps, rowProps } from './scout-editor-support';
 import { bodyTestLabels } from '../features/events/test-body-labels';
 import { AppHeader } from '../core/app-header';
 
@@ -1082,5 +1083,25 @@ describe('screen reader: Scout filter editor (Story 16.8)', () => {
     render(<ScoutFilterEditor {...editorProps({ isSaving: true, value: { types: ['FESTIVAL' as never], categories: [], keyword: 'jazz', time: null, location: null } })} />);
     expect(screen.getByRole('button', { name: 'Festival' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Concert' })).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
+describe('screen reader: Scout filter row (Story 16.10)', () => {
+  it('speaks the button name, the word or, and the problem text', async () => {
+    const { container } = render(<ScoutFilterRow {...rowProps({ number: 2, showOr: true, problem: 'Turn on your location to use this filter.', labels: { edit: 'Edit filter 2: "jazz", Music', or: 'or' } })} />);
+    const log = await spoken(container, 40);
+    expect(has(log, 'or')).toBe(true);
+    expect(log.some((p) => p.startsWith('button, Edit filter 2: "jazz", Music'))).toBe(true);
+    expect(has(log, 'Turn on your location to use this filter.')).toBe(true);
+    expect(log.some((p) => p.includes('graphics-document'))).toBe(false);
+    expect(screen.getByRole('button', { name: /Edit filter 2/ })).toHaveAccessibleDescription('Turn on your location to use this filter.');
+  });
+
+  it('the delete-only variant speaks its text and a Delete button, and no edit button', async () => {
+    const { container } = render(<ScoutFilterRow {...rowProps({ variant: 'unreadable', title: 'This filter cannot be shown', detail: 'It uses a setting this version does not know.' })} />);
+    const log = await spoken(container, 40);
+    expect(has(log, 'This filter cannot be shown')).toBe(true);
+    expect(log.some((p) => p.startsWith('button, Delete filter 1'))).toBe(true);
+    expect(log.some((p) => p.includes('Edit filter'))).toBe(false);
   });
 });
