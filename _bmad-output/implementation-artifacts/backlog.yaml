@@ -5067,3 +5067,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:system, pkg:ui],
      note: "Deferred from: Story 16.10 (code review round 2) (2026-12-30). 2 findings."}
+
+  FIND-261230-yae:
+    {type: finding, status: backlog, created: 2026-12-30, impact: internal, effort: s,
+     title: "Scout page day-change regroup, rare running-key SQL/domain gaps, small a11y and test nits",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system, pkg:ui],
+     note: "Deferred from: Story 16.10 (code review round 3) (2026-12-30). 3 findings."}
