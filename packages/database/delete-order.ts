@@ -47,6 +47,12 @@ export function getTablesInDeleteOrder(excludeTableNames: string[] = []): PgTabl
         continue;
       }
 
+      // Story 13.1 -- events.group_id -> event_groups and event_groups.anchor_event_id -> events form a cycle. The anchor edge is the
+      // ON DELETE SET NULL side (a deleted anchor leaves the group), so only the events -> event_groups edge orders the delete.
+      if (aName === 'event_groups' && bName === 'events' && fk.reference().columns.some((column) => column.name === 'anchor_event_id')) {
+        continue;
+      }
+
       if (adj.has(aName) && adj.has(bName)) {
         if (!adj.get(aName)!.has(bName)) {
           adj.get(aName)!.add(bName);

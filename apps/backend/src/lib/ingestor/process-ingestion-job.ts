@@ -4,6 +4,7 @@ import { posts, eventPosts } from '@festgrid/database';
 import { ExtractedEventMessage } from '@festgrid/domain';
 import { parsePlatformPostIdentity } from '@festgrid/domain/scraper';
 import { notifyNewEvent } from '../events/notify-new-event.js';
+import { detectGroupsAfterIngestion } from '../event-groups/detect-event-groups.js';
 import { evaluateIngestionMatch } from './evaluate-ingestion-match.js';
 import { type DedupDecisionLog } from './build-dedup-decision-log.js';
 import { writeIngestionDecision } from './write-ingestion-decision.js';
@@ -98,6 +99,14 @@ export async function processIngestionJob(message: ExtractedEventMessage): Promi
   // Logs Insights queries are in docs/infrastructure/7-event-dedup.md.
   if (dedupDecisionLog) {
     console.log(JSON.stringify(dedupDecisionLog));
+  }
+
+  // Story 13.1 (AD-63 Rule 5): event-group detection runs after the ingestion transaction has committed, for a new event and for the event a
+  // `high` match enriched (a promoted stub is evaluated now). It catches and logs its own errors: a failure here never fails or rolls back
+  // ingestion. Every detector ships off, so with the switches unset this is one environment read. Not called from the moderator re-extract
+  // Apply: that path creates stubs only, which never group.
+  if (result.inserted && insertedEvent) {
+    await detectGroupsAfterIngestion(insertedEvent.id);
   }
 
   if (result.inserted && insertedEvent && shouldNotify && message.sourceSocialMediaAccountId) {

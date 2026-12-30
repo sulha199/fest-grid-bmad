@@ -495,6 +495,57 @@ export type EventFilterInput = {
   venueType?: InputMaybe<Scalars['String']['input']>;
 };
 
+export type EventGroup = {
+  __typename?: 'EventGroup';
+  /** The main event of an ACTIVITY group. It is not a member. */
+  anchorEvent?: Maybe<Event>;
+  confidence: Scalars['Float']['output'];
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  kind: EventGroupKind;
+  memberCount: Scalars['Int']['output'];
+  members: Array<Event>;
+  name: Scalars['String']['output'];
+  /** ACTIVE, not yet reviewed, and from a less certain source (cross-account or containment): the group review queue. */
+  needsReview: Scalars['Boolean']['output'];
+  reviewedAt?: Maybe<Scalars['String']['output']>;
+  source: EventGroupSource;
+  status: EventGroupStatus;
+  windowEndDate?: Maybe<Scalars['String']['output']>;
+  windowStartDate?: Maybe<Scalars['String']['output']>;
+};
+
+export type EventGroupConnection = {
+  __typename?: 'EventGroupConnection';
+  edges: Array<EventGroupEdge>;
+  pageInfo: PageInfo;
+};
+
+export type EventGroupEdge = {
+  __typename?: 'EventGroupEdge';
+  cursor: Scalars['String']['output'];
+  node: EventGroup;
+};
+
+export enum EventGroupKind {
+  Activity = 'ACTIVITY',
+  Programme = 'PROGRAMME',
+  Series = 'SERIES'
+}
+
+export enum EventGroupSource {
+  ActivityType = 'ACTIVITY_TYPE',
+  ProgrammeTitle = 'PROGRAMME_TITLE',
+  SeriesContainment = 'SERIES_CONTAINMENT',
+  SeriesCrossAccount = 'SERIES_CROSS_ACCOUNT',
+  SeriesExact = 'SERIES_EXACT'
+}
+
+export enum EventGroupStatus {
+  Active = 'ACTIVE',
+  Dissolved = 'DISSOLVED'
+}
+
 export type EventLink = {
   __typename?: 'EventLink';
   label?: Maybe<Scalars['String']['output']>;
@@ -1014,6 +1065,8 @@ export type Mutation = {
   addOutboundLinkBlock: OutboundLinkBlock;
   applyPostReextraction: ApplyPostReextractionResult;
   castVote: AccountVote;
+  /** Changes an active group between SERIES and PROGRAMME. A change to or from ACTIVITY is BAD_USER_INPUT: dissolve instead. Moderators only. */
+  changeEventGroupKind: EventGroup;
   clearAccountDefaultLocation: SocialMediaAccountProfile;
   clearViewHistory: Scalars['Boolean']['output'];
   createApiKey: ApiKey;
@@ -1029,9 +1082,15 @@ export type Mutation = {
   deleteUserLocation: UserLocation;
   deleteWidget: Widget;
   deregisterEmbedDomain: EmbedDomain;
+  /** Removes one event from its group; a SERIES or PROGRAMME left with fewer than two members, or an ACTIVITY group left with none, is dissolved in the same transaction. A detached event is never put back by a detector; when the group dissolves by itself because of the detach, the member left stays eligible for a later group (only the detached event is marked). Moderators only. NOT_FOUND when the event is in no group. */
+  detachEventFromGroup: EventGroup;
+  /** Dissolves an active group: every member is restored, the status becomes DISSOLVED, nothing is deleted. Moderators only. */
+  dissolveEventGroup: EventGroup;
   editAccountDefaultLocation: SocialMediaAccountProfile;
   extractEventDataFromUrl: ExtractEventDataFromUrlResult;
   ignoreSubsequentReports: Report;
+  /** Marks an active group as reviewed (it leaves the review queue). Moderators only. */
+  markEventGroupReviewed: EventGroup;
   markJobsOpened: Scalars['Boolean']['output'];
   markSubscriptionViewed: Subscription;
   nextDiscoveryBatch: Array<Scalars['ID']['output']>;
@@ -1041,6 +1100,8 @@ export type Mutation = {
   registerEmbedDomain: EmbedDomain;
   registerFcmToken: Scalars['Boolean']['output'];
   removeSubscription: Subscription;
+  /** Renames an active group (trimmed, 1 to 120 characters). Moderators only. */
+  renameEventGroup: EventGroup;
   replayActorRun: ReplayActorRunResult;
   reportSystemError: Scalars['Boolean']['output'];
   reprocessPayload: ReprocessResult;
@@ -1126,6 +1187,12 @@ export type MutationCastVoteArgs = {
 };
 
 
+export type MutationChangeEventGroupKindArgs = {
+  id: Scalars['ID']['input'];
+  kind: EventGroupKind;
+};
+
+
 export type MutationClearAccountDefaultLocationArgs = {
   accountId: Scalars['ID']['input'];
 };
@@ -1203,6 +1270,16 @@ export type MutationDeregisterEmbedDomainArgs = {
 };
 
 
+export type MutationDetachEventFromGroupArgs = {
+  eventId: Scalars['ID']['input'];
+};
+
+
+export type MutationDissolveEventGroupArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationEditAccountDefaultLocationArgs = {
   accountId: Scalars['ID']['input'];
   asModeratorCorrection?: InputMaybe<Scalars['Boolean']['input']>;
@@ -1217,6 +1294,11 @@ export type MutationExtractEventDataFromUrlArgs = {
 
 export type MutationIgnoreSubsequentReportsArgs = {
   reportId: Scalars['ID']['input'];
+};
+
+
+export type MutationMarkEventGroupReviewedArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -1267,6 +1349,12 @@ export type MutationRegisterFcmTokenArgs = {
 export type MutationRemoveSubscriptionArgs = {
   action: SoftDeleteAction;
   id: Scalars['ID']['input'];
+};
+
+
+export type MutationRenameEventGroupArgs = {
+  id: Scalars['ID']['input'];
+  name: Scalars['String']['input'];
 };
 
 
@@ -1680,6 +1768,10 @@ export type Query = {
   job?: Maybe<Job>;
   jobsFinishedSinceLastOpened: Scalars['Int']['output'];
   me: Me;
+  /** One group in any status, moderators only. Null when it does not exist. */
+  moderatorEventGroup?: Maybe<EventGroup>;
+  /** Active event groups, moderators only. `needsReview: true` is the review queue (oldest first). The members of the whole page are read in one query. */
+  moderatorEventGroups: EventGroupConnection;
   /**
    * Combined count of items awaiting moderator action across Moderator Items
    * (Section 3.9.3): pending Reports plus Default Location changes in
@@ -1814,6 +1906,18 @@ export type QueryIsOriginAllowedForWidgetArgs = {
 
 export type QueryJobArgs = {
   id: Scalars['ID']['input'];
+};
+
+
+export type QueryModeratorEventGroupArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryModeratorEventGroupsArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  needsReview?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 

@@ -1,6 +1,6 @@
 ---
 name: moderation-bridge
-description: 'The shared way a cloud session with no database credentials reads a moderation queue and writes its decisions: a GitHub Actions workflow (moderation-bridge.yml) driven by bridge.mjs. Also the way moderator-reextract-event works (queue `reextract`, on request and as its own daily queue run). It holds the common rules of the moderator-report-review, moderator-location-review, moderator-classification-review and moderator-payload-review skills (decide yourself, escalate only what you cannot decide). Read it whenever one of those skills runs, or when the user says "run all moderator reviews" or asks how the moderation bridge works.'
+description: 'The shared way a cloud session with no database credentials reads a moderation queue and writes its decisions: a GitHub Actions workflow (moderation-bridge.yml) driven by bridge.mjs. Also the way moderator-reextract-event works (queue `reextract`, on request and as its own daily queue run). It holds the common rules of the moderator-report-review, moderator-location-review, moderator-classification-review, moderator-payload-review and moderator-group-review skills (decide yourself, escalate only what you cannot decide). Read it whenever one of those skills runs, or when the user says "run all moderator reviews" or asks how the moderation bridge works.'
 ---
 
 # Moderation bridge
@@ -23,13 +23,13 @@ MODERATOR_EMAIL='<account email from your session context>' node .claude/skills/
 MODERATOR_EMAIL='<account email from your session context>' node .claude/skills/moderation-bridge/bridge.mjs apply --queue <queue> --decisions <scratchpad>/decisions.json --out <scratchpad>/apply.json
 ```
 
-The queues are `reports`, `default-locations`, `account-types` and `unprocessed-payloads`. A fifth, `ghost-posts`, is a check and takes no decision (export only, no escalation issue): posts stored with no caption, media or permalink, `profile-page` or `empty-permalink`, each with its number of linked events. Report them to the user; deleting is not offered. An export item is `{ id, evidenceHash, allowedActions, evidence }`. A decisions file is:
+The queues are `reports`, `default-locations`, `account-types`, `unprocessed-payloads` and `event-groups` (the group review queue of `moderator-group-review`: event groups, AD-63). A sixth, `ghost-posts`, is a check and takes no decision (export only, no escalation issue): posts stored with no caption, media or permalink, `profile-page` or `empty-permalink`, each with its number of linked events. Report them to the user; deleting is not offered. An export item is `{ id, evidenceHash, allowedActions, evidence }`. A decisions file is:
 
 ```json
 { "decisions": [ { "id": "<item id>", "evidenceHash": "<from the export>", "action": "<one of allowedActions>" } ] }
 ```
 
-`classify` also takes `accountType`; `correct` and `set` also take `fromScheduleId`. No other key is accepted. The decisions are a public workflow input: never add a name, a URL or any text.
+`classify` also takes `accountType`; `correct` and `set` also take `fromScheduleId`; `detach` (queue `event-groups`) takes `memberEventId` and `rename` takes `nameFromEventId`, each the id of a member the item lists. No other key is accepted. The decisions are a public workflow input: never add a name, a URL or any text.
 
 ## The `reextract` queue
 

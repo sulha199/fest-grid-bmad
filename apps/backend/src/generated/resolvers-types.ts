@@ -1,6 +1,6 @@
 /* eslint-disable */
 import { GraphQLResolveInfo, GraphQLScalarType, GraphQLScalarTypeConfig } from 'graphql';
-import { SocialMediaAccountProfileParent, SubscriptionParent, EventParent, EventLinkDescriptorParent, RegistrationOptionDescriptorParent, ReportParent, UserSettingsParent, WidgetParent, PublicWidgetParent, AIEventFilterParent, AccountVoteParent, EmbedDomainParent, RankedAccountVoteParent, CoordinatesParent, ScheduleParent, UnprocessedScraperPayloadParent, PayloadContextParent } from '../lib/graphql-mappers.js';
+import { SocialMediaAccountProfileParent, SubscriptionParent, EventParent, EventLinkDescriptorParent, RegistrationOptionDescriptorParent, ReportParent, UserSettingsParent, WidgetParent, PublicWidgetParent, AIEventFilterParent, AccountVoteParent, EmbedDomainParent, RankedAccountVoteParent, CoordinatesParent, ScheduleParent, UnprocessedScraperPayloadParent, PayloadContextParent, EventGroupParent } from '../lib/graphql-mappers.js';
 import { DiscoveryRefreshHandle } from '../lib/discovery/refresh-discovery-bucket.js';
 import { GraphQLContext } from '../lib/auth/context.js';
 export type Maybe<T> = T | null;
@@ -469,6 +469,54 @@ export type EventFilterInput = {
   types?: InputMaybe<Array<EventType>>;
   venueType?: InputMaybe<Scalars['String']['input']>;
 };
+
+export type EventGroup = {
+  __typename?: 'EventGroup';
+  /** The main event of an ACTIVITY group. It is not a member. */
+  anchorEvent?: Maybe<Event>;
+  confidence: Scalars['Float']['output'];
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  kind: EventGroupKind;
+  memberCount: Scalars['Int']['output'];
+  members: Array<Event>;
+  name: Scalars['String']['output'];
+  /** ACTIVE, not yet reviewed, and from a less certain source (cross-account or containment): the group review queue. */
+  needsReview: Scalars['Boolean']['output'];
+  reviewedAt?: Maybe<Scalars['String']['output']>;
+  source: EventGroupSource;
+  status: EventGroupStatus;
+  windowEndDate?: Maybe<Scalars['String']['output']>;
+  windowStartDate?: Maybe<Scalars['String']['output']>;
+};
+
+export type EventGroupConnection = {
+  __typename?: 'EventGroupConnection';
+  edges: Array<EventGroupEdge>;
+  pageInfo: PageInfo;
+};
+
+export type EventGroupEdge = {
+  __typename?: 'EventGroupEdge';
+  cursor: Scalars['String']['output'];
+  node: EventGroup;
+};
+
+export type EventGroupKind =
+  | 'ACTIVITY'
+  | 'PROGRAMME'
+  | 'SERIES';
+
+export type EventGroupSource =
+  | 'ACTIVITY_TYPE'
+  | 'PROGRAMME_TITLE'
+  | 'SERIES_CONTAINMENT'
+  | 'SERIES_CROSS_ACCOUNT'
+  | 'SERIES_EXACT';
+
+export type EventGroupStatus =
+  | 'ACTIVE'
+  | 'DISSOLVED';
 
 export type EventLink = {
   __typename?: 'EventLink';
@@ -976,6 +1024,8 @@ export type Mutation = {
   addOutboundLinkBlock: OutboundLinkBlock;
   applyPostReextraction: ApplyPostReextractionResult;
   castVote: AccountVote;
+  /** Changes an active group between SERIES and PROGRAMME. A change to or from ACTIVITY is BAD_USER_INPUT: dissolve instead. Moderators only. */
+  changeEventGroupKind: EventGroup;
   clearAccountDefaultLocation: SocialMediaAccountProfile;
   clearViewHistory: Scalars['Boolean']['output'];
   createApiKey: ApiKey;
@@ -991,9 +1041,15 @@ export type Mutation = {
   deleteUserLocation: UserLocation;
   deleteWidget: Widget;
   deregisterEmbedDomain: EmbedDomain;
+  /** Removes one event from its group; a SERIES or PROGRAMME left with fewer than two members, or an ACTIVITY group left with none, is dissolved in the same transaction. A detached event is never put back by a detector; when the group dissolves by itself because of the detach, the member left stays eligible for a later group (only the detached event is marked). Moderators only. NOT_FOUND when the event is in no group. */
+  detachEventFromGroup: EventGroup;
+  /** Dissolves an active group: every member is restored, the status becomes DISSOLVED, nothing is deleted. Moderators only. */
+  dissolveEventGroup: EventGroup;
   editAccountDefaultLocation: SocialMediaAccountProfile;
   extractEventDataFromUrl: ExtractEventDataFromUrlResult;
   ignoreSubsequentReports: Report;
+  /** Marks an active group as reviewed (it leaves the review queue). Moderators only. */
+  markEventGroupReviewed: EventGroup;
   markJobsOpened: Scalars['Boolean']['output'];
   markSubscriptionViewed: Subscription;
   nextDiscoveryBatch: Array<Scalars['ID']['output']>;
@@ -1003,6 +1059,8 @@ export type Mutation = {
   registerEmbedDomain: EmbedDomain;
   registerFcmToken: Scalars['Boolean']['output'];
   removeSubscription: Subscription;
+  /** Renames an active group (trimmed, 1 to 120 characters). Moderators only. */
+  renameEventGroup: EventGroup;
   replayActorRun: ReplayActorRunResult;
   reportSystemError: Scalars['Boolean']['output'];
   reprocessPayload: ReprocessResult;
@@ -1088,6 +1146,12 @@ export type MutationCastVoteArgs = {
 };
 
 
+export type MutationChangeEventGroupKindArgs = {
+  id: Scalars['ID']['input'];
+  kind: EventGroupKind;
+};
+
+
 export type MutationClearAccountDefaultLocationArgs = {
   accountId: Scalars['ID']['input'];
 };
@@ -1165,6 +1229,16 @@ export type MutationDeregisterEmbedDomainArgs = {
 };
 
 
+export type MutationDetachEventFromGroupArgs = {
+  eventId: Scalars['ID']['input'];
+};
+
+
+export type MutationDissolveEventGroupArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationEditAccountDefaultLocationArgs = {
   accountId: Scalars['ID']['input'];
   asModeratorCorrection?: InputMaybe<Scalars['Boolean']['input']>;
@@ -1179,6 +1253,11 @@ export type MutationExtractEventDataFromUrlArgs = {
 
 export type MutationIgnoreSubsequentReportsArgs = {
   reportId: Scalars['ID']['input'];
+};
+
+
+export type MutationMarkEventGroupReviewedArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -1229,6 +1308,12 @@ export type MutationRegisterFcmTokenArgs = {
 export type MutationRemoveSubscriptionArgs = {
   action: SoftDeleteAction;
   id: Scalars['ID']['input'];
+};
+
+
+export type MutationRenameEventGroupArgs = {
+  id: Scalars['ID']['input'];
+  name: Scalars['String']['input'];
 };
 
 
@@ -1637,6 +1722,10 @@ export type Query = {
   job?: Maybe<Job>;
   jobsFinishedSinceLastOpened: Scalars['Int']['output'];
   me: Me;
+  /** One group in any status, moderators only. Null when it does not exist. */
+  moderatorEventGroup?: Maybe<EventGroup>;
+  /** Active event groups, moderators only. `needsReview: true` is the review queue (oldest first). The members of the whole page are read in one query. */
+  moderatorEventGroups: EventGroupConnection;
   /**
    * Combined count of items awaiting moderator action across Moderator Items
    * (Section 3.9.3): pending Reports plus Default Location changes in
@@ -1771,6 +1860,18 @@ export type QueryIsOriginAllowedForWidgetArgs = {
 
 export type QueryJobArgs = {
   id: Scalars['ID']['input'];
+};
+
+
+export type QueryModeratorEventGroupArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryModeratorEventGroupsArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  needsReview?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 
@@ -2613,6 +2714,12 @@ export type ResolversTypes = ResolversObject<{
   EventConnection: ResolverTypeWrapper<Omit<EventConnection, 'items'> & { items: Array<ResolversTypes['Event']> }>;
   EventFilter: ResolverTypeWrapper<Omit<EventFilter, 'location'> & { location?: Maybe<ResolversTypes['LocationFilter']> }>;
   EventFilterInput: EventFilterInput;
+  EventGroup: ResolverTypeWrapper<EventGroupParent>;
+  EventGroupConnection: ResolverTypeWrapper<Omit<EventGroupConnection, 'edges'> & { edges: Array<ResolversTypes['EventGroupEdge']> }>;
+  EventGroupEdge: ResolverTypeWrapper<Omit<EventGroupEdge, 'node'> & { node: ResolversTypes['EventGroup'] }>;
+  EventGroupKind: EventGroupKind;
+  EventGroupSource: EventGroupSource;
+  EventGroupStatus: EventGroupStatus;
   EventLink: ResolverTypeWrapper<EventLink>;
   EventLinkDescriptor: ResolverTypeWrapper<EventLinkDescriptorParent>;
   EventLinkInput: EventLinkInput;
@@ -2813,6 +2920,9 @@ export type ResolversParentTypes = ResolversObject<{
   EventConnection: Omit<EventConnection, 'items'> & { items: Array<ResolversParentTypes['Event']> };
   EventFilter: Omit<EventFilter, 'location'> & { location?: Maybe<ResolversParentTypes['LocationFilter']> };
   EventFilterInput: EventFilterInput;
+  EventGroup: EventGroupParent;
+  EventGroupConnection: Omit<EventGroupConnection, 'edges'> & { edges: Array<ResolversParentTypes['EventGroupEdge']> };
+  EventGroupEdge: Omit<EventGroupEdge, 'node'> & { node: ResolversParentTypes['EventGroup'] };
   EventLink: EventLink;
   EventLinkDescriptor: EventLinkDescriptorParent;
   EventLinkInput: EventLinkInput;
@@ -3164,6 +3274,36 @@ export type EventFilterResolvers<ContextType = GraphQLContext, ParentType extend
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type EventGroupResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['EventGroup'] = ResolversParentTypes['EventGroup']> = ResolversObject<{
+  anchorEvent?: Resolver<Maybe<ResolversTypes['Event']>, ParentType, ContextType>;
+  confidence?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  kind?: Resolver<ResolversTypes['EventGroupKind'], ParentType, ContextType>;
+  memberCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  members?: Resolver<Array<ResolversTypes['Event']>, ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  needsReview?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  reviewedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  source?: Resolver<ResolversTypes['EventGroupSource'], ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['EventGroupStatus'], ParentType, ContextType>;
+  windowEndDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  windowStartDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type EventGroupConnectionResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['EventGroupConnection'] = ResolversParentTypes['EventGroupConnection']> = ResolversObject<{
+  edges?: Resolver<Array<ResolversTypes['EventGroupEdge']>, ParentType, ContextType>;
+  pageInfo?: Resolver<ResolversTypes['PageInfo'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type EventGroupEdgeResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['EventGroupEdge'] = ResolversParentTypes['EventGroupEdge']> = ResolversObject<{
+  cursor?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  node?: Resolver<ResolversTypes['EventGroup'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type EventLinkResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['EventLink'] = ResolversParentTypes['EventLink']> = ResolversObject<{
   label?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   url?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
@@ -3433,6 +3573,7 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   addOutboundLinkBlock?: Resolver<ResolversTypes['OutboundLinkBlock'], ParentType, ContextType, RequireFields<MutationAddOutboundLinkBlockArgs, 'input'>>;
   applyPostReextraction?: Resolver<ResolversTypes['ApplyPostReextractionResult'], ParentType, ContextType, RequireFields<MutationApplyPostReextractionArgs, 'jobId'>>;
   castVote?: Resolver<ResolversTypes['AccountVote'], ParentType, ContextType, RequireFields<MutationCastVoteArgs, 'input'>>;
+  changeEventGroupKind?: Resolver<ResolversTypes['EventGroup'], ParentType, ContextType, RequireFields<MutationChangeEventGroupKindArgs, 'id' | 'kind'>>;
   clearAccountDefaultLocation?: Resolver<ResolversTypes['SocialMediaAccountProfile'], ParentType, ContextType, RequireFields<MutationClearAccountDefaultLocationArgs, 'accountId'>>;
   clearViewHistory?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   createApiKey?: Resolver<ResolversTypes['ApiKey'], ParentType, ContextType, RequireFields<MutationCreateApiKeyArgs, 'input'>>;
@@ -3448,9 +3589,12 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   deleteUserLocation?: Resolver<ResolversTypes['UserLocation'], ParentType, ContextType, RequireFields<MutationDeleteUserLocationArgs, 'action' | 'id'>>;
   deleteWidget?: Resolver<ResolversTypes['Widget'], ParentType, ContextType, RequireFields<MutationDeleteWidgetArgs, 'action' | 'id'>>;
   deregisterEmbedDomain?: Resolver<ResolversTypes['EmbedDomain'], ParentType, ContextType, RequireFields<MutationDeregisterEmbedDomainArgs, 'action' | 'id'>>;
+  detachEventFromGroup?: Resolver<ResolversTypes['EventGroup'], ParentType, ContextType, RequireFields<MutationDetachEventFromGroupArgs, 'eventId'>>;
+  dissolveEventGroup?: Resolver<ResolversTypes['EventGroup'], ParentType, ContextType, RequireFields<MutationDissolveEventGroupArgs, 'id'>>;
   editAccountDefaultLocation?: Resolver<ResolversTypes['SocialMediaAccountProfile'], ParentType, ContextType, RequireFields<MutationEditAccountDefaultLocationArgs, 'accountId' | 'input'>>;
   extractEventDataFromUrl?: Resolver<ResolversTypes['ExtractEventDataFromUrlResult'], ParentType, ContextType, RequireFields<MutationExtractEventDataFromUrlArgs, 'url'>>;
   ignoreSubsequentReports?: Resolver<ResolversTypes['Report'], ParentType, ContextType, RequireFields<MutationIgnoreSubsequentReportsArgs, 'reportId'>>;
+  markEventGroupReviewed?: Resolver<ResolversTypes['EventGroup'], ParentType, ContextType, RequireFields<MutationMarkEventGroupReviewedArgs, 'id'>>;
   markJobsOpened?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   markSubscriptionViewed?: Resolver<ResolversTypes['Subscription'], ParentType, ContextType, RequireFields<MutationMarkSubscriptionViewedArgs, 'subscriptionId'>>;
   nextDiscoveryBatch?: Resolver<Array<ResolversTypes['ID']>, ParentType, ContextType, RequireFields<MutationNextDiscoveryBatchArgs, 'list'>>;
@@ -3460,6 +3604,7 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   registerEmbedDomain?: Resolver<ResolversTypes['EmbedDomain'], ParentType, ContextType, RequireFields<MutationRegisterEmbedDomainArgs, 'pattern' | 'widgetId'>>;
   registerFcmToken?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationRegisterFcmTokenArgs, 'token'>>;
   removeSubscription?: Resolver<ResolversTypes['Subscription'], ParentType, ContextType, RequireFields<MutationRemoveSubscriptionArgs, 'action' | 'id'>>;
+  renameEventGroup?: Resolver<ResolversTypes['EventGroup'], ParentType, ContextType, RequireFields<MutationRenameEventGroupArgs, 'id' | 'name'>>;
   replayActorRun?: Resolver<ResolversTypes['ReplayActorRunResult'], ParentType, ContextType, RequireFields<MutationReplayActorRunArgs, 'actorRunId'>>;
   reportSystemError?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationReportSystemErrorArgs, 'input'>>;
   reprocessPayload?: Resolver<ResolversTypes['ReprocessResult'], ParentType, ContextType, RequireFields<MutationReprocessPayloadArgs, 'parserVersion' | 'payloadId'>>;
@@ -3639,6 +3784,8 @@ export type QueryResolvers<ContextType = GraphQLContext, ParentType extends Reso
   job?: Resolver<Maybe<ResolversTypes['Job']>, ParentType, ContextType, RequireFields<QueryJobArgs, 'id'>>;
   jobsFinishedSinceLastOpened?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   me?: Resolver<ResolversTypes['Me'], ParentType, ContextType>;
+  moderatorEventGroup?: Resolver<Maybe<ResolversTypes['EventGroup']>, ParentType, ContextType, RequireFields<QueryModeratorEventGroupArgs, 'id'>>;
+  moderatorEventGroups?: Resolver<ResolversTypes['EventGroupConnection'], ParentType, ContextType, Partial<QueryModeratorEventGroupsArgs>>;
   moderatorPendingItemCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   myAIEventFilters?: Resolver<Array<ResolversTypes['AIEventFilter']>, ParentType, ContextType>;
   myApiKeys?: Resolver<Array<ResolversTypes['ApiKey']>, ParentType, ContextType>;
@@ -4104,6 +4251,9 @@ export type Resolvers<ContextType = GraphQLContext> = ResolversObject<{
   Event?: EventResolvers<ContextType>;
   EventConnection?: EventConnectionResolvers<ContextType>;
   EventFilter?: EventFilterResolvers<ContextType>;
+  EventGroup?: EventGroupResolvers<ContextType>;
+  EventGroupConnection?: EventGroupConnectionResolvers<ContextType>;
+  EventGroupEdge?: EventGroupEdgeResolvers<ContextType>;
   EventLink?: EventLinkResolvers<ContextType>;
   EventLinkDescriptor?: EventLinkDescriptorResolvers<ContextType>;
   EventSourcePost?: EventSourcePostResolvers<ContextType>;

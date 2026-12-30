@@ -44,7 +44,7 @@ import { resolveProfileByUsername } from '../lib/accounts/resolve-profile-by-use
 import { postExtractionStatusCondition, withExtractionStatus } from '../lib/posts/post-extraction-status.js';
 import { postExtractionProgressByPostId } from '../lib/posts/post-extraction-progress.js';
 import { loadAccountActivity, type AccountActivity } from '../lib/accounts/load-account-activity.js';
-import type { EventParent, SocialMediaAccountProfileParent, SubscriptionParent } from '../lib/graphql-mappers.js';
+import type { EventGroupParent, EventParent, SocialMediaAccountProfileParent, SubscriptionParent } from '../lib/graphql-mappers.js';
 import { selectApiKey } from '@festgrid/domain/ai-gateway';
 import { callGemini, AiGatewayExhaustedError, AiGatewayBusyError } from '../lib/ai-gateway/adapter.js';
 import { fetchCandidateKeys } from '../lib/ai-gateway/usage-store.js';
@@ -106,6 +106,17 @@ import { replayActorRun } from '../lib/scraper/replay-actor-run.js';
 import { applyDefaultLocationChange } from '../lib/accounts/apply-default-location-change.js';
 import { resolveFilterExpressionAccountIds } from '../lib/ai-event-filters/resolve-filter-expression-account-ids.js';
 import { buildFilterExtractionSystemInstruction, buildFilterExtractionResponseSchema } from '../lib/ai-event-filters/build-filter-extraction-request.js';
+import {
+  EventGroupInvalidInputError,
+  EventGroupInvalidStateError,
+  EventGroupNotFoundError,
+  changeGroupKind,
+  detachMember,
+  dissolveGroup,
+  markGroupReviewed,
+  renameGroup,
+} from '../lib/event-groups/event-group-writer.js';
+import { readEventGroupById, readEventGroupsForReview, type EventGroupReview } from '../lib/event-groups/read-event-groups.js';
 import { undoEventMerge as undoEventMergeWrite, EventMergeInvalidStateError, EventMergeNotFoundError, EventMergeAlreadyUndoneError } from '../lib/events/merge-events.js';
 import {
   resolveSuggestedMatch,
@@ -498,6 +509,55 @@ async function batchEventRowsForIds(eventIds: string[], info: GraphQLResolveInfo
 }
 
 
+// Story 13.1 (AD-63 Rule 10, 11) -- the moderator event-group reads and actions. The members and anchors of a whole page are loaded by ONE
+// batched-IN query (`batchEventRowsForIds`), never a query per group. Nothing here selects the core name, the activity type or the series key.
+const EVENT_GROUP_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function assertEventGroupId(id: string): void {
+  if (!EVENT_GROUP_UUID.test(id)) throw new GraphQLError('Event group not found.', { extensions: { code: 'NOT_FOUND' } });
+}
+
+function toEventGroupGraphQLError(err: unknown): unknown {
+  if (err instanceof EventGroupNotFoundError) return new GraphQLError(err.message, { extensions: { code: 'NOT_FOUND' } });
+  if (err instanceof EventGroupInvalidInputError) return new GraphQLError(err.message, { extensions: { code: 'BAD_USER_INPUT' } });
+  if (err instanceof EventGroupInvalidStateError) return new GraphQLError(err.message, { extensions: { code: 'INVALID_STATE_TRANSITION' } });
+  return err;
+}
+
+async function toEventGroupParents(groups: EventGroupReview[], info: GraphQLResolveInfo, base: string[]): Promise<EventGroupParent[]> {
+  const eventIds = Array.from(new Set(groups.flatMap((g) => [...g.memberEventIds, ...(g.anchorEventId ? [g.anchorEventId] : [])])));
+  const eventsById = await batchEventRowsForIds(eventIds, info, [[...base, 'members'], [...base, 'anchorEvent']]);
+  return groups.map((g) => ({
+    id: g.id,
+    name: g.name,
+    kind: g.kind,
+    status: g.status,
+    source: g.source,
+    confidence: g.confidence,
+    windowStartDate: g.windowStartDate,
+    windowEndDate: g.windowEndDate,
+    needsReview: g.needsReview,
+    reviewedAt: g.reviewedAt,
+    createdAt: g.createdAt,
+    memberCount: g.memberCount,
+    anchorEvent: g.anchorEventId ? (eventsById.get(g.anchorEventId) ?? null) : null,
+    members: g.memberEventIds.map((id) => eventsById.get(id)).filter((row) => row !== undefined),
+  }));
+}
+
+/** Runs one group action in a transaction (the writer takes the caller's executor), then reads the group back for the answer. */
+async function runEventGroupAction(info: GraphQLResolveInfo, groupId: string | null, action: (tx: Parameters<Parameters<typeof db.transaction>[0]>[0]) => Promise<string>): Promise<EventGroupParent> {
+  let id: string;
+  try {
+    id = await db.transaction(action);
+  } catch (err) {
+    throw toEventGroupGraphQLError(err);
+  }
+  const group = await readEventGroupById(db, id ?? groupId!);
+  if (!group) throw new GraphQLError('Event group not found.', { extensions: { code: 'NOT_FOUND' } });
+  return (await toEventGroupParents([group], info, []))[0];
+}
+
 /**
  * One account-activity lookup per Subscription row per request: `isInactive`, `activityState` and
  * `latestPostAt` all read it, and a single query selecting all three would otherwise run three times.
@@ -657,6 +717,33 @@ export const resolvers: Resolvers = {
     // `context.clientIp` only (the per-IP budget), takes no user argument and returns no user identifier. Never log the result.
     revealRegistrationContact: async (_, { optionId }: { optionId: string }, context) =>
       revealRegistrationContact(optionId, context.clientIp),
+    // Story 13.1 (AD-63 Rule 10) -- moderator only; each action is a reversal and never a gate on display. The bodies are in
+    // `lib/event-groups/event-group-writer.ts` (the one writer); the moderator is the caller, never an argument.
+    detachEventFromGroup: async (_, { eventId }, context, info) => {
+      const moderator = requireModerator(context);
+      assertEventGroupId(eventId);
+      return runEventGroupAction(info, null, async (tx) => (await detachMember(tx, eventId, moderator.userId)).group.id);
+    },
+    renameEventGroup: async (_, { id, name }, context, info) => {
+      const moderator = requireModerator(context);
+      assertEventGroupId(id);
+      return runEventGroupAction(info, id, async (tx) => (await renameGroup(tx, id, name, moderator.userId)).id);
+    },
+    changeEventGroupKind: async (_, { id, kind }, context, info) => {
+      const moderator = requireModerator(context);
+      assertEventGroupId(id);
+      return runEventGroupAction(info, id, async (tx) => (await changeGroupKind(tx, id, kind, moderator.userId)).id);
+    },
+    dissolveEventGroup: async (_, { id }, context, info) => {
+      const moderator = requireModerator(context);
+      assertEventGroupId(id);
+      return runEventGroupAction(info, id, async (tx) => (await dissolveGroup(tx, id, moderator.userId)).id);
+    },
+    markEventGroupReviewed: async (_, { id }, context, info) => {
+      const moderator = requireModerator(context);
+      assertEventGroupId(id);
+      return runEventGroupAction(info, id, async (tx) => (await markGroupReviewed(tx, id, moderator.userId)).id);
+    },
     // Story 12.4 (AD-57 Rule 1, owner decision B1) -- moderator only; the creator is the caller, never an argument.
     addOutboundLinkBlock: async (_, { input }, context) => {
       const moderator = requireModerator(context);
@@ -5421,6 +5508,23 @@ export const resolvers: Resolvers = {
         totalCount: totalCountRows[0]?.count || 0,
       };
     },
+    // Story 13.1 (AD-63 Rule 11) -- moderator only. Two queries for a page of groups (the groups, then all their members), plus one batched
+    // event read for the members and anchors of the whole page.
+    moderatorEventGroups: async (_, { first, after, needsReview }, context, info) => {
+      requireModerator(context);
+      const limit = Math.min(Math.max(first ?? 20, 1), 50);
+      const offset = decodeActorRunCursor(after);
+      const { groups, hasNextPage } = await readEventGroupsForReview(db, { limit, offset, needsReview });
+      const parents = await toEventGroupParents(groups, info, ['edges', 'node']);
+      const edges = parents.map((node, idx) => ({ node, cursor: encodeActorRunCursor(offset + idx + 1) }));
+      return { edges, pageInfo: { hasNextPage, endCursor: edges.length > 0 ? edges[edges.length - 1].cursor : null } };
+    },
+    moderatorEventGroup: async (_, { id }, context, info) => {
+      requireModerator(context);
+      if (!EVENT_GROUP_UUID.test(id)) return null;
+      const group = await readEventGroupById(db, id);
+      return group ? (await toEventGroupParents([group], info, []))[0] : null;
+    },
     // Story 3.6w (AC1, AC5) -- the "Duplicate Events" tab's own list. Always filtered to
     // status: 'pending', oldest-queued-first (matching pendingDefaultLocationChanges's own
     // ordering) -- there is no current need to list already-accepted/rejected suggestions.
@@ -5468,6 +5572,10 @@ export const resolvers: Resolvers = {
         pageInfo: { hasNextPage, endCursor },
       };
     },
+  },
+  EventGroup: {
+    reviewedAt: (parent) => (parent.reviewedAt ? parent.reviewedAt.toISOString() : null),
+    createdAt: (parent) => parent.createdAt.toISOString(),
   },
   DiscoveryRefresh: {
     // Story 15.5: answers like a first read with no build; the three aliased selections run one after another (one connection).
