@@ -60,7 +60,8 @@ test('Scout bell (yoga + real database)', async (t) => {
   const as = (u: any) => { mockUser = { userId: u.id, role: u.role }; };
   const entryCount = async (userId: string) => (await db.select().from(featureInterests).where(and(eq(featureInterests.userId, userId), eq(featureInterests.featureId, BELL_ID)))).length;
   const rowOf = async (id: string) => (await db.select().from(scoutFilters).where(eq(scoutFilters.id, id)))[0];
-  const clear = async (userId: string) => { await db.delete(scoutFilters).where(eq(scoutFilters.userId, userId)); };
+  /** Filters and the bell entry together: deleting filters straight in the table would leave an entry that no bell explains. */
+  const clear = async (userId: string) => { await db.delete(scoutFilters).where(eq(scoutFilters.userId, userId)); await db.delete(featureInterests).where(eq(featureInterests.userId, userId)); };
   const make = async (keyword: string): Promise<string> => (await gql(CREATE, { input: { keyword } })).data.createScoutFilter.id;
   const bell = async (id: string, requested: boolean) => {
     const res = await gql(BELL, { id, requested });
@@ -313,6 +314,57 @@ test('Scout bell (yoga + real database)', async (t) => {
     for (const text of [...messages, ...logged]) {
       assert.ok(!/notification_requested|notificationRequested|requested["']?\s*[:=]\s*(true|false)/i.test(text), `bell value in output: ${text}`);
       for (const secret of secrets) assert.ok(!text.includes(secret), `leaked ${secret}: ${text}`);
+    }
+  });
+
+  await t.test('A10: a failure INSIDE the transaction (the sync\'s read, its entry write, or its shape guard) gives the fixed answer, leaks nothing and rolls the bell back', async () => {
+    as(userA);
+    await clear(userA.id);
+    const driverError = (id: string) => Object.assign(new Error(`failed for ("${SECRET_KEYWORD}", "${SECRET_LABEL}", -6.1234, 106.5678, ${id})`), { code: '40001' });
+    const faults: Array<{ name: string; make: (id: string) => Record<string, (...a: any[]) => any>; logLine: RegExp }> = [
+      { name: 'the EXISTS read fails', make: (id) => ({ execute: async () => { throw driverError(id); } }), logLine: /database statement failed \(SQLSTATE 40001\)/ },
+      { name: 'the entry write fails', make: (id) => ({ insert: () => { throw driverError(id); } }), logLine: /database statement failed \(SQLSTATE 40001\)/ },
+      { name: 'the read returns no boolean row', make: () => ({ execute: async () => [] }), logLine: /bell sync failed: its read returned no boolean row/ },
+    ];
+    for (const fault of faults) {
+      const id = (await gql(CREATE, { input: { keyword: SECRET_KEYWORD } })).data.createScoutFilter.id;
+      const before = { bell: (await rowOf(id)).notificationRequested, entries: await entryCount(userA.id) };
+      assert.deepStrictEqual(before, { bell: false, entries: 0 });
+      const logged: string[] = [];
+      const originals = { log: console.log, error: console.error, warn: console.warn };
+      console.log = console.error = console.warn = (...a: unknown[]) => { logged.push(a.map(String).join(' ')); };
+      const realTransaction = db.transaction.bind(db);
+      // The real transaction runs (lock, read, bell UPDATE happen for real); only the sync's statement is made to fail, so the rollback is real.
+      (db as any).transaction = (callback: (tx: any) => Promise<unknown>, ...rest: unknown[]) =>
+        (realTransaction as any)((tx: any) => {
+          const override = fault.make(id);
+          const faulty = new Proxy(tx, {
+            get(target, prop) {
+              if (typeof prop === 'string' && prop in override) return override[prop];
+              const value = Reflect.get(target, prop, target);
+              return typeof value === 'function' ? value.bind(target) : value;
+            },
+          });
+          return callback(faulty);
+        }, ...rest);
+      let failed: any;
+      try {
+        failed = await gql(BELL, { id, requested: true });
+      } finally {
+        (db as any).transaction = realTransaction;
+        console.log = originals.log;
+        console.error = originals.error;
+        console.warn = originals.warn;
+      }
+      assert.strictEqual(failed.errors[0].extensions.code, 'INTERNAL_SERVER_ERROR', fault.name);
+      assert.strictEqual(failed.errors[0].message, 'Scout filter could not be saved', fault.name);
+      assert.ok(logged.some((l) => fault.logLine.test(l)), `${fault.name}: the log line names its cause: ${logged.join(' | ')}`);
+      for (const text of [JSON.stringify(failed), ...logged]) {
+        for (const secret of [SECRET_KEYWORD, SECRET_LABEL, '-6.1234', '106.5678', id]) assert.ok(!text.includes(secret), `${fault.name}: leaked ${secret}: ${text}`);
+        assert.ok(!/notification_requested|notificationRequested|requested["']?\s*[:=]\s*(true|false)/i.test(text), `${fault.name}: bell value in output: ${text}`);
+      }
+      // rolled back: the bell UPDATE that ran before the failure is gone, and no entry was made
+      assert.deepStrictEqual({ bell: (await rowOf(id)).notificationRequested, entries: await entryCount(userA.id) }, before, `${fault.name}: rolled back`);
     }
   });
 

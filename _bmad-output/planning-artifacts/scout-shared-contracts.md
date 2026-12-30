@@ -440,6 +440,7 @@ type EventConnection { catalogueVersion: String }   # added field; null on Query
 | saved location not the caller's, or deleted | `NOT_FOUND` | `issues: ['LOCATION_NOT_FOUND']` |
 | delete a deleted filter, restore an active one | `INVALID_STATE_TRANSITION` | |
 | unknown feature id; `scout_filter_notification` in `setFeatureInterest` | `BAD_USER_INPUT` | |
+| a database error in any Scout write, the bell included (also the sync's "no boolean row" failure) | `INTERNAL_SERVER_ERROR`, message "Scout filter could not be saved" (fixed sentence; SQLSTATE only in the log) | the bell write rolls back, so the bell value and the entry stay as they were |
 
 No field takes a user id. No new entry in `PUBLIC_ROOT_FIELDS`. An error message or log line never holds a part of a filter.
 

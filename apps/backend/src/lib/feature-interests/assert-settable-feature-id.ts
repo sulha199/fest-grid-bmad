@@ -1,7 +1,7 @@
 import { GraphQLError } from 'graphql';
 import { isComingSoonFeatureId, type ComingSoonFeatureId } from '@festgrid/shared-types';
 
-/** The id the bells alone own (AD-74 rule 5): Story 16.11's sync writes it, the general mutation never does. */
+/** The id the bells alone own (AD-74 rule 5): `syncScoutNotificationInterest` (Story 16.11) writes it, the general mutation never does. */
 const BELL_FEATURE_ID: ComingSoonFeatureId = 'scout_filter_notification';
 
 /**
