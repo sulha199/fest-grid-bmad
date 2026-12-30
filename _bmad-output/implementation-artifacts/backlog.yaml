@@ -2575,12 +2575,12 @@ items:
      note: "Fixed in PR #118 (ApifyMonthlyUsageLimitError: no audit row, no rethrow, CAPACITY_EXHAUSTED on the async trigger). 105 FAILED rows on 2026-10-30."}
 
   FIND-103:
-    {type: finding, status: backlog, created: 2026-10-30,
+    {type: finding, status: skipped, created: 2026-10-30,
      impact: user-visible, effort: xs,
      title: "Prod's Apify account is on the FREE plan ($5/month) and cannot carry the daily scrape load (~$19/month)",
      ref: [docs/infrastructure/incidents/2026-10-30-apify-monthly-cap-and-late-brightdata-delivery.md],
      touches: [app:infrastructure, cross:process],
-     note: "Recommended: close (owner decides). 2026-12-30: Bright Data carried every run of 23-30 Dec; Apify FREE used $0.0004 of $5, about 11 days as fallback. Bright Data: 4,861 records in December vs 5,000 free (docs, 10-31)."}
+     note: "cost: closed by the owner 2026-12-30. Bright Data carried every run of 23-30 Dec; Apify used $0.0004 of $5 (about 11 days as fallback). Reopen if Bright Data is unavailable or its free 5,000 records stop covering the load."}
 
   IDEA-101:
     {type: idea, status: done, created: 2026-10-30, epic: epic-10,
@@ -5053,7 +5053,7 @@ items:
      title: "No alarm for AWS cost, API errors or latency, and no uptime check",
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:infrastructure],
-     note: "Deferred from: Story 17.4 capacity check (2026-12-29). 1 finding."}
+     note: "Deferred from: Story 17.4 capacity check (2026-12-29). 1 finding. 2026-12-30: still no AWS budget."}
 
   FIND-261229-4l6:
     {type: finding, status: backlog, created: 2026-12-29, impact: latent, effort: s,
@@ -5107,14 +5107,14 @@ items:
      title: "No push was ever sent in production: the Firebase private key could not be parsed",
      ref: [implementation-artifacts/spec-fix-push-key-and-end-before-start.md],
      touches: [app:backend, cross:notifications],
-     note: "Secret holds the base64 body only and env.ts never unfolded \\n. Fixed in code; confirm one real push after deploy."}
+     note: "Secret holds the base64 body only and env.ts never unfolded \\n. Fixed in PR #586, deployed 2026-12-30; the key was rotated before the deploy. No real push confirmed yet (FIND-261230-lrh)."}
 
   BUG-261230-e7g:
     {type: bug, status: done, created: 2026-12-30, impact: user-visible, effort: s,
      title: "A schedule ending before its start (mostly over New Year) lost the whole post at ingestion",
      ref: [implementation-artifacts/spec-fix-push-key-and-end-before-start.md],
      touches: [app:backend, pkg:domain, cross:ai-extraction],
-     note: "Fixed in code. Posts lost before the deploy (seen 26, 28, 30 Dec; also 26 Oct, 10 and 17 Dec, untraced) need a re-extract."}
+     note: "Fixed in PR #586, deployed 2026-12-30. The posts lost on 26, 28 and 30 Dec were restored the same day. The errors of 26 Oct, 10 and 17 Dec were not traced."}
 
   FIND-261230-hl6:
     {type: finding, status: backlog, created: 2026-12-30, impact: user-visible, effort: s,
@@ -5135,14 +5135,14 @@ items:
      title: "AWS is on the free plan: access ends about 2027-02-21, or earlier if the credits run out",
      ref: [docs/infrastructure/10-capacity-and-plan-limits.md],
      touches: [app:infrastructure, cross:process],
-     note: "Read by the owner 2026-12-30: USD 97.32 credits, 53 days left. Upgrade to a paid plan before either runs out."}
+     note: "Read by the owner 2026-12-30: USD 97.32 credits, 53 days left. Upgrade to a paid plan before either runs out. Estimate after the free plan: about USD 6-7 a month plus tax."}
 
   FIND-261230-lrh:
     {type: finding, status: backlog, created: 2026-12-30, impact: user-visible, effort: xs,
      title: "After deploying the launch fixes: confirm one real push and re-extract the lost posts",
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, cross:process],
-     note: "Deferred from: launch checks (2026-12-30). 1 finding."}
+     note: "Deferred from: launch checks (2026-12-30). 1 finding. 2026-12-30: deployed and the three lost posts restored (5 events). Still open: see one real push arrive, then delete the old Firebase key."}
 
   BUG-261230-0l6:
     {type: bug, status: backlog, created: 2026-12-30, impact: latent, effort: xs,

@@ -77,6 +77,7 @@ Legal docs: no change (push notifications are already described; no new data or 
 
 ## Completion Notes
 
+- Merged (PR #586) and deployed on 2026-12-30, after the owner rotated the Firebase key. The three lost posts were restored: one redriven from the dead-letter queue (3 events, end year repaired on ingestion), two re-extracted (1 event each). No real push has been confirmed yet.
 - Verified: build and lint pass; domain 3302 tests at 100% coverage; 182 affected backend tests pass; the production key value is accepted by `cert()` through the new function (nothing printed).
 - Full backend run on Windows: 17 failures in file-scanning, workflow-text and byte-lock tests that touch no file of this change, and one row-count line (`scraper_provider_usage`) on a fresh local database. CI decides.
 - Not verified: a delivered push (needs the deploy).
