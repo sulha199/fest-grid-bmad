@@ -8,7 +8,6 @@ components:
   filter_chip: { min_height: 44px, border: "2px {colors.ink}", idle: "{colors.card}", selected_fill: "{colors.ink}", selected_text: "{colors.brand}" }
   active_tag: { min_height: 36px, hit_area: "44px invisible", fill: "{colors.brand}", border: "2px {colors.ink}", edit_variant_fill: "{colors.card}" }
   panel_footer: { fill: "{colors.card}", border_top: "2px {colors.ink}", primary: "{colors.brand}, full width on phone", secondary: "{colors.card}" }
-  schedule_match: { border: "2px dashed {colors.ink}", fill: "light brand tint", text: "11px on card" }
 ---
 
 # Search and filter: visual delta

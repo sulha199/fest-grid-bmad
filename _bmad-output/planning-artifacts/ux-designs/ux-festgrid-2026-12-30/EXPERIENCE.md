@@ -52,7 +52,6 @@ Short, everyday Indonesian. "Jenis acara" (what form it takes) replaces "Tipe"; 
 | primary | Lihat {n} acara | Show {n} events |
 | edit | Ubah filter | Edit filters |
 | reset | Reset | Reset |
-| schedule match | Cocok di jadwal: {name} | Matches schedule: {name} |
 
 ## Component Patterns
 
@@ -92,7 +91,7 @@ Short, everyday Indonesian. "Jenis acara" (what form it takes) replaces "Tipe"; 
 
 - **No result:** the existing empty state with Reset; the primary button reads "Lihat 0 acara" and still closes the panel. `[ASSUMPTION]`
 - **Loading and error:** the existing list states.
-- **Schedule match:** a card says "Cocok di jadwal: {name}" when a schedule name matches and the event name does not. `[ASSUMPTION]`
+- **Result cards** are the same whatever matched: no extra text says which schedule or performer matched (owner, 2026-12-30).
 - **Old links:** `temporal=NEXT_7_DAYS` opens as "Semua", as other removed values do today.
 - **Default Discovery list:** it keeps its own order (personal, or the general order) with "Semua" and "Hari ini". "Besok", "Akhir pekan", a date, a keyword or any other filter shows the date-ordered list.
 
@@ -130,7 +129,7 @@ Tap to choose; no swipe or long press is needed. Time chips scroll sideways on a
 2. She taps the magnifier; the keyboard opens.
 3. She types "jazz" and taps "Akhir pekan". The keyboard closes.
 4. The button reads "Lihat 3 acara". She taps it.
-5. A card says "Cocok di jadwal: Sesi Jazz Senja", so she knows why a New Year festival is in the list.
+5. A New Year festival is in the list; she opens it and finds the jazz session among its schedules.
 
 ## Downstream
 
