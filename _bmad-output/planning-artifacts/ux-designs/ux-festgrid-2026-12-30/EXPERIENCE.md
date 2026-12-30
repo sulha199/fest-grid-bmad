@@ -1,5 +1,5 @@
 ---
-status: draft
+status: final
 updated: 2026-12-30
 sources:
   - _bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md (event list search and filters, FR162, FR164, FR165)
@@ -11,7 +11,9 @@ sources:
 
 ## Foundation
 
-A responsive web app (PWA). Phone first; a tablet keeps the phone layout; `lg` (1024 px) and up is desktop. The users are not technical: each control says what it does in everyday words, and choosing is preferred over typing. Visual identity: [`DESIGN.md`](DESIGN.md).
+A responsive web app (PWA). Phone first; a tablet keeps the phone layout; `lg` (1024 px) and up is desktop. The users are not technical: each control says what it does in everyday words, and choosing is preferred over typing. Visual identity: [`DESIGN.md`](DESIGN.md). Visual reference: [`mockups/search-filter-mode.html`](mockups/search-filter-mode.html) (approved by use); where the mockup and this file differ, this file wins.
+
+`[ASSUMPTION]` marks a choice made while drafting. The owner accepted the draft on 2026-12-30 after checking the scope, the weekend rule and the popular topics; the other marks were not reviewed one by one.
 
 **Scope.** The shared header and filter panel of the event lists: Discovery, Feed, Favorites and the account page. `[ASSUMPTION]` All four change together, because they share one component. The embeddable widget also uses it, with search only: it keeps its visible field and gets no filter panel. `[ASSUMPTION]` On a calendar view the time section is hidden, as today. `[ASSUMPTION]`
 
@@ -58,7 +60,7 @@ Short, everyday Indonesian. "Jenis acara" (what form it takes) replaces "Tipe"; 
 
 **Field.** The list and the count update while the person types, after a short pause, as today. Enter closes the panel. The clear button empties the field and keeps the cursor there.
 
-**Time.** Single choice, "Semua" by default. "Akhir pekan" is the coming Saturday and Sunday; on a Saturday or Sunday it is today through Sunday. `[ASSUMPTION]` "Tanggal" opens a date picker for one day, today or later; the chip then shows that day. It picks one day only, never a range (owner, 2026-12-30). Today or later `[ASSUMPTION]`. Days are the viewer's time zone.
+**Time.** Single choice, "Semua" by default. "Akhir pekan" is the coming Saturday and Sunday; on a Saturday or Sunday it is today through Sunday. `[ASSUMPTION]` "Tanggal" opens a date picker for one day, never a range (owner, 2026-12-30), today or later `[ASSUMPTION]`; the chip then shows that day. Days are the viewer's time zone.
 
 **Location.** One row in the panel shows the choice ("Di mana saja", or "Dekat saya · sampai 10 km") and opens the current location popup: anywhere, this device's position, or a saved place, then a distance slider of 1 to 50 km. The rules stay as today (a saved place brings its own radius, permission and loading messages, sign-in for a signed-out visitor); only the wording changes. A choice applies at once; "Selesai" closes, "Hapus lokasi" returns to "Di mana saja".
 
@@ -94,11 +96,11 @@ Short, everyday Indonesian. "Jenis acara" (what form it takes) replaces "Tipe"; 
 - **Old links:** `temporal=NEXT_7_DAYS` opens as "Semua", as other removed values do today.
 - **Default Discovery list:** it keeps its personal order with "Semua" and "Hari ini". "Besok", "Akhir pekan", a date, a keyword or any other filter shows the date-ordered list.
 
-## Search and order rules (need endpoint work)
+## Search and order rules
 
 - A keyword matches the event name, performers, location and **the name of any schedule**. Performers are searched on every schedule too, not only the main one. A `#` phrase still matches hashtags only.
 - The keyword rule is shared, so the AI filter's keyword and Scout filters widen with it.
-- With no time choice, order stays FR162, the endpoint's default: running events first, by end date (owner, 2026-12-30). The mockup shows them last; this file wins.
+- With no time choice, order stays FR162, the endpoint's default: running events first, by end date (owner, 2026-12-30).
 - A time choice does not change the order (owner, 2026-12-30).
 - The list is flat: no group heading and no accordion, on any list (owner, 2026-12-30).
 
@@ -130,6 +132,8 @@ Tap to choose; no swipe or long press is needed. Time chips scroll sideways on a
 4. The button reads "Lihat 3 acara". She taps it.
 5. A card says "Cocok di jadwal: Sesi Jazz Senja", so she knows why a New Year festival is in the list.
 
-## Open Questions
+## Downstream
 
-1. **Downstream.** The PRD needs the new time choices and the schedule-name search. The filter drawer's prototype frames and parity gate are replaced by frames of this mockup.
+- PRD: the new time choices, the removal of "7 hari" and the schedule-name search.
+- Endpoint: the schedule-name and all-schedule performer match. The order does not change.
+- The filter drawer's prototype frames and parity gate are replaced by frames of this mockup.

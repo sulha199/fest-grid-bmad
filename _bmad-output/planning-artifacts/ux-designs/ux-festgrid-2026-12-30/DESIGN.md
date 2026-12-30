@@ -1,5 +1,5 @@
 ---
-status: draft
+status: final
 updated: 2026-12-30
 inherits: design-artifacts/UX-festgrid-run-1/DESIGN.md
 components:
@@ -25,9 +25,10 @@ Filter chips carry no category colour. Every chip (time, location, event type, t
 
 - **Header (phone, tablet):** logo tile, app name, search button, column toggle. No filter bar.
 - **Search mode header:** back button, search field, column toggle.
-- **Filter sections:** a mono uppercase caption (`Waktu`, `Lokasi`, `Filter lainnya`) that is text, not a control, then the controls.
+- **Filter sections:** a mono uppercase caption (`Waktu`, `Di mana?`, `Filter lainnya`) that is text, not a control, then the controls.
 - **Clear button:** a small bordered "✕ Hapus" at the end of a filter row that has a choice.
-- **Chips:** a chosen event type or topic chip also shows a check mark, so the state does not rest on colour. Time and location chips are single choice and show no check mark.
+- **Chips:** a chosen event type or topic chip also shows a check mark, so the state does not rest on colour. Time chips are single choice and show no check mark.
+- **Location:** one full-width row that opens the current location popup, with the new wording.
 - **Panel footer:** AI filter with a `PRO` mark, Reset, and the primary "Lihat N acara".
 - **Icons:** solid icons from the existing set (`SolidIcon`). The emoji in the mockup are placeholders. `[ASSUMPTION]`
 
