@@ -373,3 +373,12 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, 2026-12-30, batch `s-
 ## Change Log
 
 - 2026-12-30: Part A (API half) of Story 16.11 implemented: `setScoutFilterNotification`, `syncScoutNotificationInterest`, the sync call in delete and restore, the single-writer ratchet, tests (including races on several connections), regenerated types, contracts and infrastructure documents. Status stays `in-progress` until part B.
+
+### Review Findings
+
+Code review of part A (commit range `153e494..4b9505c`), 2026-12-30. Layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor (all three ran). Owner's answer for `patch` findings: leave as action items (`decisions/s-C25-parta.md`).
+
+- [ ] [Review][Patch] Stale sentence in the database shard: "the bell column joins it in Story 16.11" and "Written by Stories 16.5 and 16.6" contradict the new bell lines; also `2-backend.md` says Story 16.11 "calls it" in the future tense [docs/infrastructure/3-database.md:116, docs/infrastructure/2-backend.md:177]
+- [ ] [Review][Patch] The sync turns an unexpected driver result shape into `interested = false` and would silently remove a valid entry; throw when no row comes back instead [apps/backend/src/lib/scout/sync-notification-interest.ts:21-24]
+- [ ] [Review][Patch] A6 "restore refused at the cap" cannot tell a rollback from a sync never reached (entry is 0 before and after); keep another bell on or the entry at 1 across the refused restore [apps/backend/src/schema/scout-bell.test.ts]
+- [ ] [Review][Patch] A10 test does not cover the database-error answer path nor search the bell value in messages and console output [apps/backend/src/schema/scout-bell.test.ts]
