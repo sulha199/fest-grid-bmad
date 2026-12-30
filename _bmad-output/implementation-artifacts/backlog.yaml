@@ -5084,3 +5084,9 @@ items:
      title: "The public embed-by-slug query calls Meta for any well-formed slug, with no limit of its own",
      ref: [implementation-artifacts/backlog/FIND-261230-591-public-embed-lookup-has-no-limit.md],
      touches: [app:backend]}
+
+  BUG-261230-6hx:
+    {type: bug, status: backlog, created: 2026-12-30, impact: user-visible, effort: xs,
+     title: "Toggle looks the same on and off: both states use the ink colour, only the knob moves",
+     ref: [], touches: [pkg:ui, cross:ux-tokens, web:settings],
+     note: "packages/ui switch.tsx: bg-primary and --input are the same ink in light, near-same cream in dark; the knob's shadow-lg is a 6px hard shadow outside the track."}
