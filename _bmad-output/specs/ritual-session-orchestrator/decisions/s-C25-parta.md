@@ -54,6 +54,12 @@ Start condition checked by the root on 2026-12-30: `resolve-slice` accepts C25; 
 
 - Pre-Coding Approval Gate: approved by the owner on 2026-12-30.
 
+### Relayed answer 2026-12-30 (root, on the owner's autopilot delegation)
+
+- Question: The second review left patch items. Run one extra follow-up round?
+- Answer: Yes, one extra follow-up round and a third review, then stop (`--extra-followup`; decided by the root, not asked of the owner).
+- Request: extra-followup-16.11
+
 ## Autopilot for slice C25, 2026-12-30 (owner)
 
 - "jalankan auto pilot. termasuk merge dan update status. hanya tanya ke saya jika ada perlu perubahan keputusan." (owner, 2026-12-30, chat of the root session). In English: run on autopilot, merge and status updates included; ask only when a decision has to change.
