@@ -5197,3 +5197,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, pkg:domain],
      note: "Deferred from: launch checks (2026-12-30). 2 findings."}
+
+  FIND-261230-uoa:
+    {type: finding, status: backlog, created: 2026-12-30, impact: latent, effort: m,
+     title: "Event groups: events never re-evaluated, stale windows and dead anchors after merges, candidate query cut, no unique index per ACTIVITY anchor",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:database],
+     note: "Deferred from: bmad-code-review Story 13.1 part A, round 3 (2026-12-30). 1 batch of related findings; belongs with the Story 13.3 backfill or part B."}
