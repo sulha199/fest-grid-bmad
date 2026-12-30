@@ -3,8 +3,8 @@ import * as assert from 'node:assert';
 import * as fs from 'fs';
 import * as path from 'path';
 import { createSchema, createYoga } from 'graphql-yoga';
-import { eq } from 'drizzle-orm';
-import { userDiscoveryState, userSettings } from '@festgrid/database';
+import { eq, isNull } from 'drizzle-orm';
+import { discoveryBuckets, userDiscoveryState, userSettings } from '@festgrid/database';
 import { resolvers } from './resolvers.js';
 import { db, enableQueryDebug, resetExecutedQueryCount, getExecutedQueryCount } from '../db/client.js';
 import { snapshotUserSettingsUserIds, deleteUserSettingsCreatedSince } from '../lib/test-support/user-settings-cleanup.js';
@@ -27,6 +27,9 @@ const REFRESH = `mutation { refreshDiscoveryBucket(timezone: "Asia/Jakarta") { b
 
 test('the discovered record, the ids label and the ranking of the next build (Story 15.9)', async (t) => {
   const settingsBefore = await snapshotUserSettingsUserIds();
+  // A call without a personal order builds the shared list (no user id): remove it when this file made it.
+  const sharedRows = () => db.select({ id: discoveryBuckets.id }).from(discoveryBuckets).where(isNull(discoveryBuckets.userId));
+  const hadSharedRow = (await sharedRows()).length > 0;
   const envBefore = process.env.DISCOVERY_PERSONALIZATION_ENABLED;
   process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
   const fixtures = new DiscoveryFixtures();
@@ -42,6 +45,7 @@ test('the discovered record, the ids label and the ranking of the next build (St
     else process.env.DISCOVERY_PERSONALIZATION_ENABLED = envBefore;
     enableQueryDebug(false);
     await fixtures.cleanup();
+    if (!hadSharedRow) await db.delete(discoveryBuckets).where(isNull(discoveryBuckets.userId));
     await deleteUserSettingsCreatedSince(settingsBefore);
   });
   const state = async (userId: string) => (await db.select().from(userDiscoveryState).where(eq(userDiscoveryState.userId, userId)))[0];
