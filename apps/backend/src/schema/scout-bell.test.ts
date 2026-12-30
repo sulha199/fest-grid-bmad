@@ -189,9 +189,11 @@ test('Scout bell (yoga + real database)', async (t) => {
     const mine = await make('mine');
     as(userB);
     const theirs = await make('theirs');
+    const deleted = await make('deleted');
+    await gql(DELETE, { id: deleted, action: 'DELETE' });
     const tablesBefore = [(await db.select().from(scoutFilters)).length, (await db.select().from(featureInterests)).length];
     const answers: any[] = [];
-    for (const id of ['not-a-uuid', '00000000-0000-4000-8000-0000000000dd', mine]) {
+    for (const id of ['not-a-uuid', '00000000-0000-4000-8000-0000000000dd', mine, deleted]) {
       for (const requested of [true, false]) answers.push(await gql(BELL, { id, requested }));
     }
     for (const a of answers) assert.strictEqual(a.errors[0].extensions.code, 'NOT_FOUND');
@@ -259,9 +261,10 @@ test('Scout bell (yoga + real database)', async (t) => {
     await bell(id, true);
     const equal = getExecutedQueryCount();
     enableQueryDebug(false);
-    // BEGIN, lock, read, update, exists, insert/delete, COMMIT as the driver counts them: assert the shape, not the driver's own overhead.
-    assert.ok(changed > equal, `a change runs one statement more than an equal value (${changed} vs ${equal})`);
-    assert.ok(changed <= 10, `a fixed small count, got ${changed}`);
+    // As the driver counts them (the shape is: lock, read, update only on a change, EXISTS read, the entry write).
+    // Statements run in series inside one transaction, so the numbers are stable (the delete and restore counts in scout.test.ts are pinned the same way).
+    assert.strictEqual(changed, 7, 'a changed bell value: the exact number of statements');
+    assert.strictEqual(equal, 6, 'an equal bell value writes no filter row: one statement fewer');
   });
 
   await t.test('A10: refusals and a failing request leak no keyword, label or coordinate', async () => {

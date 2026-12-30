@@ -16,12 +16,23 @@ import { SCOUT_NOTIFICATION_FEATURE_ID } from './sync-notification-interest.js';
 //  - Overlapped rounds: both calls start from ONE gate promise and each round asserts the two calls really overlapped in time (each started
 //    before the other ended); the spread of results over the rounds is printed.
 //  - Forced-order rounds: a third connection holds the user lock while both calls queue behind it, in a chosen order, so BOTH orderings of a pair
-//    are exercised on purpose (not left to luck), and each call is shown to wait for the lock: remove `lockUserRow` from a writer and its
-//    "still waiting" assertion fails at once (this replaces the former by-hand check of A7).
+//    are exercised on purpose (not left to luck), and each call is shown to wait for the lock: the test polls `pg_stat_activity` until the
+//    backend of that call waits on a lock (`wait_event_type = 'Lock'`), so no step depends on the clock. Remove `lockUserRow` from a writer and
+//    its call finishes instead of waiting, which fails the round at once (this replaces the former by-hand check of A7).
+//    The overlap check of the overlapped rounds (JS `performance.now()` spans) is weak evidence of overlap in the database; the forced rounds are the real proof.
 // `lock_timeout` on the race client makes a stuck lock fail fast instead of hanging the run.
 const ROUNDS = 6;
 const LOCK_TIMEOUT_MS = 10_000;
+const POLL_DEADLINE_MS = 15_000;
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/** Polls a condition (never a fixed wait for an outcome) and fails when it does not hold within the deadline. */
+const until = async (label: string, condition: () => Promise<boolean>) => {
+  const deadline = Date.now() + POLL_DEADLINE_MS;
+  while (!(await condition())) {
+    assert.ok(Date.now() < deadline, `timed out waiting for: ${label}`);
+    await sleep(20);
+  }
+};
 
 test('Scout bell: simultaneous changes of one user keep the entry equal to the bells (real database, several connections)', async (t) => {
   assert.ok(process.env.DATABASE_URL, 'DATABASE_URL must be set: the race needs a real database');
@@ -29,7 +40,10 @@ test('Scout bell: simultaneous changes of one user keep the entry equal to the b
   const ids: string[] = [];
   const originalCap = process.env.MAX_SCOUT_FILTERS_FREE_USER;
   process.env.MAX_SCOUT_FILTERS_FREE_USER = '10';
-  const raceClient = postgres(process.env.DATABASE_URL as string, { max: 12, prepare: false, idle_timeout: 5, connection: { lock_timeout: LOCK_TIMEOUT_MS } });
+  const appName = `scout-bell-race-${suffix}`;
+  const raceClient = postgres(process.env.DATABASE_URL as string, { max: 12, prepare: false, idle_timeout: 5, connection: { lock_timeout: LOCK_TIMEOUT_MS, application_name: appName } });
+  // Warm the pool: the client opens connections lazily, and a cold connection must not decide which call reaches the lock first.
+  await Promise.all(Array.from({ length: 12 }, () => raceClient`select pg_sleep(0.05)`));
   const raceDb = drizzle(raceClient, { schema }) as unknown as typeof db;
   t.after(async () => {
     if (originalCap === undefined) delete process.env.MAX_SCOUT_FILTERS_FREE_USER;
@@ -85,24 +99,42 @@ test('Scout bell: simultaneous changes of one user keep the entry equal to the b
     return results;
   };
 
-  /** A third connection holds the user lock; `first` then `second` queue behind it (in that order); asserts both wait; then releases. */
+  /** Backends of the race client that wait on a lock right now. */
+  const waitingOnLock = async (): Promise<number> => {
+    const rows = await raceClient`select count(*)::int as n from pg_stat_activity where application_name = ${appName} and wait_event_type = 'Lock'`;
+    return Number(rows[0].n);
+  };
+
+  /**
+   * A third connection holds the user lock; `first` then `second` are started one at a time, each only after the one before is seen waiting on
+   * the lock in `pg_stat_activity` (so the queue order is the order given, whatever the speed of the connections); asserts both wait, then releases.
+   * The lock is released and every call awaited in `finally`, so a failed assertion never ends as a hang or an unhandled rejection.
+   */
   const queued = async (label: string, userId: string, first: () => Promise<Answer>, second: () => Promise<Answer>) => {
     let locked!: () => void;
     let release!: () => void;
     const hasLock = new Promise<void>((resolve) => { locked = resolve; });
     const held = new Promise<void>((resolve) => { release = resolve; });
     const holder = raceDb.transaction(async (tx) => { await lockUserRow(tx, userId); locked(); await held; });
-    await hasLock;
+    holder.catch(() => { /* awaited in finally */ });
     const settled = [false, false];
-    const start = (i: number, call: () => Promise<Answer>) => call().finally(() => { settled[i] = true; });
-    const p1 = start(0, first);
-    await sleep(150);
-    const p2 = start(1, second);
-    await sleep(250);
-    assert.deepStrictEqual(settled, [false, false], `${label}: a call finished while the user lock was held elsewhere: it does not take lockUserRow`);
-    release();
-    await holder;
-    return Promise.allSettled([p1, p2]);
+    const pending: Array<Promise<Answer>> = [];
+    try {
+      await hasLock;
+      for (const [i, call] of [first, second].entries()) {
+        const p = call().finally(() => { settled[i] = true; });
+        p.catch(() => { /* collected with allSettled below */ });
+        pending.push(p);
+        await until(`${label}: call ${i + 1} waits for the user lock (or finishes)`, async () => settled[i] || (await waitingOnLock()) >= i + 1);
+        assert.ok(!settled[i], `${label}: call ${i + 1} finished while the user lock was held elsewhere: it does not take lockUserRow`);
+        assert.strictEqual(await waitingOnLock(), i + 1, `${label}: ${i + 1} call(s) should wait on the lock`);
+      }
+    } finally {
+      release();
+      await holder;
+      await Promise.allSettled(pending);
+    }
+    return Promise.allSettled(pending);
   };
 
   const spread = new Map<string, number>();
