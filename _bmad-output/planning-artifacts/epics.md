@@ -7715,6 +7715,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Given** `buildDefaultEventVisibilityConditions` (the single choke point), **then** one condition hides only activity types `RACE_PACK_COLLECTION`, `TECHNICAL_MEETING`, `AWARDING`, `REGISTRATION` and `ANNOUNCEMENT` (never `SIDE_ACTIVITY` or `OTHER`) when an active same-account anchor exists and the activity's dates fall within the measured window; with no active anchor the event shows (fail open); computed at read time; Discovery list, Discovery search and filters, and Scout only (AD-63 Q4); moderators see it and undo it by detaching (Q5).
 *   **And** the switch ships off and turns on only after a blind check shows zero wrongly hidden events.
 
+*   **And** (added 2026-12-30, owner, Epic 18 impact) a search word that only a hidden activity holds (its name or a schedule name, FR172) does not bring up the main event instead; accepted.
+
 **Depends on:** Story 13.1.
 
 ### Story 13.3: Split existing multi-place events and backfill groups
@@ -7733,6 +7735,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Given** the default Discovery list, **then** a series collapses only on an exact normalised core name with link kind series, showing the count and the locations; a programme collapses to one card too (owner 2026-12-28; its card is not designed yet); activity groups never collapse; every grouped event shows "part of <group>" and a group page lists the active members (PRD 3.20). GraphQL changes follow the deploy order (API first).
 *   **And** (added 2026-12-27, AD-63 Q6) the series card stands for the nearest upcoming matching occurrence, shows at most three occurrences and the count on its image, and keeps the highlight footer (`design-artifacts/UX-festgrid-run-1/EXPERIENCE.md`, "Planned: Epic 13 series card").
 *   **And** (added 2026-12-27) the event detail page shows the group box and the member list (`design-artifacts/UX-festgrid-run-1/EXPERIENCE.md`, "Planned: Epic 13 event detail in a group"), and the group page follows "Planned: Epic 13 group page" in the same file.
+
+*   **And** (added 2026-12-30, owner, Epic 18 impact) every result count of the Discovery list (beside the title and on the "Show {n} events" button of FR170) is the number of **cards**: a collapsed series or programme counts once, on the bucket path and the date-ordered path alike.
+*   **And** (added 2026-12-30, owner) the group page header has no search button.
 
 **Depends on:** Story 13.1; UX (including the programme card).
 
