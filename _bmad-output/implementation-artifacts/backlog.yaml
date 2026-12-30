@@ -5224,3 +5224,10 @@ items:
      ref: [specs/ritual-session-orchestrator/decisions/s-C25-parta.md],
      touches: [app:backend],
      note: "Owner 2026-12-30: no limit in 16.11. See also FIND-261226-tew."}
+
+  FIND-261230-doo:
+    {type: finding, status: backlog, created: 2026-12-30, impact: internal, effort: xs,
+     title: "The orchestrator's load-env keeps inline .env comments, so SCRAPE_* reach children broken and 32 backend tests fail",
+     ref: [specs/ritual-session-orchestrator/mailbox-runner/src/load-env.ts],
+     touches: [cross:process],
+     note: "Found 2026-12-30 in the Story 16.11 fix pass."}
