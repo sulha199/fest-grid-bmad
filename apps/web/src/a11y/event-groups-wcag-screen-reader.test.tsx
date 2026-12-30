@@ -45,8 +45,8 @@ describe('Event groups tab: screen reader (Story 13.1 part B)', () => {
   });
 
   it.each([
-    ['en', ['heading, Sample Run', 'Group name', 'Change kind', 'Dissolve group', 'Members', 'Detach: Sample Run One', 'Detach: Sample Run Two', 'View event: Sample Run One']],
-    ['id', ['heading, Sample Run', 'Nama grup', 'Ubah jenis', 'Bubarkan grup', 'Anggota', 'Lepaskan: Sample Run One', 'Lepaskan: Sample Run Two', 'Lihat event: Sample Run One']],
+    ['en', ['heading, Sample Run', 'Group name', 'Change kind', 'Dissolve group', 'Members', 'Detach: Sample Run One', 'Detach: Sample Run Two', 'Sample Run One, Event page, opens in a new tab']],
+    ['id', ['heading, Sample Run', 'Nama grup', 'Ubah jenis', 'Bubarkan grup', 'Anggota', 'Lepaskan: Sample Run One', 'Lepaskan: Sample Run Two', 'Sample Run One, Halaman event, terbuka di tab baru']],
   ] as const)('the detail reads the heading, labels, members and unique Detach names, %s', async (locale, texts) => {
     const { container } = renderEventGroups(locale, 'detail');
     const log = await spoken(container);

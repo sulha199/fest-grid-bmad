@@ -13,12 +13,13 @@ import { EventGroupsContent } from '../app/[locale]/moderator/tools/event-groups
  */
 export * from './event-groups-mock-state';
 
-export function renderEventGroups(locale: 'en' | 'id', view: 'list' | 'detail' = 'list'): RenderResult {
+export function renderEventGroups(locale: 'en' | 'id', view: 'list' | 'detail' = 'list', extra?: React.ReactNode): RenderResult {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <NextIntlClientProvider locale={locale} messages={MESSAGES[locale]}>
         <NuqsTestingAdapter hasMemory searchParams={view === 'detail' ? `?group=${GROUP_ID}` : ''}>
+          {extra}
           <EventGroupsContent />
         </NuqsTestingAdapter>
       </NextIntlClientProvider>

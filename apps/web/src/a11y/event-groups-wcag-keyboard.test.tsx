@@ -47,7 +47,7 @@ describe('Event groups tab: keyboard (Story 13.1 part B)', () => {
       () => screen.getByRole('button', { name: 'Dissolve group' }),
       () => screen.getByLabelText('Group name'),
       () => screen.getByRole('button', { name: 'Rename' }),
-      () => screen.getByRole('link', { name: 'View event: Sample Run One' }),
+      () => screen.getByRole('link', { name: 'Sample Run One, Event page, opens in a new tab' }),
       () => screen.getByRole('button', { name: 'Detach: Sample Run One' }),
     ]) {
       await user.tab();
@@ -99,5 +99,24 @@ describe('Event groups tab: keyboard (Story 13.1 part B)', () => {
     confirm.focus();
     await user.keyboard('{Enter}');
     await waitFor(() => expect(eventGroupsCalls.dissolve).toHaveBeenCalledWith(GROUP_ID));
+  });
+
+  it('focus is never stranded on <body>: opening a group, Mark reviewed, Dissolve and a dissolving detach each move it to a heading', async () => {
+    renderEventGroups('en');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Sample Run' }));
+    const heading = await screen.findByRole('heading', { name: 'Sample Run', level: 2 });
+    await waitFor(() => expect(heading).toHaveFocus());
+    await user.click(screen.getByRole('button', { name: 'Mark reviewed' }));
+    await waitFor(() => expect(eventGroupsCalls.markReviewed).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Sample Run', level: 2 })).toHaveFocus());
+    await user.click(screen.getByRole('button', { name: 'Dissolve group' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Dissolve group' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Event groups', level: 2 })).toHaveFocus());
+    cleanup();
+    eventGroupsCalls.detach.mockResolvedValue({ id: GROUP_ID, status: 'DISSOLVED', memberCount: 0 });
+    renderEventGroups('en', 'detail');
+    await user.click(screen.getByRole('button', { name: 'Detach: Sample Run One' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Event groups', level: 2 })).toHaveFocus());
   });
 });

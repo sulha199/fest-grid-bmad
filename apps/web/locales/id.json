@@ -112,7 +112,8 @@
     "eventGroupsRetry": "Coba lagi",
     "eventGroupsBack": "Kembali ke daftar grup",
     "eventGroupsMembersHeading": "Anggota",
-    "eventGroupsViewEvent": "Lihat event",
+    "eventGroupsViewEvent": "Halaman event",
+    "eventGroupsOpensInNewTab": "terbuka di tab baru",
     "eventGroupsCancel": "Batal",
     "eventGroupsLoading": "Memuat grup",
     "eventGroupsNotFound": "Grup ini sudah tidak ada atau sudah dibubarkan.",
@@ -122,7 +123,7 @@
     "eventGroupsReviewed": "Grup ditandai sudah ditinjau.",
     "eventGroupsDissolved": "Grup dibubarkan.",
     "pageHeading": "Alat Moderator",
-    "pageDescription": "Kelola operasi scraper, jalankan scraper, payload, akun, acara duplikat, ekstraksi ulang, dan tautan yang diblokir"
+    "pageDescription": "Kelola operasi scraper, jalankan scraper, payload, akun, acara duplikat, ekstraksi ulang, tautan yang diblokir, dan grup event"
   },
   "ModeratorLinkBlocksPage": {
     "tabDescription": "Hentikan tujuan yang buruk seketika. Host yang diblokir menghentikan semua tautan ke host itu dan subdomainnya, di semua acara termasuk yang sudah lewat. Tautan yang dimatikan hanya menghentikan satu tautan itu. Perubahan berlaku pada klik berikutnya dan tidak ada yang disimpan di cache.",

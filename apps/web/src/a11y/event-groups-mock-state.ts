@@ -21,16 +21,16 @@ export const MEMBER_2 = { id: 'e2', slug: 'sample-run-two', eventName: 'Sample R
 export const DETAIL = { ...LIST_GROUP, anchorEvent: null, members: [MEMBER_1, MEMBER_2] };
 export const ACTIVITY_DETAIL = { ...LIST_GROUP_2, needsReview: false, anchorEvent: { id: 'm1', slug: 'sample-main', eventName: 'Sample Main' }, members: [MEMBER_1] };
 
-export type EventGroupsState = { list: unknown[]; detail: unknown; isLoading: boolean; error: unknown; hasNextPage: boolean };
-export const eventGroupsState: EventGroupsState = { list: [LIST_GROUP, LIST_GROUP_2], detail: DETAIL, isLoading: false, error: null, hasNextPage: false };
-export const eventGroupsCalls: { detach: Mock; rename: Mock; changeKind: Mock; dissolve: Mock; markReviewed: Mock; refetchList: Mock; refetchDetail: Mock } = {
-  detach: vi.fn(), rename: vi.fn(), changeKind: vi.fn(), dissolve: vi.fn(), markReviewed: vi.fn(), refetchList: vi.fn(), refetchDetail: vi.fn(),
+export type EventGroupsState = { list: unknown[]; page2: unknown[]; detail: unknown; isLoading: boolean; error: unknown; hasNextPage: boolean };
+export const eventGroupsState: EventGroupsState = { list: [LIST_GROUP, LIST_GROUP_2], page2: [], detail: DETAIL, isLoading: false, error: null, hasNextPage: false };
+export const eventGroupsCalls: { detach: Mock; rename: Mock; changeKind: Mock; dissolve: Mock; markReviewed: Mock; refetchList: Mock; refetchDetail: Mock; listQuery: Mock } = {
+  detach: vi.fn(), rename: vi.fn(), changeKind: vi.fn(), dissolve: vi.fn(), markReviewed: vi.fn(), refetchList: vi.fn(), refetchDetail: vi.fn(), listQuery: vi.fn(),
 };
 
 export const FAILURE = new Error('boom');
 
 export function resetEventGroups(partial: Partial<EventGroupsState> = {}) {
-  Object.assign(eventGroupsState, { list: [LIST_GROUP, LIST_GROUP_2], detail: DETAIL, isLoading: false, error: null, hasNextPage: false }, partial);
+  Object.assign(eventGroupsState, { list: [LIST_GROUP, LIST_GROUP_2], page2: [], detail: DETAIL, isLoading: false, error: null, hasNextPage: false }, partial);
   eventGroupsCalls.detach.mockReset().mockResolvedValue({ id: GROUP_ID, status: 'ACTIVE', memberCount: 1 });
   eventGroupsCalls.rename.mockReset().mockResolvedValue({ id: GROUP_ID, name: 'x' });
   eventGroupsCalls.changeKind.mockReset().mockResolvedValue({ id: GROUP_ID, kind: 'PROGRAMME' });
@@ -38,6 +38,7 @@ export function resetEventGroups(partial: Partial<EventGroupsState> = {}) {
   eventGroupsCalls.markReviewed.mockReset().mockResolvedValue({ id: GROUP_ID, needsReview: false });
   eventGroupsCalls.refetchList.mockReset().mockResolvedValue({ isError: false });
   eventGroupsCalls.refetchDetail.mockReset().mockResolvedValue({ isError: false });
+  eventGroupsCalls.listQuery.mockReset();
 }
 
 /** The factory of `vi.mock('.../event-groups-hooks')`. */
@@ -45,20 +46,26 @@ export function eventGroupsHooksMock() {
   return {
     EventGroupKind,
     EventGroupStatus,
-    useQueryEventGroups: () => ({
-      data: eventGroupsState.isLoading || eventGroupsState.error ? undefined : {
-        moderatorEventGroups: {
-          edges: eventGroupsState.list.map((node, i) => ({ node, cursor: String(i + 1) })),
-          pageInfo: { hasNextPage: eventGroupsState.hasNextPage, endCursor: eventGroupsState.list.length ? String(eventGroupsState.list.length) : null },
+    // `after` is the cursor of page 1 ('2', the list length) for page 2; the mock answers `page2` then.
+    useQueryEventGroups: (first: number, after: string | undefined) => {
+      eventGroupsCalls.listQuery(first, after);
+      const nodes = after ? eventGroupsState.page2 : eventGroupsState.list;
+      return {
+        data: eventGroupsState.isLoading || eventGroupsState.error ? undefined : {
+          moderatorEventGroups: {
+            edges: nodes.map((node, i) => ({ node, cursor: String(i + 1) })),
+            pageInfo: { hasNextPage: after ? false : eventGroupsState.hasNextPage, endCursor: nodes.length ? String(nodes.length) : null },
+          },
         },
-      },
-      isLoading: eventGroupsState.isLoading,
-      isPlaceholderData: false,
-      error: eventGroupsState.error,
-      refetch: eventGroupsCalls.refetchList,
-    }),
-    useQueryEventGroup: () => ({
-      data: eventGroupsState.isLoading || eventGroupsState.error ? undefined : { moderatorEventGroup: eventGroupsState.detail },
+        isLoading: eventGroupsState.isLoading,
+        isPlaceholderData: false,
+        error: eventGroupsState.error,
+        refetch: eventGroupsCalls.refetchList,
+      };
+    },
+    // The second group of the list opens as its own (activity) detail, so a test can move from one group to another.
+    useQueryEventGroup: (id: string | null) => ({
+      data: eventGroupsState.isLoading || eventGroupsState.error ? undefined : { moderatorEventGroup: id === OTHER_GROUP_ID ? ACTIVITY_DETAIL : eventGroupsState.detail },
       isLoading: eventGroupsState.isLoading,
       error: eventGroupsState.error,
       refetch: eventGroupsCalls.refetchDetail,

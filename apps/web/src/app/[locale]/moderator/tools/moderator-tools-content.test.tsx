@@ -51,8 +51,11 @@ vi.mock('./event-groups-content', () => ({
 let mockTab = 'actor-runs';
 const mockSetTab = vi.fn((val) => { mockTab = typeof val === 'function' ? val(mockTab) : val; });
 
+const mockSetGroup = vi.fn();
+
 vi.mock('nuqs', () => ({
-  useQueryState: (k: string) => k === 'tab' ? [mockTab, mockSetTab] : ['', vi.fn()],
+  useQueryState: (k: string) => k === 'tab' ? [mockTab, mockSetTab] : k === 'group' ? ['made-up-group-id', mockSetGroup] : ['', vi.fn()],
+  parseAsString: {},
   parseAsStringEnum: () => ({ withDefault: (val: any) => ({ defaultValue: val }) }),
 }));
 
@@ -157,6 +160,19 @@ describe('ModeratorToolsContent Integration', () => {
     expect(screen.queryByTestId('actor-runs-content')).not.toBeInTheDocument();
     expect(screen.queryByTestId('unprocessed-payloads-content')).not.toBeInTheDocument();
     expect(screen.getByTestId('moderator-accounts-content')).toBeInTheDocument();
+  });
+
+  it('switching tab clears ?group=, so an open group does not leak into the other tabs or come back later', async () => {
+    render(
+      <QueryClientProvider client={qc}>
+        <NextIntlClientProvider locale="en" messages={mergedMessages}>
+          <ModeratorToolsContent />
+        </NextIntlClientProvider>
+      </QueryClientProvider>
+    );
+    await userEvent.setup().click(screen.getByRole('tab', { name: /accounts/i }));
+    expect(mockSetGroup).toHaveBeenCalledWith(null);
+    expect(mockSetTab).toHaveBeenCalledWith('accounts');
   });
 
   it('has a Link Blocks tab that opens through ?tab=link-blocks', async () => {

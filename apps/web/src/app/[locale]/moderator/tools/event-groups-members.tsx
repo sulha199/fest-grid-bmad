@@ -1,5 +1,6 @@
 import React from 'react';
 import { Button } from '@festgrid/ui';
+import { dayRangeLabel } from './event-groups-format';
 
 export type GroupMember = {
   id: string;
@@ -13,20 +14,12 @@ export type MembersLabels = {
   heading: string;
   detach: string;
   viewEvent: string;
+  opensInNewTab: string;
 };
-
-/** `YYYY-MM-DD` read as that calendar day, never shifted by the viewer's time zone. */
-function formatDay(locale: string, day: string): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  return Number.isNaN(date.getTime()) ? day : new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(date);
-}
 
 export function memberDateLabel(locale: string, member: GroupMember): string | null {
   const schedule = member.schedules.find((s) => s.isMainSchedule) ?? member.schedules[0];
-  if (!schedule) return null;
-  const start = formatDay(locale, schedule.eventStartDate);
-  const end = schedule.eventEndDate && schedule.eventEndDate !== schedule.eventStartDate ? formatDay(locale, schedule.eventEndDate) : null;
-  return end ? `${start} – ${end}` : start;
+  return schedule ? dayRangeLabel(locale, schedule.eventStartDate, schedule.eventEndDate) : null;
 }
 
 /** The members of one group: event name (a link to the event page), date, place and a Detach button named after the event. */
@@ -57,13 +50,13 @@ export function EventGroupMembers({
             <li key={member.id} className="flex flex-col gap-3 rounded-lg border bg-card p-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 space-y-1">
                 <a
-                  href={`/events/${member.slug}`}
+                  href={`/${locale}/events/${member.slug}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={`${labels.viewEvent}: ${member.eventName}`}
                   className="font-semibold text-foreground hover:underline"
                 >
                   {member.eventName}
+                  <span className="sr-only">{`, ${labels.viewEvent}, ${labels.opensInNewTab}`}</span>
                 </a>
                 {date && <p className="font-mono text-sm text-muted-foreground">{date}</p>}
                 {member.location && <p className="text-sm text-muted-foreground">{member.location}</p>}
