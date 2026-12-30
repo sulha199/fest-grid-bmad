@@ -43,7 +43,7 @@ function usePublishedHeight(ref: React.RefObject<HTMLDivElement | null>) {
  * Sticking works inside the parent only, so render it as the first child of the block that spans the whole page
  * (`PageContainer`). With nothing under the brand row it draws nothing from `lg` up and leaves no gap there.
  */
-export function AppHeader({ children, bar, nudgeDisabled = false, testId = 'app-header', className }: AppHeaderProps) {
+export function AppHeader({ children, bar, nudgeDisabled = false, aboveChrome = false, testId = 'app-header', className }: AppHeaderProps) {
   const ref = React.useRef<HTMLDivElement>(null);
   useScrollNudge(ref, nudgeDisabled);
   usePublishedHeight(ref);
@@ -54,7 +54,9 @@ export function AppHeader({ children, bar, nudgeDisabled = false, testId = 'app-
       ref={ref}
       data-testid={testId}
       className={cn(
-        'sticky top-[calc(var(--ambient-banner-h,0px)+0.5rem)] z-10 -mt-2 rounded-lg border-2 border-ink bg-card shadow overflow-hidden will-change-transform motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out motion-safe:max-lg:data-[nudged=true]:-translate-y-7',
+        'sticky top-[calc(var(--ambient-banner-h,0px)+0.5rem)] -mt-2 rounded-lg border-2 border-ink bg-card shadow overflow-hidden will-change-transform motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out motion-safe:max-lg:data-[nudged=true]:-translate-y-7',
+        // AD-33: `Overlay-sticky` while the card holds an open panel, so the panel is drawn over the tab bar (`z-chrome`).
+        aboveChrome ? 'z-overlay-sticky' : 'z-10',
         // Brand only: the gap to the next block is the discovery page's 16 / 26 px, and from `lg` neither card nor gap is left
         // (`!` because the parent's `space-y-*` counts a `display: none` sibling).
         brandOnly && 'lg:hidden [&+*]:!mt-4 sm:[&+*]:!mt-[26px] lg:[&+*]:!mt-0',

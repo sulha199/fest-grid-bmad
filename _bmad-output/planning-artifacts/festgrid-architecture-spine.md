@@ -2,7 +2,7 @@
 title: "Architecture Spine: FestDaily"
 status: "draft"
 created: "2026-07-20T09:34:00Z"
-updated: "2026-12-25T00:00:00Z"
+updated: "2026-12-30T00:00:00Z"
 ---
 
 # Architecture Spine: FestDaily
@@ -4421,6 +4421,43 @@ This document defines the core architectural invariants for the FestDaily applic
     2.  Terms acceptance is required; personalization consent is a separate choice with an 18+ confirmation, and refusing it costs nothing. **(Amended 2026-12-29, owner)** The consent screen asks it as two options with nothing preselected and needs one of them; a no is sent as `personalization: false`. No birth date is stored.
     3.  Turning personalization on writes a `PERSONALIZATION` consent; turning it off sets `withdrawn_at`. History of consents is kept, not overwritten.
     4.  **(Amended 2026-12-27, owner, Epic 17 readiness)** At launch the API enforces the personalization consent: without an active one it refuses to turn personalization on. Terms acceptance is reported by the API and enforced by the screen only; refusing other writes is `FIND-261227-s2r`. The legal version is one constant, separate from the documents' `lastUpdated`, raised only for a material change.
+
+### AD-77: Keyword Search Is One Server Leaf Over an Indexed Set of Event IDs [PLANNED: PRD FR172; NOT YET BUILT]
+
+*   **Binds:** `buildKeywordCondition` (`packages/domain`) and everything built on it (event lists, Scout filters, the AI filter's keyword), every field map that serves events, `drizzle-where.ts`, the migration that adds the indexes.
+*   **Prevents:** schedule search written differently per list; a keyword that is slow because one part of it has no index; an old server that drops an unknown leaf and returns the whole catalogue.
+*   **Rule:**
+    1.  A keyword without `#` compiles to **one leaf** (`textSearch`, `contains`). `#` phrases stay on hashtags.
+    2.  The server answers it as `events.id IN` a `UNION` of one id select per searched part: `events.event_name`, `events.location`, `schedules.title`, `schedules.performers`, the last two over **every** schedule row. It is never an `OR` of those parts next to each other: measured, a trigram index on schedule titles alone changes nothing that way.
+    3.  **Indexes (`pg_trgm` GIN):** `events.event_name` exists; add `events.location`, `schedules.title`, and schedule performers through an `IMMUTABLE` function that joins the array with a line break (a keyword cannot contain one, so a match never spans two names). Hand-written SQL, as drizzle-kit cannot express it; the query uses the same expression as the index.
+    4.  The event-column indexes are partial (`deleted_at IS NULL`). The server adds that predicate to their selects only when the outer query excludes deleted events, so a view of deleted events still matches them.
+    5.  **Deploy order:** the server knows the leaf before any client sends it (separate pull requests). The builder drops an unknown field silently, so the other order matches everything. Older clients keep sending the old leaves, which stay valid.
+    6.  A negated keyword now keeps events with no location, which the old `NOT (... OR location ILIKE ...)` left out.
+*   **Cost (local, synthetic data, the text condition only):** for a word that few events hold, under 6 ms at 20,000 events and 80,000 schedules, against about 60 ms today. A very common word costs about what it costs today. A term of one or two characters cannot use a trigram index and costs up to about 3 times today's (about 200 ms at 20,000 events). Accepted; no special case.
+*   **Enforced by:** a parity test that everything the old condition matched still matches; `explain-events-queries.ts` shows the indexes used in the real list query.
+
+### AD-78: Header Time Choices Keep the Default Order [PLANNED: PRD FR171; NOT YET BUILT]
+
+*   **Binds:** the `?temporal=` URL value, the domain builder of header time conditions, Discovery's list mode, `Query.events` ordering.
+*   **Prevents:** a time choice that silently switches the list to the calendar's order; two weekend definitions; a new value read as "Any" and answered from a bucket.
+*   **Rule:**
+    1.  Values: `TODAY`, `TOMORROW`, `WEEKEND` or a date `yyyy-mm-dd`. Anything else (`NEXT_7_DAYS`, `UPCOMING`, a past date) is Any and the key is dropped with `replace`.
+    2.  One domain builder turns each into a condition. `WEEKEND` is Scout's weekend (AD-73 rule 5), moved to where both use it. All days are the viewer's (AD-20).
+    3.  **The condition is always wrapped in a one-child `or`** (as AD-73 rule 2), `TODAY` included. A single-day window inside `and` makes `Query.events` use the calendar order (`collectExactDates`); a list never does. The calendar's own day fetch is unchanged. This changes today's behaviour of "Today" combined with a search or filter, which now follows FR162 (owner, 2026-12-30). A test asserts that no header value pins an exact date.
+    4.  Only Any and Today read a Discovery bucket (AD-65). `TOMORROW`, `WEEKEND` and a date are filtered lists; the mode resolver names them, and no unknown value falls through to Any.
+    5.  Unchanged: the GraphQL `TemporalFilter` and `DiscoveryList` enums, the AI vocabulary, Scout's values.
+    6.  **Next 7 days bucket (amends AD-64, owner 2026-12-30):** still built and served for older clients, no longer read by the new web. Removing its build is separate work.
+
+### AD-79: One Search Mode for the Event Lists [PLANNED: PRD FR170 and FR173; NOT YET BUILT]
+
+*   **Binds:** the shared discovery panel on Discovery, Feed, Favorites and the account page, its history writes, its layers, the AI filter entry, the `COMING_SOON_*` lists.
+*   **Prevents:** pages writing their own history for filters; a panel under the tab bar again; an AI button with its own popup.
+*   **Rule:**
+    1.  One component serves all four lists; the widget keeps search only.
+    2.  Filter state stays in the URL. One hook owns every history write for it: a filter change never adds a Back step, Back from the open panel keeps the choices, Back from the results clears keyword and filters. Verified on a phone, not only in tests.
+    3.  **Layers (AD-33):** the panel is a modal dialog on phone and a scrimmed panel on desktop, both `Overlay-modal`. The location popup and the coming-soon popup open over it in the same tier. A toast shown while it is open is rendered inside it. The old drawer's `aboveChrome` use goes.
+    4.  **AI entry (amends AD-74):** feature id `ai_filter`, surface `event_search_panel`, added to the closed lists in `shared-types`, the API first. A signed-out visitor signs in first. `AI_FILTER_ENTRY_AVAILABLE` stays the switch between this popup and the real filter.
+
 
 ## Related Documents
 

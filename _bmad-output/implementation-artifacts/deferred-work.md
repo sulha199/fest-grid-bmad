@@ -2065,3 +2065,9 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 ## Deferred from: deploy of Story 13.1 part A (2026-12-30)
 
 - The API Lambda environment is about 100 bytes under Lambda's 4096-byte limit: the deploy failed at 4151 with four new variables. Nothing checks the size before CloudFormation does, so the next added variable can fail a production deploy. Move secrets or long values out of the environment, or add a test that fails when the API Lambda's variables grow.
+
+## Deferred from: mobile filter drawer layering fix (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-mobile-filter-drawer-under-tab-bar.md`
+  summary: The sticky header card (`z-10`) and the ambient banner (`z-20`) use bare Local-tier classes without owning an `isolate`, which AD-33 does not allow; the ratchet only catches raw `z-40` and `z-50`.
+  evidence: `packages/ui/src/core/app-header.tsx`, `packages/ui/src/core/app-shell/AppShell.tsx` (banner wrapper). A related cosmetic edge: with a short drawer open the user menu's backdrop (`z-chrome`) does not dim the raised header.
