@@ -5205,6 +5205,13 @@ items:
      touches: [app:backend, pkg:database],
      note: "Deferred from: bmad-code-review Story 13.1 part A, round 3 (2026-12-30). 1 batch of related findings; belongs with the Story 13.3 backfill or part B."}
 
+  FIND-261230-dof:
+    {type: finding, status: backlog, created: 2026-12-30, impact: latent, effort: s,
+     title: "Moderator event groups list pages by an offset cursor: a concurrent insert or dissolve can repeat or skip a group between pages",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: bmad-code-review Story 13.1 part B, round 4 (2026-12-30). Keyset cursor on (createdAt, id) fixes it."}
+
   IDEA-261230-yso:
     {type: idea, status: backlog, created: 2026-12-30, impact: user-visible, effort: l,
      title: "Scout filters: switch each filter on or off, and richer plain-language operators",

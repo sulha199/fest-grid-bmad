@@ -2065,3 +2065,9 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 ## Deferred from: deploy of Story 13.1 part A (2026-12-30)
 
 - The API Lambda environment is about 100 bytes under Lambda's 4096-byte limit: the deploy failed at 4151 with four new variables. Nothing checks the size before CloudFormation does, so the next added variable can fail a production deploy. Move secrets or long values out of the environment, or add a test that fails when the API Lambda's variables grow.
+
+## Deferred from: bmad-code-review Story 13.1 part B, round 4 (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions.md`
+  summary: `Query.moderatorEventGroups` pages by an offset cursor ordered `createdAt DESC, id ASC`; a group created by a detector or dissolved by another moderator while the moderator pages can repeat or be skipped between pages. The web screen uses no `needsReview` filter, so its own actions do not cause it; back to page 1 recovers. A keyset cursor on (`createdAt`, `id`) would fix it.
+  evidence: `apps/backend/src/lib/event-groups/read-event-groups.ts`, `apps/web/src/app/[locale]/moderator/tools/event-groups-hooks.ts`. Web-only batch, no backend change allowed.
