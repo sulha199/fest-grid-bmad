@@ -17,7 +17,13 @@ import { MY_SETTINGS_QUERY_KEY } from '@/features/history/use-keep-view-history'
 
 // Story 15.10 (AC 15 to 21): the personalization panel on the Privacy page.
 const capture = vi.hoisted(() => vi.fn());
-vi.mock('@festgrid/analytics', () => ({ capturePostHogEvent: capture }));
+// The analytics panel on the same page is not under test here: no PostHog settings, so it draws nothing.
+vi.mock('@festgrid/analytics', () => ({
+  capturePostHogEvent: capture,
+  isAnalyticsConfigured: () => false,
+  setAnalyticsConsent: vi.fn(),
+  useAnalyticsConsent: () => null,
+}));
 vi.mock('@/i18n/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   Link: ({ children, href, ...rest }: any) => <a href={href} {...rest}>{children}</a>,

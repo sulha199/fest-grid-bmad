@@ -18,6 +18,7 @@ vi.mock('@festgrid/analytics', () => ({
   capturePostHogEvent: analytics.capturePostHogEvent,
   usePostHog: () => ({ capture: analytics.capture, identify: vi.fn() }),
   resetPostHogIdentity: vi.fn(),
+  setAnalyticsUserId: vi.fn(),
 }))
 // The hook's session is handed in; the REAL provider is mounted beside it for the sign-out, which goes through its `SIGNED_OUT` branch and
 // `discardCache`, the path a user's sign-out takes (AC 18).

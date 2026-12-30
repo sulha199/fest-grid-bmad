@@ -4847,10 +4847,11 @@ items:
      note: "Owner decision 2026-12-27: launch with opt-in first. PP 33/2026 sanctions from 2027-01-16."}
 
   FIND-261227-9k2:
-    {type: finding, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: m,
+    {type: finding, status: done, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: m,
      title: "Analytics and session replay run for signed-out visitors without consent",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
-     touches: [pkg:analytics, app:backend]}
+     touches: [pkg:analytics, app:backend],
+     note: "2026-12-30: a banner asks before PostHog starts, for signed-out and signed-in visitors (spec-analytics-consent-banner.md)."}
 
   IDEA-261227-pej:
     {type: idea, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: l,

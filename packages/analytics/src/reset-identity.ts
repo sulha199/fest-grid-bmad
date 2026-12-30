@@ -1,4 +1,5 @@
 import posthog from 'posthog-js';
+import { applyAnalyticsConsent, forgetAnalyticsUser } from './posthog-runtime';
 
 /**
  * Story 17.2: ends the browser's link to the signed-in account. `reset(true)` gives a new anonymous distinct id, a new session id and a new
@@ -11,8 +12,10 @@ export function resetPostHogIdentity(): void {
   if (typeof window === 'undefined') {
     return;
   }
+  forgetAnalyticsUser();
   try {
     posthog.reset(true);
+    applyAnalyticsConsent();
   } catch (e) {
     console.warn('PostHog reset failed:', e);
   }

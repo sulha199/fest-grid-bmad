@@ -48,7 +48,13 @@ vi.mock('@/features/onboarding/use-has-api-key', () => ({
 }));
 
 const mockPosthogCapture = vi.fn();
+// FIND-261227-9k2: the location and install asks wait for the analytics answer.
+let mockAnalyticsConfigured = false;
+let mockAnalyticsConsent: 'granted' | 'denied' | null = null;
 vi.mock('@festgrid/analytics', () => ({
+  isAnalyticsConfigured: () => mockAnalyticsConfigured,
+  requestAnalyticsChoice: vi.fn(),
+  useAnalyticsConsent: () => mockAnalyticsConsent,
   usePostHog: () => ({ capture: mockPosthogCapture }),
 }));
 
@@ -123,6 +129,20 @@ describe('AppShellWrapper (Story 0.42 AC14 + Story 0.39 Task 5.3 location partic
     expect(screen.getByTestId('app-shell-stub')).toBeInTheDocument();
     expect(screen.getByTestId('page-content')).toBeInTheDocument();
     expect(lastAppShellProps.ambientBanner).toBeUndefined();
+  });
+
+  it('holds the location ask while the analytics question is unanswered, and shows it once answered (FIND-261227-9k2)', () => {
+    mockCanShowAmbientAsk = true;
+    mockAnalyticsConfigured = true;
+    renderWrapper();
+    expect(lastAppShellProps.ambientBanner).toBeUndefined();
+
+    cleanup();
+    mockAnalyticsConsent = 'denied';
+    renderWrapper();
+    expect(lastAppShellProps.ambientBanner).toBeDefined();
+    mockAnalyticsConfigured = false;
+    mockAnalyticsConsent = null;
   });
 
   it('passes the finished-jobs count and its sentence to AppShell for the Jobs menu badge (Story 10.13)', () => {

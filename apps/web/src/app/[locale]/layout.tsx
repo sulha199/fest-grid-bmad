@@ -16,6 +16,7 @@ import { ScopedLocaleProvider, SoftDeleteToaster } from '@festgrid/ui';
 import { AppShellWrapper } from '@/components/layout/AppShellWrapper';
 import { buildPageMetadata } from '@/lib/metadata';
 import { ConsentGate } from '@/features/consent/consent-gate';
+import { AnalyticsConsentBanner } from '@/features/analytics-consent/analytics-consent-banner';
 import { JobAnnouncerProvider } from '@/features/jobs/job-announcer-provider';
 
 // Neobrutalist theme fonts (tailwind.config.ts: `font-sans` and `font-mono`). Self-hosted variable fonts (SIL OFL, Latin subset,
@@ -133,6 +134,7 @@ export default async function RootLayout({
                       </LocationNotSpecifiedProvider>
                       <SoftDeleteToaster />
                       <ConsentGate />
+                      <AnalyticsConsentBanner />
                     </ScopedLocaleProvider>
                     </LoginPromptProvider>
                   </AuthSessionProvider>

@@ -1946,6 +1946,7 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - A "was identified" guard so that a `SIGNED_OUT` for a browser with no session does not rotate an anonymous visitor's id (needs a flag kept in step with `identify`; harmless today).
 - Analytics before the Terms are accepted (identify, session replay and autocapture for a signed-in user, and for signed-out visitors): as built, owner decision 2026-12-28; row `FIND-261227-9k2`.
 - Deleting what PostHog already recorded for an account on account deletion: not part of this story.
+- Resolved 2026-12-30 (FIND-261227-9k2): a banner asks before PostHog starts.
 
 ## Deferred from: code review of 17-2-reset-analytics-on-sign-out (2026-12-29)
 
