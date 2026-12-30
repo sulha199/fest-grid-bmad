@@ -33,7 +33,7 @@ import { buildMonthDateCardLabels } from "@/features/events/month-date-card-labe
 import { applyOptimisticFavorite, confirmFavorite, rollbackFavorite } from "@/features/discovery/favorite-cache"
 import { ComingSoon, useComingSoonFeatureText } from "@/features/coming-soon/ComingSoon"
 import { ScoutFilterEditorConnected } from "@/features/scout/ScoutFilterEditorConnected"
-import { ScoutFilterRows, type ScoutRowModel } from "@/features/scout/scout-filter-rows"
+import { ScoutDesktopAddButton, ScoutFilterRows, type ScoutRowModel } from "@/features/scout/scout-filter-rows"
 import { describeScoutFilter } from "@/features/scout/describe-scout-filter"
 import { SCOUT_FILTERS_QUERY_KEY, useScoutFilters } from "@/features/scout/use-scout-filters"
 import { useScoutList } from "@/features/scout/use-scout-list"
@@ -111,7 +111,8 @@ export function ScoutContent() {
   const filtersReady = filtersState.status === "success"
   const readableFilters = filtersState.filters
   const listRef = useRef<HTMLDivElement>(null)
-  const filtersHeadingRef = useRef<HTMLHeadingElement>(null)
+  // The visible thing above the rows that focus can fall back to: the filters heading on a phone, the header's add button on desktop.
+  const filtersHeadingRef = useRef<HTMLElement>(null)
   // The topmost card on screen, read only when a background search replaces the list (a getter: scrolling never re-renders the hook).
   const getTopVisibleEventId = useCallback((): string | null => {
     const cards = listRef.current?.querySelectorAll<HTMLElement>("[data-event-id]")
@@ -283,8 +284,14 @@ export function ScoutContent() {
   const header = (
     <>
       <AppHeader />
-      <div className="mb-4">
-        <PageHeader title={t("title")} description={t("subtitle")} />
+      {/* Desktop: the add button stands at the top right beside the title (mockup "Desktop"). With no filter there is none. */}
+      <div className="mb-4 flex items-start justify-between gap-6">
+        <div className="min-w-0 flex-1">
+          <PageHeader title={t("title")} description={t("subtitle")} />
+        </div>
+        {isDesktop && session && filtersState.status === "success" && rows.length > 0 && (
+          <ScoutDesktopAddButton limit={filtersState.limit} onNew={openNew} onCapAdd={openCap} buttonRef={filtersHeadingRef as RefObject<HTMLButtonElement | null>} />
+        )}
       </div>
     </>
   )
