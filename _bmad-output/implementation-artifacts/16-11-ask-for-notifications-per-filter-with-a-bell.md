@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.11
 - Story key: `16-11-ask-for-notifications-per-filter-with-a-bell`
-- Status: ready-for-dev
+- Status: in-progress (part A developed 2026-12-30; part B not started; the story stays `in-progress` until part B is done)
 - Process tier: Full (database write, GraphQL schema)
 - Slice: C25, **two pull requests, API first** (`scout-shared-contracts.md` 12; epics, "For every story"). **Part A** (batch `s-C25-parta`, this batch) is the **API half**: `setScoutFilterNotification`, the sync of the `scout_filter_notification` entry, their tests. **Part B** is the web half (button, popup wiring, editor and row changes, analytics, translations, the web `.graphql` document), started only after the part A pull request is merged and its `deploy-infrastructure` job on `master` is green. Part B's tasks stay **unchecked** in this file until part B runs. (Source: `decisions/s-C25-parta.md`.)
 - Status after part A dev: `in-progress`. Status after part A review: `in-progress` (the story is not `review` until part B is done). (Source: `decisions/s-C25-parta.md`, "Story 16.11".)
@@ -53,25 +53,25 @@ B8. **Documents of the bell's look and the legal check.** Part B updates the doc
 
 ### Part A (this batch)
 
-- [ ] **Task 1: Start from a current master** (A11)
-  - [ ] `git fetch origin master` and merge `origin/master` into the working branch (merge, never rebase). Read `apps/backend/src/schema/resolvers.ts` around `Mutation:` and the Scout and feature-interest resolvers, `scout-filter-store.ts`, `feature-interest-store.ts`, `assert-settable-feature-id.ts` and `scout.test.ts` before editing. `resolvers.ts` is shared: add only your own lines (contracts 11).
-  - [ ] Note the baseline of `pnpm --filter backend test` for the files you touch (known unrelated failures: record which, do not fix them).
-- [ ] **Task 2: The schema** (A1)
-  - [ ] Add the mutation and update the comments in `scout.graphql`; run both codegens (no diff on a second run). `schema-consistency` and `codegen-consistency` pass.
-- [ ] **Task 3: The sync** (A3, A4)
-  - [ ] `lib/scout/sync-notification-interest.ts`: one `EXISTS` statement over `activeOnly(scoutFilters)` and `notification_requested`, then `setFeatureInterestRow(tx, ...)`. Export the feature id constant once, typed `ComingSoonFeatureId` (no third literal copy: `assert-settable-feature-id.ts` keeps its own private one; a test pins that both are `'scout_filter_notification'`).
-- [ ] **Task 4: The store** (A3, A5)
-  - [ ] `setScoutFilterNotification` in `scout-filter-store.ts` (lock, read active owned filter with the location join, conditional update, sync, return). `changeScoutFilterDeletion` calls the sync after its `UPDATE`. Update the file's header comment ("the bell column is Story 16.11's, through this file") to say it is built.
-- [ ] **Task 5: The resolver** (A2, A10)
-  - [ ] `Mutation.setScoutFilterNotification` beside the other Scout mutations: `requireAuth` first, store call inside the existing `try`/`toScoutFilterGraphQLError`, return `{ filter: scoutFilterRowToGraphQL(...), interestChange }`. No new error mapper is needed; if the generic database-error sentence says "could not be saved" it already fits.
-- [ ] **Task 6: The ratchet** (A9)
-  - [ ] The single-writer source-scan test. Also remove the "deferred to 16.11" row's reason in `deferred-work.md` only as the dev workflow directs (mark the 16.5 finding answered here).
-- [ ] **Task 7: Tests** (A2, A6 to A8, A10; see "Testing Requirements")
-  - [ ] Update `scout.test.ts`: the test "the bell mutation is not here" becomes "the bell mutation exists and takes no user argument" and the `interestChange: 'UNCHANGED'` assertions of delete and restore keep their meaning only where no bell is on (add the bell-on cases). New `lib/scout/sync-notification-interest.test.ts`, bell cases in `scout-filter-store.test.ts` (or a new `scout-bell.test.ts`), the race tests, and the ratchet. Tests delete the users they create (`feature_interests` and `scout_filters` go by `ON DELETE CASCADE`) so the row-count ratchet stays green.
-- [ ] **Task 8: Documents** (A12)
-  - [ ] Contracts 7.1 and 7.2, `2-backend.md`, `3-database.md` as in A12. `Legal docs: no change in the API pull request` in the Completion Notes (see "Legal documents").
-- [ ] **Task 9: Verify** (A1 to A12)
-  - [ ] From the repository root: both codegens leave no diff on a second run; `pnpm --filter backend test` for the new files, then as a whole (record failures that are not yours); the row-count ratchet on the new test files (`npx tsx scripts/run-tests-with-row-count-ratchet.ts <file>` from `apps/backend`, seeded database, `GEOAPIFY_API_KEY=test-geoapify-key`); `pnpm --filter backend lint` (includes `lint:invariants`) and `build`; `pnpm --filter web build` (the generated file is type-checked there). `git diff --stat origin/master` lists only this story's files.
+- [x] **Task 1: Start from a current master** (A11)
+  - [x] `git fetch origin master` and merge `origin/master` into the working branch (merge, never rebase). Read `apps/backend/src/schema/resolvers.ts` around `Mutation:` and the Scout and feature-interest resolvers, `scout-filter-store.ts`, `feature-interest-store.ts`, `assert-settable-feature-id.ts` and `scout.test.ts` before editing. `resolvers.ts` is shared: add only your own lines (contracts 11).
+  - [x] Note the baseline of `pnpm --filter backend test` for the files you touch (known unrelated failures: record which, do not fix them).
+- [x] **Task 2: The schema** (A1)
+  - [x] Add the mutation and update the comments in `scout.graphql`; run both codegens (no diff on a second run). `schema-consistency` and `codegen-consistency` pass.
+- [x] **Task 3: The sync** (A3, A4)
+  - [x] `lib/scout/sync-notification-interest.ts`: one `EXISTS` statement over `activeOnly(scoutFilters)` and `notification_requested`, then `setFeatureInterestRow(tx, ...)`. Export the feature id constant once, typed `ComingSoonFeatureId` (no third literal copy: `assert-settable-feature-id.ts` keeps its own private one; a test pins that both are `'scout_filter_notification'`).
+- [x] **Task 4: The store** (A3, A5)
+  - [x] `setScoutFilterNotification` in `scout-filter-store.ts` (lock, read active owned filter with the location join, conditional update, sync, return). `changeScoutFilterDeletion` calls the sync after its `UPDATE`. Update the file's header comment ("the bell column is Story 16.11's, through this file") to say it is built.
+- [x] **Task 5: The resolver** (A2, A10)
+  - [x] `Mutation.setScoutFilterNotification` beside the other Scout mutations: `requireAuth` first, store call inside the existing `try`/`toScoutFilterGraphQLError`, return `{ filter: scoutFilterRowToGraphQL(...), interestChange }`. No new error mapper is needed; if the generic database-error sentence says "could not be saved" it already fits.
+- [x] **Task 6: The ratchet** (A9)
+  - [x] The single-writer source-scan test. Also remove the "deferred to 16.11" row's reason in `deferred-work.md` only as the dev workflow directs (mark the 16.5 finding answered here).
+- [x] **Task 7: Tests** (A2, A6 to A8, A10; see "Testing Requirements")
+  - [x] Update `scout.test.ts`: the test "the bell mutation is not here" becomes "the bell mutation exists and takes no user argument" and the `interestChange: 'UNCHANGED'` assertions of delete and restore keep their meaning only where no bell is on (add the bell-on cases). New `lib/scout/sync-notification-interest.test.ts`, bell cases in `scout-filter-store.test.ts` (or a new `scout-bell.test.ts`), the race tests, and the ratchet. Tests delete the users they create (`feature_interests` and `scout_filters` go by `ON DELETE CASCADE`) so the row-count ratchet stays green.
+- [x] **Task 8: Documents** (A12)
+  - [x] Contracts 7.1 and 7.2, `2-backend.md`, `3-database.md` as in A12. `Legal docs: no change in the API pull request` in the Completion Notes (see "Legal documents").
+- [x] **Task 9: Verify** (A1 to A12)
+  - [x] From the repository root: both codegens leave no diff on a second run; `pnpm --filter backend test` for the new files, then as a whole (record failures that are not yours); the row-count ratchet on the new test files (`npx tsx scripts/run-tests-with-row-count-ratchet.ts <file>` from `apps/backend`, seeded database, `GEOAPIFY_API_KEY=test-geoapify-key`); `pnpm --filter backend lint` (includes `lint:invariants`) and `build`; `pnpm --filter web build` (the generated file is type-checked there). `git diff --stat origin/master` lists only this story's files.
 
 ### Part B (a later batch; leave unchecked in part A)
 
@@ -212,11 +212,11 @@ No new library or version. Drizzle: `db.transaction(async (tx) => ...)`; `lockUs
 
 ## Global Rules References
 
-- [ ] `_bmad-output/project-context.md` and the area files `project-rules/backend-database.md`, `security.md`, `testing.md` (part B adds `frontend-ui.md`)
-- [ ] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
-- [ ] Architecture spine `festgrid-architecture-spine.md`: AD-74 rules 3 to 5, AD-73 rule 7, AD-8, AD-7; AD-3 (no schema change)
-- [ ] `_bmad-output/planning-artifacts/scout-shared-contracts.md` sections 1, 2, 3, 4.2, 7, 8.4, 9, 10, 11, 12, 13
-- [ ] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`, `3-database.md`, `architecture-diagram.md`
+- [x] `_bmad-output/project-context.md` and the area files `project-rules/backend-database.md`, `security.md`, `testing.md` (part B adds `frontend-ui.md`)
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
+- [x] Architecture spine `festgrid-architecture-spine.md`: AD-74 rules 3 to 5, AD-73 rule 7, AD-8, AD-7; AD-3 (no schema change)
+- [x] `_bmad-output/planning-artifacts/scout-shared-contracts.md` sections 1, 2, 3, 4.2, 7, 8.4, 9, 10, 11, 12, 13
+- [x] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`, `3-database.md`, `architecture-diagram.md`
 
 ## Implementation Plan (Rule-Compliant)
 
@@ -256,26 +256,26 @@ Part B (for the later batch): `packages/ui/src/features/scout/ScoutBellButton.ts
 
 ## Pre-Coding Approval Gate
 
-State: **pending** (nobody has approved the choices below for the dev work of this story; a code session asks the owner and records the answer here).
+State: **approved by the owner on 2026-12-30**, all choices as written (source: `decisions/s-C25-parta.md`, "Gate, 2026-12-30" and "Gate approval 2026-12-30"). Choice 6 and choice 4 were confirmed by name.
 
-- [ ] Scope confirmation: part A only, A1 to A12 (schema, `setScoutFilterNotification`, the sync, the delete and restore call, the writer ratchet, tests, contracts and infrastructure documents, regenerated types). No migration, no web code apart from the regenerated types file, no `packages/*` change, no legal change. Part B (B1 to B8) stays unchecked.
-- [ ] Architecture and boundary confirmation: names and shapes exactly as contracts 7.1 and 7.2; the bell write in `scout-filter-store.ts` (the one writer of `scout_filters`), the sync in `lib/scout/sync-notification-interest.ts`, the one writer of `feature_interests` untouched; every bell, delete and restore write under `lockUserRow`.
-- [ ] Testing plan confirmation: the invariant checks of A6, the real-database races of A7 with several connections, the refusal and leakage tests, the writer ratchet, the updated `scout.test.ts`, the unchanged auth-surface and row-level-security tests.
-- [ ] Choices that go beyond the epic's wording, each with its source (for the human to approve):
+- [x] Scope confirmation: part A only, A1 to A12 (schema, `setScoutFilterNotification`, the sync, the delete and restore call, the writer ratchet, tests, contracts and infrastructure documents, regenerated types). No migration, no web code apart from the regenerated types file, no `packages/*` change, no legal change. Part B (B1 to B8) stays unchecked.
+- [x] Architecture and boundary confirmation: names and shapes exactly as contracts 7.1 and 7.2; the bell write in `scout-filter-store.ts` (the one writer of `scout_filters`), the sync in `lib/scout/sync-notification-interest.ts`, the one writer of `feature_interests` untouched; every bell, delete and restore write under `lockUserRow`.
+- [x] Testing plan confirmation: the invariant checks of A6, the real-database races of A7 with several connections, the refusal and leakage tests, the writer ratchet, the updated `scout.test.ts`, the unchanged auth-surface and row-level-security tests.
+- [x] Choices that go beyond the epic's wording, each with its source (for the human to approve):
   1. **No per-user rate limit and no new budget constant.** Source: owner, 2026-12-30 (answers in `decisions/s-C25-parta.md`: "the notification is pro feature, dont build now. We only build the button").
   2. **The switch is per filter** (state saved with the filter, entry shared across bells). Source: owner, 2026-12-30; epics 16.11 AC 1; PRD 3.23 FR164.
   3. **The bell button shows the PRO mark** (part B; a deviation from the approved mockup). Source: owner, 2026-12-30.
   4. **A bell set to the value it already has writes no row and does not change `updatedAt`, but the sync still runs** (it makes the entry equal the truth). Source: a mechanical choice of this story; consistent with the "no request on an unchanged edit" rule of 16.8.
   5. **The bell write takes the user lock; `updateScoutFilter` stays lock-free and never touches the bell.** Source: contracts 7.2 ("Create, restore, delete and the bell run in one transaction that starts with `lockUserRow`") and 7.1.
-  6. **Legal documents change with part B, not part A; `CURRENT_LEGAL_VERSION` is not raised by this story.** Source: the owner's answers of 2026-12-26 (16.5) and 2026-12-29 (16.6, 16.8) for the same situation; **not yet stated by the owner for 16.11**: confirm.
+  6. **Legal documents change with part B, not part A; `CURRENT_LEGAL_VERSION` is not raised by this story.** Source: the owner's answers of 2026-12-26 (16.5) and 2026-12-29 (16.6, 16.8) for the same situation; confirmed by the owner for 16.11 on 2026-12-30 (gate question of the root session).
   7. **The single-writer ratchet is added here** (answers the 16.5 deferred finding). Source: `deferred-work.md`.
   8. **The sync's feature id constant is exported once from the new file; `assert-settable-feature-id.ts` keeps its own private copy**, pinned equal by a test. Source: the 16.5 review dismissed the local constant.
-- [ ] Explicit approval state: **pending approval**
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep (`epic-16-readiness.md`, swept) lists no prerequisite for 16.11 beyond the done stories (16.5, 16.6, 16.10); Gate 2 ran on the web half: no gap. Confirm only that no gap was found.
+- [x] Explicit approval state: **approved (owner, 2026-12-30)**
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep (`epic-16-readiness.md`, swept) lists no prerequisite for 16.11 beyond the done stories (16.5, 16.6, 16.10); Gate 2 ran on the web half: no gap. Confirm only that no gap was found.
 
 ## Testing Requirements
 
-- [ ] Backend tests, real database (the testing trophy; the 100% rule is for `packages/domain` only, and this story changes none):
+- [x] Backend tests, real database (the testing trophy; the 100% rule is for `packages/domain` only, and this story changes none):
   - **Sync** (`sync-notification-interest.test.ts`): no active bell gives no entry; one active bell gives `CREATED` once then `UNCHANGED`; a deleted filter's bell does not count; a user with the entry and no active bell gets `REMOVED`; another user's bells and entry are untouched; the feature id equals the one `assertSettableFeatureId` refuses.
   - **Resolver and store** (yoga with a mocked `context.user`, the pattern of `scout.test.ts`): signed out gives `UNAUTHENTICATED` and writes nothing; bell on and off round trip with `notificationRequested` and `interestChange` as in A6; `updatedAt` changes on a real change and not on an equal value; position, keyword and the other parts are never touched; a non-UUID id, an unknown id, another user's id and a deleted filter's id give the same `NOT_FOUND` and write nothing (row count of both tables unchanged); the filter comes back with `locationPreferenceId: null` when its saved location is gone; a moderator's bell works the same.
   - **Entry invariants** (A6): the full sequence listed there, each step asserting the table; delete and restore return `REMOVED`/`CREATED`/`UNCHANGED` as listed; a refused restore at the cap leaves the entry and the filter unchanged; `updateScoutFilter` keeps bell and entry.
@@ -285,14 +285,14 @@ State: **pending** (nobody has approved the choices below for the dev work of th
   - **Writer ratchet** (A9): passes on the repository, fails on a made-up offending source, and the scanned-file count is above its floor.
   - Unchanged and green: `auth-surface.ratchet.test.ts` (no allow-list edit), `row-level-security.test.ts`, `schema-consistency`, `codegen-consistency`, `migrations-journal-order.ratchet.test.ts`, `feature-interests.test.ts` (the bell id still refused), the existing Scout store and sweep tests, `lint:invariants`, the row-count ratchet (tests delete the users they create).
   - **Time in tests:** never assert `created_at`/`updated_at` to a value; assert "changed" or "equal to the previous value".
-- [ ] E2E (Playwright): none in part A (no screen). Part B: one scenario (B7, Task 16).
+- [x] E2E (Playwright): none in part A (no screen). Part B: one scenario (B7, Task 16) stays for part B.
 - [ ] Part B tests (later): `ScoutBellButton` states, name, `aria-pressed`, reduced motion, size; row and editor DOM order, separate controls, no editor opening; the hook (per-filter `interest`, no flip before the answer, failed save keeps the old state); analytics: exactly one event per entry change, none for `UNCHANGED`, none for a failed request, exactly three properties; translations in both locales; focus return; the responsive-overflow, a11y and visual-audit entries.
 
 ## Deliverables Checklist
 
-- [ ] Part A: the schema change, the sync, the store function, the resolver, the writer ratchet, the tests, regenerated types, contracts and infrastructure documents
-- [ ] `pnpm --filter backend lint`, `build` and the named tests pass; the row-count ratchet is green for the new files; codegen leaves no diff; `pnpm --filter web build` passes
-- [ ] Completion Notes (part A) record: the pre-coding choices as approved, the commands run with results (failures that are not this story's named), `Legal docs: no change in the API pull request` with the reason, that `CURRENT_LEGAL_VERSION` was not raised, that `architecture-diagram.md` and `high-level-overview.md` needed none, that no E2E applies yet, the manual run that shows the race test fails without the lock, the residual window, and which deferred findings were answered
+- [x] Part A: the schema change, the sync, the store function, the resolver, the writer ratchet, the tests, regenerated types, contracts and infrastructure documents
+- [x] `pnpm --filter backend lint`, `build` and the named tests pass; the row-count ratchet is green for the new files; codegen leaves no diff; `pnpm --filter web build` passes
+- [x] Completion Notes (part A) record: the pre-coding choices as approved, the commands run with results (failures that are not this story's named), `Legal docs: no change in the API pull request` with the reason, that `CURRENT_LEGAL_VERSION` was not raised, that `architecture-diagram.md` and `high-level-overview.md` needed none, that no E2E applies yet, the manual run that shows the race test fails without the lock, the residual window, and which deferred findings were answered
 - [ ] Part B deliverables stay unchecked until part B: `ScoutBellButton`, row and editor props, document, wiring, analytics, translations, accessibility entries, browser scenario, the legal check, the UX and PRD wording
 
 ## Out of Scope
@@ -305,17 +305,17 @@ State: **pending** (nobody has approved the choices below for the dev work of th
 
 ## Definition of Done
 
-- [ ] AC satisfaction: A1 to A12 for part A; B1 to B8 for part B
-- [ ] Required tests passing (sync, store, resolver, invariants, races, leakage, ratchet)
-- [ ] Lint and type checks passing for the touched packages (`backend`, and the type-check of `web` through its build)
-- [ ] Accessibility: not applicable to part A (no UI); part B meets B2, B3 and B7
-- [ ] Legal docs: checked against `CLAUDE.md` section 8; part A `Legal docs: no change in the API pull request` (to be confirmed by the owner, choice 6); part B runs the check on its own diff
-- [ ] Architecture diagram: unchanged (no service, queue, Lambda, scraper, database, host or major library added); `high-level-overview.md` unchanged
-- [ ] Status handling: after part A dev and its review the story file and `sprint-status.yaml` stay `in-progress`; it moves to `review` only when part B is done
+- [x] AC satisfaction: A1 to A12 for part A (B1 to B8 stay for part B)
+- [x] Required tests passing (sync, store, resolver, invariants, races, leakage, ratchet)
+- [x] Lint and type checks passing for the touched packages (`backend`, and the type-check of `web` through its build)
+- [x] Accessibility: not applicable to part A (no UI); part B meets B2, B3 and B7
+- [x] Legal docs: checked against `CLAUDE.md` section 8; part A `Legal docs: no change in the API pull request` (confirmed by the owner, choice 6, 2026-12-30); part B runs the check on its own diff
+- [x] Architecture diagram: unchanged (no service, queue, Lambda, scraper, database, host or major library added); `high-level-overview.md` unchanged
+- [x] Status handling: after part A dev and its review the story file and `sprint-status.yaml` stay `in-progress`; it moves to `review` only when part B is done (part A dev: `in-progress` kept)
 
 ## Completion Status
 
-- [ ] Part A implementation complete (status stays `in-progress`).
+- [x] Part A implementation complete (status stays `in-progress`).
 - [ ] Part B implementation complete (status `review`).
 
 Ultimate context engine analysis completed - comprehensive developer guide created.
@@ -324,12 +324,52 @@ Ultimate context engine analysis completed - comprehensive developer guide creat
 
 ### Agent Model Used
 
+Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, 2026-12-30, batch `s-C25-parta`.
+
 ### Implementation Plan
 
-- Schema and codegen first, then the sync, then the store function and the change to `changeScoutFilterDeletion`, then the resolver, the tests (invariants, then races), the ratchet, then documents.
+- Schema and codegen first, then the sync, then the store function and the change to `changeScoutFilterDeletion`, then the resolver, the tests (invariants, then races), the ratchet, then documents. Done in that order.
+- The sync reads with `tx.execute(sql`select exists (...)`)` (one statement, `activeOnly(scoutFilters)` inside, so `lint:invariants` passes). A first draft used `tx.select({ ... })` with no `from`; it returned no iterable row with this driver, so it was replaced before any test relied on it.
+- `setScoutFilterNotification` lives in `scout-filter-store.ts` (the one writer of `scout_filters`), the sync in its own file, as the story's "Conflicts or variances" says.
 
 ### Debug Log References
 
+- Baseline: `pnpm --filter backend test` files touched (`scout.test.ts`, `scout-filter-store.test.ts`) were green before the change.
+- After the sync call was added, two assertions of `scout.test.ts` changed on purpose: the query counts of delete (5 to 7) and restore (6 to 8), each now carrying the sync's two statements (the `EXISTS` read and the entry write); and the restore test, whose bell was set straight in the table, now sees `UNCHANGED` on delete and `CREATED` on restore with one entry.
+- Manual lock check (A7): `lockUserRow` was removed from `setScoutFilterNotification` for three runs of `scout-bell-race.test.ts`; each run failed 2 of 6 tests (4 pass, 2 fail). The lock was restored (the file diff shows it) and the six pass.
+
 ### Completion Notes List
 
+- **Pre-coding choices as approved** by the owner on 2026-12-30 (all eight choices as written; choices 4 and 6 confirmed by name): no rate limit and no budget constant; per-filter switch; PRO mark (part B); equal bell value writes no row but the sync still runs; the bell write takes the user lock; legal documents with part B; single-writer ratchet here; the feature id constant exported once from the sync file, with `assert-settable-feature-id.ts` keeping its private copy (a test pins both to `'scout_filter_notification'`).
+- **Implemented (part A, A1 to A12):** `setScoutFilterNotification(id, requested): ScoutFilterChange!` in `scout.graphql` (comments updated) and one resolver beside `deleteScoutFilter` (`requireAuth` first, existing `try` / `toScoutFilterGraphQLError`); `setScoutFilterNotification` in `scout-filter-store.ts`; `lib/scout/sync-notification-interest.ts`; `changeScoutFilterDeletion` calls the sync after its `UPDATE` (the cast and the "until 16.11" comment are gone; `createScoutFilter` and `updateScoutFilter` do not call it); the writer ratchet; both generated files regenerated by codegen. No AC differs from the code.
+- **Tests added or changed:** `schema/scout-bell.test.ts` (11 checks: signed out, the A6 sequence with table reads after every step, refused restore at the cap, bell on a deleted filter, `updateScoutFilter` keeps bell and entry, A2 same `NOT_FOUND` for four kinds of id and two users, location gone and moderator, A8, query counts, A10 leakage, user row gone); `lib/scout/sync-notification-interest.test.ts` (6); `lib/scout/scout-bell-race.test.ts` (6, several connections, six rounds per pair, allowed result pairs listed in the test); `lib/feature-interests/feature-interest-writers.ratchet.test.ts` (3, scans more than 300 files, negative cases); `schema/scout.test.ts` updated (five fields, `setScoutFilterNotification` takes `id` and `requested` only, signed-out case, restore and query-count assertions).
+- **Commands run and results:** `pnpm --filter backend codegen` and `pnpm --filter web codegen`, a second run leaves no diff (checked by checksum). The row-count ratchet (`run-tests-with-row-count-ratchet.ts`, `GEOAPIFY_API_KEY=test-geoapify-key`) on each new file and on `scout.test.ts`: all pass, no extra rows. `run-check.ts --kind test` (unfiltered): **47 failures, all in `apps/infrastructure` (CDK stack tests)**, none in `apps/backend`, `packages/*` or `apps/web`; they are not this story's (it touches nothing under `apps/infrastructure`): run alone, `invariant-sweep.test.ts` passes, and the full infrastructure run gives 79 pass and 2 fail (`FestgridBackendStack provisions correct resources`, and `the job engine wiring` with "Missing required environment variables for prod deploy: SUPABASE_URL, FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, SES_FROM_EMAIL_ADDRESS"), so they depend on deploy variables this environment does not have. `run-check.ts --kind lint` (`pnpm lint`, includes `lint:invariants`): 8 of 8 tasks passed. `run-check.ts --kind build` (`pnpm build`, includes `web` build, which type-checks the generated file): 8 of 8 passed. `scripts/sprint-status-comment-check.py`: clean.
+- **`git diff --stat origin/master`:** besides this story's files it lists `backlog.yaml`, `sprint-status.yaml` and the decisions file `decisions/s-C25-parta.md`, which the pipeline wrote (status row, the backlog row `IDEA-261230-6uw`, the decisions); they are not part of the implementation.
+- **`Legal docs: no change in the API pull request`.** Reason: the bell is reachable only by a direct API call until part B (no screen), so the Terms and Privacy documents change with part B (owner, choice 6, 2026-12-30). `CURRENT_LEGAL_VERSION` was not raised.
+- **Architecture diagram:** `docs/infrastructure/architecture-diagram.md` and `high-level-overview.md` are unchanged: no service, queue, Lambda, scraper, database, host or major library was added. No cloud or external service setup, so `SETUP_WALKTHROUGH.md` is untouched.
+- **No E2E applies yet** (no screen); part B owns the browser scenario.
+- **Residual window:** between part A's deploy and part B's, the bell can be written only by a direct API call; nothing is sent in any case.
+- **Deferred findings answered:** the 16.5 writer-ratchet finding (answered by `feature-interest-writers.ratchet.test.ts`) and the 16.5 per-user throttle finding (accepted for the API, owner 2026-12-30, backlog `IDEA-261230-6uw`); both are marked in `deferred-work.md`.
+- **Status:** the story and its `sprint-status.yaml` row stay `in-progress` (owner decision: not `review` until part B). Part B tasks 10 to 17 stay unchecked.
+
 ### File List
+
+- `apps/backend/src/schema/scout.graphql` (modified)
+- `apps/backend/src/schema/resolvers.ts` (modified: one resolver, one import)
+- `apps/backend/src/lib/scout/scout-filter-store.ts` (modified)
+- `apps/backend/src/lib/scout/sync-notification-interest.ts` (new)
+- `apps/backend/src/lib/scout/sync-notification-interest.test.ts` (new)
+- `apps/backend/src/lib/scout/scout-bell-race.test.ts` (new)
+- `apps/backend/src/lib/feature-interests/feature-interest-writers.ratchet.test.ts` (new)
+- `apps/backend/src/schema/scout-bell.test.ts` (new)
+- `apps/backend/src/schema/scout.test.ts` (modified)
+- `apps/backend/src/generated/resolvers-types.ts` (regenerated)
+- `apps/web/src/generated/graphql.ts` (regenerated)
+- `_bmad-output/planning-artifacts/scout-shared-contracts.md` (7.1, 7.2)
+- `docs/infrastructure/2-backend.md`, `docs/infrastructure/3-database.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md` (two findings marked answered)
+- `_bmad-output/implementation-artifacts/16-11-ask-for-notifications-per-filter-with-a-bell.md` (this file)
+
+## Change Log
+
+- 2026-12-30: Part A (API half) of Story 16.11 implemented: `setScoutFilterNotification`, `syncScoutNotificationInterest`, the sync call in delete and restore, the single-writer ratchet, tests (including races on several connections), regenerated types, contracts and infrastructure documents. Status stays `in-progress` until part B.

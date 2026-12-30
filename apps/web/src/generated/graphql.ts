@@ -1140,6 +1140,7 @@ export type Mutation = {
   setFeatureInterest: FeatureInterestResult;
   setImageStorageOptIn: SocialMediaAccountProfile;
   setNotInterested: Scalars['Boolean']['output'];
+  setScoutFilterNotification: ScoutFilterChange;
   submitCorrection: Correction;
   submitReport: Report;
   subscribeToAccount: SubscribeToAccountResult;
@@ -1472,6 +1473,12 @@ export type MutationSetImageStorageOptInArgs = {
 export type MutationSetNotInterestedArgs = {
   eventId: Scalars['ID']['input'];
   value: Scalars['Boolean']['input'];
+};
+
+
+export type MutationSetScoutFilterNotificationArgs = {
+  id: Scalars['ID']['input'];
+  requested: Scalars['Boolean']['input'];
 };
 
 

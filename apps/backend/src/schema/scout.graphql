@@ -1,5 +1,5 @@
 # Story 16.6 (Epic 16 Scout; AD-73, AD-74 rule 5; scout-shared-contracts.md 7.1). The signed-in user's saved Scout filters.
-# No field takes a user id: the owner is the session. `setScoutFilterNotification` (the bell) is Story 16.11's and is not here.
+# No field takes a user id: the owner is the session. `setScoutFilterNotification` (the bell) is built by Story 16.11; it only records the request.
 # `deleteScoutFilter` returns `ScoutFilterChange`, a departure from AD-8 rule 4, because AD-74 rule 5 needs the result of the entry.
 enum ScoutTimeWindow {
   TODAY
@@ -48,7 +48,7 @@ type ScoutFilterList {
 
 type ScoutFilterChange {
   filter: ScoutFilter!
-  # the entry of scout_filter_notification
+  # the entry of scout_filter_notification, kept by Story 16.11's sync: it exists while an active filter has its bell on
   interestChange: FeatureInterestChange!
 }
 
@@ -76,4 +76,5 @@ extend type Mutation {
   createScoutFilter(input: ScoutFilterInput!): ScoutFilter!
   updateScoutFilter(id: ID!, input: ScoutFilterInput!): ScoutFilter!
   deleteScoutFilter(id: ID!, action: SoftDeleteAction!): ScoutFilterChange!
+  setScoutFilterNotification(id: ID!, requested: Boolean!): ScoutFilterChange!
 }

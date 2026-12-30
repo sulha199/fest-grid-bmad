@@ -17,6 +17,7 @@ import {
   createScoutFilter as createScoutFilterRow,
   updateScoutFilter as updateScoutFilterRow,
   changeScoutFilterDeletion,
+  setScoutFilterNotification as setScoutFilterNotificationRow,
   ScoutFilterNotFoundError,
   ScoutFilterLocationNotFoundError,
   ScoutFilterStateTransitionError,
@@ -701,6 +702,16 @@ export const resolvers: Resolvers = {
       const authUser = requireAuth(context);
       try {
         const { row, activeSavedLocationId, interestChange } = await changeScoutFilterDeletion({ userId: authUser.userId, id, action });
+        return { filter: scoutFilterRowToGraphQL({ row, activeSavedLocationId }), interestChange };
+      } catch (err) {
+        throw toScoutFilterGraphQLError(err);
+      }
+    },
+    // Story 16.11 (AD-74 rule 5, contracts 7.1) -- the bell of one own filter; records the request only, nothing is sent.
+    setScoutFilterNotification: async (_, { id, requested }, context) => {
+      const authUser = requireAuth(context);
+      try {
+        const { row, activeSavedLocationId, interestChange } = await setScoutFilterNotificationRow({ userId: authUser.userId, id, requested });
         return { filter: scoutFilterRowToGraphQL({ row, activeSavedLocationId }), interestChange };
       } catch (err) {
         throw toScoutFilterGraphQLError(err);

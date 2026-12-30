@@ -1099,6 +1099,7 @@ export type Mutation = {
   setFeatureInterest: FeatureInterestResult;
   setImageStorageOptIn: SocialMediaAccountProfile;
   setNotInterested: Scalars['Boolean']['output'];
+  setScoutFilterNotification: ScoutFilterChange;
   submitCorrection: Correction;
   submitReport: Report;
   subscribeToAccount: SubscribeToAccountResult;
@@ -1431,6 +1432,12 @@ export type MutationSetImageStorageOptInArgs = {
 export type MutationSetNotInterestedArgs = {
   eventId: Scalars['ID']['input'];
   value: Scalars['Boolean']['input'];
+};
+
+
+export type MutationSetScoutFilterNotificationArgs = {
+  id: Scalars['ID']['input'];
+  requested: Scalars['Boolean']['input'];
 };
 
 
@@ -3626,6 +3633,7 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   setFeatureInterest?: Resolver<ResolversTypes['FeatureInterestResult'], ParentType, ContextType, RequireFields<MutationSetFeatureInterestArgs, 'featureId' | 'interested'>>;
   setImageStorageOptIn?: Resolver<ResolversTypes['SocialMediaAccountProfile'], ParentType, ContextType, RequireFields<MutationSetImageStorageOptInArgs, 'accountId' | 'optedIn'>>;
   setNotInterested?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationSetNotInterestedArgs, 'eventId' | 'value'>>;
+  setScoutFilterNotification?: Resolver<ResolversTypes['ScoutFilterChange'], ParentType, ContextType, RequireFields<MutationSetScoutFilterNotificationArgs, 'id' | 'requested'>>;
   submitCorrection?: Resolver<ResolversTypes['Correction'], ParentType, ContextType, RequireFields<MutationSubmitCorrectionArgs, 'eventId' | 'proposedData' | 'source'>>;
   submitReport?: Resolver<ResolversTypes['Report'], ParentType, ContextType, RequireFields<MutationSubmitReportArgs, 'eventId' | 'reason'>>;
   subscribeToAccount?: Resolver<ResolversTypes['SubscribeToAccountResult'], ParentType, ContextType, RequireFields<MutationSubscribeToAccountArgs, 'input'>>;

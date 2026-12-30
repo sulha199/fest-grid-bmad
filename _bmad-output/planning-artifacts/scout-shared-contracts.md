@@ -426,7 +426,8 @@ type EventConnection { catalogueVersion: String }   # added field; null on Query
 ```
 
 - `updateScoutFilter` **replaces all five parts**: a part left out becomes empty. It never touches the bell or the position.
-- `deleteScoutFilter` returns `ScoutFilterChange`, not `ScoutFilter`. This departs from AD-8 rule 4 (return the resource itself) because AD-74 rule 5 needs the result of the entry. Until 16.11 `interestChange` is `UNCHANGED`: no bell can be on.
+- `deleteScoutFilter` returns `ScoutFilterChange`, not `ScoutFilter`. This departs from AD-8 rule 4 (return the resource itself) because AD-74 rule 5 needs the result of the entry. `interestChange` is the answer of `syncScoutNotificationInterest` (built by 16.11, part A): `REMOVED` when the deleted filter held the last active bell, `CREATED` when the restored filter's bell is on and no other bell is on, `UNCHANGED` otherwise.
+- `setScoutFilterNotification(id, requested)` (built by 16.11, part A) sets the bell of one own ACTIVE filter and answers `ScoutFilterChange`. A non-UUID, unknown, foreign or deleted id is one `NOT_FOUND` and writes nothing. It writes the filter only when the value differs, but always syncs the entry. It records the request only: nothing is sent (PRO feature, owner 2026-12-30), and it has no per-user rate limit (owner 2026-12-30; a later limit is backlog `IDEA-261230-6uw`).
 - `featureId` is a `String`, checked by the resolver with `isComingSoonFeatureId`, so an old client and a new list do not break each other. `myFeatureInterests` returns only known ids.
 - Merge order: `scout.graphql` uses `FeatureInterestChange`, so 16.5 merges its API before 16.6.
 
@@ -451,13 +452,13 @@ No field takes a user id. No new entry in `PUBLIC_ROOT_FIELDS`. An error message
 listScoutFilters(userId): Promise<ScoutFilterRow[]>                          // one SELECT
 createScoutFilter({ userId, parts }), updateScoutFilter({ userId, id, parts })
 changeScoutFilterDeletion({ userId, id, action }): Promise<{ row; interestChange: FeatureInterestChange }>
-setScoutFilterNotification({ userId, id, requested })                         // 16.11
+setScoutFilterNotification({ userId, id, requested }): Promise<{ row; activeSavedLocationId; interestChange }>   // 16.11, built (scout-filter-store.ts)
 deleteExpiredScoutFilters({ now }): Promise<number>
 map-scout-filter.ts                                                           // the only row <-> ScoutFilterParts <-> GraphQL mapping of the API
 // apps/backend/src/lib/feature-interests/feature-interest-store.ts (16.5)
 setFeatureInterestRow(executor, { userId, featureId, interested }): Promise<FeatureInterestChange>;  // INSERT ... ON CONFLICT DO NOTHING RETURNING, or DELETE ... RETURNING
 // apps/backend/src/lib/scout/sync-notification-interest.ts (16.11)
-syncScoutNotificationInterest(tx, userId): Promise<FeatureInterestChange>;    // entry exists exactly when an active filter has its bell on
+syncScoutNotificationInterest(tx, userId): Promise<FeatureInterestChange>;    // 16.11, built: entry exists exactly when an active filter has its bell on; only inside a transaction holding lockUserRow
 // apps/backend/src/lib/events/catalogue-version.ts (16.3)
 export const EVENT_SEARCH_RULES_VERSION = 1;
 export const CATALOGUE_CHANGE_COLUMNS: { events: string[]; schedules: string[]; posts: string[] };
