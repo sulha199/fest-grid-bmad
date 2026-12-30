@@ -96,6 +96,7 @@ export function EventListView<TEvent extends EventListViewItem>({
               cardLabels,
               ...(getDisplaySchedule ? { displaySchedule: getDisplaySchedule(event) } : {}),
               startTimeOnly,
+              cardClock: now,
             });
 
             const mergedProps = {

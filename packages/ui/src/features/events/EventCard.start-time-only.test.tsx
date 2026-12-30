@@ -33,9 +33,18 @@ describe('EventCard startTimeOnly (Story 16.10)', () => {
     expect(text).toContain('5 km');
   });
 
-  it('the schedule own zone decides the time, not the viewer zone', () => {
-    const { container } = renderCard({ eventTimezone: 'America/Los_Angeles', timezone: undefined });
+  // The zone only changes WHAT the line says through the day arithmetic (a wall time is formatted in the zone it was combined in), so the
+  // instant is chosen where the two zones disagree: 2026-11-07 02:00Z is 6 PM on 6 Nov in Los Angeles and 9 AM on 7 Nov in Jakarta.
+  it('the schedule own zone decides which line shows: in Los Angeles the event has not started, so the start time stays', () => {
+    vi.setSystemTime(new Date('2026-11-07T02:00:00Z'));
+    const { container } = renderCard({ eventTimezone: 'America/Los_Angeles', timezone: undefined, endDate: '2026-11-07', endTime: '21:00' });
     expect(meta(container)).toHaveTextContent(/^7:30\s?PM$/);
+  });
+
+  it('the same instant in an explicit Jakarta zone (beats the event zone): started on an earlier day, ends today, so "till <end time>"', () => {
+    vi.setSystemTime(new Date('2026-11-07T02:00:00Z'));
+    const { container } = renderCard({ eventTimezone: 'America/Los_Angeles', timezone: 'Asia/Jakarta', endDate: '2026-11-07', endTime: '21:00' });
+    expect(meta(container)).toHaveTextContent(/^till 9:00\s?PM$/);
   });
 
   it('with no start time the date part is empty (no date either)', () => {
@@ -94,10 +103,27 @@ describe('EventCard startTimeOnly (Story 16.10)', () => {
       expect(text).toContain(' • ');
     });
 
-    it('ends today: the start time stays (no till)', () => {
+    // Owner, 2026-12-30 (third review): started on an earlier day, ends TODAY: "till <end time>" (never the old start time, which reads as a start today).
+    it('started on an earlier day and ends today: "till <end time>" in place of the start time, then the distance', () => {
+      vi.setSystemTime(new Date('2026-11-07T05:00:00Z'));
+      const { container } = renderCard({ startDate: '2026-11-06', endDate: '2026-11-07', endTime: '21:00', distanceKm: 3 });
+      const text = meta(container)?.textContent ?? '';
+      expect(text).toMatch(/^till 9:00\s?PM • /);
+      expect(text).not.toMatch(/7:30/);
+    });
+
+    it('started on an earlier day, ends today, no end time known: no time at all', () => {
       vi.setSystemTime(new Date('2026-11-07T05:00:00Z'));
       const { container } = renderCard({ startDate: '2026-11-06', endDate: '2026-11-07' });
-      expect(meta(container)).toHaveTextContent(/^7:30\s?PM$/);
+      expect(meta(container)).toBeNull();
+      const withDistance = renderCard({ startDate: '2026-11-06', endDate: '2026-11-07', distanceKm: 2 });
+      expect(withDistance.container.querySelector('[data-event-card-meta]')?.textContent).not.toMatch(/\d:\d\d|till/);
+    });
+
+    it('starts today and ends today: the start time stays (no till)', () => {
+      vi.setSystemTime(new Date('2026-11-07T05:00:00Z'));
+      const { container } = renderCard({ startDate: '2026-11-07', startTime: '09:00', endDate: '2026-11-07', endTime: '21:00' });
+      expect(meta(container)).toHaveTextContent(/^9:00\s?AM$/);
     });
 
     it('an upcoming multi-day event shows no end date', () => {
@@ -112,5 +138,14 @@ describe('EventCard startTimeOnly (Story 16.10)', () => {
       const { container } = renderCard({ endDate: '2026-11-10', dummyDate: { stage: 'registration', day: '2026-11-09', lastDay: '2026-11-09' } });
       expect(meta(container)).toHaveTextContent(/^Register by Nov 9$/);
     });
+  });
+
+  it('the `now` prop is the card clock: the pill and the line follow it, not the real clock (review round 3)', () => {
+    // Real (faked) clock 2026-10-20: the event is upcoming. The handed-in clock is after its end: the pill says Ended.
+    const { container } = renderCard({ endDate: '2026-11-06', endTime: '21:00', now: new Date('2026-11-08T05:00:00Z') });
+    expect(container.textContent).toMatch(/Ended/);
+    cleanup();
+    const upcoming = renderCard({ endDate: '2026-11-06', endTime: '21:00' });
+    expect(upcoming.container.textContent).not.toMatch(/Ended/);
   });
 });

@@ -10,7 +10,7 @@ const flat = (tree: Tree, prefix = ''): string[] =>
 // Story 16.10 (AC 1, Translations): every key the page, the rows block and the unreadable delete hook read.
 const NEEDED = [
   'title', 'subtitle', 'filtersHeading', 'filtersToggle', 'rowOr', 'rowEdit', 'allEvents', 'slotEmpty', 'addFilter',
-  'emptyTitle', 'emptyBody', 'emptyCreate', 'noUsableTitle', 'noUsableBody', 'noUsableUnreadableBody', 'noMatchTitle', 'noMatchBody',
+  'emptyTitle', 'emptyBody', 'emptyCreate', 'noUsableTitle', 'noUsableBody', 'noUsableUnreadableBody', 'noMatchTitle', 'noMatchBody', 'droppedTitle', 'droppedBody',
   'problem.DEVICE_POSITION_MISSING', 'problem.SAVED_LOCATION_MISSING', 'problem.NOTHING_TO_MATCH',
   'unreadableTitle', 'unreadableBody', 'unreadableDeleteLabel', 'unreadableDeleted', 'undo', 'unreadableDeleteError', 'restoreCap', 'restoreError', 'deletingLabel',
   'dayRunning', 'dayRunningToday', 'dayToday', 'dayTomorrow', 'filtersLoadingLabel', 'listLoadingLabel', 'filtersLoadError', 'listLoadError', 'retry', 'offline',

@@ -1966,6 +1966,8 @@
     "noUsableUnreadableBody": "Every filter here is one this version of the app cannot show. Delete them, then add a new filter.",
     "noMatchTitle": "No events match your filters right now",
     "noMatchBody": "New events that match will show up here. You can also change your filters.",
+    "droppedTitle": "Matching events were found, but none has a date to show yet",
+    "droppedBody": "They will appear here once their dates are known. You can also change your filters.",
     "problem": {
       "DEVICE_POSITION_MISSING": "This filter needs your location. Allow location access, or change its place.",
       "SAVED_LOCATION_MISSING": "The saved place of this filter was removed. Choose another place.",

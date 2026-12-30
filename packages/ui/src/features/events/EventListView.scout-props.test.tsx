@@ -46,4 +46,14 @@ describe('EventListView getDisplaySchedule and startTimeOnly (Story 16.10)', () 
     render(<EventListView {...base} status="success" events={[event]} getCardProps={() => ({})} viewerTimezone="UTC" now={new Date('2033-06-11T12:00:00Z')} />);
     expect(cardProps.calls[0].startDate).toBe('2033-06-12');
   });
+
+  it('hands the same clock to the card itself (`now` prop), and none when the caller gave none (review round 3)', () => {
+    cardProps.calls.length = 0;
+    const clock = new Date('2033-06-11T12:00:00Z');
+    render(<EventListView {...base} status="success" events={[event]} getCardProps={() => ({})} viewerTimezone="UTC" now={clock} />);
+    expect(cardProps.calls[0].now).toBe(clock);
+    cardProps.calls.length = 0;
+    render(<EventListView {...base} status="success" events={[event]} getCardProps={() => ({})} viewerTimezone="UTC" />);
+    expect('now' in cardProps.calls[0]).toBe(false);
+  });
 });

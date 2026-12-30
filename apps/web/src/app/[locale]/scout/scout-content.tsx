@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { useQueryClient } from "@tanstack/react-query"
 import { useQueryState, parseAsString } from "nuqs"
@@ -39,6 +39,9 @@ import { SCOUT_FILTERS_QUERY_KEY, useScoutFilters } from "@/features/scout/use-s
 import { useScoutList } from "@/features/scout/use-scout-list"
 import { useDeleteUnreadableFilter } from "@/features/scout/use-delete-unreadable-filter"
 import { useIsDesktop } from "@/features/scout/use-is-desktop"
+import { focusOpenerOrFallback } from "@/features/scout/focus-after-close"
+
+const NO_SAVED_PLACES = new Map<string, Coordinates>()
 
 const ACTION_BUTTON_CLASS = `${BUTTON_PRESS_CLASS} inline-flex min-h-11 items-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-highlight hover:text-highlight-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`
 
@@ -82,7 +85,10 @@ export function ScoutContent() {
   useRequireSession()
 
   const filtersState = useScoutFilters()
-  const locationsQuery = useGetMyLocationsQuery(graphqlClient, {}, { enabled: !!session })
+  // Saved places are read only when a filter uses one (review round 3): with no filter, or only keyword, type, "everywhere", "my location now"
+  // or picked-place filters, a slow or failed read must neither hold the list nor hide the empty state and its create button.
+  const needsPlaces = filtersState.status === "success" && filtersState.filters.some((filter) => filter.location?.kind === "SAVED_LOCATION")
+  const locationsQuery = useGetMyLocationsQuery(graphqlClient, {}, { enabled: !!session && needsPlaces })
   const { deleteUnreadable, isDeleting } = useDeleteUnreadableFilter()
   const capText = useComingSoonFeatureText("scout_extra_filter")
 
@@ -90,10 +96,12 @@ export function ScoutContent() {
   // is absent, so its filter gets `SAVED_LOCATION_MISSING` from the hook.
   const savedLocations = useMemo(
     () =>
-      locationsQuery.data
+      !needsPlaces
+        ? NO_SAVED_PLACES
+        : locationsQuery.data
         ? new Map<string, Coordinates>(locationsQuery.data.myLocations.map((place) => [place.id, { latitude: place.locationDetails.coordinates.lat, longitude: place.locationDetails.coordinates.lng }]))
         : null,
-    [locationsQuery.data]
+    [locationsQuery.data, needsPlaces]
   )
   const savedNames = useMemo(
     () => (locationsQuery.data ? locationsQuery.data.myLocations.map((place) => ({ id: place.id, name: place.name })) : null),
@@ -166,22 +174,49 @@ export function ScoutContent() {
 
   // ---- editor and popup ----
   const openerRef = useRef<HTMLElement | null>(null)
-  // The opener can leave the page before the dialog gives focus back (the slot that was just filled, the row that was just deleted): focus
-  // would then fall to `body`. When the rows change and focus is on `body`, it goes to the filters heading instead (WCAG 2.4.3).
-  useEffect(() => {
-    const opener = openerRef.current
-    if (!opener || opener.isConnected) return
-    const active = document.activeElement
-    if (active && active !== document.body) return
-    openerRef.current = null
-    filtersHeadingRef.current?.focus()
-  }, [rows])
+  const emptyCreateRef = useRef<HTMLButtonElement>(null)
   const [editor, setEditor] = useState<{ open: boolean; filter: ScoutFilter | null; number: number }>({ open: false, filter: null, number: 1 })
   const [capOpen, setCapOpen] = useState(false)
+  // Focus rescue (WCAG 2.4.3, review round 3). A control the user acted on (the opener of a dialog, the Delete of an unreadable row) can leave
+  // the page before the dialog gives focus back: focus would then fall to `body`. The rescue is ARMED by that action and checked whenever the
+  // rows, a dialog or the empty state change; while a dialog holds focus it waits. With focus on `body` it goes to the
+  // filters heading, else the empty-state button, else the page `h1`: one of them always exists. With focus anywhere else it is disarmed, so a
+  // stale opener (hidden by "Hide", say) can never pull focus later.
+  const rescueArmed = useRef(false)
+  const dialogOpen = editor.open || capOpen
+  useEffect(() => {
+    if (!rescueArmed.current) return
+    const active = document.activeElement
+    const inDialog = Boolean(active?.closest('[role="dialog"], [role="alertdialog"]'))
+    if (inDialog && dialogOpen) return // the dialog holds focus: stay armed
+    if (active && active === openerRef.current && active.isConnected) return // the action is still under way, focus is where it started
+    rescueArmed.current = false
+    // A dialog that is closing gives focus back itself (the editor falls back to the page `h1` when its opener is gone).
+    if (inDialog || (active && active !== document.body)) return
+    openerRef.current = null
+    const heading = filtersHeadingRef.current
+    if (heading?.isConnected) heading.focus()
+    else if (emptyCreateRef.current?.isConnected) emptyCreateRef.current.focus()
+    else focusOpenerOrFallback(null)
+  }, [rows, dialogOpen, filtersState.status])
+  // Where a closing dialog returns focus, read AT CLOSE (a getter): the opener while it is still a usable control (on the page, not hidden by
+  // "Hide", not disabled); else the filters heading; else the empty-state button; else `null` (the dialog then falls back to the page `h1`).
+  const restoreFocusRef = useMemo<RefObject<HTMLElement | null>>(
+    () => ({
+      get current(): HTMLElement | null {
+        const opener = openerRef.current
+        if (opener?.isConnected && !opener.closest("[hidden]") && !(opener as HTMLButtonElement).disabled) return opener
+        if (filtersHeadingRef.current?.isConnected) return filtersHeadingRef.current
+        return emptyCreateRef.current?.isConnected ? emptyCreateRef.current : null
+      },
+    }),
+    []
+  )
   // Focus must be on the opener before a popup is asked for: Safari and Firefox on macOS do not focus a button on click.
   const rememberOpener = (event: MouseEvent<HTMLElement>) => {
     event.currentTarget.focus()
     openerRef.current = event.currentTarget
+    rescueArmed.current = true
   }
   const openNew = (event: MouseEvent<HTMLButtonElement>) => {
     rememberOpener(event)
@@ -224,9 +259,10 @@ export function ScoutContent() {
     progressKey: list.events.length,
   })
 
-  // ONE clock for the page (review round 2): the groups, the heading words and the cards (`EventListView now`) all read `now`, so a heading never
-  // says "Today" over a card that says "Ended". It is read again when the data, the zone or the viewer's DAY changes (never on every render),
-  // so a page left open past midnight regroups at the next render after midnight, all of it at once.
+  // ONE clock INSTANT for the page (review round 3): the groups, the heading words and the cards (`EventListView now`, which hands it to
+  // `EventCard`) all read `now`. The LIMIT: the heading counts days in the VIEWER's zone, the card in the schedule's own zone, so for an event far
+  // from the viewer they can name different days (a heading "ends 30 Dec" over a card that sees today as its end day). It is read again when the
+  // data, the zone or the viewer's DAY changes (never on every render), so a page left open past midnight regroups at the next render.
   const items = useMemo(() => withDomainSchedules(list.events), [list.events])
   const viewerDay = resolveTodayISO(new Date(), timezone)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `viewerDay` is the reason to read the clock again
@@ -313,14 +349,16 @@ export function ScoutContent() {
   // Only a failed read of the filters is the AC 9 error that hides the rows. A failed read of the saved places leaves the rows on screen (the
   // place of a saved-place filter is unknown); the list waits for them, so the body says so with the same alert and a retry for both.
   const filtersFailed = filtersState.status === "error"
-  const placesFailed = locationsQuery.isError && !locationsQuery.data
-  const filtersLoading = authLoading || !timezoneSettled || filtersState.status === "pending" || (locationsQuery.isPending && !locationsQuery.isError)
+  const placesFailed = needsPlaces && locationsQuery.isError && !locationsQuery.data
+  const filtersLoading = authLoading || !timezoneSettled || filtersState.status === "pending" || (needsPlaces && locationsQuery.isPending && !locationsQuery.isError)
   // The first read is paused (offline): it never settles, so the skeleton would stay for ever. Say so; the reads resume by themselves online.
-  const firstLoadOffline = filtersState.paused || (locationsQuery.fetchStatus === "paused" && !locationsQuery.data)
+  const firstLoadOffline = filtersState.paused || (needsPlaces && locationsQuery.fetchStatus === "paused" && !locationsQuery.data)
   const hasRows = rows.length > 0
   const allUnreadable = hasRows && readableFilters.length === 0
   const noneUsable = hasRows && (allUnreadable || (list.problems.size > 0 && usableFilters.length === 0))
   const hasCards = groups.length > 0
+  // Events the list holds that no group shows (no displayable schedule row): counted, so an all-dropped list is not reported as "no match".
+  const droppedCount = items.length - groups.reduce((total, group) => total + group.events.length, 0)
   const loadMoreAlert = list.nextPageError ? (
     <div role="alert" className="py-4 text-center">
       <p className="text-destructive-text">{t("loadMoreError")}</p>
@@ -341,7 +379,7 @@ export function ScoutContent() {
           type="button"
           onClick={() => {
             void queryClient.refetchQueries({ queryKey: SCOUT_FILTERS_QUERY_KEY })
-            if (locationsQuery.isError) void locationsQuery.refetch()
+            if (needsPlaces && locationsQuery.isError) void locationsQuery.refetch()
           }}
           className={`mt-4 ${ACTION_BUTTON_CLASS}`}
         >
@@ -361,7 +399,7 @@ export function ScoutContent() {
     body = message(
       t("emptyTitle"),
       t("emptyBody"),
-      <button type="button" onClick={openNew} className={ACTION_BUTTON_CLASS}>
+      <button type="button" ref={emptyCreateRef} onClick={openNew} className={ACTION_BUTTON_CLASS}>
         {t("emptyCreate")}
       </button>
     )
@@ -397,7 +435,7 @@ export function ScoutContent() {
         </div>
       </div>
     ) : (
-      message(t("noMatchTitle"), t("noMatchBody"))
+      droppedCount > 0 ? message(t("droppedTitle"), t("droppedBody")) : message(t("noMatchTitle"), t("noMatchBody"))
     )
   } else {
     body = (
@@ -488,7 +526,7 @@ export function ScoutContent() {
         onOpenChange={(open) => setEditor((current) => ({ ...current, open }))}
         filter={editor.filter}
         filterNumber={editor.number}
-        restoreFocusTo={openerRef}
+        restoreFocusTo={restoreFocusRef}
       />
       <ComingSoon
         featureId="scout_extra_filter"

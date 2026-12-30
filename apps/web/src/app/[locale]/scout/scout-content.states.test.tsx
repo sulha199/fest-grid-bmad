@@ -157,9 +157,11 @@ describe('Scout page: list statuses', () => {
     renderPage()
     const heart = await screen.findByRole('button', { name: /^Toggle favorite/ })
     await userEvent.dblClick(heart)
+    await waitFor(() => expect(toggles).toBe(1))
     expect(toggles).toBe(1)
     await act(async () => release())
     await waitFor(() => expect(capture).toHaveBeenCalledTimes(1))
+    expect(toggles).toBe(1)
     // Answered: the heart works again.
     await userEvent.click(screen.getByRole('button', { name: /^Toggle favorite/ }))
     await waitFor(() => expect(toggles).toBe(2))

@@ -18,6 +18,11 @@ export interface MapEventToCardPropsOptions {
   displaySchedule?: EventListViewScheduleShape | null;
   /** Story 16.10: passed to the card (`EventCardProps.startTimeOnly`). */
   startTimeOnly?: boolean;
+  /**
+   * Story 16.10 (review round 3): hand THIS clock to the card (`EventCardProps.now`) too, not only to the row choice. Absent: the card reads its
+   * own clock, so every existing call maps to the same props as before.
+   */
+  cardClock?: Date;
 }
 
 /**
@@ -25,7 +30,7 @@ export interface MapEventToCardPropsOptions {
  * props are merged over this result by the caller). Both the list view and the Scout page use it; no second copy exists.
  */
 export function mapEventToCardProps(event: EventListViewItem, options: MapEventToCardPropsOptions): EventCardProps {
-  const { now, viewerTimezone, cardLabels, displaySchedule: givenSchedule, startTimeOnly } = options;
+  const { now, viewerTimezone, cardLabels, displaySchedule: givenSchedule, startTimeOnly, cardClock } = options;
   // Story 2.7 — prefer the next-upcoming schedule for display (falling back to the main schedule, then the first schedule), instead of
   // always preferring the main schedule.
   // Story 11.14: the row choice follows the venue day for a flagged dummy-date row (`selectCardDisplaySchedule`).
@@ -67,5 +72,6 @@ export function mapEventToCardProps(event: EventListViewItem, options: MapEventT
     labels: cardLabels,
     variant: 'masonry' as const,
     ...(startTimeOnly ? { startTimeOnly: true } : {}),
+    ...(cardClock ? { now: cardClock } : {}),
   };
 }

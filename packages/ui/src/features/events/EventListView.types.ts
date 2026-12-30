@@ -89,7 +89,7 @@ export interface EventListViewProps<TEvent extends EventListViewItem> {
   startTimeOnly?: boolean;
   /**
    * Story 16.10 (review round 2): the clock the cards are mapped with. A caller that also groups the events by day (the Scout page) passes
-   * the one `now` it grouped with, so a heading and the card under it never read two different days. Default: a fresh `new Date()` per card.
+   * the one `now` it grouped with: it decides the row each card chooses AND is handed to the card (`EventCardProps.now`), so a heading and the card under it read one instant. Default: a fresh `new Date()` per card.
    */
   now?: Date;
 }

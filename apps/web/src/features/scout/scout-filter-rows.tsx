@@ -54,7 +54,7 @@ export function ScoutFilterRows({ status, rows, limit, isDesktop, onEdit, onNew,
   return (
     <section aria-labelledby={headingId} className="ph-no-capture mb-6" data-testid="scout-filters">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 id={headingId} ref={headingRef} tabIndex={-1} className="font-mono focus:outline-none text-sm font-bold uppercase tracking-wide">{t('filtersHeading')}</h2>
+        <h2 id={headingId} ref={headingRef} tabIndex={-1} className="font-mono rounded-sm text-sm font-bold uppercase tracking-wide focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">{t('filtersHeading')}</h2>
         <button
           type="button"
           aria-expanded={expanded}

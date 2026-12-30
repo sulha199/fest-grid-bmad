@@ -44,6 +44,7 @@ export interface FakeSchedule {
   date: string
   time?: string | null
   endDate?: string | null
+  endTime?: string | null
   stage?: string
   dummy?: boolean
   displayStart?: string | null
@@ -57,7 +58,7 @@ export function scheduleOf(s: FakeSchedule) {
   return {
     id: s.id, isMainSchedule: true, stage: s.stage ?? 'event', isDisplay: true,
     displayStartDate: s.displayStart ?? s.date, displayEndDate: s.displayEnd ?? s.endDate ?? s.displayStart ?? s.date, displayIsDummy: !!s.dummy,
-    datePrecision: s.precision ?? 'day', eventStartDate: s.date, eventStartTime: s.time ?? null, eventEndDate: s.endDate ?? s.date, eventEndTime: null,
+    datePrecision: s.precision ?? 'day', eventStartDate: s.date, eventStartTime: s.time ?? null, eventEndDate: s.endDate ?? s.date, eventEndTime: s.endTime ?? null,
     ticketPrice: null, timezone: 'Asia/Jakarta', timezoneStatus: 'RESOLVED', applicableDaysOfWeek: null,
     locationDetails: s.lat === undefined ? null : { coordinates: { lat: s.lat, lng: s.lng ?? FICTIONAL_LNG } },
   }

@@ -1966,6 +1966,8 @@
     "noUsableUnreadableBody": "Semua filter di sini tidak bisa ditampilkan oleh versi aplikasi ini. Hapus filter tersebut, lalu tambahkan filter baru.",
     "noMatchTitle": "Belum ada acara yang cocok dengan filter kamu",
     "noMatchBody": "Acara baru yang cocok akan muncul di sini. Kamu juga bisa mengubah filter.",
+    "droppedTitle": "Ada acara yang cocok, tetapi belum ada yang punya tanggal untuk ditampilkan",
+    "droppedBody": "Acara itu akan muncul di sini setelah tanggalnya diketahui. Kamu juga bisa mengubah filter.",
     "problem": {
       "DEVICE_POSITION_MISSING": "Filter ini membutuhkan lokasimu. Izinkan akses lokasi, atau ganti tempatnya.",
       "SAVED_LOCATION_MISSING": "Tempat tersimpan untuk filter ini sudah dihapus. Pilih tempat lain.",

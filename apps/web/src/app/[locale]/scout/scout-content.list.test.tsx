@@ -75,7 +75,7 @@ describe('Scout page: day groups (AC 10, 11)', () => {
   beforeEach(() => {
     api.filters = [{ id: 'f1', position: 1 }]
     api.events = [
-      { id: 'runtoday', schedules: [{ id: 's0', date: '2030-05-29', endDate: '2030-06-01', time: '20:00' }] },
+      { id: 'runtoday', schedules: [{ id: 's0', date: '2030-05-29', endDate: '2030-06-01', time: '20:00', endTime: '22:00' }] },
       { id: 'run', schedules: [{ id: 's1', date: '2030-05-30', endDate: '2030-06-03', time: '18:00' }] },
       { id: 'today', schedules: [{ id: 's2', date: '2030-06-01', time: '19:00' }] },
       { id: 'today2', schedules: [{ id: 's3', date: '2030-06-01' }] },
@@ -113,7 +113,37 @@ describe('Scout page: day groups (AC 10, 11)', () => {
     // ends today keeps its start time.
     expect(metaOf('run')).toMatch(/^till /)
     expect(metaOf('run')).not.toMatch(/6:00/)
-    expect(metaOf('runtoday')).toMatch(/^8:00\s?PM/)
+    // Owner, 2026-12-30 (third review): one that started earlier and ends TODAY shows "till <end time>", not the old start time.
+    expect(metaOf('runtoday')).toMatch(/^till 10:00\s?PM/)
+    expect(metaOf('runtoday')).not.toMatch(/8:00/)
+  })
+
+  it('a running event that ends today with no end time known shows no time at all', async () => {
+    api.events = [{ id: 'noend', schedules: [{ id: 'n1', date: '2030-05-29', endDate: '2030-06-01', time: '20:00' }] }]
+    renderPage()
+    await screen.findByText('Fictional event noend')
+    expect(metaOf('noend')).toBe('')
+  })
+
+  // AC 21: the heading's row differs from the row the card's own chooser would pick. 03:00 on 2 Jun in Jakarta is still 1 Jun in UTC (the viewer's
+  // day): the registration row (last day 1 Jun) heads the group, but in its venue zone the label is already over, so the card's own chooser
+  // would skip it and show the 10 Jun row (10:00). The card must take the heading's row: no label, no time, never the 10 Jun start time.
+  it('the card takes the row its heading was made from, not the row its own chooser would pick', async () => {
+    vi.setSystemTime(new Date('2030-06-01T20:00:00Z'))
+    api.events = [
+      {
+        id: 'split',
+        schedules: [
+          { id: 'r1', date: '2030-06-08', time: '09:00', stage: 'registration', dummy: true, displayStart: '2030-06-01', displayEnd: '2030-06-01' },
+          { id: 'm1', date: '2030-06-10', time: '10:00' },
+        ],
+      },
+    ]
+    renderPage()
+    await screen.findByText('Fictional event split')
+    expect(headings()).toContain('Today · Saturday, June 1, 2030')
+    expect(metaOf('split')).toBe('')
+    expect(metaOf('split')).not.toMatch(/10:00/)
   })
 
   it('running events are headed by END date, soonest first, above today (owner, 2026-12-30)', async () => {
@@ -153,7 +183,14 @@ describe('Scout page: day groups (AC 10, 11)', () => {
 
   it('a card opens /events/<slug>?fromList=scout with nothing else in the URL', async () => {
     renderPage()
-    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(await screen.findByRole('link', { name: /Fictional event today$/ }).catch(() => screen.getByText('Fictional event today')))
+    await screen.findByText('Fictional event today')
+    // The card is one native control (a `button` with a click handler, as every list card with `onClick`): found by role and name, so a card
+    // that stopped being a control fails here instead of passing through a text match.
+    const control = within(cardOf('today')).getByRole('button', { name: /Fictional event today/ })
+    expect(control).toHaveAttribute('data-event-card-link')
+    expect(mockPush).not.toHaveBeenCalled()
+    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(control)
+    expect(mockPush).toHaveBeenCalledTimes(1)
     expect(mockPush).toHaveBeenCalledWith('/events/slug-today?fromList=scout')
   })
 })
@@ -226,6 +263,50 @@ describe('Scout page: favorite (AC 15) and privacy (AC 17)', () => {
     await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(heart('e1'))
     expect(await screen.findByText('Could not update your favorite. Try again.')).toBeInTheDocument()
     expect(heart('e1')).toHaveAttribute('aria-pressed', 'false')
+    expect(posthogCapture).not.toHaveBeenCalled()
+  })
+
+  it('a second tap before the first answers sends one toggle (before AND after the answer) and one analytics event', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    let toggles = 0
+    server.use(graphql.mutation('toggleFavorite', async ({ variables }) => {
+      toggles += 1
+      await gate
+      return HttpResponse.json({ data: { toggleFavorite: { eventId: variables.eventId, isFavorited: true, favoriteCount: 1 } } })
+    }))
+    renderPage()
+    await screen.findByText('Fictional event e1')
+    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).dblClick(heart('e1'))
+    await waitFor(() => expect(toggles).toBe(1))
+    expect(toggles).toBe(1)
+    await act(async () => release())
+    await waitFor(() => expect(posthogCapture).toHaveBeenCalledTimes(1))
+    expect(toggles).toBe(1)
+    expect(heart('e1')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('an unfavorite sends event_unfavorited with { eventId } only and clears the heart', async () => {
+    server.use(graphql.mutation('toggleFavorite', ({ variables }) => HttpResponse.json({ data: { toggleFavorite: { eventId: variables.eventId, isFavorited: false, favoriteCount: 0 } } })))
+    const { client } = renderPage()
+    await screen.findByText('Fictional event e1')
+    act(() => confirmFavorite(client, 'e1', true, 1))
+    await waitFor(() => expect(heart('e1')).toHaveAttribute('aria-pressed', 'true'))
+    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(heart('e1'))
+    await waitFor(() => expect(posthogCapture).toHaveBeenCalledWith('event_unfavorited', { eventId: 'e1' }))
+    expect(heart('e1')).toHaveAttribute('aria-pressed', 'false')
+    expect(posthogCapture).toHaveBeenCalledTimes(1)
+  })
+
+  it('a refused unfavorite rolls the heart back to favorited and says so', async () => {
+    server.use(graphql.mutation('toggleFavorite', () => HttpResponse.json({ errors: [{ message: 'boom' }], data: null })))
+    const { client } = renderPage()
+    await screen.findByText('Fictional event e1')
+    act(() => confirmFavorite(client, 'e1', true, 1))
+    await waitFor(() => expect(heart('e1')).toHaveAttribute('aria-pressed', 'true'))
+    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(heart('e1'))
+    expect(await screen.findByText('Could not update your favorite. Try again.')).toBeInTheDocument()
+    expect(heart('e1')).toHaveAttribute('aria-pressed', 'true')
     expect(posthogCapture).not.toHaveBeenCalled()
   })
 

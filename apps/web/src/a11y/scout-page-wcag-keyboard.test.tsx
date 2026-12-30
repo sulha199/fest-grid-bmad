@@ -91,7 +91,12 @@ describe('keyboard: the real Scout page (Story 16.10)', () => {
     expect(within(row).getAllByRole('button')).toHaveLength(1);
     del.focus();
     expect(del).toHaveFocus();
+    // Tab order: rows (filter 1's edit button, then this Delete), then the add button. Forward goes to the add button, back to the edit button.
     await user.tab();
-    expect(del).not.toHaveFocus();
+    expect(screen.getByRole('button', { name: /^Add a filter/ })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(del).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: /^Edit filter 1/ })).toHaveFocus();
   });
 });

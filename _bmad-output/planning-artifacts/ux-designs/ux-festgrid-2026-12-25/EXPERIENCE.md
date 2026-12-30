@@ -19,7 +19,7 @@
 - **Bell per filter row**, also shown while the filter is open. It replaces the one page-wide notify button.
 - **Phone:** only the filters that exist, with an add button under them. The button carries the PRO mark only at the limit.
 - **Desktop:** three filter slots (empty ones are placeholders) and a PRO add button. **Exception (owner, 2026-12-30, mockup "Kosong"):** with no filter at all, phone and desktop show only the empty-state card with its one button: no header, no add button, no slots, no PRO mark.
-- **Day labels by start date** separate the results. An event that is still running sits under its past start date.
+- **Day labels** separate the results: by the date the event is sorted by, and an event that is still running sits under a label for its **end date** ("Still running · ends today", "Still running · ends 5 Jan"), above today's.
 - **No "Segarkan" button.** The owner asks why it is needed with a good cache; the architecture step confirms that no case needs it.
 - **Shared coming-soon component** (popup) with a "tell me when it is built" button, and two-stage tracking.
 
@@ -49,7 +49,7 @@
 
 - Editor (bottom sheet): keyword, time, location, type, category. All filled parts must match; any one choice inside a part is enough. An empty filter cannot be saved.
 - Location popup: everywhere, device position, saved places, another location (address search or a point on the map), radius.
-- Under a day label the card's mono line shows the start time and the distance.
+- Under a day label the card's mono line shows the start time and the distance. An event already happening that ends on a later day shows "till <end date>" instead of the start time; one that started on an earlier day and ends today shows "till <end time>" (no time when none is known); a dummy-date row shows its label.
 - A tweak `paging` switches between scroll loading and numbered pages.
 - First visit: an empty state with one button. Signed out: the sign-in popup over the title and subtitle (the project's popup convention, not the `/login` page).
 
@@ -98,5 +98,5 @@ Owner requirement: ids are cached with a last-update value; a changed value clea
 
 Settled by the approval, as the prototype shows them:
 
-1. **Running events** sit under their start date, above today's.
+1. **Running events** sit under a label for their end date, soonest ending first, above today's.
 2. **Paging** is scroll loading, the app's list rule.

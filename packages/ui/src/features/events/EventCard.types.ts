@@ -198,6 +198,14 @@ export interface EventCardProps {
    */
   startTimeOnly?: boolean;
 
+  /**
+   * Story 16.10 (review round 3): the clock this card reads for its status pill, its "till" line and the day arithmetic. A list that groups
+   * its cards by day (the Scout page) hands in the one `now` it grouped with, so the heading and the card share one INSTANT. Absent: the card
+   * reads its own `new Date()` once per render, as always. It fixes the instant only: the card still counts days in the event's own zone
+   * (`eventTimezone`), the heading in the viewer's zone, so the two can name different days for an event far from the viewer.
+   */
+  now?: Date;
+
   /** Accepted for callers, currently unused: the grid card no longer has a separate Nearby badge (the distance is plain text in the date row). */
   nearbyBadgeThreshold?: number;
 

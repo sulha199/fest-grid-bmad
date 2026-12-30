@@ -185,7 +185,8 @@ describe('Scout page: states of the body (AC 9)', () => {
   })
 
   it('the saved places could not be read: the filter rows stay (the place unknown), the body says so with a retry that asks for both, and the list waits', async () => {
-    api.filters = [{ id: 'f1', position: 1, keyword: 'jazz', location: pickedPlace(5000) }]
+    api.filters = [{ id: 'f1', position: 1, keyword: 'jazz', location: { kind: 'SAVED_LOCATION', locationPreferenceId: 'loc-1', radiusMeters: 5000 } }]
+    api.locations = [{ id: 'loc-1', name: 'Fictional home', lat: -6.2, lng: 106.8 }]
     api.failLocations = true
     renderPage()
     await screen.findByTestId('scout-filters-error')
@@ -195,6 +196,43 @@ describe('Scout page: states of the body (AC 9)', () => {
     api.failLocations = false
     await userEvent.click(within(screen.getByTestId('scout-filters-error')).getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(screen.queryByTestId('scout-filters-error')).toBeNull())
+  })
+
+  // Review round 3: the saved places are read (and waited for) only when a filter uses one.
+  it('a failed saved-places read does not block a user with no saved-place filter: the rows and the list show, and nothing asks for places', async () => {
+    api.filters = [{ id: 'f1', position: 1, keyword: 'jazz', location: pickedPlace(5000) }, { id: 'f2', position: 2, keyword: 'rock', location: { kind: 'CURRENT_POSITION', radiusMeters: 5000 } }]
+    api.events = [{ id: 'e1', schedules: [{ id: 's1', date: '2099-06-01' }] }]
+    api.failLocations = true
+    renderPage()
+    expect(await screen.findByText('Fictional event e1')).toBeInTheDocument()
+    expect(screen.queryByTestId('scout-filters-error')).toBeNull()
+    expect(countOps(api, 'getMyLocations')).toBe(0)
+  })
+
+  it('with no filter at all a failed (or never asked) saved-places read never hides the empty state and its create button', async () => {
+    api.failLocations = true
+    renderPage()
+    expect(await screen.findByRole('button', { name: 'Add your first filter' })).toBeInTheDocument()
+    await settle()
+    expect(screen.queryByTestId('scout-filters-error')).toBeNull()
+    expect(countOps(api, 'getMyLocations')).toBe(0)
+  })
+
+  // Review round 3: events the day groups leave out (no displayable schedule row) are counted, so the body matches the list.
+  it('events with no displayable date, and nothing else: not "no match" (the list held events) but its own message', async () => {
+    api.filters = [{ id: 'f1', position: 1, keyword: 'jazz' }]
+    api.events = [{ id: 'bare', schedules: [] }]
+    renderPage()
+    expect(await screen.findByText('Matching events were found, but none has a date to show yet')).toBeInTheDocument()
+    expect(screen.queryByText('No events match your filters right now')).toBeNull()
+  })
+
+  it('events with no displayable date next to events with one: the cards show, no message', async () => {
+    api.filters = [{ id: 'f1', position: 1, keyword: 'jazz' }]
+    api.events = [{ id: 'bare', schedules: [] }, { id: 'e1', schedules: [{ id: 's1', date: '2099-06-01' }] }]
+    renderPage()
+    expect(await screen.findByText('Fictional event e1')).toBeInTheDocument()
+    expect(screen.queryByText('Matching events were found, but none has a date to show yet')).toBeNull()
   })
 
   it('while the filters load: skeletons for the rows and the list, labelled and busy', async () => {
