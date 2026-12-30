@@ -37,6 +37,7 @@ import { ScoutDesktopAddButton, ScoutFilterRows, type ScoutRowModel } from "@/fe
 import { describeScoutFilter } from "@/features/scout/describe-scout-filter"
 import { SCOUT_FILTERS_QUERY_KEY, useScoutFilters } from "@/features/scout/use-scout-filters"
 import { useScoutList } from "@/features/scout/use-scout-list"
+import { useHoldCardsOnSwap } from "@/features/scout/use-hold-cards-on-swap"
 import { useDeleteUnreadableFilter } from "@/features/scout/use-delete-unreadable-filter"
 import { useIsDesktop } from "@/features/scout/use-is-desktop"
 import { focusOpenerOrFallback } from "@/features/scout/focus-after-close"
@@ -122,7 +123,9 @@ export function ScoutContent() {
     return null
   }, [])
 
-  const list = useScoutList({ filters: filtersReady ? readableFilters : null, savedLocations, getTopVisibleEventId })
+  const holdCardsOnSwap = useHoldCardsOnSwap(listRef)
+
+  const list = useScoutList({ filters: filtersReady ? readableFilters : null, savedLocations, getTopVisibleEventId, onBeforeSwap: holdCardsOnSwap })
 
   // ---- rows ----
   const filterTextLabels = useMemo(

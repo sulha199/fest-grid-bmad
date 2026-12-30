@@ -37,13 +37,13 @@ const flush = () => act(async () => { await Promise.resolve() })
 interface Seen { status: string; events: string[]; anchor: string | null }
 let seen: Seen[]
 
-function mount(opts: { filters?: ScoutFilter[] | null; saved?: Map<string, Coordinates> | null; top?: () => string | null; ctx?: ReturnType<typeof makeWrapper> } = {}) {
+function mount(opts: { filters?: ScoutFilter[] | null; saved?: Map<string, Coordinates> | null; top?: () => string | null; swap?: () => void; ctx?: ReturnType<typeof makeWrapper> } = {}) {
   const ctx = opts.ctx ?? makeWrapper()
   const filters = opts.filters === undefined ? FILTERS : opts.filters
   const saved = opts.saved === undefined ? NO_SAVED : opts.saved
   const hook = renderHook(
     () => {
-      const result = useScoutList({ filters, savedLocations: saved, getTopVisibleEventId: opts.top })
+      const result = useScoutList({ filters, savedLocations: saved, getTopVisibleEventId: opts.top, onBeforeSwap: opts.swap })
       seen.push({ status: result.status, events: result.events.map((event) => event.id), anchor: result.anchorEventId })
       return result
     },
@@ -421,6 +421,29 @@ describe('C. checks (AC 10 to 15)', () => {
       expect(seen[swapAt]!.anchor).toBe('ev-3')
       expect(seen[swapAt - 1]!.events[0]).toBe('ev-0')
       expect(seen.slice(0, swapAt).every((s) => s.anchor === null)).toBe(true)
+    })
+
+    it('announces the swap once, while the old list is still held, and never on the first load (Story 16.10, AC 21)', async () => {
+      const heldAtCall: Array<string | undefined> = []
+      const { result } = mount({ swap: () => heldAtCall.push(useScoutListStore.getState().ids[0]) })
+      await ready(result)
+      expect(heldAtCall).toEqual([])
+      newerCatalogue(null)
+      tick(61_000)
+      await visible()
+      await waitFor(() => expect(result.current.events[0]?.id).toBe('new-0'))
+      expect(heldAtCall).toEqual(['ev-0'])
+    })
+
+    it('announces a same-version check too, which takes an ended card out of the slice', async () => {
+      const swap = vi.fn()
+      const { result } = mount({ swap })
+      await ready(result)
+      catalogue.dropped.add('ev-0')
+      tick(61_000)
+      await visible()
+      await waitFor(() => expect(result.current.events[0]?.id).toBe('ev-1'))
+      expect(swap).toHaveBeenCalledTimes(1)
     })
 
     it('loads down to an anchor deep in the list (counted reads) before the swap', async () => {

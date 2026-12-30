@@ -537,6 +537,7 @@ type ScoutListStatus = 'waiting' | 'loading' | 'ready' | 'error' | 'offline';   
 function useScoutList(input: {
   filters: ScoutFilter[] | null; savedLocations: ScoutPlaces['savedLocations'] | null;   // null = still loading
   getTopVisibleEventId?: () => string | null;   // 16.9 addition (owner, 2026-12-29): a getter, so scrolling does not re-render the hook
+  onBeforeSwap?: () => void;   // 16.10 addition (2026-12-30): called just before the cards on screen are replaced, while the old ones are drawn
 }): ScoutListPages & { status: ScoutListStatus; problems: ReadonlyMap<string, ScoutFilterProblem>; retry(): void };
 function useScoutListNavigation(enabled: boolean): ScoutListPages;
 interface ScoutListPages {
@@ -545,7 +546,7 @@ interface ScoutListPages {
 }
 ```
 
-- **`getTopVisibleEventId` and the swap.** When a background ID search replaces the list on return, the hook takes the topmost visible card if it is in the new ids, else the first later card of the old list that is, else none. It loads the new list's card slices from the top down to the slice that holds the anchor (at most 50 reads), warms the future query key, and only then calls `replace`: one render, new order from the top, the anchor present. The page keeps the anchor at the same screen position (browser scroll anchoring) and reads `anchorEventId`.
+- **`getTopVisibleEventId` and the swap.** When a background ID search replaces the list on return, the hook takes the topmost visible card if it is in the new ids, else the first later card of the old list that is, else none. It loads the new list's card slices from the top down to the slice that holds the anchor (at most 50 reads), warms the future query key, and only then calls `replace`: one render, new order from the top, the anchor present. The page keeps the card at the same screen position itself (amended 2026-12-30: `body` has `overflow-anchor: none`, BUG-046, so there is no browser scroll anchoring): on `onBeforeSwap` it notes where the visible cards stand and scrolls the first one still present back there, until the grid has settled or the user touches, clicks, types or scrolls; nothing is held at the very top of the page (`use-hold-cards-on-swap.ts`). `anchorEventId` stays in the hook's result.
 - **`catalogueVersion` on the client.** `null` means rebuild: a card read or search that answers `null` counts as another version, never as equal. The version kept in the store and the entry is that of the first ID search of the list; the version of a later block is not kept.
 - **Timing constants.** `SCOUT_POSITION_WAIT_MS = 5000` (how long a filter that waits for the device position waits before it counts as `DEVICE_POSITION_MISSING`) and `SCOUT_CHECK_TIMEOUT_MS = 30000` (the longest one check may take before it is given up as failed, so later return and `online` triggers are not shut out) are constants of `use-scout-list.ts`, not of the domain config.
 - **First render (follow-up round).** A held list is drawn at the first render only when the key, the viewer day and the device say it is still this list (`isHeldScoutListCurrent`); the hash of the current key is known then only from this tab's hash memo (`peekScoutListHash`, emptied by `clear()`), so a changed filter set, a new day or a moved device draws nothing until the check has run.

@@ -71,6 +71,11 @@ export interface UseScoutListInput {
    * so the page does not re-render the hook as it scrolls.
    */
   getTopVisibleEventId?: () => string | null
+  /**
+   * Called just before the cards on screen are replaced (a background search, or a first slice read again), while the old ones are still
+   * drawn, so the page can keep the card the user is looking at in place (Story 16.10, `useHoldCardsOnSwap`).
+   */
+  onBeforeSwap?: () => void
 }
 
 export type UseScoutListResult = ScoutListPages & {
@@ -106,7 +111,7 @@ async function settleWithin(work: Promise<void>, ms: number): Promise<'done' | '
  * filter, place, position, keyword or id list (AD-73 rule 10). The first slice of cards is both the draw and the check of a valid list.
  */
 export function useScoutList(input: UseScoutListInput): UseScoutListResult {
-  const { filters, savedLocations, getTopVisibleEventId } = input
+  const { filters, savedLocations, getTopVisibleEventId, onBeforeSwap } = input
   const { session } = useAuthSession()
   const userId = session?.user?.id ?? null
   const { timezone, settled: timezoneSettled } = useViewerTimezoneState()
@@ -196,9 +201,9 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
   const { pages } = useScoutListPages({ userId, enabled: false })
 
   // --- the engine -------------------------------------------------------------------------------------------------------------------
-  const latest = useRef({ ready, userId, timezone, hash, derived, filters, savedLocations, captureExplicit, getTopVisibleEventId })
+  const latest = useRef({ ready, userId, timezone, hash, derived, filters, savedLocations, captureExplicit, getTopVisibleEventId, onBeforeSwap })
   useEffect(() => {
-    latest.current = { ready, userId, timezone, hash, derived, filters, savedLocations, captureExplicit, getTopVisibleEventId }
+    latest.current = { ready, userId, timezone, hash, derived, filters, savedLocations, captureExplicit, getTopVisibleEventId, onBeforeSwap }
   })
   const mounted = useRef(false)
   const epoch = useRef(0)
@@ -366,6 +371,7 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
             // Unchanged since the slice was found (its card may have ended: then `anchorId` is the next card present); moved: the new one if loaded.
             anchorId = latestAnchor === picked ? anchorId : isLoaded ? latestAnchor : null
           }
+          if (background) current.onBeforeSwap?.()
           // Warm the future key first, so the swap is one render: the new order from the top, the anchor present, nothing blank in between.
           queryClient.setQueryData<InfiniteData<ScoutListPage, number>>(scoutListQueryKey(viewer, store.getState().listVersion + 1), {
             pages: loaded,
@@ -491,6 +497,7 @@ export function useScoutList(input: UseScoutListInput): UseScoutListResult {
         }
         if (sameVersion) {
           const first: ScoutListPage = spanEnd === undefined ? { events: { items } } : { events: { items }, nextFrom: spanEnd }
+          if (shownRef.current) current.onBeforeSwap?.() // an event that ended since the last check leaves the slice
           queryClient.setQueryData<InfiniteData<ScoutListPage, number>>(key, {
             pages: cached ? [first, ...cached.pages.slice(1)] : [first],
             pageParams: cached ? cached.pageParams : [0],
