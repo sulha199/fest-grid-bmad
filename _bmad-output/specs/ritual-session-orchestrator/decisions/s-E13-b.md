@@ -30,3 +30,8 @@ Start condition checked by the root on 2026-12-30: part A is merged (pull reques
 - The screen lists all active groups, newest first, each with its "waiting for review" mark, as AC 16 says. The deferred offset-cursor finding of review round 2 concerns the `needsReview` filter; if the screen uses that filter, it must not skip groups after a review action. (story file, AC 16 and "Review Findings (round 2)")
 - The other open `[Defer]` lines of the earlier reviews (group repair and retry) are not part of this batch. (story file, "Review Findings (round 3)": "Story 13.3 or part B", left to Story 13.3 by the root as no acceptance criterion of part B asks for it)
 - Infrastructure tests in this cloud sandbox need `NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`, and backend geolocation tests need a non-empty `GEOAPIFY_API_KEY` (a dummy such as `test-api-key`); failures without them are the sandbox's, not the story's.
+
+### Autopilot up to the merge, 2026-12-30
+
+- Run part B on autopilot, including the merge and the status updates; ask the owner only when a decision would have to change. (owner, 2026-12-30, root session: "jalankan auto pilot. termasuk merge dan update status. hanya tanya ke saya jika ada perlu perubahan keputusan.")
+- Applied by the root: when the reviews are done and the tests pass, the root opens the pull request, merges it when its checks are green, watches the deploy and moves the status. This replaces, for this batch, "every merge of a code pull request" above. `patch` items that remain after the pipeline's last round are fixed by one more session and are not a question for the owner.
