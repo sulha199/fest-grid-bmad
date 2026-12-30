@@ -77,6 +77,15 @@ The test sends one identical request, so after the change almost every read is a
 - **The shared list held 1,165 events after its first build** (today 536, next 7 days 770, 240 starting soon), up from 356. The build took 2.05 s; the request that started it, the first after the deploy, waited 5.8 s.
 - **Not measured:** the signed-in personal list and its build (none ran after the deploy), the refresh of a used-up list, and the throughput limit from the same place as on 29 December.
 
+**To measure again after a change,** from `apps/backend`, off-peak and while no deploy runs. The URL and the log group are read from the AWS account and are never committed.
+
+```
+npx tsx scripts/load-test-discovery.ts --url <GraphQL URL>
+npx tsx scripts/measure-discovery-read.ts --url <GraphQL URL> --log-group <API Lambda log group>
+```
+
+The first is the load test (compare its server time with the table above, over the same minutes of the API log). The second times the other read paths one request at a time, prints their server time and checks that the rotation works.
+
 ## Personal build
 
 `apps/backend/scripts/measure-discovery-build.ts` on a local database, one user with signals and the personalization consent. Production's public read counted 1,421 events.
