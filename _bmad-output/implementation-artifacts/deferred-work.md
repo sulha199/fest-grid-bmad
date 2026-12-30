@@ -2017,6 +2017,6 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - The data ingestion dead-letter queue keeps a message for 1 day from its first enqueue and no alarm watches its depth, so a failed post is dropped without notice. Alarm on depth above 0. Do not raise the retention: 1 day is the owner's privacy decision (Story 12.8 AC 6, a message can carry a phone number).
 - Amazon SES is in the sandbox (200 a day, verified recipients only) and the domain identity is `FAILED`. The system-error alert address is verified; the quota warning email to a user, and a moderator mail to an unverified address, do not arrive. Fix the domain records and request production access.
 
-- After the deploy of the two launch fixes: confirm that one real push arrives, and re-extract the posts lost to an end date before the start.
+- After the deploy of the two launch fixes: confirm that one real push arrives, and re-extract the posts lost to an end date before the start. (2026-12-30: deployed and the posts restored; the push is still unconfirmed.)
 - An end date that is not a real `YYYY-MM-DD` day (unpadded, with a time, or 30 February) still reaches the insert, where it fails the post or slips past the repair; the schema accepts any string. Pre-existing; not seen in logs.
 - The correction extraction (`process-manual-extraction-job.ts`) does not repair an end date before the start, so the user gets a proposal that `validateCorrectionConsistency` rejects.
