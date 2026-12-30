@@ -10,7 +10,7 @@ import { fetchApifyRunOutput, fetchBrightDataRunOutput, type VendorRunOutput } f
 // Every re-extract reads what Apify or Bright Data already delivered for a post BEFORE it asks for the post again (owner decision
 // 2026-12-27): the caption and image links come from the stored dataset, and a new scrape is only for slides the stored data cannot
 // give (missing or expired links). Two places hold a dataset: our copy of a run's items (`scraper_actor_runs.raw_output`, free and
-// kept as long as the row) and, when that copy does not have the post, the vendor's own dataset (Apify run dataset, Bright Data
+// cleared 30 days after the run) and, when that copy does not have the post, the vendor's own dataset (Apify run dataset, Bright Data
 // snapshot; both expire). Nothing here writes, and no caption or URL is logged.
 
 export type StoredPostSource = 'run_output' | 'apify_dataset' | 'brightdata_dataset';

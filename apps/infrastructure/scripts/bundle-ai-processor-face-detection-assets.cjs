@@ -56,3 +56,11 @@ fs.mkdirSync(outModelDir, { recursive: true });
 for (const file of ['ssd_mobilenetv1_model.bin', 'ssd_mobilenetv1_model-weights_manifest.json']) {
   fs.copyFileSync(path.join(faceApiModelDir, file), path.join(outModelDir, file));
 }
+
+// Story 12.2 (AD-57 Rule 4): the QR decoder's reader-only WebAssembly binary (about 0.9 MB), next to index.js. `zxing-wasm` itself is inlined
+// into index.js by esbuild; `apps/backend/src/lib/ai-processor/decode-qr-codes.ts` reads this file from LAMBDA_TASK_ROOT and passes it as
+// `wasmBinary` (the library would otherwise fetch it from a CDN). The file name is the package's own; no tfjs file shares it.
+fs.copyFileSync(
+  path.join(backendNodeModules, 'zxing-wasm', 'dist', 'reader', 'zxing_reader.wasm'),
+  path.join(outputDir, 'zxing_reader.wasm')
+);

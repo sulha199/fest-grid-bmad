@@ -6,9 +6,10 @@ import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { graphqlClient } from '@/lib/graphql-client';
 import { useMeQuery, useUpdateUserTimezoneMutation } from '@/generated/graphql';
 import { Session, User, AuthChangeEvent } from '@supabase/supabase-js';
-import { usePostHog, resetPostHogIdentity } from '@festgrid/analytics';
+import { usePostHog, resetPostHogIdentity, setAnalyticsUserId } from '@festgrid/analytics';
 import { useHistoryOrderStore } from '@/features/history/history-order-store';
 import { useDiscoveryListStore } from '@/lib/state/discovery-list-store';
+import { useScoutListStore } from '@/lib/state/scout-list-store';
 import { useConsentGateStore, waitUntilConsentSettled } from '@/lib/state/consent-gate-store';
 
 interface AuthSessionContextType {
@@ -43,6 +44,8 @@ function discardCache(queryClient: QueryClient): void {
   useHistoryOrderStore.getState().clear();
   // Story 15.7: so is the pinned Discovery order (the cards go with the query cache below; their key carries the viewer).
   useDiscoveryListStore.getState().clear();
+  // Story 16.9: the Scout list (memory and the entry on the device) is the previous user's too.
+  useScoutListStore.getState().clear();
   queryClient.getMutationCache().clear();
   // No observer at all: nobody holds it. (`type: 'inactive'` would also match a query whose observer is merely disabled, e.g. a protected page.)
   queryClient.removeQueries({ predicate: (query) => query.getObserversCount() === 0 });
@@ -119,6 +122,7 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
         graphqlClient.setHeader('Authorization', `Bearer ${initialSession.access_token}`);
         localStorage.setItem('festgrid_has_session', 'true');
         askTimezone();
+        setAnalyticsUserId(initialSession.user.id);
       } else {
         graphqlClient.setHeader('Authorization', '');
       }
@@ -132,6 +136,8 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
       if (currentSession) {
         graphqlClient.setHeader('Authorization', `Bearer ${currentSession.access_token}`);
         askTimezone();
+        // Kept even before the analytics question is answered, so a later yes is linked to this account (FIND-261227-9k2).
+        setAnalyticsUserId(currentSession.user.id);
 
         if (event === 'SIGNED_IN') {
           // Identify in PostHog

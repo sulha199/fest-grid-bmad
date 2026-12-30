@@ -105,6 +105,23 @@ test('ingestion and enrichment write registration options', async (t) => {
     ]);
   });
 
+  // Story 12.2 (AC 11): a QR draft in the message is written like a link draft, with its source and low confidence.
+  await t.test('a new event gets a QR option (low confidence) beside a caption option', async () => {
+    const post = await makePost('qr');
+    const result = await processIngestionJob(
+      message(post.id, {
+        eventName: 'RO Qr ' + suffix,
+        registrationOptions: [draft('https://forms.gle/qc', { label: 'Daftar' }), draft('https://tally.so/qr', { source: 'QR', lowConfidence: true })],
+      })
+    );
+    assert.strictEqual(result.inserted, true);
+    const rows = await optionsOf((await eventOf(post.id)).id);
+    assert.deepStrictEqual(rows.map((r) => [r.url, r.source, r.lowConfidence]).sort(), [
+      ['https://forms.gle/qc', 'CAPTION', false],
+      ['https://tally.so/qr', 'QR', true],
+    ]);
+  });
+
   await t.test('a message with no options, an empty list, and a pre-deploy message (no field) write none and do not throw', async () => {
     const cases: Array<[string, Partial<ExtractedEventMessage>]> = [
       ['none', {}],

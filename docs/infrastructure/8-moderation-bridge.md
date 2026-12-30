@@ -60,7 +60,7 @@ GRANT DELETE ON registration_options TO moderation_write;
 GRANT INSERT, UPDATE, DELETE ON geolocation_cache, vendor_call_locks TO moderation_write;
 ```
 
-**Event groups (Story 13.1): two owner-run lines, to run in production after migration 0119 and before the first `event-groups` queue run** (a role set up earlier does not have them; they are included in the block above for a new setup):
+**Event groups (Story 13.1): two owner-run lines, to run in production after migration 0120 and before the first `event-groups` queue run** (a role set up earlier does not have them; they are included in the block above for a new setup):
 
 ```sql
 GRANT SELECT ON event_groups TO moderation_read;

@@ -8,6 +8,7 @@ import { AuthSessionProvider, useAuthSession } from './auth-session-provider';
 import { graphqlClient } from '@/lib/graphql-client';
 import { useDiscoveryListStore } from '@/lib/state/discovery-list-store';
 import { DiscoveryList, DiscoverySource } from '@/generated/graphql';
+import { SCOUT_LIST_STORAGE_KEY, useScoutListStore } from '@/lib/state/scout-list-store';
 
 // Sign-out must empty the in-memory query cache (a shared device must not show the previous user's answers).
 // Uses the REAL graphql-client so the automatic sign-out on UNAUTHENTICATED is exercised end to end.
@@ -246,6 +247,49 @@ describe('AuthSessionProvider sign-out clears the query cache', () => {
       pinForUserA();
       act(() => authCallback('SIGNED_IN', makeSession('user-b')));
       expect(useDiscoveryListStore.getState().lists).toEqual({});
+    });
+  });
+
+  describe('the Scout list kept on the device (Story 16.9 AC 17)', () => {
+    const storeForUserA = () => {
+      window.localStorage.clear();
+      useScoutListStore.getState().clear();
+      useScoutListStore.getState().replace({
+        userId: 'user-a',
+        filtersHash: 'b'.repeat(64),
+        day: '2026-12-25',
+        catalogueVersion: 'v1',
+        ids: ['e1', 'e2'],
+        hasMore: false,
+        devicePosition: null,
+        request: { filters: [], places: { devicePosition: null, savedLocations: new Map() }, timezone: 'Asia/Jakarta' },
+      });
+      expect(window.localStorage.getItem(SCOUT_LIST_STORAGE_KEY)).not.toBeNull();
+    };
+
+    it('a sign-out (this tab, or another one: both arrive as SIGNED_OUT) empties memory and the stored entry', async () => {
+      await signedInAndLoaded();
+      storeForUserA();
+      act(() => authCallback('SIGNED_OUT', null));
+      expect(useScoutListStore.getState().ids).toEqual([]);
+      expect(useScoutListStore.getState().userId).toBeNull();
+      expect(window.localStorage.getItem(SCOUT_LIST_STORAGE_KEY)).toBeNull();
+    });
+
+    it('an account switch without a SIGNED_OUT event empties both too', async () => {
+      await signedInAndLoaded();
+      storeForUserA();
+      act(() => authCallback('SIGNED_IN', makeSession('user-b')));
+      expect(useScoutListStore.getState().ids).toEqual([]);
+      expect(window.localStorage.getItem(SCOUT_LIST_STORAGE_KEY)).toBeNull();
+    });
+
+    it('the same account refreshing its token keeps the list', async () => {
+      await signedInAndLoaded();
+      storeForUserA();
+      act(() => authCallback('TOKEN_REFRESHED', makeSession('user-a')));
+      expect(useScoutListStore.getState().ids).toEqual(['e1', 'e2']);
+      expect(window.localStorage.getItem(SCOUT_LIST_STORAGE_KEY)).not.toBeNull();
     });
   });
 });

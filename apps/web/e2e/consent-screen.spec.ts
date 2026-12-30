@@ -62,7 +62,7 @@ test.describe('Consent screen', () => {
     await expect(screenDialog(page)).toBeVisible({ timeout: 15000 });
   });
 
-  test('authenticated: with personalization offered, "Continue" needs an answer to the order question and "By date" is sent as a no', async ({ page }) => {
+  test('authenticated: with personalization offered, "Continue" needs an answer to the order question and "General order" is sent as a no', async ({ page }) => {
     test.skip(!storageStatePath, 'Set E2E_AUTH_STORAGE_STATE to run the authenticated consent flow.');
     const state = { status: { legalVersion: 1, termsAccepted: false, personalizationConsented: false }, acceptFails: false, accepts: 0, input: undefined as unknown };
     await mockConsent(page, state);
@@ -83,7 +83,7 @@ test.describe('Consent screen', () => {
     const continueButton = page.getByRole('button', { name: 'Continue' });
     await page.getByRole('checkbox', { name: /I accept the Terms of Service/ }).check();
     await expect(continueButton).toBeDisabled();
-    await question.getByRole('radio', { name: /By date/ }).check();
+    await question.getByRole('radio', { name: /General order/ }).check();
     await continueButton.click();
     await expect(screenDialog(page)).toBeHidden();
     expect(state.input).toEqual({ legalVersion: 1, personalization: false, adultConfirmed: null });

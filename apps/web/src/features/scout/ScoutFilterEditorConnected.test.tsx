@@ -384,6 +384,18 @@ describe('ScoutFilterEditorConnected: save', () => {
     expect(withoutHeldInputValues).toHaveBeenCalledWith(Object.values(EventType), ['FESTIVAL']);
     expect(within(screen.getByRole('group', { name: 'Type' })).getByRole('button', { name: 'Festival' })).toHaveAttribute('aria-pressed', 'true');
   });
+
+  // Story 11.40: the editor reads the same web constant, so lifting the PUBLIC_SERVICE hold offers the type here too.
+  it('offers Public Service in the type group and saves it as PUBLIC_SERVICE', async () => {
+    const user = userEvent.setup();
+    renderEditor(null);
+    const types = within(screen.getByRole('group', { name: 'Type' }));
+    await user.click(types.getByRole('button', { name: 'Public Service' }));
+    expect(types.getByRole('button', { name: 'Public Service' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(save());
+    await waitFor(() => expect(count('createScoutFilter')).toBe(1));
+    expect(calls.find((c) => c.operation === 'createScoutFilter')!.variables.input.types).toEqual(['PUBLIC_SERVICE']);
+  });
 });
 
 describe('ScoutFilterEditorConnected: the cap', () => {

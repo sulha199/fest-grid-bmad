@@ -7,6 +7,7 @@ import { BlockingLoader, CorrectionForm, type CorrectionFormLabels, type Validat
 import { graphqlClient } from "@/lib/graphql-client";
 import { useSubmitCorrectionMutation, EventCategory, EventType, CorrectionSource } from "@/generated/graphql";
 import { toast } from "sonner";
+import { ClientError } from "graphql-request";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePostHog } from "@festgrid/analytics";
 import { withoutHeldInputValues } from "@festgrid/shared-types";
@@ -187,6 +188,8 @@ export function CorrectionDialog({ isOpen, onClose, isModerator = false, event }
     errorQuotaExhausted: tAi(isModerator ? "errorQuotaExhausted" : "errorAiUnavailable"),
     errorAccountNotScrapable: tAi("errorAccountNotScrapable") || "This post cannot be fetched",
     errorScrapeInProgress: tAi("errorScrapeInProgress") || "This post is being fetched right now. Try again in a moment.",
+    // Story 17.3: the per-user daily cap on reading new post links.
+    errorRateLimited: tAi("errorRateLimited"),
   };
 
   const labels: CorrectionFormLabels = {
@@ -405,6 +408,11 @@ export function CorrectionDialog({ isOpen, onClose, isModerator = false, event }
         }
       }
     } catch (err) {
+      // Story 17.3: over the per-user daily cap. The dialog stays open, so what was typed is not lost.
+      if (err instanceof ClientError && err.response?.errors?.[0]?.extensions?.code === "RATE_LIMITED") {
+        toast.error(t("rateLimitedToast"));
+        return;
+      }
       toast.error(t("errorToast") || "An unexpected error occurred. Please try again.");
     }
   };

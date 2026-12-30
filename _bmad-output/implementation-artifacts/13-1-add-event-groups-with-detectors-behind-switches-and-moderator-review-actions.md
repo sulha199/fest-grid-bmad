@@ -337,7 +337,7 @@ Pure planner in `packages/domain` (`planGroupAssignment`, fixed order ACTIVITY, 
 - Tests: domain 100% (c8) with `series-key` and detector tests; database (cycle sort, schema shape); backend integration (writer, lock, cap, detection, merge and undo, same-group pair, GraphQL, bridge queue, ratchets with negative controls); infrastructure switch test. `pnpm codegen` run for both apps. Lint and build pass unfiltered. The processIngestionJob hook is covered by the `detectGroupsAfterIngestion` failure test, not by a separate end-to-end ingestion test.
 - Verification Plan commands: domain test (100%), backend test, database test, lint, build, codegen run; infrastructure test run (only environment-bound failures, above).
 - Legal docs: no change (tables hold events and moderator decisions only; no user data, vendor, cookie, retention or notification added).
-- **Owner steps before the first `event-groups` queue run (production, after migration 0119):** `GRANT SELECT ON event_groups TO moderation_read;` and `GRANT SELECT, UPDATE ON event_groups TO moderation_write;`, then run `validate` and `apply` once on a real item. Also set the four `EVENT_GROUP_DETECTOR_*` repository variables to an ISO instant only when a detector is to go on.
+- **Owner steps before the first `event-groups` queue run (production, after migration 0120):** `GRANT SELECT ON event_groups TO moderation_read;` and `GRANT SELECT, UPDATE ON event_groups TO moderation_write;`, then run `validate` and `apply` once on a real item. Also set the four `EVENT_GROUP_DETECTOR_*` repository variables to an ISO instant only when a detector is to go on.
 
 - **Review follow-up round (2026-12-29), one extra round, all 8 patches fixed:** (1) the moderator actions share one lock and an `ACTIVE` guard; (2) creation re-checks under the lock; (3) evidence flags truncation; (4) one name rule (`normalizeEventGroupName`, domain); (5) empty id list; (6) domain constants in SQL; (7) Definition of Done wording; (8) housekeeping.
 - **Same cause, other places fixed:** the `ACTIVE` guard and the lock were also added to `dissolveGroup`'s UPDATE and to `detachMember`'s review stamp; an empty `memberEventIds` is refused in `createGroupWithMembers` (same empty-`inArray` cause as patch 5); the day windows 28, 120 and 30 in the detector SQL (same hard-coded-constant cause as patch 6); `needsReview=false` in `read-event-groups.ts` now uses `notInArray` over the same domain list; `apply.ts` and `queues.ts` share the name rule (same cause as patch 4).
@@ -393,8 +393,8 @@ Pure planner in `packages/domain` (`planGroupAssignment`, fixed order ACTIVITY, 
 - `apps/backend/src/schema/event-groups.graphql`
 - `apps/backend/src/schema/event-groups.test.ts`
 - `packages/database/event-groups.schema.test.ts`
-- `packages/database/migrations/0119_event_groups.sql`
-- `packages/database/migrations/meta/0119_snapshot.json`
+- `packages/database/migrations/0120_event_groups.sql`
+- `packages/database/migrations/meta/0120_snapshot.json`
 - `packages/domain/src/events/event-group-detectors.test.ts`
 - `packages/domain/src/events/event-group-detectors.ts`
 - `packages/domain/src/events/series-key.test.ts`
@@ -450,3 +450,4 @@ Dismissed as noise or by design: 6 (among them: recreating an ACTIVITY group for
 - 2026-12-29: Story file reconciled with code and owner decisions (status stays `in-progress`).
 - 2026-12-29: Addressed code review findings - 8 items resolved (follow-up round; status stays `in-progress` by the owner's rule).
 - 2026-12-29: Addressed code review findings (round 2) - 8 patch items resolved in the extra follow-up round (blank core name, lock order and creation race, truncated-group actions, auto-dissolve states, missing place, series roll from the latest date, single-letter numerals, text and dates); AC 10 reworded for the auto-dissolve (owner).
+- 2026-12-30: merged `master`; the migration was regenerated as `0120_event_groups.sql` because `master` took 0119 (`0119_discovery_shared_bucket`). The SQL is unchanged.

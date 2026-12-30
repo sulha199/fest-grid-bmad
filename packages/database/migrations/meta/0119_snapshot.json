@@ -1,5 +1,5 @@
 {
-  "id": "c62f1a6d-61f4-4a1e-85a1-8d419ff7ff63",
+  "id": "26a91031-c84e-488a-b5ca-b5bc943e441c",
   "prevId": "d13dfcec-2846-4bec-9f1a-2b1716c42be9",
   "version": "6",
   "dialect": "postgresql",
@@ -1272,6 +1272,27 @@
           "primaryKey": false,
           "notNull": true
         },
+        "area_key": {
+          "name": "area_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'all'"
+        },
+        "soon_ids": {
+          "name": "soon_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::uuid[]"
+        },
+        "day_added": {
+          "name": "day_added",
+          "type": "integer[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{0,0,0}'::integer[]"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1406,135 +1427,6 @@
       },
       "indexes": {},
       "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {}
-    },
-    "public.event_groups": {
-      "name": "event_groups",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "event_group_kind",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "anchor_event_id": {
-          "name": "anchor_event_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "window_start_date": {
-          "name": "window_start_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "window_end_date": {
-          "name": "window_end_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "confidence": {
-          "name": "confidence",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "event_group_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'ACTIVE'"
-        },
-        "reviewed_at": {
-          "name": "reviewed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reviewed_by_user_id": {
-          "name": "reviewed_by_user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "idx_event_groups_anchor_event_id": {
-          "name": "idx_event_groups_anchor_event_id",
-          "columns": [
-            "anchor_event_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "event_groups_anchor_event_id_events_id_fk": {
-          "name": "event_groups_anchor_event_id_events_id_fk",
-          "tableFrom": "event_groups",
-          "tableTo": "events",
-          "columnsFrom": [
-            "anchor_event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "event_groups_reviewed_by_user_id_users_id_fk": {
-          "name": "event_groups_reviewed_by_user_id_users_id_fk",
-          "tableFrom": "event_groups",
-          "tableTo": "users",
-          "columnsFrom": [
-            "reviewed_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {}
     },
@@ -1839,12 +1731,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'[]'::jsonb"
-        },
-        "loser_prior_group_id": {
-          "name": "loser_prior_group_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -2423,24 +2309,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "group_id": {
-          "name": "group_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "series_key": {
-          "name": "series_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "group_detection_state": {
-          "name": "group_detection_state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "event_tiers": {
           "name": "event_tiers",
           "type": "jsonb",
@@ -2556,19 +2424,6 @@
         }
       },
       "foreignKeys": {
-        "events_group_id_event_groups_id_fk": {
-          "name": "events_group_id_event_groups_id_fk",
-          "tableFrom": "events",
-          "tableTo": "event_groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "events_post_id_posts_id_fk": {
           "name": "events_post_id_posts_id_fk",
           "tableFrom": "events",
@@ -6434,23 +6289,6 @@
       "values": [
         "stub",
         "full"
-      ]
-    },
-    "public.event_group_kind": {
-      "name": "event_group_kind",
-      "schema": "public",
-      "values": [
-        "SERIES",
-        "PROGRAMME",
-        "ACTIVITY"
-      ]
-    },
-    "public.event_group_status": {
-      "name": "event_group_status",
-      "schema": "public",
-      "values": [
-        "ACTIVE",
-        "DISSOLVED"
       ]
     },
     "public.event_type": {

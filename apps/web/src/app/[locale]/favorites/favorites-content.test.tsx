@@ -375,8 +375,8 @@ describe('FavoritesContent', () => {
     expect(screen.getByRole('button', { name: 'Reset filters' })).toBeInTheDocument();
   });
 
-  // Story 11.39: the web hold keeps PUBLIC_SERVICE out of the type list (Story 11.40 lifts it).
-  it('does not offer Public Service in the type list while the web hold is on', async () => {
+  // Story 11.40: the Story 11.39 web hold on PUBLIC_SERVICE is lifted; the type is offered and a pick refetches with it.
+  it('offers Public Service in the type list and a pick reaches the snapshot request', async () => {
     renderWithProviders();
 
     await waitFor(() => {
@@ -386,7 +386,12 @@ describe('FavoritesContent', () => {
     openFilterDrawer();
     fireEvent.click(screen.getByRole('button', { name: 'Type' }));
     expect(await screen.findByRole('button', { name: 'Festival' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Public Service' })).not.toBeInTheDocument();
+    const before = snapshotCalls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Public Service' }));
+    await waitFor(() => {
+      expect(snapshotCalls.length).toBeGreaterThan(before);
+    });
+    expect(JSON.stringify(snapshotCalls.at(-1))).toContain('PUBLIC_SERVICE');
   });
 
   it('refetches a fresh snapshot when filters change', async () => {

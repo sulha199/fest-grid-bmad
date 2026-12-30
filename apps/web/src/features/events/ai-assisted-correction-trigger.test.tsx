@@ -22,6 +22,7 @@ const mockLabels: AiAssistedCorrectionTriggerLabels = {
   errorQuotaExhausted: "Error: Quota Exhausted",
   errorAccountNotScrapable: "Error: Account Not Scrapable",
   errorScrapeInProgress: "Error: Scrape In Progress",
+  errorRateLimited: "Error: Rate Limited",
 };
 
 const EXTRACTED_DATA = {
@@ -198,6 +199,7 @@ describe("AiAssistedCorrectionTrigger", () => {
       { code: ExtractionErrorCode.QuotaExhausted, labelKey: "Error: Quota Exhausted" },
       { code: ExtractionErrorCode.AccountNotScrapable, labelKey: "Error: Account Not Scrapable" },
       { code: ExtractionErrorCode.ScrapeInProgress, labelKey: "Error: Scrape In Progress" },
+      { code: ExtractionErrorCode.RateLimited, labelKey: "Error: Rate Limited" },
     ];
 
     for (const { code, labelKey } of errorCodes) {

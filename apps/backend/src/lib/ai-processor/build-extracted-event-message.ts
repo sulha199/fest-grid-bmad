@@ -32,6 +32,11 @@ export interface BuildExtractedEventMessageContext {
    */
   postEventCount?: number;
   /**
+   * Story 12.2: the raw strings the QR decoder read from the post's images. Attached as options only when `postEventCount` is 1 (the transform
+   * decides). Never logged. Omitted = none decoded (the stepped path, the correction job, the Apply: it carries `registrationOptions`).
+   */
+  decodedQrPayloads?: readonly string[];
+  /**
    * Story 12.8: the phones already detected in the caption. Omitted = detect from `sourcePostText` here (the caption exists only on the
    * AI-processor path). Never logged: a number is E.164 data, counts only.
    */
@@ -92,6 +97,7 @@ export async function buildExtractedEventMessage(
     registrationOptions: context.registrationOptions,
     detectedPhones,
     postEventCount: context.postEventCount,
+    decodedQrPayloads: context.decodedQrPayloads,
     stageWritesEnabled,
     isFreeChecked: context.isFreeChecked,
   });

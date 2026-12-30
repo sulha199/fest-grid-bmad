@@ -347,6 +347,20 @@ test('at most 200 new ids per list, never a repeat, same input gives the same ou
   assert.equal(anytime({ ...input, config: withSlots(['M'], { maxNewIdsPerList: 7 }) }).length, 7);
 });
 
+test('a passed limit ranks that many ids per list and does not change the ids before it', () => {
+  for (const mode of ['ANONYMOUS', 'USER'] as const) {
+    const input = buildInput({ candidates: sameLists(generatedCandidates(2500, 11)), mode, userSeed: 'anonymous' });
+    const lists = buildBucket({ ...input, limit: 2000 });
+    for (const list of [lists.anytime, lists.today, lists.next7]) {
+      assert.equal(list.length, 2000);
+      assert.equal(new Set(list).size, 2000);
+    }
+    const short = buildBucket(input);
+    assert.equal(short.anytime.length, 200);
+    assert.deepEqual(lists.anytime.slice(0, 200), short.anytime);
+  }
+});
+
 test('invariant: no 10 consecutive cards break the account or the religion and holiday cap when others are available', () => {
   const candidates = generatedCandidates(400, 3, 60);
   const byId = new Map(candidates.map((c) => [c.id, c]));

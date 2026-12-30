@@ -41,6 +41,8 @@ export interface BuildReextractionPreviewInput {
   /** Story 10.6a -- what became of each image, and the slide cap the request used. Both are kept on the preview (no URL). */
   imageOutcomes?: ReextractImageOutcomes;
   imageCap?: number;
+  /** Story 12.2: the raw QR payloads the decoder read (preview only, switch on). Only a usable URL of a one-event post becomes a draft; the stored preview holds the drafts, never a payload. */
+  decodedQrPayloads?: readonly string[];
   /** Story 11.4 (AC 16, 19): the stage switch, read as `buildExtractedEventMessage` reads it. Omitted = `env.stageWritesEnabled`. Tests pass it. */
   stageWritesEnabled?: boolean;
 }
@@ -139,6 +141,7 @@ export async function buildReextractionPreview(input: BuildReextractionPreviewIn
       // The count `processAiJob` passes: after the per-post cap and after the tier merge (Story 11.23, AD-62) when its switch is on. The preview
       // does not merge (its events stay as extracted); it only counts, so a post a merge would join to one event shows the same phone as ingest.
       postEventCount,
+      decodedQrPayloads: input.decodedQrPayloads,
       stageWritesEnabled,
     })
   );

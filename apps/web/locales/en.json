@@ -563,6 +563,7 @@
     "submittingAnnouncement": "Submitting correction...",
     "successToast": "Correction submitted successfully",
     "errorToast": "An unexpected error occurred. Please try again.",
+    "rateLimitedToast": "You have reached today's limit for submitting corrections. Try again tomorrow.",
     "unmatchedErrorFallbackLabel": "Validation error",
     "requiredFieldError": "Field is required",
     "endDateBeforeStartDateError": "Event end date must not be earlier than start date",
@@ -905,6 +906,7 @@
     "dummyDateLabelPreparation": "Pickup {date}",
     "dummyDateLabelSubmission": "Due {date}",
     "statusThisMonth": "This month",
+    "repeatsOn": "Repeats on {days}",
     "monthDateLabel": "{month} · date TBC",
     "monthDateLabelRegistration": "Reg. {month} · date TBC",
     "monthDateLabelAnnouncement": "Notice {month} · date TBC",
@@ -1086,7 +1088,8 @@
     "moderatorPendingLabel": "{count, plural, one {# moderator item waiting} other {# moderator items waiting}}",
     "language": "Language",
     "terms": "Terms of Service",
-    "privacy": "Privacy Policy"
+    "privacy": "Privacy Policy",
+    "analyticsChoice": "Analytics choice"
   },
   "MyAIFiltersPage": {
     "title": "My AI Filters",
@@ -1241,7 +1244,8 @@
     "errorExtractionFailed": "AI failed to extract any events from this post.",
     "errorQuotaExhausted": "Your API key quota has been exhausted.",
     "errorAccountNotScrapable": "This post belongs to an account FestDaily does not scrape (a personal account, or one still waiting for a moderator to classify it), so it cannot be fetched.",
-    "errorScrapeInProgress": "This post is being fetched right now. Try again in a moment."
+    "errorScrapeInProgress": "This post is being fetched right now. Try again in a moment.",
+    "errorRateLimited": "You have reached today's limit for reading post links. Try again tomorrow, or edit the fields yourself."
   },
   "DefaultLocationChangeStatus": {
     "PENDING_REVIEW": "Pending Review",
@@ -1908,7 +1912,7 @@
     "pageTitle": "Privacy and personalization",
     "panelTitle": "Personalization",
     "switchLabel": "Personalize the Discover order",
-    "switchHelp": "When off, the Discover list uses date order and your stored list is deleted.",
+    "switchHelp": "When off, the Discover list is not based on your interests or past actions, events this device already showed move down, and your stored list is deleted.",
     "usedLead": "Personalization:",
     "usedText": "the Discovery order uses your favorites, calendar, events you read, events you marked not interested and saved locations. We do not use the accounts you follow and do not guess your religion or health. You can turn it off or reset it at any time.",
     "resetButton": "Reset personalization",
@@ -1934,8 +1938,8 @@
     "orderQuestion": "How should Discover be ordered?",
     "orderByInterestsTitle": "By my interests",
     "orderByInterestsText": "Events that fit me come first. I am 18 or older. Use my activity to order the list, including events I save (health events too)",
-    "orderByDateTitle": "By date",
-    "orderByDateText": "Don't use my activity to order the list",
+    "orderByDateTitle": "General order",
+    "orderByDateText": "Not based on your interests or past actions. Events this device already showed move down.",
     "adultConfirmLabel": "I am 18 or older. Show events that fit my interests first: order the Discover list by my activity, including events I save (health events too)",
     "optionalHelp": "You can change this later in Settings.",
     "continue": "Continue",
@@ -1943,5 +1947,15 @@
     "saving": "Saving...",
     "acceptError": "Could not save. Try again.",
     "versionChanged": "The terms were updated. Please read and accept them again."
+  },
+  "AnalyticsConsent": {
+    "title": "Help us improve FestDaily?",
+    "body": "If you agree, we record how you use the app (analytics) and record your sessions. If not, every feature still works.",
+    "privacyLink": "Privacy Policy",
+    "decline": "Decline",
+    "accept": "Agree",
+    "settingsTitle": "Analytics",
+    "settingsLabel": "Analytics and session recording",
+    "settingsScope": "This applies to this browser. You can change it at any time."
   }
 }

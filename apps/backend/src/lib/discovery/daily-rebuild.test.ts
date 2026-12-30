@@ -245,6 +245,16 @@ test('runDiscoveryRebuildTick (Story 15.11)', async (t) => {
     assert.strictEqual((await runQuiet(new Date('2036-03-11T05:55:00Z'))).anonymousBuilt, false, 'then it is not due');
   });
 
+  await t.test('the daily write carries the soon ids and the day count of its build', async () => {
+    await db.execute(sql`DELETE FROM discovery_buckets WHERE user_id IS NULL`);
+    await writeAnonymousBucket({ lists: { anytime: [], today: [], next7: [] }, dayAdded: [5, 0, 0], forDay: '2036-03-10', generatedAt: new Date('2036-03-10T01:00:00Z'), builtBy: 'INLINE' });
+    assert.strictEqual((await runQuiet(T_0500)).anonymousBuilt, true);
+    const [row] = await db.select().from(discoveryBuckets).where(sql`user_id IS NULL`);
+    assert.strictEqual(row.builtBy, 'DAILY');
+    assert.ok([e1, e2].every((id) => row.soonIds.includes(id)), 'the events starting on the 10th and the 12th');
+    assert.deepStrictEqual(row.dayAdded, [5, 0, 0]);
+  });
+
   await t.test('AC 6c: the write guard also lets the tick win over a newer generated_at of an earlier for_day, or of another algo_version', async () => {
     await deleteRow();
     await writeAnonymousBucket({ lists: { anytime: [], today: [], next7: [] }, forDay: '2036-03-09', generatedAt: new Date('2036-03-10T09:00:00Z'), builtBy: 'INLINE' });

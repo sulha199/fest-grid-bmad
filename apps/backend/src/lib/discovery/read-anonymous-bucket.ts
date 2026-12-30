@@ -10,7 +10,7 @@ export { setAnonymousCandidatesLoaderForTest } from './build-anonymous-bucket.js
 const LIST_KEY = { ANYTIME: 'anytime', TODAY: 'today', NEXT_7_DAYS: 'next7' } as const;
 
 function asBucket(row: AnonymousRow | null): StoredDiscoveryBucket | null {
-  return row ? { ids: row.ids, generatedAt: row.generatedAt, source: 'ANONYMOUS' } : null;
+  return row ? { ids: row.ids, generatedAt: row.generatedAt, source: 'ANONYMOUS', soonIds: row.soonIds } : null;
 }
 
 /**
@@ -30,10 +30,10 @@ async function queryAnonymousBucket(list: DiscoveryListName, { now }: { now: Dat
     if (!claim.claimed) return asBucket(old);
 
     const startedAt = Date.now();
-    const { forDay, candidates, lists } = await loadAndBuildAnonymousLists({ now });
-    const written = await writeAnonymousBucket({ lists, forDay, generatedAt: now, builtBy: 'INLINE' });
+    const { forDay, candidates, lists, soonIds, dayAdded } = await loadAndBuildAnonymousLists({ now });
+    const written = await writeAnonymousBucket({ lists, soonIds, dayAdded, forDay, generatedAt: now, builtBy: 'INLINE' });
     logAnonymousBuild({ builtBy: 'INLINE', candidates, lists, written, startedAt });
-    return { ids: lists[LIST_KEY[list]], generatedAt: now, source: 'ANONYMOUS' };
+    return { ids: lists[LIST_KEY[list]], generatedAt: now, source: 'ANONYMOUS', soonIds };
   } catch (error) {
     console.error(JSON.stringify({ event: 'discovery_anonymous_build_failed', list, message: error instanceof Error ? error.name : 'error' }));
     return asBucket(old);

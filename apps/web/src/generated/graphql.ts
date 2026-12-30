@@ -350,6 +350,7 @@ export type DiscoveryInput = {
   list: DiscoveryList;
   longitude?: InputMaybe<Scalars['Float']['input']>;
   personalized?: InputMaybe<Scalars['Boolean']['input']>;
+  seen?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
 export enum DiscoveryList {
@@ -3445,6 +3446,24 @@ export type MyReportsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
 export type MyReportsQuery = { myReports: Array<{ id: string, reason: ReportReason, status: ReportStatus, createdAt: string, event: { id: string, slug: string, eventName: string, imageUrl: string | null } }> };
+
+export type GetScoutEventIdsQueryVariables = Exact<{
+  limit?: number | null | undefined;
+  query?: EventQueryConditionInput | null | undefined;
+  timezone?: string | null | undefined;
+}>;
+
+
+export type GetScoutEventIdsQuery = { events: { hasMore: boolean, catalogueVersion: string | null, items: Array<{ id: string }> } };
+
+export type GetScoutEventsQueryVariables = Exact<{
+  limit?: number | null | undefined;
+  query?: EventQueryConditionInput | null | undefined;
+  timezone?: string | null | undefined;
+}>;
+
+
+export type GetScoutEventsQuery = { events: { hasMore: boolean, catalogueVersion: string | null, items: Array<{ id: string, eventName: string, slug: string, isFavorited: boolean, favoriteCount: number, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, highlight: string | null, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, datePrecision: DatePrecision, id: string, isMainSchedule: boolean, eventStartDate: string, eventStartTime: string | null, eventEndDate: string | null, eventEndTime: string | null, ticketPrice: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }> } };
 
 export type ScoutFilterFieldsFragment = { id: string, position: number, types: Array<EventType>, categories: Array<EventCategory>, keyword: string | null, time: ScoutTimeWindow | null, notificationRequested: boolean, createdAt: string, updatedAt: string, location: { kind: ScoutLocationKind, radiusMeters: number, locationPreferenceId: string | null, label: string | null, coordinates: { lat: number, lng: number } | null } | null };
 
@@ -7572,6 +7591,102 @@ export const useMyReportsQuery = <
       {
     queryKey: variables === undefined ? ['myReports'] : ['myReports', variables],
     queryFn: fetcher<MyReportsQuery, MyReportsQueryVariables>(client, MyReportsDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const GetScoutEventIdsDocument = new TypedDocumentString(`
+    query getScoutEventIds($limit: Int, $query: EventQueryConditionInput, $timezone: String) {
+  events(limit: $limit, query: $query, timezone: $timezone) {
+    items {
+      id
+    }
+    hasMore
+    catalogueVersion
+  }
+}
+    `);
+
+export const useGetScoutEventIdsQuery = <
+      TData = GetScoutEventIdsQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: GetScoutEventIdsQueryVariables,
+      options?: Omit<UseQueryOptions<GetScoutEventIdsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetScoutEventIdsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<GetScoutEventIdsQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['getScoutEventIds'] : ['getScoutEventIds', variables],
+    queryFn: fetcher<GetScoutEventIdsQuery, GetScoutEventIdsQueryVariables>(client, GetScoutEventIdsDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const GetScoutEventsDocument = new TypedDocumentString(`
+    query getScoutEvents($limit: Int, $query: EventQueryConditionInput, $timezone: String) {
+  events(limit: $limit, query: $query, timezone: $timezone) {
+    items {
+      id
+      eventName
+      slug
+      isFavorited
+      favoriteCount
+      imageUrl
+      durableImageUrl
+      durableThumbnailUrl
+      location
+      locationKeywords
+      types
+      categories
+      highlight
+      schedules {
+        stage
+        isDisplay
+        displayStartDate
+        displayEndDate
+        displayIsDummy
+        datePrecision
+        id
+        isMainSchedule
+        eventStartDate
+        eventStartTime
+        eventEndDate
+        eventEndTime
+        ticketPrice
+        timezone
+        timezoneStatus
+        applicableDaysOfWeek
+        locationDetails {
+          coordinates {
+            lat
+            lng
+          }
+        }
+      }
+    }
+    hasMore
+    catalogueVersion
+  }
+}
+    `);
+
+export const useGetScoutEventsQuery = <
+      TData = GetScoutEventsQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: GetScoutEventsQueryVariables,
+      options?: Omit<UseQueryOptions<GetScoutEventsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetScoutEventsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<GetScoutEventsQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['getScoutEvents'] : ['getScoutEvents', variables],
+    queryFn: fetcher<GetScoutEventsQuery, GetScoutEventsQueryVariables>(client, GetScoutEventsDocument, variables, headers),
     ...options
   }
     )};

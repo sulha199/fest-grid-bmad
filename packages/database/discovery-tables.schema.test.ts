@@ -87,7 +87,7 @@ test('no new table has a deleted_at column (AD-68 rule 6: deleted for real, outs
 
 test('the columns of the four tables are the ones of AD-64, AD-66, AD-67 and AD-68', () => {
   expect(columnsOf('discovery_buckets').sort()).toEqual(
-    ['algo_version', 'anytime_ids', 'built_by', 'created_at', 'daily_run_at', 'for_day', 'generated_at', 'id', 'next7_ids', 'today_ids', 'updated_at', 'user_id'].sort(),
+    ['algo_version', 'anytime_ids', 'area_key', 'built_by', 'created_at', 'daily_run_at', 'day_added', 'for_day', 'generated_at', 'id', 'next7_ids', 'soon_ids', 'today_ids', 'updated_at', 'user_id'].sort(),
   );
   expect(columnsOf('user_discovery_state').sort()).toEqual(
     [
@@ -104,6 +104,8 @@ test('uuid[] and date[] columns are arrays that are never null; the anonymous bu
     ['discovery_buckets', 'anytime_ids', '_uuid'],
     ['discovery_buckets', 'today_ids', '_uuid'],
     ['discovery_buckets', 'next7_ids', '_uuid'],
+    ['discovery_buckets', 'soon_ids', '_uuid'],
+    ['discovery_buckets', 'day_added', '_int4'],
     ['user_discovery_state', 'discovered_ids', '_uuid'],
     ['user_discovery_state', 'open_days', '_date'],
   ] as const) {
@@ -124,11 +126,19 @@ test('each CHECK of the migration rejects its bad value, and the limit itself is
   await inRolledBackTransaction(async (tx) => {
     const { userId, eventId } = await seedUserAndEvent(tx);
 
-    // 600 ids per bucket list: 600 stores, 601 does not.
+    // A user's list holds 600 ids, not 601; a shared list holds 2,000 ids, not 2,001.
     await tx.execute(sql`insert into discovery_buckets (user_id, anytime_ids, ${bucketDefaults}) values (${userId}, ${uuidList(600)}, ${bucketValues()})`);
-    await rejected(tx, sql`insert into discovery_buckets (anytime_ids, ${bucketDefaults}) values (${uuidList(601)}, ${bucketValues()})`, 'discovery_buckets_anytime_ids_max_check');
-    await rejected(tx, sql`insert into discovery_buckets (today_ids, ${bucketDefaults}) values (${uuidList(601)}, ${bucketValues()})`, 'discovery_buckets_today_ids_max_check');
-    await rejected(tx, sql`insert into discovery_buckets (next7_ids, ${bucketDefaults}) values (${uuidList(601)}, ${bucketValues()})`, 'discovery_buckets_next7_ids_max_check');
+    const capped = randomUUID();
+    await tx.execute(sql`insert into users (id, email) values (${capped}, ${`discovery-${capped}@example.test`})`);
+    await tx.execute(sql`delete from discovery_buckets where user_id is null`);
+    await tx.execute(sql`insert into discovery_buckets (anytime_ids, soon_ids, ${bucketDefaults}) values (${uuidList(2000)}, ${uuidList(2000)}, ${bucketValues()})`);
+    await tx.execute(sql`delete from discovery_buckets where user_id is null`);
+    for (const name of ['anytime_ids', 'today_ids', 'next7_ids']) {
+      await rejected(tx, sql`insert into discovery_buckets (user_id, ${sql.raw(name)}, ${bucketDefaults}) values (${capped}, ${uuidList(601)}, ${bucketValues()})`, `discovery_buckets_${name}_max_check`);
+      await rejected(tx, sql`insert into discovery_buckets (${sql.raw(name)}, ${bucketDefaults}) values (${uuidList(2001)}, ${bucketValues()})`, `discovery_buckets_${name}_max_check`);
+    }
+    await rejected(tx, sql`insert into discovery_buckets (soon_ids, ${bucketDefaults}) values (${uuidList(2001)}, ${bucketValues()})`, 'discovery_buckets_soon_ids_max_check');
+    await rejected(tx, sql`insert into discovery_buckets (day_added, ${bucketDefaults}) values ('{0,0}'::integer[], ${bucketValues()})`, 'discovery_buckets_day_added_check');
     await rejected(tx, sql`insert into discovery_buckets (${bucketDefaults}) values (${bucketValues('X')})`, 'discovery_buckets_built_by_check');
 
     // user_discovery_state: 7 open days and 2,000 discovered ids store, one more does not; counters never go negative.
@@ -151,13 +161,21 @@ test('each CHECK of the migration rejects its bad value, and the limit itself is
   });
 });
 
-test('at most one anonymous bucket row; at most one row per user', async () => {
+test('at most one shared bucket row (the 0114 index, kept for the previous API) and one per area; at most one row per user', async () => {
   await inRolledBackTransaction(async (tx) => {
     const { userId } = await seedUserAndEvent(tx);
     // The test database may already hold an anonymous row only if a later story seeded it; this story does not.
     await tx.execute(sql`delete from discovery_buckets where user_id is null`);
     await tx.execute(sql`insert into discovery_buckets (${bucketDefaults}) values (${bucketValues()})`);
-    await rejected(tx, sql`insert into discovery_buckets (${bucketDefaults}) values (${bucketValues()})`, 'discovery_buckets_one_anonymous_idx');
+    // Both writers' conflict targets work: the previous API's `((1))` and the current `(area_key)`.
+    await tx.execute(sql`insert into discovery_buckets (${bucketDefaults}) values (${bucketValues()}) on conflict ((1)) where user_id is null do update set updated_at = now()`);
+    await tx.execute(sql`insert into discovery_buckets (area_key, ${bucketDefaults}) values ('all', ${bucketValues()}) on conflict (area_key) where user_id is null do update set updated_at = now()`);
+    // While the 0114 index stays, a second area cannot be inserted.
+    await rejected(tx, sql`insert into discovery_buckets (area_key, ${bucketDefaults}) values ('other-area', ${bucketValues()})`, 'discovery_buckets_one_anonymous_idx');
+    // Once a later release drops it (rolled back with this transaction), there is one shared row per area.
+    await tx.execute(sql`drop index discovery_buckets_one_anonymous_idx`);
+    await tx.execute(sql`insert into discovery_buckets (area_key, ${bucketDefaults}) values ('other-area', ${bucketValues()})`);
+    await rejected(tx, sql`insert into discovery_buckets (${bucketDefaults}) values (${bucketValues()})`, 'discovery_buckets_one_shared_per_area_idx');
 
     await tx.execute(sql`insert into discovery_buckets (user_id, ${bucketDefaults}) values (${userId}, ${bucketValues()})`);
     await rejected(tx, sql`insert into discovery_buckets (user_id, ${bucketDefaults}) values (${userId}, ${bucketValues('ON_DEMAND')})`, 'discovery_buckets_user_id_unique');
@@ -256,6 +274,7 @@ test('the indexes of the History page, the 90-day delete and the "3 marks in 7 d
   expect(def('idx_event_views_event_id')).toContain('(event_id)');
   expect(def('idx_event_not_interested_event_id')).toContain('(event_id)');
   expect(def('discovery_buckets_one_anonymous_idx')).toMatch(/UNIQUE INDEX.*WHERE \(user_id IS NULL\)/);
+  expect(def('discovery_buckets_one_shared_per_area_idx')).toMatch(/UNIQUE INDEX.*\(area_key\) WHERE \(user_id IS NULL\)/);
 });
 
 test('the three built_by words of the CHECK are DISCOVERY_BUCKET_BUILT_BY, in that order', async () => {

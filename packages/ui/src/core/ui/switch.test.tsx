@@ -16,6 +16,18 @@ describe('Switch (moved from apps/web, Story 16.5)', () => {
     await userEvent.setup().click(toggle);
     expect(onCheckedChange).toHaveBeenCalledWith(true);
   });
+  // BUG-261230-6hx: the two states once shared the ink colour (`bg-primary` and `bg-input`), so only the knob moved.
+  it('gives the two states a different track fill and knob colour, and the knob no shadow', () => {
+    const { rerender } = render(<Switch aria-label="Example" checked={false} />);
+    const toggle = screen.getByRole('switch');
+    const knob = toggle.firstElementChild as HTMLElement;
+    expect(toggle).toHaveClass('data-[state=unchecked]:bg-muted', 'data-[state=unchecked]:border-ink', 'data-[state=checked]:bg-primary');
+    expect(knob).toHaveClass('data-[state=unchecked]:bg-ink', 'data-[state=checked]:bg-background');
+    expect(knob.className).not.toMatch(/shadow/);
+    expect(knob).toHaveAttribute('data-state', 'unchecked');
+    rerender(<Switch aria-label="Example" checked />);
+    expect(knob).toHaveAttribute('data-state', 'checked');
+  });
   it('does not call back when disabled', async () => {
     const onCheckedChange = vi.fn();
     render(<Switch aria-label="Example" disabled onCheckedChange={onCheckedChange} />);

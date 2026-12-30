@@ -254,6 +254,20 @@ export function buildScoutCondition(args: { filters: readonly ScoutFilterParts[]
 // scout-list-key.ts
 export function buildScoutListKey(args: { filters: readonly ScoutFilterParts[]; places: ScoutPlaces; timezone: string }): string;
 export function hasDeviceMoved(args: { from: Coordinates; to: Coordinates; filters: readonly ScoutFilterParts[] }): boolean;
+
+// scout-list-policy.ts (16.9): the rules of the list on the device; the hook only calls them
+export function isUsableCoordinates(value: unknown): value is Coordinates;   // finite, latitude -90..90, longitude -180..180; a position that fails counts as missing
+export type ScoutEntryResult = 'VALID' | 'OTHER_ACCOUNT' | 'OTHER_FILTERS' | 'OTHER_DAY';   // in this priority
+export function evaluateScoutEntry(args: { entry: { userId: string; filtersHash: string; day: string }; userId: string; filtersHash: string; day: string }): ScoutEntryResult;
+export function canCheckScoutList(args: { lastCheckedAt: number | null; now: number }): boolean;   // SCOUT_CHECK_MIN_INTERVAL_MS, equal counts
+export function shouldRefreshDevicePosition(args: { capturedAt: number | null; now: number; permission: 'granted' | 'denied' | 'prompt' | 'unsupported' }): boolean;   // older than SCOUT_POSITION_MAX_AGE_MS and granted
+export function isScoutPositionWaitOver(args: { waitStartedAt: number; now: number; waitMs: number }): boolean;   // kept; the hook's timer ends the wait unconditionally (a clock that moved back must not stretch it)
+// 16.9 follow-up round (code review): the pure rules that first sat in the hook
+export type ScoutDevicePermission = 'granted' | 'denied' | 'prompt' | 'unsupported';
+export interface ScoutListInputs<F extends ScoutFilterParts & { id: string }> { places: ScoutPlaces; problems: Map<string, ScoutFilterProblem>; usable: F[]; needsDevice: boolean }
+export function deriveScoutListInputs<F extends ScoutFilterParts & { id: string }>(args: { filters: readonly F[]; savedLocations: ScoutPlaces['savedLocations']; coordinate: unknown; permission: ScoutDevicePermission; waitOver: boolean }): ScoutListInputs<F>;   // which filters take part, which have a problem, whether the device position is still awaited
+export function pickScoutAnchor(top: string | null, oldIds: readonly string[], newIds: readonly string[]): string | null;   // the top card if the new list has it, else the first later card of the old list that it has
+export function isHeldScoutListCurrent(args: { held: { userId: string | null; filtersHash: string | null; day: string | null; devicePosition: Coordinates | null }; userId: string; filtersHash: string; day: string; devicePosition: Coordinates | null; usableFilters: readonly ScoutFilterParts[] }): boolean;   // evaluateScoutEntry + hasDeviceMoved: one rule for the first render and the check
 ```
 
 - A keyword needs at least one letter or digit after its leading `#`, else `KEYWORD_INVALID`: `#` compiles to nothing, and `%` or `_` alone would match every event (`contains` is an unescaped `ILIKE`).
@@ -461,7 +475,7 @@ compactCatalogueChanges(): Promise<number>;                                   //
 | Query key | Holds |
 |---|---|
 | `['scout-filters']` | `getMyScoutFilters` |
-| `['scout', { userId, listVersion }]` | card pages, `pageParam` = index into the ids. Pages have the shape `{ events: { items } }`, so the favorite updates (`patchListCache` in `EventDetailWrapper.tsx`) only add the prefix `['scout']` |
+| `['scout', { userId, listVersion }]` | card pages, `pageParam` = index into the ids. Pages have the shape `{ events: { items }, nextFrom? }` (`nextFrom` = where the slice after the page starts, set when empty slices were passed over; absent means `pageParam + 20`), so the favorite updates (`patchListCache` in `EventDetailWrapper.tsx`) only add the prefix `['scout']` |
 | `['feature-interests']` | `getMyFeatureInterests` |
 
 The ID search is a plain request, not a cached query. Every query is `enabled` only with a session.
@@ -494,10 +508,10 @@ interface ScoutListState {
 }
 interface ScoutListActions {
   replace(next: Pick<ScoutListState, 'userId' | 'filtersHash' | 'day' | 'catalogueVersion' | 'ids' | 'hasMore' | 'devicePosition' | 'request'>): void;
-  appendIds(ids: string[], hasMore: boolean): void;
+  appendIds(ids: string[], hasMore: boolean): void;   // skips ids already held; `hasMore` is stored only if at least one id was added
   markChecked(at: number): void;
   markReplaceOnReturn(): void;
-  clear(): void;              // memory and localStorage
+  clear(): void;              // memory (the hash memo too) and localStorage
 }
 ```
 
@@ -507,11 +521,24 @@ interface ScoutListActions {
 
 ```ts
 type ScoutListStatus = 'waiting' | 'loading' | 'ready' | 'error' | 'offline';   // waiting: filters, zone or position not settled
-function useScoutList(input: { filters: ScoutFilter[] | null; savedLocations: ScoutPlaces['savedLocations'] | null }):   // null = still loading
-  ScoutListPages & { status: ScoutListStatus; problems: ReadonlyMap<string, ScoutFilterProblem>; retry(): void };
+function useScoutList(input: {
+  filters: ScoutFilter[] | null; savedLocations: ScoutPlaces['savedLocations'] | null;   // null = still loading
+  getTopVisibleEventId?: () => string | null;   // 16.9 addition (owner, 2026-12-29): a getter, so scrolling does not re-render the hook
+}): ScoutListPages & { status: ScoutListStatus; problems: ReadonlyMap<string, ScoutFilterProblem>; retry(): void };
 function useScoutListNavigation(enabled: boolean): ScoutListPages;
-interface ScoutListPages { events: ScoutEventItem[]; hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage(): Promise<unknown> }
+interface ScoutListPages {
+  events: ScoutEventItem[]; hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage(): Promise<unknown>;
+  anchorEventId: string | null;   // 16.9 addition: the card the last replacement kept in place; set for the render of the swap, cleared at the next change
+}
 ```
+
+- **`getTopVisibleEventId` and the swap.** When a background ID search replaces the list on return, the hook takes the topmost visible card if it is in the new ids, else the first later card of the old list that is, else none. It loads the new list's card slices from the top down to the slice that holds the anchor (at most 50 reads), warms the future query key, and only then calls `replace`: one render, new order from the top, the anchor present. The page keeps the anchor at the same screen position (browser scroll anchoring) and reads `anchorEventId`.
+- **`catalogueVersion` on the client.** `null` means rebuild: a card read or search that answers `null` counts as another version, never as equal. The version kept in the store and the entry is that of the first ID search of the list; the version of a later block is not kept.
+- **Timing constants.** `SCOUT_POSITION_WAIT_MS = 5000` (how long a filter that waits for the device position waits before it counts as `DEVICE_POSITION_MISSING`) and `SCOUT_CHECK_TIMEOUT_MS = 30000` (the longest one check may take before it is given up as failed, so later return and `online` triggers are not shut out) are constants of `use-scout-list.ts`, not of the domain config.
+- **First render (follow-up round).** A held list is drawn at the first render only when the key, the viewer day and the device say it is still this list (`isHeldScoutListCurrent`); the hash of the current key is known then only from this tab's hash memo (`peekScoutListHash`, emptied by `clear()`), so a changed filter set, a new day or a moved device draws nothing until the check has run.
+- **Anchor loading bound.** Loading the slices down to the anchor has its own bound, `SCOUT_ANCHOR_LOAD_MS = 10000` (a constant of `use-scout-list.ts`, below `SCOUT_CHECK_TIMEOUT_MS`): past it the swap goes ahead with the slices loaded so far and no anchor (`anchorEventId: null`, the top of the new list). The swap also passes over empty slices, as below.
+- **Skipped slices.** A card slice that comes back with no card is passed over inside the same page read (at most 5 slices); the page then carries `nextFrom` (an optional field of the cached page, beside `events`) so the next page starts after the slices passed over.
+- **Not an element of the contract above:** without `crypto.subtle` the key text itself stands in for the hash in memory (never written, never logged).
 
 `events` leaves out what a card read no longer returned; `hasNextPage` counts ids sent, not cards. An empty `events` with `ready` means no match. After a full reload of a detail page the store is empty, so Next and Previous are hidden.
 
@@ -634,7 +661,7 @@ Types and categories use the existing `EventType` and `EventCategory`.
 |---|---|---|
 | `packages/database/schema.ts`, `migrations/` | 16.1, then 16.3 | nobody |
 | `packages/shared-types/src/scout.ts`, `coming-soon.ts` | 16.1 | later stories only add |
-| `packages/domain/src/scout/` | 16.4 | later stories only add |
+| `packages/domain/src/scout/` | 16.4 | later stories only add (16.9: `scout-list-policy.ts`) |
 | `buildEventsQueryCondition.ts` | 16.4 (the `notEnded` leaf) | nobody |
 | `event-list-conditions.ts`, `selectDisplaySchedule.ts`, `select-card-display-schedule.ts` | 16.2 | nobody |
 | `EventListView.tsx` | 16.2 (the zone prop), then 16.10 (its card mapping becomes a function both lists use) | nobody |
@@ -643,6 +670,7 @@ Types and categories use the existing `EventType` and `EventCategory`.
 | `lib/job-engine/run-job-engine-sweep.ts`; `lambdas/notifier.ts` | 16.3; 16.6 | nobody |
 | `apps/infrastructure`, `ci.yml` | 16.6 (one variable) | nobody |
 | `auth-session-provider.tsx`, `lib/state/scout-list-store.ts` | 16.9 | nobody |
+| `apps/web/src/features/scout/scout-events.graphql`, `scout-list-requests.ts`, `use-scout-list.ts`, `use-scout-list-navigation.ts` | 16.9 | 16.10 calls the two hooks |
 | `navigation-hook.ts`, `EventDetailWrapper.tsx` | 16.10 | nobody |
 | `nav-entries.ts`, `profile-menu-entries.ts`, `AppShell.tsx`, `AppShellWrapper.tsx`, `wizard-registry.ts`, `feed-content.tsx` | 16.12 | 16.2 passes the zone in `feed-content.tsx` |
 | `apps/web/src/features/scout/describe-scout-location.ts` | 16.8 | 16.10 calls it for the place part of a row's text (`describe-scout-filter.ts` never writes a second one) |

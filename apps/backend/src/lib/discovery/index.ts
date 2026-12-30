@@ -24,6 +24,7 @@ export { assertViewerInputs, viewerLocation, lookupViewerTimezone } from './disc
 export { refreshDiscoveryBucket, readDiscoveryInfo } from './refresh-discovery-bucket.js';
 export type { DiscoveryRefreshHandle, DiscoveryInfoResult } from './refresh-discovery-bucket.js';
 export { setLocationCandidatesLoaderForTest } from './order-anonymous-by-location.js';
+export { setSharedReadCacheTtlForTest } from './anonymous-read-cache.js';
 export { readAnonymousDailyRunAt } from './anonymous-bucket-store.js';
 export { runDiscoveryRebuildTick } from './daily-rebuild.js';
 export type { DiscoveryRebuildTickResult } from './daily-rebuild.js';

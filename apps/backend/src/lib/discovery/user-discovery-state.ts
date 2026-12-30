@@ -42,6 +42,14 @@ export async function resetDiscoveryState(tx: Tx, userId: string, now: Date): Pr
   `);
 }
 
+/** The ids of the events the user's lists have returned as cards (AD-66 rule 7), as recorded (not resolved to merge winners). One statement. */
+export async function readDiscoveredIds(userId: string): Promise<string[]> {
+  const rows = (await db.execute(sql`
+    SELECT to_json(discovered_ids) AS discovered_ids FROM user_discovery_state WHERE user_id = ${userId}::uuid LIMIT 1
+  `)) as unknown as Array<{ discovered_ids: string[] | null }>;
+  return rows[0]?.discovered_ids ?? [];
+}
+
 /** AD-66 rule 6 (untested start values from the PRD): at least this long between two on-demand builds of one user ... */
 export const ON_DEMAND_MIN_INTERVAL_MINUTES = 30;
 /** ... and at most this many per Asia/Jakarta day. */

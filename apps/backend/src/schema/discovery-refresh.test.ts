@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { createSchema, createYoga } from 'graphql-yoga';
 import { eq, sql } from 'drizzle-orm';
-import { userDiscoveryState, userSettings } from '@festgrid/database';
+import { events, userDiscoveryState, userSettings } from '@festgrid/database';
 import { resolvers } from './resolvers.js';
 import { db, enableQueryDebug, resetExecutedQueryCount, getExecutedQueryCount } from '../db/client.js';
 import { snapshotUserSettingsUserIds, deleteUserSettingsCreatedSince } from '../lib/test-support/user-settings-cleanup.js';
@@ -114,6 +114,48 @@ test('Mutation.refreshDiscoveryBucket (Story 15.5)', async (t) => {
     const refused = await gql(REFRESH, { tz: 'Asia/Jakarta' });
     assert.strictEqual(refused.data.refreshDiscoveryBucket.bucket.stale, true);
     assert.strictEqual((await state(capped)).onDemandCount, 6);
+  });
+
+  await t.test('a fresh row whose visible events were all discovered is rebuilt: new events first, within the 30 minutes and 6 a day', async () => {
+    // Far enough out that neither is starting soon, so a discovered one moves down.
+    const shown = await fixtures.event('used-shown', '2036-03-25');
+    const unseen = await fixtures.event('used-new', '2036-03-26');
+    const gone = await fixtures.event('used-deleted', '2036-03-27');
+    const ended = await fixtures.event('used-ended', '2036-03-01');
+    const merged = await fixtures.event('used-merged', '2036-03-28');
+    await db.update(events).set({ deletedAt: new Date('2036-03-09T00:00:00Z') }).where(eq(events.id, gone));
+    await db.update(events).set({ mergedIntoEventId: shown }).where(eq(events.id, merged));
+    const seed = async (label: string, anytime: string[], discoveredIds: string[]) => {
+      const userId = await fixtures.user(label);
+      mockUser = { userId, role: 'user' };
+      await writeUserBucket({ userId, lists: { anytime, today: [], next7: [] }, forDay: '2036-03-10', generatedAt: new Date(FIXTURE_NOW.getTime() - HOUR), builtBy: 'ON_DEMAND' });
+      await db.update(userDiscoveryState).set({ discoveredIds }).where(eq(userDiscoveryState.userId, userId));
+      return userId;
+    };
+    const stored = async (userId: string) => (await readUserBucketRow(userId, 'ANYTIME'))?.ids ?? [];
+
+    // Ended and deleted ids in the stored list, and a recorded event that was merged into `shown` since, do not block it.
+    const userId = await seed('mut-used', [shown, gone, ended], [merged]);
+    const result = await gql(REFRESH, { tz: 'Asia/Jakarta' });
+    assert.ok(!result.errors, JSON.stringify(result.errors));
+    assert.strictEqual((await state(userId)).onDemandCount, 1);
+    const rebuilt = await stored(userId);
+    assert.ok(rebuilt.includes(unseen), 'the free room takes events not yet discovered');
+    assert.ok(rebuilt.indexOf(unseen) < rebuilt.indexOf(shown), 'the discovered one is at the bottom');
+    assert.strictEqual(rebuilt[rebuilt.length - 1], shown);
+    assert.strictEqual(result.data.refreshDiscoveryBucket.bucket.stale, false);
+
+    // Used up again at once: refused inside the 30 minutes, the old row stays.
+    await db.update(userDiscoveryState).set({ discoveredIds: rebuilt }).where(eq(userDiscoveryState.userId, userId));
+    await gql(REFRESH, { tz: 'Asia/Jakarta' });
+    assert.strictEqual((await state(userId)).onDemandCount, 1);
+    assert.deepStrictEqual(await stored(userId), rebuilt);
+
+    // One visible event not yet discovered: no rebuild and no claim.
+    const other = await seed('mut-not-used', [shown, unseen], [shown]);
+    await gql(REFRESH, { tz: 'Asia/Jakarta' });
+    assert.strictEqual((await state(other)).onDemandCount, 0);
+    assert.deepStrictEqual(await stored(other), [shown, unseen]);
   });
 
   await t.test('the server switch off, or personalization off: source DATE, no ids, not stale, no build and no bucket row', async () => {

@@ -17,6 +17,7 @@ test('notifier lambda handler tests', async (t) => {
       sendScraperProviderDownAlerts: mockSendScraperProviderDownAlerts,
       deleteExpiredEventViews: async () => ({ deleted: 0 }),
       deleteExpiredScoutFilters: async () => 0,
+      deleteExpiredCollectionCopies: async () => ({ clearedRunOutputs: 0, deletedPayloads: 0 }),
     });
 
     // Verify it was invoked exactly once
@@ -36,6 +37,7 @@ test('notifier lambda handler tests', async (t) => {
       },
       deleteExpiredEventViews: async () => ({ deleted: 0 }),
       deleteExpiredScoutFilters: async () => 0,
+      deleteExpiredCollectionCopies: async () => ({ clearedRunOutputs: 0, deletedPayloads: 0 }),
     });
 
     assert.strictEqual(quotaCallCount, 1, 'Should have invoked sendQuotaWarningEmails exactly once');
@@ -55,6 +57,7 @@ test('notifier lambda handler tests', async (t) => {
         },
         deleteExpiredEventViews: async () => ({ deleted: 0 }),
         deleteExpiredScoutFilters: async () => 0,
+        deleteExpiredCollectionCopies: async () => ({ clearedRunOutputs: 0, deletedPayloads: 0 }),
       })
     );
 
@@ -74,6 +77,7 @@ test('notifier lambda handler tests', async (t) => {
         },
         deleteExpiredEventViews: async () => ({ deleted: 0 }),
         deleteExpiredScoutFilters: async () => 0,
+        deleteExpiredCollectionCopies: async () => ({ clearedRunOutputs: 0, deletedPayloads: 0 }),
       })
     );
 
@@ -99,6 +103,7 @@ test('notifier lambda handler tests', async (t) => {
           return { deleted: 0 };
         },
         deleteExpiredScoutFilters: async () => 0,
+        deleteExpiredCollectionCopies: async () => ({ clearedRunOutputs: 0, deletedPayloads: 0 }),
       })
     );
     assert.deepStrictEqual(order, ['quota', 'scraper', 'views']);
@@ -123,6 +128,7 @@ test('notifier lambda handler tests', async (t) => {
           order.push('scout');
           return 0;
         },
+        deleteExpiredCollectionCopies: async () => ({ clearedRunOutputs: 0, deletedPayloads: 0 }),
       }),
       /one or more notification sweeps threw/
     );
@@ -131,7 +137,7 @@ test('notifier lambda handler tests', async (t) => {
 
   // Story 16.6 (AD-73 rule 6, contracts 7.2 and 12.1): the 30-day delete of Scout filters is the LAST step, runs once with a Date, runs after a failure
   // of every earlier step, and its own failure fails the run only after every step ran.
-  await t.test('deleteExpiredScoutFilters runs once, last, with a now, after failures of all earlier steps', async () => {
+  await t.test('deleteExpiredScoutFilters runs once, with a now, after failures of all earlier steps', async () => {
     const order: string[] = [];
     let receivedNow: unknown;
     await assert.rejects(
@@ -140,6 +146,7 @@ test('notifier lambda handler tests', async (t) => {
         sendScraperProviderDownAlerts: async () => { order.push('scraper'); throw new Error('scraper boom'); },
         deleteExpiredEventViews: async () => { order.push('views'); throw new Error('views boom'); },
         deleteExpiredScoutFilters: async (args: { now: Date }) => { order.push('scout'); receivedNow = args.now; return 0; },
+        deleteExpiredCollectionCopies: async () => ({ clearedRunOutputs: 0, deletedPayloads: 0 }),
       })
     );
     assert.deepStrictEqual(order, ['quota', 'scraper', 'views', 'scout']);
@@ -154,6 +161,7 @@ test('notifier lambda handler tests', async (t) => {
         sendScraperProviderDownAlerts: async () => { order.push('scraper'); },
         deleteExpiredEventViews: async () => { order.push('views'); return { deleted: 0 }; },
         deleteExpiredScoutFilters: async () => { order.push('scout'); throw new Error('scout boom'); },
+        deleteExpiredCollectionCopies: async () => ({ clearedRunOutputs: 0, deletedPayloads: 0 }),
       }),
       /one or more notification sweeps threw/
     );
@@ -167,8 +175,27 @@ test('notifier lambda handler tests', async (t) => {
       sendScraperProviderDownAlerts: async () => {},
       deleteExpiredEventViews: async () => ({ deleted: 0 }),
       deleteExpiredScoutFilters: async () => { scout++; return 0; },
+      deleteExpiredCollectionCopies: async () => ({ clearedRunOutputs: 0, deletedPayloads: 0 }),
     });
     assert.strictEqual(scout, 1);
+  });
+
+  // FIND-261227-emq, BUG-261220-zhp: the collection-copy clearing is the last step.
+  await t.test('deleteExpiredCollectionCopies runs last with a now, after failures of earlier steps, and its failure fails the run', async () => {
+    const order: string[] = [];
+    let receivedNow: unknown;
+    await assert.rejects(
+      handler({} as any, {} as any, {
+        sendQuotaWarningEmails: async () => { order.push('quota'); },
+        sendScraperProviderDownAlerts: async () => { order.push('scraper'); },
+        deleteExpiredEventViews: async () => { order.push('views'); return { deleted: 0 }; },
+        deleteExpiredScoutFilters: async () => { order.push('scout'); throw new Error('scout boom'); },
+        deleteExpiredCollectionCopies: async (args: { now: Date }) => { order.push('copies'); receivedNow = args.now; throw new Error('copies boom'); },
+      }),
+      /one or more notification sweeps threw/
+    );
+    assert.deepStrictEqual(order, ['quota', 'scraper', 'views', 'scout', 'copies']);
+    assert.ok(receivedNow instanceof Date);
   });
 
   // Story 15.11 (AD-67 rule 5, AC 3 and 6b): the discovery-rebuild branch returns before the sweeps and never throws.
@@ -184,6 +211,7 @@ test('notifier lambda handler tests', async (t) => {
       sendScraperProviderDownAlerts: async () => { sweeps++; },
       deleteExpiredEventViews: async () => { sweeps++; return { deleted: 0 }; },
       deleteExpiredScoutFilters: async () => { sweeps++; return 0; },
+      deleteExpiredCollectionCopies: async () => ({ clearedRunOutputs: 0, deletedPayloads: 0 }),
     });
     assert.strictEqual(calls.length, 1);
     assert.ok(calls[0].now instanceof Date);
@@ -215,6 +243,7 @@ test('notifier lambda handler tests', async (t) => {
       sendScraperProviderDownAlerts: async () => {},
       deleteExpiredEventViews: async () => ({ deleted: 0 }),
       deleteExpiredScoutFilters: async () => 0,
+      deleteExpiredCollectionCopies: async () => ({ clearedRunOutputs: 0, deletedPayloads: 0 }),
     });
     assert.deepStrictEqual([ticks, quota], [0, 1]);
   });

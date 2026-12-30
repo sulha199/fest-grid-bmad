@@ -1,4 +1,4 @@
--- Story 13.1 part A (Epic 13, AD-63): event groups. Hand-edited like 0116 and 0117 (drizzle-kit drops the WHERE of an index and row level
+-- Story 13.1 part A (Epic 13, AD-63): event groups. Numbered 0120 after the merge of master (0119 is the discovery shared bucket). Hand-edited like 0116 and 0117 (drizzle-kit drops the WHERE of an index and row level
 -- security): ENABLE ROW LEVEL SECURITY on event_groups and the three partial indexes below are not in the generated output. All new
 -- columns start NULL and no row is backfilled; every detector ships off, so nothing writes event_groups until the owner sets a switch.
 -- `event_merges.loser_prior_group_id` has no foreign key on purpose (ids only, like the other journal columns). Plain Postgres 16 runs it.

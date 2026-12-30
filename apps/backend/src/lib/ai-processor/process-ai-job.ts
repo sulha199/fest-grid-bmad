@@ -41,7 +41,7 @@ import { db } from '../../db/client.js';
 import { eq } from 'drizzle-orm';
 import { socialMediaAccountProfiles, posts } from '@festgrid/database';
 import { assignExtractionOrdinals } from '@festgrid/domain';
-import { scrubPostText, stripMalformedLocationKeywords, applyMonthPrecision, formatMonthPrecisionLog } from '@festgrid/domain/events';
+import { scrubPostText, stripMalformedLocationKeywords, applyMonthPrecision, formatMonthPrecisionLog, repairScheduleEndDates } from '@festgrid/domain/events';
 import { runPostExtractionCall } from './post-extraction-call.js';
 import { runTierMergeStep } from './tier-merge-step.js';
 import { writeExtractionAuditLog } from './write-extraction-audit-log.js';
@@ -261,17 +261,19 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
     totalFaceDetectionCount,
     unreadImageUrls,
     firstWindowImageCount,
-  } = await buildGeminiExtractionRequest(
-    message,
-    env.blurFacesBeforeAi
+    decodedQrPayloads,
+  } = await buildGeminiExtractionRequest(message, {
+    ...(env.blurFacesBeforeAi
       ? {
           blurFacesBeforeAi: {
             isOwnerOptedIn: isPublisherOptedIn,
             getRemainingTimeInMillis: deps?.getRemainingTimeInMillis,
           },
         }
-      : undefined
-  );
+      : {}),
+    // Story 12.2 (AD-57 Rule 4): decode QR codes only behind the switch (off by default); with it off the options are exactly what they were.
+    ...(env.qrDecodeEnabled ? { qrDecode: { getRemainingTimeInMillis: deps?.getRemainingTimeInMillis } } : {}),
+  });
 
   // 3. Call Gemini via AI Gateway
   let result: Awaited<ReturnType<typeof callGeminiSeam>>;
@@ -375,9 +377,17 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
   // Story 11.34 (FR147): month-only dates. Code, not the model, makes a row marked `month` one whole month with no times, here and before the
   // per-post cap and the post-extraction call (the stepped path and the re-extract preview call the same function at their own validation).
   const monthPrecision = applyMonthPrecision(payload.events);
-  payload.events = monthPrecision.events;
   const monthPrecisionLog = formatMonthPrecisionLog('processAiJob', message.postId, monthPrecision.counts);
   if (monthPrecisionLog) console.info(monthPrecisionLog);
+
+  // An end date before the start would fail the insert and lose the post; it is repaired here, so the thumbnail relevance below also
+  // reads the repaired day. After the month rule, which replaces both dates of a month row (the stepped path and the re-extract preview
+  // keep the same order).
+  const endDates = repairScheduleEndDates(monthPrecision.events);
+  payload.events = endDates.events;
+  if (endDates.counts.moved || endDates.counts.dropped) {
+    console.warn(`[processAiJob] schedule-end-date post=${message.postId} moved=${endDates.counts.moved} dropped=${endDates.counts.dropped}`);
+  }
 
   // AD-46 Rule 2: one greppable line with the advisory post plan, when the model gave one. Log-only here: the
   // continue decision that reads it is a later slice.
@@ -572,6 +582,8 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
       sourcePostText: message.content,
       // Story 12.8 (D4): the count after the per-post cap; one event only gets its registration phones.
       postEventCount: events.length,
+      // Story 12.2: a post that goes on in steps (slides beyond the carousel cap) cannot know its final event count, so it attaches no decoded link.
+      decodedQrPayloads: env.cursorExtractionEnabled && unreadImageUrls.length > 0 ? undefined : decodedQrPayloads,
       geocodeSession,
     });
     eventMessages.push(eventMessage);

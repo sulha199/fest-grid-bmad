@@ -63,7 +63,7 @@ vi.mock("@/components/providers/auth-session-provider", () => ({
 }))
 
 vi.mock("next-intl", () => ({
-  useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}`,
+  useTranslations: (namespace: string) => Object.assign((key: string) => `${namespace}.${key}`, { raw: (key: string) => `${namespace}.${key}` }),
   useLocale: () => "en",
 }))
 

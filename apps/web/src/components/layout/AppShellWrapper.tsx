@@ -16,7 +16,7 @@ import { useAmbientCapabilityAskSlot, AmbientCapabilityAskParticipant } from '@/
 import { useAmbientCapabilityAskSlotStore } from '@/lib/state/ambient-capability-ask-slot-store';
 import { useViewerLocation } from '@/lib/hooks/useViewerLocation';
 import { usePwaInstallPrompt } from '@/lib/hooks/usePwaInstallPrompt';
-import { usePostHog } from '@festgrid/analytics';
+import { usePostHog, isAnalyticsConfigured, requestAnalyticsChoice, useAnalyticsConsent } from '@festgrid/analytics';
 import { useJobsFinishedCount } from '@/features/jobs/use-jobs-notice';
 
 // Any route under /wizard is excluded from the PWA install banner (AC12) — not
@@ -105,9 +105,12 @@ export function AppShellWrapper({ children }: { children: ReactNode }) {
   // priority order (index 0 highest) — 'location' before 'pwa-install', per
   // Story 0.39's fixed ordering (AC11). AC12 — never eligible on the
   // onboarding wizard route.
+  // FIND-261227-9k2: one question at a time. The asks wait until the analytics banner is answered (where there is one).
+  const analyticsConsent = useAnalyticsConsent();
+  const isAnalyticsQuestionOpen = isAnalyticsConfigured() && !analyticsConsent;
   const ambientAskParticipants: AmbientCapabilityAskParticipant[] = [
-    { id: 'location', canShow: canShowLocationAsk },
-    { id: 'pwa-install', canShow: canShowPwaInstallAsk && !isWizardRoute },
+    { id: 'location', canShow: !isAnalyticsQuestionOpen && canShowLocationAsk },
+    { id: 'pwa-install', canShow: !isAnalyticsQuestionOpen && canShowPwaInstallAsk && !isWizardRoute },
   ];
   const ambientAskWinnerId = useAmbientCapabilityAskSlot(ambientAskParticipants);
 
@@ -250,6 +253,7 @@ export function AppShellWrapper({ children }: { children: ReactNode }) {
     language: tUserMenu('language'),
     terms: tUserMenu('terms'),
     privacy: tUserMenu('privacy'),
+    analyticsChoice: tUserMenu('analyticsChoice'),
   };
 
   return (
@@ -272,6 +276,7 @@ export function AppShellWrapper({ children }: { children: ReactNode }) {
         moderatorPendingLabel={moderatorPendingItemCount > 0 ? tUserMenu('moderatorPendingLabel', { count: moderatorPendingItemCount }) : undefined}
         onSignOut={signOut}
         userMenuLabels={userMenuLabels}
+        onOpenAnalyticsChoice={isAnalyticsConfigured() ? requestAnalyticsChoice : undefined}
         languageOptions={languageOptions}
         currentLanguage={locale}
         onSelectLanguage={(code) => switchLocale(pathname, code)}

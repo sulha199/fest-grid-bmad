@@ -328,6 +328,7 @@ export type DiscoveryInput = {
   list: DiscoveryList;
   longitude?: InputMaybe<Scalars['Float']['input']>;
   personalized?: InputMaybe<Scalars['Boolean']['input']>;
+  seen?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
 export type DiscoveryList =

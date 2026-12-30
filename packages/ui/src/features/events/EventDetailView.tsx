@@ -349,6 +349,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                   group={group}
                   locale={locale}
                   seeAllLabel={labels.relatedEventsSeeAllLabel}
+                  cardLabels={labels.relatedCardLabels}
                   monthStatusLabels={{
                     statusUpcoming: labels.scheduleStatusMonthUpcoming,
                     statusThisMonth: labels.scheduleStatusThisMonth,
@@ -384,6 +385,7 @@ interface RelatedEventsGroupSectionProps {
   seeAllLabel?: (count: number) => string;
   /** Story 11.33: the pill words of a `month` row (the detail badge words, owner 2026-12-24). */
   monthStatusLabels?: EventStatusLabels;
+  cardLabels?: EventDetailViewLabels['relatedCardLabels'];
   onRelatedEventClick?: (event: EventDetailViewRelatedEvent) => void;
 }
 
@@ -400,6 +402,7 @@ const RelatedEventsGroupSection: React.FC<RelatedEventsGroupSectionProps> = ({
   locale,
   seeAllLabel,
   monthStatusLabels,
+  cardLabels,
   onRelatedEventClick,
 }) => {
   // Ended events are hidden and the rest ordered happening-now-first (see
@@ -453,7 +456,7 @@ const RelatedEventsGroupSection: React.FC<RelatedEventsGroupSectionProps> = ({
                 event.eventStartTime,
                 event.eventEndDate,
                 event.eventEndTime,
-                'till'
+                cardLabels?.tillLabel ?? 'till'
               );
               const isMultiDayRun = !monthDate && (event.eventEndDate ?? event.eventStartDate) !== event.eventStartDate;
 
@@ -472,13 +475,15 @@ const RelatedEventsGroupSection: React.FC<RelatedEventsGroupSectionProps> = ({
                     eventEndDate={event.eventEndDate}
                     eventEndTime={event.eventEndTime}
                     monthDate={monthDate}
-                    statusLabels={monthDate ? monthStatusLabels : undefined}
+                    statusLabels={monthDate ? monthStatusLabels : cardLabels}
                     imageUrl={event.imageUrl || undefined}
                     imageFallbackUrl={event.imageFallbackUrl}
                     isFavorited={event.isFavorited}
                     favoriteCount={event.favoriteCount}
                     isAddedToCalendar={event.isAddedToCalendar}
                     applicableDaysOfWeek={event.applicableDaysOfWeek}
+                    dayOfWeekLabels={cardLabels?.dayOfWeekLabels}
+                    repeatBadgeAriaLabel={cardLabels?.repeatBadgeAriaLabel}
                     locale={locale}
                     timezone={undefined}
                     showArrow

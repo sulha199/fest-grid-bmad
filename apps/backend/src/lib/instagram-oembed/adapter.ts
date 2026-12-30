@@ -9,8 +9,11 @@ export const INSTAGRAM_OEMBED_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 const INSTAGRAM_OEMBED_ENDPOINT = 'https://graph.facebook.com/v25.0/instagram_oembed';
 export const INSTAGRAM_OEMBED_TIMEOUT_MS = 8000;
-// How long a timeout or a network error is remembered, so that repeated views of one post do not each wait and call again.
+// How long a passing failure (timeout, network error, rate limit, server error) is remembered, so that repeated views of one post do
+// not each wait and call again.
 export const INSTAGRAM_OEMBED_FAILURE_TTL_MS = 2 * 60 * 1000;
+// Graph API error codes of a rate limit (app, user, page, custom). Checked beside the HTTP status, because a limit is not always a 429.
+const META_RATE_LIMIT_ERROR_CODES = new Set([4, 17, 32, 613]);
 
 /**
  * Resolves a post URL to its Instagram oEmbed HTML via Meta's tokenless oEmbed endpoint
@@ -19,7 +22,8 @@ export const INSTAGRAM_OEMBED_FAILURE_TTL_MS = 2 * 60 * 1000;
  * exception resolves to `{ status: 'UNAVAILABLE' }` rather than propagating -- mirroring
  * rehostPostImage's failure-handling pattern (log via console.error, never throw).
  *
- * What Meta answered is cached for a day; a timeout or a network error is not an answer, so it is cached only briefly.
+ * What Meta answered about the post is cached for a day. A timeout, a network error, a rate limit or a server error says nothing about
+ * the post, so it is cached only briefly.
  */
 export async function resolveInstagramOEmbed(postUrl: string): Promise<InstagramOEmbedAdapterResult> {
   const cached = await getCachedEmbed(postUrl);
@@ -36,7 +40,7 @@ export async function resolveInstagramOEmbed(postUrl: string): Promise<Instagram
     // script would be redundant — and omitting it keeps the cached payload and the GraphQL
     // wire smaller. No behavior change: the embed still renders via the separately-loaded script.
     const url = `${INSTAGRAM_OEMBED_ENDPOINT}?url=${encodeURIComponent(postUrl)}&omitscript=true`;
-    result = await trackExternalCall('oembed', fetchOEmbed(url));
+    ({ result, ttlMs } = await trackExternalCall('oembed', fetchOEmbed(url)));
   } catch (error) {
     console.error(`Instagram oEmbed resolution failed for post URL ${postUrl}:`, error);
     result = { status: 'UNAVAILABLE' };
@@ -51,13 +55,36 @@ export async function resolveInstagramOEmbed(postUrl: string): Promise<Instagram
   return result;
 }
 
-async function fetchOEmbed(url: string): Promise<InstagramOEmbedAdapterResult> {
+async function fetchOEmbed(url: string): Promise<{ result: InstagramOEmbedAdapterResult; ttlMs: number }> {
   // The signal also covers reading the body.
   const response = await fetch(url, { signal: AbortSignal.timeout(INSTAGRAM_OEMBED_TIMEOUT_MS) });
   if (!response.ok) {
-    return { status: 'UNAVAILABLE' };
+    const passing = await isPassingFailure(response);
+    if (passing) {
+      console.error(`Instagram oEmbed answered a passing failure (HTTP ${response.status})`);
+    }
+    return { result: { status: 'UNAVAILABLE' }, ttlMs: passing ? INSTAGRAM_OEMBED_FAILURE_TTL_MS : INSTAGRAM_OEMBED_CACHE_TTL_MS };
   }
   const body = await response.json();
   const html = body?.html;
-  return typeof html === 'string' && html.length > 0 ? { status: 'AVAILABLE', html } : { status: 'UNAVAILABLE' };
+  const result: InstagramOEmbedAdapterResult =
+    typeof html === 'string' && html.length > 0 ? { status: 'AVAILABLE', html } : { status: 'UNAVAILABLE' };
+  return { result, ttlMs: INSTAGRAM_OEMBED_CACHE_TTL_MS };
+}
+
+/** Whether a non-2xx answer is about the moment (rate limit, server trouble) and not about the post. */
+async function isPassingFailure(response: Response): Promise<boolean> {
+  if (response.status === 429 || response.status >= 500) {
+    return true;
+  }
+  let body: { error?: { code?: number; is_transient?: boolean } } | null;
+  try {
+    body = (await response.json()) as typeof body;
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return false;
+    }
+    throw error;
+  }
+  return body?.error?.is_transient === true || META_RATE_LIMIT_ERROR_CODES.has(body?.error?.code ?? 0);
 }

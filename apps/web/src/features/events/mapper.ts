@@ -2,6 +2,7 @@ import { GetEventBySlugQuery, GetMySubscriptionsQuery } from '@/generated/graphq
 import { EventDetailViewProps, ScheduleDetail, EventDetailViewLabels, EventActionPanelLabels, RegistrationSheetLabels, EventTiersSectionLabels, EventDetailViewCoauthor, EventDetailViewSourcePost } from '@festgrid/ui';
 import { useTranslations } from 'next-intl';
 import { buildAccountHref } from '@festgrid/domain/scraper';
+import { DayOfWeek as DomainDayOfWeek } from '@festgrid/domain/events';
 
 /**
  * The coordinate of the event's own place (owner request 2026-12-24, distance in the place pills). The event has no coordinate of its own: it is the
@@ -67,6 +68,8 @@ export function useEventTiersSectionLabels(): EventTiersSectionLabels {
 
 export function useEventDetailViewLabels(): EventDetailViewLabels {
   const t = useTranslations('EventDetailsPage');
+  const tEventCard = useTranslations('EventCard');
+  const tDayOfWeek = useTranslations('DayOfWeek');
   return {
     loadingText: t('loadingText'),
     errorText: t('errorText'),
@@ -111,6 +114,20 @@ export function useEventDetailViewLabels(): EventDetailViewLabels {
     sourcePostsPrimaryLabel: t('sourcePostsPrimaryLabel'),
     relatedEventsSeeAllLabel: (count: number) => t('relatedEventsSeeAllLabel', { count }),
     relatedEventsSectionAriaLabel: t('relatedEventsSectionAriaLabel'),
+    // BUG-261224-wu4: the related cards say the same words as the list cards, from the same keys. `raw`: the view fills `{time}` and `{n}`.
+    relatedCardLabels: {
+      tillLabel: tEventCard('tillLabel'),
+      tomorrow: tEventCard('tomorrow'),
+      statusEnded: tEventCard('statusEnded'),
+      statusHappeningNow: tEventCard('statusHappeningNow'),
+      statusEndsToday: tEventCard('statusEndsToday'),
+      statusEndsAt: tEventCard.raw('statusEndsAt'),
+      statusInHours: tEventCard.raw('statusInHours'),
+      statusInDays: tEventCard.raw('statusInDays'),
+      statusUpcoming: tEventCard('statusUpcoming'),
+      dayOfWeekLabels: Object.fromEntries(Object.values(DomainDayOfWeek).map((day) => [day, tDayOfWeek(day)])),
+      repeatBadgeAriaLabel: (days: string[]) => tEventCard('repeatsOn', { days: days.join(', ') }),
+    },
     // Story 11.25 (PB1 to PB9): the page body.
     highlightsHeading: t('highlightsHeading'),
     aboutHeading: t('aboutHeading'),

@@ -838,12 +838,20 @@ describe('HomeContent - Story 11.28 (the three new values are offered)', () => {
     expect(screen.getByText('Nature & Adventure')).toBeInTheDocument();
   });
 
-  // Story 11.39: PUBLIC_SERVICE is held out of the offering lists (the label and the display stay); Story 11.40 lifts the hold.
-  it('does not offer Public Service as a type while the web hold is on', async () => {
+  // Story 11.40: the Story 11.39 web hold on PUBLIC_SERVICE is lifted; the type is offered and a pick reaches the query.
+  it('offers Public Service as a type', async () => {
     const user = userEvent.setup();
     await openAccordion(user, /^Type/);
     expect(await screen.findByText('Competition')).toBeInTheDocument();
-    expect(screen.queryByText('Public Service')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Public Service' })).toBeInTheDocument();
+  });
+
+  it('picking the type Public Service reaches the query as PUBLIC_SERVICE', async () => {
+    const user = userEvent.setup();
+    await openAccordion(user, /^Type/);
+    mockRequestSpy.mockClear();
+    await user.click(await screen.findByRole('button', { name: 'Public Service' }));
+    await waitFor(() => expect(JSON.stringify(mockRequestSpy.mock.calls.at(-1)?.[1]?.query)).toContain('PUBLIC_SERVICE'));
   });
 
   it('picking the type Activity reaches the query', async () => {
@@ -863,6 +871,43 @@ describe('HomeContent - Story 11.28 (the three new values are offered)', () => {
     mockRequestSpy.mockClear();
     await user.click(await screen.findByRole('button', { name: label }));
     await waitFor(() => expect(JSON.stringify(mockRequestSpy.mock.calls.at(-1)?.[1]?.query)).toContain(value));
+  });
+});
+
+describe('HomeContent - Story 11.40 (a Public Service event is shown mixed with the others)', () => {
+  const eventAt = (n: number, types: string[]) => ({
+    id: `evt-mixed-${n}`,
+    eventName: `Fictional Mixed Event ${n}`,
+    slug: `fictional-mixed-event-${n}`,
+    isFavorited: false,
+    imageUrl: null,
+    location: 'Location 1',
+    types,
+    categories: ['MUSIC'],
+    schedules: [
+      { id: `evt-mixed-${n}-schedule`, isMainSchedule: true, eventStartDate: new Date('2026-08-12T12:00:00Z').toISOString(), ticketPrice: '100' },
+    ],
+  });
+
+  it('renders it as an ordinary card at its returned position, with no default condition that would exclude it', async () => {
+    mockEventsItems = [eventAt(1, ['FESTIVAL']), eventAt(2, ['PUBLIC_SERVICE']), eventAt(3, ['WORKSHOP'])];
+    renderWithProviders();
+    await waitFor(() => expect(screen.getByText('Fictional Mixed Event 2')).toBeInTheDocument());
+
+    const titles = ['Fictional Mixed Event 1', 'Fictional Mixed Event 2', 'Fictional Mixed Event 3'].map((name) => screen.getByText(name));
+    expect(titles[0].compareDocumentPosition(titles[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(titles[1].compareDocumentPosition(titles[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Same card markup as its neighbours: each title sits in an article card, and the cards are three distinct elements.
+    const cards = titles.map((title) => title.closest('article'));
+    expect(cards.every((card) => card !== null)).toBe(true);
+    expect(new Set(cards).size).toBe(3);
+
+    const listCall = mockRequestSpy.mock.calls.find((args: any[]) => args[1]?.timezone);
+    const serialized = JSON.stringify(listCall?.[1]);
+    expect(serialized).toContain('"timezone"');
+    expect(serialized).not.toContain('PUBLIC_SERVICE');
+    expect(serialized).not.toContain('"types"');
+    expect(serialized).not.toContain('"categories"');
   });
 });
 
