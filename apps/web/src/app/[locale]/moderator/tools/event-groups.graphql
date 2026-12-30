@@ -1,0 +1,91 @@
+# Story 13.1 part B (AC 16): the "Event groups" tab. Moderators only. No field names the core name, the activity type or the series key (AD-63 Rule 8).
+query ModeratorEventGroups($first: Int, $after: String) {
+  moderatorEventGroups(first: $first, after: $after) {
+    edges {
+      node {
+        id
+        name
+        kind
+        source
+        status
+        needsReview
+        memberCount
+        windowStartDate
+        windowEndDate
+      }
+      cursor
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+query ModeratorEventGroup($id: ID!) {
+  moderatorEventGroup(id: $id) {
+    id
+    name
+    kind
+    source
+    status
+    needsReview
+    memberCount
+    windowStartDate
+    windowEndDate
+    anchorEvent {
+      id
+      slug
+      eventName
+    }
+    members {
+      id
+      slug
+      eventName
+      location
+      schedules {
+        id
+        isMainSchedule
+        eventStartDate
+        eventEndDate
+      }
+    }
+  }
+}
+
+mutation DetachEventFromGroup($eventId: ID!) {
+  detachEventFromGroup(eventId: $eventId) {
+    id
+    status
+    memberCount
+  }
+}
+
+mutation RenameEventGroup($id: ID!, $name: String!) {
+  renameEventGroup(id: $id, name: $name) {
+    id
+    name
+  }
+}
+
+mutation ChangeEventGroupKind($id: ID!, $kind: EventGroupKind!) {
+  changeEventGroupKind(id: $id, kind: $kind) {
+    id
+    kind
+  }
+}
+
+mutation DissolveEventGroup($id: ID!) {
+  dissolveEventGroup(id: $id) {
+    id
+    status
+    memberCount
+  }
+}
+
+mutation MarkEventGroupReviewed($id: ID!) {
+  markEventGroupReviewed(id: $id) {
+    id
+    needsReview
+  }
+}
