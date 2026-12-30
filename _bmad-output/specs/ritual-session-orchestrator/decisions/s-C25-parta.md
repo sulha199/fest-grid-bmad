@@ -30,3 +30,10 @@ Start condition checked by the root on 2026-12-30: `resolve-slice` accepts C25; 
 - This batch builds the API half only: `setScoutFilterNotification`, the sync of the `scout_filter_notification` entry in `feature_interests` (bell on and off, delete and restore of a filter, two changes at once) and their tests. NOT in this batch: the bell button, the popup wiring, the editor and row changes, analytics events in the web, translations, and any client call or new `.graphql` document in `apps/web` (the regenerated, committed types file is allowed). They stay unchecked tasks of the story file for part B. (root, applying the split above)
 - Status after dev: in-progress
 - Status after review: in-progress
+
+### Owner answers, 2026-12-30
+
+- Notifications are a PRO feature and are not built now; only the button is built: "the notification is pro feature, dont build now. We only build the button". Nothing is sent. (owner, 2026-12-30, chat of the root session)
+- The popup's switch is **per filter**: it turns that filter's bell on or off, and the state is saved with the filter. The story stays as written in `epics.md` and PRD 3.23 ("Notification Bell on Each Filter"); `setScoutFilterNotification` is built. (owner, 2026-12-30, question of the root session; `mockups/04-bell-on-off.png`)
+- The bell button of each Scout filter shows the **PRO** mark. The approved mockup shows a plain bell, so this is an addition. It is web work (part B), and part B updates the documents that describe the bell's look. (owner, 2026-12-30, question of the root session)
+- `setScoutFilterNotification` gets **no** per-user rate limit in this story; no new budget constant. (root reading of the owner's "only build the button", on the question of the story-writing child)
