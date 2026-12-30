@@ -219,6 +219,12 @@ describe('WCAG automated ratchet, shared components', () => {
       expect(screen.getByText('Account Settings')).toBeInTheDocument();
       await expectNoViolations(document.body);
     });
+    it('signed out, with the analytics choice entry (FIND-261227-9k2)', async () => {
+      const labels = { ...(menuProps as { labels: Record<string, string> }).labels, analyticsChoice: 'Analytics choice' };
+      render(<UserMenu {...({ ...menuProps, labels, isAuthenticated: false, loginHref: '/login', onOpenAnalyticsChoice: vi.fn() } as unknown as React.ComponentProps<typeof UserMenu>)} />);
+      expect(screen.getByRole('button', { name: 'Analytics choice' })).toBeInTheDocument();
+      await expectNoViolations(document.body);
+    });
   });
 
   describe('correction form (event detail popup)', () => {

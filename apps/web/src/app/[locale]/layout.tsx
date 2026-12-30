@@ -122,6 +122,8 @@ export default async function RootLayout({
                       locale={localeIntlTagMap[locale] ?? locale}
                       timezone={timezoneIntlMap[locale]}
                     >
+                      {/* Before the page in the DOM, so keyboard and screen reader users meet the question first (it is positioned fixed). */}
+                      <AnalyticsConsentBanner />
                       <LocationNotSpecifiedProvider>
                         <ViewerCoordinateStoreProvider>
                           <JobAnnouncerProvider>
@@ -134,7 +136,6 @@ export default async function RootLayout({
                       </LocationNotSpecifiedProvider>
                       <SoftDeleteToaster />
                       <ConsentGate />
-                      <AnalyticsConsentBanner />
                     </ScopedLocaleProvider>
                     </LoginPromptProvider>
                   </AuthSessionProvider>
