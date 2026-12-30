@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<!-- Draft mockup (2026-12-30), from the owner's wireframe: a header with a search icon, a search mode that holds every filter, and a
+     results state. Not a parity contract yet. All events, performers and venues are fictional. The fictional "today" is 30 Dec 2026. -->
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup FestDaily: cari dan filter</title>
+<meta name="claude:search" content="A clickable neobrutalist mockup of the FestDaily event list header, search mode and filters, in Indonesian, with fictional events. Tap the magnifier to search, pick a time, place, event type or topic, and see the results.">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fdfcf0;--ink:#111;--card:#fff;--brand:#ffde59;--coral:#ff5a43;--red:#d81313;--muted:#404040}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{background:var(--bg) radial-gradient(#11111122 1px,transparent 1px) 0 0/16px 16px;color:var(--ink);font-family:'Space Grotesk',system-ui,sans-serif;font-weight:500}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--card);border:0}
+button:focus-visible,input:focus-visible{outline:3px solid #2b59ff;outline-offset:2px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mono{font-family:'JetBrains Mono',monospace;font-weight:700}
+.box{border:2px solid var(--ink);border-radius:8px;background:var(--card);box-shadow:4px 4px 0 var(--ink)}
+.sq{position:relative;width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;border:2px solid var(--ink);border-radius:6px;box-shadow:2px 2px 0 var(--ink)}
+.sq:active,.btn:active{transform:translate(1px,1px);box-shadow:none}
+.wrap{max-width:720px;margin:0 auto;padding:8px 12px 110px}
+header{position:sticky;top:8px;z-index:10}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 12px}
+.logo{width:44px;height:44px;flex:none;border:2px solid var(--ink);border-radius:6px;background:var(--coral);box-shadow:2px 2px 0 var(--ink);display:grid;grid-template-columns:10px 10px;gap:4px;place-content:center}
+.logo i{width:10px;height:10px;border-radius:50%;background:var(--ink)}.logo i:nth-child(2){background:var(--brand)}
+.name{flex:1;font-size:18px;font-weight:700;min-width:0}.name span{font-weight:500}
+.badge{position:absolute;top:-8px;right:-8px;min-width:20px;height:20px;padding:0 4px;border:2px solid var(--ink);border-radius:6px;background:var(--red);color:#fff;font-size:11px;line-height:16px;text-align:center}
+.field{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:44px;padding:0 4px 0 10px;border:2px solid var(--ink);border-radius:6px;background:var(--card)}
+.field input{flex:1;min-width:0;border:0;outline:0;background:none;font-size:16px}
+.field button{width:36px;height:36px;display:grid;place-items:center}
+.field:focus-within{box-shadow:0 0 0 3px var(--brand)}
+.active{display:flex;gap:8px;overflow-x:auto;padding:0 12px 10px}
+.tag{flex:none;display:flex;align-items:center;gap:6px;min-height:36px;padding:0 10px;border:2px solid var(--ink);border-radius:6px;background:var(--brand);font-size:12px;font-weight:700}
+.tag.edit{background:var(--card)}
+.title{display:flex;align-items:center;gap:8px;margin:20px 2px 14px;font-size:20px;font-weight:700}
+.count{font-size:12px;border:2px solid var(--ink);border-radius:6px;background:var(--coral);padding:1px 8px;transform:rotate(-2deg)}
+.group{margin:18px 2px 10px;font-size:12px;text-transform:uppercase;color:var(--muted)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid.one{grid-template-columns:1fr}
+.card{overflow:hidden;min-width:0}
+.pic{aspect-ratio:4/3;border-bottom:2px solid var(--ink);background:repeating-linear-gradient(45deg,#11111114 0 8px,transparent 8px 16px);position:relative}
+.pill{position:absolute;top:8px;left:8px;border:2px solid var(--ink);border-radius:999px;padding:1px 8px;font-size:10px;transform:rotate(-3deg)}
+.body{padding:8px 10px 10px}.body .when{font-size:10px;color:var(--muted)}.body h3{font-size:14px;margin:3px 0}.body p{font-size:11px;color:var(--muted)}
+.match{margin-top:6px;padding:4px 6px;border:2px dashed var(--ink);border-radius:6px;font-size:11px;background:#fff6c2}
+.empty{padding:28px;text-align:center}
+nav{position:fixed;left:12px;right:12px;bottom:12px;max-width:560px;margin:auto;height:70px;display:flex;background:var(--ink);color:var(--bg);border-radius:10px;padding:6px;z-index:5}
+nav div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:700;border-radius:6px}
+nav div.on{background:var(--brand);color:var(--ink)}
+/* search mode: one surface holds search and every filter */
+.panel{display:flex;flex-direction:column;min-height:0;border-top:2px solid var(--ink)}
+body.searching{overflow:hidden}
+body.searching header{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;border:0;border-radius:0;box-shadow:none}
+body.searching .panel{flex:1}
+.scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:14px 12px 24px}
+.label{display:block;margin:0 0 8px;font-size:11px;text-transform:uppercase;color:var(--muted)}
+.section{margin-bottom:22px}
+.times{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px}
+.chip{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 12px;border:2px solid var(--ink);border-radius:6px;font-size:13px;font-weight:700}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--brand)}
+.date{margin-top:8px;width:100%;height:44px;border:2px solid var(--ink);border-radius:6px;padding:0 10px;background:var(--card)}
+.row{width:100%;display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px;text-align:left;font-weight:700}
+.row .value{flex:1;min-width:0;font-size:13px;font-weight:500;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.row .value.set{color:var(--ink);font-weight:700}
+.acc{margin-bottom:12px;overflow:hidden}
+.opts{border-top:2px solid var(--ink);padding:12px;background:var(--bg);display:flex;flex-wrap:wrap;gap:8px}
+.opts h4{width:100%;margin-top:6px;font-size:11px;text-transform:uppercase;color:var(--muted)}
+.opts .more{width:100%;min-height:44px;border:2px dashed var(--ink);border-radius:6px;font-weight:700}
+footer{border-top:2px solid var(--ink);background:var(--card);padding:10px 12px 14px;display:grid;grid-template-columns:1fr auto;gap:10px}
+.btn{min-height:48px;padding:0 14px;display:flex;align-items:center;justify-content:center;gap:8px;border:2px solid var(--ink);border-radius:6px;box-shadow:2px 2px 0 var(--ink);font-weight:700}
+.btn.main{grid-column:1/-1;background:var(--brand)}
+.pro{font-size:10px;border:2px solid var(--ink);border-radius:4px;padding:0 5px;background:var(--brand)}
+dialog{margin:auto;width:calc(100% - 32px);max-width:380px;padding:20px;border:2px solid var(--ink);border-radius:8px;box-shadow:4px 4px 0 var(--ink);color:var(--ink)}
+dialog::backdrop{background:#0008}
+dialog p{margin:8px 0 14px;font-size:14px;color:var(--muted)}
+dialog label{display:flex;justify-content:space-between;align-items:center;min-height:48px;padding:0 12px;border:2px solid var(--ink);border-radius:6px;margin-bottom:12px;font-size:14px;font-weight:700}
+.toast{position:fixed;top:84px;right:16px;z-index:30;background:var(--ink);color:var(--bg);border-radius:6px;padding:10px 14px;font-size:12px;font-weight:700}
+@media (min-width:900px){
+  .wrap{max-width:960px}
+  .logo,.name,#back{display:none}
+  .grid{grid-template-columns:repeat(4,1fr)}.grid.one{grid-template-columns:repeat(2,1fr)}
+  nav{display:none}
+  body.searching{overflow:auto}
+  body.searching header{position:sticky;inset:auto;top:8px;border:2px solid var(--ink);border-radius:8px;box-shadow:4px 4px 0 var(--ink)}
+  body.searching .panel{max-height:calc(100dvh - 90px)}
+  footer{display:flex;justify-content:flex-end}
+  footer #reset{margin-right:auto;order:-1}
+  .btn.main{min-width:220px}
+  .shade{position:fixed;inset:0;background:#0005;z-index:9}
+}
+@media (max-width:899px){.shade{display:none}}
+</style>
+</head>
+<body>
+<div class="shade" id="shade" hidden></div>
+<div class="wrap">
+  <header class="box">
+    <div class="bar">
+      <button class="sq" id="back" aria-label="Kembali" hidden></button>
+      <span class="logo" id="logo"><i></i><i></i><i></i><i></i></span>
+      <span class="name" id="name">Fest<span>Daily</span></span>
+      <div class="field" id="field">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+        <input id="q" type="text" inputmode="search" placeholder="Cari acara, jadwal, tempat…" aria-label="Cari acara" autocomplete="off" enterkeyhint="search">
+        <button id="clear" aria-label="Hapus teks"></button>
+      </div>
+      <button class="sq" id="open" aria-label="Cari dan filter"></button>
+      <button class="sq" id="cols" aria-label="Ganti jumlah kolom"></button>
+    </div>
+    <div class="active" id="active" hidden></div>
+    <div class="panel" id="panel" hidden>
+      <div class="scroll">
+        <div class="section">
+          <span class="label mono">Waktu</span>
+          <div class="times" id="times"></div>
+          <input class="date" id="date" type="date" min="2026-12-30" aria-label="Pilih tanggal" hidden>
+        </div>
+        <div class="section">
+          <span class="label mono">Lokasi</span>
+          <div class="box acc" id="loc"></div>
+        </div>
+        <div class="section">
+          <span class="label mono">Filter lainnya</span>
+          <div class="box acc" id="types"></div>
+          <div class="box acc" id="topics"></div>
+        </div>
+      </div>
+      <footer>
+        <button class="btn" id="ai">✨ Filter AI <span class="pro mono">PRO</span></button>
+        <button class="btn" id="reset">Reset</button>
+        <button class="btn main" id="apply"></button>
+      </footer>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="title">Temukan Acara <span class="count mono" id="total"></span></div>
+    <div id="list"></div>
+  </main>
+</div>
+
+<nav aria-hidden="true"><div class="on">◎<span>Temukan</span></div><div>♡<span>Favorit</span></div><div>▦<span>Kalender</span></div><div>☰<span>Menu</span></div></nav>
+<dialog id="pro">
+  <span class="pro mono">PRO</span>
+  <h2>Filter AI</h2>
+  <p>Ketik maumu dengan bahasa sehari-hari, misalnya “konser gratis akhir pekan ini”. Fitur ini akan segera hadir.</p>
+  <label>Beri tahu saya <input type="checkbox" id="notify"></label>
+  <button class="btn" id="proClose" style="width:100%">Tutup</button>
+</dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const TODAY = '2026-12-30';
+const TIMES = [['all','Semua'],['today','Hari ini'],['tomorrow','Besok'],['weekend','Akhir pekan'],['date','📅 Tanggal']];
+const PLACES = ['Semua lokasi','Sleman','Kota Yogyakarta','Bantul'];
+const TYPES = ['Pertunjukan','Pameran','Festival','Kompetisi','Workshop','Seminar','Pasar','Kumpul-kumpul','Aktivitas','Promosi','Penggalangan dana','Kemasyarakatan','Layanan publik','Lainnya'];
+const POPULAR = ['Musik','Makanan & Minuman','Seni & Budaya','Keluarga & Anak','Olahraga','Pendidikan','Fashion & Gaya','Teknologi'];
+const GROUPS = [
+  ['Hiburan & budaya',['Musik','Seni & Budaya','Makanan & Minuman','Hobi & Minat','Hari Libur','Wisata']],
+  ['Olahraga & kesehatan',['Olahraga','Kesehatan','Alam & Petualangan']],
+  ['Belajar & karier',['Pendidikan','Karier','Bisnis','Teknologi','Sains & Teknik','Keuangan']],
+  ['Keluarga',['Keluarga & Anak','Parenting']],
+  ['Komunitas',['Amal','Sipil & Komunitas','Agama']],
+  ['Belanja & gaya hidup',['Fashion & Gaya','Gadget','Otomotif','Rumah & Interior']],
+  ['',['Lainnya']]
+];
+const COLORS = {'Musik':'#cbb6ff','Makanan & Minuman':'#5ce1a6','Seni & Budaya':'#ff9ec7'};
+const E = (name,type,topic,from,to,area,venue,schedules) => ({name,type,topic,from,to,area,venue,schedules});
+const EVENTS = [
+  E('Pameran Ruang Warna','Pameran','Seni & Budaya','2026-12-01','2027-01-10','Kota Yogyakarta','Galeri Kertas',['Tur kurator','Lokakarya sketsa']),
+  E('Pasar Senja Akhir Tahun','Pasar','Makanan & Minuman','2026-12-20','2027-01-03','Sleman','Lapangan Teduh',['Panggung akustik','Lomba masak']),
+  E('Konser Lampu Kota','Pertunjukan','Musik','2026-12-30','2026-12-30','Kota Yogyakarta','Aula Cemara',['Sesi Jazz Malam','Penutup: Band Halimun']),
+  E('Workshop Batik Anak','Workshop','Keluarga & Anak','2026-12-30','2026-12-30','Bantul','Sanggar Pelangi',['Kelas pagi','Kelas sore']),
+  E('Lari Pagi Tutup Tahun','Aktivitas','Olahraga','2026-12-31','2026-12-31','Sleman','Taman Lembah',['Start 5K','Senam bersama']),
+  E('Malam Tahun Baru di Alun','Festival','Musik','2026-12-31','2027-01-01','Kota Yogyakarta','Alun Timur',['Sesi Jazz Senja','Kembang api']),
+  E('Bazar Buku Awal Tahun','Pasar','Pendidikan','2027-01-02','2027-01-05','Sleman','Gedung Pustaka',['Bedah buku','Dongeng anak']),
+  E('Lomba Robot Pelajar','Kompetisi','Teknologi','2027-01-03','2027-01-03','Bantul','Balai Inovasi',['Babak penyisihan','Final']),
+  E('Jazz di Kebun','Pertunjukan','Musik','2027-01-09','2027-01-09','Sleman','Kebun Suara',['Kuartet Embun']),
+  E('Peragaan Kain Nusantara','Pameran','Fashion & Gaya','2027-01-15','2027-01-17','Kota Yogyakarta','Pendopo Ayu',['Peragaan busana'])
+];
+const empty = () => ({q:'',time:'all',date:'',place:PLACES[0],types:[],topics:[]});
+let S = {...empty(), searching:false, open:'', all:false, one:false};
+
+const $ = id => document.getElementById(id);
+const icon = d => `<svg viewBox="0 0 24 24">${d}</svg>`;
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const nice = iso => new Date(iso+'T00:00:00Z').toLocaleDateString('id-ID',{day:'numeric',month:'short',timeZone:'UTC'});
+const range = () => ({today:[TODAY,TODAY],tomorrow:['2026-12-31','2026-12-31'],weekend:['2027-01-02','2027-01-03'],date:S.date?[S.date,S.date]:null}[S.time] || null);
+const scheduleHit = e => { const q=S.q.trim().toLowerCase(); if(!q) return null; return e.schedules.find(s=>s.toLowerCase().includes(q)) || null; };
+function results(){
+  const q=S.q.trim().toLowerCase(), r=range();
+  return EVENTS.filter(e =>
+    (!q || e.name.toLowerCase().includes(q) || e.venue.toLowerCase().includes(q) || scheduleHit(e)) &&
+    (!r || (e.from<=r[1] && e.to>=r[0])) &&
+    (S.place===PLACES[0] || e.area===S.place) &&
+    (!S.types.length || S.types.includes(e.type)) &&
+    (!S.topics.length || S.topics.includes(e.topic)));
+}
+function activeTags(){
+  const t=[];
+  if(range()) t.push(['time', S.time==='date' ? nice(S.date) : TIMES.find(x=>x[0]===S.time)[1]]);
+  if(S.place!==PLACES[0]) t.push(['place', S.place]);
+  S.types.forEach(v=>t.push(['types', v]));
+  S.topics.forEach(v=>t.push(['topics', v]));
+  return t;
+}
+function card(e){
+  const hit=scheduleHit(e);
+  return `<article class="box card"><div class="pic"><span class="pill mono" style="background:${COLORS[e.topic]||'#ffbe5c'}">${esc(e.topic)}</span></div>
+  <div class="body"><div class="when mono">${nice(e.from)}${e.to!==e.from?' – '+nice(e.to):''}</div><h3>${esc(e.name)}</h3><p>${esc(e.venue)}, ${esc(e.area)}</p>
+  ${hit?`<div class="match">Cocok di jadwal: <b>${esc(hit)}</b></div>`:''}</div></article>`;
+}
+function renderList(){
+  const found=results(), r=range(), grid=items=>`<div class="grid ${S.one?'one':''}">${items.map(card).join('')}</div>`;
+  $('total').textContent=found.length;
+  if(!found.length){ $('list').innerHTML='<div class="box empty"><b>Acara tidak ditemukan</b><p>Coba kata lain atau tekan Reset.</p></div>'; return; }
+  const from = r ? r[0] : TODAY;
+  const starting=found.filter(e=>e.from>=from).sort((a,b)=>a.from.localeCompare(b.from));
+  const running=found.filter(e=>e.from<from).sort((a,b)=>a.to.localeCompare(b.to));
+  const head = r ? 'Mulai '+nice(r[0]) : 'Akan datang';
+  $('list').innerHTML =
+    (starting.length?`<h2 class="group mono">${head}</h2>${grid(starting)}`:'') +
+    (running.length?`<h2 class="group mono">Sudah berlangsung</h2>${grid(running)}`:'');
+}
+function chip(label,on,data){ return `<button class="chip" aria-pressed="${on}" ${data}>${on&&!data.startsWith('data-time')?'✓ ':''}${esc(label)}</button>`; }
+function accordion(key,label,value,set,body){
+  $(key).innerHTML = `<button class="row" data-open="${key}" aria-expanded="${S.open===key}"><span>${label}</span><span class="value ${set?'set':''}">${esc(value)}</span><span aria-hidden="true">${S.open===key?'▴':'▾'}</span></button>`
+    + (S.open===key?`<div class="opts">${body}</div>`:'');
+}
+function renderPanel(){
+  $('times').innerHTML=TIMES.map(([k,l])=>chip(k==='date'&&S.date?'📅 '+nice(S.date):l, S.time===k, `data-time="${k}"`)).join('');
+  $('date').hidden=S.time!=='date'; $('date').value=S.date;
+  accordion('loc','📍',S.place,S.place!==PLACES[0],PLACES.map(p=>chip(p,S.place===p,`data-place="${p}"`)).join(''));
+  accordion('types','Jenis acara',S.types.join(', ')||'Semua',S.types.length,TYPES.map(v=>chip(v,S.types.includes(v),`data-types="${v}"`)).join(''));
+  const pick=v=>chip(v,S.topics.includes(v),`data-topics="${v}"`);
+  const popular=[...new Set([...S.topics,...POPULAR])];
+  accordion('topics','Topik',S.topics.join(', ')||'Semua',S.topics.length, S.all
+    ? GROUPS.map(([g,items])=>(g?`<h4>${g}</h4>`:'<h4></h4>')+items.map(pick).join('')).join('')+'<button class="more" data-all>Tampilkan yang populer saja</button>'
+    : popular.map(pick).join('')+'<button class="more" data-all>Lihat semua topik</button>');
+}
+function render(){
+  const tags=activeTags(), used=tags.length+(S.q.trim()?1:0), inSearch=S.searching||used>0, wide=matchMedia('(min-width:900px)').matches;
+  document.body.classList.toggle('searching',S.searching);
+  $('shade').hidden=!S.searching;
+  $('back').hidden=!inSearch; $('logo').hidden=inSearch; $('name').hidden=inSearch;
+  $('field').hidden=!(inSearch||wide); $('open').hidden=inSearch||wide;
+  $('clear').hidden=!S.q;
+  if($('q').value!==S.q) $('q').value=S.q;
+  $('panel').hidden=!S.searching;
+  $('active').hidden=S.searching||!used;
+  $('active').innerHTML=`<button class="tag edit" data-edit>⚙ Ubah filter</button>`+tags.map(([k,v])=>`<button class="tag" data-drop="${k}" data-v="${esc(v)}">${esc(v)} ✕</button>`).join('');
+  $('cols').innerHTML=icon(S.one?'<path d="M4 6h16M4 12h16M4 18h16"/>':'<path d="M4 4h16v16H4zM12 4v16M4 12h16"/>');
+  $('apply').textContent=`Lihat ${results().length} acara`;
+  if(S.searching) renderPanel();
+  renderList();
+}
+function enter(focus){
+  if(!S.searching){ S.searching=true; if(location.hash!=='#cari') location.hash='cari'; }
+  render();
+  // Focus in the same tap: iOS only opens the keyboard then.
+  if(focus) $('q').focus();
+}
+function leave(){
+  S.searching=false; $('q').blur();
+  if(location.hash==='#cari') history.back();
+  render(); window.scrollTo(0,0);
+}
+function toast(msg){ $('toast').textContent=msg; $('toast').hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>$('toast').hidden=true,1800); }
+
+$('open').innerHTML=icon('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>');
+$('back').innerHTML=icon('<path d="M19 12H5m6-6-6 6 6 6"/>');
+$('clear').innerHTML=icon('<path d="M6 6l12 12M18 6 6 18"/>');
+$('open').onclick=()=>enter(true);
+$('q').onfocus=()=>{ if(!S.searching) enter(false); };
+$('q').oninput=e=>{ S.q=e.target.value; render(); };
+$('q').onkeydown=e=>{ if(e.key==='Enter') leave(); if(e.key==='Escape') leave(); };
+$('clear').onclick=()=>{ S.q=''; render(); $('q').focus(); };
+// Back: closes the panel first; from the results it leaves search and clears everything.
+$('back').onclick=()=>{ if(S.searching) leave(); else { Object.assign(S,empty()); render(); } };
+$('shade').onclick=leave;
+$('apply').onclick=leave;
+$('reset').onclick=()=>{ Object.assign(S,empty()); render(); };
+$('cols').onclick=()=>{ S.one=!S.one; render(); toast(S.one?'Tampilan 1 kolom':'Tampilan 2 kolom'); };
+$('ai').onclick=()=>$('pro').showModal();
+$('proClose').onclick=()=>$('pro').close();
+$('date').onchange=e=>{ S.date=e.target.value; render(); };
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  const d=b.dataset, flip=(k,v)=>S[k]=S[k].includes(v)?S[k].filter(x=>x!==v):[...S[k],v];
+  if(d.time){ S.time=d.time; if(d.time!=='date') S.date=''; $('q').blur(); }
+  else if(d.open){ S.open=S.open===d.open?'':d.open; $('q').blur(); }
+  else if(d.place){ S.place=d.place; S.open=''; }
+  else if(d.types) flip('types',d.types);
+  else if(d.topics) flip('topics',d.topics);
+  else if(d.all!==undefined) S.all=!S.all;
+  else if(d.edit!==undefined) return enter(false);
+  else if(d.drop){ if(d.drop==='time'){S.time='all';S.date='';} else if(d.drop==='place') S.place=PLACES[0]; else flip(d.drop,d.v); }
+  else return;
+  render();
+});
+window.addEventListener('hashchange',()=>{ const want=location.hash==='#cari'; if(want!==S.searching){ S.searching=want; render(); } });
+matchMedia('(min-width:900px)').addEventListener('change',render);
+
+window.claude?.hot?.snapshot(()=>S);
+const start=data=>{ if(data&&data.types) S={...S,...data}; render(); };
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
+</script>
+</body>
+</html>
