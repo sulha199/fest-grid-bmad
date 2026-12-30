@@ -2575,12 +2575,12 @@ items:
      note: "Fixed in PR #118 (ApifyMonthlyUsageLimitError: no audit row, no rethrow, CAPACITY_EXHAUSTED on the async trigger). 105 FAILED rows on 2026-10-30."}
 
   FIND-103:
-    {type: finding, status: backlog, created: 2026-10-30,
+    {type: finding, status: skipped, created: 2026-10-30,
      impact: user-visible, effort: xs,
      title: "Prod's Apify account is on the FREE plan ($5/month) and cannot carry the daily scrape load (~$19/month)",
      ref: [docs/infrastructure/incidents/2026-10-30-apify-monthly-cap-and-late-brightdata-delivery.md],
      touches: [app:infrastructure, cross:process],
-     note: "Owner decision: upgrade the plan, or keep Bright Data primary with Apify as a small fallback. Usage resets 2026-11-23 00:00 UTC."}
+     note: "cost: closed by the owner 2026-12-30. Bright Data carried every run of 23-30 Dec; Apify used $0.0004 of $5 (about 11 days as fallback). Reopen if Bright Data is unavailable or its free 5,000 records stop covering the load."}
 
   IDEA-101:
     {type: idea, status: done, created: 2026-10-30, epic: epic-10,
@@ -3950,7 +3950,7 @@ items:
      note: "Deferred from: code review of story-11-15, round 3 (2026-12-18). 3 findings."}
 
   BUG-261220-zhp:
-    {type: bug, status: backlog, created: 2026-12-20, parent: CC-261124-vjh,
+    {type: bug, status: done, created: 2026-12-20, parent: CC-261124-vjh,
      impact: compliance, effort: s,
      title: "unprocessed_scraper_payloads rows are never purged: UNPROCESSED_PAYLOAD_RETENTION_DAYS is passed to the Lambda and no code reads it",
      ref: [planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md, _bmad-output/poc/registration-extraction/findings.md],
@@ -4812,7 +4812,7 @@ items:
      touches: [web:system],
      note: "Deferred from: slice review of C20 (Story 16.5 part B), round 2 (2026-12-27). 7 findings."}
   FIND-261227-emq:
-    {type: finding, status: backlog, created: 2026-12-27, impact: compliance, effort: s,
+    {type: finding, status: done, created: 2026-12-27, impact: compliance, effort: s,
      parent: BUG-261225-kcu,
      title: "Raw copies of collection runs keep post captions that the clearing rules remove from posts, with no deletion period",
      ref: [implementation-artifacts/deferred-work.md],
@@ -4847,10 +4847,11 @@ items:
      note: "Owner decision 2026-12-27: launch with opt-in first. PP 33/2026 sanctions from 2027-01-16."}
 
   FIND-261227-9k2:
-    {type: finding, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: m,
+    {type: finding, status: done, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: m,
      title: "Analytics and session replay run for signed-out visitors without consent",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-27-public-launch.md],
-     touches: [pkg:analytics, app:backend]}
+     touches: [pkg:analytics, app:backend],
+     note: "2026-12-30: a banner asks before PostHog starts, for signed-out and signed-in visitors (spec-analytics-consent-banner.md)."}
 
   IDEA-261227-pej:
     {type: idea, status: backlog, created: 2026-12-27, parent: CC-261227-6ji, impact: compliance, effort: l,
@@ -5045,14 +5046,14 @@ items:
      title: "The Discovery read misses its 500 ms budget under load: p95 1.2 s at 50 in flight, about 45 a second",
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
-     note: "Deferred from: Story 17.4 capacity check (2026-12-29). 1 finding."}
+     note: "Deferred from: Story 17.4 capacity check (2026-12-29). 1 finding. 2026-12-30, from Indonesia direct to the API, 1 reader: read p50 1.02 s, empty query p50 0.73 s."}
 
   FIND-261229-jvu:
     {type: finding, status: backlog, created: 2026-12-29, impact: internal, effort: s,
      title: "No alarm for AWS cost, API errors or latency, and no uptime check",
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:infrastructure],
-     note: "Deferred from: Story 17.4 capacity check (2026-12-29). 1 finding."}
+     note: "Deferred from: Story 17.4 capacity check (2026-12-29). 1 finding. 2026-12-30: still no AWS budget."}
 
   FIND-261229-4l6:
     {type: finding, status: backlog, created: 2026-12-29, impact: latent, effort: s,
@@ -5120,3 +5121,52 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, web:events],
      note: "Deferred from: bmad-quick-dev discovery rotation review (2026-12-30). 1 finding."}
+
+  BUG-261230-163:
+    {type: bug, status: done, created: 2026-12-30, impact: user-visible, effort: xs,
+     title: "No push was ever sent in production: the Firebase private key could not be parsed",
+     ref: [implementation-artifacts/spec-fix-push-key-and-end-before-start.md],
+     touches: [app:backend, cross:notifications],
+     note: "Secret holds the base64 body only and env.ts never unfolded \\n. Fixed in PR #586, deployed 2026-12-30; the key was rotated before the deploy. No real push confirmed yet (FIND-261230-lrh)."}
+
+  BUG-261230-e7g:
+    {type: bug, status: done, created: 2026-12-30, impact: user-visible, effort: s,
+     title: "A schedule ending before its start (mostly over New Year) lost the whole post at ingestion",
+     ref: [implementation-artifacts/spec-fix-push-key-and-end-before-start.md],
+     touches: [app:backend, pkg:domain, cross:ai-extraction],
+     note: "Fixed in PR #586, deployed 2026-12-30. The posts lost on 26, 28 and 30 Dec were restored the same day. The errors of 26 Oct, 10 and 17 Dec were not traced."}
+
+  FIND-261230-hl6:
+    {type: finding, status: backlog, created: 2026-12-30, impact: user-visible, effort: s,
+     title: "No alarm on the ingestion dead-letter queue: a failed post is gone after 1 day unnoticed",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:infrastructure],
+     note: "Deferred from: launch checks (2026-12-30). 1 finding."}
+
+  FIND-261230-v4g:
+    {type: finding, status: backlog, created: 2026-12-30, impact: user-visible, effort: s,
+     title: "SES is still in the sandbox and the domain identity failed: mail reaches verified addresses only",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:infrastructure],
+     note: "Deferred from: launch checks (2026-12-30). 1 finding."}
+
+  FIND-261230-2cy:
+    {type: finding, status: backlog, created: 2026-12-30, impact: user-visible, effort: xs,
+     title: "AWS is on the free plan: access ends about 2027-02-21, or earlier if the credits run out",
+     ref: [docs/infrastructure/10-capacity-and-plan-limits.md],
+     touches: [app:infrastructure, cross:process],
+     note: "Read by the owner 2026-12-30: USD 97.32 credits, 53 days left. Upgrade to a paid plan before either runs out. Estimate after the free plan: about USD 6-7 a month plus tax."}
+
+  FIND-261230-lrh:
+    {type: finding, status: backlog, created: 2026-12-30, impact: user-visible, effort: xs,
+     title: "After deploying the launch fixes: confirm one real push and re-extract the lost posts",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, cross:process],
+     note: "Deferred from: launch checks (2026-12-30). 1 finding. 2026-12-30: deployed and the three lost posts restored (5 events). Still open: see one real push arrive, then delete the old Firebase key."}
+
+  BUG-261230-0l6:
+    {type: bug, status: backlog, created: 2026-12-30, impact: latent, effort: xs,
+     title: "An unreadable schedule end date still reaches the insert, and the correction job does not repair one",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     note: "Deferred from: launch checks (2026-12-30). 2 findings."}

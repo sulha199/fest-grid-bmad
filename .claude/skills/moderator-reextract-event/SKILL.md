@@ -26,7 +26,7 @@ MODERATOR_EMAIL='<account email from your session context>' node .claude/skills/
 
 It takes a few minutes: run it in the background, or with a Bash timeout of 600000. It writes `export.json` and one JPEG per slide, and prints per post the URL, shortcode, caption source, slides delivered against slides known, whether it scraped, and the linked events.
 
-**Stored data first.** The caption comes from the post, else from the stored dataset of the Apify or Bright Data run that delivered it (`caption=run_output`, `apify_dataset` or `brightdata_dataset`); `rescrape` means no stored data had it. A scrape runs only when slides are missing, expired or not downloadable. Two options:
+**Stored data first.** The caption comes from the post, else from the stored dataset of the Apify or Bright Data run that delivered it (`caption=run_output`, `apify_dataset` or `brightdata_dataset`); `rescrape` means no stored data had it. A scrape runs only when slides are missing, expired or not downloadable. Two options: Our copy of a run's items is cleared 30 days after the run, so an older post relies on the vendor's dataset (if it is still there) or a new scrape.
 
 - `--rescrape always`: the user says there are slides we have not seen. Ask for this only then.
 - `--rescrape never`: stored data only, no vendor call.

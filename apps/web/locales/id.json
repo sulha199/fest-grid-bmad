@@ -1088,7 +1088,8 @@
     "moderatorPendingLabel": "{count} item moderator menunggu",
     "language": "Bahasa",
     "terms": "Syarat Layanan",
-    "privacy": "Kebijakan Privasi"
+    "privacy": "Kebijakan Privasi",
+    "analyticsChoice": "Pilihan analytics"
   },
   "MyAIFiltersPage": {
     "title": "Filter AI Saya",
@@ -1946,5 +1947,15 @@
     "saving": "Menyimpan...",
     "acceptError": "Tidak dapat menyimpan. Coba lagi.",
     "versionChanged": "Syarat telah diperbarui. Mohon baca dan setujui kembali."
+  },
+  "AnalyticsConsent": {
+    "title": "Bantu kami memperbaiki FestDaily?",
+    "body": "Kalau Anda setuju, kami mencatat pemakaian (analytics) dan merekam sesi Anda. Kalau tidak, semua fitur tetap berjalan.",
+    "privacyLink": "Kebijakan Privasi",
+    "decline": "Tolak",
+    "accept": "Setuju",
+    "settingsTitle": "Analytics",
+    "settingsLabel": "Analytics dan rekaman sesi",
+    "settingsScope": "Berlaku di browser ini. Bisa diubah kapan saja."
   }
 }

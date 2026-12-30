@@ -1,6 +1,7 @@
 import * as dotenv from 'dotenv';
 import { resolve } from 'path';
 import { REEXTRACT_MAX_CAROUSEL_IMAGES } from '@festgrid/domain/posts';
+import { normalizePrivateKey } from './lib/notifications/normalize-private-key.js';
 
 export interface BackendEnv {
   port: number;
@@ -162,7 +163,8 @@ export interface BackendEnv {
   apifyWebhookBaseUrl?: string;
   apifyJobTimeoutMinutes?: number;
   // Unprocessed payload retention
-  unprocessedPayloadRetentionDays?: string;
+  /** Days a payload that failed validation is kept before the daily sweep hard-deletes it (BUG-261220-zhp). The Privacy Policy says 30. */
+  unprocessedPayloadRetentionDays?: number;
   // Scrape in-progress timeout
   scrapeInProgressTimeoutHours?: string;
   // Manual extract screen (PRD 3.10, Story 5.4a): a last successful scrape older than this many days is
@@ -430,7 +432,7 @@ export function loadBackendEnv(): BackendEnv {
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     firebaseClientEmail: process.env.FIREBASE_CLIENT_EMAIL,
     // eslint-disable-next-line turbo/no-undeclared-env-vars
-    firebasePrivateKey: process.env.FIREBASE_PRIVATE_KEY ? process.env.FIREBASE_PRIVATE_KEY.replace(/\\\\n/g, '\\n') : undefined,
+    firebasePrivateKey: process.env.FIREBASE_PRIVATE_KEY ? normalizePrivateKey(process.env.FIREBASE_PRIVATE_KEY) : undefined,
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     sesFromEmailAddress: process.env.SES_FROM_EMAIL_ADDRESS,
     // eslint-disable-next-line turbo/no-undeclared-env-vars
@@ -617,7 +619,7 @@ export function loadBackendEnv(): BackendEnv {
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     apifyJobTimeoutMinutes: parseInt(process.env.APIFY_JOB_TIMEOUT_MINUTES || '180', 10),
     // eslint-disable-next-line turbo/no-undeclared-env-vars
-    unprocessedPayloadRetentionDays: process.env.UNPROCESSED_PAYLOAD_RETENTION_DAYS || '30',
+    unprocessedPayloadRetentionDays: parsePositiveInt(process.env.UNPROCESSED_PAYLOAD_RETENTION_DAYS, 'UNPROCESSED_PAYLOAD_RETENTION_DAYS', 30),
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     scrapeInProgressTimeoutHours: process.env.SCRAPE_IN_PROGRESS_TIMEOUT_HOURS || '3',
     // eslint-disable-next-line turbo/no-undeclared-env-vars

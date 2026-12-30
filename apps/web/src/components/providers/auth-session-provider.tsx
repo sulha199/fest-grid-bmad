@@ -6,7 +6,7 @@ import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { graphqlClient } from '@/lib/graphql-client';
 import { useMeQuery, useUpdateUserTimezoneMutation } from '@/generated/graphql';
 import { Session, User, AuthChangeEvent } from '@supabase/supabase-js';
-import { usePostHog, resetPostHogIdentity } from '@festgrid/analytics';
+import { usePostHog, resetPostHogIdentity, setAnalyticsUserId } from '@festgrid/analytics';
 import { useHistoryOrderStore } from '@/features/history/history-order-store';
 import { useDiscoveryListStore } from '@/lib/state/discovery-list-store';
 import { useScoutListStore } from '@/lib/state/scout-list-store';
@@ -122,6 +122,7 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
         graphqlClient.setHeader('Authorization', `Bearer ${initialSession.access_token}`);
         localStorage.setItem('festgrid_has_session', 'true');
         askTimezone();
+        setAnalyticsUserId(initialSession.user.id);
       } else {
         graphqlClient.setHeader('Authorization', '');
       }
@@ -135,6 +136,8 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
       if (currentSession) {
         graphqlClient.setHeader('Authorization', `Bearer ${currentSession.access_token}`);
         askTimezone();
+        // Kept even before the analytics question is answered, so a later yes is linked to this account (FIND-261227-9k2).
+        setAnalyticsUserId(currentSession.user.id);
 
         if (event === 'SIGNED_IN') {
           // Identify in PostHog

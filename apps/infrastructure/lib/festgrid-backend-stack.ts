@@ -758,6 +758,8 @@ export class FestgridBackendStack extends cdk.Stack {
         DISCOVERY_PERSONALIZATION_ENABLED: process.env.DISCOVERY_PERSONALIZATION_ENABLED || 'false',
         // Story 15.11 (AD-67 rule 2): the wait rule reads the depth of DataIngestionQueue (sqs:GetQueueAttributes only, granted below).
         DATA_INGESTION_QUEUE_URL: dataIngestionQueue.queueUrl,
+        // BUG-261220-zhp: the daily sweep runs here (unset means the code's default of 30).
+        ...(process.env.UNPROCESSED_PAYLOAD_RETENTION_DAYS ? { UNPROCESSED_PAYLOAD_RETENTION_DAYS: process.env.UNPROCESSED_PAYLOAD_RETENTION_DAYS } : {}),
         STAGE: stageName,
         BACKEND_PORT: '4000',
         DATABASE_URL: dbUrlSecret.secretValue.unsafeUnwrap(),

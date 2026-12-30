@@ -1088,7 +1088,8 @@
     "moderatorPendingLabel": "{count, plural, one {# moderator item waiting} other {# moderator items waiting}}",
     "language": "Language",
     "terms": "Terms of Service",
-    "privacy": "Privacy Policy"
+    "privacy": "Privacy Policy",
+    "analyticsChoice": "Analytics choice"
   },
   "MyAIFiltersPage": {
     "title": "My AI Filters",
@@ -1946,5 +1947,15 @@
     "saving": "Saving...",
     "acceptError": "Could not save. Try again.",
     "versionChanged": "The terms were updated. Please read and accept them again."
+  },
+  "AnalyticsConsent": {
+    "title": "Help us improve FestDaily?",
+    "body": "If you agree, we record how you use the app (analytics) and record your sessions. If not, every feature still works.",
+    "privacyLink": "Privacy Policy",
+    "decline": "Decline",
+    "accept": "Agree",
+    "settingsTitle": "Analytics",
+    "settingsLabel": "Analytics and session recording",
+    "settingsScope": "This applies to this browser. You can change it at any time."
   }
 }

@@ -69,6 +69,13 @@ At 50 concurrent requests up to 50 API Lambdas each hold one pooler connection. 
 
 - Legal docs: no change. No new personal data, vendor, cookie, storage key or retention rule: a test script, a timing script and an internal page.
 
+## Launch-day checks (2026-12-30)
+
+- The owner list was read where this machine has access; the figures are on the capacity page under "Read on 2026-12-30". Vercel usage, Supabase plan and egress, PostHog, Geoapify and the Bright Data balance are still the owner's to read.
+- Found and fixed the same day (PR #586, spec-fix-push-key-and-end-before-start.md): push had never been sent, and a schedule ending before its start lost the whole post.
+- Follow-ups on the board: FIND-261230-hl6, v4g, 2cy, lrh and BUG-261230-0l6.
+- Story closed on 2026-12-30: all three acceptance criteria are met.
+
 ## Verification
 
 **Commands:**

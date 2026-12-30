@@ -1520,6 +1520,7 @@ Not implemented here per this investigation's explicit scope (investigation only
   summary: Some personal data has no deletion period: raw scraper run output, captions of posts with no linked event or no event date, stored post images and server logs.
   evidence: nothing clears `scraper_actor_runs.raw_output`; `blank-expired-post-captions.ts` skips posts without a linked, dated event; the media bucket has no lifecycle rule and the log groups no retention in `festgrid-backend-stack.ts`.
   confirmed: 2026-12-26 (Story 11.38, read only): the raw run output also still holds captions that were already cleared from posts, seen for curator-guide accounts (cleared at extraction). The 30-day clearing of Story 12.8a writes to posts only, so both rules need a deletion period on `scraper_actor_runs.raw_output` to take effect.
+  **Partly resolved 2026-12-30 (FIND-261227-emq):** `raw_output` is cleared 30 days after the run. Captions of posts with no linked or dated event, stored images and server logs still have no period.
 - source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
   summary: The durable cover image is kept unblurred on the scraping account's image-storage opt-in, while face blurring is decided by the publisher's opt-in.
   evidence: `process-ai-job.ts` computes `skipImageRehost` from `isOptedIntoImageStorage` (the scraping account) next to the separate `resolvePostPublisherOptIn` read.
@@ -1945,6 +1946,7 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - A "was identified" guard so that a `SIGNED_OUT` for a browser with no session does not rotate an anonymous visitor's id (needs a flag kept in step with `identify`; harmless today).
 - Analytics before the Terms are accepted (identify, session replay and autocapture for a signed-in user, and for signed-out visitors): as built, owner decision 2026-12-28; row `FIND-261227-9k2`.
 - Deleting what PostHog already recorded for an account on account deletion: not part of this story.
+- Resolved 2026-12-30 (FIND-261227-9k2): a banner asks before PostHog starts.
 
 ## Deferred from: code review of 17-2-reset-analytics-on-sign-out (2026-12-29)
 
@@ -2020,3 +2022,12 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - source_spec: `_bmad-output/implementation-artifacts/spec-discovery-rotation.md`
   summary: Make the suite pass on a Windows checkout and stop two order- or timing-dependent tests from failing on their own.
   evidence: about 56 backend, web and infrastructure tests fail only locally (CRLF reads, backslash paths, machine time zone, `BYOK_KMS_KEY_ID` from `.env`, database clock ahead of Node's); the `EventDetailWrapper` "without list context" test counts header buttons before the event has loaded; one backend run left one `brightdata` row in `scraper_provider_usage` (writer not found).
+
+## Deferred from: launch checks (2026-12-30)
+
+- The data ingestion dead-letter queue keeps a message for 1 day from its first enqueue and no alarm watches its depth, so a failed post is dropped without notice. Alarm on depth above 0. Do not raise the retention: 1 day is the owner's privacy decision (Story 12.8 AC 6, a message can carry a phone number).
+- Amazon SES is in the sandbox (200 a day, verified recipients only) and the domain identity is `FAILED`. The system-error alert address is verified; the quota warning email to a user, and a moderator mail to an unverified address, do not arrive. Fix the domain records and request production access.
+
+- After the deploy of the two launch fixes: confirm that one real push arrives, and re-extract the posts lost to an end date before the start. (2026-12-30: deployed and the posts restored; the push is still unconfirmed.)
+- An end date that is not a real `YYYY-MM-DD` day (unpadded, with a time, or 30 February) still reaches the insert, where it fails the post or slips past the repair; the schema accepts any string. Pre-existing; not seen in logs.
+- The correction extraction (`process-manual-extraction-job.ts`) does not repair an end date before the start, so the user gets a proposal that `validateCorrectionConsistency` rejects.
