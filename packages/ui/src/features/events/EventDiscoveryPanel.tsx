@@ -173,7 +173,9 @@ export function EventDiscoveryPanel({
         <div
           id={drawerId}
           hidden={!drawerOpen}
-          className="max-h-[calc(100dvh-9rem)] overflow-y-auto border-t-2 border-ink bg-card px-3.5 py-3.5"
+          // Below `lg` the AppShell tab bar is fixed over the page at `z-chrome`, above this header card, so the drawer must end above
+          // it: 13.5rem is the header rows above the drawer plus the tab bar and its offset; the ambient banner pushes the header down.
+          className="max-h-[calc(100dvh-var(--ambient-banner-h,0px)-13.5rem-env(safe-area-inset-bottom))] overflow-y-auto border-t-2 border-ink bg-card px-3.5 py-3.5 lg:max-h-[calc(100dvh-9rem)]"
         >
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-2">

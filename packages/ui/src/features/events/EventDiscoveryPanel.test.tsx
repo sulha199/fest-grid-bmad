@@ -319,6 +319,16 @@ describe('EventDiscoveryPanel', () => {
       expect(screen.getByPlaceholderText('Search events...')).not.toBeVisible();
     });
 
+    it('caps the drawer below lg so it ends above the bottom tab bar, ambient banner included', () => {
+      render(<EventDiscoveryPanel {...defaultProps} />);
+      const bar = screen.getByRole('button', { name: 'Show filters' });
+      const drawer = document.getElementById(bar.getAttribute('aria-controls')!)!;
+      // jsdom has no layout: this pins the classes, the geometry is measured in a browser.
+      expect(drawer.className).toContain('max-h-[calc(100dvh-var(--ambient-banner-h,0px)-13.5rem-env(safe-area-inset-bottom))]');
+      expect(drawer.className).toContain('lg:max-h-[calc(100dvh-9rem)]');
+      expect(drawer.className).toContain('overflow-y-auto');
+    });
+
     it('opens and closes the drawer with the bar', () => {
       render(<EventDiscoveryPanel {...defaultProps} />);
       const bar = screen.getByRole('button', { name: 'Show filters' });
