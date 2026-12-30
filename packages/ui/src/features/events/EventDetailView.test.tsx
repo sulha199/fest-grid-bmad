@@ -1728,7 +1728,7 @@ describe('EventDetailView related events: localized words of day rows', () => {
     vi.useRealTimers();
   });
   const future = { id: 'ev-f', slug: 'ev-f', eventName: 'Future Event', isMainSchedule: true, eventStartDate: '2027-05-08' };
-  const running = { id: 'ev-r', slug: 'ev-r', eventName: 'Running Event', isMainSchedule: true, eventStartDate: '2027-04-28', eventEndDate: '2027-05-20' };
+  const running = { id: 'ev-r', slug: 'ev-r', eventName: 'Running Event', isMainSchedule: true, eventStartDate: '2027-04-28', eventEndDate: '2027-05-20', applicableDaysOfWeek: ['MON'] };
 
   it('shows the Indonesian status words and TILL tag it is given', () => {
     vi.useFakeTimers();
@@ -1738,14 +1738,16 @@ describe('EventDetailView related events: localized words of day rows', () => {
         eventName="Fictional Fest"
         location="Fictional Hall"
         schedules={[]}
-        labels={{ ...bodyTestLabels, relatedCardLabels: { tillLabel: 's.d.', statusInDays: '{n} hari lagi', statusHappeningNow: 'Hari ini' } } as never}
+        labels={{ ...bodyTestLabels, relatedCardLabels: { tillLabel: 's.d.', statusInDays: '{n} hari lagi', statusHappeningNow: 'Hari ini', dayOfWeekLabels: { MON: 'Senin' }, repeatBadgeAriaLabel: (days: string[]) => `Berulang setiap ${days.join(', ')}` } } as never}
         locale="id-ID"
         relatedEventGroups={[{ postId: 'p1', accountLabel: 'Events from Acme', events: [future, running] as never, totalCount: 2 }]}
       />,
     );
     expect(screen.getByText(/hari lagi/)).toBeInTheDocument();
     expect(screen.getByText('s.d.')).toBeInTheDocument();
-    expect(screen.queryByText(/^In \d+ days$|^till$|Happening/i)).toBeNull();
+    expect(screen.getByText('Hari ini')).toBeInTheDocument();
+    expect(screen.getByLabelText('Berulang setiap Senin')).toBeInTheDocument();
+    expect(screen.queryByText(/^In \d+ days$|^till$|^Now$/i)).toBeNull();
   });
 });
 

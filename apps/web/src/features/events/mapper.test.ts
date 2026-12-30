@@ -684,8 +684,8 @@ describe('EventDetailViewLabels locale parity ratchet', () => {
   it('related card words: every EventCard key the mapper reads for them exists in both locale files (BUG-261224-wu4)', () => {
     const mapperSource = readFileSync(join(__dirname, 'mapper.ts'), 'utf-8');
     const block = mapperSource.slice(mapperSource.indexOf('relatedCardLabels: {'));
-    const keys = [...block.slice(0, block.indexOf('},')).matchAll(/tEventCard(?:\.raw)?\('([A-Za-z]+)'\)/g)].map((match) => match[1]!);
-    expect(keys).toHaveLength(9);
+    const keys = [...block.slice(0, block.indexOf('},')).matchAll(/tEventCard(?:\.raw)?\('([A-Za-z]+)'/g)].map((match) => match[1]!);
+    expect(keys).toHaveLength(10);
     expect(findMissingKeys(keys, enLocale.EventCard)).toEqual([]);
     expect(findMissingKeys(keys, idLocale.EventCard)).toEqual([]);
   });

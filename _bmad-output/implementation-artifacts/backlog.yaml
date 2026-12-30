@@ -4444,7 +4444,7 @@ items:
      note: "Deferred from: slice review C13 (2026-12-24)"}
 
   BUG-261224-wu4:
-    {type: bug, status: backlog, created: 2026-12-24,
+    {type: bug, status: done, created: 2026-12-24,
      impact: user-visible, effort: xs,
      title: "Related-event cards on the detail page show English status words (Upcoming, In 7 days) on the /id page",
      ref: [], touches: [web:events, pkg:ui, cross:i18n],
@@ -4659,7 +4659,7 @@ items:
      note: "Deferred from: slice review 2 of slice C15 (2026-12-26). 9 bullets."}
 
   BUG-261225-j6f:
-    {type: bug, status: backlog, created: 2026-12-25, impact: user-visible, effort: s,
+    {type: bug, status: done, created: 2026-12-25, impact: user-visible, effort: s,
      title: "The quota warning email links to /settings/api-keys, which does not exist",
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, web:settings],
@@ -5086,7 +5086,17 @@ items:
      touches: [app:backend]}
 
   BUG-261230-6hx:
-    {type: bug, status: backlog, created: 2026-12-30, impact: user-visible, effort: xs,
+    {type: bug, status: done, created: 2026-12-30, impact: user-visible, effort: xs,
      title: "Toggle looks the same on and off: both states use the ink colour, only the knob moves",
      ref: [], touches: [pkg:ui, cross:ux-tokens, web:settings],
      note: "packages/ui switch.tsx: bg-primary and --input are the same ink in light, near-same cream in dark; the knob's shadow-lg is a 6px hard shadow outside the track."}
+  BUG-261230-7xe:
+    {type: bug, status: backlog, created: 2026-12-30, impact: user-visible, effort: xs,
+     title: "The repeat icon on list and calendar cards says 'Repeats on' in English on /id",
+     ref: [implementation-artifacts/deferred-work.md], touches: [web:events, pkg:ui, cross:i18n],
+     note: "Deferred from: quick batch toggle, related-card words, quota link (2026-12-30). No surface passes repeatBadgeAriaLabel."}
+  FIND-261230-d0l:
+    {type: finding, status: backlog, created: 2026-12-30, impact: internal, effort: s,
+     title: "The EventCard status words are mapped by hand on each card surface, so a new one misses them",
+     ref: [implementation-artifacts/deferred-work.md], touches: [web:events, cross:i18n],
+     note: "Deferred from: quick batch toggle, related-card words, quota link (2026-12-30). BUG-261224-wu4 came from this."}

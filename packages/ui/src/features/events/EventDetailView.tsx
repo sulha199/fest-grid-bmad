@@ -482,6 +482,8 @@ const RelatedEventsGroupSection: React.FC<RelatedEventsGroupSectionProps> = ({
                     favoriteCount={event.favoriteCount}
                     isAddedToCalendar={event.isAddedToCalendar}
                     applicableDaysOfWeek={event.applicableDaysOfWeek}
+                    dayOfWeekLabels={cardLabels?.dayOfWeekLabels}
+                    repeatBadgeAriaLabel={cardLabels?.repeatBadgeAriaLabel}
                     locale={locale}
                     timezone={undefined}
                     showArrow

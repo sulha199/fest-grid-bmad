@@ -109,8 +109,12 @@ export interface EventDetailViewLabels {
   relatedEventsSeeAllLabel?: (count: number) => string;
   /** `aria-label` for the Related Events section's wrapper region. */
   relatedEventsSectionAriaLabel?: string;
-  /** The status pill words and the TILL tag of the related-event cards' day rows (BUG-261224-wu4), resolved by the caller. Absent: the compact card's English defaults. */
-  relatedCardLabels?: EventStatusLabels & { tillLabel?: string };
+  /** The status pill words, the TILL tag and the repeat badge words of the related-event cards' day rows (BUG-261224-wu4), resolved by the caller. Absent: the compact card's English defaults. */
+  relatedCardLabels?: EventStatusLabels & {
+    tillLabel?: string;
+    dayOfWeekLabels?: Partial<Record<DomainDayOfWeek, string>>;
+    repeatBadgeAriaLabel?: (dayLabels: string[]) => string;
+  };
 
   // Story 11.25 (PB1 to PB9): the page body. Every visible word is REQUIRED and resolved by the caller (no English fallback in the components: RTL / i18n rule); `stageLabels` and `dummyDateSentence` stay optional because their absence has a defined non-text behaviour.
   highlightsHeading: string;

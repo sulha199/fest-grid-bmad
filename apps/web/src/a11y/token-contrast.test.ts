@@ -66,6 +66,7 @@ const PAIRS: Pair[] = [
   // BUG-261230-6hx: a switch that is off is a `muted` track with an ink outline and an ink knob (`ink` on `card` and on `muted` are
   // listed above); on, it is a `primary` track with a page-colour knob.
   { fg: 'background', bg: 'primary', min: UI, what: 'the knob of a switch that is on' },
+  { fg: 'primary', bg: 'muted', min: UI, what: 'the track of a switch that is on against the track of one that is off' },
   { fg: 'wizard-secondary', bg: 'background', min: TEXT, what: 'wizard secondary text' },
   { fg: 'wizard-primary', bg: 'background', min: UI, what: 'wizard primary as a UI colour' },
   { fg: 'ring', bg: 'background', min: UI, what: 'focus ring' },

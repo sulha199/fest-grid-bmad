@@ -1685,6 +1685,7 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
   summary: The quota warning email links to `/settings/api-keys`, a page that does not exist; it should point to `/settings/account?tab=api-keys`.
   evidence: `apps/backend/src/lib/notifications/send-quota-warning-emails.ts:31`; no route under `apps/web/src/app/[locale]/settings/api-keys`. Older than this change.
+  **Resolved 2026-12-30 (BUG-261225-j6f):** the email now links to `/settings/account?tab=api-keys`.
 - source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
   summary: AI-assisted correction matches a stored post by its exact URL, so a share link with a query string is treated as a new post and a user without a key is told to use a stored post.
   evidence: `apps/backend/src/schema/resolvers.ts` (`extractEventFromUrl`, `eq(posts.postUrl, url)` / `eq(posts.originalPostUrl, url)`); no URL normalisation. The matching is older; regular users now have no key, so a miss is a dead end.
@@ -1999,3 +2000,13 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - Story 16.10 screen states: a failed or offline check on a fresh mount shows no cards although a valid held list exists; after the empty-slice bound the hook says `ready`, `events: []`, `hasNextPage: true`.
 - A background check refreshes the device position through `captureExplicit()`, which also updates the shared viewer-location store that Discover reads; the Privacy text does not name it. Owner call.
 - Low: the warmed query entry is not removed if a swap throws and old versions stay until `gcTime`; the clock-back rule differs between `canCheckScoutList` and `shouldRefreshDevicePosition`; `day` comes from an earlier `now` than the request conditions (one spurious `OTHER_DAY` across midnight); `setAnchorEventId(null)` runs on a one-minute short-circuit; `scout-list-test-harness.tsx` is production source by name.
+
+## Deferred from: quick batch toggle, related-card words, quota link (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-quick-batch-toggle-related-status-quota-link.md`
+  summary: The repeat icon on list and calendar cards has an English accessible name and tooltip ("Repeats on …") on `/id`.
+  evidence: no file under `apps/web/src` passes `repeatBadgeAriaLabel` except the related-card labels in `mapper.ts`; `EventCardMediaPrimitives.tsx` falls back to English. (BUG-261230-7xe)
+- source_spec: `_bmad-output/implementation-artifacts/spec-quick-batch-toggle-related-status-quota-link.md`
+  summary: The `EventCard` status words are mapped to card labels by hand on each surface; a shared hook would stop the next surface from missing them.
+  evidence: the same block in `home-content.tsx`, the feed, favorites, archive, history, post and account pages, and `mapper.ts`. (FIND-261230-d0l)
+
