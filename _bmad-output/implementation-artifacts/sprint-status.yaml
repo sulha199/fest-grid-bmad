@@ -2652,7 +2652,7 @@ development_status:
   12-10-add-whatsapp-and-phone-actions-with-a-message-preview-revealed-on-action-and-the-go-ratchet: done
   epic-12-retrospective: optional
   # Added 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md, Part C): Event Groups.
-  epic-13: backlog
+  epic-13: in-progress
   13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions: done
   13-2-hide-logistics-activities-behind-their-main-event-in-discovery-behind-a-switch-and-a-blind-check: backlog
   13-3-split-existing-multi-place-events-and-backfill-groups: backlog
