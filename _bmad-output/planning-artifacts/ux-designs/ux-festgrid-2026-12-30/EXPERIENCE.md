@@ -94,13 +94,13 @@ Short, everyday Indonesian. "Jenis acara" (what form it takes) replaces "Tipe"; 
 - **Loading and error:** the existing list states.
 - **Schedule match:** a card says "Cocok di jadwal: {name}" when a schedule name matches and the event name does not. `[ASSUMPTION]`
 - **Old links:** `temporal=NEXT_7_DAYS` opens as "Semua", as other removed values do today.
-- **Default Discovery list:** it keeps its personal order with "Semua" and "Hari ini". "Besok", "Akhir pekan", a date, a keyword or any other filter shows the date-ordered list.
+- **Default Discovery list:** it keeps its own order (personal, or the general order) with "Semua" and "Hari ini". "Besok", "Akhir pekan", a date, a keyword or any other filter shows the date-ordered list.
 
 ## Search and order rules
 
-- A keyword matches the event name, performers, location and **the name of any schedule**. Performers are searched on every schedule too, not only the main one. A `#` phrase still matches hashtags only.
-- The keyword rule is shared, so the AI filter's keyword and Scout filters widen with it.
-- With no time choice, order stays FR162, the endpoint's default: running events first, by end date (owner, 2026-12-30).
+- A keyword matches the event name, performers, location and **the name of any schedule**. This only adds: everything searched today stays searched (owner, 2026-12-30). Performers are searched on every schedule too, not only the main one. A `#` phrase still matches hashtags only.
+- The keyword rule is shared, so the AI filter's keyword and Scout filters widen with it (owner, 2026-12-30).
+- On a date-ordered list with no time choice, order stays FR162, the endpoint's default: running events first, by end date (owner, 2026-12-30).
 - A time choice does not change the order (owner, 2026-12-30).
 - The list is flat: no group heading and no accordion, on any list (owner, 2026-12-30).
 
