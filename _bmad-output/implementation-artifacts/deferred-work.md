@@ -1999,3 +1999,8 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - Story 16.10 screen states: a failed or offline check on a fresh mount shows no cards although a valid held list exists; after the empty-slice bound the hook says `ready`, `events: []`, `hasNextPage: true`.
 - A background check refreshes the device position through `captureExplicit()`, which also updates the shared viewer-location store that Discover reads; the Privacy text does not name it. Owner call.
 - Low: the warmed query entry is not removed if a swap throws and old versions stay until `gcTime`; the clock-back rule differs between `canCheckScoutList` and `shouldRefreshDevicePosition`; `day` comes from an earlier `now` than the request conditions (one spurious `OTHER_DAY` across midnight); `setAnchorEventId(null)` runs on a one-minute short-circuit; `scout-list-test-harness.tsx` is production source by name.
+
+## Deferred from: Story 16.10 (code review round 2) (2026-12-30)
+
+- A failed or pending saved-places read blocks the Scout list (and the skeleton waits) even when no filter uses a saved place; wait only when some filter is `SAVED_LOCATION` (`scout-content.tsx`).
+- Small Scout page items: `restoreCap` English text has no plural at a cap of 1; `ScoutFilterRow` `labels.delete` is optional in the type; one `<section aria-labelledby>` per day group makes many landmarks; the focus-rescue effect on `[rows]` can move focus later; the skeleton shows for ever if the viewer zone never settles; weak assertions in `scout-content.list.test.tsx`; Terms files carry only a new `lastUpdated`; duplicate event ids in one group are not checked.
