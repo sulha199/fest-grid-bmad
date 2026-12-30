@@ -6,8 +6,25 @@ Written for the public announcement (Story 17.4). Figures are from 2026-12-29 an
 
 - For a launch of about 100 people the API has room: 900 test requests gave no HTTP or GraphQL error, at about 45 Discovery reads a second.
 - The 500 ms read budget holds for one reader at a time. With 20 warm requests in flight the p95 is 519 ms; with 50 it is 1.2 s. The first requests of a burst took up to 3 s.
-- A personal build is far inside its 2 s budget on a local database. The production figure has not been read.
+- A personal build is far inside its 2 s budget on a local database. In production it took 443 to 691 ms (read on 2026-12-30).
 - Nothing tells anyone when AWS costs rise: there is no budget alarm.
+- **AWS is on the free plan and its access ends.** Read by the owner on 2026-12-30: USD 97.32 of credits and 53 days left (about 2027-02-21). It is not charged, but access stops when either runs out: upgrade to a paid plan before that.
+
+## Read on 2026-12-30
+
+| What | Reading |
+|---|---|
+| Personal build, production | 443, 691 and 677 ms (budget 2 s) |
+| Discovery read from Indonesia, direct to the API, 1 reader | read p50 1.02 s, p95 1.08 s; control p50 0.73 s; no errors. Over the 500 ms budget, mostly network time |
+| AWS Lambda account concurrency | 1,000 |
+| API errors | none since 25 December (138 errors and 4 throttles on 23 and 24 December) |
+| Alerts | 4 CloudWatch alarms in OK; SNS delivered 7 of 7 in 90 days |
+| AWS budget | none |
+| CloudFront, December | 88,000 requests, 0.37 GB |
+| Supabase | database 213 MB of 500; 16 of 60 connections |
+| Amazon SES | sandbox (200 a day, verified recipients only); domain identity failed |
+| Bright Data | every run of 23 to 30 December succeeded (44 to 46 a day); 4,861 records in December, 5,000 free a month (docs) |
+| Apify, Free | USD 0.0004 of 5 used in the cycle from 23 December |
 
 ## Load test of the Discovery read
 

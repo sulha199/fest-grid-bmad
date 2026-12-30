@@ -1,3 +1,8 @@
+import type { DiscoveryLists } from '@festgrid/domain/discovery';
+
+/** What a build reads of the row it grows: the lists, their day, and the new ids beyond free room each list already took that day (anytime, today, next 7 days). */
+export type PreviousBucket = { lists: DiscoveryLists<string[]>; forDay: string | null; dayAdded: number[] };
+
 /** The three lists of a bucket (AD-64: one stored order per list). */
 export type DiscoveryListName = 'ANYTIME' | 'TODAY' | 'NEXT_7_DAYS';
 
@@ -13,4 +18,6 @@ export type StoredDiscoveryBucket = {
   generatedAt: Date;
   source: 'OWN' | 'MERGED' | 'ANONYMOUS';
   stale?: boolean;
+  /** `ANONYMOUS` only: the ids starting soon, for the read-time rotation. */
+  soonIds?: string[];
 };

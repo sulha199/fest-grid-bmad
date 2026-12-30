@@ -1,10 +1,11 @@
 import type { DiscoverySourceName } from './read-pipeline.js';
-import { DISCOVERY_STORED_LIST_MAX, buildPipelineConditions, survivingIds } from './read-pipeline.js';
+import { DISCOVERY_STORED_LIST_MAX, buildPipelineConditions, excludedWithWinners, survivingIds } from './read-pipeline.js';
 import { isPersonalizationOnFor } from './personalization-access.js';
 import { isRowStale, readOwnBucket } from './read-own-bucket.js';
 import { rebuildUserBucket } from './rebuild-user-bucket.js';
 import { resolveTodayISO } from '@festgrid/domain/events';
 import { readUserBucketRow } from './user-bucket-store.js';
+import { readDiscoveredIds } from './user-discovery-state.js';
 import type { DiscoveryListName } from './bucket-types.js';
 
 type Location = { latitude: number; longitude: number };
@@ -24,9 +25,23 @@ export type DiscoveryRefreshHandle = {
 };
 
 /**
- * Story 15.5 (AD-66 rule 5, contracts section 3): rechecks the staleness of the stored row and, only when it is stale or missing, claims a
- * slot and builds once (`ON_DEMAND`, the request's location for that build only). A row that is not stale is not rebuilt. A refused or failed
- * build leaves the old row. With the switch or personalization off nothing is built and no bucket statement runs.
+ * A list is used up when every visible event of its stored `ANYTIME` list is in the user's discovered record (FR151; a list with nothing
+ * visible left counts too). A recorded event that was merged since counts for its winner, as in a build. Up to three statements, in series.
+ */
+async function isListUsedUp(args: { userId: string; ids: string[]; now: Date; timezone: string }): Promise<boolean> {
+  const { userId, ids, now, timezone } = args;
+  const survivors = await survivingIds(ids.slice(0, DISCOVERY_STORED_LIST_MAX), buildPipelineConditions({ userId, now, timezone, list: 'ANYTIME' }));
+  if (survivors.length === 0) return true;
+  const discovered = await readDiscoveredIds(userId);
+  if (discovered.length === 0) return false;
+  const seen = new Set(await excludedWithWinners(discovered));
+  return survivors.every((id) => seen.has(id));
+}
+
+/**
+ * Story 15.5 (AD-66 rule 5, contracts section 3): rechecks the stored row and, only when it is stale, missing or used up (`isListUsedUp`), claims
+ * a slot and builds once (`ON_DEMAND`, the request's location for that build only). A used-up row gets no exemption from the 30 minutes. A
+ * refused or failed build leaves the old row. With the switch or personalization off nothing is built and no bucket statement runs.
  */
 export async function refreshDiscoveryBucket(args: { userId: string; now: Date; timezone: string; location: Location | null }): Promise<DiscoveryRefreshHandle> {
   const { userId, now, timezone, location } = args;
@@ -36,8 +51,9 @@ export async function refreshDiscoveryBucket(args: { userId: string; now: Date; 
   const stale = row === null || (await isRowStale(row, { now, timezone }));
   // A row stale only because its day differs is exempt from the 30 minutes, as on the read path (AC 3); the cap still holds.
   const dayChanged = row !== null && row.meta.forDay !== resolveTodayISO(now, timezone);
-  if (stale) {
-    const built = await rebuildUserBucket({ userId, now, timezone, location, builtBy: 'ON_DEMAND', dayChanged });
+  const usedUp = row !== null && !stale && (await isListUsedUp({ userId, ids: row.ids, now, timezone }));
+  if (stale || usedUp) {
+    const built = await rebuildUserBucket({ userId, now, timezone, location, builtBy: 'ON_DEMAND', dayChanged, exemption: usedUp ? 'NONE' : 'ALLOWED' });
     // A revoked build (contracts 2.4, AC 6): `DiscoveryRefresh.bucket` answers `DATE`, not the old stored row.
     if (built.status === 'REVOKED') handle.available = false;
   }

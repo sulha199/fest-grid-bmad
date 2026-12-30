@@ -17,6 +17,8 @@ The Discover list is ordered automatically. The personal order is for users who 
 
 Dates, times, places, prices, links and contacts may be wrong, incomplete or out of date. Confirm them with the organizer or the original post before you travel, register or pay.
 
+The original post can be edited, deleted or made private after we collect it, and the event may still be listed. A deleted post does not mean the event is cancelled, and a post that is still online does not mean the event will take place.
+
 Registration links and WhatsApp or phone contacts lead to third parties that we do not control. Be careful with any request for money or personal data.
 
 ## 3. Your account

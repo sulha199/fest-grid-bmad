@@ -73,8 +73,12 @@ export async function loadDiscoveryCandidates({ userId, now, timezone, list = 'A
     })
     : undefined;
   const { where: pipelineWhere } = buildPipelineConditions({ userId, now, timezone, list, extraCondition: window });
+  // With `ids`, the statement starts from the id list and looks each event up by its primary key. A `= ANY(array)` condition on a full scan of
+  // the visibility rules took 363 ms for 1,160 ids in production; this form took 33 ms (measured 2026-12-30).
   // One text parameter turned into a uuid[] (the pooler runs `prepare: false`; the ids were checked as UUIDs, so they hold no comma).
-  const where = ids ? sql`${pipelineWhere} AND events.id = ANY(string_to_array(${ids.join(',')}, ',')::uuid[])` : pipelineWhere;
+  const source = ids
+    ? sql`(SELECT DISTINCT t.id FROM unnest(string_to_array(${ids.join(',')}, ',')::uuid[]) AS t(id)) AS wanted JOIN events ON events.id = wanted.id`
+    : sql`events`;
 
   const rows = (await db.execute(sql`
     SELECT
@@ -92,7 +96,7 @@ export async function loadDiscoveryCandidates({ userId, now, timezone, list = 'A
           AND COALESCE(v.display_end_date, v.display_start_date) >= ${today}
           AND v.latitude IS NOT NULL AND v.longitude IS NOT NULL
       ), '[]'::json) AS venues
-    FROM events
+    FROM ${source}
     LEFT JOIN posts ON posts.id = events.post_id
     LEFT JOIN LATERAL (
       SELECT s.display_start_date, s.date_precision
@@ -103,7 +107,7 @@ export async function loadDiscoveryCandidates({ userId, now, timezone, list = 'A
         ${nextDateSortSql('s')} ASC, s.event_start_time ASC NULLS LAST, s.id ASC
       LIMIT 1
     ) pick ON true
-    WHERE ${where}
+    WHERE ${pipelineWhere}
     ORDER BY events.id ASC
   `)) as unknown as LoaderRow[];
 

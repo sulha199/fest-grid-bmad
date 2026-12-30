@@ -102,11 +102,13 @@ test('Query.discovery, signed out (Story 15.6)', async (t) => {
     assert.deepStrictEqual((await ok({ list: 'NEXT_7_DAYS' })).discovery.ids, [far, near]);
   });
 
-  await t.test('personalized false is DATE; signed in with the switch off is DATE, never ANONYMOUS (AC 1)', async () => {
+  await t.test('personalized false is DATE; signed in with the switch off reads the shared list (FR154)', async () => {
     process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'false';
     assert.strictEqual((await ok({ list: 'ANYTIME', personalized: false })).discovery.source, 'DATE');
     mockUser = { userId: me.id, role: 'user' };
-    assert.strictEqual((await ok({ list: 'ANYTIME' })).discovery.source, 'DATE');
+    assert.strictEqual((await ok({ list: 'ANYTIME' })).discovery.source, 'ANONYMOUS');
+    assert.strictEqual((await ok({ list: 'ANYTIME', personalized: false })).discovery.source, 'DATE');
+    assert.strictEqual((await ok({ list: 'ANYTIME', ids: [far] })).discovery.source, 'ANONYMOUS');
     mockUser = null;
   });
 

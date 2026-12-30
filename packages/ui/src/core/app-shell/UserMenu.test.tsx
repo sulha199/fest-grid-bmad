@@ -221,4 +221,20 @@ describe('UserMenu component', () => {
       expect(screen.queryByRole('group', { name: 'Language' })).not.toBeInTheDocument();
     });
   });
+
+  it('offers the analytics choice to a signed-out visitor only, and only when the caller wires it (FIND-261227-9k2)', () => {
+    const onOpenAnalyticsChoice = vi.fn();
+    const onClose = vi.fn();
+    const labels = { ...defaultProps.labels, analyticsChoice: 'Analytics choice' };
+    const { rerender } = render(<UserMenu {...defaultProps} labels={labels} isAuthenticated={false} />);
+    expect(screen.queryByRole('button', { name: 'Analytics choice' })).toBeNull();
+
+    rerender(<UserMenu {...defaultProps} labels={labels} onOpenAnalyticsChoice={onOpenAnalyticsChoice} />);
+    expect(screen.queryByRole('button', { name: 'Analytics choice' })).toBeNull();
+
+    rerender(<UserMenu {...defaultProps} labels={labels} isAuthenticated={false} onClose={onClose} onOpenAnalyticsChoice={onOpenAnalyticsChoice} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Analytics choice' }));
+    expect(onClose).toHaveBeenCalled();
+    expect(onOpenAnalyticsChoice).toHaveBeenCalled();
+  });
 });

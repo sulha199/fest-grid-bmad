@@ -8,6 +8,7 @@ import {
 } from './types.js';
 import { getPlatformSlug } from '../scraper/platform-registry.js';
 import { normalizeOvernightEndDate } from './normalize-overnight-end-date.js';
+import { repairScheduleEndDate } from './repair-schedule-end-date.js';
 import { normalizeExtractedTime } from './normalize-extracted-time.js';
 import { LOCATION_NOT_SPECIFIED } from './unfilled.js';
 import { normalizeLocationKeywords } from './normalize-location-keywords.js';
@@ -81,8 +82,9 @@ export function buildEventInsertValues(
       eventStartDate: s.eventStartDate,
       // An overnight event ("21:00 - 02:00", no end date) is stored with the next day as its end
       // date, the shape the correction validator already requires -- see normalizeOvernightEndDate.
+      // An end date before the start is repaired first (also for a message already queued): see repairScheduleEndDate.
       eventEndDate:
-        normalizeOvernightEndDate(s.eventStartDate, eventStartTime, s.eventEndDate, eventEndTime) || null,
+        normalizeOvernightEndDate(s.eventStartDate, eventStartTime, repairScheduleEndDate(s.eventStartDate, s.eventEndDate), eventEndTime) || null,
       eventStartTime,
       eventEndTime,
       title: s.title || null,

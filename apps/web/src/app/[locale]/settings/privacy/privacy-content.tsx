@@ -13,6 +13,7 @@ import { Link } from "@/i18n/navigation"
 import { useClearViewHistory, useSetKeepViewHistory } from "@/features/history/use-keep-view-history"
 import { KeepHistoryOffDialog, type KeepHistoryOffChoice } from "./keep-history-off-dialog"
 import { PersonalizationPanel } from "./personalization-panel"
+import { AnalyticsPanel } from "./analytics-panel"
 
 /**
  * Story 15.3 (AC 10, 11): the page `/settings/privacy` (sign-in, no role). The history panel (the "Keep viewing history" switch and a link
@@ -131,6 +132,8 @@ export function PrivacyContent() {
       <PageHeader title={personalizationAvailable ? tp("pageTitle") : t("title")} />
 
       {personalizationAvailable && <PersonalizationPanel enabled={personalizationEnabled} />}
+
+      <AnalyticsPanel />
 
       <section aria-labelledby="privacy-history-title" className="rounded-lg border-2 border-ink bg-card p-6 text-card-foreground shadow">
         <h2 id="privacy-history-title" className="text-lg font-semibold leading-none">{t("historyPanelTitle")}</h2>

@@ -17,6 +17,8 @@ Daftar Temukan diurutkan secara otomatis. Urutan pribadi diperuntukkan bagi peng
 
 Tanggal, waktu, tempat, harga, tautan, dan kontak bisa salah, tidak lengkap, atau sudah usang. Konfirmasikan kepada penyelenggara atau lihat unggahan aslinya sebelum Anda berangkat, mendaftar, atau membayar.
 
+Unggahan asli dapat diubah, dihapus, atau dijadikan privat setelah kami mengambilnya, dan acaranya mungkin masih ditampilkan. Unggahan yang dihapus tidak berarti acaranya dibatalkan, dan unggahan yang masih tayang tidak berarti acaranya akan berlangsung.
+
 Tautan pendaftaran serta kontak WhatsApp atau telepon mengarah ke pihak ketiga yang tidak kami kendalikan. Berhati-hatilah terhadap permintaan uang atau data pribadi.
 
 ## 3. Akun Anda

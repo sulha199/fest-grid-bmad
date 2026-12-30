@@ -914,7 +914,8 @@
     "monthDateLabelPreparation": "Pickup {month} · date TBC",
     "monthDateLabelSubmission": "Due {month} · date TBC",
     "monthDateSentence": "The exact date has not been announced; planned for {month}.",
-    "tomorrow": "Tomorrow"
+    "tomorrow": "Tomorrow",
+    "repeatsOn": "Repeats on {days}"
   },
   "WeeklyCalendarView": {
     "loadingText": "Loading calendar view...",
@@ -1089,7 +1090,8 @@
     "moderatorPendingLabel": "{count, plural, one {# moderator item waiting} other {# moderator items waiting}}",
     "language": "Language",
     "terms": "Terms of Service",
-    "privacy": "Privacy Policy"
+    "privacy": "Privacy Policy",
+    "analyticsChoice": "Analytics choice"
   },
   "MyAIFiltersPage": {
     "title": "My AI Filters",
@@ -1912,7 +1914,7 @@
     "pageTitle": "Privacy and personalization",
     "panelTitle": "Personalization",
     "switchLabel": "Personalize the Discover order",
-    "switchHelp": "When off, the Discover list uses date order and your stored list is deleted.",
+    "switchHelp": "When off, the Discover list is not based on your interests or past actions, events this device already showed move down, and your stored list is deleted.",
     "usedLead": "Personalization:",
     "usedText": "the Discovery order uses your favorites, calendar, events you read, events you marked not interested and saved locations. We do not use the accounts you follow and do not guess your religion or health. You can turn it off or reset it at any time.",
     "resetButton": "Reset personalization",
@@ -1938,8 +1940,8 @@
     "orderQuestion": "How should Discover be ordered?",
     "orderByInterestsTitle": "By my interests",
     "orderByInterestsText": "Events that fit me come first. I am 18 or older. Use my activity to order the list, including events I save (health events too)",
-    "orderByDateTitle": "By date",
-    "orderByDateText": "Don't use my activity to order the list",
+    "orderByDateTitle": "General order",
+    "orderByDateText": "Not based on your interests or past actions. Events this device already showed move down.",
     "adultConfirmLabel": "I am 18 or older. Show events that fit my interests first: order the Discover list by my activity, including events I save (health events too)",
     "optionalHelp": "You can change this later in Settings.",
     "continue": "Continue",
@@ -1997,5 +1999,15 @@
     "endOfList": "You have reached the end of the list.",
     "favoriteError": "Could not update your favorite. Try again.",
     "priceFrom": "From"
+  },
+  "AnalyticsConsent": {
+    "title": "Help us improve FestDaily?",
+    "body": "If you agree, we record how you use the app (analytics) and record your sessions. If not, every feature still works.",
+    "privacyLink": "Privacy Policy",
+    "decline": "Decline",
+    "accept": "Agree",
+    "settingsTitle": "Analytics",
+    "settingsLabel": "Analytics and session recording",
+    "settingsScope": "This applies to this browser. You can change it at any time."
   }
 }

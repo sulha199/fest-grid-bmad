@@ -118,7 +118,7 @@ vi.mock("next-intl", () => ({
       return `${namespace}.${key}`
     }
     // The correction dialog formats one message with markup.
-    return Object.assign(translate, { rich: (key: string) => `${namespace}.${key}` })
+    return Object.assign(translate, { rich: (key: string) => `${namespace}.${key}`, raw: (key: string) => mockIntlMessages?.[namespace]?.[key] ?? `${namespace}.${key}` })
   },
   useLocale: () => mockLocale,
 }))

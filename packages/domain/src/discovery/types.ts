@@ -87,6 +87,8 @@ export interface BuildBucketInput {
   now: Date;
   /** The viewer's zone, already resolved by `resolveViewerTimezone`. */
   timeZone: string;
+  /** Ids ranked per list; default `config.maxNewIdsPerList`. A bucket build passes the capacity of the list it fills. */
+  limit?: number;
   /** Default `DEFAULT_DISCOVERY_CONFIG`. */
   config?: DiscoveryConfig;
 }

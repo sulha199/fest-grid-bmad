@@ -2689,12 +2689,12 @@ development_status:
   16-12-put-scout-in-the-navigation-and-give-the-feed-to-moderators: backlog
   epic-16-retrospective: optional
 
-  epic-17: in-progress
+  epic-17: done
   17-1-require-consent-on-a-screen-after-the-first-sign-in: done
   17-1a-show-the-consent-screen-and-opt-in-on-the-web: done
   17-2-reset-analytics-on-sign-out: done
   17-3-harden-what-a-technical-audience-will-probe: done
-  17-4-check-capacity-and-plan-limits: review
+  17-4-check-capacity-and-plan-limits: done
   epic-17-retrospective: optional
 
 action_items:

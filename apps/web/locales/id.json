@@ -914,7 +914,8 @@
     "monthDateLabelPreparation": "Ambil kit {month} · tgl menyusul",
     "monthDateLabelSubmission": "Submit {month} · tgl menyusul",
     "monthDateSentence": "Tanggal pastinya belum diumumkan; dijadwalkan {month}.",
-    "tomorrow": "Besok"
+    "tomorrow": "Besok",
+    "repeatsOn": "Berulang setiap {days}"
   },
   "WeeklyCalendarView": {
     "loadingText": "Memuat tampilan kalender...",
@@ -1089,7 +1090,8 @@
     "moderatorPendingLabel": "{count} item moderator menunggu",
     "language": "Bahasa",
     "terms": "Syarat Layanan",
-    "privacy": "Kebijakan Privasi"
+    "privacy": "Kebijakan Privasi",
+    "analyticsChoice": "Pilihan analytics"
   },
   "MyAIFiltersPage": {
     "title": "Filter AI Saya",
@@ -1912,7 +1914,7 @@
     "pageTitle": "Privasi dan personalisasi",
     "panelTitle": "Personalisasi",
     "switchLabel": "Personalisasi urutan Temukan",
-    "switchHelp": "Saat dimatikan, daftar Temukan memakai urutan tanggal dan daftar Anda yang tersimpan dihapus.",
+    "switchHelp": "Saat dimatikan, daftar Temukan tidak didasarkan pada minat atau riwayat tindakan Anda, acara yang sudah ditampilkan di perangkat ini turun ke bawah, dan daftar Anda yang tersimpan dihapus.",
     "usedLead": "Personalisasi:",
     "usedText": "urutan Temukan memakai favorit, kalender, acara yang Anda baca, acara yang Anda tandai tidak tertarik, dan lokasi tersimpan. Kami tidak memakai akun yang Anda ikuti dan tidak menebak agama atau kesehatan Anda. Anda bisa mematikan atau mengatur ulang kapan saja.",
     "resetButton": "Atur ulang personalisasi",
@@ -1938,8 +1940,8 @@
     "orderQuestion": "Bagaimana daftar Temukan diurutkan?",
     "orderByInterestsTitle": "Sesuai minat saya",
     "orderByInterestsText": "Acara yang cocok tampil lebih dulu. Saya berusia 18 tahun atau lebih. Gunakan aktivitas saya untuk mengurutkan daftar, termasuk acara yang saya simpan (juga acara kesehatan)",
-    "orderByDateTitle": "Menurut tanggal",
-    "orderByDateText": "Jangan pakai aktivitas saya untuk mengurutkan daftar",
+    "orderByDateTitle": "Urutan umum",
+    "orderByDateText": "Tidak didasarkan pada minat atau riwayat tindakan Anda. Acara yang sudah ditampilkan di perangkat ini turun ke bawah.",
     "adultConfirmLabel": "Saya berusia 18 tahun atau lebih. Tampilkan lebih dulu acara yang sesuai minat saya: urutkan daftar Temukan berdasarkan aktivitas saya, termasuk acara yang saya simpan (juga acara kesehatan)",
     "optionalHelp": "Anda dapat mengubahnya nanti di Pengaturan.",
     "continue": "Lanjutkan",
@@ -1997,5 +1999,15 @@
     "endOfList": "Kamu sudah sampai di akhir daftar.",
     "favoriteError": "Favorit tidak bisa diperbarui. Coba lagi.",
     "priceFrom": "Mulai"
+  },
+  "AnalyticsConsent": {
+    "title": "Bantu kami memperbaiki FestDaily?",
+    "body": "Kalau Anda setuju, kami mencatat pemakaian (analytics) dan merekam sesi Anda. Kalau tidak, semua fitur tetap berjalan.",
+    "privacyLink": "Kebijakan Privasi",
+    "decline": "Tolak",
+    "accept": "Setuju",
+    "settingsTitle": "Analytics",
+    "settingsLabel": "Analytics dan rekaman sesi",
+    "settingsScope": "Berlaku di browser ini. Bisa diubah kapan saja."
   }
 }

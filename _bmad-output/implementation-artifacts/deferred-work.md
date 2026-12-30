@@ -1520,6 +1520,7 @@ Not implemented here per this investigation's explicit scope (investigation only
   summary: Some personal data has no deletion period: raw scraper run output, captions of posts with no linked event or no event date, stored post images and server logs.
   evidence: nothing clears `scraper_actor_runs.raw_output`; `blank-expired-post-captions.ts` skips posts without a linked, dated event; the media bucket has no lifecycle rule and the log groups no retention in `festgrid-backend-stack.ts`.
   confirmed: 2026-12-26 (Story 11.38, read only): the raw run output also still holds captions that were already cleared from posts, seen for curator-guide accounts (cleared at extraction). The 30-day clearing of Story 12.8a writes to posts only, so both rules need a deletion period on `scraper_actor_runs.raw_output` to take effect.
+  **Partly resolved 2026-12-30 (FIND-261227-emq):** `raw_output` is cleared 30 days after the run. Captions of posts with no linked or dated event, stored images and server logs still have no period.
 - source_spec: `_bmad-output/implementation-artifacts/spec-user-menu-legal-pages.md`
   summary: The durable cover image is kept unblurred on the scraping account's image-storage opt-in, while face blurring is decided by the publisher's opt-in.
   evidence: `process-ai-job.ts` computes `skipImageRehost` from `isOptedIntoImageStorage` (the scraping account) next to the separate `resolvePostPublisherOptIn` read.
@@ -1685,6 +1686,7 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
   summary: The quota warning email links to `/settings/api-keys`, a page that does not exist; it should point to `/settings/account?tab=api-keys`.
   evidence: `apps/backend/src/lib/notifications/send-quota-warning-emails.ts:31`; no route under `apps/web/src/app/[locale]/settings/api-keys`. Older than this change.
+  **Resolved 2026-12-30 (BUG-261225-j6f):** the email now links to `/settings/account?tab=api-keys`.
 - source_spec: `_bmad-output/implementation-artifacts/spec-moderator-only-account-settings-and-follow.md`
   summary: AI-assisted correction matches a stored post by its exact URL, so a share link with a query string is treated as a new post and a user without a key is told to use a stored post.
   evidence: `apps/backend/src/schema/resolvers.ts` (`extractEventFromUrl`, `eq(posts.postUrl, url)` / `eq(posts.originalPostUrl, url)`); no URL normalisation. The matching is older; regular users now have no key, so a miss is a dead end.
@@ -1944,6 +1946,7 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - A "was identified" guard so that a `SIGNED_OUT` for a browser with no session does not rotate an anonymous visitor's id (needs a flag kept in step with `identify`; harmless today).
 - Analytics before the Terms are accepted (identify, session replay and autocapture for a signed-in user, and for signed-out visitors): as built, owner decision 2026-12-28; row `FIND-261227-9k2`.
 - Deleting what PostHog already recorded for an account on account deletion: not part of this story.
+- Resolved 2026-12-30 (FIND-261227-9k2): a banner asks before PostHog starts.
 
 ## Deferred from: code review of 17-2-reset-analytics-on-sign-out (2026-12-29)
 
@@ -2010,3 +2013,31 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - A held Scout list is ordered by the server for the viewer's day at search time while the page regroups against the current day at the next render: a page left open across midnight, or a later ID block read after midnight, can show a second "Still running" group mid-list or "Today" over a row the server ordered as tomorrow (`scout-content.tsx`, `event-day-groups.ts`, `use-scout-list.ts`). By design of 16.9; a rebuild at the day change is an owner call.
 - Rare SQL and domain differences in the running-events key, none reachable with today's flags: an event with no `is_display` row; a flagged dummy row spanning days counted as running; equal start stamps with different end dates break differently in `s8`, `s2` and the JS sort; "ends today" for an event whose end time has passed (`event-sort-day.ts`, `event-list-conditions.ts`).
 - Small Scout items: no year in "Still running · ends 5 Jan"; bare locale code in `Intl` calls; same name "Add a filter" for desktop slots and the add button; one landmark per day group; `confirmFavorite` without the server count; background refetch errors turned into success; dead try/catch in `buildEnumLabels`; Undo of an unreadable filter restores a still-unreadable row; `scout-test-support.tsx` in the production route folder; link ratchet regex gaps; translations test does not check key use or placeholders; "12:00 AM" for an all-day `startTimeOnly` event; `restoreCap` plural.
+## Deferred from: quick batch toggle, related-card words, quota link (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-quick-batch-toggle-related-status-quota-link.md`
+  summary: The repeat icon on list and calendar cards has an English accessible name and tooltip ("Repeats on …") on `/id`.
+  evidence: no file under `apps/web/src` passes `repeatBadgeAriaLabel` except the related-card labels in `mapper.ts`; `EventCardMediaPrimitives.tsx` falls back to English. (BUG-261230-7xe)
+- source_spec: `_bmad-output/implementation-artifacts/spec-quick-batch-toggle-related-status-quota-link.md`
+  summary: The `EventCard` status words are mapped to card labels by hand on each surface; a shared hook would stop the next surface from missing them.
+  evidence: the same block in `home-content.tsx`, the feed, favorites, archive, history, post and account pages, and `mapper.ts`. (FIND-261230-d0l)
+
+
+## Deferred from: bmad-quick-dev discovery rotation review (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-discovery-rotation.md`
+  summary: Drop the index `discovery_buckets_one_anonymous_idx` in a later release, before any second `area_key` is written.
+  evidence: migration 0119 keeps it because the previous API writes the shared row with `ON CONFLICT ((1))`; while it exists, a shared row of a second area cannot be inserted. Drop it only when no deployed or rollback-target API uses that statement. (IDEA-261230-ig4)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-discovery-rotation.md`
+  summary: Make the suite pass on a Windows checkout and stop two order- or timing-dependent tests from failing on their own.
+  evidence: about 56 backend, web and infrastructure tests fail only locally (CRLF reads, backslash paths, machine time zone, `BYOK_KMS_KEY_ID` from `.env`, database clock ahead of Node's); the `EventDetailWrapper` "without list context" test counts header buttons before the event has loaded; one backend run left one `brightdata` row in `scraper_provider_usage` (writer not found).
+
+## Deferred from: launch checks (2026-12-30)
+
+- The data ingestion dead-letter queue keeps a message for 1 day from its first enqueue and no alarm watches its depth, so a failed post is dropped without notice. Alarm on depth above 0. Do not raise the retention: 1 day is the owner's privacy decision (Story 12.8 AC 6, a message can carry a phone number).
+- Amazon SES is in the sandbox (200 a day, verified recipients only) and the domain identity is `FAILED`. The system-error alert address is verified; the quota warning email to a user, and a moderator mail to an unverified address, do not arrive. Fix the domain records and request production access.
+
+- After the deploy of the two launch fixes: confirm that one real push arrives, and re-extract the posts lost to an end date before the start. (2026-12-30: deployed and the posts restored; the push is still unconfirmed.)
+- An end date that is not a real `YYYY-MM-DD` day (unpadded, with a time, or 30 February) still reaches the insert, where it fails the post or slips past the repair; the schema accepts any string. Pre-existing; not seen in logs.
+- The correction extraction (`process-manual-extraction-job.ts`) does not repair an end date before the start, so the user gets a proposal that `validateCorrectionConsistency` rejects.

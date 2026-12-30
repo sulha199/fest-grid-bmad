@@ -133,7 +133,7 @@ const QUESTION = 'How should Discover be ordered?'
 const question = () => screen.queryByRole('radiogroup', { name: QUESTION })
 const questionAsked = () => screen.findByRole('radiogroup', { name: QUESTION })
 const personalOption = () => screen.getByRole('radio', { name: /By my interests/ })
-const dateOption = () => screen.getByRole('radio', { name: /By date/ })
+const dateOption = () => screen.getByRole('radio', { name: /General order/ })
 /** Ticks the required box and answers the order question when it is asked (server switch on, no consent yet). */
 async function completeForm(user: ReturnType<typeof userEvent.setup>, answer: 'personal' | 'date' = 'date') {
   await user.click(requiredBox())
@@ -335,7 +335,7 @@ describe('the order question (AC 3, 20; owner decision 2026-12-29)', () => {
 })
 
 describe('accepting (AC 4, 5, 6, 11)', () => {
-  it('"By date" sends personalization false with the status\' legalVersion; the screen then hides, the Discovery state is reset and settings are read again; focus goes to main', async () => {
+  it('"General order" sends personalization false with the status\' legalVersion; the screen then hides, the Discovery state is reset and settings are read again; focus goes to main', async () => {
     const user = userEvent.setup()
     renderGate()
     await screenDialog()

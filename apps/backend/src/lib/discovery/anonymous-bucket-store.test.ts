@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { discoveryBuckets } from '@festgrid/database';
 import { DISCOVERY_ALGO_VERSION } from '@festgrid/domain/discovery';
 import { db } from '../../db/client.js';
-import { ANONYMOUS_BUILD_LEASE_SECONDS, claimAnonymousBuild, readAnonymousDailyRunAt, readAnonymousLists, readAnonymousRow, writeAnonymousBucket } from './anonymous-bucket-store.js';
+import { ANONYMOUS_BUILD_LEASE_SECONDS, claimAnonymousBuild, readAnonymousDailyRunAt, readAnonymousPrevious, readAnonymousRow, writeAnonymousBucket } from './anonymous-bucket-store.js';
 
 // Story 15.6 AC 4, 5, 10, 11: the claim, the write and the read of the one anonymous row, on the real test database. The row is global state:
 // every test starts from no row and the file deletes it at the end (row-count ratchet).
@@ -21,7 +21,7 @@ test('anonymous bucket store (Story 15.6)', async (t) => {
 
   await t.test('no row: nothing to read, empty previous lists', async () => {
     assert.strictEqual(await readAnonymousRow('ANYTIME'), null);
-    assert.deepStrictEqual(await readAnonymousLists(), { anytime: [], today: [], next7: [] });
+    assert.deepStrictEqual(await readAnonymousPrevious(), { lists: { anytime: [], today: [], next7: [] }, forDay: null, dayAdded: [] });
   });
 
   await t.test('the claim of a missing row inserts an empty placeholder (inserted: true); a second claim is not claimed (lease)', async () => {
@@ -42,11 +42,21 @@ test('anonymous bucket store (Story 15.6)', async (t) => {
     const generatedAt = new Date('2036-03-10T05:00:00.123Z');
     assert.strictEqual(await writeAnonymousBucket({ lists: { anytime: [A, B, C], today: [], next7: [C, A] }, forDay: '2036-03-10', generatedAt, builtBy: 'INLINE' }), true);
     const row = await readAnonymousRow('ANYTIME');
-    assert.deepStrictEqual(row, { ids: [A, B, C], forDay: '2036-03-10', algoVersion: DISCOVERY_ALGO_VERSION, generatedAt });
+    assert.deepStrictEqual(row, { ids: [A, B, C], forDay: '2036-03-10', algoVersion: DISCOVERY_ALGO_VERSION, generatedAt, soonIds: [] });
+    assert.deepStrictEqual((await readAnonymousPrevious()).dayAdded, [0, 0, 0]);
     assert.deepStrictEqual((await readAnonymousRow('TODAY'))?.ids, []);
     assert.deepStrictEqual((await readAnonymousRow('NEXT_7_DAYS'))?.ids, [C, A]);
     const [meta] = (await db.select({ builtBy: discoveryBuckets.builtBy, dailyRunAt: discoveryBuckets.dailyRunAt, userId: discoveryBuckets.userId }).from(discoveryBuckets).where(sql`user_id IS NULL`));
     assert.deepStrictEqual(meta, { builtBy: 'INLINE', dailyRunAt: null, userId: null });
+  });
+
+  await t.test('soon ids, the new-ids count of the day and the area round trip', async () => {
+    await writeAnonymousBucket({ lists: { anytime: [A, B], today: [], next7: [C] }, soonIds: [B, C], dayAdded: [2, 0, 1], forDay: '2036-03-10', generatedAt: new Date('2036-03-10T05:00:00.500Z'), builtBy: 'INLINE' });
+    assert.deepStrictEqual((await readAnonymousRow('ANYTIME'))?.soonIds, [B, C]);
+    assert.deepStrictEqual(await readAnonymousPrevious(), { lists: { anytime: [A, B], today: [], next7: [C] }, forDay: '2036-03-10', dayAdded: [2, 0, 1] });
+    const [meta] = await db.select({ areaKey: discoveryBuckets.areaKey }).from(discoveryBuckets).where(sql`user_id IS NULL`);
+    assert.strictEqual(meta.areaKey, 'all');
+    await writeAnonymousBucket({ lists: { anytime: [A, B, C], today: [], next7: [C, A] }, forDay: '2036-03-10', generatedAt: new Date('2036-03-10T05:00:00.600Z'), builtBy: 'INLINE' });
   });
 
   await t.test('a fresh row for the day is not claimed; another day or another algo_version is (after the lease)', async () => {

@@ -51,6 +51,8 @@ export interface AppShellProps {
   languageOptions?: LanguageOption[];
   currentLanguage?: string;
   onSelectLanguage?: (code: string) => void;
+  /** Passed to the menu: the signed-out entry that reopens the analytics question. */
+  onOpenAnalyticsChoice?: () => void;
 }
 
 /** The banner sticks only on a screen at least this tall (keep in step with the `[@media(min-height:600px)]:` classes on its wrapper). */
@@ -83,6 +85,7 @@ export function AppShell({
   languageOptions,
   currentLanguage,
   onSelectLanguage,
+  onOpenAnalyticsChoice,
 }: AppShellProps) {
   const [isOpen, setIsOpen] = React.useState(false);
   const [activeTrigger, setActiveTrigger] = React.useState<'mobile' | 'desktop' | null>(null);
@@ -276,6 +279,7 @@ export function AppShell({
     languageOptions,
     currentLanguage,
     onSelectLanguage,
+    onOpenAnalyticsChoice,
   };
 
   return (
