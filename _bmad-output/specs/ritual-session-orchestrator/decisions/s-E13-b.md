@@ -47,3 +47,9 @@ Start condition checked by the root on 2026-12-30: part A is merged (pull reques
 - Answer: Yes, one extra follow-up round and a third review, then stop (owner, --extra-followup).
 - Request: extra-followup-13.1
 - Note by the root: the script words this as the owner's answer. The owner was not asked this question; the root passed `--extra-followup` under the autopilot rule above.
+
+### Fix of the third review's patches, 2026-12-30
+
+- Fix the seven unchecked `[Review][Patch]` items under "### Review Findings (round 3)" of part B (the second heading of that name in the story file). One `bmad-dev-story` session outside the pipeline does it; there is no further review round. (applied by the root under "Autopilot up to the merge", owner 2026-12-30)
+- When they are fixed, the tests of the touched package pass and lint passes, set the story to `done` (story file and its `sprint-status.yaml` row). The `[Defer]` lines are not part of this work.
+- The fix of the tab-click patch may remove dead code together with the test that only proves it; do not keep a test that passes without the behaviour it names.

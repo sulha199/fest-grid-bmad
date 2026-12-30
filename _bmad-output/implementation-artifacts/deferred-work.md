@@ -2083,3 +2083,9 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - source_spec: `_bmad-output/implementation-artifacts/spec-mobile-filter-drawer-under-tab-bar.md`
   summary: The sticky header card (`z-10`) and the ambient banner (`z-20`) use bare Local-tier classes without owning an `isolate`, which AD-33 does not allow; the ratchet only catches raw `z-40` and `z-50`.
   evidence: `packages/ui/src/core/app-header.tsx`, `packages/ui/src/core/app-shell/AppShell.tsx` (banner wrapper). A related cosmetic edge: with a short drawer open the user menu's backdrop (`z-chrome`) does not dim the raised header.
+
+## Deferred from: bmad-code-review Story 13.1 part B, round 3 (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions.md`
+  summary: Low items of the Event groups tab: browser Back from an open group leaves the page (nuqs `history: 'replace'`); a wasted detail refetch and a double list fetch after Dissolve; the rename input stays editable during an action and a second Confirm click closes the dissolve dialog; unchanged rename gives no message; member links are not 44 px targets; the e2e scenario takes the first dialog.
+  evidence: `apps/web/src/app/[locale]/moderator/tools/event-groups-content.tsx`, `event-groups-members.tsx`, `apps/web/e2e/responsive-popups.spec.ts`. None breaks AC 16 or loses data.
