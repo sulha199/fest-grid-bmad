@@ -11,8 +11,9 @@ import { ModeratorAccountsContent } from "./moderator-accounts-content"
 import { DuplicateEventsContent } from "./duplicate-events-content"
 import { ReextractContent } from "./reextract-content"
 import { LinkBlocksContent } from "./link-blocks-content"
+import { EventGroupsContent } from "./event-groups-content"
 
-const tabEnum = parseAsStringEnum(['actor-runs', 'unprocessed-payloads', 'accounts', 'duplicate-events', 'reextract', 'link-blocks']).withDefault('actor-runs')
+const tabEnum = parseAsStringEnum(['actor-runs', 'unprocessed-payloads', 'accounts', 'duplicate-events', 'reextract', 'link-blocks', 'event-groups']).withDefault('actor-runs')
 
 export function ModeratorToolsContent() {
   const t = useTranslations("ModeratorToolsPage")
@@ -50,6 +51,11 @@ export function ModeratorToolsContent() {
       key: "link-blocks",
       label: t("linkBlocksTabLabel"),
       Component: LinkBlocksContent,
+    },
+    {
+      key: "event-groups",
+      label: t("eventGroupsTabLabel"),
+      Component: EventGroupsContent,
     },
   ]
 

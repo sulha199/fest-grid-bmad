@@ -5,7 +5,7 @@
 - Epic: 13 (Event Groups)
 - Story ID: 13.1
 - Story key: `13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions`
-- Status: in-progress (part A built, the four round 3 patches fixed and not reviewed again; the story stays `in-progress` until part B, owner 2026-12-29)
+- Status: review (part A built and reviewed through round 3; part B, the web moderator tab, built 2026-12-30 in batch `s-E13-b`; owner 2026-12-29: `done` travels with part B, set by a clean review)
 - Process tier: Full
 - Slice: E13 (batch `s-E13`), the first story of the epic
 - **Two pull requests, API first** (owner, 2026-12-29). **Part A** (this batch): tables, the single writer, the detectors with their switches off, the moderator mutations and reads, the group review queue and the moderator skill. **Part B** (a second batch and pull request, started only after part A is merged and its `deploy-infrastructure` job is green): the web moderator screen. Part B's tasks are written below so the story is complete, but **nothing marked Part B is built in the part A batch**; the only web file part A touches is the regenerated, committed GraphQL types file.
@@ -42,7 +42,7 @@ Source: `epics.md` "Story 13.1" (its five criteria), AD-63 (all 14 rules; measur
 14. **Documentation and switches wired.** The four variables are passed by `ci.yml`'s `Deploy CDK Stack (Prod)` step and set on the Ingestor Lambda only (stack test) (amended by the owner on 2026-12-30: the API Lambda was in the list until the production deploy failed on its 4 KB environment limit), listed in `SETUP_WALKTHROUGH.md` (switch table); `docs/infrastructure/3-database.md` (tables, RLS list), `docs/infrastructure/8-moderation-bridge.md` (queue table, the two owner-run grants) and `docs/infrastructure/architecture-diagram.md` (bridge queue list) are updated; the dedup flow diagram `_bmad-output/planning-artifacts/diagrams/event-dedup-flow.html` gets the same-group rule; AD-63's status line in the spine names part A as built.
 15. **Generated types.** `pnpm codegen` is run and both committed outputs (`apps/backend/src/generated/resolvers-types.ts`, `apps/web/src/generated/graphql.ts`) are regenerated; nothing else under `apps/web` or `packages/ui` changes in part A. GraphQL changes follow the deploy order: the API ships first.
 
-**Part B (a later batch, after part A is merged and its `deploy-infrastructure` job is green; not built in this batch)**
+**Part B (batch `s-E13-b`, after part A was merged and deployed)**
 
 16. A new tab **Event groups** in the existing Moderator Tools shell lists groups (name, kind, member count, source, a "waiting for review" mark) and opens a detail view with the members (event name, date, place, link to the event page) and the four actions plus "mark reviewed": detach one member, rename (free text, 1 to 120 characters), change kind (SERIES or PROGRAMME), dissolve (with a confirmation). EN and ID copy, the analytics events and the accessibility cases below. It is built from existing primitives (Gate 2: no gap).
 
@@ -77,10 +77,10 @@ Source: `epics.md` "Story 13.1" (its five criteria), AD-63 (all 14 rules; measur
   - [x] 8.1 `apps/backend/src/lib/moderation-bridge/contract.ts` (queue name, actions, the two id keys), `queues.ts` (lister), `apply.ts` (mutation branches), `.github/workflows/moderation-bridge.yml` (`queue` options), `.claude/skills/moderator-group-review/SKILL.md`, `.claude/skills/moderation-bridge/SKILL.md`, `docs/infrastructure/8-moderation-bridge.md`.
 - [x] **Task 9: Tests and close (all ACs)** per "Testing Requirements"; the legal-documents check (CLAUDE.md section 8) and the owner-run grants recorded in the Completion Notes.
 
-**Part B (second batch; not built in part A)**
+**Part B (second batch, batch `s-E13-b`, built 2026-12-30)**
 
-- [ ] **Task 10: Moderator tab (AC 16)** in `apps/web/src/app/[locale]/moderator/tools/`: `event-groups-content.tsx`, `event-groups-hooks.ts`, `event-groups.graphql`, a members-list file, the tab in `moderator-tools-content.tsx`; reuse `TabbedShell`, `ConfirmActionDialog`, `Button`, `Badge`, `StatusBadge` (`pendingReview`), `PaginationControls`, `useRequireModerator`; no new `packages/ui` component (Gate 2).
-- [ ] **Task 11: Part B copy, analytics, accessibility and tests** (below).
+- [x] **Task 10: Moderator tab (AC 16)** in `apps/web/src/app/[locale]/moderator/tools/`: `event-groups-content.tsx`, `event-groups-hooks.ts`, `event-groups.graphql`, a members-list file, the tab in `moderator-tools-content.tsx`; reuse `TabbedShell`, `ConfirmActionDialog`, `Button`, `Badge`, `StatusBadge` (`pendingReview`), `PaginationControls`, `useRequireModerator`; no new `packages/ui` component (Gate 2).
+- [x] **Task 11: Part B copy, analytics, accessibility and tests** (below).
 
 ## Dev Notes
 
@@ -266,7 +266,7 @@ The story ships in two pull requests, but the pipeline expects `review` after de
 
 **E2E:** none in part A (no UI). Part B: a Playwright check is not required; component tests with Vitest and `msw` as for the other moderator tabs.
 
-**Part B tests (later batch):** list and detail render, each action calls its mutation and shows the result, the dissolve confirmation, empty and error states, EN and ID keys present, accessibility cases (axe, keyboard, screen reader) for the new controls under `packages/ui/src/a11y/` conventions, analytics events fired with the payloads below.
+**Part B tests (batch `s-E13-b`, done):** list and detail render, each action calls its mutation and shows the result, the dissolve confirmation, empty and error states, EN and ID keys present, accessibility cases (axe, keyboard, screen reader) for the new controls under `packages/ui/src/a11y/` conventions, analytics events fired with the payloads below.
 
 ## Deliverables Checklist
 
@@ -277,9 +277,9 @@ The story ships in two pull requests, but the pipeline expects `review` after de
 - [x] Part A: bridge queue `event-groups`, the `moderator-group-review` skill, the workflow option, docs
 - [x] Part A: switches wired (stack, `ci.yml`, `SETUP_WALKTHROUGH.md`), all off
 - [x] Part A: owner-run grants written in the doc and in the Completion Notes
-- [ ] Part B (later): the moderator tab, copy, analytics, accessibility cases, tests
+- [x] Part B: the moderator tab, copy, analytics, accessibility cases, tests
 
-### Part B reference lists (for the later batch)
+### Part B reference lists (used by batch `s-E13-b`)
 
 - **Analytics (AD-5, PostHog, payload ids and codes only, never a name; model `duplicate-events-content.tsx`):** `moderator_event_group_detached` `{ groupId, eventId, groupDissolved }`; `moderator_event_group_renamed` `{ groupId }`; `moderator_event_group_kind_changed` `{ groupId, fromKind, toKind }`; `moderator_event_group_dissolved` `{ groupId, memberCount }`; `moderator_event_group_reviewed` `{ groupId }`.
 - **Locale keys (next-intl, AD-6, `apps/web/locales/en.json` and `id.json`, under the existing moderator tools namespace next to `duplicateEventsTabLabel`):** `eventGroupsTabLabel`, `eventGroupsEmpty`, `eventGroupsKindSeries`, `eventGroupsKindProgramme`, `eventGroupsKindActivity`, `eventGroupsSource{SeriesExact,SeriesContainment,SeriesCrossAccount,ProgrammeTitle,ActivityType}`, `eventGroupsWaitingForReview`, `eventGroupsMemberCount`, `eventGroupsAnchor`, `eventGroupsDetach`, `eventGroupsRename`, `eventGroupsRenameLabel`, `eventGroupsChangeKind`, `eventGroupsDissolve`, `eventGroupsDissolveConfirmTitle`, `eventGroupsDissolveConfirmBody`, `eventGroupsMarkReviewed`, `eventGroupsErrorGeneric`. Both locales carry every key.
@@ -299,13 +299,13 @@ The story ships in two pull requests, but the pipeline expects `review` after de
 - [x] Lint and type checks passing for touched packages
 - [x] Legal documents checked against the CLAUDE.md section 8 triggers (expected: `Legal docs: no change`, since the tables hold events and moderator decisions only, and no user data, vendor, cookie, retention or notification is added; record it in the Completion Notes, and re-check if anything above changes)
 - [x] Owner-run production grants listed in the Completion Notes
-- [ ] Accessibility (part B only, when the screen is built): each new or changed control has a case in the three suites under `packages/ui/src/a11y/` (axe, keyboard, screen reader; `pnpm run test:a11y`), uses `IconButton` / `ToggleIconButton` for any icon-only control, and meets `frontend-ui.md` "Accessibility" rules 1 to 8
+- [x] Accessibility (part B only, when the screen is built): each new or changed control has a case in the three suites under `packages/ui/src/a11y/` (axe, keyboard, screen reader; `pnpm run test:a11y`), uses `IconButton` / `ToggleIconButton` for any icon-only control, and meets `frontend-ui.md` "Accessibility" rules 1 to 8
 
 ## Completion Status
 
 - [x] Story file created, status `ready-for-dev`; Ultimate context engine analysis completed - comprehensive developer guide created.
 - [x] Part A built (2026-12-29); review round 1 and round 2 patches fixed (extra follow-up round done, awaiting the third review and the owner's merge decision)
-- [ ] Part B built (later batch)
+- [x] Part B built (batch `s-E13-b`, 2026-12-30; in review)
 
 ## Dev Agent Record
 
@@ -359,6 +359,16 @@ Pure planner in `packages/domain` (`planGroupAssignment`, fixed order ACTIVITY, 
 - Legal docs: no change (no personal data, vendor, cookie, retention or notification touched). No acceptance criterion, scope or architecture rule changed; AD-63 got wording only.
 - Status: the story and its sprint-status row stay `in-progress` (owner rule); not set to `review`.
 
+- **Part B built (batch `s-E13-b`, 2026-12-30), web only: Tasks 10 and 11, AC 16.** No backend, migration, infrastructure or GraphQL schema change.
+- **What was built:** a sixth tab "Event groups" (`?tab=event-groups`) in `moderator-tools-content.tsx`. The list shows **all active groups, newest first** (no `needsReview` filter, so the deferred offset-cursor finding of round 2 does not apply: a page is re-read after every action and nobody pages past a changed list) with name, kind, source, member count, window and the "Waiting for review" mark (`StatusBadge` `pendingReview`). Choosing a group sets `?group=<id>` (nuqs) and shows the detail, read by `moderatorEventGroup(id)` (members are read there, not in the list): members with the event page link, date, place and a Detach button named after the event; Mark reviewed (only while the group waits), a kind selector (SERIES and PROGRAMME only; absent for an ACTIVITY group, which shows its main event), a rename form (1 to 120 characters after trim, inline error) and Dissolve behind `ConfirmActionDialog`. The four mutations block with `BlockingLoader`; the result of each is announced in a polite live region; a failure shows one generic error toast. A detach or dissolve that ends the group returns to the list. Built from existing primitives only (`TabbedShell`, `ConfirmActionDialog`, `Button`, `Badge`, `StatusBadge`, `PaginationControls`, `BlockingLoader`, `useRequireModerator`), no `packages/ui` change (Gate 2).
+- **Where the story's lists were applied:** the five analytics events with the payloads of "Part B reference lists" (ids and codes only, never a name); every locale key of that list in `ModeratorToolsPage` of `en.json` and `id.json` (as the list says: next to `duplicateEventsTabLabel`), plus the extra keys this screen needed, all with the `eventGroups` prefix (back link, loading label, retry, not-found text, live-region texts, rename error, members heading, view-event, cancel, description). Both locales carry every key (a test compares them).
+- **Generated types:** `pnpm codegen` in `apps/web` regenerated `src/generated/graphql.ts` with the new documents. Because the documents now select the three event-group enums, the operations plugin declared them a second time as union types, which broke the module; `apps/web/fix-codegen.js` now removes those three unions, as it already does for the other enums.
+- **Tests (all new):** `event-groups-content.test.tsx` (list, empty, skeleton, load error, detail, each of the four actions and mark reviewed with its mutation and analytics, rename limits, ACTIVITY group, failed action, not found, EN and ID keys), a case in `moderator-tools-content.test.tsx`, and the three accessibility suites `src/a11y/event-groups-wcag-{automated,keyboard,screen-reader}.test.tsx` with a shared mock state and support file (axe in EN and ID for the list, detail, error, empty, skeleton and dialog; Tab order, Enter, Escape and focus return; Guidepup reading of names, labels, the error and the live region). The nuqs testing adapter is used with `hasMemory` so a cleared `?group=` stays cleared.
+- **Code against AC 16:** no difference of meaning. Choices the AC left open: the detail is a view inside the same tab, selected by `?group=`; a detach is not behind a confirmation (the AC asks for one only on dissolve); Mark reviewed is hidden once a group is reviewed.
+- **Verification (run through `run-check.ts`, unfiltered):** `lint` passed (8 of 8 tasks), `build` passed (8 of 8), `test`: web, backend, domain and database pass; the only failures are the 47 `apps/infrastructure` stack tests, which are environment-bound in this cloud session (see the Debug Log; this batch touches no infrastructure). `pnpm codegen` in `apps/web` gives no further diff. `sprint-status-comment-check.py` clean.
+- Legal docs: no change (a moderator-only screen over existing group data; no personal data, vendor, cookie, retention or notification added).
+- Status: `review` (the owner's rule of 2026-12-29: `done` travels with part B, set by a clean review).
+
 ### File List
 
 - `.claude/skills/moderation-bridge/SKILL.md`
@@ -409,6 +419,7 @@ Pure planner in `packages/domain` (`planGroupAssignment`, fixed order ACTIVITY, 
 - Round 3 also touched: `apps/backend/src/lib/event-groups/{detect-event-groups,event-group-writer}{,.test}.ts`, `apps/backend/src/lib/events/merge-events{,.groups.test}.ts`, `apps/backend/src/lib/moderation-bridge/{queues,moderation-bridge.event-groups.test}.ts`, `apps/backend/src/moderation-bridge.ts`, `apps/backend/src/lib/test-support/held-transaction.ts` (new), `apps/infrastructure/lib/festgrid-backend-stack.ts` (comments), `SETUP_WALKTHROUGH.md`, `packages/domain/src/events/{event-group-detectors,series-key}{,.test}.ts`, `.claude/skills/moderator-group-review/SKILL.md`, `docs/infrastructure/8-moderation-bridge.md`, `_bmad-output/planning-artifacts/diagrams/event-dedup-flow.html`, `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`
 - `apps/backend/src/lib/event-groups/` (new: `event-group-writer.ts`, `event-group-writer.test.ts`, `event-group-writer.ratchet.test.ts`, `detect-event-groups.ts`, `detect-event-groups.test.ts`, `event-fact-sql.ts`, `read-event-groups.ts`)
 - Round 4 (fix of the round 3 patches, 2026-12-30) also touched: `packages/domain/src/events/event-group-detectors{,.test}.ts`, `apps/backend/src/lib/event-groups/detect-event-groups{,.test}.ts`, `apps/backend/src/schema/event-groups.graphql`, `apps/backend/src/generated/resolvers-types.ts`, `apps/web/src/generated/graphql.ts` (regenerated descriptions only), `.claude/skills/moderator-group-review/SKILL.md`, `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (AD-63 wording), `_bmad-output/implementation-artifacts/deferred-work.md` (0120 number)
+- Part B (batch `s-E13-b`, 2026-12-30): `apps/web/src/app/[locale]/moderator/tools/{event-groups-content.tsx,event-groups-content.test.tsx,event-groups-hooks.ts,event-groups-members.tsx,event-groups.graphql,moderator-tools-content.tsx,moderator-tools-content.test.tsx}`, `apps/web/src/a11y/{event-groups-mock-state.ts,event-groups-support.tsx,event-groups-wcag-automated.test.tsx,event-groups-wcag-keyboard.test.tsx,event-groups-wcag-screen-reader.test.tsx}`, `apps/web/locales/{en,id}.json`, `apps/web/src/generated/graphql.ts` (regenerated), `apps/web/fix-codegen.js`
 - `_bmad-output/implementation-artifacts/13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions.md`
 
 ### Review Findings
@@ -473,3 +484,4 @@ Dismissed as noise, by design or handled elsewhere: 14. Among them: "a promoted 
 - 2026-12-30: merged `master`; the migration was regenerated as `0120_event_groups.sql` because `master` took 0119 (`0119_discovery_shared_bucket`). The SQL is unchanged.
 - 2026-12-30: Addressed code review findings (round 3) - 4 patch items resolved (activity-typed candidates kept out of PROGRAMME and SERIES, switch instant ranges, `lock_timeout` only in an own transaction, text and migration number); status stays `in-progress`.
 - 2026-12-30: hotfix after the deploy of part A failed (API Lambda environment 4151 bytes, limit 4096): the four detector variables are on the Ingestor Lambda only (AC 14 amended by the owner). AWS had rolled back to the previous code; migration 0120 stayed applied.
+- 2026-12-30: Story 13.1 part B built (batch `s-E13-b`): the "Event groups" tab of Moderator Tools (list, detail with members, detach, rename, change kind, dissolve with confirmation, mark reviewed), EN and ID copy, five analytics events, component tests and the three accessibility suites; web only; status set to `review`.

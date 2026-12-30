@@ -44,6 +44,10 @@ vi.mock('./link-blocks-content', () => ({
   LinkBlocksContent: () => <div data-testid="link-blocks-content">Link Blocks Content Panel</div>,
 }));
 
+vi.mock('./event-groups-content', () => ({
+  EventGroupsContent: () => <div data-testid="event-groups-content">Event Groups Content Panel</div>,
+}));
+
 let mockTab = 'actor-runs';
 const mockSetTab = vi.fn((val) => { mockTab = typeof val === 'function' ? val(mockTab) : val; });
 
@@ -174,6 +178,24 @@ describe('ModeratorToolsContent Integration', () => {
       </QueryClientProvider>
     );
     expect(screen.getByTestId('link-blocks-content')).toBeInTheDocument();
+    expect(screen.queryByTestId('actor-runs-content')).not.toBeInTheDocument();
+  });
+
+  it('has an Event groups tab that opens through ?tab=event-groups (Story 13.1 part B)', async () => {
+    mockTab = 'actor-runs';
+    const tree = () => (
+      <QueryClientProvider client={qc}>
+        <NextIntlClientProvider locale="en" messages={mergedMessages}>
+          <ModeratorToolsContent />
+        </NextIntlClientProvider>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(tree());
+    await userEvent.setup().click(screen.getByRole('tab', { name: 'Event groups' }));
+    expect(mockSetTab).toHaveBeenCalledWith('event-groups');
+    mockTab = 'event-groups';
+    rerender(tree());
+    expect(screen.getByTestId('event-groups-content')).toBeInTheDocument();
     expect(screen.queryByTestId('actor-runs-content')).not.toBeInTheDocument();
   });
 });

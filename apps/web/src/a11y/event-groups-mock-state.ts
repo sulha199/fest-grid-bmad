@@ -1,0 +1,72 @@
+import { vi, type Mock } from 'vitest';
+import enMessages from '../../locales/en.json';
+import idMessages from '../../locales/id.json';
+import { EventGroupKind, EventGroupStatus } from '@/generated/graphql';
+
+export const MESSAGES = { en: enMessages, id: idMessages } as const;
+
+/**
+ * Story 13.1 part B (Task 11): the fixed data and the mock state of the "Event groups" tab, shared by its component test and the three
+ * accessibility suites. Kept apart from `event-groups-support.tsx` for the reason `link-blocks-mock-state.ts` gives (a circular import).
+ * Fictional fixtures only: made-up uuids and `example.test` names.
+ */
+export const GROUP_ID = '3f2b8c1e-5a4d-4e6f-8a9b-0c1d2e3f4a5b';
+export const OTHER_GROUP_ID = '9a8b7c6d-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
+
+export const LIST_GROUP = { id: GROUP_ID, name: 'Sample Run', kind: 'SERIES', source: 'SERIES_CROSS_ACCOUNT', status: 'ACTIVE', needsReview: true, memberCount: 2, windowStartDate: '2026-03-01', windowEndDate: '2026-06-14' };
+export const LIST_GROUP_2 = { id: OTHER_GROUP_ID, name: 'Sample Fest', kind: 'ACTIVITY', source: 'ACTIVITY_TYPE', status: 'ACTIVE', needsReview: false, memberCount: 1, windowStartDate: '2026-04-10', windowEndDate: null };
+
+export const MEMBER_1 = { id: 'e1', slug: 'sample-run-one', eventName: 'Sample Run One', location: 'Sample Park', schedules: [{ id: 's1', isMainSchedule: true, eventStartDate: '2026-03-01', eventEndDate: null }] };
+export const MEMBER_2 = { id: 'e2', slug: 'sample-run-two', eventName: 'Sample Run Two', location: null, schedules: [{ id: 's2', isMainSchedule: true, eventStartDate: '2026-06-13', eventEndDate: '2026-06-14' }] };
+export const DETAIL = { ...LIST_GROUP, anchorEvent: null, members: [MEMBER_1, MEMBER_2] };
+export const ACTIVITY_DETAIL = { ...LIST_GROUP_2, needsReview: false, anchorEvent: { id: 'm1', slug: 'sample-main', eventName: 'Sample Main' }, members: [MEMBER_1] };
+
+export type EventGroupsState = { list: unknown[]; detail: unknown; isLoading: boolean; error: unknown; hasNextPage: boolean };
+export const eventGroupsState: EventGroupsState = { list: [LIST_GROUP, LIST_GROUP_2], detail: DETAIL, isLoading: false, error: null, hasNextPage: false };
+export const eventGroupsCalls: { detach: Mock; rename: Mock; changeKind: Mock; dissolve: Mock; markReviewed: Mock; refetchList: Mock; refetchDetail: Mock } = {
+  detach: vi.fn(), rename: vi.fn(), changeKind: vi.fn(), dissolve: vi.fn(), markReviewed: vi.fn(), refetchList: vi.fn(), refetchDetail: vi.fn(),
+};
+
+export const FAILURE = new Error('boom');
+
+export function resetEventGroups(partial: Partial<EventGroupsState> = {}) {
+  Object.assign(eventGroupsState, { list: [LIST_GROUP, LIST_GROUP_2], detail: DETAIL, isLoading: false, error: null, hasNextPage: false }, partial);
+  eventGroupsCalls.detach.mockReset().mockResolvedValue({ id: GROUP_ID, status: 'ACTIVE', memberCount: 1 });
+  eventGroupsCalls.rename.mockReset().mockResolvedValue({ id: GROUP_ID, name: 'x' });
+  eventGroupsCalls.changeKind.mockReset().mockResolvedValue({ id: GROUP_ID, kind: 'PROGRAMME' });
+  eventGroupsCalls.dissolve.mockReset().mockResolvedValue({ id: GROUP_ID, status: 'DISSOLVED', memberCount: 0 });
+  eventGroupsCalls.markReviewed.mockReset().mockResolvedValue({ id: GROUP_ID, needsReview: false });
+  eventGroupsCalls.refetchList.mockReset().mockResolvedValue({ isError: false });
+  eventGroupsCalls.refetchDetail.mockReset().mockResolvedValue({ isError: false });
+}
+
+/** The factory of `vi.mock('.../event-groups-hooks')`. */
+export function eventGroupsHooksMock() {
+  return {
+    EventGroupKind,
+    EventGroupStatus,
+    useQueryEventGroups: () => ({
+      data: eventGroupsState.isLoading || eventGroupsState.error ? undefined : {
+        moderatorEventGroups: {
+          edges: eventGroupsState.list.map((node, i) => ({ node, cursor: String(i + 1) })),
+          pageInfo: { hasNextPage: eventGroupsState.hasNextPage, endCursor: eventGroupsState.list.length ? String(eventGroupsState.list.length) : null },
+        },
+      },
+      isLoading: eventGroupsState.isLoading,
+      isPlaceholderData: false,
+      error: eventGroupsState.error,
+      refetch: eventGroupsCalls.refetchList,
+    }),
+    useQueryEventGroup: () => ({
+      data: eventGroupsState.isLoading || eventGroupsState.error ? undefined : { moderatorEventGroup: eventGroupsState.detail },
+      isLoading: eventGroupsState.isLoading,
+      error: eventGroupsState.error,
+      refetch: eventGroupsCalls.refetchDetail,
+    }),
+    useDetachEventMutation: () => ({ mutateAsync: eventGroupsCalls.detach, isPending: false }),
+    useRenameGroupMutation: () => ({ mutateAsync: eventGroupsCalls.rename, isPending: false }),
+    useChangeGroupKindMutation: () => ({ mutateAsync: eventGroupsCalls.changeKind, isPending: false }),
+    useDissolveGroupMutation: () => ({ mutateAsync: eventGroupsCalls.dissolve, isPending: false }),
+    useMarkGroupReviewedMutation: () => ({ mutateAsync: eventGroupsCalls.markReviewed, isPending: false }),
+  };
+}

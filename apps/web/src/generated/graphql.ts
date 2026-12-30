@@ -2715,6 +2715,9 @@ export enum WidgetTheme {
 
 
 
+
+
+
 /**
  * Whether the events of a source post may be a partial list (AD-50): COMPLETE, IN_PROGRESS (a stepped extraction is still adding
  * events), or PARTIAL (it ended without reading every slide and will not be finished).
@@ -2797,6 +2800,58 @@ export type UndoEventMergeMutationVariables = Exact<{
 
 
 export type UndoEventMergeMutation = { undoEventMerge: { id: string } };
+
+export type ModeratorEventGroupsQueryVariables = Exact<{
+  first?: number | null | undefined;
+  after?: string | null | undefined;
+}>;
+
+
+export type ModeratorEventGroupsQuery = { moderatorEventGroups: { edges: Array<{ cursor: string, node: { id: string, name: string, kind: EventGroupKind, source: EventGroupSource, status: EventGroupStatus, needsReview: boolean, memberCount: number, windowStartDate: string | null, windowEndDate: string | null } }>, pageInfo: { hasNextPage: boolean, endCursor: string | null } } };
+
+export type ModeratorEventGroupQueryVariables = Exact<{
+  id: string | number;
+}>;
+
+
+export type ModeratorEventGroupQuery = { moderatorEventGroup: { id: string, name: string, kind: EventGroupKind, source: EventGroupSource, status: EventGroupStatus, needsReview: boolean, memberCount: number, windowStartDate: string | null, windowEndDate: string | null, anchorEvent: { id: string, slug: string, eventName: string } | null, members: Array<{ id: string, slug: string, eventName: string, location: string | null, schedules: Array<{ id: string, isMainSchedule: boolean, eventStartDate: string, eventEndDate: string | null }> }> } | null };
+
+export type DetachEventFromGroupMutationVariables = Exact<{
+  eventId: string | number;
+}>;
+
+
+export type DetachEventFromGroupMutation = { detachEventFromGroup: { id: string, status: EventGroupStatus, memberCount: number } };
+
+export type RenameEventGroupMutationVariables = Exact<{
+  id: string | number;
+  name: string;
+}>;
+
+
+export type RenameEventGroupMutation = { renameEventGroup: { id: string, name: string } };
+
+export type ChangeEventGroupKindMutationVariables = Exact<{
+  id: string | number;
+  kind: EventGroupKind;
+}>;
+
+
+export type ChangeEventGroupKindMutation = { changeEventGroupKind: { id: string, kind: EventGroupKind } };
+
+export type DissolveEventGroupMutationVariables = Exact<{
+  id: string | number;
+}>;
+
+
+export type DissolveEventGroupMutation = { dissolveEventGroup: { id: string, status: EventGroupStatus, memberCount: number } };
+
+export type MarkEventGroupReviewedMutationVariables = Exact<{
+  id: string | number;
+}>;
+
+
+export type MarkEventGroupReviewedMutation = { markEventGroupReviewed: { id: string, needsReview: boolean } };
 
 export type OutboundLinkBlocksQueryVariables = Exact<{
   includeDeleted?: boolean | null | undefined;
@@ -4052,6 +4107,232 @@ export const useUndoEventMergeMutation = <
       {
     mutationKey: ['UndoEventMerge'],
     mutationFn: (variables?: UndoEventMergeMutationVariables) => fetcher<UndoEventMergeMutation, UndoEventMergeMutationVariables>(client, UndoEventMergeDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const ModeratorEventGroupsDocument = new TypedDocumentString(`
+    query ModeratorEventGroups($first: Int, $after: String) {
+  moderatorEventGroups(first: $first, after: $after) {
+    edges {
+      node {
+        id
+        name
+        kind
+        source
+        status
+        needsReview
+        memberCount
+        windowStartDate
+        windowEndDate
+      }
+      cursor
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+    `);
+
+export const useModeratorEventGroupsQuery = <
+      TData = ModeratorEventGroupsQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: ModeratorEventGroupsQueryVariables,
+      options?: Omit<UseQueryOptions<ModeratorEventGroupsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<ModeratorEventGroupsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<ModeratorEventGroupsQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['ModeratorEventGroups'] : ['ModeratorEventGroups', variables],
+    queryFn: fetcher<ModeratorEventGroupsQuery, ModeratorEventGroupsQueryVariables>(client, ModeratorEventGroupsDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const ModeratorEventGroupDocument = new TypedDocumentString(`
+    query ModeratorEventGroup($id: ID!) {
+  moderatorEventGroup(id: $id) {
+    id
+    name
+    kind
+    source
+    status
+    needsReview
+    memberCount
+    windowStartDate
+    windowEndDate
+    anchorEvent {
+      id
+      slug
+      eventName
+    }
+    members {
+      id
+      slug
+      eventName
+      location
+      schedules {
+        id
+        isMainSchedule
+        eventStartDate
+        eventEndDate
+      }
+    }
+  }
+}
+    `);
+
+export const useModeratorEventGroupQuery = <
+      TData = ModeratorEventGroupQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: ModeratorEventGroupQueryVariables,
+      options?: Omit<UseQueryOptions<ModeratorEventGroupQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<ModeratorEventGroupQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<ModeratorEventGroupQuery, TError, TData>(
+      {
+    queryKey: ['ModeratorEventGroup', variables],
+    queryFn: fetcher<ModeratorEventGroupQuery, ModeratorEventGroupQueryVariables>(client, ModeratorEventGroupDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const DetachEventFromGroupDocument = new TypedDocumentString(`
+    mutation DetachEventFromGroup($eventId: ID!) {
+  detachEventFromGroup(eventId: $eventId) {
+    id
+    status
+    memberCount
+  }
+}
+    `);
+
+export const useDetachEventFromGroupMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<DetachEventFromGroupMutation, TError, DetachEventFromGroupMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<DetachEventFromGroupMutation, TError, DetachEventFromGroupMutationVariables, TContext>(
+      {
+    mutationKey: ['DetachEventFromGroup'],
+    mutationFn: (variables?: DetachEventFromGroupMutationVariables) => fetcher<DetachEventFromGroupMutation, DetachEventFromGroupMutationVariables>(client, DetachEventFromGroupDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const RenameEventGroupDocument = new TypedDocumentString(`
+    mutation RenameEventGroup($id: ID!, $name: String!) {
+  renameEventGroup(id: $id, name: $name) {
+    id
+    name
+  }
+}
+    `);
+
+export const useRenameEventGroupMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<RenameEventGroupMutation, TError, RenameEventGroupMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<RenameEventGroupMutation, TError, RenameEventGroupMutationVariables, TContext>(
+      {
+    mutationKey: ['RenameEventGroup'],
+    mutationFn: (variables?: RenameEventGroupMutationVariables) => fetcher<RenameEventGroupMutation, RenameEventGroupMutationVariables>(client, RenameEventGroupDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const ChangeEventGroupKindDocument = new TypedDocumentString(`
+    mutation ChangeEventGroupKind($id: ID!, $kind: EventGroupKind!) {
+  changeEventGroupKind(id: $id, kind: $kind) {
+    id
+    kind
+  }
+}
+    `);
+
+export const useChangeEventGroupKindMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<ChangeEventGroupKindMutation, TError, ChangeEventGroupKindMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<ChangeEventGroupKindMutation, TError, ChangeEventGroupKindMutationVariables, TContext>(
+      {
+    mutationKey: ['ChangeEventGroupKind'],
+    mutationFn: (variables?: ChangeEventGroupKindMutationVariables) => fetcher<ChangeEventGroupKindMutation, ChangeEventGroupKindMutationVariables>(client, ChangeEventGroupKindDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const DissolveEventGroupDocument = new TypedDocumentString(`
+    mutation DissolveEventGroup($id: ID!) {
+  dissolveEventGroup(id: $id) {
+    id
+    status
+    memberCount
+  }
+}
+    `);
+
+export const useDissolveEventGroupMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<DissolveEventGroupMutation, TError, DissolveEventGroupMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<DissolveEventGroupMutation, TError, DissolveEventGroupMutationVariables, TContext>(
+      {
+    mutationKey: ['DissolveEventGroup'],
+    mutationFn: (variables?: DissolveEventGroupMutationVariables) => fetcher<DissolveEventGroupMutation, DissolveEventGroupMutationVariables>(client, DissolveEventGroupDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const MarkEventGroupReviewedDocument = new TypedDocumentString(`
+    mutation MarkEventGroupReviewed($id: ID!) {
+  markEventGroupReviewed(id: $id) {
+    id
+    needsReview
+  }
+}
+    `);
+
+export const useMarkEventGroupReviewedMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<MarkEventGroupReviewedMutation, TError, MarkEventGroupReviewedMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<MarkEventGroupReviewedMutation, TError, MarkEventGroupReviewedMutationVariables, TContext>(
+      {
+    mutationKey: ['MarkEventGroupReviewed'],
+    mutationFn: (variables?: MarkEventGroupReviewedMutationVariables) => fetcher<MarkEventGroupReviewedMutation, MarkEventGroupReviewedMutationVariables>(client, MarkEventGroupReviewedDocument, variables, headers)(),
     ...options
   }
     )};
