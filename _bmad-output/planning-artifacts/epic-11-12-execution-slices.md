@@ -12,7 +12,7 @@ Backlog `CC-261124-vjh`. Written 2026-11-29. Stories and dependencies: `epics.md
 **Status on 2026-12-29 (UTC), for people.** Read from `sprint-status.yaml`, the merged pull requests and the branches on that day.
 
 - **Running:** C23 (Scout cached list, branch `claude/s-C23`, no pull request yet) and L15 (only Story 11.40 is left).
-- **Can start now:** E13 (Story 13.1 only) and L2b.
+- **Can start now:** E13 (Story 13.1 only).
 - **Waiting:** C24, C25 and C26 (in that order after C23); L7 (a sample of would-merge decisions); L9 (Story 11.40, which closes L15); L10 (shadow period); L14 (L10).
 - **Done:** every other slice.
 
@@ -41,7 +41,7 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | C6 Registration rest | cloud | 12.6 | C6a, C6c, L3 | done: Story 12.6 in parts A (PR #423), B (API PR #438, web PR #461) and C (PR #429), all merged 2026-12-24; 12.4a moved to slice C6e on 2026-12-23 (owner); 12.8 and 12.10 moved to C6b on 2026-12-17 |
 | L1 Pin repair | local | 11.16 | nothing; owner go-ahead per apply | done 2026-12-23: Story 11.16 is `done` in sprint-status (pull requests #398, #399 and #403; the production run record is in the story file); nothing left to run |
 | L2 Replay gate | local | 11.2 | before any new prompt change | done 2026-12-22: Story 11.2 merged (PR #382, deploy green) and the owner set `done`; the tool is proven offline on a synthetic set, the live steps (Gemini key, fresh caption set, labels) belong to the first release it gates (L8); split on 2026-12-22 by the owner: Story 12.2 moved to L2b |
-| L2b QR decoding | local | 12.2 | L2 | not started (12.2 is `backlog`); can start now: L2 is done and every other Epic 12 story is done; the memory gate is the owner's; ships last in Epic 12 |
+| L2b QR decoding | local | 12.2 | L2 | done 2026-12-30: Story 12.2 merged (PR #578), switched on in production, the owner set `done`; the post-release memory check is still open |
 | E13 Event Groups | cloud | 13.1, 13.2, 13.4, 13.3, 13.5 (Epic 13 in `epics.md`; the split of multi-place events and the pre-step of the first story run locally) | L4, duplicate sweep, AD-63, readiness check | ready for Story 13.1 only; all five stories are `backlog`. The local POC is done and its results are on master (PR #546); AD-63, the PRD and `epics.md` carry the measured values (PR #545, 2026-12-28). Order (amended 2026-12-28): 13.1, then 13.2 and 13.4, then 13.3 and 13.5, so do not run the whole slice at once. Still open: the moderator group actions of 13.1 have no design; whether the 13.1 group writer may pull older events into a group is not decided; the programme card of 13.4 is not designed; 13.3 runs locally and waits for the duplicate sweep (80% of reachable pairs; 53.8% on 2026-12-28); 13.5 waits for proof that push notifications arrive (BUG-073) |
 | L7 Shadow decision | local | 11.24 | C4a plus a sample of 10 would-merge decisions | not started (11.24 is `backlog`); waits for a sample of 10 would-merge decisions (C4a is done; the count in production was not checked) |
 | L8 Taxonomy release | local | 11.27 | L2 | done: Story 11.27 (PR #393, merged 2026-12-24); one pull request with the gate report; added 2026-12-21 by CC-261221-kjd |

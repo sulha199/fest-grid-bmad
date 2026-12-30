@@ -8,7 +8,7 @@ baseline_commit: 70b6e40a48f27f6af92976c27e31622d03a57964
 
 - Epic: 12
 - Story ID: 12.2
-- Status: review
+- Status: done
 - Process tier: Full. Where: local. Deploy order: **AI processor only** (no `.graphql` document, no schema change, no `apps/web` file; `RegistrationOptionSource` already has `QR`, so `apps/web/src/generated/graphql.ts` and `apps/backend/src/generated/resolvers-types.ts` do not change).
 
 <!-- Created 2026-12-30 by bmad-create-story in an orchestrated batch (slice L2b, decisions file `mailbox/context/12.2_bmad-create-story.md`, tracked source `_bmad-output/specs/ritual-session-orchestrator/decisions/p-12-2.md`). Four design questions were put to the session's question dialog on 2026-12-30 and the recommended option was chosen each time (section "Decisions at creation"). The root session runs this slice on autopilot, so those answers are delegated answers, not owner approvals. The Pre-Coding Approval Gate was approved by the delegate on 2026-12-29 (see the gate section). -->
@@ -251,6 +251,7 @@ Checked at creation against the trigger list: decoding runs in our own AI-proces
 ## Completion Status
 
 - [x] Implemented 2026-12-30 and set to `review`. The code, tests, docs and the local paired measurement are done. **The memory gate is not claimed:** it is the owner's, before merge (point 1 written, point 2 read from the production logs after release by the root session, point 3 built here with the local figures below). `QR_DECODE_ENABLED` is `false` in the CDK stack; the owner turns it on after the merge.
+- [x] **Done (owner, 2026-12-30).** The owner accepted the pre-merge memory gate (the local paired measurement on the synthetic set), PR 578 was merged, and the owner had `QR_DECODE_ENABLED` set to `true`; the AI-processor Lambda carried it from 2026-12-29T23:53:44Z. **The post-release memory check (gate point 2, below 1638 MB) was NOT read yet when the owner marked the story done:** it is still open for the root session, and the switch goes off if it fails.
 
 ## Dev Agent Record
 
