@@ -21,6 +21,8 @@ import { isNonPostRecord } from '@festgrid/domain/scraper';
 import type { LocationDetails } from '@festgrid/shared-types';
 import type { db as appDb } from '../../db/client.js';
 import { eventIsOver } from '../events/event-over.js';
+import { normalizeEventGroupName } from '@festgrid/domain/events';
+import { readEventGroupEvidence, readEventGroupsForReview } from '../event-groups/read-event-groups.js';
 import { hashEvidence, MODERATION_ACTIONS, type ModerationAction, type ModerationQueue } from './contract.js';
 
 export type ModerationExecutor = Pick<typeof appDb, 'select' | 'execute'>;
@@ -368,12 +370,42 @@ async function listGhostPosts(executor: ModerationExecutor, options: ModerationL
   });
 }
 
+/**
+ * Story 13.1 (AD-63 Q3, owner 2026-12-27): the group review queue. The ACTIVE, not yet reviewed groups whose source is the less certain
+ * `SERIES_CROSS_ACCOUNT` or `SERIES_CONTAINMENT`, oldest first. It reads through `readEventGroupsForReview`, the one function the moderator
+ * resolvers use too (never a second copy). Evidence is event text only: no account username or id, no caption, no email; the group and event
+ * names are event text and never go into an error message, a log line, a decision or an issue body.
+ */
+async function listEventGroups(executor: ModerationExecutor, options: ModerationListOptions): Promise<ModerationItem[]> {
+  const { groups } = await readEventGroupsForReview(executor, {
+    limit: options.limit,
+    needsReview: true,
+    ids: options.ids,
+    excludeIds: options.skipIds,
+  });
+  const evidence = await readEventGroupEvidence(executor, groups);
+  return evidence.map((entry) => {
+    // The server withholds every action that only judges or marks the group as reviewed (`keep`, `to-series`, `to-programme`, `rename`)
+    // for a group whose members past the cap of 20 were not listed: those members were not seen. `detach` (of a listed member) and
+    // `dissolve` stay. `apply` re-lists the item, so a decision with a withheld action is skipped as `action-not-allowed`.
+    const truncated = entry.membersTruncated;
+    const actions: ModerationAction[] = truncated ? ['dissolve'] : ['keep', 'dissolve'];
+    if (entry.members.length > 0) actions.push('detach');
+    if (!truncated) actions.push(entry.kind === 'SERIES' ? 'to-programme' : 'to-series');
+    // `rename` only for a stored core name the mutation accepts (trimmed, 1 to 120 characters): never one that would fail with BAD_USER_INPUT.
+    if (!truncated && entry.members.some((member) => normalizeEventGroupName(member.storedCoreName) !== null)) actions.push('rename');
+    const { id, ...rest } = entry;
+    return item(id, actions, { groupId: id, ...rest });
+  });
+}
+
 const LISTERS: Record<ModerationQueue, (executor: ModerationExecutor, options: ModerationListOptions) => Promise<ModerationItem[]>> = {
   reports: listReports,
   'default-locations': listDefaultLocations,
   'account-types': listAccountTypes,
   'unprocessed-payloads': listUnprocessedPayloads,
   'ghost-posts': listGhostPosts,
+  'event-groups': listEventGroups,
 };
 
 export function listModerationItems(executor: ModerationExecutor, queue: ModerationQueue, options: ModerationListOptions): Promise<ModerationItem[]> {

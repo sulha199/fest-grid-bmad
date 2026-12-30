@@ -5055,6 +5055,20 @@ items:
      touches: [app:infrastructure],
      note: "Deferred from: Story 17.4 capacity check (2026-12-29). 1 finding. 2026-12-30: still no AWS budget."}
 
+  FIND-261229-ea3:
+    {type: finding, status: backlog, created: 2026-12-29, impact: latent, effort: s,
+     title: "Event group leftovers: stale group after merge or soft delete, capped or unsettled events never re-evaluated, attach does not raise review",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-13-1 part A (2026-12-29). 3 findings."}
+
+  FIND-261229-kya:
+    {type: finding, status: backlog, created: 2026-12-29, impact: latent, effort: s,
+     title: "Event group leftovers round 2: dead anchor after merge, unevaluated events never retried, stale pending dedup suggestion, offset cursor, small edge cases",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-13-1 part A, round 2 (2026-12-29). 5 findings."}
+
   FIND-261229-4l6:
     {type: finding, status: backlog, created: 2026-12-29, impact: latent, effort: s,
      title: "Scout list leftovers: unbounded notIn on later ID blocks, device entry kept after a cold-start session change, state gaps for the 16.10 screen",
@@ -5183,6 +5197,13 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, pkg:domain],
      note: "Deferred from: launch checks (2026-12-30). 2 findings."}
+
+  FIND-261230-uoa:
+    {type: finding, status: backlog, created: 2026-12-30, impact: latent, effort: m,
+     title: "Event groups: events never re-evaluated, stale windows and dead anchors after merges, candidate query cut, no unique index per ACTIVITY anchor",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:database],
+     note: "Deferred from: bmad-code-review Story 13.1 part A, round 3 (2026-12-30). 1 batch of related findings; belongs with the Story 13.3 backfill or part B."}
 
   IDEA-261230-yso:
     {type: idea, status: backlog, created: 2026-12-30, impact: user-visible, effort: l,

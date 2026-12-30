@@ -1995,6 +1995,20 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - No AWS budget alarm, no alarm on Lambda throttles, dead-letter queues, API errors or latency, and no uptime check: nothing tells the owner that costs rise or that the API is down.
 
 
+## Deferred from: code review of story-13-1 part A (2026-12-29)
+
+- Group left ACTIVE with a dead anchor, stale window or one member after a merge or soft delete outside the merge path (merge role cannot write `event_groups`; accepted by the story).
+- An event past the daily cap, or with no day row or unsettled country, is never re-evaluated; the retry belongs to the Story 13.3 backfill.
+- An event that attaches to an existing group never raises its review state.
+
+
+## Deferred from: code review of story-13-1 part A, round 2 (2026-12-29)
+
+- A merged-away or deleted ACTIVITY anchor stays in `anchor_event_id`; the winner then opens a second ACTIVITY group; a series left with one member keeps a stale window used for later links (anchor case not recorded in the story; add to the Story 13.3 repair list).
+- Unsettled, capped, no-day-row and activity events without a main event yet are marked or left unevaluated and never retried; cross-account SQL sees only events with a stored `series_key`; `series_key` and the window are not refreshed on name or schedule change (Story 13.3 backfill).
+- The same-group guard leaves an already pending `mid` suggestion for two siblings in the dedup queue.
+- `moderatorEventGroups` offset cursor skips groups while a moderator reviews with `needsReview` (part B).
+- Small: NBSP around the dash, edition markers `5th`/`#5`/`ke 5`/`2026/27`, evidence `organizerName` and `sameAccount` basis, invalid-JSON `location_details` aborting the evidence page, ingestion hook awaited with no lock timeout, migration 0120 (`0120_event_groups`) `ADD COLUMN` without `IF NOT EXISTS`, regex-scan ratchet limits.
 ## Deferred from: slice review C23 (round 1, Story 16.9) (2026-12-29)
 
 - An ID block after the first sends `id notIn <every held id>`, growing by up to 1,000 per block (block 6: 5,000 ids), with no cap and no test against the server's GraphQL limits (`use-scout-list-pages.ts`, `scout-list-requests.ts`). Decide a block cap.
@@ -2041,3 +2055,9 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - After the deploy of the two launch fixes: confirm that one real push arrives, and re-extract the posts lost to an end date before the start. (2026-12-30: deployed and the posts restored; the push is still unconfirmed.)
 - An end date that is not a real `YYYY-MM-DD` day (unpadded, with a time, or 30 February) still reaches the insert, where it fails the post or slips past the repair; the schema accepts any string. Pre-existing; not seen in logs.
 - The correction extraction (`process-manual-extraction-job.ts`) does not repair an end date before the start, so the user gets a proposal that `validateCorrectionConsistency` rejects.
+
+## Deferred from: bmad-code-review Story 13.1 part A, round 3 (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions.md`
+  summary: Event-group repair and retry work for Story 13.3 (backfill) or part B: events left unevaluated or marked evaluated are never re-driven; a group keeps a stale window, a dead anchor or one member after a merge or soft delete; the same-account candidate query cuts at 200 rows by date distance with no key filter, so a prolific account can miss its sibling; no unique index stops two ACTIVE ACTIVITY groups on one anchor; a one-sided missing place lets two same-day same-title events of one account form a series (which then blocks their automatic merge); `series_key` is written once and not refreshed; a group counts toward the daily cap even when dissolved; `sameAccount` in the bridge evidence is relative to the first member by random id.
+  evidence: `detect-event-groups.ts` (`fetchCandidates` limit, `markEventEvaluated` for every non-off reason), `event-group-writer.ts` (`releaseMembershipForMerge`, cap count), `event-group-detectors.ts` (`samePlace`, `bothPlacesMissing`), `read-event-groups.ts` (`sameAccount`). Off by default; no switch is on.

@@ -3,7 +3,7 @@
  * executed in-process as the invoking moderator, so there is no second write path with its own rules.
  *
  * Before a decision runs, its item is rebuilt from the database: it must still be pending, its evidence must hash the
- * same, the action must be one that item offers, and a location correction must copy one of the item's candidates.
+ * same, the action must be one that item offers, and a location correction must copy one of the item's candidates, and a group `detach` or `rename` must name a member the item lists.
  * Each decision stands alone (the resolvers own their transactions): one refusal does not undo the others.
  */
 import { readdirSync, readFileSync } from 'node:fs';
@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path';
 import { graphql, type GraphQLSchema } from 'graphql';
 import { createSchema } from 'graphql-yoga';
 import { eq } from 'drizzle-orm';
+import { normalizeEventGroupName } from '@festgrid/domain/events';
 import { socialMediaAccountProfiles, accountTypeClassificationReviews, defaultLocationChangeRequests } from '@festgrid/database';
 import { db } from '../../db/client.js';
 import { loadBackendEnv } from '../../env.js';
@@ -25,7 +26,7 @@ export interface ModerationResult {
   id: string;
   action: string;
   outcome: ModerationOutcome;
-  /** A fixed code: not-pending, stale-evidence, action-not-allowed, candidate-not-found, per-run-cap, failed:<GraphQL code>. */
+  /** A fixed code: not-pending, stale-evidence, action-not-allowed, candidate-not-found, member-not-found, per-run-cap, failed:<GraphQL code>. */
   reason?: string;
   /** The error's own text. It only ever leaves the runner sealed. */
   detail?: string;
@@ -74,6 +75,11 @@ const RESOLVE_LOCATION_CHANGE = `mutation($id: ID!, $action: DefaultLocationChan
 const SET_LOCATION = `mutation($accountId: ID!, $input: SetAccountDefaultLocationInput!) { setAccountDefaultLocation(accountId: $accountId, input: $input, asModeratorCorrection: true) { id } }`;
 const EDIT_LOCATION = `mutation($accountId: ID!, $input: SetAccountDefaultLocationInput!) { editAccountDefaultLocation(accountId: $accountId, input: $input, asModeratorCorrection: true) { id } }`;
 const CLASSIFY = `mutation($id: ID!, $accountType: AccountType!) { resolveAccountTypeClassificationReview(id: $id, accountType: $accountType) { id } }`;
+const DETACH_FROM_GROUP = `mutation($eventId: ID!) { detachEventFromGroup(eventId: $eventId) { id } }`;
+const RENAME_GROUP = `mutation($id: ID!, $name: String!) { renameEventGroup(id: $id, name: $name) { id } }`;
+const CHANGE_GROUP_KIND = `mutation($id: ID!, $kind: EventGroupKind!) { changeEventGroupKind(id: $id, kind: $kind) { id } }`;
+const DISSOLVE_GROUP = `mutation($id: ID!) { dissolveEventGroup(id: $id) { id } }`;
+const REVIEW_GROUP = `mutation($id: ID!) { markEventGroupReviewed(id: $id) { id } }`;
 const DELETE_PAYLOAD = `mutation($payloadId: ID!) { deleteUnprocessedPayload(payloadId: $payloadId) }`;
 
 function locationInput(candidate: LocationCandidate): Record<string, unknown> {
@@ -148,6 +154,19 @@ async function execute(queue: ModerationQueue, moderatorId: string, item: Modera
     return;
   }
 
+  if (queue === 'event-groups') {
+    // Story 13.1: every action goes through the same mutations as the web, as the invoking moderator, and every action also counts as a review.
+    if (decision.action === 'keep') await mutate(moderatorId, REVIEW_GROUP, { id });
+    else if (decision.action === 'dissolve') await mutate(moderatorId, DISSOLVE_GROUP, { id });
+    else if (decision.action === 'detach') await mutate(moderatorId, DETACH_FROM_GROUP, { eventId: decision.memberEventId });
+    else if (decision.action === 'rename') {
+      // The name is the stored core name of a member the export listed, never free text (the repository is public: a decision holds ids only).
+      const member = (item.evidence.members as Array<{ id: string; storedCoreName: string | null }>).find((m) => m.id === decision.nameFromEventId);
+      await mutate(moderatorId, RENAME_GROUP, { id, name: member!.storedCoreName });
+    } else await mutate(moderatorId, CHANGE_GROUP_KIND, { id, kind: decision.action === 'to-series' ? 'SERIES' : 'PROGRAMME' });
+    return;
+  }
+
   await mutate(moderatorId, DELETE_PAYLOAD, { payloadId: id });
 }
 
@@ -176,6 +195,13 @@ export async function runModerationDecisions(input: ModerationRunInput, executor
       !(item.evidence.locationCandidates as LocationCandidate[]).some((c) => c.scheduleId === decision.fromScheduleId)
     )
       skip('candidate-not-found');
+    else if (
+      (decision.memberEventId || decision.nameFromEventId) &&
+      !(item.evidence.members as Array<{ id: string; storedCoreName: string | null }> | undefined)?.some(
+        (m) => m.id === (decision.memberEventId ?? decision.nameFromEventId) && (decision.action !== 'rename' || normalizeEventGroupName(m.storedCoreName) !== null),
+      )
+    )
+      skip('member-not-found');
     else if (taken >= input.perRunCap) skip('per-run-cap');
     else {
       taken += 1;

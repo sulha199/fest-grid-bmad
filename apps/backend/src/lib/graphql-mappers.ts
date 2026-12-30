@@ -97,3 +97,24 @@ export type CoordinatesParent = { lat?: number; lng?: number; latitude?: number;
 /** A stored unprocessed scraper payload; its `context` column is untyped JSON read by `PayloadContext`. */
 export type UnprocessedScraperPayloadParent = OptimizedRow<typeof unprocessedScraperPayloads> & { id: string };
 export type PayloadContextParent = { source?: string | null };
+
+/**
+ * Story 13.1 (AD-63): an event group as the moderator resolvers build it: the group row's fields plus its members and anchor already
+ * loaded as `Event` rows (one batched query per page). No series key, core name or activity type is ever carried.
+ */
+export type EventGroupParent = {
+  id: string;
+  name: string;
+  kind: 'SERIES' | 'PROGRAMME' | 'ACTIVITY';
+  status: 'ACTIVE' | 'DISSOLVED';
+  source: 'SERIES_EXACT' | 'SERIES_CONTAINMENT' | 'SERIES_CROSS_ACCOUNT' | 'PROGRAMME_TITLE' | 'ACTIVITY_TYPE';
+  confidence: number;
+  windowStartDate: string | null;
+  windowEndDate: string | null;
+  needsReview: boolean;
+  reviewedAt: Date | null;
+  createdAt: Date;
+  memberCount: number;
+  anchorEvent: EventParent | null;
+  members: EventParent[];
+};

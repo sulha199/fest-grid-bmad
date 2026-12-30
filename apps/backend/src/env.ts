@@ -1,6 +1,7 @@
 import * as dotenv from 'dotenv';
 import { resolve } from 'path';
 import { REEXTRACT_MAX_CAROUSEL_IMAGES } from '@festgrid/domain/posts';
+import { parseDetectorSwitch, type EventGroupDetectorInstants } from '@festgrid/domain/events';
 import { normalizePrivateKey } from './lib/notifications/normalize-private-key.js';
 
 export interface BackendEnv {
@@ -376,6 +377,23 @@ export function getDedupMonthPlaceholderMode(): DedupMonthPlaceholderMode {
   // eslint-disable-next-line turbo/no-undeclared-env-vars
   const value = process.env.DEDUP_MONTH_PLACEHOLDER;
   return value === 'place' || value === 'all' ? value : 'off';
+}
+
+/**
+ * Story 13.1 (AD-63 Rule 5): the four event-group detector switches, the one place the four variables are read. Each value is the INSTANT
+ * the detector was switched on (ISO 8601 with a time and a zone, for example `2026-12-30T08:00:00Z`): unset, empty or unparsable is off,
+ * and a valid instant is on from that instant (only events created at or after it become members, owner 2026-12-29). Functions (not
+ * `loadBackendEnv()`) so the Ingestor Lambda, which carries no `BACKEND_PORT`, can read them. Changing a value is a deploy.
+ */
+export function getEventGroupDetectorInstants(): EventGroupDetectorInstants {
+  /* eslint-disable turbo/no-undeclared-env-vars */
+  return {
+    activity: parseDetectorSwitch(process.env.EVENT_GROUP_DETECTOR_ACTIVITY),
+    programmeTitle: parseDetectorSwitch(process.env.EVENT_GROUP_DETECTOR_PROGRAMME_TITLE),
+    seriesSameAccount: parseDetectorSwitch(process.env.EVENT_GROUP_DETECTOR_SERIES_SAME_ACCOUNT),
+    seriesCrossAccount: parseDetectorSwitch(process.env.EVENT_GROUP_DETECTOR_SERIES_CROSS_ACCOUNT),
+  };
+  /* eslint-enable turbo/no-undeclared-env-vars */
 }
 
 /**

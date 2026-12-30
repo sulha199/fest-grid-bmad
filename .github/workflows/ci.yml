@@ -623,6 +623,11 @@ jobs:
           DEDUP_CORE_NAME_CLUE: ${{ vars.DEDUP_CORE_NAME_CLUE }}
           # Story 11.35: unset means off (rule M is computed and logged, today's decision is used); "place" lets only pairs with a place anchor act, "all" the name-only branch too (the stack's default is 'off'). Nobody sets it in Story 11.35.
           DEDUP_MONTH_PLACEHOLDER: ${{ vars.DEDUP_MONTH_PLACEHOLDER }}
+          # Story 13.1 part A (AD-63): each event-group detector is off unless its variable holds the instant it was switched on (ISO 8601 UTC, for example 2026-12-30T08:00:00Z); only events created after it become members. Ingestor and API Lambdas only. Nobody sets them in Story 13.1.
+          EVENT_GROUP_DETECTOR_ACTIVITY: ${{ vars.EVENT_GROUP_DETECTOR_ACTIVITY }}
+          EVENT_GROUP_DETECTOR_PROGRAMME_TITLE: ${{ vars.EVENT_GROUP_DETECTOR_PROGRAMME_TITLE }}
+          EVENT_GROUP_DETECTOR_SERIES_SAME_ACCOUNT: ${{ vars.EVENT_GROUP_DETECTOR_SERIES_SAME_ACCOUNT }}
+          EVENT_GROUP_DETECTOR_SERIES_CROSS_ACCOUNT: ${{ vars.EVENT_GROUP_DETECTOR_SERIES_CROSS_ACCOUNT }}
           # Story 15.2 (AD-69): unset means off; "true" turns Personalized Discovery on (the stack's default is 'false'). Set it only after the counsel review of AD-69.
           DISCOVERY_PERSONALIZATION_ENABLED: ${{ vars.DISCOVERY_PERSONALIZATION_ENABLED }}
           # Story 16.6 (AD-73 rule 7): the Scout filter cap for a user who is not a moderator; unset means the stack's default, 3. API Lambda only.

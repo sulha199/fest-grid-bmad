@@ -7,7 +7,7 @@
  *
  * Everything comes from the environment (workflow inputs never reach the shell or the process list):
  *   BRIDGE_OP            export | validate | apply
- *   BRIDGE_QUEUE         reports | default-locations | account-types | unprocessed-payloads | ghost-posts (export only)
+ *   BRIDGE_QUEUE         reports | default-locations | account-types | unprocessed-payloads | ghost-posts | event-groups (export only)
  *                        | reextract (BRIDGE_DECISIONS carries its request and every op needs BRIDGE_INVOKER_HASH; it reads
  *                        REEXTRACT_SEAL_SECRET, REEXTRACT_APPLY_DISABLED and the vendor tokens)
  *   BRIDGE_RUN_TAG       names the run

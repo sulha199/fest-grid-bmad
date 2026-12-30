@@ -47,7 +47,7 @@ on:
         description: The moderation queue
         required: true
         type: choice
-        options: [reports, default-locations, account-types, unprocessed-payloads, ghost-posts, reextract]
+        options: [reports, default-locations, account-types, unprocessed-payloads, ghost-posts, event-groups, reextract]
       run_tag:
         description: Unique tag of this run (letters, digits, hyphens)
         required: true

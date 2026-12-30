@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REPO_ROOT } from './lib/test-support/source-scan.js';
 import * as assert from 'node:assert';
-import { isDiscoveryPersonalizationOn, loadBackendEnv, parseBooleanDefaultOn } from './env.js';
+import { getEventGroupDetectorInstants, isDiscoveryPersonalizationOn, loadBackendEnv, parseBooleanDefaultOn } from './env.js';
 
 // Story 3.20 (Task 1.1) -- BLUR_FACES_BEFORE_AI is the first default-ON boolean env var in this
 // file (every other boolean here, e.g. DATA_INGESTION_INLINE_FALLBACK_ENABLED, defaults off via
@@ -317,5 +317,60 @@ test('isDiscoveryPersonalizationOn is true for "true" only (unset, empty and oth
   } finally {
     if (original === undefined) delete process.env.DISCOVERY_PERSONALIZATION_ENABLED;
     else process.env.DISCOVERY_PERSONALIZATION_ENABLED = original;
+  }
+});
+
+// Story 13.1 (AD-63 Rule 5): the four event-group detector switches. Every one ships off; the value is the instant it was switched on.
+const EVENT_GROUP_SWITCH_VARIABLES = [
+  'EVENT_GROUP_DETECTOR_ACTIVITY',
+  'EVENT_GROUP_DETECTOR_PROGRAMME_TITLE',
+  'EVENT_GROUP_DETECTOR_SERIES_SAME_ACCOUNT',
+  'EVENT_GROUP_DETECTOR_SERIES_CROSS_ACCOUNT',
+] as const;
+
+function withEventGroupSwitches(values: Partial<Record<(typeof EVENT_GROUP_SWITCH_VARIABLES)[number], string>>, run: () => void): void {
+  const saved = EVENT_GROUP_SWITCH_VARIABLES.map((name) => [name, process.env[name]] as const);
+  try {
+    for (const name of EVENT_GROUP_SWITCH_VARIABLES) delete process.env[name];
+    for (const [name, value] of Object.entries(values)) process.env[name] = value;
+    run();
+  } finally {
+    for (const [name, value] of saved) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+}
+
+test('event group detectors: all four are off when no variable is set', () => {
+  withEventGroupSwitches({}, () => {
+    assert.deepStrictEqual(getEventGroupDetectorInstants(), { activity: null, programmeTitle: null, seriesSameAccount: null, seriesCrossAccount: null });
+  });
+});
+
+test('event group detectors: an empty or invalid value is off, a valid instant is on from that instant', () => {
+  withEventGroupSwitches(
+    {
+      EVENT_GROUP_DETECTOR_ACTIVITY: '',
+      EVENT_GROUP_DETECTOR_PROGRAMME_TITLE: 'true',
+      EVENT_GROUP_DETECTOR_SERIES_SAME_ACCOUNT: '2026-12-30',
+      EVENT_GROUP_DETECTOR_SERIES_CROSS_ACCOUNT: '2026-12-30T08:00:00Z',
+    },
+    () => {
+      const instants = getEventGroupDetectorInstants();
+      assert.strictEqual(instants.activity, null);
+      assert.strictEqual(instants.programmeTitle, null);
+      assert.strictEqual(instants.seriesSameAccount, null);
+      assert.strictEqual(instants.seriesCrossAccount?.toISOString(), '2026-12-30T08:00:00.000Z');
+    },
+  );
+});
+
+test('event group detectors: each switch is read from its own variable', () => {
+  for (const name of EVENT_GROUP_SWITCH_VARIABLES) {
+    withEventGroupSwitches({ [name]: '2026-12-30T08:00:00Z' }, () => {
+      const on = Object.values(getEventGroupDetectorInstants()).filter((instant) => instant !== null);
+      assert.strictEqual(on.length, 1, name);
+    });
   }
 });
