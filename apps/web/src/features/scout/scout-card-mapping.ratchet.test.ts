@@ -39,8 +39,11 @@ describe('the card mapping exists once (AC 13)', () => {
 // One scan for both routes (Story 16.12, AC 5 and 10). It reads the app, the shared UI, the public folder (the service worker),
 // the backend (push notification and email builders) and the domain package.
 const ROUTE_ROOTS = [webSrc, join(repo, 'packages/ui/src'), join(repo, 'apps/web/public'), join(repo, 'apps/backend/src'), join(repo, 'packages/domain/src')];
+// Every quoted string literal that is the route: '/feed', "/feed", `/feed`, with an optional locale prefix ('/en/feed',
+// `/${locale}/feed`, `${base}/feed`) and a '?', '#' or '/' after it. It does not look at the key, so redirect('/feed'),
+// new URL('/feed', base), a route held in a variable or array, `to`, `link` or `target` keys are all caught.
 const routeLink = (route: string) =>
-  new RegExp(`(?:href|push|replace|path|url|\\w*Path|\\w*Url)\\s*[=(:]\\s*[{]?\\s*[\`"']\\/?(?:\\$\\{[^}]*\\}\\/|en\\/|id\\/)?${route}[\`"'?/]`, 'i');
+  new RegExp(`[\`"'](?:\\/(?:\\$\\{[^}]*\\}\\/|en\\/|id\\/)?|\\$\\{[^}]*\\}\\/(?:en\\/|id\\/)?)${route}(?=[\`"'?#/])`, 'i');
 const scanForRoute = (route: string) => {
   const LINK = routeLink(route);
   const scanned = ROUTE_ROOTS.filter((root) => statSync(root, { throwIfNoEntry: false })?.isDirectory())
@@ -63,13 +66,19 @@ describe('only the moderator-only places point at /feed (Story 16.12, AC 5)', ()
     expect(scanForRoute('feed')).toEqual(['apps/web/src/features/wizard/wizard-registry.ts', 'packages/ui/src/core/app-shell/profile-menu-entries.ts']);
   });
 
-  it('the pattern really matches the shapes it guards (a push, a replace, an href, a locale prefix, a path key)', () => {
+  it('the pattern really matches the shapes it guards (any call, key or variable that holds the route as a string)', () => {
     const feed = routeLink('feed');
-    for (const line of ["router.push('/feed')", 'router.replace(`/${locale}/feed`)', "<Link href='/feed'>", "href: '/en/feed'", "moderatorExitPath: '/feed'", "path: '/feed?x=1'"]) {
-      expect(feed.test(line), line).toBe(true);
-    }
-    for (const line of ['params.set("fromList", "feed")', 'queryKey: ["events", "feed"]', "href: '/feedback'"]) {
+    const guarded = [
+      "router.push('/feed')", 'router.replace(`/${locale}/feed`)', "<Link href='/feed'>", "href: '/en/feed'", "moderatorExitPath: '/feed'", "path: '/feed?x=1'",
+      "redirect('/feed')", "navigate('/feed')", "openWindow('/en/feed')", "href={{ pathname: '/feed' }}", "to: '/feed'", "link: '/feed'", "redirectTo: '/id/feed'",
+      "target: '/feed'", "href='/feed#top'", "new URL('/feed', base)", "const ROUTE = '/feed';", "['/feed', '/favorites']", '`${base}/feed`', "'/feed/'", '"/feed"',
+    ];
+    for (const line of guarded) expect(feed.test(line), line).toBe(true);
+    for (const line of ['params.set("fromList", "feed")', 'queryKey: ["events", "feed"]', "href: '/feedback'", "'feed'", "'/feeds'", "'/my/feed'"]) {
       expect(feed.test(line), line).toBe(false);
     }
+    const scout = routeLink('scout');
+    for (const line of ["redirect('/scout')", "to: '/en/scout'", "new URL('/scout', base)", '`/${locale}/scout/filters`']) expect(scout.test(line), line).toBe(true);
+    for (const line of ["'scout'", "'/scouting'", "'/api/scout'"]) expect(scout.test(line), line).toBe(false);
   });
 });

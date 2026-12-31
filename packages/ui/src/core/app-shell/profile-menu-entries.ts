@@ -9,7 +9,7 @@ export interface ProfileMenuEntry {
   requiresApiKey?: boolean;
   /** Draws a rule above the entry: the moderator tools section. Not every moderator-only entry starts a section. */
   dividerBefore?: boolean;
-  /** A short visible tag after the label (a key of the menu labels), read as part of the entry's name: "Feed MODERATOR". */
+  /** A short visible tag after the label (a key of the menu labels), read as part of the entry's name: "Feed Moderator" (the CSS draws it upper case). */
   markLabelKey?: string;
 }
 

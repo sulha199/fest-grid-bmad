@@ -2192,7 +2192,7 @@ interface EventGroup {
 
 ```typescript
 /**
- * PLANNED (Section 3.23, FR158 to FR160, FR164): NOT YET BUILT.
+ * Built in Epic 16 (Section 3.23, FR158 to FR160, FR164).
  * One saved Scout filter. Filled parts are ANDed; a user's filters are ORed.
  * At least one part is filled. There is no account part, on purpose (FR158).
  * Readable and writable only by its owner.
@@ -2230,7 +2230,7 @@ type ScoutFilterLocation =
 
 ```typescript
 /**
- * PLANNED (Section 3.23, FR165): NOT YET BUILT.
+ * Built in Epic 16 (Section 3.23, FR165).
  * A user's request to be told when a coming-soon feature is built. At most one
  * per user and feature. Readable and writable only by its owner.
  */
