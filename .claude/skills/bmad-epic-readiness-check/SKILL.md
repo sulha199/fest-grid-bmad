@@ -94,11 +94,21 @@ Load `{project-root}/_bmad/bmm/config.yaml` and resolve `project_name`, `user_na
   <action>Do NOT change the status of any already-created story as part of this sweep — this step only adds new backlog stories, it does not create or mark any story ready-for-dev.</action>
 </step>
 
+<step n="5b" goal="Story merge check">
+  <action>Apply the "Story Merge Check" of `story-split-gate.md` to the epic's backlog stories, including the ones added in Step 5. No subagent is needed: the stories are already loaded.</action>
+  <check if="at least one pair meets all the criteria">
+    <ask>Show each pair with the criteria it meets and ask which to merge. Merge only the pairs the user approves; never merge without an answer.</ask>
+    <action>Apply the approved merges as the gate's "Action" paragraph says (`epics.md` and `{{sprint_status}}` in the same edit).</action>
+  </check>
+  <action>Record every candidate, merged or declined, in the report under "Story merge check" (or "No candidate").</action>
+</step>
+
 <step n="6" goal="Write the epic readiness report">
   <action>Create or overwrite {{readiness_report}} with:
     - Frontmatter: `epic: {{epic_num}}`, `swept: true`, `date` (current date), `stories_covered` (list of story IDs evaluated).
     - Gate 1 findings (or "No gap found").
     - Gate 3 findings (or "No gap found").
+    - Story merge check: the candidates and the user's answer (or "No candidate").
     - List of new prerequisite story keys created, with their epics.md section and their numbering-rule classification (tooling / shared-data / single-story-split).
     - Any AC corrections applied directly to existing stories in `epics.md`.
   </action>
@@ -109,6 +119,7 @@ Load `{project-root}/_bmad/bmm/config.yaml` and resolve `project_name`, `user_na
 
     Gate 1: {{gate_1_summary}}
     Gate 3: {{gate_3_summary}}
+    Story merge check: {{merge_summary}}
 
     New prerequisite stories added: {{list of new story keys}}
 

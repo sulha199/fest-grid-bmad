@@ -385,9 +385,9 @@ This document provides the complete epic and story breakdown for festgrid, decom
 - FR168: Epic 17 - Public Launch Readiness (Stories 17.1 and 17.1a; PRD 3.21 and 3.24, added 2026-12-27, planned)
 - FR169: Epic 17 - Public Launch Readiness (Story 17.2; PRD 3.24, added 2026-12-27, planned)
 - FR170: Epic 18 - Search and Filter Redesign (Story 18.4; PRD 3.25, added 2026-12-30, planned)
-- FR171: Epic 18 - Search and Filter Redesign (Stories 18.3, 18.4, 18.5; PRD 3.25, added 2026-12-30, planned)
+- FR171: Epic 18 - Search and Filter Redesign (Stories 18.2, 18.4, 18.5; PRD 3.25, added 2026-12-30, planned)
 - FR172: Epic 18 - Search and Filter Redesign (Stories 18.1, 18.2; PRD 3.25, added 2026-12-30, planned)
-- FR173: Epic 18 - Search and Filter Redesign (Story 18.6; PRD 3.25, added 2026-12-30, planned)
+- FR173: Epic 18 - Search and Filter Redesign (Story 18.5; PRD 3.25, added 2026-12-30, planned)
 
 ## Epic List
 
@@ -8296,7 +8296,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Capability:** A person who is not technical finds an event by any name they remember, the event's or one of its schedules', and narrows the list with plain choices in one place that is easy to open and to close.
 **FRs covered:** FR170, FR171, FR172, FR173.
-**Order:** 18.1, then 18.2 once the 18.1 API deploy is green. 18.3 and 18.4 do not need 18.1; 18.3 comes after 18.2 (both edit the shared query builder). 18.4 after 18.3, 18.5 and 18.6 after 18.4.
+**Order:** 18.1, then 18.2 once the 18.1 API deploy is green, then 18.4, then 18.5. 18.3 is merged into 18.2 and 18.6 into 18.5 (2026-12-31).
 **For every story:** a story that changes what the web renders uses a `-preview` branch (`CLAUDE.md` section 7); UI meets WCAG 2.2 AA with the three suites, in English and Indonesian; every story checks `CLAUDE.md` section 8. Scout and the widget keep their own controls; only the keyword rule changes for them. Read the "Planned changes in flight: Epic 11 and Epic 12" block of `project-context.md` before touching the list query.
 
 ### Story 18.1: Answer a text search over every schedule name and performer, with indexes
@@ -8318,11 +8318,15 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** none. **Note:** API only. It must be deployed before 18.2 is merged (AD-77 rule 5).
 
-### Story 18.2: Find an event by a schedule name everywhere
+### Story 18.2: Find an event by a schedule name and choose a day
 
-**Process tier:** Light.
+**Process tier:** Full.
+
+**Merged 2026-12-31 (`sprint-change-proposal-2026-12-31-merge-epic-18-stories.md`):** carries the former Story 18.3.
 
 **As a** user, **I want** typing the name of a session or a performer to find its event, **so that** I do not have to remember the event's own name.
+
+**As a** user, **I want** to jump straight to the day I mean, **so that** I do not scroll past earlier days.
 
 **Acceptance Criteria:**
 
@@ -8332,15 +8336,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** the search end-to-end specs cover a schedule name and a performer of a schedule that is not the main one.
 *   **And** `SCOUT_CONDITION_FIELDS` lists `textSearch` in place of `eventName`, `performers` and `location`, and `catalogue-version.columns.test.ts` passes; the same pull request raises `EVENT_SEARCH_RULES_VERSION` by 1 (AD-71 rule 3), so every Scout list stored on a device rebuilds once. The few minutes between the API and web deploys are accepted; no rules token goes into `buildScoutListKey` (owner, 2026-12-31) *(readiness G3-1)*.
 
-**Depends on:** 18.1 deployed.
-
-### Story 18.3: Choose Today, Tomorrow, Weekend or a date
-
-**Process tier:** Full.
-
-**As a** user, **I want** to jump straight to the day I mean, **so that** I do not scroll past earlier days.
-
-**Acceptance Criteria:**
+*From the former Story 18.3:*
 
 *   **Given** an event list, **then** the time choices are Any, Today, Tomorrow, Weekend and Date (one day, today or later, never a range), in the existing filter control; "Next 7 days" is not offered. Scout and saved AI filters keep their own values.
 *   **And** `?temporal=` accepts `TODAY`, `TOMORROW`, `WEEKEND` or `yyyy-mm-dd`; any other value, a past date and `NEXT_7_DAYS` open as Any and the key is dropped with `replace` (AD-78 rule 1).
@@ -8350,7 +8346,11 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** the server still builds and serves the Next 7 days bucket for older clients (`IDEA-261230-n7d`).
 *   **And** moving the weekend rule leaves Scout's conditions unchanged: the Scout builder tests pass without edits *(readiness G3-2)*.
 
-**Depends on:** 18.2 (same builder). **Note:** changes today's behaviour of "Today" combined with a search or filter (owner, 2026-12-30).
+**Depends on:** 18.1 deployed. **Note:** changes today's behaviour of "Today" combined with a search or filter (owner, 2026-12-30).
+
+### Story 18.3 (merged into Story 18.2): Choose Today, Tomorrow, Weekend or a date
+
+**Merged 2026-12-31 (`sprint-change-proposal-2026-12-31-merge-epic-18-stories.md`):** its acceptance criteria are carried by Story 18.2.
 
 ### Story 18.4: Open search from the header and filter in one panel
 
@@ -8371,13 +8371,17 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** the look follows the mockup; the parity frames and end-to-end helpers of the old drawer are replaced; Back and the keyboard are checked on a real phone before merge.
 *   **And** the analytics events `search_submitted` (sent on submit, never per keystroke) and `filter_applied`, today sent only from Discovery's `home-content.tsx`, keep their names and properties; a new event carries no typed text, or it gets the `CLAUDE.md` section 8 check *(readiness G3-3)*.
 
-**Depends on:** 18.3. Once Story 16.12 has merged, `/feed` is for moderators only, so the Feed end-to-end tests sign in as a moderator *(readiness G3-4)*.
+**Depends on:** 18.2. Once Story 16.12 has merged, `/feed` is for moderators only, so the Feed end-to-end tests sign in as a moderator *(readiness G3-4)*.
 
-### Story 18.5: Make location, event type and topic easy to choose
+### Story 18.5: Make filters easy to choose and offer the AI filter through the coming-soon popup
 
 **Process tier:** Light.
 
+**Merged 2026-12-31 (`sprint-change-proposal-2026-12-31-merge-epic-18-stories.md`):** carries the former Story 18.6.
+
 **As a** user, **I want** filters in everyday words that I can clear one at a time, **so that** a long list of choices does not overwhelm me.
+
+**As a** user, **I want** the AI filter button to behave like the other PRO buttons, **so that** I understand it is coming and can ask to be told.
 
 **Acceptance Criteria:**
 
@@ -8387,18 +8391,15 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** filter chips carry no category colour and state their choice to assistive technology.
 *   **And** location is one row and the popup uses the wording of `EXPERIENCE.md`; choices, distance range, permission, saved places and sign-in behave as today.
 
-**Depends on:** 18.4.
-
-### Story 18.6: Offer the AI filter through the coming-soon popup
-
-**Process tier:** Small.
-
-**As a** user, **I want** the AI filter button to behave like the other PRO buttons, **so that** I understand it is coming and can ask to be told.
-
-**Acceptance Criteria:**
+*From the former Story 18.6:*
 
 *   **Given** `AI_FILTER_ENTRY_AVAILABLE` is off, **then** the button with its PRO mark opens the shared coming-soon popup with its "Tell me when it is ready" switch, feature id `ai_filter` and surface `event_search_panel` (AD-74, AD-79 rule 4); a signed-out visitor is asked to sign in first.
 *   **And** the id and surface are in the closed lists of `shared-types`, the API first (two pull requests; no database migration).
 *   **And** with the switch on, the real AI filter opens as today and an active one is one removable tag.
 
-**Depends on:** 18.4.
+**Depends on:** 18.4. Two pull requests: part A (API, the closed lists in `shared-types`), then part B (web) after part A's deploy is green.
+
+### Story 18.6 (merged into Story 18.5): Offer the AI filter through the coming-soon popup
+
+**Merged 2026-12-31 (`sprint-change-proposal-2026-12-31-merge-epic-18-stories.md`):** its acceptance criteria are carried by Story 18.5.
+
