@@ -26,6 +26,7 @@ test('an absent property stays absent and an undefined argument becomes null', (
 test('a Map, a Set and an unknown tag fail', () => {
   assert.throws(() => encodeWire({ m: new Map() }), TypeError);
   assert.throws(() => encodeWire(new Set()), TypeError);
+  assert.throws(() => encodeWire([{ $wire: 'number', v: '5' }]), /reserved/);
   assert.throws(() => decodeWire('{"$wire":"other","v":"1"}'), TypeError);
 });
 

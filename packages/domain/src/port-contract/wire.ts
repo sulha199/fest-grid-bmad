@@ -21,6 +21,8 @@ export function encodeWire(value: unknown): string {
     const raw = this[key];
     if (raw instanceof Date) return { [TAG]: 'date', v: Number.isNaN(raw.getTime()) ? null : raw.toISOString() };
     if (typeof raw === 'number' && !Number.isFinite(raw)) return { [TAG]: 'number', v: String(raw) };
+    // Data with the tag key of its own would be read back as a tag.
+    if (typeof raw === 'object' && raw !== null && TAG in raw) throw new TypeError('the key $wire is reserved by the wire form');
     if (raw instanceof Map || raw instanceof Set) throw new TypeError('a Map or a Set cannot cross the wire');
     return converted;
   });
