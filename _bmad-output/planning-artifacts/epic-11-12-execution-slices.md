@@ -120,7 +120,7 @@ Added 2026-12-31. Stories and acceptance criteria: `epics.md` (Epic 18); rules: 
 
 | Slice | Where | Stories, in order | Needs | Status |
 |---|---|---|---|---|
-| C27 Search over schedules (API) | cloud | Epic 18 readiness check, then 18.1 | nothing | not started |
+| C27 Search over schedules (API) | cloud | Epic 18 readiness check, then 18.1 | nothing | readiness check done 2026-12-31 (`epic-readiness/epic-18-readiness.md`); 18.1 not started |
 | C28 Keyword everywhere | cloud | 18.2 | C27, after its AWS deploy is green | not started |
 | C29 Day choices | cloud | 18.3 | C28 | not started |
 | C30 Search panel | cloud | 18.4 | C29 | not started |
