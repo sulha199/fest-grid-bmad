@@ -6,20 +6,10 @@
  * (Story 11.2) that needs it; it never ships until it is promoted. Types only plus one pure function here: nothing in this file
  * touches the network, the database or the environment.
  */
+import type { ExtractionPromptContext, ExtractionRequestParts } from '@festgrid/domain/port-contract';
 import type { Schema } from 'ajv';
 
-/** The values the prompt interpolates from outside the variant. */
-export interface ExtractionPromptContext {
-  /** The post's publish date, `YYYY-MM-DD`. */
-  publishDate: string;
-  /** The live `env.maxExtractedEventsPerPost`. */
-  maxEvents: number;
-  /**
-   * The category glossary as `renderEventCategoryGlossary()` returns it, rendered once by the builder: the one place that
-   * formats it (AD-44 Rule 4). A variant places it BEFORE the publish date in its text (prefix caching).
-   */
-  categoryGlossary: string;
-}
+export type { ExtractionPromptContext, ExtractionRequestParts } from '@festgrid/domain/port-contract';
 
 export interface ExtractionVariant {
   id: string;
@@ -33,12 +23,6 @@ export interface ExtractionVariant {
   validationSchema: Schema;
   /** Overrides `env.geminiMaxOutputTokens` for this variant. Absent: the env value applies. */
   maxOutputTokens?: number;
-}
-
-export interface ExtractionRequestParts {
-  systemInstruction: string;
-  responseSchema: unknown;
-  maxOutputTokens: number;
 }
 
 /**

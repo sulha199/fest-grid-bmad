@@ -18,6 +18,10 @@
       "types": "./dist/events/index.d.ts",
       "default": "./dist/events/index.js"
     },
+    "./port-contract": {
+      "types": "./dist/port-contract/index.d.ts",
+      "default": "./dist/port-contract/index.js"
+    },
     "./contact": {
       "types": "./dist/contact/index.d.ts",
       "default": "./dist/contact/index.js"
