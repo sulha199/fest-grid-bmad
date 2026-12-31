@@ -41,6 +41,7 @@ import { countOpenReviewItems } from "./story-followup.js";
 import { runPipeline, SKILL, Stop, type ChildHooks, type ChildResult, type ChildSpec, type Deps, type GateAnswer, type PipelineState, type SliceGuard, type StoryInfo } from "./pipeline-core.js";
 import { setUsageSection, usagePath } from "./slice-ledger.js";
 import { usageSection } from "./usage-report.js";
+import { PIPELINE_ENV } from "./child-defaults.js";
 
 const exec = promisify(execFile);
 const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -595,6 +596,7 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
 
 async function main() {
   const a = parseArgs(process.argv.slice(2));
+  process.env[PIPELINE_ENV] = "1"; // every child of this run inherits it (child-defaults.ts)
   const branch = (await git(a.cwd, "rev-parse", "--abbrev-ref", "HEAD")).trim();
   if (/^(master|main)$/.test(branch)) throw new Error(`refusing to run on ${branch}: the pipeline commits after every step; use a claude/<batch> branch`);
   await ensureMailboxDirs(a.mailbox);
