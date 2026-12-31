@@ -38,6 +38,12 @@ applies here is repeated below.
 - Part B checks and updates the Terms of Service and Privacy Policy (`CLAUDE.md` section 8). `CURRENT_LEGAL_VERSION` is not raised by this story. (owner, 2026-12-30, gate question of part A)
 - Status after dev: review (part B completes the story). (root; `CLAUDE.md` section 6)
 
+### Relayed answer 2026-12-31 (owner)
+
+- Question: The second review left patch items. Run one extra follow-up round?
+- Answer: Yes, one extra follow-up round and a third review, then stop (owner, --extra-followup).
+- Request: extra-followup-16.11
+
 ## Autopilot for slice C25, 2026-12-30 (owner)
 
 - "jalankan auto pilot. termasuk merge dan update status. hanya tanya ke saya jika ada perlu perubahan keputusan." (owner, 2026-12-30). Run on autopilot, merge and status updates included; ask only when a decision has to change.
