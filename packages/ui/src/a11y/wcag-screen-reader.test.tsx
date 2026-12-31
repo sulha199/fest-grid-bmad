@@ -39,7 +39,7 @@ import { ScoutLocationDialog } from '../features/scout/ScoutLocationDialog';
 import { scoutLocationLabels, exampleSaved } from '../features/scout/test-labels';
 import { ScoutFilterEditor } from '../features/scout/ScoutFilterEditor';
 import { ScoutFilterRow } from '../features/scout/ScoutFilterRow';
-import { editorProps, rowProps } from './scout-editor-support';
+import { editorProps, emptyParts, rowProps } from './scout-editor-support';
 import { scoutBellProps } from '../features/scout/test-labels';
 import { bodyTestLabels } from '../features/events/test-body-labels';
 import { AppHeader } from '../core/app-header';
@@ -1102,6 +1102,24 @@ describe('screen reader: Scout filter bell (Story 16.11)', () => {
     expect(log.some((p) => p.includes('graphics-document'))).toBe(false);
     expect(screen.getByRole('button', { name: /Notifications/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: /Notifications/ })).toHaveAccessibleDescription('Notifications are waiting for the feature');
+  });
+});
+
+describe('screen reader: Scout filter bell, off and in the editor header (Story 16.11)', () => {
+  it('an off row bell is not pressed and has no waiting line', async () => {
+    const { container } = render(<ScoutFilterRow {...rowProps({ bell: scoutBellProps({ name: 'Notifications for filter 1, PRO' }) })} />);
+    const log = await spoken(container, 60);
+    expect(log.some((p) => p.startsWith('button, Notifications for filter 1, PRO'))).toBe(true);
+    expect(screen.getByRole('button', { name: 'Notifications for filter 1, PRO' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByText('Notifications are waiting for the feature')).toBeNull();
+  });
+
+  it('the editor header bell keeps the one fixed name, its state and the waiting line as its description', () => {
+    render(<ScoutFilterEditor {...editorProps({ onDelete: () => {}, value: { ...emptyParts, keyword: 'jazz' }, bell: scoutBellProps({ requested: true, name: 'Notifications for filter 1, PRO' }) })} />);
+    const bell = screen.getByRole('button', { name: 'Notifications for filter 1, PRO' });
+    expect(bell).toHaveAttribute('aria-pressed', 'true');
+    expect(bell).toHaveAccessibleDescription('Notifications are waiting for the feature');
+    expect(bell.closest('[data-sheet-header]')).not.toBeNull();
   });
 });
 

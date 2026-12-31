@@ -188,10 +188,10 @@ describe('Scout page: focus return of the bell popup (B3, accessibility rule 7)'
     await waitFor(() => expect(screen.queryByRole('button', { name: bellName(2), hidden: true })).toBeNull())
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    await waitFor(() => expect(document.activeElement).not.toBe(document.body))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Your filters' })).toHaveFocus())
   })
 
-  it('after a delete from the editor and Undo, focus stays on a real control, not the body or another filter bell', async () => {
+  it('after a delete from the editor and Undo, focus goes to the bell of the restored filter', async () => {
     api.filters = [{ id: 'a', position: 1, keyword: 'jazz' }, { id: 'b', position: 2, keyword: 'rock' }]
     const user = userEvent.setup()
     renderPage()
@@ -200,11 +200,7 @@ describe('Scout page: focus return of the bell popup (B3, accessibility rule 7)'
     await user.click(within(sheet).getByRole('button', { name: 'Delete' }))
     await user.click(await screen.findByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(countOps(api, 'deleteScoutFilter')).toBe(2))
-    // The deleted row (and its bell) left the page before the editor gave focus back, and Undo does not move focus to the restored row:
-    // focus stays on a real control (the Undo toast button, or the page's own place), never on the body and never on another filter's bell.
-    await waitFor(() => expect(screen.getByRole('button', { name: bellName(1) })).toBeInTheDocument())
-    expect(document.activeElement).not.toBe(document.body)
-    expect(document.activeElement?.hasAttribute('data-scout-bell-id')).toBe(false)
+    await waitFor(() => expect(screen.getByRole('button', { name: bellName(1) })).toHaveFocus())
   })
 })
 
@@ -218,7 +214,7 @@ describe('Scout page: a popup whose filter leaves the list', () => {
     api.filters = [api.filters[0]]
     await client.invalidateQueries({ queryKey: ['scout-filters'] })
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Filter notifications are coming soon' })).toBeNull())
-    await waitFor(() => expect(document.activeElement).not.toBe(document.body))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Your filters' })).toHaveFocus())
   })
 })
 

@@ -35,7 +35,11 @@ export function applyBellInterestChange(queryClient: QueryClient, change: Featur
 export async function followBellEntryChange(queryClient: QueryClient, readAnswer: () => string, sameSession: () => boolean = () => true): Promise<void> {
   try {
     const change = toChange(readAnswer());
-    if (change === 'UNCHANGED') return;
+    // Nothing changed for this request, but the cached list may still be behind: it is read again.
+    if (change === 'UNCHANGED') {
+      void queryClient.invalidateQueries({ queryKey: FEATURE_INTERESTS_QUERY_KEY });
+      return;
+    }
     await queryClient.cancelQueries({ queryKey: FEATURE_INTERESTS_QUERY_KEY });
     // The session changed while the delete or restore was in flight: the answer belongs to the earlier user, so it is neither written
     // into the new user's cache nor sent as an event under the new identity. The new user's list is read again.

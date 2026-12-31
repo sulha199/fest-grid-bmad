@@ -9,7 +9,7 @@ export interface ScoutBellProps {
   requested: boolean;
   /** The one fixed accessible name, the same in both states and holding the filter's number and the PRO fact ("Notifications for filter 2, PRO"). */
   name: string;
-  /** The line shown under the filter summary while `requested` ("Notifikasi menunggu fitur"). */
+  /** The line shown below the whole filter row, under its bordered box (in the editor, at the top of the body) while `requested` ("Notifikasi menunggu fitur"). */
   waitingText: string;
   /** The visible PRO mark ("PRO"). It is hidden from assistive tech: `name` already says it. */
   proLabel: string;

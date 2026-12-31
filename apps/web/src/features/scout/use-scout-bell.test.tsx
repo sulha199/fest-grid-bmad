@@ -198,3 +198,55 @@ describe('useScoutBell: a filter that leaves the list', () => {
     expect(result.current.open).not.toBeNull()
   })
 })
+
+describe('useScoutBell: saves that overlap their surroundings (third review)', () => {
+  it('a filter that left the cached list while the save ran: nothing is written and no change is reported', async () => {
+    api.filters = [{ id: 'a', position: 1, keyword: 'jazz' }]
+    let release: () => void = () => undefined
+    api.bellGate = new Promise<void>((resolve) => (release = resolve))
+    const filter = asFilter('a', false)
+    const { Providers, client } = makeProviders()
+    client.setQueryData(['scout-filters'], { myScoutFilters: { items: [filter], limit: 3 } })
+    client.setQueryData(['feature-interests'], { myFeatureInterests: [] })
+    const { result } = renderHook(() => useScoutBell([filter]), { wrapper: Providers })
+    press(result, filter, 'scout_filter_row')
+    let saved: Promise<string> | undefined
+    act(() => {
+      saved = result.current.interest.set(true)
+    })
+    client.setQueryData(['scout-filters'], { myScoutFilters: { items: [], limit: 3 } })
+    release()
+    await act(async () => {
+      expect(await saved).toBe('UNCHANGED')
+    })
+    expect((client.getQueryData(['feature-interests']) as { myFeatureInterests: string[] }).myFeatureInterests).toEqual([])
+  })
+
+  it('a refetch started by the first save cannot overwrite the second save', async () => {
+    api.filters = [{ id: 'a', position: 1, keyword: 'jazz' }, { id: 'b', position: 2, keyword: 'rock' }]
+    const a = asFilter('a', false)
+    const b = asFilter('b', false)
+    const { Providers, client } = makeProviders()
+    client.setQueryData(['scout-filters'], { myScoutFilters: { items: [a, b], limit: 3 } })
+    let resolveStale: (value: unknown) => void = () => undefined
+    const { result } = renderHook(() => useScoutBell([a, b]), { wrapper: Providers })
+    press(result, a, 'scout_filter_row')
+    await act(async () => {
+      await result.current.interest.set(true)
+    })
+    // The read after the first save is still running and holds the state from before the second write.
+    const stale = client
+      .fetchQuery({ queryKey: ['scout-filters'], queryFn: () => new Promise((resolve) => (resolveStale = resolve)), staleTime: 0 })
+      .catch(() => undefined)
+    press(result, b, 'scout_filter_row')
+    await act(async () => {
+      await result.current.interest.set(true)
+    })
+    await act(async () => {
+      resolveStale({ myScoutFilters: { items: [{ ...a, notificationRequested: true }, b], limit: 3 } })
+      await stale
+    })
+    const items = (client.getQueryData(['scout-filters']) as { myScoutFilters: { items: Array<{ id: string; notificationRequested: boolean }> } }).myScoutFilters.items
+    expect(items.find((item) => item.id === 'b')?.notificationRequested).toBe(true)
+  })
+})

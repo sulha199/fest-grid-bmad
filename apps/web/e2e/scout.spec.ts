@@ -115,7 +115,8 @@ test.describe('Scout page', () => {
           return { width: box.width, height: box.height, spills: edit.scrollWidth > edit.clientWidth + 1 };
         });
         expect(measured.height, `edit target ${index + 1} height`).toBeGreaterThanOrEqual(44);
-        expect(measured.width, `edit target ${index + 1} width`).toBeGreaterThanOrEqual(width * 0.5);
+        // Pinned minimum: page padding plus a 44 px bell and its gap leave no more than 120 px; a wide bell wrapper fails this.
+        expect(measured.width, `edit target ${index + 1} width`).toBeGreaterThanOrEqual(width - 120);
         expect(measured.spills, `summary ${index + 1} spills out of its button`).toBe(false);
       }
     });

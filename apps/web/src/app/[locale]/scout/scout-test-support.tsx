@@ -170,9 +170,12 @@ export function makeServer(api: () => FakeApi) {
         a.filters = a.filters.filter((f) => f.id !== variables.id)
         const after = a.filters.some((f) => f.notificationRequested)
         if (found?.notificationRequested || before !== after) interestChange = before === after ? 'UNCHANGED' : 'REMOVED'
-      } else if (a.lastDeleted && a.lastDeleted.id === variables.id && a.lastDeleted.notificationRequested) {
-        // The fake list does not take the filter back (as before); the answer says what the stored entry did.
-        interestChange = a.filters.some((f) => f.notificationRequested) ? 'UNCHANGED' : 'CREATED'
+      } else if (a.lastDeleted && a.lastDeleted.id === variables.id) {
+        // A restore puts the filter back, as the server does; the answer says what the stored entry did.
+        const back = a.lastDeleted
+        if (back.notificationRequested) interestChange = a.filters.some((f) => f.notificationRequested) ? 'UNCHANGED' : 'CREATED'
+        a.filters = [...a.filters.filter((f) => f.id !== back.id), back].sort((x, y) => x.position - y.position)
+        return HttpResponse.json({ data: { deleteScoutFilter: { filter: filterItem(back), interestChange } } })
       }
       return HttpResponse.json({ data: { deleteScoutFilter: { filter: found ? filterItem(found) : null, interestChange } } })
     }),

@@ -535,15 +535,17 @@ describe('ScoutFilterEditorConnected: delete and undo', () => {
     const user = userEvent.setup();
     renderEditor(FILTER_A);
     const order: string[] = [];
-    const cancel = vi.spyOn(client, 'cancelQueries').mockImplementation(async () => {
-      order.push('cancel');
+    // Only the filter list's calls: the bell entry's own cache calls are not part of this order.
+    const ofList = (key: unknown) => Array.isArray(key) && key[0] === 'scout-filters';
+    const cancel = vi.spyOn(client, 'cancelQueries').mockImplementation(async (filters) => {
+      if (ofList(filters?.queryKey)) order.push('cancel');
     });
     const setData = vi.spyOn(client, 'setQueryData').mockImplementation(((...args: unknown[]) => {
-      order.push('write');
+      if (ofList(args[0])) order.push('write');
       return args[1] as never;
     }) as never);
-    const invalidate = vi.spyOn(client, 'invalidateQueries').mockImplementation(async () => {
-      order.push('invalidate');
+    const invalidate = vi.spyOn(client, 'invalidateQueries').mockImplementation(async (filters) => {
+      if (ofList(filters?.queryKey)) order.push('invalidate');
     });
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(order).toEqual(['cancel', 'write', 'invalidate']));

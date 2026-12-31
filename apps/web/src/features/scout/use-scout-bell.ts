@@ -3,36 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQueryClient } from '@tanstack/react-query';
-import type { ComingSoonSurface, FeatureInterestChange, ScoutFilter } from '@festgrid/shared-types';
+import type { FeatureInterestChange, ScoutFilter } from '@festgrid/shared-types';
 import type { ScoutBellProps } from '@festgrid/ui';
 import { useAuthSession } from '@/components/providers/auth-session-provider';
 import { graphqlClient } from '@/lib/graphql-client';
 import { useSetScoutFilterNotificationMutation, type GetMyScoutFiltersQuery } from '@/generated/graphql';
 import { FEATURE_INTERESTS_QUERY_KEY, toChange, type FeatureInterestSource } from '@/features/coming-soon/use-feature-interest';
+import { findBell, type BellSurface } from './find-scout-bell';
 import { applyBellInterestChange } from './scout-bell-cache';
 import { SCOUT_FILTERS_QUERY_KEY } from './use-scout-filters';
-
-type BellSurface = Extract<ComingSoonSurface, 'scout_filter_row' | 'scout_filter_editor'>;
-
-/** A bell can take focus only when it is on the page and shown: `[hidden]` and CSS (`display: none`, `hidden lg:block`) both count. */
-function isShown(el: HTMLElement): boolean {
-  if (!el.isConnected) return false;
-  // `checkVisibilityCSS` makes `visibility: hidden` (a closing sheet) count as not shown. The fallback (no `checkVisibility`) reads the
-  // computed style: `display: none` on the bell or an ancestor, `[hidden]`, or `visibility: hidden`. (`getClientRects` would be empty for
-  // every element in jsdom, which has no layout.)
-  if (typeof el.checkVisibility === 'function') return el.checkVisibility({ checkVisibilityCSS: true });
-  if (getComputedStyle(el).visibility === 'hidden') return false;
-  for (let node: HTMLElement | null = el; node; node = node.parentElement) {
-    if (node.hidden || getComputedStyle(node).display === 'none') return false;
-  }
-  return true;
-}
-
-function findBell(target: { filterId: string; surface: BellSurface }): HTMLElement | null {
-  const bells = Array.from(document.querySelectorAll<HTMLElement>('[data-scout-bell-id]')).filter((el) => el.dataset.scoutBellId === target.filterId && isShown(el));
-  const inSheet = (el: HTMLElement) => el.closest('[data-sheet-header]') !== null;
-  return (target.surface === 'scout_filter_editor' ? bells.find(inSheet) : bells.find((el) => !inSheet(el))) ?? null;
-}
 
 export interface ScoutBellState {
   /** The popup is open for this filter from this place. */
@@ -123,6 +102,13 @@ export function useScoutBell(filters: ScoutFilter[], fallbackFocus?: () => HTMLE
           return 'UNCHANGED';
         }
         const result = answer.setScoutFilterNotification;
+        // The filter left the list while the save was in flight (deleted elsewhere): the answer is not written and no event follows.
+        const listed = queryClient.getQueryData<GetMyScoutFiltersQuery>(SCOUT_FILTERS_QUERY_KEY);
+        if (listed && !listed.myScoutFilters.items.some((item) => item.id === target.filterId)) {
+          void queryClient.invalidateQueries({ queryKey: SCOUT_FILTERS_QUERY_KEY });
+          void queryClient.invalidateQueries({ queryKey: FEATURE_INTERESTS_QUERY_KEY });
+          return 'UNCHANGED';
+        }
         // The answer, not the tap, decides what the switch shows. A refetch that started before the answer must not win.
         await queryClient.cancelQueries({ queryKey: SCOUT_FILTERS_QUERY_KEY });
         await queryClient.cancelQueries({ queryKey: FEATURE_INTERESTS_QUERY_KEY });
@@ -159,7 +145,8 @@ export function useScoutBell(filters: ScoutFilter[], fallbackFocus?: () => HTMLE
     () => ({
       get current(): HTMLElement | null {
         const target = lastOpenRef.current;
-        const found = target ? findBell(target) : null;
+        // The editor's own bell first; while the sheet goes away, the same filter's row bell.
+        const found = target ? (findBell(target) ?? (target.surface === 'scout_filter_editor' ? findBell({ filterId: target.filterId, surface: 'scout_filter_row' }) : null)) : null;
         // No bell of this filter that can take focus (deleted, the editor closed first, the other layout): the page's own place.
         return found ?? fallbackFocusRef.current?.() ?? null;
       },

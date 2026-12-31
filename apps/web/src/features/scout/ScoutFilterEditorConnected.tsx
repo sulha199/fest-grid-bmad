@@ -19,6 +19,7 @@ import {
 } from '@/generated/graphql';
 import { ComingSoon, useComingSoonFeatureText } from '@/features/coming-soon/ComingSoon';
 import { followBellEntryChange, useSessionGuard } from './scout-bell-cache';
+import { focusRestoredBell } from './find-scout-bell';
 import { ScoutLocationDialogConnected } from './ScoutLocationDialogConnected';
 import { describeScoutLocation, isScoutSavedLocationGone } from './describe-scout-location';
 import { mapScoutFilter, toScoutFilterInput } from './map-scout-filter';
@@ -238,9 +239,10 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
     setSaveError(null);
     const doomed = target;
     const sameSession = startSession();
+    let readChange: () => string;
     try {
       const deleted = await deleteFilter({ id: doomed.id, action: SoftDeleteAction.Delete });
-      await followBellEntryChange(queryClient, () => deleted.deleteScoutFilter.interestChange, sameSession);
+      readChange = () => deleted.deleteScoutFilter.interestChange;
     } catch (err) {
       const failure = readScoutFilterError(err);
       if (failure.kind === 'not-found' || failure.kind === 'invalid-state') {
@@ -262,20 +264,24 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
     invalidateList();
     onOpenChange(false);
     setIsSaving(false);
+    // After the UI steps and not awaited: a slow running fetch must not hold the editor open or delay the Undo toast.
+    void followBellEntryChange(queryClient, readChange, sameSession);
     try {
       markPending(
         doomed.id,
         async () => {
-          const sameSessionUndo = startSession();
+          // The user who deleted is the only one who can undo: after a sign-out or a switch nothing is sent.
+          if (!sameSession()) return;
           try {
             const restored = await deleteFilter({ id: doomed.id, action: SoftDeleteAction.Restore });
-            await followBellEntryChange(queryClient, () => restored.deleteScoutFilter.interestChange, sameSessionUndo);
+            void followBellEntryChange(queryClient, () => restored.deleteScoutFilter.interestChange, sameSession);
             try {
-              if (restored.deleteScoutFilter.filter && sameSessionUndo()) await writeToList(restored.deleteScoutFilter.filter);
+              if (restored.deleteScoutFilter.filter && sameSession()) await writeToList(restored.deleteScoutFilter.filter);
             } catch {
               // best effort: the invalidate below refreshes the list
             }
             invalidateList();
+            if (sameSession()) focusRestoredBell(doomed.id, () => restoreFocusTo?.current ?? null);
           } catch (err) {
             const failure = readScoutFilterError(err);
             // The cache may lack a filter that was restored elsewhere: refresh, so a retry is judged on the truth.

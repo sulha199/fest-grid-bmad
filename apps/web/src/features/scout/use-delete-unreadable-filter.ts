@@ -37,9 +37,10 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string) =>
       inFlight.current.add(id);
       setDeleting((count) => count + 1);
       const sameSession = startSession();
+      let readChange: () => string;
       try {
         const deleted = await mutateAsync({ id, action: SoftDeleteAction.Delete });
-        await followBellEntryChange(queryClient, () => deleted.deleteScoutFilter.interestChange, sameSession);
+        readChange = () => deleted.deleteScoutFilter.interestChange;
       } catch (err) {
         const failure = readScoutFilterError(err);
         // Already gone elsewhere: nothing to undo, the refreshed list drops the row. Any other failure says so.
@@ -61,14 +62,16 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string) =>
       invalidate();
       inFlight.current.delete(id);
       setDeleting((count) => Math.max(0, count - 1));
+      // After the UI steps and not awaited: a slow running fetch must not delay the Undo toast.
+      void followBellEntryChange(queryClient, readChange, sameSession);
       try {
         markPending(
           id,
           async () => {
-            const sameSessionUndo = startSession();
+            if (!sameSession()) return;
             try {
               const restored = await mutateAsync({ id, action: SoftDeleteAction.Restore });
-              await followBellEntryChange(queryClient, () => restored.deleteScoutFilter.interestChange, sameSessionUndo);
+              void followBellEntryChange(queryClient, () => restored.deleteScoutFilter.interestChange, sameSession);
               invalidate();
             } catch (err) {
               const failure = readScoutFilterError(err);

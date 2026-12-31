@@ -89,7 +89,7 @@ describe('ScoutFilterRow', () => {
       expect(screen.getByRole('button', { name: 'Notifications for filter 2, PRO' })).toHaveFocus();
     });
 
-    it('shows the waiting line under the summary only while on, and the bell points at it', () => {
+    it('shows the waiting line below the filter row only while on, and the bell points at it', () => {
       const { rerender } = render(<ScoutFilterRow {...props({ bell: scoutBellProps() })} />);
       expect(screen.queryByText('Notifications are waiting for the feature')).toBeNull();
       rerender(<ScoutFilterRow {...props({ bell: scoutBellProps({ requested: true }) })} />);

@@ -38,11 +38,17 @@ applies here is repeated below.
 - Part B checks and updates the Terms of Service and Privacy Policy (`CLAUDE.md` section 8). `CURRENT_LEGAL_VERSION` is not raised by this story. (owner, 2026-12-30, gate question of part A)
 - Status after dev: review (part B completes the story). (root; `CLAUDE.md` section 6)
 
-### Relayed answer 2026-12-31 (owner)
+### Relayed answer 2026-12-31 (root, on the owner's autopilot delegation)
 
 - Question: The second review left patch items. Run one extra follow-up round?
 - Answer: Yes, one extra follow-up round and a third review, then stop (owner, --extra-followup).
 - Request: extra-followup-16.11
+
+### Relayed answer 2026-12-31 (root, on the owner's autopilot delegation)
+
+- Question: Story 16.11, acceptance criterion B3, review round 3 (the last). B3 says that after a filter is deleted and then undone, focus goes back to that filter's bell. The code does not do this. The deleted row and its bell leave the page before focus is handed back, and Undo does not move focus. The test only checks that focus is not on the page body. Since round 2 the story has recorded this as a deviation, but B3 itself is unchanged and no owner decision covers it. Which way should it go?
+- Answer: Fix the code to meet B3. Decided by the root under the owner's autopilot delegation (not asked of the owner): B3 is not changed. Record this as an open patch action item; do not fix it in this review and do not mark it dismissed. The root fixes the open items in one fix pass outside the pipeline after this review, with no fourth review (as in part A).
+- Request: 71d1fbef-d78e-4844-b67b-c5f04fe49f83
 
 ## Autopilot for slice C25, 2026-12-30 (owner)
 

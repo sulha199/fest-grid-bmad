@@ -27,8 +27,8 @@ import { ScoutLocationDialog } from '../features/scout/ScoutLocationDialog';
 import { scoutLocationLabels, exampleSaved } from '../features/scout/test-labels';
 import { ScoutFilterEditor } from '../features/scout/ScoutFilterEditor';
 import { ScoutFilterRow } from '../features/scout/ScoutFilterRow';
-import { editorProps, EditorHarness, rowProps } from './scout-editor-support';
-import { scoutBellProps } from '../features/scout/test-labels';
+import { editorProps, EditorHarness, emptyParts, rowProps } from './scout-editor-support';
+import { scoutBellProps, scoutFilterEditorLabels } from '../features/scout/test-labels';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel } from '../features/events/EventActionPanel';
@@ -1678,6 +1678,22 @@ describe('keyboard: Scout filter bell (Story 16.11)', () => {
     await user.keyboard(' ');
     expect(onPress).toHaveBeenCalledTimes(2);
     expect(onEdit).not.toHaveBeenCalled();
+  });
+});
+
+describe('keyboard: Scout filter bell in the editor header (Story 16.11)', () => {
+  it('the header bell is reached by Tab before Close, and Enter and Space press it', async () => {
+    const user = userEvent.setup();
+    const onPress = vi.fn();
+    render(<ScoutFilterEditor {...editorProps({ onDelete: () => {}, value: { ...emptyParts, keyword: 'jazz' }, bell: scoutBellProps({ onPress, name: 'Notifications for filter 1, PRO' }) })} />);
+    const bell = screen.getByRole('button', { name: 'Notifications for filter 1, PRO' });
+    bell.focus();
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    expect(onPress).toHaveBeenCalledTimes(2);
+    expect(bell.closest('[data-sheet-header]')).not.toBeNull();
+    await user.tab();
+    expect(screen.getByRole('button', { name: scoutFilterEditorLabels.close })).toHaveFocus();
   });
 });
 
