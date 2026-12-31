@@ -5,7 +5,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.11
 - Story key: `16-11-ask-for-notifications-per-filter-with-a-bell`
-- Status: review (extra follow-up round after the second review of part B done 2026-12-31) (part A developed and reviewed 2026-12-30; part B, the web half, developed 2026-12-30 in batch `s-C25-partb`)
+- Status: done (part A, the API, merged in pull request 601 on 2026-12-30; part B, the web half, 2026-12-31, with three reviews and a fix pass; not done: the visual audit of B7, no Scout manifest exists; set by the root under the owner's autopilot delegation)
 - Process tier: Full (database write, GraphQL schema)
 - Slice: C25, **two pull requests, API first** (`scout-shared-contracts.md` 12; epics, "For every story"). **Part A** (batch `s-C25-parta`, this batch) is the **API half**: `setScoutFilterNotification`, the sync of the `scout_filter_notification` entry, their tests. **Part B** is the web half (button, popup wiring, editor and row changes, analytics, translations, the web `.graphql` document), started only after the part A pull request is merged and its `deploy-infrastructure` job on `master` is green. Part B's tasks were left unchecked in the part A pull request and are checked by part B (2026-12-30). (Source: `decisions/s-C25-parta.md`, `decisions/s-C25-partb.md`.)
 - Status after part A dev: `in-progress`. Status after part A review: `in-progress` (the story is not `review` until part B is done). **Status after part B dev: `review`** (part B completes the story). (Source: `decisions/s-C25-parta.md`, "Story 16.11"; `decisions/s-C25-partb.md`.)
