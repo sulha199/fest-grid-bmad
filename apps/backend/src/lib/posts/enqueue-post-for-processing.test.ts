@@ -283,17 +283,17 @@ test("enqueuePostForProcessing integration tests", async (t) => {
     assert.strictEqual(reloaded.queuedForExtractionAt, null, "claim should be released on send failure");
   });
 
-  await t.test("(i) Story 3.6z (AC2/Task 10): the manual path (resolvers.ts) and the auto-enqueue path (process-scrape-job.ts) both call this exact enqueuePostForProcessing -- no second, parallel message-building/enqueue function exists", async () => {
+  await t.test("(i) Story 3.6z (AC2/Task 10): the manual path (resolver-modules/extraction.ts) and the auto-enqueue path (process-scrape-job.ts) both call this exact enqueuePostForProcessing -- no second, parallel message-building/enqueue function exists", async () => {
     // Static-source checks rather than a runtime double-call: both call sites are proven to
     // import from this exact module, and this module is the only place in apps/backend that
     // constructs a ProcessingJobMessage -- which is what makes AC2's "multi-event/roundup
     // rules and CURATOR_GUIDE minimization apply unchanged to auto-extracted posts" true by
     // construction rather than by assertion alone.
-    const resolversSource = fs.readFileSync(path.resolve(__dirname, "../../schema/resolvers.ts"), "utf8");
+    const resolversSource = fs.readFileSync(path.resolve(__dirname, "../../schema/resolver-modules/extraction.ts"), "utf8");
     assert.match(
       resolversSource,
-      /import\s*\{\s*enqueuePostForProcessing\s*\}\s*from\s*['"]\.\.\/lib\/posts\/enqueue-post-for-processing\.js['"]/,
-      "resolvers.ts (manual selectPostsForExtraction path) must import enqueuePostForProcessing from this module"
+      /import\s*\{\s*enqueuePostForProcessing\s*\}\s*from\s*['"]\.\.\/\.\.\/lib\/posts\/enqueue-post-for-processing\.js['"]/,
+      "resolver-modules/extraction.ts (manual selectPostsForExtraction path) must import enqueuePostForProcessing from this module"
     );
 
     // The auto-enqueue path goes through the shared helper (auto-enqueue-new-post.ts), which is

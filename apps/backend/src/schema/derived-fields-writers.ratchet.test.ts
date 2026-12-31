@@ -16,7 +16,7 @@ const WRITER_ALLOWLIST: Record<string, string> = {
   'apps/backend/src/lib/events/refresh-event-derived-fields.ts': 'the one writer: derives the flags, the main row and the highlight from the stored rows',
   'apps/backend/src/lib/events/set-event-primary-post.ts': 'inserts a merged-in schedule with is_main_schedule false (the unique index holds); the refresh at the end of enrichAndPromoteEvent sets the main row',
   'apps/backend/src/lib/events/merge-events.ts': 'inserts copies of the loser schedules with is_main_schedule false; the winner is refreshed in the same transaction',
-  'apps/backend/src/schema/resolvers.ts': 'submitCorrection inserts a new schedule with is_main_schedule false (the column defaults to true); the refresh in the same transaction sets the flags',
+  'apps/backend/src/schema/resolver-modules/moderation.ts': 'submitCorrection inserts a new schedule with is_main_schedule false (the column defaults to true); the refresh in the same transaction sets the flags',
 };
 
 const DERIVED_COLUMN = /\b(is_display|isDisplay|is_main_schedule|isMainSchedule|highlight|highlight_rules_version|highlightRulesVersion)\b/;

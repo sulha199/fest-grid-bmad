@@ -83,7 +83,7 @@ test('next-discovery-batch.ts writes no table, claims with NONE, reads no env an
 });
 
 test('Mutation.nextDiscoveryBatch calls requireAuth first and the function, and runs no statement', () => {
-  const resolvers = find('schema/resolvers.ts');
+  const resolvers = find('schema/resolver-modules/discovery.ts');
   assert.ok(resolvers);
   assert.deepStrictEqual(resolverProblems(resolverBody(resolvers!.code)), []);
   const good = '    nextDiscoveryBatch: async (_, a, context) => {\n      const authUser = requireAuth(context);\n      return nextDiscoveryBatch({});\n    },\n    other: async () => {},';

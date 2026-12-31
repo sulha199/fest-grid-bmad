@@ -86,7 +86,7 @@ test('only not-interested-writers.ts writes event_not_interested (AD-68 rule 2)'
 });
 
 test('Mutation.setNotInterested calls requireAuth first and the writer, and runs no statement (AD-68 rule 2)', () => {
-  const resolvers = find('schema/resolvers.ts');
+  const resolvers = find('schema/resolver-modules/discovery.ts');
   assert.ok(resolvers);
   assert.deepStrictEqual(resolverProblems(resolverBody(resolvers!.code)), []);
   const good = '    setNotInterested: async (_, { eventId, value }, context) => {\n      const authUser = requireAuth(context);\n      return setNotInterested({ userId: authUser.userId });\n    },\n    other: async () => {},';

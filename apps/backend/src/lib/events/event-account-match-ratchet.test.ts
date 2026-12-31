@@ -77,6 +77,7 @@ function findRawAssociationTableRefs(filePath: string): boolean {
 
 const LEGACY_JOIN_SCOPE = [
   join(SRC_ROOT, 'schema', 'resolvers.ts'),
+  join(SRC_ROOT, 'schema', 'resolver-modules'),
   join(SRC_ROOT, 'lib', 'events'),
 ];
 

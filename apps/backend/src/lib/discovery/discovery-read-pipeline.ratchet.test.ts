@@ -26,8 +26,8 @@ function stripComments(source: string): string {
 export function discoveryResolverBody(resolversSource: string): string | null {
   const start = resolversSource.indexOf('    discovery: async (');
   if (start === -1) return null;
-  const end = resolversSource.indexOf('\n    event: async (', start);
-  return stripComments(resolversSource.slice(start, end === -1 ? undefined : end));
+  const end = resolversSource.slice(start).search(/\n {4}event: async \(|\n\} satisfies /);
+  return stripComments(resolversSource.slice(start, end === -1 ? undefined : start + end));
 }
 
 /** Problems with the way the resolver reaches events: it must call the pipeline and never read an events-side table itself. */
@@ -74,7 +74,7 @@ export function visibilityBuilders(files: { path: string; source: string }[]): s
 }
 
 test('Query.discovery reaches events only through the one pipeline function', () => {
-  assert.deepStrictEqual(resolverProblems(discoveryResolverBody(read('schema/resolvers.ts'))), []);
+  assert.deepStrictEqual(resolverProblems(discoveryResolverBody(read('schema/resolver-modules/discovery.ts'))), []);
 });
 
 test('the pipeline applies merge winner, duplicates, Not interested, default visibility and the time window, in order', () => {
@@ -87,7 +87,7 @@ test('no file other than the shared visibility module builds the default visibil
 });
 
 test('negative controls: the scans fail on a resolver that bypasses the pipeline, a pipeline with a step removed, and a second definition', () => {
-  const resolver = discoveryResolverBody(read('schema/resolvers.ts'))!;
+  const resolver = discoveryResolverBody(read('schema/resolver-modules/discovery.ts'))!;
   assert.ok(resolverProblems(resolver.replace(/readDiscoveryPage\(/g, 'somethingElse(')).length > 0);
   assert.ok(resolverProblems(`${resolver}\nawait db.select().from(events);`).length > 0);
   assert.ok(resolverProblems(null).length > 0);

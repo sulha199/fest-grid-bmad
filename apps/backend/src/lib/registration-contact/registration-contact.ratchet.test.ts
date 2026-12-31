@@ -16,7 +16,7 @@ const rel = (file: string) => file.replace('apps/backend/src/', '');
 
 test('only the listed files select phone_e164', () => {
   const ALLOWED: Record<string, string> = {
-    'schema/resolvers.ts': 'Query.registrationOptions selects it only to derive the masked phone, never to return it',
+    'schema/resolver-modules/events.ts': 'Query.registrationOptions selects it only to derive the masked phone, never to return it',
     'lib/registration-contact/reveal-registration-contact.ts': 'the reveal: the one place the number is returned (REVEALED)',
     'lib/outbound-links/resolve-outbound-link.ts': 'builds the wa.me or tel: destination after the budget slot',
     'lib/events/registration-options.ts': 'the write path compares stored numbers to dedupe (union, replace); it returns nothing to a client'
