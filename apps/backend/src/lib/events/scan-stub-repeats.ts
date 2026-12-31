@@ -1,6 +1,7 @@
 import { asc, inArray, sql } from 'drizzle-orm';
 import { events, schedules } from '@festgrid/database';
-import { evaluateStubRepeat, type StubRepeatReason } from '@festgrid/domain/events';
+import type { StubRepeatReason } from '@festgrid/domain/events';
+import { dedupPort } from '../ports/dedup.js';
 import { EventMergeInvalidStateError, mergeEvents } from './merge-events.js';
 import type { DbExecutor } from './set-event-primary-post.js';
 
@@ -143,7 +144,7 @@ export async function scanStubRepeats(executor: DbExecutor, options: StubScanOpt
       if (excluded.has(b.id)) excludedSeen.add(b.id);
       continue;
     }
-    const reason = evaluateStubRepeat({
+    const reason = await dedupPort.decideStubRepeat({
       newIsStub: true,
       candidateIsStub: true,
       newEventName: a.eventName,

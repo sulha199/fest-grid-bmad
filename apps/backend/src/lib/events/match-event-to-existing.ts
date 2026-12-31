@@ -6,9 +6,6 @@ import { DATE_PRECISIONS } from '@festgrid/shared-types';
 import {
   DATE_WINDOW_DAYS,
   SHARED_LINK_DATE_WINDOW_DAYS,
-  decideMatchTierWithCoreName,
-  decideMonthPlaceholderMatch,
-  pickMonthPlaceholderCandidate,
   RACE_PACK_DATE_WINDOW_DAYS,
   hasSharedEventLink,
   isRacePackEvent,
@@ -31,6 +28,7 @@ import { buildCoreNameCondition, coreNameSimilarityExpression } from './core-nam
 import { buildSameSourcePostGuard } from './same-source-post-guard.js';
 import { neutralMonthRuleData, selectMonthAdmissionRows, type MonthRuleData, type MonthRuleSwitch } from './month-placeholder-admission.js';
 import { getDedupMonthPlaceholderMode, isDedupCoreNameClueOn } from '../../env.js';
+import { dedupPort } from '../ports/dedup.js';
 
 type EventRow = typeof events.$inferSelect;
 type ScheduleRow = typeof schedules.$inferSelect;
@@ -346,22 +344,22 @@ async function runMonthRule(
           },
           coreNameSimilarity: candidate.coreSim,
         };
-        let decision = decideMonthPlaceholderMatch(input);
+        let decision = await dedupPort.decideMonthPlaceholder(input);
         // "Similar name with a place anchor" (M3) needs a measured core similarity. The clue-off candidate query and the admission query
         // measure none, so when every gate held and only the name was short ('name-weak') it is measured here, the way `evaluateStoredPair`
         // does, and the helper decides again: the same pair then lifts at ingestion, in the backlog and in the export.
         if (decision.gate === 'name-weak' && candidate.coreSim === null) {
           const coreNameSimilarity = await measureCoreSimilarity(inner, newEvent, candidate.event);
-          decision = decideMonthPlaceholderMatch({ ...input, coreNameSimilarity });
+          decision = await dedupPort.decideMonthPlaceholder({ ...input, coreNameSimilarity });
         }
         entries.push({ id: candidate.event.id, createdAt: candidate.event.createdAt, decision, evaluated: candidate, admissionOnly });
       }
       const withCase = entries.filter((entry) => entry.decision.case !== null);
-      const data = dataOf(pickMonthPlaceholderCandidate(withCase), monthMode);
+      const data = dataOf(await dedupPort.pickMonthCandidate(withCase), monthMode);
       if (monthMode === 'off') return { match: usedMatch, data };
 
       const acting = withCase.filter((entry) => entry.decision.lift && (monthMode === 'all' || entry.decision.placeAnchor));
-      const chosen = pickMonthPlaceholderCandidate(acting);
+      const chosen = await dedupPort.pickMonthCandidate(acting);
       if (chosen === null || (usedMatch !== null && usedMatch.tier !== 'low')) return { match: usedMatch, data };
       const base = toMatchResult(chosen.evaluated, clueOn && !chosen.admissionOnly ? 'withClue' : 'today', scoring);
       // The suggestion keeps today's score of the pair (rule M is a tier rule); the tier is `mid` and never above.
@@ -538,9 +536,9 @@ function scoreOf(candidate: EvaluatedCandidate, kind: DecisionKind): number {
 }
 
 /** The same decision with another core similarity (the helper is pure; the signals stay). */
-function redecide(candidate: EvaluatedCandidate, coreSim: number): EvaluatedCandidate {
+async function redecide(candidate: EvaluatedCandidate, coreSim: number): Promise<EvaluatedCandidate> {
   const input = { ...candidate.input, coreNameSimilarity: coreSim };
-  return { ...candidate, coreSim, input, decision: decideMatchTierWithCoreName(input) };
+  return { ...candidate, coreSim, input, decision: await dedupPort.decidePair(input) };
 }
 
 /**
@@ -591,7 +589,7 @@ function toMatchResult(candidate: EvaluatedCandidate, kind: DecisionKind, option
 
 /**
  * The scoring loop every search shares: loads each candidate, resolves the signals and asks the one helper
- * (`decideMatchTierWithCoreName`, which calls `decideMatchTier`; never a second tier derivation). A row without a core similarity
+ * (the dedup port's `decidePair`: `decideMatchTierWithCoreName`, which calls `decideMatchTier`; never a second tier derivation). A row without a core similarity
  * is not evaluated for the clue, so its `withClue` equals `today`. Rows are deduplicated by event id (a candidate may have matched
  * on several schedules), keeping the highest similarities and the query's order.
  */
@@ -642,7 +640,7 @@ async function evaluateCandidates(
       candidateActivityType: candidateEvent.activityType,
       coreNameSimilarity: row.coreSim,
     };
-    evaluated.push({ event: candidateEvent, rawSim: row.rawSim, coreSim: row.coreSim, input, decision: decideMatchTierWithCoreName(input), candidateSchedules });
+    evaluated.push({ event: candidateEvent, rawSim: row.rawSim, coreSim: row.coreSim, input, decision: await dedupPort.decidePair(input), candidateSchedules });
   }
   return evaluated;
 }
@@ -771,10 +769,11 @@ async function runCoreNameShadow(
       // The same query the switch-on path runs (both legs, the same limit), so the shadow sees the candidates the used decision would.
       const coreRows = await selectCoreNameRows(inner, newEvent, newSchedules, sourcePost, true);
       const coreById = new Map(coreRows.map((row) => [row.eventId, row]));
-      const union: EvaluatedCandidate[] = todayEvaluated.map((candidate) => {
+      const union: EvaluatedCandidate[] = [];
+      for (const candidate of todayEvaluated) {
         const row = coreById.get(candidate.event.id);
-        return row && row.coreSim !== null ? redecide(candidate, row.coreSim) : candidate;
-      });
+        union.push(row && row.coreSim !== null ? await redecide(candidate, row.coreSim) : candidate);
+      }
       const known = new Set(todayEvaluated.map((candidate) => candidate.event.id));
       const added = coreRows.filter((row) => !known.has(row.eventId));
       union.push(...(await evaluateCandidates({ ...context, tx: inner }, added)));

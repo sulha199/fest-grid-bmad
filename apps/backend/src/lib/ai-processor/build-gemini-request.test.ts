@@ -1,6 +1,7 @@
 import test from 'node:test';
 import * as assert from 'node:assert';
-import { buildGeminiExtractionRequest, geminiExtractionResponseSchema } from './build-gemini-request.js';
+import { buildGeminiExtractionRequest } from './build-gemini-request.js';
+import { geminiExtractionResponseSchema } from './production-extraction-variant.js';
 import { type ProcessingJobMessage } from '@festgrid/domain/posts';
 import { setDetectAndBlurFacesSeam, detectAndBlurFacesSeam } from './detect-and-blur-faces.js';
 

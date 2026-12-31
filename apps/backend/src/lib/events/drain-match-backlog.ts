@@ -1,8 +1,6 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { events, eventMatchCandidates, posts, schedules } from '@festgrid/database';
 import {
-  decideMatchTierWithCoreName,
-  decideMonthPlaceholderMatch,
   hasSharedEventLink,
   minScheduleDayDifference,
   selectRacePackNameInput,
@@ -14,6 +12,7 @@ import {
   type MonthRuleSchedule,
 } from '@festgrid/domain/events';
 import { getDedupMonthPlaceholderMode, isDedupCoreNameClueOn, type DedupMonthPlaceholderMode } from '../../env.js';
+import { dedupPort } from '../ports/dedup.js';
 import { DATE_WINDOW_DAYS, resolveOrganizerMatch } from './match-event-to-existing.js';
 import { EventMergeInvalidStateError, mergeEvents } from './merge-events.js';
 import type { DbExecutor } from './set-event-primary-post.js';
@@ -137,7 +136,7 @@ export async function evaluateStoredPair(
   const similarity = Number(similarityRow.name_similarity);
   const coreNameSimilarity = Number(similarityRow.core_similarity);
 
-  const result = decideMatchTierWithCoreName({
+  const result = await dedupPort.decidePair({
     organizerMatch,
     sharedLink,
     nameSimilarity: similarity,
@@ -158,7 +157,7 @@ export async function evaluateStoredPair(
   // Story 11.35: rule M, through the one helper. Reported whatever the mode; its tier is used only when the mode acts (`place`: a place
   // anchor is needed; `all`: the name-only branch too). Like the clue, the mode is read from this process's own environment.
   const monthMode = options.monthPlaceholderMode ?? getDedupMonthPlaceholderMode();
-  const month = decideMonthPlaceholderMatch({
+  const month = await dedupPort.decideMonthPlaceholder({
     today: { tier: todayUsed.tier, score: todayUsed.score },
     newSide: monthRuleSide(newEvent, newSchedules),
     candidate: monthRuleSide(candidate, candidateSchedules),
