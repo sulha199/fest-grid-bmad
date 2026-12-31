@@ -331,11 +331,10 @@ async function runMonthRule(
         schedules: newSchedules.map(toMonthRuleSchedule),
         createdAt: new Date(),
       };
-      const entries: MonthRuleEntry[] = [];
-      for (const { candidate, admissionOnly } of [
+      const pairs = [
         ...evaluated.map((candidate) => ({ candidate, admissionOnly: false })),
         ...added.map((candidate) => ({ candidate, admissionOnly: true })),
-      ]) {
+      ].map(({ candidate, admissionOnly }) => {
         const kind: DecisionKind = clueOn && !admissionOnly ? 'withClue' : 'today';
         const input = {
           today: { tier: tierOf(candidate, kind), score: scoreOf(candidate, kind) },
@@ -350,16 +349,31 @@ async function runMonthRule(
           },
           coreNameSimilarity: candidate.coreSim,
         };
-        let decision = await dedupPort.decideMonthPlaceholder(input);
-        // "Similar name with a place anchor" (M3) needs a measured core similarity. The clue-off candidate query and the admission query
-        // measure none, so when every gate held and only the name was short ('name-weak') it is measured here, the way `evaluateStoredPair`
-        // does, and the helper decides again: the same pair then lifts at ingestion, in the backlog and in the export.
-        if (decision.gate === 'name-weak' && candidate.coreSim === null) {
-          const coreNameSimilarity = await measureCoreSimilarity(inner, newEvent, candidate.event);
-          decision = await dedupPort.decideMonthPlaceholder({ ...input, coreNameSimilarity });
+        return { candidate, admissionOnly, input };
+      });
+      const decisions = pairs.length > 0 ? await dedupPort.decideMonthPlaceholders(pairs.map((pair) => pair.input)) : [];
+      // "Similar name with a place anchor" (M3) needs a measured core similarity. The clue-off candidate query and the admission query
+      // measure none, so when every gate held and only the name was short ('name-weak') it is measured here, the way `evaluateStoredPair`
+      // does, and the helper decides again: the same pair then lifts at ingestion, in the backlog and in the export.
+      const weak = pairs.map((pair, index) => ({ ...pair, index })).filter((pair) => decisions[pair.index].gate === 'name-weak' && pair.candidate.coreSim === null);
+      if (weak.length > 0) {
+        const measured: (typeof pairs)[number]['input'][] = [];
+        for (const pair of weak) {
+          const coreNameSimilarity = await measureCoreSimilarity(inner, newEvent, pair.candidate.event);
+          measured.push({ ...pair.input, coreNameSimilarity });
         }
-        entries.push({ id: candidate.event.id, createdAt: candidate.event.createdAt, decision, evaluated: candidate, admissionOnly });
+        const again = await dedupPort.decideMonthPlaceholders(measured);
+        weak.forEach((pair, at) => {
+          decisions[pair.index] = again[at];
+        });
       }
+      const entries: MonthRuleEntry[] = pairs.map(({ candidate, admissionOnly }, index) => ({
+        id: candidate.event.id,
+        createdAt: candidate.event.createdAt,
+        decision: decisions[index],
+        evaluated: candidate,
+        admissionOnly,
+      }));
       const withCase = entries.filter((entry) => entry.decision.case !== null);
       const data = dataOf(await pickMonthEntry(withCase), monthMode);
       if (monthMode === 'off') return { match: usedMatch, data };
@@ -542,9 +556,11 @@ function scoreOf(candidate: EvaluatedCandidate, kind: DecisionKind): number {
 }
 
 /** The same decision with another core similarity (the helper is pure; the signals stay). */
-async function redecide(candidate: EvaluatedCandidate, coreSim: number): Promise<EvaluatedCandidate> {
-  const input = { ...candidate.input, coreNameSimilarity: coreSim };
-  return { ...candidate, coreSim, input, decision: await dedupPort.decidePair(input) };
+async function redecide(changes: ReadonlyArray<{ candidate: EvaluatedCandidate; coreSim: number }>): Promise<EvaluatedCandidate[]> {
+  if (changes.length === 0) return [];
+  const redone = changes.map(({ candidate, coreSim }) => ({ ...candidate, coreSim, input: { ...candidate.input, coreNameSimilarity: coreSim } }));
+  const decisions = await dedupPort.decidePairs(redone.map((candidate) => candidate.input));
+  return redone.map((candidate, index) => ({ ...candidate, decision: decisions[index] }));
 }
 
 /**
@@ -595,7 +611,7 @@ function toMatchResult(candidate: EvaluatedCandidate, kind: DecisionKind, option
 
 /**
  * The scoring loop every search shares: loads each candidate, resolves the signals and asks the one helper
- * (the dedup port's `decidePair`: `decideMatchTierWithCoreName`, which calls `decideMatchTier`; never a second tier derivation). A row without a core similarity
+ * (the dedup port's `decidePairs`: `decideMatchTierWithCoreName`, which calls `decideMatchTier`; never a second tier derivation). A row without a core similarity
  * is not evaluated for the clue, so its `withClue` equals `today`. Rows are deduplicated by event id (a candidate may have matched
  * on several schedules), keeping the highest similarities and the query's order.
  */
@@ -616,7 +632,7 @@ async function evaluateCandidates(
     if (row.coreSim !== null && (existing.coreSim === null || row.coreSim > existing.coreSim)) existing.coreSim = row.coreSim;
   }
 
-  const evaluated: EvaluatedCandidate[] = [];
+  const loaded: Omit<EvaluatedCandidate, 'decision'>[] = [];
   for (const row of merged.values()) {
     const [candidateEvent] = await tx.select().from(events).where(eq(events.id, row.eventId)).limit(1);
     if (!candidateEvent) continue; // defensive -- deleted between the two queries
@@ -646,9 +662,11 @@ async function evaluateCandidates(
       candidateActivityType: candidateEvent.activityType,
       coreNameSimilarity: row.coreSim,
     };
-    evaluated.push({ event: candidateEvent, rawSim: row.rawSim, coreSim: row.coreSim, input, decision: await dedupPort.decidePair(input), candidateSchedules });
+    loaded.push({ event: candidateEvent, rawSim: row.rawSim, coreSim: row.coreSim, input, candidateSchedules });
   }
-  return evaluated;
+  if (loaded.length === 0) return [];
+  const decisions = await dedupPort.decidePairs(loaded.map((candidate) => candidate.input));
+  return loaded.map((candidate, index) => ({ ...candidate, decision: decisions[index] }));
 }
 
 /**
@@ -775,11 +793,12 @@ async function runCoreNameShadow(
       // The same query the switch-on path runs (both legs, the same limit), so the shadow sees the candidates the used decision would.
       const coreRows = await selectCoreNameRows(inner, newEvent, newSchedules, sourcePost, true);
       const coreById = new Map(coreRows.map((row) => [row.eventId, row]));
-      const union: EvaluatedCandidate[] = [];
-      for (const candidate of todayEvaluated) {
-        const row = coreById.get(candidate.event.id);
-        union.push(row && row.coreSim !== null ? await redecide(candidate, row.coreSim) : candidate);
-      }
+      const changes = todayEvaluated.flatMap((candidate) => {
+        const coreSim = coreById.get(candidate.event.id)?.coreSim ?? null;
+        return coreSim === null ? [] : [{ candidate, coreSim }];
+      });
+      const redecided = new Map((await redecide(changes)).map((candidate) => [candidate.event.id, candidate]));
+      const union: EvaluatedCandidate[] = todayEvaluated.map((candidate) => redecided.get(candidate.event.id) ?? candidate);
       const known = new Set(todayEvaluated.map((candidate) => candidate.event.id));
       const added = coreRows.filter((row) => !known.has(row.eventId));
       union.push(...(await evaluateCandidates({ ...context, tx: inner }, added)));

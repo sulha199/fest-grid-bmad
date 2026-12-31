@@ -136,7 +136,7 @@ export async function evaluateStoredPair(
   const similarity = Number(similarityRow.name_similarity);
   const coreNameSimilarity = Number(similarityRow.core_similarity);
 
-  const result = await dedupPort.decidePair({
+  const [result] = await dedupPort.decidePairs([{
     organizerMatch,
     sharedLink,
     nameSimilarity: similarity,
@@ -151,18 +151,18 @@ export async function evaluateStoredPair(
     newActivityType: newEvent.activityType,
     candidateActivityType: candidate.activityType,
     coreNameSimilarity,
-  });
+  }]);
   const todayUsed: MatchDecision = clueOn ? { ...result.today, tier: result.withClue.tier, score: result.withClue.score } : result.today;
 
   // Story 11.35: rule M, through the one helper. Reported whatever the mode; its tier is used only when the mode acts (`place`: a place
   // anchor is needed; `all`: the name-only branch too). Like the clue, the mode is read from this process's own environment.
   const monthMode = options.monthPlaceholderMode ?? getDedupMonthPlaceholderMode();
-  const month = await dedupPort.decideMonthPlaceholder({
+  const [month] = await dedupPort.decideMonthPlaceholders([{
     today: { tier: todayUsed.tier, score: todayUsed.score },
     newSide: monthRuleSide(newEvent, newSchedules),
     candidate: monthRuleSide(candidate, candidateSchedules),
     coreNameSimilarity,
-  });
+  }]);
   const monthActs = month.lift && (monthMode === 'all' || (monthMode === 'place' && month.placeAnchor));
   const ruleMDecision: MatchDecision = monthActs ? { ...todayUsed, tier: month.final } : todayUsed;
   // Story 13.1 (AD-63 Rule 1, 9): two events that are members of the same group are siblings of one series or programme, never duplicates, so

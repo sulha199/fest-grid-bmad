@@ -164,13 +164,6 @@ function failureReason(error: unknown): string {
   return error instanceof Error ? error.name.slice(0, 40) : typeof error;
 }
 
-const NL = '\n';
-
-/** The location block of the user content, as the gated run sent it. */
-function locationBlock(lines: string[]): string {
-  return `Location items (one JSON per line):${NL}${lines.join(NL) || '(none)'}`;
-}
-
 function distinctPrices(event: GeminiEventPayload): string[] {
   const prices: string[] = [];
   for (const schedule of event.schedules ?? []) {
@@ -267,9 +260,7 @@ export async function runPostExtractionCall(events: GeminiEventPayload[], contex
     const entries = collectEntries(events);
     const sent = [...entries].slice(0, MAX_LOCATION_STRINGS_PER_CALL);
     const hashtags = hashtagsOf(context.sourceText);
-    const lines = sent.map(([, entry], index) =>
-      JSON.stringify({ id: `s${index}`, location: entry.text, event: entry.eventName, eventArea: entry.eventArea, hashtags })
-    );
+    const items = sent.map(([, entry], index) => ({ id: `s${index}`, location: entry.text, event: entry.eventName, eventArea: entry.eventArea, hashtags }));
     const names = events.map((event) => event.eventName);
     const hasLocations = entries.size > 0;
     result.locations = hasLocations ? 'failed' : 'none';
@@ -282,21 +273,12 @@ export async function runPostExtractionCall(events: GeminiEventPayload[], contex
     let answer: Record<string, unknown> | null = null;
     result.requests++;
     try {
-      const raw =
+      const request = await extractionPort.postCallRequest(
         arm === 'S'
-          ? await ask(context, {
-              contents:
-                `Post caption:${NL}"${caption}"${NL}${NL}Event name:${NL}${names[0]}${NL}${NL}` +
-                (armSPrices.length > 0 ? `Price text stored for this event: ${armSPrices.join('; ')}${NL}${NL}` : '') +
-                locationBlock(lines),
-              ...(await extractionPort.postCallRequest({ call: 'S', locationItems: sent.length })),
-            })
-          : await ask(context, {
-              contents:
-                `Post caption:${NL}"${caption}"${NL}${NL}Events of this post:${NL}${names.map((name, i) => `${i + 1}. ${name}`).join(NL)}${NL}${NL}` +
-                locationBlock(lines),
-              ...(await extractionPort.postCallRequest({ call: 'X', locationItems: sent.length, eventNames: names })),
-            });
+          ? { call: 'S', caption, eventName: names[0], priceTexts: armSPrices, items }
+          : { call: 'X', caption, eventNames: names, items }
+      );
+      const raw = await ask(context, request);
       answer = asRecord(raw);
     } catch (error) {
       console.warn(`[postExtractionCall] ${label} arm=${arm} outcome=failed reason=${failureReason(error)}`);
@@ -338,10 +320,7 @@ export async function runPostExtractionCall(events: GeminiEventPayload[], contex
     if (arm === 'X' && !context.stepped) {
       result.requests++;
       try {
-        const raw = await ask(context, {
-          contents: `Events of this post:${NL}${names.map((name, i) => `${i + 1}. ${name}`).join(NL)}${NL}${NL}Post caption:${NL}"${caption}"`,
-          ...(await extractionPort.postCallRequest({ call: 'tier', eventNames: names })),
-        });
+        const raw = await ask(context, await extractionPort.postCallRequest({ call: 'tier', caption, eventNames: names }));
         const options = tierOptions(raw);
         if (options === null) result.tiers = 'failed';
         else {

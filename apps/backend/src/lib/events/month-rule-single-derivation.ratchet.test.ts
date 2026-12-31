@@ -13,7 +13,7 @@ const SRC = resolve(process.cwd(), 'src');
 const ALLOWED_DERIVERS = ['lib/ports/dedup.ts'];
 const ALLOWED_CALLERS = ['lib/events/drain-match-backlog.ts', 'lib/events/match-event-to-existing.ts'];
 // Any mention of the port's rule M methods, so destructuring or bracket access is caught too.
-const RULE_M_PORT_USE = /\b(decideMonthPlaceholder|pickMonthCandidate)\b/;
+const RULE_M_PORT_USE = /\b(decideMonthPlaceholders|pickMonthCandidate)\b/;
 
 function productionFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {
@@ -52,9 +52,9 @@ test('only the named callers ask the dedup port for rule M', () => {
 });
 
 test('negative control: the port scan fails on a call, a destructure and a bracket access', () => {
-  assert.ok(RULE_M_PORT_USE.test('await dedupPort.decideMonthPlaceholder(input);'));
+  assert.ok(RULE_M_PORT_USE.test('await dedupPort.decideMonthPlaceholders(inputs);'));
   assert.ok(RULE_M_PORT_USE.test('const { pickMonthCandidate } = dedupPort;'));
-  assert.ok(RULE_M_PORT_USE.test("dedupPort['decideMonthPlaceholder'](input);"));
+  assert.ok(RULE_M_PORT_USE.test("dedupPort['decideMonthPlaceholders'](inputs);"));
   assert.strictEqual(RULE_M_PORT_USE.test('decideMonthPlaceholderMatch(input); pickMonthPlaceholderCandidate(list);'), false);
 });
 

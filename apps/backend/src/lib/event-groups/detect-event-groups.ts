@@ -2,9 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { getEventGroupDetectorInstants } from '../../env.js';
 import {
-  buildSeriesKey,
   createdAfterSwitch,
-  planGroupAssignment,
   type EventGroupDetectorInstants,
   EVENT_GROUP_ACTIVITY_WINDOW_DAYS_BEFORE,
   EVENT_GROUP_CROSS_ACCOUNT_SIMILARITY_SAME_ORGANIZER,
@@ -17,6 +15,7 @@ import {
 } from '@festgrid/domain/events';
 import type { DbExecutor } from '../events/set-event-primary-post.js';
 import { ACTIVE_EVENT, DAY_RANGE_LATERAL, FACT_COLUMNS, MAIN_SCHEDULE_LATERAL } from './event-fact-sql.js';
+import { eventGroupsPort } from '../ports/event-groups.js';
 import { attachMember, createGroupWithMembers, markEventEvaluated, takeEventGroupWriteLock } from './event-group-writer.js';
 
 /**
@@ -69,14 +68,18 @@ interface CandidateRow extends FactRow {
   sim: number | null;
 }
 
-function toFacts(row: FactRow): GroupEventFacts {
+function seriesKeyName(row: FactRow): string {
+  return row.core_event_name?.trim() || row.event_name;
+}
+
+function toFacts(row: FactRow, derivedSeriesKey: string): GroupEventFacts {
   return {
     id: row.id,
     accountId: row.account_id,
     eventName: row.event_name,
     coreEventName: row.core_event_name,
     // An event stored before the detectors existed has no key yet (no backfill): derive it the same way the first evaluation stores it.
-    seriesKey: row.series_key ?? (buildSeriesKey(row.core_event_name?.trim() || row.event_name) || null),
+    seriesKey: row.series_key ?? (derivedSeriesKey || null),
     activityType: row.activity_type,
     organizerName: row.organizer_name,
     detailLevel: row.detail_level,
@@ -89,9 +92,9 @@ function toFacts(row: FactRow): GroupEventFacts {
   };
 }
 
-function toCandidate(row: CandidateRow): GroupCandidate {
+function toCandidate(row: CandidateRow, derivedSeriesKey: string): GroupCandidate {
   return {
-    ...toFacts(row),
+    ...toFacts(row, derivedSeriesKey),
     detectionState: row.group_detection_state,
     group: row.group_id
       ? { id: row.group_id, kind: row.group_kind!, windowStartDate: row.group_start, windowEndDate: row.group_end }
@@ -99,6 +102,14 @@ function toCandidate(row: CandidateRow): GroupCandidate {
     activityGroupId: row.activity_group_id,
     similarity: row.sim,
   };
+}
+
+/** The candidates as the planner reads them. The rows without a stored series key get theirs in one port call. */
+async function toCandidates(rows: CandidateRow[]): Promise<GroupCandidate[]> {
+  const missing = rows.filter((row) => row.series_key === null);
+  const keys = missing.length > 0 ? await eventGroupsPort.seriesKeys(missing.map(seriesKeyName)) : [];
+  const derived = new Map(missing.map((row, index) => [row.id, keys[index]]));
+  return rows.map((row) => toCandidate(row, derived.get(row.id) ?? ''));
 }
 
 async function queryRows<T>(executor: DbExecutor, query: SQL): Promise<T[]> {
@@ -148,7 +159,7 @@ async function fetchCandidates(executor: DbExecutor, event: GroupEventFacts, ins
             ORDER BY d.first_date, e.id LIMIT ${CANDIDATE_LIMIT}`,
       ),
     );
-    return [...rows.values()].map(toCandidate);
+    return toCandidates([...rows.values()]);
   }
 
   if (accountId !== null && createdAfterSwitch(event.createdAt, instants.programmeTitle)) {
@@ -188,7 +199,7 @@ async function fetchCandidates(executor: DbExecutor, event: GroupEventFacts, ins
       ),
     );
   }
-  return [...rows.values()].map(toCandidate);
+  return toCandidates([...rows.values()]);
 }
 
 function applyLog(eventId: string, result: DetectGroupsOutcome): void {
@@ -216,15 +227,15 @@ export async function detectGroupsForEvent(eventId: string, options: { executor?
     if (row.group_id !== null) return { outcome: 'skipped', reason: 'already-grouped' };
     if (row.detail_level === 'stub') return { outcome: 'skipped', reason: 'stub' };
 
-    const seriesKey = buildSeriesKey(row.core_event_name?.trim() || row.event_name);
+    const [seriesKey] = await eventGroupsPort.seriesKeys([seriesKeyName(row)]);
     await executor.execute(sql`UPDATE events SET series_key = ${seriesKey === '' ? null : seriesKey} WHERE id = ${eventId}`);
-    const event: GroupEventFacts = { ...toFacts(row), seriesKey: seriesKey === '' ? null : seriesKey };
+    const event: GroupEventFacts = { ...toFacts(row, ''), seriesKey: seriesKey === '' ? null : seriesKey };
     if (!Object.values(instants).some((instant) => createdAfterSwitch(event.createdAt, instant))) {
       return { outcome: 'skipped', reason: 'before-switch' };
     }
 
     const candidates = event.firstDate === null ? [] : await fetchCandidates(executor, event, instants);
-    const plan: GroupPlan = planGroupAssignment(event, candidates, instants);
+    const plan: GroupPlan = await eventGroupsPort.planGroup(event, candidates, instants);
 
     if (plan.action === 'attach') {
       const attached = await attachMember(executor, plan.groupId, eventId);
