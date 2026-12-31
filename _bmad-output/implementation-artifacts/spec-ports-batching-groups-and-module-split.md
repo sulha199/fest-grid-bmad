@@ -2,7 +2,7 @@
 title: 'Complete the ports and separate shared helpers from decision modules'
 type: 'refactor'
 created: '2026-12-31'
-status: 'in-progress'
+status: 'done'
 baseline_commit: '7f5e0fe'
 review_loop_iteration: 0
 context:
