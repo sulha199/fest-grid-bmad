@@ -295,7 +295,7 @@ const scenarios: PopupScenario[] = [
     // Story 10.13 (notify when a job finishes): the profile menu with the Jobs badge. The count is routed (99 ended jobs, the largest the server
     // returns) so the "9+" bubble and the longest sentence are measured whatever the seed's watermark is; nothing reaches the server for it.
     name: 'profile menu (user): the Jobs entry with a badge',
-    route: '/en/feed',
+    route: '/en/favorites',
     session: 'user',
     open: async (page) => {
       await page.route('**/api/graphql', async (route) => {

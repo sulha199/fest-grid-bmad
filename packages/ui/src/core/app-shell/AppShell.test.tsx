@@ -23,7 +23,7 @@ function TestLink({ href, children, className, ...rest }: TestLinkProps) {
 
 const labels = {
   discover: 'Discover',
-  feed: 'Feed',
+  scout: 'Scout',
   favorites: 'Favorites',
   calendar: 'Calendar',
   login: 'Login',
@@ -172,7 +172,7 @@ describe('AppShell collapsible sidebar', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     // Four nav items, the menu trigger and the toggle each carry their label for hover and focus; the labels are hidden from a screen reader.
     const hoverLabels = within(sidebar).getAllByTestId('sidebar-hover-label');
-    expect(hoverLabels.map((el) => el.textContent)).toEqual(['Discover', 'Feed', 'Favorites', 'Calendar', 'Bentangkan sidebar', 'Menu']);
+    expect(hoverLabels.map((el) => el.textContent)).toEqual(['Discover', 'Scout', 'Favorites', 'Calendar', 'Bentangkan sidebar', 'Menu']);
     hoverLabels.forEach((el) => expect(el).toHaveAttribute('aria-hidden', 'true'));
     // The mobile tab bar is untouched by the sidebar state.
     expect(within(container.querySelector('[data-tab-bar]') as HTMLElement).queryAllByTestId('sidebar-hover-label')).toHaveLength(0);

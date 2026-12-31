@@ -13,7 +13,6 @@ import { usePostHog } from "@festgrid/analytics";
 import { useRouter, Link } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
 import { useAuthSession } from "@/components/providers/auth-session-provider";
-import { useRequireSession } from "@/features/auth/use-require-session";
 import { useTemporalFilter } from "@/features/events/use-temporal-filter";
 import { useViewerTimezoneState } from "@/features/events/use-viewer-timezone";
 import { buildFeedQueryCondition } from "@festgrid/domain/events";
@@ -80,8 +79,7 @@ export function FeedContent() {
   const isModerator = meData?.me?.role === "moderator";
   const isRoleKnown = !!meData?.me;
 
-  // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
-  useRequireSession()
+  // The page's ModeratorGate (Story 16.12) owns the sign-in popup and the redirect; this content mounts for a moderator only.
 
   const categoryLabels = useMemo(
     () => buildEnumLabels(Object.values(EventCategory), tCategory),

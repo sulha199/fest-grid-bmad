@@ -59,7 +59,6 @@ test.describe('signed in', () => {
   if (userState) test.use({ storageState: userState });
 
   describeRoutes('user', [
-    '/en/feed',
     '/en/archive',
     '/en/my-calendar',
     '/en/favorites',
@@ -101,7 +100,7 @@ test.describe('signed in', () => {
       if (post?.operationName !== 'jobsFinishedSinceLastOpened') return route.fallback();
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { jobsFinishedSinceLastOpened: 99 } }) });
     });
-    await gotoRoute(page, '/en/feed');
+    await gotoRoute(page, '/en/favorites');
     await settleLayout(page);
     await expectSignedIn(page);
     const failures: string[] = [];
@@ -130,6 +129,8 @@ test.describe('moderator', () => {
     'moderator',
     [
       '/en/moderator/items',
+      // Story 16.12: the Feed is for moderators only.
+      '/en/feed',
       '/en/posts/select',
       '/en/settings/account',
       EVENT_ROUTE,

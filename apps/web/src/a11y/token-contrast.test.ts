@@ -33,6 +33,7 @@ const PAIRS: Pair[] = [
   { fg: 'foreground', bg: 'background', min: TEXT, what: 'body text, the contact row\'s phone icon tile and the message preview box (Story 12.6 Part C); the rows, badge, chips and captions of the price section (Story 12.6 Part B)' },
   { fg: 'card-foreground', bg: 'card', min: TEXT, what: 'card text, also the side card\'s status and low-confidence lines (Story 12.5a)' },
   { fg: 'popover-foreground', bg: 'popover', min: TEXT, what: 'popover and menu text' },
+  { fg: 'muted-foreground', bg: 'popover', min: TEXT, what: 'the MODERATOR tag of the Feed row in the user menu (Story 16.12); on its hover fill it is the `muted-foreground` on `muted` pair' },
   { fg: 'primary-foreground', bg: 'primary', min: TEXT, what: 'primary button text, the Directions trust line inside the phone bar primary and the modal footer primary (Story 12.5, G2 and L4)' },
   { fg: 'secondary-foreground', bg: 'secondary', min: TEXT, what: 'secondary button text' },
   { fg: 'accent-foreground', bg: 'accent', min: TEXT, what: 'accent text' },

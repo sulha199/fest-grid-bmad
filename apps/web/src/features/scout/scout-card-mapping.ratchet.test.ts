@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// Story 16.10 (AC 1 and AC 13): one card mapping, and no link to the Scout page yet (Story 16.12 owns the entries).
+// Story 16.10 (AC 1 and AC 13): one card mapping; since Story 16.12 only the main navigation links to the Scout page.
 const webSrc = resolve(__dirname, '../..');
 const repo = resolve(webSrc, '../../..');
 const read = (path: string) => readFileSync(path, 'utf8');
@@ -36,12 +36,15 @@ describe('the card mapping exists once (AC 13)', () => {
   });
 });
 
-describe('nothing links to /scout yet (AC 1)', () => {
-  it('no source file outside the page itself points at the Scout route', () => {
+describe('only the navigation links to /scout (Story 16.12, AC 10)', () => {
+  it('no source file but the navigation entries points at the Scout route', () => {
     const LINK = /(href|push|replace)\s*[=(:]\s*[{]?\s*[`"']\/?(?:\$\{[^}]*\}\/|en\/|id\/)?scout[`"'?/]/;
-    const offenders = [...walk(webSrc), ...walk(join(repo, 'packages/ui/src'))]
-      .filter((path) => /\.tsx?$/.test(path) && !/\.test\.|\/e2e\/|scout-card-mapping\.ratchet/.test(path))
-      .filter((path) => LINK.test(read(path)));
-    expect(offenders).toEqual([]);
+    const scanned = [...walk(webSrc), ...walk(join(repo, 'packages/ui/src'))].filter(
+      (path) => /\.tsx?$/.test(path) && !/\.test\.|\/e2e\/|scout-card-mapping\.ratchet/.test(path),
+    );
+    // A floor, so a moved directory cannot make the walk scan nothing and pass.
+    expect(scanned.length).toBeGreaterThan(500);
+    const offenders = scanned.filter((path) => LINK.test(read(path))).map((path) => path.slice(repo.length + 1));
+    expect(offenders).toEqual(['packages/ui/src/core/app-shell/nav-entries.ts']);
   });
 });

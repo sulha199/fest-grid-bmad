@@ -257,14 +257,12 @@ function renderWithProviders() {
 }
 
 describe('FeedContent', () => {
-  it('asks signed-out visitors to sign in, without leaving the page', async () => {
+  it('makes no request and draws nothing without a session (the sign-in popup is the page gate\'s, feed-gate.test.tsx)', async () => {
     mockSession = null;
 
     const { container } = renderWithProviders();
 
-    await waitFor(() => {
-      expect(mockRequestLogin).toHaveBeenCalled();
-    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(mockRequestSpy).not.toHaveBeenCalled();
     expect(container.firstChild).toBeNull();

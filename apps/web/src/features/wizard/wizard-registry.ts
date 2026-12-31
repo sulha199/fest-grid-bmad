@@ -6,7 +6,9 @@ import { OnboardingNotificationStep } from '../onboarding/onboarding-notificatio
 export const wizardRegistry: Record<string, WizardDefinition> = {
   onboarding: {
     key: 'onboarding',
-    defaultExitPath: '/feed',
+    defaultExitPath: '/',
+    // Story 16.12: the Feed is for moderators only.
+    moderatorExitPath: '/feed',
     // Its steps add an API key and follow accounts, both moderator-only.
     requiresModerator: true,
     steps: [

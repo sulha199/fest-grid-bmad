@@ -11,6 +11,13 @@ import { useWizardStep } from '@festgrid/ui';
 import { WizardPageContent } from './wizard-page-content';
 import enMessages from '../../../../../../locales/en.json';
 
+// The role the wizard's exit reads (cached `me` result); undefined while unknown.
+let mockRole: string | undefined;
+vi.mock('@/generated/graphql', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/generated/graphql')>()),
+  useMeQuery: () => ({ data: mockRole ? { me: { role: mockRole } } : undefined }),
+}));
+
 // Mock Router
 const mockRouterPush = vi.fn();
 vi.mock('@/components/providers/auth-session-provider', () => ({ useAuthSession: () => ({ session: { access_token: 't' } }) }));
@@ -80,11 +87,13 @@ describe('WizardPageContent Client Component', () => {
     vi.clearAllMocks();
     mockSearchParams = new URLSearchParams();
     mockParams = { locale: 'en' };
+    mockRole = undefined;
 
     // Register a mock wizard into the real imported wizardRegistry
     wizardRegistry['test-wizard'] = {
       key: 'test-wizard',
       defaultExitPath: '/dashboard',
+      moderatorExitPath: '/mod-home',
       steps: [
         { slug: 'step-1', canSkipStep: true, Component: StepOneComponent },
         { slug: 'step-2', Component: StepTwoComponent },
@@ -244,5 +253,52 @@ describe('WizardPageContent Client Component', () => {
 
     // Unsafe redirect falls back to defaultExitPath
     expect(mockRouterPush).toHaveBeenCalledWith('/dashboard');
+  });
+  describe('exit by role (Story 16.12)', () => {
+    function AutoCompleteStep() {
+      const { setStepCompleted } = useWizardStep();
+      React.useEffect(() => {
+        setStepCompleted(true);
+      }, [setStepCompleted]);
+      return <div>Auto Complete Step</div>;
+    }
+
+    const finish = (redirect?: string) => {
+      wizardRegistry['test-wizard'].steps[1].Component = AutoCompleteStep;
+      if (redirect) mockSearchParams = new URLSearchParams({ redirect });
+      renderWithI18n(<WizardPageContent wizardKey="test-wizard" stepSlug="step-2" />);
+      act(() => {
+        screen.getByRole('button', { name: enMessages.WizardChrome.completeLabel }).click();
+      });
+    };
+
+    it('ends on the moderator exit for a moderator', () => {
+      mockRole = 'moderator';
+      finish();
+      expect(mockRouterPush).toHaveBeenCalledWith('/mod-home');
+    });
+
+    it('ends on the default exit for a user', () => {
+      mockRole = 'user';
+      finish();
+      expect(mockRouterPush).toHaveBeenCalledWith('/dashboard');
+    });
+
+    it('ends on the default exit while the role is unknown', () => {
+      finish();
+      expect(mockRouterPush).toHaveBeenCalledWith('/dashboard');
+    });
+
+    it('lets a safe redirect win over the moderator exit', () => {
+      mockRole = 'moderator';
+      finish('/favorites');
+      expect(mockRouterPush).toHaveBeenCalledWith('/favorites');
+    });
+
+    it('falls back by role when the redirect is unsafe', () => {
+      mockRole = 'moderator';
+      finish('https://evil.com');
+      expect(mockRouterPush).toHaveBeenCalledWith('/mod-home');
+    });
   });
 });

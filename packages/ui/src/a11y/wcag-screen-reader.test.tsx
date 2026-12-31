@@ -75,7 +75,7 @@ const has = (log: string[], text: string) => log.some((p) => p === text || p.inc
 function TestLink({ href, children, className, ...rest }: { href: string; className?: string; children: React.ReactNode }) {
   return <a href={href} className={className} {...rest}>{children}</a>;
 }
-const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login', menu: 'Menu' };
+const navLabels = { discover: 'Discover', scout: 'Scout', favorites: 'Favorites', calendar: 'Calendar', login: 'Login', menu: 'Menu' };
 const detailLabels = {
   ...bodyTestLabels,
   loadingText: 'Loading event details...', errorText: 'Failed to load event.', locationLabel: 'Location', performersLabel: 'Performers',
@@ -96,10 +96,10 @@ const detailProps = {
 
 describe('screen reader: navbar', () => {
   it('announces the navigation landmark, each destination once by name, and the current page', async () => {
-    const { container } = render(<AppShell isAuthenticated={false} currentPath="/feed" renderLink={TestLink} labels={navLabels}><h1>Page</h1></AppShell>);
+    const { container } = render(<AppShell isAuthenticated={false} currentPath="/scout" renderLink={TestLink} labels={navLabels}><h1>Page</h1></AppShell>);
     const log = await spoken(container);
     expect(has(log, 'navigation, Main')).toBe(true);
-    expect(has(log, 'link, Feed, current page')).toBe(true);
+    expect(has(log, 'link, Scout, current page')).toBe(true);
     for (const name of ['Discover', 'Favorites', 'Calendar']) expect(has(log, `link, ${name}`)).toBe(true);
     expect(log.some((p) => p.startsWith('button, Menu') && p.includes('not expanded'))).toBe(true);
     // A decorative icon must not be spoken as an unnamed graphic (NavRailItem hides it).
@@ -125,6 +125,30 @@ describe('screen reader: signed-in menu, History entry (Story 15.3)', () => {
     const log = await spoken(screen.getByTestId('user-menu'), 60);
     expect(has(log, 'link, History')).toBe(true);
     expect(has(log, 'link, history')).toBe(false);
+  });
+});
+
+describe('screen reader: signed-in menu, Feed entry (Story 16.12)', () => {
+  const openMenu = async (role: string) => {
+    render(
+      <AppShell isAuthenticated role={role} displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels}
+        userMenuLabels={{ archive: 'Archive', feed: 'Feed', moderatorMark: 'Moderator', moderatorItems: 'Moderator Items', close: 'Close' }}>
+        <h1>Page</h1>
+      </AppShell>,
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Shulha' })[0]);
+    return spoken(screen.getByTestId('user-menu'), 150);
+  };
+
+  it('speaks the Feed to a moderator as one link whose name carries the mark', async () => {
+    const log = await openMenu('moderator');
+    expect(has(log, 'link, Feed Moderator')).toBe(true);
+    expect(has(log, 'link, feed')).toBe(false);
+  });
+
+  it('speaks no Feed link to a user', async () => {
+    const log = await openMenu('user');
+    expect(log.some((p) => p.startsWith('link, Feed'))).toBe(false);
   });
 });
 
@@ -175,7 +199,7 @@ describe('screen reader: bottom-bar slot (Story 12.5b)', () => {
     const log = await spoken(container);
     expect(container.querySelectorAll('nav[aria-label="Main"]')).toHaveLength(1);
     expect(has(log, 'navigation, Main')).toBe(true);
-    for (const name of ['Discover', 'Feed', 'Favorites', 'Calendar']) expect(has(log, `link, ${name}`)).toBe(true);
+    for (const name of ['Discover', 'Scout', 'Favorites', 'Calendar']) expect(has(log, `link, ${name}`)).toBe(true);
     expect(has(log, 'button, Menu')).toBe(true);
   });
 });

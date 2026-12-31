@@ -67,7 +67,7 @@ function TestLink({ href, children, className, ...rest }: { href: string; classN
     </a>
   );
 }
-const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login', menu: 'Menu' };
+const navLabels = { discover: 'Discover', scout: 'Scout', favorites: 'Favorites', calendar: 'Calendar', login: 'Login', menu: 'Menu' };
 
 const detailLabels = {
   ...bodyTestLabels,
@@ -116,6 +116,12 @@ describe('WCAG automated ratchet', () => {
   describe('navbar', () => {
     it('signed out', async () => {
       const { container } = render(<AppShell isAuthenticated={false} currentPath="/" renderLink={TestLink} labels={navLabels}><h1>Page</h1></AppShell>);
+      await expectNoViolations(container);
+    });
+    it('on /scout: Scout is the current page (Story 16.12)', async () => {
+      const { container } = render(<AppShell isAuthenticated={false} currentPath="/scout" renderLink={TestLink} labels={navLabels}><h1>Page</h1></AppShell>);
+      for (const link of screen.getAllByRole('link', { name: 'Scout' })) expect(link).toHaveAttribute('aria-current', 'page');
+      expect(screen.queryByRole('link', { name: 'Feed' })).toBeNull();
       await expectNoViolations(container);
     });
     it('signed out with the menu open: log in, language and the legal pages', async () => {

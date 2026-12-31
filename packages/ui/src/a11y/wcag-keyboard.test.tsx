@@ -58,7 +58,7 @@ afterEach(() => {
 function TestLink({ href, children, className, ...rest }: { href: string; className?: string; children: React.ReactNode }) {
   return <a href={href} className={className} {...rest}>{children}</a>;
 }
-const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login', menu: 'Menu' };
+const navLabels = { discover: 'Discover', scout: 'Scout', favorites: 'Favorites', calendar: 'Calendar', login: 'Login', menu: 'Menu' };
 
 /** Names of the focused elements after each Tab press, de-duplicated in order (the mobile and desktop navbars both exist in jsdom). */
 async function tabOrder(user: ReturnType<typeof userEvent.setup>, presses: number) {
@@ -98,7 +98,7 @@ describe('keyboard: navbar', () => {
     const user = userEvent.setup();
     render(<AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels}><h1>Page</h1></AppShell>);
     const order = await tabOrder(user, 12);
-    expect(order.slice(0, 5)).toEqual(['Discover', 'Feed', 'Favorites', 'Calendar', 'Shulha']);
+    expect(order.slice(0, 5)).toEqual(['Discover', 'Scout', 'Favorites', 'Calendar', 'Shulha']);
   });
 
   it('Enter opens the profile menu, Escape closes it and returns focus to the trigger', async () => {
@@ -130,6 +130,36 @@ describe('keyboard: signed-in menu, History entry (Story 15.3)', () => {
     within(menu).getByRole('link', { name: 'Archive' }).focus();
     await user.tab();
     expect(history).toHaveFocus();
+  });
+});
+
+describe('keyboard: signed-in menu, Feed entry (Story 16.12)', () => {
+  const open = (role: string) => {
+    render(
+      <AppShell isAuthenticated role={role} displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels}
+        userMenuLabels={{ widgets: 'Widgets', feed: 'Feed', moderatorMark: 'Moderator', moderatorItems: 'Moderator Items', close: 'Close' }}>
+        <h1>Page</h1>
+      </AppShell>,
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Shulha' })[0]);
+    return screen.getByTestId('user-menu');
+  };
+
+  it('a moderator Tabs from Embed Widgets to the Feed, then to Moderator Items', async () => {
+    const user = userEvent.setup();
+    const menu = open('moderator');
+    const feed = within(menu).getByRole('link', { name: 'Feed Moderator' });
+    expect(feed).toHaveAttribute('href', '/feed');
+    within(menu).getByRole('link', { name: 'Widgets' }).focus();
+    await user.tab();
+    expect(feed).toHaveFocus();
+    await user.tab();
+    expect(within(menu).getByRole('link', { name: /Moderator Items/ })).toHaveFocus();
+  });
+
+  it('a user has no Feed link to reach', () => {
+    const menu = open('user');
+    expect(within(menu).queryByRole('link', { name: /^Feed/ })).toBeNull();
   });
 });
 

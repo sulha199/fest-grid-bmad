@@ -1,3 +1,7 @@
+---
+baseline_commit: e94f8fa943ef7c347de6b02e12a6fe451b783c7e
+---
+
 # Story 16.12: Put Scout in the navigation and give the Feed to moderators
 
 ## Story Details
@@ -5,7 +9,7 @@
 - Epic: 16 (Scout)
 - Story ID: 16.12
 - Story key: `16-12-put-scout-in-the-navigation-and-give-the-feed-to-moderators`
-- Status: ready-for-dev
+- Status: review
 - Process tier: Full (page gate by role), as in `epics.md`
 - Slice: C26 (batch `s-C26`), **Story 16.12 only**, working branch `claude/s-C26-preview` (the story changes what the web renders: `CLAUDE.md` section 7). A child never merges and the script runs without `--merge`. After dev the story goes to `review` (`decisions/s-C26.md`).
 - Merge condition (owner, 2026-12-30, `decisions/s-C26.md`): the pull request is merged "when the Scout page works in production" (`epics.md`, "Story 16.12"; AD-75 rule 3). The root session confirms that with the owner before merging, unless it can verify it itself.
@@ -38,46 +42,46 @@ Source: `epics.md`, "Story 16.12" (six criteria, kept in meaning; the sync note 
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Start** (AC: #6)
-  - [ ] 1.1 `git fetch origin master`, merge `origin/master` into the working branch (merge, never rebase). Check the row of this story on `origin/master` still reads `ready-for-dev` or `in-progress` with this session's claim; if `review` or `done`, stop and ask.
-  - [ ] 1.2 Read `project-context.md`, `project-rules/frontend-ui.md` (Accessibility, "Every sign-in gate is the popup", the sidebar and tab bar paragraphs), `security.md` (the auth and sign-out paragraphs), `testing.md`; the PRD sections named in the ACs by grep.
-- [ ] **Task 2: Main navigation** (AC: #1, #8)
-  - [ ] 2.1 `packages/ui/src/core/app-shell/nav-entries.ts`: replace `{ labelKey: 'feed', href: '/feed', icon: Rss }` with `{ labelKey: 'scout', href: '/scout', icon: Radar }` in the same position (second). Drop the unused `Rss` import there. (`Radar` is exported by the installed `lucide-react`; checked at creation.)
-  - [ ] 2.2 `AppShell.tsx`: `NavKey = 'discover' | 'scout' | 'favorites' | 'calendar' | 'login' | 'menu'`. `AppShellWrapper.tsx`: `labels.scout = t('scout')` in place of `feed`.
-  - [ ] 2.3 Check `useNavRailItemInteraction` / `NavRailItem` mark `/scout` current by exact path or sub-path and `/` only on `/` (the existing "`/` vs `/feed`" test already covers the prefix rule; add the `/scout` case).
-- [ ] **Task 3: User menu entry** (AC: #2, #8, #9)
-  - [ ] 3.1 `profile-menu-entries.ts`: add `{ id: 'feed', labelKey: 'feed', href: '/feed', icon: Rss, requiresModerator: true, markLabelKey: 'moderatorMark' }` immediately before `moderator-items`; add the optional field `markLabelKey?: string` to `ProfileMenuEntry` (doc comment: a short visible tag after the label, read as part of the name). `moderator-items` keeps `dividerBefore: true`, so the divider falls after Feed, as in the mockup order (Archive, Feed, divider, Moderator Items).
-  - [ ] 3.2 `UserMenu.tsx`: after the label span, when `entry.markLabelKey` and `labels[entry.markLabelKey]` exist, render `<span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">` (tokens only; no hex; 11 px is the floor). Not `aria-hidden`. No new component file (Gate 2).
-  - [ ] 3.3 `AppShellWrapper.tsx` `userMenuLabels`: `feed: tUserMenu('feed')`, `moderatorMark: tUserMenu('moderatorMark')`.
-  - [ ] 3.4 If the mark sits on `bg-muted` (hover) with `text-muted-foreground`, add that pair to `apps/web/src/a11y/token-contrast.test.ts` for both themes (the file is the registry for every pair); if the pair is already there, say so in the Completion Notes.
-  - [ ] 3.5 Other moderator entries (Moderator Items, Moderator Tools; the mockup tags them too) are **not** marked here: the epic names only the Feed. Record the difference from the mockup in the Completion Notes (see "Choices for approval", item 3).
-- [ ] **Task 4: The Feed gate** (AC: #3)
-  - [ ] 4.1 `apps/web/src/app/[locale]/feed/page.tsx`: wrap `<FeedContent />` in `<ModeratorGate>` (inside the existing `Suspense`/`RouteLoader`), as `wizard/.../page.tsx` does. `ModeratorGate` mounts its children only for a moderator, so `FeedContent`'s queries never run for anyone else.
-  - [ ] 4.2 `feed-content.tsx`: remove the now redundant `useRequireSession()` call and its import (the gate owns it); keep `enabled: !!session && !isLoading && timezoneSettled`. The page is otherwise unchanged. If a reviewer prefers the hook inside `FeedContent`, the same effect must hold: no `getEvents`, `getMySubscriptions` request before `authorized` (assert it in a test either way).
-  - [ ] 4.3 `feed-content.test.tsx` mocks the session; keep it as the content test (the content is only mounted for a moderator now). Add `feed/page.test.tsx` (or `feed-gate.test.tsx`): signed out calls the login prompt and fetches nothing; a user with `role: 'user'` is sent to `/` by `router.replace` and no `GetEvents` request is made; `moderator` renders the content; role pending renders the `RouteLoader` and makes no events request.
-- [ ] **Task 5: Wizard exit** (AC: #4)
-  - [ ] 5.1 `wizard-registry.types.ts`: `defaultExitPath` stays (the exit for everyone); add optional `moderatorExitPath?: string` (doc comment: used only when the role is known to be `moderator`). `wizard-registry.ts` onboarding: `defaultExitPath: '/'`, `moderatorExitPath: '/feed'`.
-  - [ ] 5.2 One pure function `resolveWizardExitPath(wizard, role, safeRedirect)` in `apps/web/src/features/wizard/` (kebab-case file, `.test.ts` beside it): safe redirect first; else `moderatorExitPath` when `role === 'moderator'` and it is defined; else `defaultExitPath`. An unknown role (`undefined`, `null`) and any other role give `defaultExitPath`.
-  - [ ] 5.3 `wizard-page-content.tsx` `onComplete` uses it; the role comes from `useMeQuery(graphqlClient, undefined, { enabled: !!session })` (already cached by `ModeratorGate`'s `useRequireModerator`, so no extra request). The existing test with `defaultExitPath: '/dashboard'` keeps passing; add cases: moderator ends on `/feed`; role `user` and role unknown end on `/`; a safe `redirect` wins; an unsafe one falls back by role.
-- [ ] **Task 6: Locales** (AC: #8)
-  - [ ] 6.1 `apps/web/locales/en.json` and `id.json`: add `Nav.scout`, `UserMenu.feed`, `UserMenu.moderatorMark`; remove `Nav.feed`. Check no other file reads `Nav.feed` (grep `t('feed')` in `AppShellWrapper` only). The translations parity test must stay green.
-  - [ ] 6.2 Leave the `FeedPage`, `Metadata.feedTitle` and `Wizards.onboarding` texts as they are (the Feed itself does not change). The non-moderator variants in `FeedPage` (`emptyStateViewer`, `emptyStateViewerCta`) become unreachable: do not remove them here; note them in the Completion Notes as a small follow-up (a defer-to-board item if the dev agrees).
-- [ ] **Task 7: The `/feed` search and its ratchet** (AC: #5, #10)
-  - [ ] 7.1 Repeat the search of "The `/feed` search" below at the head of the branch and record the result.
-  - [ ] 7.2 Replace the "nothing links to /scout yet (AC 1)" block of `apps/web/src/features/scout/scout-card-mapping.ratchet.test.ts` with "only the navigation links to `/scout`" (the one allowed place: `packages/ui/src/core/app-shell/nav-entries.ts`), keeping its walk and its scanned-file floor; add to a ratchet (same file or `nav-entries.test.ts`) that `navEntries` holds exactly `/`, `/scout`, `/favorites`, `/my-calendar` in that order and no `/feed`, and that every `profileMenuEntries` entry for `/feed` has `requiresModerator: true`.
-- [ ] **Task 8: Tests that change** (AC: #9, #10)
-  - [ ] 8.1 Unit, `packages/ui`: `AppShell.test.tsx` (hover labels `['Discover', 'Scout', 'Favorites', 'Calendar', ...]`), `bottom-bar-slot.test.tsx`, `profile-menu-entries.test.ts` (new `describe` for the Feed entry: position right before `moderator-items`, moderator only, mark key, icon `Rss`; and `navEntries` has no `/feed`, has `/scout`), `UserMenu.test.tsx` (moderator sees Feed with the mark and the name "Feed MODERATOR"; a user and a signed-out visitor do not), `useNavRailItemInteraction.test.ts` (a `/scout` case; the `/feed` cases there test a generic link and may stay).
-  - [ ] 8.2 Accessibility, the three suites under `packages/ui/src/a11y/`: `wcag-automated.test.tsx`, `wcag-automated-extended.test.tsx`, `wcag-keyboard.test.tsx` (tab order `['Discover', 'Scout', 'Favorites', 'Calendar', ...]`), `wcag-screen-reader.test.tsx` (link names; the Feed menu row for a moderator and its absence for a user); the `navLabels` objects in these files, in `EventDetailWrapper.test.tsx` and `EventDetailLoading.test.tsx` change `feed` to `scout`. Run `pnpm run test:a11y`.
-  - [ ] 8.3 `apps/web`: the new gate test (4.3), the wizard tests (5.2, 5.3), `login-prompt-provider.test.tsx` and `job-announcer-provider.test.tsx` use `/feed` only as an example path (no change needed; confirm).
-  - [ ] 8.4 E2E (Playwright; critical flows only): `feed.spec.ts` uses the **moderator** state (`E2E_AUTH_MODERATOR_STORAGE_STATE`) instead of `E2E_AUTH_STORAGE_STATE` (which global setup points at the moderator under fake auth but may be set to anything by hand), and gains a case "an ordinary user who opens `/en/feed` lands on `/en`" (user state, as `moderator-only-pages.spec.ts` does). `moderator-only-pages.spec.ts` gains the menu check: a user's profile menu has no `/feed` link; a moderator's has one. `responsive-overflow.spec.ts`: move `/en/feed` from the `signed in` (user) list to the `moderator` group; the "profile menu with a Jobs badge" test visits `/en/feed` as a user: use `/en/favorites`. `responsive-popups.spec.ts` (`route: '/en/feed'`, `session: 'user'`, and the moderator entries that use it): use a route a user can open (`/en/favorites`) for the user entries; leave moderator entries on `/en/feed`. One new browser scenario in `scout.spec.ts` (or `nav.spec.ts`): from `/en`, click Scout in the navigation, land on `/en/scout`, Scout is marked current, Feed is not in the bar. `packages/visual-audit` default routes (`page-overflow-audit.ts`, `audit-args.ts`): keep `/en/feed` only if the audit signs in as a moderator; otherwise drop it (check, do not guess).
-  - [ ] 8.4a The browser tests need a local stack with `E2E_FAKE_AUTH=1`. If they cannot run in the dev session, report them as **not run**, never as passed.
-- [ ] **Task 9: Documents** (AC: #7)
-  - [ ] 9.1 PRD (`prd.md`), the 18 marks at creation (line numbers at creation, grep `PLANNED: Epic 16`): 3.2.6 (line 55), line 61, 3.7 "Display Subscribed Events" (152), 3.12 "Feed in the User Menu" (233), 3.11 wizard (268 and 279: the amendment text says "[PLANNED...]"; make it a plain statement), 3.12 "Main Navigation" (289), "Coming-Soon Features" (290), heading 3.23 (514), 4.25 (2191), 4.26 (2229), the Scout surfaces line (2256), "Scout Data" (2303), "Coming-Soon Interest" (2312), "Scout Filter Limit" (2336), the Scout metric (2366), the "Feed for Moderators Only" paragraph (559) and any other hit of the grep. Resolve each against what is **built** (read the code before you write "built"; items that were deferred or are PRO-only and not built stay worded as such, and any mark that is not Epic 16's own is left alone).
-  - [ ] 9.2 Spine: AD-70 to AD-75 headers and the three "Planned amendment (2026-12-25), Epic 16; NOT YET BUILT" lines (175, 1096, 4167) change to the `[BUILT: ...]` form AD-76 uses, with the story numbers. UX `design-artifacts/UX-festgrid-run-1/EXPERIENCE.md`: "Global Navigation" table (Feed row becomes Scout; Feed stays a route, reached from the user menu for moderators), the "five top-level destinations" wording, the rail paragraph (Discover/Scout/Favorites/Calendar) and the `/feed` route line. `epics.md`: "Planned, not yet built" in the Epic 16 source line and the FR166 line. `project-context.md`: the "Epic 16 is Scout, reserved" mention stays true; add nothing unless a rule changed. `scout-shared-contracts.md` section 10: mark the `Nav.scout`/`UserMenu.feed` row built.
-  - [ ] 9.3 `docs/infrastructure/*` and `architecture-diagram.md`: no change (no service, queue, Lambda, scraper, database, host or library added).
-- [ ] **Task 10: Legal check and finish** (AC: #11)
-  - [ ] 10.1 Check the diff against `CLAUDE.md` section 8 and write the result (expected `Legal docs: no change`).
-  - [ ] 10.2 Run the commands of the Verification Plan; fill the File List and Completion Notes; set the story and its `sprint-status.yaml` row to `review` (the row moves with the code pull request).
+- [x] **Task 1: Start** (AC: #6)
+  - [x] 1.1 `git fetch origin master`, merge `origin/master` into the working branch (merge, never rebase). Check the row of this story on `origin/master` still reads `ready-for-dev` or `in-progress` with this session's claim; if `review` or `done`, stop and ask.
+  - [x] 1.2 Read `project-context.md`, `project-rules/frontend-ui.md` (Accessibility, "Every sign-in gate is the popup", the sidebar and tab bar paragraphs), `security.md` (the auth and sign-out paragraphs), `testing.md`; the PRD sections named in the ACs by grep.
+- [x] **Task 2: Main navigation** (AC: #1, #8)
+  - [x] 2.1 `packages/ui/src/core/app-shell/nav-entries.ts`: replace `{ labelKey: 'feed', href: '/feed', icon: Rss }` with `{ labelKey: 'scout', href: '/scout', icon: Radar }` in the same position (second). Drop the unused `Rss` import there. (`Radar` is exported by the installed `lucide-react`; checked at creation.)
+  - [x] 2.2 `AppShell.tsx`: `NavKey = 'discover' | 'scout' | 'favorites' | 'calendar' | 'login' | 'menu'`. `AppShellWrapper.tsx`: `labels.scout = t('scout')` in place of `feed`.
+  - [x] 2.3 Check `useNavRailItemInteraction` / `NavRailItem` mark `/scout` current by exact path or sub-path and `/` only on `/` (the existing "`/` vs `/feed`" test already covers the prefix rule; add the `/scout` case).
+- [x] **Task 3: User menu entry** (AC: #2, #8, #9)
+  - [x] 3.1 `profile-menu-entries.ts`: add `{ id: 'feed', labelKey: 'feed', href: '/feed', icon: Rss, requiresModerator: true, markLabelKey: 'moderatorMark' }` immediately before `moderator-items`; add the optional field `markLabelKey?: string` to `ProfileMenuEntry` (doc comment: a short visible tag after the label, read as part of the name). `moderator-items` keeps `dividerBefore: true`, so the divider falls after Feed, as in the mockup order (Archive, Feed, divider, Moderator Items).
+  - [x] 3.2 `UserMenu.tsx`: after the label span, when `entry.markLabelKey` and `labels[entry.markLabelKey]` exist, render `<span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">` (tokens only; no hex; 11 px is the floor). Not `aria-hidden`. No new component file (Gate 2).
+  - [x] 3.3 `AppShellWrapper.tsx` `userMenuLabels`: `feed: tUserMenu('feed')`, `moderatorMark: tUserMenu('moderatorMark')`.
+  - [x] 3.4 If the mark sits on `bg-muted` (hover) with `text-muted-foreground`, add that pair to `apps/web/src/a11y/token-contrast.test.ts` for both themes (the file is the registry for every pair); if the pair is already there, say so in the Completion Notes.
+  - [x] 3.5 Other moderator entries (Moderator Items, Moderator Tools; the mockup tags them too) are **not** marked here: the epic names only the Feed. Record the difference from the mockup in the Completion Notes (see "Choices for approval", item 3).
+- [x] **Task 4: The Feed gate** (AC: #3)
+  - [x] 4.1 `apps/web/src/app/[locale]/feed/page.tsx`: wrap `<FeedContent />` in `<ModeratorGate>` (inside the existing `Suspense`/`RouteLoader`), as `wizard/.../page.tsx` does. `ModeratorGate` mounts its children only for a moderator, so `FeedContent`'s queries never run for anyone else.
+  - [x] 4.2 `feed-content.tsx`: remove the now redundant `useRequireSession()` call and its import (the gate owns it); keep `enabled: !!session && !isLoading && timezoneSettled`. The page is otherwise unchanged. If a reviewer prefers the hook inside `FeedContent`, the same effect must hold: no `getEvents`, `getMySubscriptions` request before `authorized` (assert it in a test either way).
+  - [x] 4.3 `feed-content.test.tsx` mocks the session; keep it as the content test (the content is only mounted for a moderator now). Add `feed/page.test.tsx` (or `feed-gate.test.tsx`): signed out calls the login prompt and fetches nothing; a user with `role: 'user'` is sent to `/` by `router.replace` and no `GetEvents` request is made; `moderator` renders the content; role pending renders the `RouteLoader` and makes no events request.
+- [x] **Task 5: Wizard exit** (AC: #4)
+  - [x] 5.1 `wizard-registry.types.ts`: `defaultExitPath` stays (the exit for everyone); add optional `moderatorExitPath?: string` (doc comment: used only when the role is known to be `moderator`). `wizard-registry.ts` onboarding: `defaultExitPath: '/'`, `moderatorExitPath: '/feed'`.
+  - [x] 5.2 One pure function `resolveWizardExitPath(wizard, role, safeRedirect)` in `apps/web/src/features/wizard/` (kebab-case file, `.test.ts` beside it): safe redirect first; else `moderatorExitPath` when `role === 'moderator'` and it is defined; else `defaultExitPath`. An unknown role (`undefined`, `null`) and any other role give `defaultExitPath`.
+  - [x] 5.3 `wizard-page-content.tsx` `onComplete` uses it; the role comes from `useMeQuery(graphqlClient, undefined, { enabled: !!session })` (already cached by `ModeratorGate`'s `useRequireModerator`, so no extra request). The existing test with `defaultExitPath: '/dashboard'` keeps passing; add cases: moderator ends on `/feed`; role `user` and role unknown end on `/`; a safe `redirect` wins; an unsafe one falls back by role.
+- [x] **Task 6: Locales** (AC: #8)
+  - [x] 6.1 `apps/web/locales/en.json` and `id.json`: add `Nav.scout`, `UserMenu.feed`, `UserMenu.moderatorMark`; remove `Nav.feed`. Check no other file reads `Nav.feed` (grep `t('feed')` in `AppShellWrapper` only). The translations parity test must stay green.
+  - [x] 6.2 Leave the `FeedPage`, `Metadata.feedTitle` and `Wizards.onboarding` texts as they are (the Feed itself does not change). The non-moderator variants in `FeedPage` (`emptyStateViewer`, `emptyStateViewerCta`) become unreachable: do not remove them here; note them in the Completion Notes as a small follow-up (a defer-to-board item if the dev agrees).
+- [x] **Task 7: The `/feed` search and its ratchet** (AC: #5, #10)
+  - [x] 7.1 Repeat the search of "The `/feed` search" below at the head of the branch and record the result.
+  - [x] 7.2 Replace the "nothing links to /scout yet (AC 1)" block of `apps/web/src/features/scout/scout-card-mapping.ratchet.test.ts` with "only the navigation links to `/scout`" (the one allowed place: `packages/ui/src/core/app-shell/nav-entries.ts`), keeping its walk and its scanned-file floor; add to a ratchet (same file or `nav-entries.test.ts`) that `navEntries` holds exactly `/`, `/scout`, `/favorites`, `/my-calendar` in that order and no `/feed`, and that every `profileMenuEntries` entry for `/feed` has `requiresModerator: true`.
+- [x] **Task 8: Tests that change** (AC: #9, #10)
+  - [x] 8.1 Unit, `packages/ui`: `AppShell.test.tsx` (hover labels `['Discover', 'Scout', 'Favorites', 'Calendar', ...]`), `bottom-bar-slot.test.tsx`, `profile-menu-entries.test.ts` (new `describe` for the Feed entry: position right before `moderator-items`, moderator only, mark key, icon `Rss`; and `navEntries` has no `/feed`, has `/scout`), `UserMenu.test.tsx` (moderator sees Feed with the mark and the name "Feed MODERATOR"; a user and a signed-out visitor do not), `useNavRailItemInteraction.test.ts` (a `/scout` case; the `/feed` cases there test a generic link and may stay).
+  - [x] 8.2 Accessibility, the three suites under `packages/ui/src/a11y/`: `wcag-automated.test.tsx`, `wcag-automated-extended.test.tsx`, `wcag-keyboard.test.tsx` (tab order `['Discover', 'Scout', 'Favorites', 'Calendar', ...]`), `wcag-screen-reader.test.tsx` (link names; the Feed menu row for a moderator and its absence for a user); the `navLabels` objects in these files, in `EventDetailWrapper.test.tsx` and `EventDetailLoading.test.tsx` change `feed` to `scout`. Run `pnpm run test:a11y`.
+  - [x] 8.3 `apps/web`: the new gate test (4.3), the wizard tests (5.2, 5.3), `login-prompt-provider.test.tsx` and `job-announcer-provider.test.tsx` use `/feed` only as an example path (no change needed; confirm).
+  - [x] 8.4 E2E (Playwright; critical flows only): `feed.spec.ts` uses the **moderator** state (`E2E_AUTH_MODERATOR_STORAGE_STATE`) instead of `E2E_AUTH_STORAGE_STATE` (which global setup points at the moderator under fake auth but may be set to anything by hand), and gains a case "an ordinary user who opens `/en/feed` lands on `/en`" (user state, as `moderator-only-pages.spec.ts` does). `moderator-only-pages.spec.ts` gains the menu check: a user's profile menu has no `/feed` link; a moderator's has one. `responsive-overflow.spec.ts`: move `/en/feed` from the `signed in` (user) list to the `moderator` group; the "profile menu with a Jobs badge" test visits `/en/feed` as a user: use `/en/favorites`. `responsive-popups.spec.ts` (`route: '/en/feed'`, `session: 'user'`, and the moderator entries that use it): use a route a user can open (`/en/favorites`) for the user entries; leave moderator entries on `/en/feed`. One new browser scenario in `scout.spec.ts` (or `nav.spec.ts`): from `/en`, click Scout in the navigation, land on `/en/scout`, Scout is marked current, Feed is not in the bar. `packages/visual-audit` default routes (`page-overflow-audit.ts`, `audit-args.ts`): keep `/en/feed` only if the audit signs in as a moderator; otherwise drop it (check, do not guess).
+  - [x] 8.4a The browser tests need a local stack with `E2E_FAKE_AUTH=1`. If they cannot run in the dev session, report them as **not run**, never as passed. (Reported **not run**: no local fake-auth stack or browser in this session. See Completion Notes.)
+- [x] **Task 9: Documents** (AC: #7)
+  - [x] 9.1 PRD (`prd.md`), the 18 marks at creation (line numbers at creation, grep `PLANNED: Epic 16`): 3.2.6 (line 55), line 61, 3.7 "Display Subscribed Events" (152), 3.12 "Feed in the User Menu" (233), 3.11 wizard (268 and 279: the amendment text says "[PLANNED...]"; make it a plain statement), 3.12 "Main Navigation" (289), "Coming-Soon Features" (290), heading 3.23 (514), 4.25 (2191), 4.26 (2229), the Scout surfaces line (2256), "Scout Data" (2303), "Coming-Soon Interest" (2312), "Scout Filter Limit" (2336), the Scout metric (2366), the "Feed for Moderators Only" paragraph (559) and any other hit of the grep. Resolve each against what is **built** (read the code before you write "built"; items that were deferred or are PRO-only and not built stay worded as such, and any mark that is not Epic 16's own is left alone).
+  - [x] 9.2 Spine: AD-70 to AD-75 headers and the three "Planned amendment (2026-12-25), Epic 16; NOT YET BUILT" lines (175, 1096, 4167) change to the `[BUILT: ...]` form AD-76 uses, with the story numbers. UX `design-artifacts/UX-festgrid-run-1/EXPERIENCE.md`: "Global Navigation" table (Feed row becomes Scout; Feed stays a route, reached from the user menu for moderators), the "five top-level destinations" wording, the rail paragraph (Discover/Scout/Favorites/Calendar) and the `/feed` route line. `epics.md`: "Planned, not yet built" in the Epic 16 source line and the FR166 line. `project-context.md`: the "Epic 16 is Scout, reserved" mention stays true; add nothing unless a rule changed. `scout-shared-contracts.md` section 10: mark the `Nav.scout`/`UserMenu.feed` row built.
+  - [x] 9.3 `docs/infrastructure/*` and `architecture-diagram.md`: no change (no service, queue, Lambda, scraper, database, host or library added).
+- [x] **Task 10: Legal check and finish** (AC: #11)
+  - [x] 10.1 Check the diff against `CLAUDE.md` section 8 and write the result (expected `Legal docs: no change`).
+  - [x] 10.2 Run the commands of the Verification Plan; fill the File List and Completion Notes; set the story and its `sprint-status.yaml` row to `review` (the row moves with the code pull request).
 
 ## Dev Notes
 
@@ -235,12 +239,12 @@ No new library or version. `lucide-react` (installed version) exports `Radar` (c
 
 ## Pre-Coding Approval Gate
 
-State: **pending approval** (default). The decisions file `s-C26.md` records the batch rules and the merge condition; it does not approve this story's choices.
+State: **approved** by the root session on 2026-12-31 on the owner's autopilot delegation (`decisions/s-C26.md`, "Gate of Story 16.12"): all choices as written, choice 3 and choice 7 as recorded there.
 
-- [ ] Scope confirmation: the four changes of AC 1 to 4 as one pull request, the `/feed` search and its ratchet (AC 5, 10), the E2E moves (AC 6), the PRD marks and the related documents (AC 7), translations (AC 8), accessibility (AC 9). No API, database or infrastructure change.
-- [ ] Architecture and boundary confirmation: gate through `ModeratorGate` / `useRequireModerator()`; nav and menu stay in `packages/ui`; the exit function stays in `apps/web`; no new component file; no `packages/domain` change.
-- [ ] Testing plan confirmation: unit and component tests, the three a11y suites, the gate test (no events request for a user), the exit function tests, the updated ratchet, E2E on a moderator state (and a user redirect), with "not run" reported if the stack is missing.
-- [ ] Choices that go beyond the epic's wording, each with its source (for the human to approve):
+- [x] Scope confirmation: the four changes of AC 1 to 4 as one pull request, the `/feed` search and its ratchet (AC 5, 10), the E2E moves (AC 6), the PRD marks and the related documents (AC 7), translations (AC 8), accessibility (AC 9). No API, database or infrastructure change.
+- [x] Architecture and boundary confirmation: gate through `ModeratorGate` / `useRequireModerator()`; nav and menu stay in `packages/ui`; the exit function stays in `apps/web`; no new component file; no `packages/domain` change.
+- [x] Testing plan confirmation: unit and component tests, the three a11y suites, the gate test (no events request for a user), the exit function tests, the updated ratchet, E2E on a moderator state (and a user redirect), with "not run" reported if the stack is missing.
+- [x] Choices that go beyond the epic's wording, each with its source (for the human to approve):
   1. **The Scout icon is `Radar`** (lucide). Source: the approved mockup's bottom-bar glyph is a radar-like mark; the epic names no icon; mechanical.
   2. **The Feed row sits right before "Moderator Items"**, after Archive, History and Embed Widgets in the code's order. Source: mockup frame "Menu"; contracts 12.1 (both kept with History).
   3. **Only the Feed carries the `MODERATOR` mark; Moderator Items and Moderator Tools do not** (the mockup tags all three). Source: epic AC 1 names only the Feed; widening it touches two long-standing entries. Say if you want all three marked (one more line per entry).
@@ -250,27 +254,27 @@ State: **pending approval** (default). The decisions file `s-C26.md` records the
   7. **Resolving the PRD marks also updates the spine headers (AD-70 to AD-75), the UX "Global Navigation" and the Epic 16 source line of `epics.md`**, so the documents do not contradict each other. Source: AC 7 names the PRD only; the spine says "when this file and the spine disagree, the spine wins" (contracts, intro). Say if you want the PRD only.
   8. **`FeedPage.emptyStateViewer*` texts are left in place** (unreachable by a user now). Source: "the Feed itself does not change".
   9. **Legal documents: expected `no change`.** Source: `CLAUDE.md` section 8; the owner's batch rule "the dev checks the legal documents and records the result".
-- [ ] Explicit human approval state: **pending** (owner or root session to set)
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep (`epic-16-readiness.md`, swept) lists no prerequisite for 16.12 beyond the done stories 16.10 and 16.11; Gate 2 ran at creation: no gap. Confirm only that no gap was found.
+- [x] Explicit human approval state: **approved** (root, 2026-12-31, owner's autopilot delegation)
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: the epic sweep (`epic-16-readiness.md`, swept) lists no prerequisite for 16.12 beyond the done stories 16.10 and 16.11; Gate 2 ran at creation: no gap. Confirm only that no gap was found.
 
 ## Testing Requirements
 
-- [ ] Integration and component tests: the nav entries (order, no `/feed`, `/scout` current), the user menu (moderator, user, signed out, role unknown), the Feed gate (signed out; user redirected with no events request; moderator renders; role pending shows the loader), the wizard exit (moderator `/feed`; user and unknown `/`; safe redirect wins; unsafe redirect falls back), translations parity.
-- [ ] Accessibility: the three suites in `packages/ui/src/a11y/` (axe, keyboard order, screen-reader names), run with `pnpm run test:a11y`.
-- [ ] Ratchets: only the navigation links to `/scout`; `navEntries` has no `/feed`; any `/feed` menu entry is moderator-only.
-- [ ] E2E (Playwright, critical flows only): moderator opens the Feed from the menu; a user landing on `/en/feed` ends on `/en`; the navigation takes a user to Scout; the existing Feed specs run as a moderator; responsive-overflow routes for the Feed run as a moderator. Report "not run" when the fake-auth stack is unavailable.
-- [ ] Unhappy paths (testing rule b): a failed `me` query keeps the loader and never opens the Feed; a user redirect makes no events request.
+- [x] Integration and component tests: the nav entries (order, no `/feed`, `/scout` current), the user menu (moderator, user, signed out, role unknown), the Feed gate (signed out; user redirected with no events request; moderator renders; role pending shows the loader), the wizard exit (moderator `/feed`; user and unknown `/`; safe redirect wins; unsafe redirect falls back), translations parity.
+- [x] Accessibility: the three suites in `packages/ui/src/a11y/` (axe, keyboard order, screen-reader names), run with `pnpm run test:a11y`.
+- [x] Ratchets: only the navigation links to `/scout`; `navEntries` has no `/feed`; any `/feed` menu entry is moderator-only.
+- [x] E2E (Playwright, critical flows only; written and moved, **not run** here, no fake-auth stack): moderator opens the Feed from the menu; a user landing on `/en/feed` ends on `/en`; the navigation takes a user to Scout; the existing Feed specs run as a moderator; responsive-overflow routes for the Feed run as a moderator. Report "not run" when the fake-auth stack is unavailable.
+- [x] Unhappy paths (testing rule b): a failed `me` query keeps the loader and never opens the Feed; a user redirect makes no events request.
 
 ## Deliverables Checklist
 
-- [ ] Navigation: Scout in the phone bar and sidebar; Feed out of it
-- [ ] User menu: moderator-only Feed entry with its mark
-- [ ] `/feed` gated by `useRequireModerator()`; no events request for others
-- [ ] Wizard exit by role; safe redirect still wins
-- [ ] Locale keys in both files; `Nav.feed` removed
-- [ ] Tests updated and new; a11y suites; ratchets; E2E moved to moderator state
-- [ ] The `/feed` search recorded; PRD marks resolved; related documents updated
-- [ ] Completion Notes: choices as approved, commands run and results (failures that are not this story's named), E2E run or "not run", `Legal docs` line, the merge condition, the unreachable `FeedPage` viewer texts follow-up
+- [x] Navigation: Scout in the phone bar and sidebar; Feed out of it
+- [x] User menu: moderator-only Feed entry with its mark
+- [x] `/feed` gated by `useRequireModerator()`; no events request for others
+- [x] Wizard exit by role; safe redirect still wins
+- [x] Locale keys in both files; `Nav.feed` removed
+- [x] Tests updated and new; a11y suites; ratchets; E2E moved to moderator state
+- [x] The `/feed` search recorded; PRD marks resolved; related documents updated
+- [x] Completion Notes: choices as approved, commands run and results (failures that are not this story's named), E2E run or "not run", `Legal docs` line, the merge condition, the unreachable `FeedPage` viewer texts follow-up
 
 ## Out of Scope
 
@@ -283,26 +287,66 @@ State: **pending approval** (default). The decisions file `s-C26.md` records the
 
 ## Definition of Done
 
-- [ ] AC satisfaction: AC 1 to 11
-- [ ] Required tests passing (unit, component, ratchets, a11y suites; E2E run or reported not run)
-- [ ] Lint and type checks passing for the touched packages (`@festgrid/ui`, `web`, and `visual-audit` if touched)
-- [ ] Accessibility: each new or changed control has a case in the three suites under `packages/ui/src/a11y/`, meets `frontend-ui.md` "Accessibility" rules 1 to 8
-- [ ] Legal docs: checked against `CLAUDE.md` section 8; the result is written in the Completion Notes
-- [ ] Architecture diagram: unchanged (no service, queue, Lambda, scraper, database, host or major library added); `high-level-overview.md` unchanged
-- [ ] The pull request is one pull request of the four changes; merge only when the Scout page works in production (the root session confirms with the owner); status handling: `review` travels in the code pull request
+- [x] AC satisfaction: AC 1 to 11
+- [x] Required tests passing (unit, component, ratchets, a11y suites; E2E reported **not run**)
+- [x] Lint and type checks passing for the touched packages (`@festgrid/ui`, `web`, and `visual-audit` if touched)
+- [x] Accessibility: each new or changed control has a case in the three suites under `packages/ui/src/a11y/`, meets `frontend-ui.md` "Accessibility" rules 1 to 8
+- [x] Legal docs: checked against `CLAUDE.md` section 8; the result is written in the Completion Notes
+- [x] Architecture diagram: unchanged (no service, queue, Lambda, scraper, database, host or major library added); `high-level-overview.md` unchanged
+- [x] The pull request is one pull request of the four changes; merge only when the Scout page works in production (the root session confirms with the owner); status handling: `review` travels in the code pull request
 
 ## Completion Status
 
-- [ ] Not started. Ultimate context engine analysis completed - comprehensive developer guide created.
+- [x] Implementation complete; all tasks done; status `review`. The Playwright specs and the manual check at 375, 768 and 1280 px were **not run** (no browser stack in this session).
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-Claude Sonnet 5.5 (`claude-sonnet-5-5`), story creation 2026-12-31.
+Claude Sonnet 5.5 (`claude-sonnet-5-5`), story creation and development 2026-12-31.
 
 ### Debug Log References
 
+- A unit test on the new Feed row showed the accessible name read "FeedModerator" (two inline spans, no whitespace). Fixed with a whitespace text node between the label and the mark in `UserMenu.tsx` (a flex row draws no whitespace, the accessible name keeps it): the name is "Feed Moderator".
+- The wizard page test needed `useMeQuery` mocked (partial mock that keeps the other generated exports).
+- Keyboard test: Tab order in the menu is Archive, History, Embed Widgets, Feed, Moderator Items, so the Feed case starts from Embed Widgets.
+
 ### Completion Notes List
 
+- **Choices as approved** (gate of 2026-12-31): Scout icon `Radar`; Feed row before Moderator Items; only the Feed carries the `MODERATOR` mark (Moderator Items and Moderator Tools stay unmarked although the mockup tags all three: the AC names only the Feed); Indonesian label "Feed"; gate through `ModeratorGate` in `page.tsx`; wizard exit by role through `resolveWizardExitPath`; spine, UX and `epics.md` updated with the PRD.
+- **Navigation (AC 1, 8):** `navEntries` second item is Scout `/scout` (`Radar`); `NavKey` swaps `feed` for `scout`; `Nav.feed` removed, `Nav.scout`, `UserMenu.feed`, `UserMenu.moderatorMark` added in `en` and `id`.
+- **User menu (AC 2, 9):** Feed entry (`requiresModerator`, `markLabelKey: 'moderatorMark'`) right before Moderator Items; the mark is visible `font-mono text-[11px] uppercase` text, not `aria-hidden`, name "Feed Moderator" (CSS draws it upper case). Contrast: the mark is `muted-foreground` on `popover` (new pair registered in `token-contrast.test.ts`) and on `muted` at hover (pair already registered).
+- **Gate (AC 3):** `/feed` is wrapped in `ModeratorGate`; `FeedContent` lost its own `useRequireSession()`. `feed-gate.test.tsx` asserts: signed out gets the popup and nothing mounts; a user is sent to `/` with `replace` and no request is made; a moderator sees the Feed; a pending role keeps the loader; a failed `me` query never opens the Feed. The old signed-out test in `feed-content.test.tsx` now asserts no request and nothing drawn.
+- **Wizard exit (AC 4):** `defaultExitPath: '/'`, `moderatorExitPath: '/feed'`, pure `resolveWizardExitPath` (safe redirect, then moderator exit only when the role is known to be `moderator`, else default); tests for moderator, user, unknown role, safe redirect, unsafe redirect.
+- **The `/feed` search (AC 5, Task 7.1), repeated at the branch head** over `apps/web/src`, `apps/web/public`, `apps/backend/src`, `packages/ui/src`, `packages/domain/src`, `packages/shared-types`, `packages/analytics`, `docs/infrastructure`: the only places that name the `/feed` route are the Feed page itself, the moderator-only user-menu entry and the wizard's moderator exit (both gated by role); the main navigation no longer does. No push notification, email, service worker or backend builder produces a `/feed` path. Remaining word hits are code comments about `feed-content.tsx`. No link to `/feed` that a non-moderator can reach was found. Ratchets: only `nav-entries.ts` links to `/scout` (with a scanned-file floor); `navEntries` is exactly `/`, `/scout`, `/favorites`, `/my-calendar`; every `/feed` entry of the profile menu is moderator-only.
+- **Tests moved:** nav label objects and orders in `AppShell`, `bottom-bar-slot`, the four a11y suites, `EventDetailWrapper` and `EventDetailLoading` tests; new cases in all three a11y suites (Scout current page and no Feed link in axe; moderator and user Feed menu variants in axe, keyboard and screen reader).
+- **E2E (Task 8.4), written and moved, NOT RUN:** `feed.spec.ts` signs in as a moderator and has a user-redirect case; `moderator-only-pages.spec.ts` checks the menu (no `/feed` link for a user, "Feed Moderator" for a moderator) and `/en/feed` joined its gated paths; `responsive-overflow.spec.ts` moved `/en/feed` to the moderator group and the Jobs badge test to `/en/favorites`; `responsive-popups.spec.ts` uses `/en/favorites` for the user entry; `scout.spec.ts` has the navigation scenario. There is no local fake-auth stack or browser in this session, so none of these ran. `packages/visual-audit` routes need no change: that audit runs signed out and already lists the other gated routes (it shows the popup over the shell). The manual check at 375, 768 and 1280 px was **not done**.
+- **Verification Plan commands run (root, unfiltered):** `run-check --kind lint` pass; `--kind build` pass (includes the `Record<NavKey, string>` type check); `pnpm run test:a11y` pass (ui 323, web 316); `pnpm --filter @festgrid/ui test` pass; `apps/web` vitest 276 files, 3423 tests pass (includes the translations parity test). `run-check --kind test` (full) exits 1 with 47 failures, **all in `apps/infrastructure`** (`FestgridBackendStack` CDK tests, untouched by this story); a sample of them (BUG-074) passes when run alone, so they look like load or timeout failures of the parallel run, not a regression. Not fixed here; the root should rerun it or the CI result decides.
+- **PRD (AC 7):** all 18 `[PLANNED: Epic 16; not yet built]` marks resolved (none left); each is now a plain statement, the amendment tags kept (headings 3.23, 4.25, 4.26 read "built in Epic 16"). The `[ASSUMPTION]` on the old-link redirect was left (not the owner's statement). Spine: AD-70 to AD-75 headers and the three amendment lines changed to the BUILT form; UX "Global Navigation" and the `/feed` and `/scout` route lines; `epics.md` Epic 16 source line and FR157 to FR166 lines; contracts section 10 row.
+- **Follow-up (small):** the `FeedPage.emptyStateViewer` and `emptyStateViewerCta` texts are now unreachable (the Feed is for moderators); left in place as the story said. A defer-to-board item if the owner agrees.
+- **Legal docs: no change.** None of the section 8 triggers applies (no new data, vendor, storage, retention, sign-in, notification, AI use or paid term; the legal files do not mention the Feed or the menu). `CURRENT_LEGAL_VERSION` not raised.
+- **Architecture diagram and `high-level-overview.md`:** unchanged (nothing added).
+- **Merge condition:** merge only when the Scout page works in production; the root confirms with the owner. A child never merges.
+
+### Change Log
+
+- 2026-12-31: Story 16.12 implemented: Scout in the navigation, moderator-only Feed in the user menu with a MODERATOR mark, `/feed` gated by `ModeratorGate`, wizard exit by role, locale keys, tests, ratchets, E2E moves (not run), PRD and related documents resolved. Status `review`.
+
 ### File List
+
+- `packages/ui/src/core/app-shell/nav-entries.ts`, `AppShell.tsx`, `profile-menu-entries.ts`, `UserMenu.tsx`
+- `packages/ui/src/core/app-shell/AppShell.test.tsx`, `bottom-bar-slot.test.tsx`, `profile-menu-entries.test.ts`, `UserMenu.test.tsx`
+- `packages/ui/src/hooks/useNavRailItemInteraction.test.ts`
+- `packages/ui/src/a11y/wcag-automated.test.tsx`, `wcag-automated-extended.test.tsx`, `wcag-keyboard.test.tsx`, `wcag-screen-reader.test.tsx`
+- `apps/web/src/components/layout/AppShellWrapper.tsx`
+- `apps/web/locales/en.json`, `apps/web/locales/id.json`
+- `apps/web/src/app/[locale]/feed/page.tsx`, `feed-content.tsx`, `feed-content.test.tsx`, `feed-gate.test.tsx` (new)
+- `apps/web/src/features/wizard/wizard-registry.ts`, `wizard-registry.types.ts`, `resolve-wizard-exit-path.ts` (new), `resolve-wizard-exit-path.test.ts` (new)
+- `apps/web/src/app/[locale]/wizard/[wizardKey]/[stepSlug]/wizard-page-content.tsx`, `wizard-page-content.test.tsx`
+- `apps/web/src/features/events/EventDetailWrapper.test.tsx`, `EventDetailLoading.test.tsx`
+- `apps/web/src/features/scout/scout-card-mapping.ratchet.test.ts`
+- `apps/web/src/a11y/token-contrast.test.ts`
+- `apps/web/e2e/feed.spec.ts`, `moderator-only-pages.spec.ts`, `responsive-overflow.spec.ts`, `responsive-popups.spec.ts`, `scout.spec.ts`
+- `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`, `festgrid-architecture-spine.md`, `epics.md`, `scout-shared-contracts.md`
+- `design-artifacts/UX-festgrid-run-1/EXPERIENCE.md`
+- `_bmad-output/implementation-artifacts/16-12-put-scout-in-the-navigation-and-give-the-feed-to-moderators.md`, `sprint-status.yaml` (status only)

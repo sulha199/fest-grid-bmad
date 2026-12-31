@@ -14,7 +14,7 @@ function TestLink({ href, children, className }: LinkProps) {
     </a>
   );
 }
-const labels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login', menu: 'Menu' };
+const labels = { discover: 'Discover', scout: 'Scout', favorites: 'Favorites', calendar: 'Calendar', login: 'Login', menu: 'Menu' };
 
 function Shell({ children, authed = false }: { children?: React.ReactNode; authed?: boolean }) {
   return (
@@ -170,7 +170,7 @@ describe('BottomBarSlot (Story 12.5b AC 1-4)', () => {
     expect(tabBar(container)).toBeNull();
     rerender(<Page on={false} />);
     const bar = tabBar(container) as HTMLElement;
-    for (const n of ['Discover', 'Feed', 'Favorites', 'Calendar']) {
+    for (const n of ['Discover', 'Scout', 'Favorites', 'Calendar']) {
       expect(within(bar).getByRole('link', { name: n })).toBeInTheDocument();
     }
     expect(within(bar).getByRole('button', { name: 'Menu' })).toBeInTheDocument();

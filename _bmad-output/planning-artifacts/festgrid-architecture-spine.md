@@ -172,7 +172,7 @@ This document defines the core architectural invariants for the FestDaily applic
 
 *   **Built (Story 12.4 part A, 2026-12-03):** `outbound_link_blocks` (the host blocklist and the per-link kill switch of `/go/`) is a soft-delete table with no exception: `deleted_at`, readers use `activeOnly`, and deleting or restoring takes `action: SoftDeleteAction!`.
 *   **Amendment, CC-261124-vjh (approved 2026-11-27), Epic 12, Stories 12.1 and 12.9:** Exception list gains `registration_options` phone values: a registration phone is **hard-deleted** (never soft-deleted) at event end + 1 day, on a moderator takedown (`restoreEvent(action: DELETE)` only, owner decision 2026-12-20), on permanent delete of the event and when a re-extract no longer finds it (AD-55). **Built (Story 12.1, 2026-12-02):** the table has no `deleted_at` and its only deletion is a hard delete; permanent delete of an event removes its rows through the `ON DELETE CASCADE` foreign key (proven by a test). **Built (Story 12.8, which absorbed Story 12.9, 2026-12-20):** the phone and its deletions: the sweep at event end + 1 day, the moderator takedown (`restoreEvent(action: DELETE)` only; not the `mergeEvents` loser and not the cancelled-reports auto soft-delete, whose phone rows wait for the sweep, owner decision 2026-12-20) and the re-extract that read a stored caption and no longer finds the option.
-*   **Planned amendment (2026-12-25), Epic 16; NOT YET BUILT:** `scout_filters` joins the bound tables, with a hard delete 30 days after the soft delete (AD-73 rule 6). `feature_interests` is outside this AD (AD-74 rule 4).
+*   **Amendment (2026-12-25), Epic 16; BUILT by Story 16.6 (2026-12-31):** `scout_filters` joins the bound tables, with a hard delete 30 days after the soft delete (AD-73 rule 6). `feature_interests` is outside this AD (AD-74 rule 4).
 *   **Amendment, 2026-12-30 (FIND-261227-emq, BUG-261220-zhp; owner, 30 days):** the daily Notifier sweep (`deleteExpiredCollectionCopies`) **hard-deletes** `unprocessed_scraper_payloads` rows 30 days after they were created, soft-deleted ones too, and sets `scraper_actor_runs.raw_output` to null 30 days after the run was created (the run row stays).
 
 ---
@@ -1093,7 +1093,7 @@ This document defines the core architectural invariants for the FestDaily applic
     that requires real `EXPLAIN ANALYZE` evidence at the implementation story, not a guess here.
 
 *   **Amendment, CC-261124-vjh (approved 2026-11-27), Epic 11, Stories 11.13 and 11.22; the Story 11.22 parts built 2026-12-01, the display-column part (11.13) NOT YET BUILT:** `!ended` and the temporal filter read the display columns through the AD-17 field map (BUG-096 per-schedule cutoff, migration 0090, untouched). `TemporalFilter` gains `NEXT_7_DAYS` = `overlaps` {today, today + 6} AND `notEnded` (the TODAY pair, no new SQL); `UPCOMING` stays with its meaning (tomorrow onward) for GraphQL, the domain and saved AI filters; the web URL parser maps an old `?temporal=UPCOMING` to the empty value. BUG-097: "today" for TODAY, NEXT_7_DAYS, UPCOMING, `notEnded` and the next-upcoming sort key is the viewer's day (`users.timezone`, else the browser's IANA zone passed by the page, else `Asia/Jakarta`); as built (Story 11.22): `Query.events` takes an optional `timezone` argument (validated IANA; else the stored `users.timezone` read only when the argument is absent, else `Asia/Jakarta`; one shared `resolveViewerTimezone` for server and pages), and `notEnded` receives the viewer's wall-clock `now` (`resolveZonedNowISO`, no offset) so `today` and `now` come from one zone, with no SQL change and no use of `schedule_past_cutoff_date`. Residual: a schedule whose own resolved zone differs from the viewer's is compared on the viewer's clock (backlog child row of BUG-097); NEXT_7_DAYS is pinned out of the AI filter vocabulary (`AI_TEMPORAL_FILTER_VALUES`).
-*   **Planned amendment (2026-12-25), Epic 16; NOT YET BUILT:** Scout adds "this weekend" and "this month" in its own domain builder, without a new `TemporalFilter` value or new SQL (AD-73 rule 5).
+*   **Amendment (2026-12-25), Epic 16; BUILT by Story 16.4 (2026-12-31):** Scout adds "this weekend" and "this month" in its own domain builder, without a new `TemporalFilter` value or new SQL (AD-73 rule 5).
 
 ---
 
@@ -4164,7 +4164,7 @@ This document defines the core architectural invariants for the FestDaily applic
     5.  **Healing step (decided 2026-11-27, A13):** a step of the existing **5-minute `job-engine-sweep`** (database only, already the retention host; no new rule, no vendor call) recomputes the flags of **active** events only (at least one schedule whose end date, else start date, is not past in its own time zone), repairs rows that differ and logs the repaired count; past events are never swept. A read-only mode only counts.
 *   **Enforced by:** the ratchet of Story 11.13 (formerly 11.18z: no write of `is_display` or `is_main_schedule` outside the function; every schedule write path calls it), the Story 11.13 fixtures and `EXPLAIN` test, the Story 11.11 drift count (formerly 11.12).
 *   **Planned amendment, CC-261223-j4n (2026-12-23, `sprint-change-proposal-2026-12-23-month-only-event-dates.md`; owner decision option A), Epic 11 (Stories 11.33 to 11.35); the Story 11.33 items (1) to (5) BUILT (Story 11.33, done); the matcher is AD-30 above (Story 11.35).** (1) *Column* `[BUILT: Story 11.33]`: `schedules.date_precision text NOT NULL DEFAULT 'day'`, CHECK on `day | month` (the 0106 pattern; closed list `DATE_PRECISIONS` in `packages/shared-types`). The generated display columns do **not** read it, so they, `schedule_display_date_idx` and `schedule_display_range_gist_idx` stay as built (no drop and re-create). A `month` row's start is the first and its end the last day of one month, with no times, built only by `normalizeMonthSchedule` (`packages/domain`); corrections and moderator date edits write `day`. (2) *Display rule 0* (evaluated before rules 1 to 5 of Rule 2, in `computeDisplayFlags`): a `month` row is not flagged when the event has a `day` row whose start date is in that month and whose stage is `event` or the month row's stage; a month-only event follows rules 1 to 5. (3) *Readers* (AD-17 field map, one optional `precisionCol` on the `scheduleDateRange` descriptor): a `month` row matches an `overlaps` window only when the window is open-ended or contains its whole display range, so Today, Next 7 days, a week, a weekday filter and the weekly calendar leave it out while Anytime, hide-past, `UPCOMING` and a whole-month window keep it; the containment test reads the row's stored first and last day (an optional `precisionStartCol` and `precisionEndCol` pair on the descriptor, Story 11.34), not the display columns, because a flagged `registration` row displays only its end; its sort date in the next-date ordering is its last day; it has no calendar addition. (4) *GraphQL:* `enum DatePrecision { day month }` and `Schedule.datePrecision: DatePrecision!`, API before web. (5) *Not reclassified:* stored first-to-last-day rows stay `day`; a change needs the owner's labelled check (backlog `IDEA-261223-mmq`). Enforced by: the Story 11.33 reader tests on local Postgres, a source-scan ratchet that only `normalizeMonthSchedule`'s callers write `'month'`, the Story 11.13 flag ratchet.
-*   **Planned amendment (2026-12-25), Epic 16; NOT YET BUILT:** the default order gains the start time as its second key (AD-70).
+*   **Amendment (2026-12-25), Epic 16; BUILT by Story 16.2 (2026-12-31):** the default order gains the start time as its second key (AD-70).
 
 ### AD-59: The Highlight Is Composed in Code by One Function; the Card Highlight Is Stored, the Detail List Is Read-Time [PLANNED: Epic 11, Story 11.13 (composer, recompute, ratchet), Stories 11.14 and 11.25 (display); NOT YET BUILT]
 
@@ -4333,7 +4333,7 @@ This document defines the core architectural invariants for the FestDaily applic
     4.  Speed budgets (PRD: 500 ms read, 2 s build, 95%) are server durations, checked from the request log lines as a story acceptance item.
     5.  The API is deployed before the web. Ratchet tests pin that `Query.discovery` runs the AD-64 pipeline and that every new table has row level security. Throttling of the public read beyond the input limits is deferred until traffic shows a need.
 
-### AD-70: The Default Event Order Is One Scalar Key per Event: Date, Then Start Time, Then ID [PLANNED: Epic 16, PRD FR162; NOT YET BUILT]
+### AD-70: The Default Event Order Is One Scalar Key per Event: Date, Then Start Time, Then ID [BUILT: Epic 16, Stories 16.2 and 16.10, 2026-12-31; PRD FR162]
 
 *   **Binds:** `buildDefaultEventDateOrder` (`apps/backend/src/lib/events/event-list-conditions.ts`) and its callers (`Query.events`, the date order of `Query.discovery`), `selectDisplaySchedule`, day labels. Extends AD-58.
 *   **Prevents:** a time taken from another schedule than the date; an untimed event mixed into the next day; labels that disagree with the order.
@@ -4344,7 +4344,7 @@ This document defines the core architectural invariants for the FestDaily applic
     3a. **Running events (Story 16.10, owner 2026-12-30).** The order gets one more leading key: an event whose next-upcoming row (never a `month` row) started before the viewer's day and has not ended sorts first, by that row's display end date, soonest first; any other event has no such key (`NULLS LAST`) and follows by the key of rule 1. `resolveEventSortDay` mirrors it (`isRunning`, `endDate`, a `0|`/`1|` prefix of `sortKey`); the parity test runs both. Scout headings group running events by end date.
     4.  No new index: in a synthetic check on 30,000 events and 60,000 schedules both keys used the same indexes and took about 25 to 40 ms. The story repeats the `EXPLAIN` check with the real resolver. A later check of the current date-only query through the real resolver (2026-12-25, local, synthetic, three quarters of the events active, ids only) was slower, and its time grew with the number of active matching events, not with the limit: about 10 ms at 800 active, 90 to 160 ms at 7,400 and 270 to 430 ms at 22,000, about the same for 20 and for 1,000 ids.
 
-### AD-71: The Catalogue Version: One Change Row per Writing Transaction, Added by Triggers, Read as a Sum [PLANNED: Epic 16, PRD FR163; NOT YET BUILT]
+### AD-71: The Catalogue Version: One Change Row per Writing Transaction, Added by Triggers, Read as a Sum [BUILT: Epic 16, Story 16.3, 2026-12-31; PRD FR163]
 
 *   **Binds:** table `event_catalogue_changes` (`xact_id bigint` primary key, `n bigint`), its trigger function and the triggers on `events`, `schedules` and `posts`; `EventConnection.catalogueVersion`; a step of the 5-minute `job-engine-sweep`.
 *   **Prevents:** a client keeping a list that misses a change; writers blocking each other; a writer that forgets to report its change.
@@ -4358,7 +4358,7 @@ This document defines the core architectural invariants for the FestDaily applic
     7.  **Snapshot order.** The resolver reads the version only when the field is requested, in its own statement **before** the search statement, never in parallel (READ COMMITTED: the search then sees at least what the version counted). The error is then always a needless rebuild, never a missed change. The field is nullable: a failed version read does not fail the list.
     8.  A bulk restore or a session that switches triggers off is not seen; the cache's one-day limit (AD-72) bounds that.
 
-### AD-72: Scout Pins One Ordered ID List, Keeps It on the Device, and Re-Checks It With Every Card Read [PLANNED: Epic 16, PRD FR161 and FR163; NOT YET BUILT]
+### AD-72: Scout Pins One Ordered ID List, Keeps It on the Device, and Re-Checks It With Every Card Read [BUILT: Epic 16, Story 16.9, 2026-12-31; PRD FR161 and FR163]
 
 *   **Binds:** the Scout page, its list store and local entry, Next and Previous on the detail page.
 *   **Prevents:** offset paging over a changing catalogue; a search on every visit; a cached event shown after it stopped matching; two sources of truth for the list.
@@ -4374,7 +4374,7 @@ This document defines the core architectural invariants for the FestDaily applic
     9.  Next and Previous read the same store; the link carries only `fromList=scout`, never ids or filters.
     10. **Accepted cost:** during extraction batches almost every open or return runs one search, as every other list does today; outside them the version moves only on edits.
 
-### AD-73: Scout Filters Are Stored Records Turned Into One Condition by One Domain Builder [PLANNED: Epic 16, PRD FR158 to FR160 and FR164; NOT YET BUILT]
+### AD-73: Scout Filters Are Stored Records Turned Into One Condition by One Domain Builder [BUILT: Epic 16, Stories 16.4 and 16.6, 2026-12-31; PRD FR158 to FR160 and FR164]
 
 *   **Binds:** table `scout_filters` (PRD 4.25), its queries and mutations, `packages/domain/src/scout`, the filter editor.
 *   **Prevents:** a broken filter that widens to the whole catalogue; a fourth filter from two simultaneous requests; a second filter language.
@@ -4390,7 +4390,7 @@ This document defines the core architectural invariants for the FestDaily applic
     9.  **Places** reuse `LocationPickerField`, `LocationPickerMapPanel` and `useViewerLocation`, with the address search the saved-location form uses. No second picker or map. **Only a place picked by hand is stored** (owner, 2026-12-25): in Scout the picker shows no "use my current location" shortcut, and neither the map marker nor a stored place ever comes from the device position.
     10. **Privacy.** Rows, editor and picker carry `ph-no-capture`. Filter contents, places, positions and id lists never go to analytics, logs or URLs.
 
-### AD-74: Coming-Soon Features Use One Popup With One Switch, One ID List and One Server Record [PLANNED: Epic 16, PRD FR164 and FR165; NOT YET BUILT]
+### AD-74: Coming-Soon Features Use One Popup With One Switch, One ID List and One Server Record [BUILT: Epic 16, Stories 16.5 and 16.11, 2026-12-31; PRD FR164 and FR165]
 
 *   **Binds:** a `ComingSoonDialog` in `packages/ui/src/core`, its web wrapper, table `feature_interests` (PRD 4.26, primary key user and feature), the bell.
 *   **Prevents:** a coming-soon surface without a feature id; analytics used as a contact list; a bell, an interest record and the tracking that disagree.
@@ -4402,7 +4402,7 @@ This document defines the core architectural invariants for the FestDaily applic
     5.  **The bells are the source for `scout_filter_notification`.** Its entry exists exactly when the user has an active filter with the bell on: created by the first bell on, removed by the last bell off. Every filter write that can change this (bell, delete, restore) sets it in its own transaction, under the lock of AD-73 rule 7, and returns the result of rule 3. `deleteScoutFilter` therefore returns the filter together with that result (`ScoutFilterChange`), a departure from AD-8 rule 4. The general interest mutation refuses this id.
     6.  Existing messages (AI filter, subscription cap) move only in their own story; the cap's event names stay.
 
-### AD-75: Page Gates of Scout and Feed [PLANNED: Epic 16, PRD FR157 and FR166; NOT YET BUILT]
+### AD-75: Page Gates of Scout and Feed [BUILT: Epic 16, Stories 16.10 and 16.12, 2026-12-31; PRD FR157 and FR166]
 
 *   **Binds:** `/scout`, `/feed`, `navEntries`, the user menu, the onboarding wizard's exit.
 *   **Prevents:** a second sign-in gate; other users sent to a page they cannot open.

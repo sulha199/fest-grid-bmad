@@ -38,6 +38,8 @@ describe('UserMenu component', () => {
       accountSettings: 'Account Settings',
       reports: 'Reports',
       moderatorItems: 'Moderator Items',
+      feed: 'Feed',
+      moderatorMark: 'Moderator',
       logout: 'Log Out',
       close: 'Close',
     },
@@ -85,6 +87,26 @@ describe('UserMenu component', () => {
 
     // Verify Moderator link is not rendered
     expect(screen.queryByTestId('menu-link-/moderator/items')).not.toBeInTheDocument();
+  });
+
+  it('shows a moderator the Feed with its mark, named "Feed Moderator", right before Moderator Items (Story 16.12)', () => {
+    render(<UserMenu {...defaultProps} role="moderator" />);
+    const feed = screen.getByTestId('menu-link-/feed');
+    expect(feed).toHaveAccessibleName('Feed Moderator');
+    const mark = screen.getByText('Moderator', { selector: 'span' });
+    expect(mark).toHaveClass('uppercase', 'font-mono');
+    expect(mark).not.toHaveAttribute('aria-hidden');
+    expect(feed.compareDocumentPosition(screen.getByTestId('menu-link-/moderator/items')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each([['a user', 'user'], ['an unknown role', undefined]])('shows %s no Feed entry (Story 16.12)', (_name, role) => {
+    render(<UserMenu {...defaultProps} role={role} />);
+    expect(screen.queryByTestId('menu-link-/feed')).not.toBeInTheDocument();
+  });
+
+  it('shows a signed-out visitor no Feed entry (Story 16.12)', () => {
+    render(<UserMenu {...defaultProps} isAuthenticated={false} role="moderator" />);
+    expect(screen.queryByTestId('menu-link-/feed')).not.toBeInTheDocument();
   });
 
   it('triggers onSignOut and onClose when Log Out is clicked', () => {
