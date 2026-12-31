@@ -7,7 +7,8 @@
  * around the caption and the event list is here. Offline tooling (eval, replay gate, fingerprint check) reads those files directly; see
  * ports-single-import.ratchet.test.ts for the list.
  */
-import { buildExtractionRequestParts, type ExtractionPromptContext, type ExtractionRequestParts } from '../ai-processor/extraction-variant.js';
+import type { ExtractionPort, LocationItem } from '@festgrid/domain/port-contract';
+import { buildExtractionRequestParts } from '../ai-processor/extraction-variant.js';
 import { PRODUCTION_EXTRACTION_VARIANT } from '../ai-processor/production-extraction-variant.js';
 import {
   POST_CALL_S_SYSTEM,
@@ -19,31 +20,7 @@ import {
   postCallMaxOutputTokens,
 } from '../ai-processor/post-extraction-prompts.js';
 
-/** One location line of a post-extraction request. The caller owns the `id`: it maps the answer back by it. */
-export interface LocationItem {
-  id: string;
-  location: string;
-  event: string;
-  eventArea: string | null;
-  hashtags: string[];
-}
-
-/** The post-extraction requests: one event (S), two or more (X), and the per-event tier call. */
-export type PostCallRequestInput =
-  | { call: 'S'; caption: string; eventName: string; priceTexts: readonly string[]; items: readonly LocationItem[] }
-  | { call: 'X'; caption: string; eventNames: readonly string[]; items: readonly LocationItem[] }
-  | { call: 'tier'; caption: string; eventNames: readonly string[] };
-
-export type PostCallRequest = { contents: string } & ExtractionRequestParts;
-
-export interface ExtractionPort {
-  /** The system side of the main extraction request of one post. */
-  mainRequestParts(context: ExtractionPromptContext, limits: { geminiMaxOutputTokens: number }): Promise<ExtractionRequestParts>;
-  /** The user text of the main request. `accountName` is `''` when the post has none. */
-  mainUserText(input: { accountName: string; caption: string }): Promise<string>;
-  /** One request of the post-extraction call. */
-  postCallRequest(input: PostCallRequestInput): Promise<PostCallRequest>;
-}
+export type { ExtractionPort, LocationItem, PostCallRequest, PostCallRequestInput } from '@festgrid/domain/port-contract';
 
 const NL = '\n';
 
