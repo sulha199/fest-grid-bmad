@@ -1,0 +1,66 @@
+import test from 'node:test';
+import * as assert from 'node:assert';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+// The production pipeline reaches the model prompts and the dedup decision functions only through lib/ports. A source scan with comments
+// stripped, not a full guarantee. The backend tests run with `apps/backend` as the working directory.
+const SRC = resolve(process.cwd(), 'src');
+
+/** The extraction port, plus offline tooling (never part of a deployed pipeline request) that measures the prompts themselves. */
+const PROMPT_IMPORTERS = [
+  'lib/ports/extraction.ts',
+  'lib/ai-processor/extraction-fingerprint-check.ts',
+  'lib/ai-processor/extraction-variant-checks.ts',
+  'lib/ai-processor/extraction-variant.test-support.ts',
+  'lib/ai-gateway/extraction-eval-run.ts',
+  'lib/ai-gateway/extraction-replay-gate-commands.ts',
+  'lib/ai-gateway/gate-second-call-baseline.ts',
+];
+const DECISION_CALLERS = ['lib/ports/dedup.ts'];
+
+// `from`, a side-effect `import`, a dynamic `import()` or a `require()`, with any kind of quote.
+const PROMPT_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"`][^'"`]*\/(production-extraction-variant|post-extraction-prompts)(?:\.js)?['"`]/;
+const DECISION = /\b(decideMatchTierWithCoreName|decideMonthPlaceholderMatch|pickMonthPlaceholderCandidate|evaluateStubRepeat|decideTierMerge|applyTierMerge)\b/;
+
+function productionFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((entry) => {
+    const path = join(dir, entry);
+    if (statSync(path).isDirectory()) return productionFiles(path);
+    return path.endsWith('.ts') && !path.endsWith('.test.ts') ? [path] : [];
+  });
+}
+
+function stripComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+}
+
+function offenders(pattern: RegExp, allowed: string[]): string[] {
+  return productionFiles(SRC)
+    .map((file) => ({ file: file.slice(SRC.length + 1).replace(/\\/g, '/'), found: pattern.exec(stripComments(readFileSync(file, 'utf8')))?.[1] }))
+    .filter((entry) => entry.found !== undefined && !allowed.includes(entry.file))
+    .map((entry) => `${entry.file}: ${entry.found}`);
+}
+
+test('only the extraction port and offline tooling import the prompt modules', () => {
+  assert.deepStrictEqual(offenders(PROMPT_IMPORT, PROMPT_IMPORTERS), []);
+  for (const file of PROMPT_IMPORTERS) assert.ok(PROMPT_IMPORT.test(stripComments(readFileSync(join(SRC, file), 'utf8'))), `${file} is still an importer`);
+});
+
+test('only the dedup port names the decision functions', () => {
+  assert.deepStrictEqual(offenders(DECISION, DECISION_CALLERS), []);
+  for (const file of DECISION_CALLERS) assert.ok(DECISION.test(stripComments(readFileSync(join(SRC, file), 'utf8'))), `${file} is still a caller`);
+});
+
+test('negative control: the scans fail on an import, a dynamic import, a re-export and a call, and pass on comments and port calls', () => {
+  assert.ok(PROMPT_IMPORT.test("import { PRODUCTION_EXTRACTION_VARIANT } from './production-extraction-variant.js';"));
+  assert.ok(PROMPT_IMPORT.test("const m = await import('../ai-processor/post-extraction-prompts.js');"));
+  assert.ok(PROMPT_IMPORT.test("export { geminiExtractionResponseSchema } from './production-extraction-variant.js';"));
+  assert.ok(PROMPT_IMPORT.test("import './post-extraction-prompts.js';"));
+  assert.ok(PROMPT_IMPORT.test("const m = require('./post-extraction-prompts');"));
+  assert.ok(PROMPT_IMPORT.test('await import(`../ai-processor/production-extraction-variant.js`);'));
+  assert.strictEqual(PROMPT_IMPORT.test(stripComments("// from './post-extraction-prompts.js'\nimport { extractionPort } from '../ports/extraction.js';")), false);
+  assert.ok(DECISION.test('const d = decideMatchTierWithCoreName(input);'));
+  assert.ok(DECISION.test("import { applyTierMerge } from '@festgrid/domain';"));
+  assert.strictEqual(DECISION.test(stripComments('/* decideTierMerge */ await dedupPort.decidePair(input); await dedupPort.decideStubRepeat(x);')), false);
+});

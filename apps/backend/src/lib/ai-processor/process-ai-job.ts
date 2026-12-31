@@ -527,7 +527,7 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
   // Story 11.23 (AD-62): the tier merge, in shadow mode unless TIER_MERGE_ENABLED is "true" (off: decided and logged, `events` unchanged).
   // Single-pass path only. The audit counts below describe what the model extracted, so they use the count from before the merge.
   const extractedEventCount = events.length;
-  events = runTierMergeStep(events, { postId: message.postId, sourceText: message.content, tierMergeEnabled: env.tierMergeEnabled });
+  events = await runTierMergeStep(events, { postId: message.postId, sourceText: message.content, tierMergeEnabled: env.tierMergeEnabled });
 
   // 6-7. Per-event loop (Task 7.3/7.4, AC4): resolveAccountAndLocations/resolveScheduleTimezones
   // and transformGeminiResponseToEventInfo are unchanged functions -- calling them once per

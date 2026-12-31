@@ -11,10 +11,9 @@ import { type GeminiCallRequest } from '../ai-gateway/gemini-client.js';
 import { renderEventCategoryGlossary } from '../ai-gateway/render-event-category-glossary.js';
 import { loadBackendEnv } from '../../env.js';
 import { buildExtractionRequestParts, type ExtractionVariant } from './extraction-variant.js';
-import { PRODUCTION_EXTRACTION_VARIANT } from './production-extraction-variant.js';
 // Story 11.1 (AD-61): the production prompt and response schema live in production-extraction-variant.ts, and nowhere else.
-// The two schema names stay importable from here so every existing importer is unchanged.
-export { buildGeminiExtractionResponseSchema, geminiExtractionResponseSchema } from './production-extraction-variant.js';
+// The builder reaches them through the extraction port.
+import { extractionPort } from '../ports/extraction.js';
 // Story 3.20 (Task 3.6) -- detect-and-blur-faces.ts imports `@tensorflow/tfjs`/
 // `tfjs-backend-wasm`/`sharp`/`@vladmandic/face-api` at module top level. Fixed 2026-10-04
 // (prod incident): this is deliberately NOT a static import -- see `blurImageForRequest`
@@ -113,7 +112,11 @@ export async function buildGeminiExtractionRequest(
 
   const maxEvents = env.maxExtractedEventsPerPost;
 
-  const parts = buildExtractionRequestParts(options?.variant ?? PRODUCTION_EXTRACTION_VARIANT, { publishDate, maxEvents, categoryGlossary }, env);
+  // A candidate variant (replay gate, tests) builds its own parts; production asks the port.
+  const promptContext = { publishDate, maxEvents, categoryGlossary };
+  const parts = options?.variant
+    ? buildExtractionRequestParts(options.variant, promptContext, env)
+    : await extractionPort.mainRequestParts(promptContext, { geminiMaxOutputTokens: env.geminiMaxOutputTokens });
 
   const accountName = message.ownerDisplayName?.trim() || message.ownerUsername?.trim() || '';
   // A post with no caption (the event is in its image) must not send an empty text part, which Gemini rejects.
