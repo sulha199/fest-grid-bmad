@@ -6,21 +6,10 @@
  * Both calls are made while the caller holds the group write lock, so the series keys take an array. Guarded by
  * ports-single-import.ratchet.test.ts.
  */
-import {
-  buildSeriesKey,
-  planGroupAssignment,
-  type EventGroupDetectorInstants,
-  type GroupCandidate,
-  type GroupEventFacts,
-  type GroupPlan,
-} from '@festgrid/domain/events';
+import { buildSeriesKey, planGroupAssignment } from '@festgrid/domain/events';
+import type { EventGroupsPort } from '@festgrid/domain/port-contract';
 
-export interface EventGroupsPort {
-  /** The series key of each event name, `''` when a name has none. Each answer is at the index of its name. */
-  seriesKeys(names: readonly string[]): Promise<string[]>;
-  /** What to do with one event, given the candidates the caller fetched. */
-  planGroup(event: GroupEventFacts, candidates: GroupCandidate[], instants: EventGroupDetectorInstants): Promise<GroupPlan>;
-}
+export type { EventGroupsPort } from '@festgrid/domain/port-contract';
 
 export const eventGroupsPort: EventGroupsPort = {
   async seriesKeys(names) {
