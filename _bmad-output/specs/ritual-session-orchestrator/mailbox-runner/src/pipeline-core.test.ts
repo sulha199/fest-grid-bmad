@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { DecideRequest, Decision } from "./decider.js";
 import { gateGranted, parseDecisions } from "./decisions-context.js";
-import { ledgerPath } from "./slice-ledger.js";
+import { ledgerPath, usagePath } from "./slice-ledger.js";
 import { reviewPath } from "./slice-review.js";
 import {
   outsideTouched,
@@ -874,6 +874,57 @@ describe("slice guard (root-consultant-spec.md, section 2)", () => {
     await runPipeline(OPTS, deps);
     assert.equal(w.files.size, 0);
   });
+  describe("usage file", () => {
+    const FILE = usagePath("S1");
+    const withUsage = (w: ReturnType<typeof world>["w"], deps: Deps) => {
+      let writes = 0;
+      deps.writeUsage = async () => {
+        w.files.set(FILE, `write ${++writes}`);
+        w.dirty.add(FILE);
+        return FILE;
+      };
+    };
+    const usageCommits = (w: ReturnType<typeof world>["w"]) => w.commits.filter((c) => /slice S1, usage$/.test(c.message));
+
+    it("is committed alone after each story and before DONE", async () => {
+      const { w, deps } = world({ "1.1": "backlog" });
+      withUsage(w, deps);
+      const out = await run(deps);
+      assert.equal(out.ok, true, JSON.stringify(out));
+      assert.ok(usageCommits(w).length >= 2);
+      for (const c of usageCommits(w)) assert.deepEqual(c.paths, [FILE]);
+      const done = w.logs.findIndex((l) => l.startsWith("DONE:"));
+      assert.ok(w.logs.slice(0, done).some((l) => l === `USAGE slice S1: written to ${FILE}`));
+    });
+
+    it("is committed when the run stops, and the resumed step does not take that commit as its own change", async () => {
+      const { w, deps } = world({ "1.1": "ready-for-dev" }, { decisions: null });
+      withUsage(w, deps);
+      w.childResult = () => ({ exitCode: 1 });
+      const out = await run(deps);
+      assert.equal(out.ok, false);
+      assert.equal(usageCommits(w).length, 1);
+      assert.equal(w.saved!.current!.headBefore, String(w.committedHead()));
+    });
+
+    it("a write that fails does not fail the run", async () => {
+      const { w, deps } = world({ "1.1": "backlog" });
+      deps.writeUsage = async () => {
+        throw new Error("disk full");
+      };
+      const out = await run(deps);
+      assert.equal(out.ok, true, JSON.stringify(out));
+      assert.ok(w.logs.some((l) => l === "USAGE slice S1: not recorded (disk full)"));
+    });
+
+    it("without a slice nothing is written", async () => {
+      const { w, deps } = world({ "1.1": "backlog" });
+      withUsage(w, deps);
+      await runPipeline(OPTS, deps);
+      assert.equal(w.files.has(FILE), false);
+    });
+  });
+
   describe("end-of-slice review", () => {
     const sliceSpecs = (w: ReturnType<typeof world>["w"]) => w.specs.filter((x) => x.step.startsWith("slice"));
     const labels = (w: ReturnType<typeof world>["w"]) => sliceSpecs(w).map((x) => `${x.step}:${x.label}${x.resume ? "+r" : ""}`);
