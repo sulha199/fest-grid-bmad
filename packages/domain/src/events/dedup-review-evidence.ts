@@ -1,6 +1,5 @@
 import type { DatePrecision } from '@festgrid/shared-types';
-import type { MatchTier, PromotionRule } from './match-scoring.js';
-import type { MonthRuleCase } from './month-placeholder-match.js';
+import type { MatchTier, MonthRuleCase, PromotionRule } from './match-types.js';
 
 /**
  * AI-assisted dedup review, export side (`_bmad-output/specs/ai-dedup-review/DESIGN.md`, Piece B1).

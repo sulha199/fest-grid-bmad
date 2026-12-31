@@ -1,27 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import {
-  EVENT_GROUP_DAILY_CAP,
-  EVENT_GROUP_DETECTION_STATES,
-  EVENT_GROUP_KINDS,
-  EVENT_GROUP_SOURCES,
-  EVENT_GROUP_STATUSES,
-  activityWindowContains,
-  createdAfterSwitch,
-  dateRangeGapDays,
-  groupNeedsReview,
-  normalizeEventGroupName,
-  EVENT_GROUP_REVIEW_SOURCES,
-  EVENT_GROUP_NAME_MAX_LENGTH,
-  isSettledCountry,
-  parseDetectorSwitch,
-  parseUmbrellaTitle,
-  planGroupAssignment,
-  seriesRollGapDays,
-  type EventGroupDetectorInstants,
-  type GroupCandidate,
-  type GroupEventFacts,
-} from './event-group-detectors.js';
+import { activityWindowContains, dateRangeGapDays, isSettledCountry, parseUmbrellaTitle, planGroupAssignment, seriesRollGapDays } from './event-group-detectors.js';
+import { EVENT_GROUP_DAILY_CAP, EVENT_GROUP_DETECTION_STATES, EVENT_GROUP_KINDS, EVENT_GROUP_NAME_MAX_LENGTH, EVENT_GROUP_REVIEW_SOURCES, EVENT_GROUP_SOURCES, EVENT_GROUP_STATUSES, createdAfterSwitch, groupNeedsReview, normalizeEventGroupName, parseDetectorSwitch } from './event-group-config.js';
+import type { EventGroupDetectorInstants, GroupCandidate, GroupEventFacts } from './event-group-types.js';
 import { buildSeriesKey } from './series-key.js';
 
 const T0 = new Date('2026-01-01T00:00:00Z');

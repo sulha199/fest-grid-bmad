@@ -4,8 +4,8 @@
  *
  * Data in, data out, and async, so another implementation can be put behind it (also one across a network) without touching the callers.
  * The in-process implementation is the pure functions of `@festgrid/domain`; the rules themselves live there. The database queries that find
- * the candidates stay with the callers. The pair decisions are called once per candidate inside the ingestion transaction, so a remote
- * implementation needs them batched first. Guarded by ports-single-import.ratchet.test.ts.
+ * the candidates stay with the callers. The pair decisions are asked inside the ingestion transaction, so they take arrays: one call per
+ * loop, not one per candidate. Each answer is at the index of its input, and an implementation throws rather than answer only some. Guarded by ports-single-import.ratchet.test.ts.
  */
 import {
   applyTierMerge,
@@ -37,30 +37,30 @@ export interface PostTierMerge {
 }
 
 export interface DedupPort {
-  /** The tier of one event pair, with and without the core-name clue. */
-  decidePair(input: CoreNameMatchInput): Promise<CoreNameMatchDecision>;
-  /** Rule M: a pair where one side only knows the month. */
-  decideMonthPlaceholder(input: MonthPlaceholderInput): Promise<MonthPlaceholderDecision>;
+  /** The tier of each event pair, with and without the core-name clue. */
+  decidePairs(inputs: readonly CoreNameMatchInput[]): Promise<CoreNameMatchDecision[]>;
+  /** Rule M for each pair where one side only knows the month. */
+  decideMonthPlaceholders(inputs: readonly MonthPlaceholderInput[]): Promise<MonthPlaceholderDecision[]>;
   /** The id of the one candidate rule M reports or uses. */
   pickMonthCandidate(candidates: readonly MonthPlaceholderCandidate[]): Promise<string | null>;
-  /** Whether two stub events are repeats of one another. */
-  decideStubRepeat(input: StubRepeatInput): Promise<StubRepeatReason>;
+  /** For each pair of stub events, whether they are repeats of one another. */
+  decideStubRepeats(inputs: readonly StubRepeatInput[]): Promise<StubRepeatReason[]>;
   /** The tier merge of the events of ONE post. The input is not mutated. */
   mergePostTiers(events: GeminiEventPayload[], caption: string | null | undefined): Promise<PostTierMerge>;
 }
 
 export const dedupPort: DedupPort = {
-  async decidePair(input) {
-    return decideMatchTierWithCoreName(input);
+  async decidePairs(inputs) {
+    return inputs.map((input) => decideMatchTierWithCoreName(input));
   },
-  async decideMonthPlaceholder(input) {
-    return decideMonthPlaceholderMatch(input);
+  async decideMonthPlaceholders(inputs) {
+    return inputs.map((input) => decideMonthPlaceholderMatch(input));
   },
   async pickMonthCandidate(candidates) {
     return pickMonthPlaceholderCandidate(candidates)?.id ?? null;
   },
-  async decideStubRepeat(input) {
-    return evaluateStubRepeat(input);
+  async decideStubRepeats(inputs) {
+    return inputs.map((input) => evaluateStubRepeat(input));
   },
   async mergePostTiers(events, caption) {
     const decision = decideTierMerge(events, { caption });

@@ -90,3 +90,7 @@ export * from './calendar-entry.js';
 export * from './group-history-by-day.js';
 export * from './series-key.js';
 export * from './event-group-detectors.js';
+export * from './match-types.js';
+export * from './match-signals.js';
+export * from './event-group-types.js';
+export * from './event-group-config.js';

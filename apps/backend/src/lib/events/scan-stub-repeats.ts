@@ -135,6 +135,7 @@ export async function scanStubRepeats(executor: DbExecutor, options: StubScanOpt
   const matchedIds = new Set<string>();
   const nearMissCandidates: StubNearMiss[] = [];
   const excludedSeen = new Set<string>();
+  const toDecide: Array<{ a: StubScanEvent; b: StubScanEvent }> = [];
   for (const { a_id, b_id } of pairRows) {
     const a = eventById.get(a_id);
     const b = eventById.get(b_id);
@@ -144,14 +145,23 @@ export async function scanStubRepeats(executor: DbExecutor, options: StubScanOpt
       if (excluded.has(b.id)) excludedSeen.add(b.id);
       continue;
     }
-    const reason = await dedupPort.decideStubRepeat({
-      newIsStub: true,
-      candidateIsStub: true,
-      newEventName: a.eventName,
-      candidateEventName: b.eventName,
-      newSchedules: schedulesByEvent.get(a.id) ?? [],
-      candidateSchedules: schedulesByEvent.get(b.id) ?? [],
-    });
+    toDecide.push({ a, b });
+  }
+  const reasons =
+    toDecide.length === 0
+      ? []
+      : await dedupPort.decideStubRepeats(
+          toDecide.map(({ a, b }) => ({
+            newIsStub: true,
+            candidateIsStub: true,
+            newEventName: a.eventName,
+            candidateEventName: b.eventName,
+            newSchedules: schedulesByEvent.get(a.id) ?? [],
+            candidateSchedules: schedulesByEvent.get(b.id) ?? [],
+          }))
+        );
+  for (const [index, { a, b }] of toDecide.entries()) {
+    const reason = reasons[index];
     if (reason === 'match') {
       matchedIds.add(a.id);
       matchedIds.add(b.id);

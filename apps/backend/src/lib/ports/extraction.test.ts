@@ -24,18 +24,24 @@ test('the main call is the production variant', async () => {
   assert.deepStrictEqual(await extractionPort.mainRequestParts(context, limits), buildExtractionRequestParts(PRODUCTION_EXTRACTION_VARIANT, context, limits));
 });
 
+const ITEMS = [{ id: 's0', location: 'Venue A', event: NAMES[0], eventArea: null, hashtags: [] }];
+const system = async (input: Parameters<typeof extractionPort.postCallRequest>[0]) => {
+  const { contents: _contents, ...rest } = await extractionPort.postCallRequest(input);
+  return rest;
+};
+
 test('the S, X and tier calls each get their own prompt, schema and cap', async () => {
-  assert.deepStrictEqual(await extractionPort.postCallRequest({ call: 'S', locationItems: 3 }), {
+  assert.deepStrictEqual(await system({ call: 'S', caption: 'c', eventName: NAMES[0], priceTexts: [], items: ITEMS }), {
     systemInstruction: POST_CALL_S_SYSTEM,
     responseSchema: buildPostCallSchemaS(),
-    maxOutputTokens: postCallMaxOutputTokens('S', 3),
+    maxOutputTokens: postCallMaxOutputTokens('S', 1),
   });
-  assert.deepStrictEqual(await extractionPort.postCallRequest({ call: 'X', locationItems: 5, eventNames: NAMES }), {
+  assert.deepStrictEqual(await system({ call: 'X', caption: 'c', eventNames: NAMES, items: ITEMS }), {
     systemInstruction: POST_CALL_X_SYSTEM,
     responseSchema: buildPostCallSchemaX(NAMES),
-    maxOutputTokens: postCallMaxOutputTokens('X', 5),
+    maxOutputTokens: postCallMaxOutputTokens('X', 1),
   });
-  assert.deepStrictEqual(await extractionPort.postCallRequest({ call: 'tier', eventNames: NAMES }), {
+  assert.deepStrictEqual(await system({ call: 'tier', caption: 'c', eventNames: NAMES }), {
     systemInstruction: POST_CALL_TIER_SYSTEM,
     responseSchema: buildPostCallSchemaTier(NAMES),
     maxOutputTokens: postCallMaxOutputTokens('tier', 0),

@@ -5,10 +5,9 @@
 // candidate row(s) and resolving the organizer-match boolean before calling in here; this file
 // never queries anything itself.
 
-import type { DatePrecision } from '@festgrid/shared-types';
 import { venueTextsSamePlace } from './venue-text-match.js';
-
-export type MatchTier = 'high' | 'mid' | 'low';
+import { minScheduleDayDifference } from './match-signals.js';
+import type { MatchDecision, MatchDecisionInput, MatchScheduleLike, MatchTier, MatchVenueLike, PromotionRule, StubRepeatInput, StubRepeatReason, StubRepeatSchedule } from './match-types.js';
 
 // Story 3.6v Dev Notes "Design decision 3" -- these are initial, documented *defaults*, not an
 // architectural mandate (AD-30 Rule 7 explicitly defers exact tuning to this story). Exported so
@@ -31,54 +30,6 @@ function clamp01(n: number): number {
   if (n < 0) return 0;
   if (n > 1) return 1;
   return n;
-}
-
-/**
- * Normalizes a URL for shared-link comparison: lowercase, trimmed, with any trailing slash and
- * query string stripped (matching AC1's "any URL in common ... normalized" instruction). Not a
- * full URL parser -- deliberately simple string normalization, since event links are free-form
- * strings extracted by Gemini, not guaranteed to be well-formed URLs a `URL` constructor would
- * accept without throwing.
- */
-export function normalizeEventLinkUrl(url: string): string {
-  let normalized = url.trim().toLowerCase();
-  const queryIndex = normalized.indexOf('?');
-  if (queryIndex !== -1) {
-    normalized = normalized.slice(0, queryIndex);
-  }
-  if (normalized.endsWith('/')) {
-    normalized = normalized.slice(0, -1);
-  }
-  return normalized;
-}
-
-export interface MatchLinkLike {
-  url?: string | null;
-}
-
-/**
- * AC1's "sharedLink" signal: true when any (normalized) URL appears in both link lists. Either
- * list may be null/undefined/empty (an event with no `links` at all) -- always false in that
- * case, never a throw.
- */
-export function hasSharedEventLink(
-  a: MatchLinkLike[] | null | undefined,
-  b: MatchLinkLike[] | null | undefined
-): boolean {
-  const normalizedA = new Set(
-    (a ?? [])
-      .map((link) => link.url)
-      .filter((url): url is string => Boolean(url))
-      .map(normalizeEventLinkUrl)
-  );
-  if (normalizedA.size === 0) return false;
-
-  for (const link of b ?? []) {
-    if (link.url && normalizedA.has(normalizeEventLinkUrl(link.url))) {
-      return true;
-    }
-  }
-  return false;
 }
 
 /**
@@ -107,12 +58,6 @@ export function haversineDistanceMeters(aLat: number, aLng: number, bLat: number
 
 const VENUE_PROXIMITY_METERS = 150;
 
-export interface MatchVenueLike {
-  location?: string | null;
-  latitude?: number | null;
-  longitude?: number | null;
-}
-
 /**
  * AC1's "venueMatch" signal: true when any new/candidate schedule pair shares a (case-
  * insensitive, trimmed) `location` string, or has coordinates within ~150m of each other.
@@ -132,50 +77,6 @@ export function hasVenueMatch(newVenues: MatchVenueLike[], candidateVenues: Matc
     }
   }
   return false;
-}
-
-export interface MatchScheduleLike {
-  eventStartDate?: string | null;
-  /** Story 11.33: absent means `day`. A `month` row stands for a whole month, not for its first day. */
-  datePrecision?: DatePrecision;
-}
-
-function precisionOf(schedule: MatchScheduleLike): DatePrecision {
-  return schedule.datePrecision ?? 'day';
-}
-
-/**
- * AC1's "date-proximity" input: the smallest day difference between any new/candidate schedule
- * pair. Returns `Infinity` when neither list has a usable date pair (e.g. one side is empty, or
- * every date is null) -- `computeDateProximityScore` below treats `Infinity` as "no signal",
- * never `NaN`.
- *
- * Story 11.33 (dedup safety rule): only rows of EQUAL precision are paired. Two `month` rows are 0 days
- * apart when they are the same month and have no distance otherwise; a `month` row against a `day` row
- * has none, so a month placeholder is never read as the 1st of its month.
- */
-export function minScheduleDayDifference(newSchedules: MatchScheduleLike[], candidateSchedules: MatchScheduleLike[]): number {
-  let min = Infinity;
-  for (const a of newSchedules) {
-    if (!a.eventStartDate) continue;
-    const aTime = Date.parse(`${a.eventStartDate}T00:00:00Z`);
-    if (Number.isNaN(aTime)) continue;
-    for (const b of candidateSchedules) {
-      if (!b.eventStartDate) continue;
-      if (precisionOf(a) !== precisionOf(b)) continue;
-      const bTime = Date.parse(`${b.eventStartDate}T00:00:00Z`);
-      if (Number.isNaN(bTime)) continue;
-      if (precisionOf(a) === 'month') {
-        if (a.eventStartDate.slice(0, 7) === b.eventStartDate.slice(0, 7)) min = 0;
-        continue;
-      }
-      const diffDays = Math.abs(aTime - bTime) / 86_400_000;
-      if (diffDays < min) {
-        min = diffDays;
-      }
-    }
-  }
-  return min;
 }
 
 /**
@@ -213,20 +114,6 @@ export function capTierWhenOutsideDateWindow(tier: MatchTier, minDayDiff: number
 
 /** Trigram similarity at or above which two names count as "the same name" for promotion. */
 export const MID_PROMOTION_NAME_SIMILARITY = 0.85;
-
-/**
- * AC1 -- ingestion admits a candidate whose schedule is within this many days of one of the new
- * item's schedules. Shared by ingestion, the drain script and the AI reviewer's floor.
- */
-export const DATE_WINDOW_DAYS = 2;
-
-/**
- * BUG-063 -- a candidate that shares a normalized event link with the new item is also admitted when
- * a schedule is within +/-90 days: a registration-deadline post and the race-day post of one event
- * sit weeks apart. It stays well short of a yearly re-run of the same event. Such a candidate is
- * capped at `mid` (see `capTierWhenOutsideDateWindow`), never auto-linked.
- */
-export const SHARED_LINK_DATE_WINDOW_DAYS = 90;
 
 /**
  * Largest day gap between the nearest schedules of two events for the promotion: 0, so the two must
@@ -458,33 +345,6 @@ export function normalizeEventNameStrict(name: string): string {
 // A one-word name ("Christmas", "Bazaar") is too generic to link on name + date + venue alone.
 const STUB_REPEAT_MIN_NAME_TOKENS = 2;
 
-export interface StubRepeatSchedule extends MatchVenueLike {
-  eventStartDate?: string | null;
-  /** Story 11.33: absent means `day`; the stub repeat needs equal precision as well as equal start date. */
-  datePrecision?: DatePrecision;
-  eventStartTime?: string | null;
-}
-
-export type StubRepeatReason =
-  | 'match'
-  | 'not-stub'
-  | 'name-differs'
-  | 'name-too-short'
-  | 'no-same-date'
-  | 'times-differ'
-  | 'venue-differs'
-  | 'venue-unknown-one-side'
-  | 'venue-unknown-both';
-
-export interface StubRepeatInput {
-  newIsStub: boolean;
-  candidateIsStub: boolean;
-  newEventName: string;
-  candidateEventName: string;
-  newSchedules: StubRepeatSchedule[];
-  candidateSchedules: StubRepeatSchedule[];
-}
-
 type PairVenueState = 'match' | 'differs' | 'unknown-one-side' | 'unknown-both';
 
 function hasAnyVenueInfo(v: MatchVenueLike): boolean {
@@ -561,44 +421,6 @@ export function evaluateStubRepeat(input: StubRepeatInput): StubRepeatReason {
 
 export function matchesStubRepeat(input: StubRepeatInput): boolean {
   return evaluateStubRepeat(input) === 'match';
-}
-
-export interface MatchDecisionInput {
-  organizerMatch: boolean;
-  sharedLink: boolean;
-  /** 0..1, trigram similarity of the two event names. */
-  nameSimilarity: number;
-  /** See `minScheduleDayDifference` -- `Infinity` is a valid "no date pair" input. */
-  minDayDiff: number;
-  newEventName: string;
-  candidateEventName: string;
-  newVenues: Array<MatchVenueLike & MatchScheduleLike>;
-  candidateVenues: Array<MatchVenueLike & MatchScheduleLike>;
-  /** The candidate date window (`DATE_WINDOW_DAYS`); outside it a candidate is never promoted. */
-  windowDays: number;
-  /** Stub-repeat inputs (AD-30 Rule 7, 2026-10-25). Omitted means "not a stub": the rule is off. */
-  newIsStub?: boolean;
-  candidateIsStub?: boolean;
-}
-
-/** Which rule lifted a pair to `high`; `null` when none did (the score decided). */
-export type PromotionRule = 'mid-to-high' | 'stub-repeat' | null;
-
-export interface MatchDecision {
-  score: number;
-  /** The tier the unchanged weights and thresholds give, before promotion and the window cap. */
-  scoredTier: MatchTier;
-  /** The tier ingestion acts on. */
-  tier: MatchTier;
-  /** True when `tier` is `high` only because a promotion rule lifted a `low` or `mid`. */
-  promotedByRule: boolean;
-  /** Which rule did it; `null` when `promotedByRule` is false. */
-  promotionRule: PromotionRule;
-  /** True when the pair is a stub repeat, whether or not the score alone already reached `high`. The
-   * link is then additive (never overwrites or deletes). */
-  stubRepeat: boolean;
-  venueMatch: boolean;
-  venueConflict: boolean;
 }
 
 /**

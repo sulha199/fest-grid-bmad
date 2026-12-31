@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decideMatchTier, evaluateStubRepeat, minScheduleDayDifference, type MatchScheduleLike, type MatchDecisionInput, type StubRepeatInput } from './match-scoring.js';
+import { decideMatchTier, evaluateStubRepeat } from './match-scoring.js';
+import { minScheduleDayDifference } from './match-signals.js';
+import type { MatchDecisionInput, MatchScheduleLike, StubRepeatInput } from './match-types.js';
 import {
   decideMatchTier as referenceDecideMatchTier,
   evaluateStubRepeat as referenceEvaluateStubRepeat,

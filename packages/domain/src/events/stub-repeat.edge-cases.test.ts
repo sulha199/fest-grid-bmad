@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateStubRepeat, type StubRepeatInput } from './match-scoring.js';
+import { evaluateStubRepeat } from './match-scoring.js';
+import type { StubRepeatInput } from './match-types.js';
 
 function input(overrides: Partial<StubRepeatInput> = {}): StubRepeatInput {
   return {

@@ -1,6 +1,6 @@
 import type { EventLink } from '@festgrid/shared-types';
 import { classifyQrPayload } from './classify-qr-payload.js';
-import { normalizeEventLinkUrl } from './match-scoring.js';
+import { normalizeEventLinkUrl } from './match-signals.js';
 import { sanitizeEventLinks } from './sanitize-event-links.js';
 import type { LinkRegistrationOptionDraft, RegistrationOptionDraft } from './select-registration-options.js';
 

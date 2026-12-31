@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { areNamesAutoLinkable, computeMatchScore, decideMatchTier, hasVenueConflict, minScheduleDayDifference } from './match-scoring.js';
+import { areNamesAutoLinkable, computeMatchScore, decideMatchTier, hasVenueConflict } from './match-scoring.js';
+import { minScheduleDayDifference } from './match-signals.js';
 
 test('minScheduleDayDifference ignores candidate schedules with a missing or unparseable date', () => {
   assert.equal(
