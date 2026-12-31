@@ -158,7 +158,7 @@ test('personalization-controls.ts: no discovery table written, no process.env, n
 });
 
 test('Mutation.resetPersonalization calls requireAuth first and the function, and runs no statement (AC 11)', () => {
-  const resolvers = find('schema/resolvers.ts');
+  const resolvers = find('schema/resolver-modules/discovery.ts');
   assert.ok(resolvers);
   assert.deepStrictEqual(resetResolverProblems(resolverBody(resolvers!.code, 'resetPersonalization')), []);
   const late = '    resetPersonalization: async (_, __, context) => {\n      check();\n      const authUser = requireAuth(context);\n      return resetPersonalization({});\n    },\n    other: async () => {},';
@@ -171,7 +171,7 @@ test('Mutation.resetPersonalization calls requireAuth first and the function, an
 });
 
 test('the settings resolver checks the session before the personalization branch and hands over with no raw statement (AC 11)', () => {
-  const resolvers = find('schema/resolvers.ts');
+  const resolvers = find('schema/resolver-modules/users.ts');
   assert.deepStrictEqual(settingsBranchProblems(resolverBody(resolvers!.code, 'updateUserSettings')), []);
   const wrap = (inner: string, cond = 'input.personalizationEnabled !== undefined && input.personalizationEnabled !== null') =>
     `    updateUserSettings: async () => {\n      const authUser = requireAuth(context);\n      if (${cond}) {\n${inner}\n      }\n    },\n    other: async () => {},`;
@@ -215,7 +215,7 @@ test('acceptConsent: one transaction, the lock first when personalization is ans
 test('both entry points use the one shared step, and the settings branch passes adultConfirmed (Story 17.1)', () => {
   const controls = find(CONTROLS)!.code;
   const accept = find(ACCEPT)!.code;
-  const resolvers = find('schema/resolvers.ts')!.code;
+  const resolvers = find('schema/resolver-modules/users.ts')!.code;
   assert.deepStrictEqual(sharedStepProblems(controls, accept, resolvers), []);
   assert.strictEqual(sharedStepProblems(controls.replace(/applyPersonalizationChange\(tx/g, 'other(tx'), accept, resolvers).length, 1);
   assert.strictEqual(sharedStepProblems(controls, accept.replace(/applyPersonalizationChange\(tx/g, 'other(tx'), resolvers).length, 1);

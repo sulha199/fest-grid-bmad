@@ -106,21 +106,25 @@ export function blendedRate(records: UsageRecord[]): number | undefined {
 /** A session with tokens and no recorded cost. */
 const unpriced = (r: UsageRecord): boolean => r.costUsd === 0 && totalTokens(r.modelUsage) > 0;
 
-/** One line per session (its latest record) and the total cost across sessions; `rate` (US$ per token) estimates the sessions with tokens and no cost. */
+/** Turns of all runs: unlike the token totals, `turns` counts one run only, so a resumed session's runs are added. */
+const totalTurns = (records: UsageRecord[]): number => records.reduce((n, r) => n + r.turns, 0);
+
+/** One line per session (its latest record, with the turns of all its runs) and the total cost across sessions; `rate` (US$ per token) estimates the sessions with tokens and no cost. */
 export function summarizeUsage(records: UsageRecord[], rate?: number): { lines: string[]; totalCostUsd: number; estimatedUsd: number; unpriced: number } {
-  const sessions = new Map<string, { labels: string[]; latest: UsageRecord }>();
+  const sessions = new Map<string, { labels: string[]; turns: number; latest: UsageRecord }>();
   for (const record of records) {
     const key = record.sessionId ?? record.label;
     const labels = sessions.get(key)?.labels ?? [];
     sessions.set(key, {
       labels: labels.includes(record.label) ? labels : [...labels, record.label],
+      turns: (sessions.get(key)?.turns ?? 0) + record.turns,
       latest: record,
     });
   }
   let totalCostUsd = 0;
   let estimatedUsd = 0;
   let unpricedCount = 0;
-  const lines = [...sessions.values()].map(({ labels, latest }) => {
+  const lines = [...sessions.values()].map(({ labels, turns, latest }) => {
     totalCostUsd += latest.costUsd;
     let note = "";
     if (unpriced(latest)) {
@@ -129,7 +133,7 @@ export function summarizeUsage(records: UsageRecord[], rate?: number): { lines: 
       if (est !== undefined) estimatedUsd += est;
       note = est === undefined ? " (cost not recorded: killed or errored run; no rate to estimate it)" : ` (cost not recorded: killed or errored run; estimated ~${est.toFixed(2)} at the batch's own rate)`;
     }
-    return `- ${labels.join(" + ")}: cost_usd=${latest.costUsd.toFixed(2)}${note} | ${formatModels(latest.modelUsage)}`;
+    return `- ${labels.join(" + ")}: turns=${turns} cost_usd=${latest.costUsd.toFixed(2)}${note} | ${formatModels(latest.modelUsage)}`;
   });
   return { lines, totalCostUsd, estimatedUsd, unpriced: unpricedCount };
 }
@@ -152,6 +156,7 @@ export function totalTokens(modelUsage: Record<string, ModelUsage>): number {
 export interface Group {
   lines: string[];
   sessions: number;
+  turns: number;
   /** Recorded cost. */
   costUsd: number;
   /** Cost estimated for sessions with tokens and no recorded cost. */
@@ -165,7 +170,7 @@ function group(records: UsageRecord[], rate?: number): Group {
   // summarizeUsage keeps the latest record of each session: the same rule gives the token total.
   const latest = latestPerSession(records);
   const tokens = latest.reduce((n, r) => n + totalTokens(r.modelUsage), 0);
-  return { lines, sessions: latest.length, costUsd: totalCostUsd, estimatedUsd, unpriced: unpricedCount, tokens };
+  return { lines, sessions: latest.length, turns: totalTurns(records), costUsd: totalCostUsd, estimatedUsd, unpriced: unpricedCount, tokens };
 }
 
 const M = (n: number) => `${(n / 1e6).toFixed(2)}M`;
@@ -200,7 +205,7 @@ export function usageReport(records: UsageRecord[], orchestrator: { line: string
   const est = (g: Group) => (g.unpriced ? ` (+ ~${usd(g.estimatedUsd)} estimated for ${g.unpriced} run(s) with tokens and no recorded cost)` : "");
   const out = [
     ...(children.sessions ? children.lines : ["- children: no usage records"]),
-    `- children total (create, dev, review, fix): sessions=${children.sessions} tokens=${M(children.tokens)} cost_usd=${usd(children.costUsd)}${est(children)}`,
+    `- children total (create, dev, review, fix): sessions=${children.sessions} turns=${children.turns} tokens=${M(children.tokens)} cost_usd=${usd(children.costUsd)}${est(children)}`,
     ...(deciders.sessions ? deciders.lines : []),
     `- deciders subtotal (overhead): calls=${deciders.sessions} tokens=${M(deciders.tokens)} cost_usd=${usd(deciders.costUsd)}${est(deciders)}`,
     orchestrator.line,

@@ -2,6 +2,7 @@ import test from 'node:test';
 import * as assert from 'node:assert';
 import { existsSync, readFileSync, readdirSync, statSync } from 'fs';
 import { join, relative, resolve, sep } from 'path';
+import { readResolverSources } from '../test-support/resolver-source.js';
 
 // AD-30 Rule 9 drift guard. A moderator's accept or reject of a pending `event_match_candidates`
 // suggestion is written in exactly two places: `merge-events.ts` (the ACCEPT flip inside
@@ -31,7 +32,6 @@ import { join, relative, resolve, sep } from 'path';
 const SRC_ROOT = resolve(process.cwd(), 'src');
 const EXPIRY_WRITER = join(SRC_ROOT, 'lib', 'events', 'expire-match-suggestions.ts');
 const ALLOWED_WRITERS = [join(SRC_ROOT, 'lib', 'events', 'merge-events.ts'), join(SRC_ROOT, 'lib', 'events', 'resolve-suggested-match.ts'), EXPIRY_WRITER];
-const RESOLVERS_FILE = join(SRC_ROOT, 'schema', 'resolvers.ts');
 
 function collectTsFiles(dir: string): string[] {
   const out: string[] = [];
@@ -128,10 +128,10 @@ test('only merge-events.ts, resolve-suggested-match.ts and the expiry writer upd
 const MUTATION_CALLS_SHARED_FN = /resolveSuggestedEventMatch:\s*async(?:(?!\n {4}\w+:\s*async)[\s\S])*?\bresolveSuggestedMatch\(/;
 
 test('the resolver resolves a suggestion through resolveSuggestedMatch() and does not merge inline', () => {
-  const source = stripComments(readFileSync(RESOLVERS_FILE, 'utf8'));
+  const source = stripComments(readResolverSources());
 
   assert.ok(MUTATION_CALLS_SHARED_FN.test(source), 'resolveSuggestedEventMatch must call resolveSuggestedMatch(); an import or a call elsewhere in the file does not count');
-  assert.ok(!/\bmergeEvents\b/.test(source), 'resolvers.ts must not reference mergeEvents (not even an aliased import); accept goes through resolveSuggestedMatch()');
+  assert.ok(!/\bmergeEvents\b/.test(source), 'the resolvers must not reference mergeEvents (not even an aliased import); accept goes through resolveSuggestedMatch()');
 });
 
 // `resolved_via` / `performed_via` say whether a person or the AI reviewer decided. Only server code (the apply script)
@@ -139,9 +139,9 @@ test('the resolver resolves a suggestion through resolveSuggestedMatch() and doe
 const VIA_MARKERS = /\bvia\s*[:,}]|\[\s*['"`]via['"`]\s*\]|\bai_skill\b|\bresolvedVia\b|\bperformedVia\b|\bresolved_via\b|\bperformed_via\b/;
 
 test('the GraphQL resolvers never pass or write the dedup `via` flag', () => {
-  const source = stripComments(readFileSync(RESOLVERS_FILE, 'utf8'));
+  const source = stripComments(readResolverSources());
 
-  assert.ok(!VIA_MARKERS.test(source), 'resolvers.ts must not pass via, ai_skill, resolvedVia or performedVia: the flag is set by server-side callers of resolveSuggestedMatch() only');
+  assert.ok(!VIA_MARKERS.test(source), 'the resolvers must not pass via, ai_skill, resolvedVia or performedVia: the flag is set by server-side callers of resolveSuggestedMatch() only');
   assert.ok(VIA_MARKERS.test('resolveSuggestedMatch(tx, { id, action, moderatorId, via: input.via })'), 'a via argument is caught');
   assert.ok(VIA_MARKERS.test("set({ resolvedVia: 'ai_skill' })"), 'a direct write is caught');
   assert.ok(VIA_MARKERS.test('resolveSuggestedMatch(tx, { id, action, moderatorId, via })'), 'the shorthand property is caught');
@@ -277,7 +277,7 @@ test('the apply bridge and the export never mention a note: their input is publi
 });
 
 test('the resolver passes clues and note to resolveSuggestedMatch and to nothing that prints', () => {
-  const source = stripComments(readFileSync(RESOLVERS_FILE, 'utf8'));
+  const source = stripComments(readResolverSources());
   const block = /resolveSuggestedEventMatch:\s*async(?:(?!\n {4}\w+:\s*async)[\s\S])*/.exec(source)?.[0] ?? '';
   assert.ok(/clues,\s*note\s*\}\)/.test(block), 'the resolver must hand clues and note to resolveSuggestedMatch');
   assert.ok(!/\bconsole\b|\blogger\b/.test(block), 'the resolver must not print anything');

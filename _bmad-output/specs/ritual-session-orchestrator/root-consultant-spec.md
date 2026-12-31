@@ -173,6 +173,11 @@ handshake of the spike records the first two; the third is tested by compacting 
 - **Ledger.** `_bmad-output/implementation-artifacts/slice-ledgers/<slice-id>.md`, committed. The root appends one entry per finished
   story: id and title, what it introduced that others may touch (table, export, ratchet, flag, decision), follow-ups still open, and
   the commit range. Short on purpose; it is the only cross-story context a reviewer receives.
+- **Usage** (owner, 2026-12-31). `slice-ledgers/<slice-id>-usage.md`, committed by the pipeline after each story and when the run stops or finishes,
+  because the mailbox is gone with the root's container. One section per mailbox (`usage-report.ts`): every child and decider, the root session
+  and the lines changed. It is not part of the ledger, so a reviewer does not get it as context. A failed write is logged and does not stop the run.
+- **Checks inside a child** (owner, 2026-12-31). A dev or quick-dev child of a pipeline run tests the touched packages per task and runs full
+  tests, lint and build once after its last task, not after every task (`child-defaults.ts`, `RITUAL_PIPELINE`). The pipeline's own checks are unchanged.
 - **Per story.** `bmad-code-review` as today, fresh context, and it reads the ledger. A cross-story check is added to that review only
   when the story touches a shared surface (`packages/database/migrations/`, `packages/shared-types`, GraphQL schema, `packages/domain`) or the
   ledger shows an overlap.

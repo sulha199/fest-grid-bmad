@@ -64,6 +64,21 @@ export function ledgerEntry(i: EntryInput): string {
   return lines.join("\n") + "\n";
 }
 
+/** Token usage of a slice, apart from the ledger: a reviewer reads the ledger and has no use for costs. */
+export const usagePath = (slice: string) => `${LEDGER_DIR}/${slice}-usage.md`;
+
+/** Puts the section of one mailbox into the usage file: replaced when it is there, appended when it is new. */
+export function setUsageSection(text: string, slice: string, id: string, section: string): string {
+  const head = text.trim()
+    ? text
+    : `# Usage of slice ${slice}\n\nWritten by the pipeline (tokens of every child and decider, and of the root session). One section per mailbox, that is per root container; costs marked "~" or "estimate" are not bills.\n`;
+  const parts = head.split(/^(?=## Mailbox )/m);
+  const at = parts.findIndex((p) => p.startsWith(`## Mailbox ${id}\n`));
+  if (at === -1) parts.push(section);
+  else parts[at] = section;
+  return parts.map((p) => p.replace(/\n*$/, "\n")).join("\n");
+}
+
 /** Adds `entry` for `story` once per batch: a resumed run leaves the file as it is, a later part batch of the same story adds its own. */
 export function addLedgerEntry(text: string, slice: string, story: string, batch: string, entry: string): string {
   const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

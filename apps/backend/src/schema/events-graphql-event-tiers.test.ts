@@ -9,6 +9,7 @@ import { resolvers, toServedEventTiers, resolveFromPriceToday } from './resolver
 import { db } from '../db/client.js';
 import { events, schedules } from '@festgrid/database';
 import { EVENT_TIER_AUDIENCES, EVENT_TIER_KINDS, resolveTodayISO, type EventTier } from '@festgrid/domain';
+import { readResolverSources } from '../lib/test-support/resolver-source.js';
 
 /**
  * Story 12.6 Part B (AC 15, owner gate 2026-12-24): `Event.eventTiers` and `Event.fromPrice`, on real Postgres. Tiers come from the stored jsonb
@@ -272,8 +273,8 @@ test('Event.eventTiers and Event.fromPrice (Story 12.6 Part B)', async (t) => {
   });
 });
 
-test('every events select in resolvers.ts carries the fromPrice dependencies (Report.event, restoreEvent, undoEventMerge and the batched path included)', () => {
-  const source = fs.readFileSync(path.join(schemaDir, 'resolvers.ts'), 'utf8');
+test('every events select in the resolvers carries the fromPrice dependencies (Report.event, restoreEvent, undoEventMerge and the batched path included)', () => {
+  const source = readResolverSources();
   const calls = [...source.matchAll(/buildOptimizedDrizzleSelect\(\s*events\b/g)];
   assert.ok(calls.length >= 6, `expected the events selects to be found, got ${calls.length}`);
   for (const call of calls) {

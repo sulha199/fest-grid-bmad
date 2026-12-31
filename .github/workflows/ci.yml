@@ -506,6 +506,10 @@ jobs:
       - name: Backlog ID rules (check 17)
         run: python scripts/backlog-check.py --only 17
 
+      # Every story child loads the two large rule files, so their size is paid on every request.
+      - name: Project rules stay short
+        run: python scripts/project-rules-check.py
+
   db-migrate:
     name: Database Migrations
     needs: [ci, e2e, changes, lint-build, workspace-tests, infrastructure-tests, backend-tests, e2e-run]

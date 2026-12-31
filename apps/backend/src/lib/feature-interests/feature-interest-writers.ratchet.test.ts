@@ -173,7 +173,7 @@ test('the scan reads the right root', () => {
   assert.strictEqual(relative(REPO_ROOT, ROOT).split(sep).join('/'), ROOT_RELATIVE);
   assert.ok(files.length > SCAN_FLOOR, `the scan found only ${files.length} files: the root is wrong`);
   assert.ok(files.every((f) => f.path.startsWith(`${ROOT_RELATIVE}/`)), 'every scanned file is under the root');
-  for (const known of [STORE, SYNC, SCOUT_STORE, 'apps/backend/src/schema/resolvers.ts']) assert.ok(files.some((f) => f.path === known), `the scan reaches ${known}`);
+  for (const known of [STORE, SYNC, SCOUT_STORE, 'apps/backend/src/schema/resolver-modules/users.ts']) assert.ok(files.some((f) => f.path === known), `the scan reaches ${known}`);
 });
 
 test('only feature-interest-store.ts writes feature_interests', () => {

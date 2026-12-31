@@ -4,6 +4,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
 import { parse, Kind, type FieldDefinitionNode, type TypeNode } from 'graphql';
+import { resolvers as runtimeResolvers } from './resolvers.js';
+import { resolverSourceFiles } from '../lib/test-support/resolver-source.js';
 
 // AD-7 drift guard: the authorization surface of the GraphQL API.
 //
@@ -12,11 +14,13 @@ import { parse, Kind, type FieldDefinitionNode, type TypeNode } from 'graphql';
 // a new Query or Mutation that forgot the call shipped an open endpoint and no test failed. This is a
 // source-scan ratchet, in the style of `events-postid-write-ratchet.test.ts` and
 // `no-vendor-call-bypasses-wrapper.ratchet.test.ts`, run on the TypeScript AST of
-// `src/schema/resolvers.ts` instead of on regexes so reformatting cannot hide a violation.
+// `src/schema/resolvers.ts` and the modules it spreads into `Query`/`Mutation` (`src/schema/resolver-modules/`),
+// instead of on regexes so reformatting cannot hide a violation.
 //
 // What it guarantees, for every root field of the merged schema (the same `.graphql` files `server.ts`
 // reads):
-//   1. A resolver exists for it, written inline in `resolvers.ts` where this test can see it.
+//   1. A resolver exists for it, written inline in a resolver module where this test can see it, and the
+//      scanned fields are exactly the fields of the `resolvers` object the server runs.
 //   2. Unless it is on PUBLIC_ROOT_FIELDS or OPTIONAL_AUTH_ROOT_FIELDS below, the resolver calls
 //      `requireAuth`/`requireModerator` on a straight-line statement and before its first `await`, so a
 //      mutation cannot write before it knows who is calling. "Straight-line" is checked on the shape of
@@ -151,11 +155,11 @@ const OPTIONAL_AUTH_ROOT_FIELDS: Record<string, Exception> = {
  * these entries. Do not add to this list: call `requireAuth`/`requireModerator`.
  */
 const HAND_ROLLED_USER_READS: Record<string, Exception> = {
-  'src/schema/resolvers.ts#Query.event': {
+  'src/schema/resolver-modules/events.ts#Query.event': {
     reason: 'Optional moderator view: `context.user?.role === "moderator"` widens visibility, never narrows access.',
     source: 'AD-8; Story 3.6u',
   },
-  'src/schema/resolvers.ts#Query.eventBySlug': {
+  'src/schema/resolver-modules/events.ts#Query.eventBySlug': {
     reason: 'Same optional moderator view as Query.event.',
     source: 'AD-8; AD-16',
   },
@@ -277,6 +281,34 @@ type RootResolver = {
   fn: ts.FunctionLikeDeclaration | null; // null when the resolver is not an inline function
 };
 
+/**
+ * The object literal behind `...eventsQueries`: the `const` of that name (with or without `satisfies`) in
+ * the module the composing file imports it from. Anything else throws, so no field can be composed in
+ * from a place this scan does not read.
+ */
+function spreadObject(sf: ts.SourceFile, spread: ts.SpreadAssignment): ts.ObjectLiteralExpression {
+  const name = spread.expression.getText();
+  const from = sf.statements.find(
+    (s): s is ts.ImportDeclaration =>
+      ts.isImportDeclaration(s) &&
+      !!s.importClause?.namedBindings &&
+      ts.isNamedImports(s.importClause.namedBindings) &&
+      s.importClause.namedBindings.elements.some((e) => e.name.text === name),
+  );
+  assert.ok(from, `\`...${name}\` is not an import, so this scan cannot read it`);
+  const spec = (from.moduleSpecifier as ts.StringLiteral).text;
+  const module = parseSource(path.resolve(path.dirname(sf.fileName), spec.replace(/\.js$/, '.ts')));
+  for (const stmt of module.statements) {
+    if (!ts.isVariableStatement(stmt)) continue;
+    for (const decl of stmt.declarationList.declarations) {
+      if (!ts.isIdentifier(decl.name) || decl.name.text !== name || !decl.initializer) continue;
+      const value = ts.isSatisfiesExpression(decl.initializer) ? decl.initializer.expression : decl.initializer;
+      if (ts.isObjectLiteralExpression(value)) return value;
+    }
+  }
+  throw new Error(`\`${name}\` is not an object literal in ${spec}`);
+}
+
 function collectRootResolvers(sf: ts.SourceFile): Map<string, RootResolver> {
   const resolversObject = findResolversObject(sf);
   const map = new Map<string, RootResolver>();
@@ -285,9 +317,11 @@ function collectRootResolvers(sf: ts.SourceFile): Map<string, RootResolver> {
       (p): p is ts.PropertyAssignment => ts.isPropertyAssignment(p) && propertyName(p.name) === root,
     );
     if (!rootProp || !ts.isObjectLiteralExpression(rootProp.initializer)) continue;
-    for (const prop of rootProp.initializer.properties) {
-      if (!prop.name) continue;
+    const members = rootProp.initializer.properties.flatMap((p) => (ts.isSpreadAssignment(p) ? [...spreadObject(sf, p).properties] : [p]));
+    for (const prop of members) {
+      assert.ok(prop.name, `a spread inside a resolver module cannot be scanned (${root})`);
       const key = `${root}.${propertyName(prop.name)}`;
+      assert.ok(!map.has(key), `${key} is defined twice: the later spread would silently replace the earlier one`);
       let fn: ts.FunctionLikeDeclaration | null = null;
       if (ts.isMethodDeclaration(prop)) fn = prop;
       else if (ts.isPropertyAssignment(prop) && (ts.isArrowFunction(prop.initializer) || ts.isFunctionExpression(prop.initializer))) fn = prop.initializer;
@@ -455,9 +489,14 @@ function listSourceFiles(dir: string): string[] {
 function enclosingRootField(node: ts.Node): string {
   let member: ts.ObjectLiteralElementLike | null = null;
   for (let cur: ts.Node | undefined = node; cur; cur = cur.parent) {
-    if (ts.isObjectLiteralExpression(cur) && cur.parent && ts.isPropertyAssignment(cur.parent)) {
-      const root = propertyName(cur.parent.name);
-      if ((ROOTS as readonly string[]).includes(root) && member?.name) return `${root}.${propertyName(member.name)}`;
+    if (ts.isObjectLiteralExpression(cur) && cur.parent) {
+      // `Query: { ... }` in the composing file, or `{ ... } satisfies NonNullable<Resolvers['Query']>` in a module.
+      const root = ts.isPropertyAssignment(cur.parent)
+        ? propertyName(cur.parent.name)
+        : ts.isSatisfiesExpression(cur.parent)
+          ? ROOTS.find((r) => (cur!.parent as ts.SatisfiesExpression).type.getText() === `NonNullable<Resolvers['${r}']>`)
+          : undefined;
+      if (root && (ROOTS as readonly string[]).includes(root) && member?.name) return `${root}.${propertyName(member.name)}`;
     }
     if (ts.isMethodDeclaration(cur) || ts.isPropertyAssignment(cur)) member = cur;
   }
@@ -600,12 +639,19 @@ test('AD-7 authorization-surface ratchet', async (t) => {
   await t.test('the scan is not vacuous: it sees the whole schema and both root types', () => {
     assert.ok(schemaFields.Query.length >= 30, `expected 30+ Query fields, found ${schemaFields.Query.length}`);
     assert.ok(schemaFields.Mutation.length >= 40, `expected 40+ Mutation fields, found ${schemaFields.Mutation.length}`);
-    assert.ok(resolvers.size >= 80, `expected 80+ root resolvers in resolvers.ts, found ${resolvers.size}`);
+    assert.ok(resolvers.size >= 80, `expected 80+ root resolvers, found ${resolvers.size}`);
   });
 
-  await t.test('every Query/Mutation field has an inline resolver in resolvers.ts, and none is left over', () => {
+  await t.test('the scan sees exactly the root fields the server runs', () => {
+    for (const root of ROOTS) {
+      const scanned = [...resolvers.keys()].filter((key) => key.startsWith(`${root}.`)).map((key) => key.slice(root.length + 1));
+      assert.deepStrictEqual(scanned.sort(), Object.keys(runtimeResolvers[root] ?? {}).sort(), `${root}: the scan and the runtime object differ`);
+    }
+  });
+
+  await t.test('every Query/Mutation field has an inline resolver, and none is left over', () => {
     const missing = schemaKeys.filter((key) => !resolvers.has(key));
-    none(missing, 'Schema root field with no resolver in src/schema/resolvers.ts (the auth scan cannot see it; define it inline there):');
+    none(missing, 'Schema root field with no resolver in src/schema/resolver-modules/ (the auth scan cannot see it; define it inline there):');
 
     const orphans = [...resolvers.keys()].filter((key) => !schemaKeys.includes(key));
     none(orphans, 'Resolver for a root field that is not in any .graphql file (dead code, or the schema edit is missing):');
@@ -661,7 +707,7 @@ test('AD-7 authorization-surface ratchet', async (t) => {
     none(problems, 'OPTIONAL_AUTH_ROOT_FIELDS is out of date:');
   });
 
-  await t.test('requireAuth and requireModerator are declared once, in lib/auth/context.ts, and resolvers.ts imports them from there', () => {
+  await t.test('requireAuth and requireModerator are declared once, in lib/auth/context.ts, and the resolvers import them from there', () => {
     const declared: string[] = [];
     for (const file of listSourceFiles(srcDir)) {
       if (file === authModulePath) continue;
@@ -672,13 +718,26 @@ test('AD-7 authorization-surface ratchet', async (t) => {
     none(declared, 'A second declaration of requireAuth/requireModerator shadows the sanctioned one (AD-7 Rule 3):');
 
     const imported = new Set<string>();
-    for (const stmt of sf.statements) {
-      if (ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier) && stmt.moduleSpecifier.text === '../lib/auth/context.js') {
-        const bindings = stmt.importClause?.namedBindings;
-        if (bindings && ts.isNamedImports(bindings)) bindings.elements.forEach((e) => imported.add(e.name.text));
+    for (const file of resolverSourceFiles()) {
+      const module = parseSource(path.join(srcDir, file));
+      const fromAuth = new Set<string>();
+      for (const stmt of module.statements) {
+        if (ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier) && /^(\.\.\/)+lib\/auth\/context\.js$/.test(stmt.moduleSpecifier.text)) {
+          const bindings = stmt.importClause?.namedBindings;
+          if (bindings && ts.isNamedImports(bindings)) bindings.elements.forEach((e) => fromAuth.add(e.getText()));
+        }
       }
+      const walk = (n: ts.Node) => {
+        if (isAuthCall(n)) {
+          const helper = (n.expression as ts.Identifier).text;
+          assert.ok(fromAuth.has(helper), `${file} must import ${helper} from lib/auth/context.js`);
+        }
+        ts.forEachChild(n, walk);
+      };
+      walk(module);
+      fromAuth.forEach((name) => imported.add(name));
     }
-    for (const helper of AUTH_HELPERS) assert.ok(imported.has(helper), `resolvers.ts must import ${helper} from '../lib/auth/context.js'`);
+    for (const helper of AUTH_HELPERS) assert.ok(imported.has(helper), `no resolver file imports ${helper} from lib/auth/context.js`);
   });
 
   await t.test('no resolver reads context.user itself, except the listed optional-moderator views (AD-7 Rule 3)', () => {
