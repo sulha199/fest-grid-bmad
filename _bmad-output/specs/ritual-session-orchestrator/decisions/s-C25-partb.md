@@ -46,3 +46,7 @@ applies here is repeated below.
 - A red check, a review layer that did not run or a merge conflict that no rule covers is not merged over; the root reports it. A check or manual verification that was not run is reported as not done.
 - When the story is done the root goes on to Story 16.12 (slice C26) in the same mode, in a new session if the context has grown too large. Its pull request is merged "when the Scout page works in production": the root asks the owner to confirm that first, unless it can verify it itself. (owner, 2026-12-30)
 - Merge conflicts with `master` in `backlog.yaml` (keep all rows) and in the story file of 16.11 (keep the branch's newer file) are resolved without asking. (owner, 2026-12-30: "Ya, juga seterusnya")
+
+### Extra follow-up round, 2026-12-31 (root, on the owner's autopilot delegation)
+
+- The open patch items of "Review Findings (round 2)" of part B are fixed in one extra follow-up round (`--extra-followup 16.11`), followed by one third review. They are text, small robustness and test hardening; none changes an acceptance criterion, the scope, the architecture or a recorded decision. The missing visual audit of B7 stays recorded as not done. (root, under "Autopilot for slice C25")
