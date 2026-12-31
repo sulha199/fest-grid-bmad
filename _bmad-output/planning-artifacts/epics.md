@@ -8314,6 +8314,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** everything the old name, performers and location condition matched is still matched (parity test), and a negated leaf keeps events with no location.
 *   **And** `explain-events-queries.ts` shows the indexes used by the real list query; the measured times for a rare, a common and a two-character word are written in the Completion Notes.
 *   **And** nothing a current client sends changes its result.
+*   **And** the same migration adds `schedules.title` to the `schedules` UPDATE trigger of the catalogue version and to `CATALOGUE_CHANGE_COLUMNS` (AD-71 rule 5 as amended by the owner, 2026-12-31). The `textSearch` field-map entry exposes the columns it reads, or `catalogue-version.columns.test.ts` calls its descriptor with a sample value and walks the SQL it returns, so the column test sees `schedules.title` (a `matchCondition` closure is invisible to it today) *(readiness G3-1)*.
 
 **Depends on:** none. **Note:** API only. It must be deployed before 18.2 is merged (AD-77 rule 5).
 
@@ -8329,6 +8330,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** a match in a schedule that is not an event day (for example a registration) finds the event but does not change which dates the time choices and the order use: those stay the event-day display dates (AD-58).
 *   **And** the placeholder reads "Search events, schedules, places…" / "Cari acara, jadwal, tempat…"; result cards are unchanged and do not say what matched.
 *   **And** the search end-to-end specs cover a schedule name and a performer of a schedule that is not the main one.
+*   **And** `SCOUT_CONDITION_FIELDS` lists `textSearch` in place of `eventName`, `performers` and `location`, and `catalogue-version.columns.test.ts` passes; the same pull request raises `EVENT_SEARCH_RULES_VERSION` by 1 (AD-71 rule 3), so every Scout list stored on a device rebuilds once. The few minutes between the API and web deploys are accepted; no rules token goes into `buildScoutListKey` (owner, 2026-12-31) *(readiness G3-1)*.
 
 **Depends on:** 18.1 deployed.
 
@@ -8346,6 +8348,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** every header time condition, Today included, is wrapped in a one-child `or`, so the list keeps the default order (FR162) with running events first; a test asserts that no header value pins an exact date. The calendar's own day fetch is unchanged, and a calendar view hides the time choices as today.
 *   **And** only Any and Today read a Discovery bucket; Tomorrow, Weekend and a date show the date-ordered list, and no unknown value falls through to Any.
 *   **And** the server still builds and serves the Next 7 days bucket for older clients (`IDEA-261230-n7d`).
+*   **And** moving the weekend rule leaves Scout's conditions unchanged: the Scout builder tests pass without edits *(readiness G3-2)*.
 
 **Depends on:** 18.2 (same builder). **Note:** changes today's behaviour of "Today" combined with a search or filter (owner, 2026-12-30).
 
@@ -8366,8 +8369,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** the panel is on the `Overlay-modal` tier, a modal dialog on a phone (focus inside, page behind inert, focus returned on close); popups open above it, a toast shown while it is open is visible, and the drawer's `aboveChrome` use is removed (AD-33, AD-79 rule 3).
 *   **And** controls are at least 44 px, icon buttons have spoken names and the result count is announced.
 *   **And** the look follows the mockup; the parity frames and end-to-end helpers of the old drawer are replaced; Back and the keyboard are checked on a real phone before merge.
+*   **And** the analytics events `search_submitted` (sent on submit, never per keystroke) and `filter_applied`, today sent only from Discovery's `home-content.tsx`, keep their names and properties; a new event carries no typed text, or it gets the `CLAUDE.md` section 8 check *(readiness G3-3)*.
 
-**Depends on:** 18.3.
+**Depends on:** 18.3. Once Story 16.12 has merged, `/feed` is for moderators only, so the Feed end-to-end tests sign in as a moderator *(readiness G3-4)*.
 
 ### Story 18.5: Make location, event type and topic easy to choose
 
