@@ -18,7 +18,7 @@ Object.defineProperty(window, "matchMedia", {
   value: vi.fn().mockImplementation((query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), onchange: null, dispatchEvent: vi.fn() })),
 });
 
-import { screen, cleanup } from '@testing-library/react';
+import { screen, cleanup, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, afterEach, beforeAll, afterAll } from 'vitest';
 import { describeViolations, wcagViolations } from './axe-helper';
@@ -76,6 +76,21 @@ describe('WCAG automated ratchet: the real Scout page (Story 16.10)', () => {
     renderScoutPage();
     await userEvent.click(await screen.findByRole('button', { name: 'Add a filter PRO' }));
     await screen.findByRole('dialog');
+    await expectClean();
+  });
+
+  it('the bell popup open, for a bell that is off and for a bell that is on, and the page with a bell on', async () => {
+    arrange('bell-on');
+    renderScoutPage();
+    await screen.findByText('Notifications are waiting for the feature');
+    await expectClean();
+    await userEvent.click(await screen.findByRole('button', { name: 'Notifications for filter 1, PRO' }));
+    await screen.findByRole('dialog');
+    await expectClean();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(await screen.findByRole('button', { name: 'Notifications for filter 2, PRO' }));
+    expect(within(await screen.findByRole('dialog')).getByRole('switch')).toBeChecked();
     await expectClean();
   });
 });

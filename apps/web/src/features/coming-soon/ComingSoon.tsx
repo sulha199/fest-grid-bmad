@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import { ComingSoonDialog } from '@festgrid/ui';
 import type { ComingSoonFeatureId, ComingSoonSurface } from '@festgrid/shared-types';
@@ -98,6 +98,19 @@ export function ComingSoon({ featureId, surface, open, onOpenChange, title, desc
     trackComingSoonOpened(idsRef.current);
   }, [shown]);
 
+  // The caller's place first; when it finds none, the element that had focus at opening (a getter, read at close).
+  const returnFocusTo = useMemo<RefObject<HTMLElement | null>>(
+    () => ({
+      get current(): HTMLElement | null {
+        const own = restoreFocusTo?.current;
+        if (own?.isConnected) return own;
+        const opener = openerRef.current;
+        return opener?.isConnected ? opener : null;
+      },
+    }),
+    [restoreFocusTo],
+  );
+
   const inFlight = useRef(false);
   const sourceRef = useRef(source);
   sourceRef.current = source;
@@ -125,7 +138,7 @@ export function ComingSoon({ featureId, surface, open, onOpenChange, title, desc
       interested={source.interested}
       interestStatus={source.status}
       onInterestedChange={(next) => void handleChange(next)}
-      returnFocusTo={restoreFocusTo ?? openerRef}
+      returnFocusTo={returnFocusTo}
       labels={{
         proBadge: t('proBadge'),
         switchLabel: t('switchLabel'),

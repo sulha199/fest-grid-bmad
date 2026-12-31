@@ -95,7 +95,7 @@ export function ScoutContent() {
   const { deleteUnreadable, isDeleting } = useDeleteUnreadableFilter()
   const capText = useComingSoonFeatureText("scout_extra_filter")
   const bellText = useComingSoonFeatureText(SCOUT_BELL_FEATURE_ID)
-  const bell = useScoutBell(filtersState.filters)
+  const bell = useScoutBell(filtersState.filters, () => restoreFocusRef.current)
 
   // Saved places as the hook wants them (coordinates of the ACTIVE ones); `null` while they load. A place removed since the filter was made
   // is absent, so its filter gets `SAVED_LOCATION_MISSING` from the hook.
@@ -508,6 +508,8 @@ export function ScoutContent() {
     )
   }
 
+  const editorBellFilter = editor.filter ? (readableFilters.find((f) => f.id === editor.filter?.id) ?? null) : null
+
   return (
     <PageContainer>
       {header}
@@ -543,15 +545,14 @@ export function ScoutContent() {
         filterNumber={editor.number}
         restoreFocusTo={restoreFocusRef}
         bell={
-          editor.filter
-            ? bell.bellFor(readableFilters.find((f) => f.id === editor.filter?.id) ?? editor.filter, editor.number, "scout_filter_editor")
-            : undefined
+          // Only while the filter is still in the readable list: a deleted or unreadable one has no bell (a press would be NOT_FOUND).
+          editorBellFilter ? bell.bellFor(editorBellFilter, editor.number, "scout_filter_editor") : undefined
         }
       />
       {/* The bell's popup (Story 16.11): ONE per page, a sibling of the editor sheet, for the filter whose bell was pressed. Nothing is sent to anyone. */}
       <ComingSoon
         featureId={SCOUT_BELL_FEATURE_ID}
-        surface={bell.open?.surface ?? "scout_filter_row"}
+        surface={bell.surface}
         open={bell.open !== null}
         onOpenChange={bell.setOpen}
         title={bellText.title}

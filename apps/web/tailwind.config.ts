@@ -132,7 +132,7 @@ const config = {
           "12%": { transform: "translate(1px, 1px)", boxShadow: "1px 1px 0 0 hsl(var(--ink))" },
           "18%": { transform: "translate(0, 0)", boxShadow: "4px 4px 0 0 hsl(var(--ink))" },
         },
-        // Story 16.11: the bell of a Scout filter rings while its request is on (used with `motion-safe:` only).
+        // Story 16.11: the bell of a Scout filter rings twice, 3.2 s in all, when it is drawn on (WCAG 2.2.2: not endless; used with `motion-safe:` only).
         "bell-ring": {
           "0%, 100%": { transform: "rotate(0deg)" },
           "15%": { transform: "rotate(14deg)" },
@@ -154,7 +154,7 @@ const config = {
         "heartbeat": "heartbeat 1.2s ease-in-out infinite",
         "cta-stamp": "cta-stamp 4.2s ease-in-out infinite",
         "cta-wiggle": "cta-wiggle 0.38s ease-in-out",
-        "bell-ring": "bell-ring 1.6s ease-in-out infinite",
+        "bell-ring": "bell-ring 1.6s ease-in-out 2",
       },
     },
   },

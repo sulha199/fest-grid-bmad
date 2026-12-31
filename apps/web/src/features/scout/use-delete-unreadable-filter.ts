@@ -10,7 +10,7 @@ import { SoftDeleteAction, useDeleteScoutFilterMutation, type GetMyScoutFiltersQ
 import { readScoutFilterError } from './scout-filter-error';
 import { trackComingSoonChange } from '@/features/coming-soon/coming-soon-analytics';
 import { toChange } from '@/features/coming-soon/use-feature-interest';
-import { applyBellInterestChange, SCOUT_BELL_FEATURE_ID } from './scout-bell-cache';
+import { followBellEntryChange } from './scout-bell-cache';
 import { SCOUT_FILTERS_QUERY_KEY } from './use-scout-filters';
 
 /**
@@ -32,20 +32,6 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string) =>
     void queryClient.invalidateQueries({ queryKey: SCOUT_FILTERS_QUERY_KEY });
   }, [queryClient]);
 
-  // The stored bell entry followed the delete or the restore (Story 16.11, B4): the cache follows and one event is sent; `UNCHANGED` sends none.
-  const followEntry = useCallback(
-    (answer: string) => {
-      try {
-        const change = toChange(answer);
-        applyBellInterestChange(queryClient, change);
-        trackComingSoonChange(change, { featureId: SCOUT_BELL_FEATURE_ID, surface: 'scout_filter_row' });
-      } catch {
-        // best effort: the delete or restore is already done
-      }
-    },
-    [queryClient],
-  );
-
   const deleteUnreadable = useCallback(
     async (id: string) => {
       if (inFlight.current.has(id)) return;
@@ -53,7 +39,7 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string) =>
       setDeleting((count) => count + 1);
       try {
         const deleted = await mutateAsync({ id, action: SoftDeleteAction.Delete });
-        followEntry(deleted.deleteScoutFilter.interestChange);
+        await followBellEntryChange(queryClient, () => deleted.deleteScoutFilter.interestChange);
       } catch (err) {
         const failure = readScoutFilterError(err);
         // Already gone elsewhere: nothing to undo, the refreshed list drops the row. Any other failure says so.
@@ -81,7 +67,7 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string) =>
           async () => {
             try {
               const restored = await mutateAsync({ id, action: SoftDeleteAction.Restore });
-              followEntry(restored.deleteScoutFilter.interestChange);
+              await followBellEntryChange(queryClient, () => restored.deleteScoutFilter.interestChange);
               invalidate();
             } catch (err) {
               const failure = readScoutFilterError(err);
@@ -97,7 +83,7 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string) =>
         // the toast is the only thing that failed; the filter is deleted
       }
     },
-    [mutateAsync, queryClient, invalidate, markPending, followEntry, t],
+    [mutateAsync, queryClient, invalidate, markPending, t],
   );
 
   return { deleteUnreadable, isDeleting: deleting > 0 };

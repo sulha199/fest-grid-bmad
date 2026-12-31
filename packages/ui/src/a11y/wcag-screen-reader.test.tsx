@@ -1094,6 +1094,10 @@ describe('screen reader: Scout filter bell (Story 16.11)', () => {
     const bellSpeech = log.filter((p) => p.includes('Notifications for filter 1, PRO'));
     expect(bellSpeech.length).toBeGreaterThan(0);
     expect(bellSpeech.some((p) => p.startsWith('button, Notifications for filter 1, PRO'))).toBe(true);
+    // The waiting line is spoken once as text: the description of the button is not a second reading of the page.
+    // The virtual reader loops: one pass is the entries before the first one comes round again. In it the line is its own text once; on the button it is the description.
+    const pass = log.slice(0, log.indexOf(log[0], 1));
+    expect(pass.filter((p) => p === 'Notifications are waiting for the feature')).toHaveLength(1);
     expect(log.some((p) => p === 'PRO')).toBe(false); // the visual mark is aria-hidden: only the name says PRO
     expect(log.some((p) => p.includes('graphics-document'))).toBe(false);
     expect(screen.getByRole('button', { name: /Notifications/ })).toHaveAttribute('aria-pressed', 'true');

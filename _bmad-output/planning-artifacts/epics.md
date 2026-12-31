@@ -8158,7 +8158,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Given** a filter row or the open editor of a saved filter, **then** the bell opens the popup for `scout_filter_notification`, whose switch shows and changes **that** filter's bell through `setScoutFilterNotification`. Nothing is sent to anyone.
 *   **And** the entry in `feature_interests` exists exactly while the user has an active filter with its bell on: created by the first bell on, removed by the last bell off, by deleting that filter and created again by its undo; tested also for two changes at once (AD-74 rule 5).
 *   **And** `coming_soon_subscribed` and `coming_soon_unsubscribed` are sent once for the entry, not per bell, also after a delete or an undo.
-*   **And** on and off differ in shape, fill and a line of text ("Notifikasi menunggu fitur"), and the bell has one fixed spoken name with the filter's number and `aria-pressed`; the row and the bell are two separate controls.
+*   **And** on and off differ in shape, fill and a line of text ("Notifikasi menunggu fitur"), and the bell has one fixed spoken name with the filter's number, the PRO mark and `aria-pressed` ("Notifications for filter N, PRO"; the visible mark `PRO` is hidden from the accessibility tree so the name is read once); the row and the bell are two separate controls. The PRO mark is an addition to the approved mockup `04-bell-on-off.png`, which shows a plain bell (owner, 2026-12-30; see UX `EXPERIENCE.md` "Bell states", PRD FR164 and contracts 8.4).
 
 **Shared contracts:** sections 7, 8.4, 9 and 10.
 

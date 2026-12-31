@@ -78,7 +78,7 @@ Jika Anda pemilik konten yang tampil di FestDaily, penyelenggara acara yang terd
 
 ## 10. Ketersediaan dan perubahan Layanan
 
-Saat ini Layanan dapat digunakan secara gratis. Layanan dapat berubah, memiliki batas pemakaian, terganggu, atau dihentikan. Fitur bertanda "segera hadir" belum tersedia. Akun gratis menyimpan paling banyak tiga filter Scout; lebih dari itu diumumkan segera hadir. Setiap filter Scout memiliki lonceng bertanda PRO: menyalakannya hanya mencatat bahwa Anda ingin dikabari tentang acara baru yang cocok dengan filter itu. Notifikasi belum tersedia dan belum ada yang dikirim.
+Saat ini Layanan dapat digunakan secara gratis. Layanan dapat berubah, memiliki batas pemakaian, terganggu, atau dihentikan. Fitur bertanda "segera hadir" belum tersedia. Akun gratis menyimpan paling banyak tiga filter Scout; lebih dari itu diumumkan segera hadir. Setiap filter Scout yang tersimpan memiliki lonceng bertanda PRO: menyalakannya hanya mencatat bahwa Anda ingin dikabari tentang acara baru yang cocok dengan filter itu. Notifikasi belum tersedia dan belum ada yang dikirim.
 
 ## 11. Penafian dan tanggung jawab
 

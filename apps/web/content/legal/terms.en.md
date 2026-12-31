@@ -78,7 +78,7 @@ If you own content shown on FestDaily, organize a listed event or appear in an i
 
 ## 10. Availability and changes to the Service
 
-The Service is currently free to use. It may change, have usage limits, be interrupted or be discontinued. Features marked "coming soon" are not available yet. A free account keeps at most three Scout filters; more are announced as coming soon. Each Scout filter has a bell marked PRO: turning it on only records that you want to be told about new events that match the filter. Notifications are not available yet and nothing is sent.
+The Service is currently free to use. It may change, have usage limits, be interrupted or be discontinued. Features marked "coming soon" are not available yet. A free account keeps at most three Scout filters; more are announced as coming soon. Each saved Scout filter has a bell marked PRO: turning it on only records that you want to be told about new events that match the filter. Notifications are not available yet and nothing is sent.
 
 ## 11. Disclaimer and liability
 

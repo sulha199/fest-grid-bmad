@@ -602,6 +602,8 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await expect(page.getByRole('dialog', { name: 'Filter 2' }).getByRole('button', { name: 'Notifications for filter 2, PRO' })).toBeVisible();
         await audit(page, `scout editor header with a bell ${vpName} ${theme}`);
         await page.keyboard.press('Escape');
+        // Wait for the sheet to be gone (its exit animation) before the media changes under it: no race with the closing dialog.
+        await expect(page.getByRole('dialog', { name: 'Filter 2' })).toBeHidden();
 
         await page.emulateMedia({ forcedColors: 'active' });
         await expect(page.getByRole('button', { name: 'Notifications for filter 2, PRO' })).toBeVisible();

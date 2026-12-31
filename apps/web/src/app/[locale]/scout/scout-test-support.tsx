@@ -93,12 +93,16 @@ export interface FakeApi {
   restoreAtCap: boolean
   /** Story 16.11: answer `setScoutFilterNotification` with an error. */
   failBell: boolean
+  /** The answer of `setScoutFilterNotification` waits for this promise. */
+  bellGate: Promise<void> | null
+  /** Answer `deleteScoutFilter` with `null` (a completed delete whose answer is odd). */
+  nullDeleteAnswer: boolean
   /** The filter of the last DELETE (its bell decides what a RESTORE answers). */
   lastDeleted: FakeFilter | null
 }
 
 export function newApi(): FakeApi {
-  return { filters: [], limit: 3, locations: [], events: [], log: [], variables: [], failFilters: false, failLocations: false, failIds: false, failCards: false, filtersGate: null, restoreAtCap: false, failBell: false, lastDeleted: null }
+  return { filters: [], limit: 3, locations: [], events: [], log: [], variables: [], failFilters: false, failLocations: false, failIds: false, failCards: false, filtersGate: null, restoreAtCap: false, failBell: false, bellGate: null, nullDeleteAnswer: false, lastDeleted: null }
 }
 
 type Leaf = { field?: string; operator?: string; value?: string[] }
@@ -154,7 +158,12 @@ export function makeServer(api: () => FakeApi) {
         return HttpResponse.json({ errors: [{ message: 'cap', extensions: { code: 'SCOUT_FILTER_CAP_REACHED', cap: a.limit } }], data: null })
       }
       const found = a.filters.find((f) => f.id === variables.id)
-      let interestChange = 'NONE'
+      if (a.nullDeleteAnswer) {
+        a.filters = a.filters.filter((f) => f.id !== variables.id)
+        return HttpResponse.json({ data: { deleteScoutFilter: null } })
+      }
+      // `UNCHANGED` is the default: it is a real `FeatureInterestChange` value (a made-up one would be mapped to it silently).
+      let interestChange = 'UNCHANGED'
       if (variables.action === 'DELETE') {
         const before = a.filters.some((f) => f.notificationRequested)
         a.lastDeleted = found ?? null
@@ -167,9 +176,10 @@ export function makeServer(api: () => FakeApi) {
       }
       return HttpResponse.json({ data: { deleteScoutFilter: { filter: found ? filterItem(found) : null, interestChange } } })
     }),
-    graphql.mutation('setScoutFilterNotification', ({ variables }) => {
+    graphql.mutation('setScoutFilterNotification', async ({ variables }) => {
       note('setScoutFilterNotification', variables)
       const a = api()
+      if (a.bellGate) await a.bellGate
       if (a.failBell) return HttpResponse.json({ errors: [{ message: 'boom' }], data: null })
       const found = a.filters.find((f) => f.id === variables.id)
       if (!found) return HttpResponse.json({ errors: [{ message: 'nf', extensions: { code: 'NOT_FOUND' } }], data: null })

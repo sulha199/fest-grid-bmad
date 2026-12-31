@@ -83,6 +83,29 @@ describe('keyboard: the real Scout page (Story 16.10)', () => {
     await waitFor(() => expect(add).toHaveFocus());
   });
 
+  it('the bell popup: Enter on the bell opens it with focus inside, Escape gives focus back to that bell, and a bell that is on shows its switch on', async () => {
+    arrange('bell-on');
+    const user = userEvent.setup();
+    renderScoutPage();
+    const bell = await screen.findByRole('button', { name: 'Notifications for filter 2, PRO' });
+    expect(bell).toHaveAttribute('aria-pressed', 'true');
+    bell.focus();
+    await user.keyboard('{Enter}');
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(within(dialog).getByRole('switch')).toBeChecked();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(bell).toHaveFocus());
+    // The bell that is off, opened with Space.
+    const off = screen.getByRole('button', { name: 'Notifications for filter 1, PRO' });
+    off.focus();
+    await user.keyboard(' ');
+    expect(within(await screen.findByRole('dialog')).getByRole('switch')).not.toBeChecked();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(off).toHaveFocus());
+  });
+
   it('the delete-only row is reached by Tab and has a Delete button, no edit stop', async () => {
     arrange('unreadable');
     const user = userEvent.setup();

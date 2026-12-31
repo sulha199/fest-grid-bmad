@@ -161,6 +161,63 @@ describe('Scout page: the bell of a filter', () => {
   })
 })
 
+describe('Scout page: focus return of the bell popup (B3, accessibility rule 7)', () => {
+  it('returns to the bell of the filter after a click on the backdrop', async () => {
+    api.filters = [{ id: 'a', position: 1, keyword: 'jazz' }]
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: bellName(1) }))
+    await popup()
+    const overlay = document.querySelector('[data-state="open"].fixed.inset-0') as HTMLElement | null
+    expect(overlay).not.toBeNull()
+    await user.click(overlay as HTMLElement)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(screen.getByRole('button', { name: bellName(1) })).toHaveFocus())
+  })
+
+  it('falls back to the opener when the bell of the filter is gone (not to the page body)', async () => {
+    api.filters = [{ id: 'a', position: 1, keyword: 'jazz' }, { id: 'b', position: 2, keyword: 'rock' }]
+    const user = userEvent.setup()
+    const { client } = renderPage()
+    await user.click(await screen.findByRole('button', { name: bellName(2) }))
+    await popup()
+    // The filter is deleted elsewhere while the popup is open: its bell leaves the page.
+    api.filters = [api.filters[0]]
+    await client.invalidateQueries({ queryKey: ['scout-filters'] })
+    await waitFor(() => expect(screen.queryByRole('button', { name: bellName(2), hidden: true })).toBeNull())
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(document.body).not.toHaveFocus())
+    expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it('after a delete from the editor and Undo, focus is not left on the page body', async () => {
+    api.filters = [{ id: 'a', position: 1, keyword: 'jazz' }, { id: 'b', position: 2, keyword: 'rock' }]
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: /^Edit filter 1/ }))
+    const sheet = await screen.findByRole('dialog', { name: 'Filter 1' })
+    await user.click(within(sheet).getByRole('button', { name: 'Delete' }))
+    await user.click(await screen.findByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(countOps(api, 'deleteScoutFilter')).toBe(2))
+    expect(document.activeElement).not.toBe(document.body)
+  })
+})
+
+describe('Scout page: a delete whose answer cannot be read is still a delete', () => {
+  it('the editor closes and offers Undo; no failure is reported', async () => {
+    api.filters = [{ id: 'a', position: 1, keyword: 'jazz' }, { id: 'b', position: 2, keyword: 'rock' }]
+    api.nullDeleteAnswer = true
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: /^Edit filter 1/ }))
+    const sheet = await screen.findByRole('dialog', { name: 'Filter 1' })
+    await user.click(within(sheet).getByRole('button', { name: 'Delete' }))
+    await screen.findByRole('button', { name: 'Undo' })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Filter 1' })).toBeNull())
+  })
+})
+
 describe('Scout page: the bell in the editor', () => {
   it('shows the bell in the header of a saved filter, none for a new one; the popup uses the editor surface and focus returns to the editor bell', async () => {
     api.filters = [{ id: 'a', position: 1, keyword: 'jazz' }]
@@ -180,6 +237,19 @@ describe('Scout page: the bell in the editor', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Filter notifications are coming soon' })).toBeNull())
     await waitFor(() => expect(within(sheet).getByRole('button', { name: bellName(1) })).toHaveFocus())
     expect(screen.getByRole('dialog', { name: 'Filter 1' })).toBeInTheDocument()
+  })
+
+  it('a filter that left the list loses its bell in the editor header (no press for a gone id)', async () => {
+    api.filters = [{ id: 'a', position: 1, keyword: 'jazz' }]
+    const user = userEvent.setup()
+    const { client } = renderPage()
+    await user.click(await screen.findByRole('button', { name: /^Edit filter 1/ }))
+    const sheet = await screen.findByRole('dialog', { name: 'Filter 1' })
+    expect(within(sheet).getByRole('button', { name: bellName(1) })).toBeInTheDocument()
+    // Deleted elsewhere while the editor is open: the next read of the list no longer has it.
+    api.filters = []
+    await client.invalidateQueries({ queryKey: ['scout-filters'] })
+    await waitFor(() => expect(screen.queryByRole('button', { name: bellName(1), hidden: true })).toBeNull())
   })
 
   it('a new filter has no bell', async () => {

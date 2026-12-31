@@ -14,6 +14,18 @@ import { SCOUT_FILTERS_QUERY_KEY } from './use-scout-filters';
 
 type BellSurface = Extract<ComingSoonSurface, 'scout_filter_row' | 'scout_filter_editor'>;
 
+/** A bell can take focus only when it is on the page and shown: `[hidden]` and CSS (`display: none`, `hidden lg:block`) both count. */
+function isShown(el: HTMLElement): boolean {
+  if (!el.isConnected) return false;
+  return typeof el.checkVisibility === 'function' ? el.checkVisibility() : !el.closest('[hidden]');
+}
+
+function findBell(target: { filterId: string; surface: BellSurface }): HTMLElement | null {
+  const bells = Array.from(document.querySelectorAll<HTMLElement>('[data-scout-bell-id]')).filter((el) => el.dataset.scoutBellId === target.filterId && isShown(el));
+  const inSheet = (el: HTMLElement) => el.closest('[data-sheet-header]') !== null;
+  return (target.surface === 'scout_filter_editor' ? bells.find(inSheet) : bells.find((el) => !inSheet(el))) ?? null;
+}
+
 export interface ScoutBellState {
   /** The popup is open for this filter from this place. */
   open: { filterId: string; surface: BellSurface } | null;
@@ -22,7 +34,9 @@ export interface ScoutBellState {
   bellFor(filter: ScoutFilter, number: number, surface: BellSurface): ScoutBellProps;
   /** The popup's source for the filter that is open: its stored bell, the status of the call, and a save that answers `interestChange`. */
   interest: FeatureInterestSource;
-  /** Where focus goes when the popup closes: the bell of THIS filter, found again in the page (the row may have been drawn anew). */
+  /** The place of the popup: the open one, or the last one while the popup fades out (so the closing frames and a late save keep it). */
+  surface: BellSurface;
+  /** Where focus goes when the popup closes: the bell of THIS filter, found again in the page (the row may have been drawn anew); else the page's own place. */
   restoreFocusTo: RefObject<HTMLElement | null>;
 }
 
@@ -32,7 +46,7 @@ export interface ScoutBellState {
  * `['feature-interests']` entry. The switch never flips before the answer; a failed save keeps the old state and says so (`status`
  * `'error'`). Nothing is sent to anyone (PRO, not built). No id, keyword or place goes into a message, log or event.
  */
-export function useScoutBell(filters: ScoutFilter[]): ScoutBellState {
+export function useScoutBell(filters: ScoutFilter[], fallbackFocus?: () => HTMLElement | null): ScoutBellState {
   const t = useTranslations('ScoutPage');
   const queryClient = useQueryClient();
   const { session } = useAuthSession();
@@ -48,7 +62,13 @@ export function useScoutBell(filters: ScoutFilter[]): ScoutBellState {
   const lastOpenRef = useRef(open);
   if (open) lastOpenRef.current = open;
 
-  const openFilterId = open?.filterId ?? null;
+  const fallbackFocusRef = useRef(fallbackFocus);
+  fallbackFocusRef.current = fallbackFocus;
+
+  // While the popup fades out `open` is already null: the switch and the surface keep showing the filter it was open for.
+  const shownFor = open ?? lastOpenRef.current;
+  const openFilterId = shownFor?.filterId ?? null;
+  const surface: BellSurface = shownFor?.surface ?? 'scout_filter_row';
   const requestedNow = openFilterId ? (filters.find((f) => f.id === openFilterId)?.notificationRequested ?? false) : false;
 
   const setOpen = useCallback((next: boolean) => {
@@ -81,17 +101,29 @@ export function useScoutBell(filters: ScoutFilter[]): ScoutBellState {
       try {
         const answer = await mutateAsync({ id: target.filterId, requested: next });
         // A session that changed while the save was in flight: the answer belongs to the earlier user and is not written anywhere.
-        if (userIdRef.current !== startedFor) return 'UNCHANGED';
+        if (userIdRef.current !== startedFor) {
+          // The new user's lists were not written: they are read again.
+          void queryClient.invalidateQueries({ queryKey: SCOUT_FILTERS_QUERY_KEY });
+          void queryClient.invalidateQueries({ queryKey: FEATURE_INTERESTS_QUERY_KEY });
+          return 'UNCHANGED';
+        }
         const result = answer.setScoutFilterNotification;
         // The answer, not the tap, decides what the switch shows. A refetch that started before the answer must not win.
         await queryClient.cancelQueries({ queryKey: SCOUT_FILTERS_QUERY_KEY });
         await queryClient.cancelQueries({ queryKey: FEATURE_INTERESTS_QUERY_KEY });
-        if (userIdRef.current !== startedFor) return 'UNCHANGED';
-        queryClient.setQueryData<GetMyScoutFiltersQuery>(SCOUT_FILTERS_QUERY_KEY, (old) =>
-          old
-            ? { ...old, myScoutFilters: { ...old.myScoutFilters, items: old.myScoutFilters.items.map((item) => (item.id === result.filter.id ? result.filter : item)) } }
-            : old,
-        );
+        if (userIdRef.current !== startedFor) {
+          void queryClient.invalidateQueries({ queryKey: SCOUT_FILTERS_QUERY_KEY });
+          void queryClient.invalidateQueries({ queryKey: FEATURE_INTERESTS_QUERY_KEY });
+          return 'UNCHANGED';
+        }
+        // `setQueryData` does nothing without a cached list or without the item: the cancelled refetch is then lost, so read again.
+        let listWritten = false;
+        queryClient.setQueryData<GetMyScoutFiltersQuery>(SCOUT_FILTERS_QUERY_KEY, (old) => {
+          if (!old || !old.myScoutFilters.items.some((item) => item.id === result.filter.id)) return old;
+          listWritten = true;
+          return { ...old, myScoutFilters: { ...old.myScoutFilters, items: old.myScoutFilters.items.map((item) => (item.id === result.filter.id ? result.filter : item)) } };
+        });
+        if (!listWritten) void queryClient.invalidateQueries({ queryKey: SCOUT_FILTERS_QUERY_KEY });
         const change = toChange(result.interestChange);
         applyBellInterestChange(queryClient, change);
         return change;
@@ -113,14 +145,13 @@ export function useScoutBell(filters: ScoutFilter[]): ScoutBellState {
     () => ({
       get current(): HTMLElement | null {
         const target = lastOpenRef.current;
-        if (!target) return null;
-        const bells = Array.from(document.querySelectorAll<HTMLElement>('[data-scout-bell-id]')).filter((el) => el.dataset.scoutBellId === target.filterId && el.isConnected);
-        const inSheet = (el: HTMLElement) => el.closest('[data-sheet-header]') !== null;
-        return (target.surface === 'scout_filter_editor' ? bells.find(inSheet) : bells.find((el) => !inSheet(el) && !el.closest('[hidden]'))) ?? null;
+        const found = target ? findBell(target) : null;
+        // No bell of this filter that can take focus (deleted, the editor closed first, the other layout): the page's own place.
+        return found ?? fallbackFocusRef.current?.() ?? null;
       },
     }),
     [],
   );
 
-  return { open, setOpen, bellFor, interest, restoreFocusTo };
+  return { open, setOpen, bellFor, interest, surface, restoreFocusTo };
 }

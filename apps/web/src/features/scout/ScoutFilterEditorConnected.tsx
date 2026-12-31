@@ -20,7 +20,7 @@ import {
 import { ComingSoon, useComingSoonFeatureText } from '@/features/coming-soon/ComingSoon';
 import { trackComingSoonChange } from '@/features/coming-soon/coming-soon-analytics';
 import { toChange } from '@/features/coming-soon/use-feature-interest';
-import { applyBellInterestChange, SCOUT_BELL_FEATURE_ID } from './scout-bell-cache';
+import { followBellEntryChange } from './scout-bell-cache';
 import { ScoutLocationDialogConnected } from './ScoutLocationDialogConnected';
 import { describeScoutLocation, isScoutSavedLocationGone } from './describe-scout-location';
 import { mapScoutFilter, toScoutFilterInput } from './map-scout-filter';
@@ -232,17 +232,6 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
     }
   };
 
-  // The stored entry changed with the filter (its last bell went or came back): the cache follows and one event is sent. `UNCHANGED` sends none.
-  const trackBellEntryChange = (answer: string) => {
-    try {
-      const change = toChange(answer);
-      applyBellInterestChange(queryClient, change);
-      trackComingSoonChange(change, { featureId: SCOUT_BELL_FEATURE_ID, surface: 'scout_filter_row' });
-    } catch {
-      // the delete or restore is already done: nothing here may report a failure
-    }
-  };
-
   const handleDelete = async () => {
     if (busy || !target) return;
     setBusyAction('delete');
@@ -251,7 +240,7 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
     const doomed = target;
     try {
       const deleted = await deleteFilter({ id: doomed.id, action: SoftDeleteAction.Delete });
-      trackBellEntryChange(deleted.deleteScoutFilter.interestChange);
+      await followBellEntryChange(queryClient, () => deleted.deleteScoutFilter.interestChange);
     } catch (err) {
       const failure = readScoutFilterError(err);
       if (failure.kind === 'not-found' || failure.kind === 'invalid-state') {
@@ -279,7 +268,7 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
         async () => {
           try {
             const restored = await deleteFilter({ id: doomed.id, action: SoftDeleteAction.Restore });
-            trackBellEntryChange(restored.deleteScoutFilter.interestChange);
+            await followBellEntryChange(queryClient, () => restored.deleteScoutFilter.interestChange);
             try {
               if (restored.deleteScoutFilter.filter) await writeToList(restored.deleteScoutFilter.filter);
             } catch {

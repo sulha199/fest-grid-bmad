@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { mockChangingScoutList, mockScoutPageApi } from './helpers/scout-page';
 import { madeUpFilter } from './helpers/scout-editor';
+import { profileMenuTrigger } from './helpers/profile-menu';
 
 /**
  * Story 16.10 (AC 21): the critical flow of the Scout page, signed in as the plain user (`E2E_FAKE_AUTH=1` or
@@ -72,7 +73,40 @@ test.describe('Scout page', () => {
     await page.getByRole('button', { name: 'Undo' }).click();
     const back = page.getByRole('button', { name: 'Notifications for filter 1, PRO' });
     await expect(back).toHaveAttribute('aria-pressed', 'true');
+
+    // Sign out (Task 16): the filters, their bells and the waiting line leave the page with the session.
+    await profileMenuTrigger(page).click();
+    await page.getByTestId('user-menu').getByRole('button', { name: 'Log Out' }).click();
+    await expect(page.getByRole('button', { name: /^Notifications for filter/ })).toHaveCount(0, { timeout: 15000 });
+    await expect(page.getByText('Notifications are waiting for the feature')).toHaveCount(0);
   });
+
+  // Review of part B: the PRO mark sits outside the 44 px tile; it must not be clipped by the row or the page at the narrowest phones.
+  for (const width of [320, 360]) {
+    test(`the PRO mark of the bell is not clipped at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await mockScoutPageApi(page, [madeUpFilter('made-up-filter-1', 1, 'Fictional Parade with a very long made-up keyword to wrap'), madeUpFilter('made-up-filter-2', 2, 'Fictional Market', true)]);
+      await page.goto('/en/scout');
+      const bells = page.getByRole('button', { name: /^Notifications for filter/ });
+      await expect(bells).toHaveCount(2, { timeout: 15000 });
+      for (const index of [0, 1]) {
+        const clipped = await bells.nth(index).evaluate((bell) => {
+          const mark = bell.querySelector('[aria-hidden="true"]:not(svg)') as HTMLElement;
+          const box = mark.getBoundingClientRect();
+          const problems: string[] = [];
+          if (box.left < 0 || box.top < 0 || box.right > window.innerWidth) problems.push('outside the viewport');
+          for (let el = mark.parentElement; el && el !== document.body; el = el.parentElement) {
+            const style = getComputedStyle(el);
+            if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+            const outer = el.getBoundingClientRect();
+            if (box.left < outer.left - 0.5 || box.right > outer.right + 0.5 || box.top < outer.top - 0.5 || box.bottom > outer.bottom + 0.5) problems.push(`cut by <${el.tagName.toLowerCase()}>`);
+          }
+          return problems;
+        });
+        expect(clipped, `PRO mark of bell ${index + 1}`).toEqual([]);
+      }
+    });
+  }
 
   // AC 21: the list is replaced behind the page. Only a real layout shows whether the card stays: jsdom gives every box a made-up position.
   for (const viewport of [
