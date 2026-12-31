@@ -114,6 +114,26 @@ Notes for Epic 16:
 - **UI stories** (16.5, 16.7, 16.8, 16.10, 16.11, 16.12) use a `-preview` working branch (`CLAUDE.md` section 7).
 - **With Epic 15:** contracts, section 12.1. Story 16.2 is best merged before Story 15.7.
 
+## Epic 18 (Search and Filter Redesign)
+
+Added 2026-12-31. Stories and acceptance criteria: `epics.md` (Epic 18); rules: spine AD-77 to AD-79; UX: `ux-designs/ux-festgrid-2026-12-30/`. One story per slice, run one at a time: the stories form a chain and most of them edit the same query builder or the same panel.
+
+| Slice | Where | Stories, in order | Needs | Status |
+|---|---|---|---|---|
+| C27 Search over schedules (API) | cloud | Epic 18 readiness check, then 18.1 | nothing | readiness check done 2026-12-31 (`epic-readiness/epic-18-readiness.md`); 18.1 not started |
+| C28 Keyword everywhere | cloud | 18.2 | C27, after its AWS deploy is green | not started |
+| C29 Day choices | cloud | 18.3 | C28 | not started |
+| C30 Search panel | cloud | 18.4 | C29 | not started |
+| C31 Easy filter rows | cloud | 18.5 | C30 | not started |
+| C32 AI filter coming-soon | cloud | 18.6 (API, then web) | C30 | not started |
+
+Notes for Epic 18:
+- **Readiness check first:** C27 runs `bmad-epic-readiness-check` for Epic 18 before Story 18.1 is created; later slices read its report.
+- **API before web:** C28 starts only after the deploy of C27 is green (AD-77 rule 5); C32 makes two pull requests, API first. The board checks the merge only, not the deploy.
+- **Migration:** Story 18.1 ships a production migration, so its pull request is never auto-merged.
+- **UI stories** (18.2 to 18.6) use a `-preview` working branch (`CLAUDE.md` section 7). Story 18.4 also needs a check of Back and the keyboard on a real phone before merge (owner step).
+- **Overlaps with other slices:** C28 and C29 edit the query builder that Scout (C24, C25) and saved AI filters also use; C30 removes the filter bar of Feed, which C26 (Story 16.12) reworks. The pull request merged second takes `origin/master` first. Stories 13.2 and 18.x both touch the list query.
+
 ## Slice manifest (read by a program)
 
 The table above is for people. This block is what `mailbox-runner/src/resolve-slice.ts` reads before a root session starts a slice: it
@@ -441,6 +461,43 @@ slices:
     note: Epic 16 wave 7; the owner merges it when the Scout page works in production
     steps:
       - { story: "16.12" }
+  C27:
+    where: cloud
+    needs: []
+    note: added 2026-12-31 (Epic 18); API only, with a production migration (never auto-merged); the readiness check is a skill step, run before the pipeline
+    steps:
+      - { skill: bmad-epic-readiness-check, epic: 18 }
+      - { story: "18.1" }
+  C28:
+    where: cloud
+    needs: [C27]
+    note: starts only after C27's deploy-infrastructure job on master is green (not checked by the board); UI, preview branch
+    steps:
+      - { story: "18.2" }
+  C29:
+    where: cloud
+    needs: [C28]
+    note: edits the same query builder as 18.2; UI, preview branch
+    steps:
+      - { story: "18.3" }
+  C30:
+    where: cloud
+    needs: [C29]
+    note: UI, preview branch; the owner checks Back and the keyboard on a real phone before merge
+    steps:
+      - { story: "18.4" }
+  C31:
+    where: cloud
+    needs: [C30]
+    note: UI, preview branch
+    steps:
+      - { story: "18.5" }
+  C32:
+    where: cloud
+    needs: [C30]
+    note: two pull requests, part A (API, closed lists in shared-types) and part B (web) after part A's deploy is green
+    steps:
+      - { story: "18.6", parts: [A, B] }
 ```
 
 ## Running a cloud slice
