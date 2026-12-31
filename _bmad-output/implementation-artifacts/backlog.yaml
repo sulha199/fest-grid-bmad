@@ -5273,3 +5273,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:auth],
      note: "Deferred from: bmad-code-review Story 16.12 (2026-12-31). 1 batch of related findings, all low."}
+
+  FIND-261231-4cb:
+    {type: finding, status: backlog, created: 2026-12-31, impact: latent, effort: s,
+     title: "Route ratchet for /feed and /scout: residual pattern and scan gaps; a few weak assertions in the 16.12 tests",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:auth],
+     note: "Deferred from: bmad-code-review Story 16.12, round 3 (2026-12-31). 1 batch of related findings, all low."}

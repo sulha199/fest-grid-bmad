@@ -9,7 +9,7 @@ baseline_commit: e94f8fa943ef7c347de6b02e12a6fe451b783c7e
 - Epic: 16 (Scout)
 - Story ID: 16.12
 - Story key: `16-12-put-scout-in-the-navigation-and-give-the-feed-to-moderators`
-- Status: review
+- Status: done
 - Process tier: Full (page gate by role), as in `epics.md`
 - Slice: C26 (batch `s-C26`), **Story 16.12 only**, working branch `claude/s-C26-preview` (the story changes what the web renders: `CLAUDE.md` section 7). A child never merges and the script runs without `--merge`. After dev the story goes to `review` (`decisions/s-C26.md`).
 - Merge condition (owner, 2026-12-30, `decisions/s-C26.md`): the pull request is merged "when the Scout page works in production" (`epics.md`, "Story 16.12"; AD-75 rule 3). The root session confirms that with the owner before merging, unless it can verify it itself.
@@ -48,7 +48,7 @@ Source: `epics.md`, "Story 16.12" (six criteria, kept in meaning; the sync note 
 - [x] **Task 2: Main navigation** (AC: #1, #8)
   - [x] 2.1 `packages/ui/src/core/app-shell/nav-entries.ts`: replace `{ labelKey: 'feed', href: '/feed', icon: Rss }` with `{ labelKey: 'scout', href: '/scout', icon: Radar }` in the same position (second). Drop the unused `Rss` import there. (`Radar` is exported by the installed `lucide-react`; checked at creation.)
   - [x] 2.2 `AppShell.tsx`: `NavKey = 'discover' | 'scout' | 'favorites' | 'calendar' | 'login' | 'menu'`. `AppShellWrapper.tsx`: `labels.scout = t('scout')` in place of `feed`.
-  - [x] 2.3 Check `useNavRailItemInteraction` / `NavRailItem` mark `/scout` current by exact path or sub-path and `/` only on `/` (the existing "`/` vs `/feed`" test already covers the prefix rule; add the `/scout` case).
+  - [x] 2.3 Check `useNavRailItemInteraction` / `NavRailItem` mark `/scout` current by exact path and `/` only on `/`; Scout has no sub-route (the existing "`/` vs `/feed`" test already covers the prefix rule; add the `/scout` case).
 - [x] **Task 3: User menu entry** (AC: #2, #8, #9)
   - [x] 3.1 `profile-menu-entries.ts`: add `{ id: 'feed', labelKey: 'feed', href: '/feed', icon: Rss, requiresModerator: true, markLabelKey: 'moderatorMark' }` immediately before `moderator-items`; add the optional field `markLabelKey?: string` to `ProfileMenuEntry` (doc comment: a short visible tag after the label, read as part of the name). `moderator-items` keeps `dividerBefore: true`, so the divider falls after Feed, as in the mockup order (Archive, Feed, divider, Moderator Items).
   - [x] 3.2 `UserMenu.tsx`: after the label span, when `entry.markLabelKey` and `labels[entry.markLabelKey]` exist, render `<span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">` (tokens only; no hex; 11 px is the floor). Not `aria-hidden`. No new component file (Gate 2).
@@ -408,3 +408,23 @@ Dismissed or noted (not action items):
 - Scout is "Scout" in both locales: the contracts (section 10) say so.
 
 Rules read: this session (core + frontend-ui lines 1-49, 107; security, testing in full). Blind Hunter: project-context, frontend-ui lines 49-139 only (not the whole file), security 1-23, testing 1-23. Edge Case Hunter: project-context, frontend-ui lines 49-129 only, security, testing. Acceptance Auditor: project-context, frontend-ui lines 49-139 only, security 1-23, testing 1-24. Each reviewer read a part of `frontend-ui.md` (the Accessibility and sign-in sections it needed), not the whole file.
+
+### Review Findings (round 3)
+
+Code review 2026-12-31, round 3 and last (whole diff `e94f8fa..HEAD`; Blind Hunter, Edge Case Hunter, Acceptance Auditor all ran; no test was run by the reviewers). The four round 2 patches were re-checked in code and text and are really fixed: "Feed Moderator" wording is right in AC 2, Task 8.1, the Gate 2 note and `profile-menu-entries.ts`; `prd.md` has no Epic 16 `PLANNED` or `NOT YET BUILT` mark left (the hits left are Epic 11, 15 and Section 3.20); `routeLink` matches every quoted route literal and its self-test holds the new shapes; the File List names `deferred-work.md` and `backlog.yaml`. AC 1 to 11 pass against the code. 0 decision-needed, 1 patch, 1 new defer batch, rest dismissed. Owner's recorded answer for patch findings: "Leave as action items". The one patch was fixed by the root session outside the pipeline on 2026-12-31 (wording only; no fourth review).
+
+- [x] [Review][Patch] Task 2.3 (line 51) still says the nav marks `/scout` current "by exact path or sub-path". The code matches exactly (round 1 patch 6 pinned `/scout/filters` as not current, and its note admits Task 2.3 was not the behaviour), but the task text was never corrected. One place: reword Task 2.3 to "by exact path; `/` only on `/`; Scout has no sub-route". Wording only, no code.
+
+Deferred (one batch, `deferred-work.md` "Deferred from: bmad-code-review Story 16.12, round 3 (2026-12-31)", backlog row FIND-261231-4cb): residual gaps of the `/feed` and `/scout` ratchet (`${origin}/${locale}/feed`, `new URL('feed', base)`, concatenated routes; roots and extensions scanned only for code; one combined floor) and weak assertions: `feed-gate.test.tsx` `mockRequest not called` (`FeedContent` and the hooks are mocked, `mockFeedMounted` is the real proof), `wcag-screen-reader.test.tsx` `has(log, 'link, feed')` lower case cannot fail, `feed.spec.ts` skips silently when only the old `E2E_AUTH_STORAGE_STATE` is set. No such link exists today and no AC is broken.
+
+Dismissed or noted (not action items):
+- A moderator whose first `me` read fails is sent home, and an offline paused read shows the loader forever (`use-require-moderator.ts`); the stale rail and "Menu contents" text of the UX `EXPERIENCE.md` (it still says "no manual collapse/expand control" and lists no Feed entry): all already deferred in round 1 (FIND-261231-xsu). Not raised again. Two reviewers raised the first one again.
+- "The Feed is gated in the browser only": by design, AD-75 rule 2 ("a gate on the page, not on the data"; `Query.events` unchanged), recorded in AC 3 and Out of Scope.
+- Scout for a signed-out visitor: the 16.10 page handles it (sign-in popup over the static title; AD-75 rule 1, Dev Notes). Not a gate change here.
+- The idle-cache `waitFor` of the signed-out `feed-content.test.tsx` test: noted in round 2, not raised again; the gate is covered by `feed-gate.test.tsx`.
+- `Umpan` to `Feed`, the wizard `defaultExitPath` being effectively dead for `onboarding`, the extra `me` read in the wizard (cached by `ModeratorGate`), the missing label fallback, the raw-key fallback in `UserMenu`: owner choices 4 and 6, AC 4, round 1 dismissals.
+- `epics.md` says "Built (Stories 16.1 to 16.12)" while the story is in `review`: the merge condition is recorded as met (`decisions/s-C26.md`, 2026-12-31), so the wording stands.
+- `decisions/s-C26.md` is not in the File List: it is written by the root session, not the dev. Test counts and `run-check` results in the Completion Notes could not be re-verified by the reviewers (nothing was rerun). E2E and the 375, 768 and 1280 px manual check stay **not run**, as the story says.
+- Legal docs: no trigger applies (checked against `CLAUDE.md` section 8); `Legal docs: no change` is right.
+
+Rules read: this session (project-context, frontend-ui lines 1-61 and 107, security, testing). Blind Hunter: project-context, security, testing and `frontend-ui.md` lines 48-59 plus a grep of the rest (not the whole file; its own report says so). Edge Case Hunter: project-context, `frontend-ui.md` lines 1-111, security, testing. Acceptance Auditor: project-context, security, testing, frontend-ui (it listed the file as read; its text shows it used the Accessibility part).

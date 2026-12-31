@@ -107,7 +107,7 @@ Added 2026-12-25. Stories and waves: `epics.md`; every shared shape: `scout-shar
 | C23 Cached list | cloud | 16.9 | C20, C21 | running: Story 16.9 `in-progress` on branch `claude/s-C23`; no pull request yet |
 | C24 Scout page | cloud | 16.10 | C19, C22, C23 | not started; waits for C23 (C19 and C22 are done) |
 | C25 Bells | cloud | 16.11 | C24 | done: Story 16.11 (API PR #601, merged 2026-12-30; web in the part B pull request, 2026-12-31) |
-| C26 Navigation and Feed | cloud | 16.12 | C25 | not started; waits for C25; the owner merges it when the Scout page works in production |
+| C26 Navigation and Feed | cloud | 16.12 | C25 | done: Story 16.12 (merged after the owner confirmed Scout works in production, 2026-12-31); Epic 16 complete |
 
 Notes for Epic 16:
 - **API before web:** a story with both halves makes two pull requests, API first; the web one merges after the API deploy is green (contracts, section 12).
