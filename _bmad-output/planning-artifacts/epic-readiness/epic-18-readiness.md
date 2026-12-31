@@ -84,3 +84,7 @@ None. Every finding is an AC correction to an existing story (no Epic 0 story, n
 
 - `festgrid-architecture-spine.md`, AD-71: a planned amendment adds `title` to rule 5's `schedules` list. It records that 18.1 builds it, that 18.2 raises the rules version, and that the owner accepted the deploy gap (2026-12-31).
 - Not changed: `scout-shared-contracts.md` (section 3.3, the `SCOUT_CONDITION_FIELDS` list). That is Epic 16's frozen contract; Story 18.2 changes the code list, and its AC records the change.
+
+## Amendment, 2026-12-31: stories merged
+
+`sprint-change-proposal-2026-12-31-merge-epic-18-stories.md`: Story 18.3 is merged into 18.2 and Story 18.6 into 18.5, with no change to their acceptance criteria. The findings above stay valid: read "18.3" as 18.2 (finding G3-2) and "18.6" as 18.5 (part A is its API half).
