@@ -1,6 +1,7 @@
 import { parseDedupDecisionClues, type DedupDecisionClue } from './dedup-decision-clues.js';
 import type { DedupReviewExportPair } from './dedup-review-evidence.js';
-import { MID_PROMOTION_MAX_DAY_DIFF, SHARED_LINK_DATE_WINDOW_DAYS, namesContradictForReview } from './match-scoring.js';
+import { MID_PROMOTION_MAX_DAY_DIFF, namesContradictForReview } from './match-scoring.js';
+import { SHARED_LINK_DATE_WINDOW_DAYS } from './match-signals.js';
 
 /**
  * AI-assisted dedup review, apply side (`_bmad-output/specs/ai-dedup-review/DESIGN.md`, Piece B2b-1).

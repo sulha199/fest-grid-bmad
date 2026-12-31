@@ -121,18 +121,17 @@ Added 2026-12-31. Stories and acceptance criteria: `epics.md` (Epic 18); rules: 
 | Slice | Where | Stories, in order | Needs | Status |
 |---|---|---|---|---|
 | C27 Search over schedules (API) | cloud | Epic 18 readiness check, then 18.1 | nothing | readiness check done 2026-12-31 (`epic-readiness/epic-18-readiness.md`); 18.1 not started |
-| C28 Keyword everywhere | cloud | 18.2 | C27, after its AWS deploy is green | not started |
-| C29 Day choices | cloud | 18.3 | C28 | not started |
-| C30 Search panel | cloud | 18.4 | C29 | not started |
-| C31 Easy filter rows | cloud | 18.5 | C30 | not started |
-| C32 AI filter coming-soon | cloud | 18.6 (API, then web) | C30 | not started |
+| C28 Keyword and day choices | cloud | 18.2 | C27, after its AWS deploy is green | not started |
+| C30 Search panel | cloud | 18.4 | C28 | not started |
+| C31 Filter rows and AI filter | cloud | 18.5 (API, then web) | C30 | not started |
 
 Notes for Epic 18:
 - **Readiness check first:** C27 runs `bmad-epic-readiness-check` for Epic 18 before Story 18.1 is created; later slices read its report.
-- **API before web:** C28 starts only after the deploy of C27 is green (AD-77 rule 5); C32 makes two pull requests, API first. The board checks the merge only, not the deploy.
+- **API before web:** C28 starts only after the deploy of C27 is green (AD-77 rule 5); C31 makes two pull requests, API first. The board checks the merge only, not the deploy.
 - **Migration:** Story 18.1 ships a production migration, so its pull request is never auto-merged.
-- **UI stories** (18.2 to 18.6) use a `-preview` working branch (`CLAUDE.md` section 7). Story 18.4 also needs a check of Back and the keyboard on a real phone before merge (owner step).
-- **Overlaps with other slices:** C28 and C29 edit the query builder that Scout (C24, C25) and saved AI filters also use; C30 removes the filter bar of Feed, which C26 (Story 16.12) reworks. The pull request merged second takes `origin/master` first. Stories 13.2 and 18.x both touch the list query.
+- **UI stories** (18.2 to 18.5) use a `-preview` working branch (`CLAUDE.md` section 7). Story 18.4 also needs a check of Back and the keyboard on a real phone before merge (owner step).
+- **Merged 2026-12-31** (`sprint-change-proposal-2026-12-31-merge-epic-18-stories.md`): 18.3 into 18.2 and 18.6 into 18.5; slices C29 and C32 are removed, their ids are not reused.
+- **Overlaps with other slices:** C28 edits the query builder that Scout (C24, C25) and saved AI filters also use; C30 removes the filter bar of Feed, which C26 (Story 16.12) reworks. The pull request merged second takes `origin/master` first. Stories 13.2 and 18.x both touch the list query.
 
 ## Slice manifest (read by a program)
 
@@ -471,33 +470,21 @@ slices:
   C28:
     where: cloud
     needs: [C27]
-    note: starts only after C27's deploy-infrastructure job on master is green (not checked by the board); UI, preview branch
+    note: starts only after C27's deploy-infrastructure job on master is green (not checked by the board); UI, preview branch; 18.3 is merged into 18.2
     steps:
       - { story: "18.2" }
-  C29:
-    where: cloud
-    needs: [C28]
-    note: edits the same query builder as 18.2; UI, preview branch
-    steps:
-      - { story: "18.3" }
   C30:
     where: cloud
-    needs: [C29]
+    needs: [C28]
     note: UI, preview branch; the owner checks Back and the keyboard on a real phone before merge
     steps:
       - { story: "18.4" }
   C31:
     where: cloud
     needs: [C30]
-    note: UI, preview branch
+    note: two pull requests, part A (API, closed lists in shared-types) and part B (web) after part A's deploy is green; UI, preview branch; 18.6 is merged into 18.5
     steps:
-      - { story: "18.5" }
-  C32:
-    where: cloud
-    needs: [C30]
-    note: two pull requests, part A (API, closed lists in shared-types) and part B (web) after part A's deploy is green
-    steps:
-      - { story: "18.6", parts: [A, B] }
+      - { story: "18.5", parts: [A, B] }
 ```
 
 ## Running a cloud slice

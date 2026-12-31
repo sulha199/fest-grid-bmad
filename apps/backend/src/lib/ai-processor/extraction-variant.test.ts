@@ -1,6 +1,7 @@
 import test from 'node:test';
 import * as assert from 'node:assert';
-import { buildGeminiExtractionRequest, buildGeminiExtractionResponseSchema, geminiExtractionResponseSchema } from './build-gemini-request.js';
+import { buildGeminiExtractionRequest } from './build-gemini-request.js';
+import { buildGeminiExtractionResponseSchema, geminiExtractionResponseSchema } from './production-extraction-variant.js';
 import { buildExtractionRequestParts } from './extraction-variant.js';
 import { makeCandidate } from './extraction-variant.test-support.js';
 import { PRODUCTION_EXTRACTION_VARIANT } from './production-extraction-variant.js';

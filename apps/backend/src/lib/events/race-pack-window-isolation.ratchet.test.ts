@@ -22,6 +22,7 @@ test('the drain, the AI reviewer floor and the scoring file never reference the 
     'dedup-review-apply.ts (backend)': read('src/lib/events/dedup-review-apply.ts'),
     'dedup-review-apply.ts (domain)': read(`${DOMAIN_EVENTS}/dedup-review-apply.ts`),
     'match-scoring.ts': read(`${DOMAIN_EVENTS}/match-scoring.ts`),
+    'match-signals.ts': read(`${DOMAIN_EVENTS}/match-signals.ts`),
   };
   for (const [name, source] of Object.entries(files)) {
     assert.ok(!source.includes('RACE_PACK_DATE_WINDOW_DAYS'), `${name} must keep reading DATE_WINDOW_DAYS`);

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateStubRepeat, minScheduleDayDifference, type StubRepeatInput } from './match-scoring.js';
+import { evaluateStubRepeat } from './match-scoring.js';
+import { minScheduleDayDifference } from './match-signals.js';
+import type { StubRepeatInput } from './match-types.js';
 
 // Story 11.33, dedup safety rule. Fictional May 2027 fixtures.
 const day = (d: string) => ({ eventStartDate: d, datePrecision: 'day' as const });

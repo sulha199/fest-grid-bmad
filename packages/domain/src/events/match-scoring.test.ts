@@ -1,26 +1,8 @@
 import test from 'node:test';
 import * as assert from 'node:assert';
-import {
-  normalizeEventLinkUrl,
-  hasSharedEventLink,
-  haversineDistanceMeters,
-  hasVenueMatch,
-  minScheduleDayDifference,
-  computeDateProximityScore,
-  classifyMatchTier,
-  capTierWhenOutsideDateWindow,
-  computeMatchScore,
-  decideMatchTier,
-  normalizeEventNameForMatch,
-  areNamesAutoLinkable,
-  namesContradict,
-  namesContradictForReview,
-  hasVenueConflict,
-  type MatchDecisionInput,
-  MATCH_SCORE_WEIGHTS,
-  MATCH_SCORE_THRESHOLDS,
-  MID_PROMOTION_MAX_DAY_DIFF,
-} from './match-scoring.js';
+import { MATCH_SCORE_THRESHOLDS, MATCH_SCORE_WEIGHTS, MID_PROMOTION_MAX_DAY_DIFF, areNamesAutoLinkable, capTierWhenOutsideDateWindow, classifyMatchTier, computeDateProximityScore, computeMatchScore, decideMatchTier, hasVenueConflict, hasVenueMatch, haversineDistanceMeters, namesContradict, namesContradictForReview, normalizeEventNameForMatch } from './match-scoring.js';
+import { hasSharedEventLink, minScheduleDayDifference, normalizeEventLinkUrl } from './match-signals.js';
+import type { MatchDecisionInput } from './match-types.js';
 
 test('normalizeEventLinkUrl', async (t) => {
   await t.test('lowercases, trims, strips trailing slash and query string', () => {

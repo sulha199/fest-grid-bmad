@@ -130,7 +130,7 @@ export async function buildReextractionPreview(input: BuildReextractionPreviewIn
   // Story 12.8: the phones of the caption, found now while it exists (the preview shows them masked; its stored copy holds no number).
   const detectedPhones = message.content !== undefined ? detectRegistrationPhones(message.content) : [];
   const detectedE164 = [...new Set(detectedPhones.map((phone) => phone.e164))];
-  const postEventCount = countEventsAfterTierMerge(keptEvents, { sourceText: message.content, tierMergeEnabled: input.tierMergeEnabled });
+  const postEventCount = await countEventsAfterTierMerge(keptEvents, { sourceText: message.content, tierMergeEnabled: input.tierMergeEnabled });
   const eventMessages = keptEvents.map((event) =>
     transformGeminiResponseToEventInfo(event, {
       postId: message.postId,

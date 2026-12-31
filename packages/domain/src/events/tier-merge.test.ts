@@ -1,16 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { GeminiEventPayload, GeminiSchedulePayload } from './types.js';
-import {
-  TIER_MERGE_CLASS_TOKENS,
-  TIER_MERGE_CONDITIONS,
-  TIER_MERGE_CONTEST_WORDS,
-  applyTierMerge,
-  decideTierMerge,
-  hasClosedClassToken,
-  hasContestWord,
-  splitUmbrella,
-} from './tier-merge.js';
+import { TIER_MERGE_CLASS_TOKENS, TIER_MERGE_CONTEST_WORDS, applyTierMerge, decideTierMerge, hasClosedClassToken, hasContestWord, splitUmbrella } from './tier-merge.js';
+import { TIER_MERGE_CONDITIONS } from './match-types.js';
 
 // Fictional fixtures only: placeholder names, places and prices.
 interface Opts {
