@@ -41,8 +41,8 @@ export interface DedupPort {
   decidePair(input: CoreNameMatchInput): Promise<CoreNameMatchDecision>;
   /** Rule M: a pair where one side only knows the month. */
   decideMonthPlaceholder(input: MonthPlaceholderInput): Promise<MonthPlaceholderDecision>;
-  /** The one candidate rule M reports or uses. */
-  pickMonthCandidate<T extends MonthPlaceholderCandidate>(candidates: readonly T[]): Promise<T | null>;
+  /** The id of the one candidate rule M reports or uses. */
+  pickMonthCandidate(candidates: readonly MonthPlaceholderCandidate[]): Promise<string | null>;
   /** Whether two stub events are repeats of one another. */
   decideStubRepeat(input: StubRepeatInput): Promise<StubRepeatReason>;
   /** The tier merge of the events of ONE post. The input is not mutated. */
@@ -57,7 +57,7 @@ export const dedupPort: DedupPort = {
     return decideMonthPlaceholderMatch(input);
   },
   async pickMonthCandidate(candidates) {
-    return pickMonthPlaceholderCandidate(candidates);
+    return pickMonthPlaceholderCandidate(candidates)?.id ?? null;
   },
   async decideStubRepeat(input) {
     return evaluateStubRepeat(input);

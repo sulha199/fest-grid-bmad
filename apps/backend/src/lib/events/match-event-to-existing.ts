@@ -279,6 +279,12 @@ interface MonthRuleEntry {
   admissionOnly: boolean;
 }
 
+/** The entry rule M picks among these. The port is sent ids, dates and decisions only. */
+async function pickMonthEntry(entries: MonthRuleEntry[]): Promise<MonthRuleEntry | null> {
+  const id = await dedupPort.pickMonthCandidate(entries.map(({ id, createdAt, decision }) => ({ id, createdAt, decision })));
+  return entries.find((entry) => entry.id === id) ?? null;
+}
+
 function dataOf(best: MonthRuleEntry | null, monthMode: MonthRuleSwitch): MonthRuleData {
   if (best === null || best.decision.case === null) return neutralMonthRuleData(monthMode);
   const { decision } = best;
@@ -355,11 +361,11 @@ async function runMonthRule(
         entries.push({ id: candidate.event.id, createdAt: candidate.event.createdAt, decision, evaluated: candidate, admissionOnly });
       }
       const withCase = entries.filter((entry) => entry.decision.case !== null);
-      const data = dataOf(await dedupPort.pickMonthCandidate(withCase), monthMode);
+      const data = dataOf(await pickMonthEntry(withCase), monthMode);
       if (monthMode === 'off') return { match: usedMatch, data };
 
       const acting = withCase.filter((entry) => entry.decision.lift && (monthMode === 'all' || entry.decision.placeAnchor));
-      const chosen = await dedupPort.pickMonthCandidate(acting);
+      const chosen = await pickMonthEntry(acting);
       if (chosen === null || (usedMatch !== null && usedMatch.tier !== 'low')) return { match: usedMatch, data };
       const base = toMatchResult(chosen.evaluated, clueOn && !chosen.admissionOnly ? 'withClue' : 'today', scoring);
       // The suggestion keeps today's score of the pair (rule M is a tier rule); the tier is `mid` and never above.

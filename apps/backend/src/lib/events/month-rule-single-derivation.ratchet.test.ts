@@ -12,7 +12,8 @@ const SRC = resolve(process.cwd(), 'src');
 // The domain functions are named by the dedup port alone; the two callers reach them through it.
 const ALLOWED_DERIVERS = ['lib/ports/dedup.ts'];
 const ALLOWED_CALLERS = ['lib/events/drain-match-backlog.ts', 'lib/events/match-event-to-existing.ts'];
-const RULE_M_PORT_CALL = /\.(decideMonthPlaceholder|pickMonthCandidate)\b/;
+// Any mention of the port's rule M methods, so destructuring or bracket access is caught too.
+const RULE_M_PORT_USE = /\b(decideMonthPlaceholder|pickMonthCandidate)\b/;
 
 function productionFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {
@@ -43,10 +44,18 @@ test('only the named callers derive rule M under apps/backend/src', () => {
 
 test('only the named callers ask the dedup port for rule M', () => {
   const callers = productionFiles(SRC)
-    .filter((file) => RULE_M_PORT_CALL.test(stripComments(readFileSync(file, 'utf8'))))
+    .filter((file) => RULE_M_PORT_USE.test(stripComments(readFileSync(file, 'utf8'))))
     .map((file) => file.slice(SRC.length + 1).replace(/\\/g, '/'))
+    .filter((file) => !ALLOWED_DERIVERS.includes(file))
     .sort();
   assert.deepStrictEqual(callers, ALLOWED_CALLERS);
+});
+
+test('negative control: the port scan fails on a call, a destructure and a bracket access', () => {
+  assert.ok(RULE_M_PORT_USE.test('await dedupPort.decideMonthPlaceholder(input);'));
+  assert.ok(RULE_M_PORT_USE.test('const { pickMonthCandidate } = dedupPort;'));
+  assert.ok(RULE_M_PORT_USE.test("dedupPort['decideMonthPlaceholder'](input);"));
+  assert.strictEqual(RULE_M_PORT_USE.test('decideMonthPlaceholderMatch(input); pickMonthPlaceholderCandidate(list);'), false);
 });
 
 test('negative control: the scan fails on a call and on an import, and passes on comments and on the tier-only helpers', () => {

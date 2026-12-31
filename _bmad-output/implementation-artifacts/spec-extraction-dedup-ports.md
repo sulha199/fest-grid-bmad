@@ -2,7 +2,7 @@
 title: 'Ports for the extraction request and the dedup decisions'
 type: 'refactor'
 created: '2026-12-31'
-status: 'in-progress'
+status: 'done'
 baseline_commit: 'aaf95d7'
 review_loop_iteration: 0
 context:
@@ -37,20 +37,19 @@ context:
 - `apps/backend/src/lib/events/scan-stub-repeats.ts` -- calls `evaluateStubRepeat`.
 - `apps/backend/src/lib/ai-processor/tier-merge-step.ts` -- calls `decideTierMerge` / `applyTierMerge`; used by `process-ai-job.ts` and `build-reextraction-preview.ts`.
 - `apps/backend/src/lib/events/month-rule-single-derivation.ratchet.test.ts` -- names the two allowed callers.
-- `.github/workflows/extraction-accuracy-eval.yml` -- `paths` filter of the eval.
 
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `apps/backend/src/lib/ports/extraction.ts` -- `ExtractionPort` with `mainRequestParts(context, limits)` and `postCallRequest(call, locationItems)`, both returning `{ systemInstruction, responseSchema, maxOutputTokens }`; in-process `extractionPort`.
-- [ ] `apps/backend/src/lib/ai-processor/build-gemini-request.ts`, `post-extraction-call.ts` -- use the port.
-- [ ] `apps/backend/src/lib/ports/dedup.ts` -- `DedupPort` with `decidePair`, `decideMonthPlaceholder`, `pickMonthCandidate`, `decideStubRepeat`, `mergePostTiers`; in-process `dedupPort` over the domain functions.
-- [ ] `apps/backend/src/lib/events/{match-event-to-existing,drain-match-backlog,scan-stub-repeats}.ts` -- await the port.
-- [ ] `apps/backend/src/lib/ai-processor/tier-merge-step.ts` and its two callers -- use `mergePostTiers`; the step and the preview count become async.
-- [ ] `apps/backend/src/lib/ports/ports-single-import.ratchet.test.ts` -- no production pipeline file reaches the prompts or decision functions except through a port; offline tooling (eval, replay gate, fingerprint check, variant checks) is a named allow-list; with negative controls.
-- [ ] `month-rule-single-derivation.ratchet.test.ts` -- the one allowed deriver becomes `lib/ports/dedup.ts`; the two callers of the port method stay pinned.
-- [ ] `.github/workflows/extraction-accuracy-eval.yml` -- add `lib/ports/extraction.ts` to `paths`.
-- [ ] `_bmad-output/project-rules/backend-database.md` -- one bullet naming the two ports.
+- [x] `apps/backend/src/lib/ports/extraction.ts` -- `ExtractionPort` with `mainRequestParts(context, limits)` and `postCallRequest({ call, locationItems, eventNames })`, both returning `{ systemInstruction, responseSchema, maxOutputTokens }`; in-process `extractionPort`.
+- [x] `apps/backend/src/lib/ai-processor/build-gemini-request.ts`, `post-extraction-call.ts` -- use the port.
+- [x] `apps/backend/src/lib/ports/dedup.ts` -- `DedupPort` with `decidePair`, `decideMonthPlaceholder`, `pickMonthCandidate`, `decideStubRepeat`, `mergePostTiers`; in-process `dedupPort` over the domain functions.
+- [x] `apps/backend/src/lib/events/{match-event-to-existing,drain-match-backlog,scan-stub-repeats}.ts` -- await the port.
+- [x] `apps/backend/src/lib/ai-processor/tier-merge-step.ts` and its two callers -- use `mergePostTiers`; the step and the preview count become async.
+- [x] `apps/backend/src/lib/ports/ports-single-import.ratchet.test.ts` -- no production pipeline file reaches the prompts or decision functions except through a port; offline tooling (eval, replay gate, fingerprint check, variant checks) is a named allow-list; with negative controls.
+- [x] `month-rule-single-derivation.ratchet.test.ts` -- the one allowed deriver becomes `lib/ports/dedup.ts`; the two callers of the port method stay pinned.
+- [x] `apps/backend/src/lib/ports/extraction.test.ts` -- pin the port's answers to the production prompts, schemas and caps.
+- [x] `_bmad-output/project-rules/backend-database.md` -- one bullet naming the two ports.
 
 **Acceptance Criteria:**
 - Given the production configuration, when a request is built for the main, S, X and tier calls, then the request-lock and fingerprint ratchet tests pass without any fixture or recorded hash change.
@@ -64,6 +63,8 @@ The port for the main call returns request parts, not the `ExtractionVariant`, b
 
 The dedup port is per pair and is called inside the ingestion transaction, once per candidate. An implementation behind a network call should first batch these calls; that is not done here.
 
+The user-turn text around the caption and the reading of the answer stay with the callers. The eval's `paths` filter is unchanged: the eval measures the production variant directly, and the new port test ties the port to it.
+
 Legal docs: no change (no new data, vendor or behaviour).
 
 ## Verification
@@ -71,3 +72,29 @@ Legal docs: no change (no new data, vendor or behaviour).
 **Commands:**
 - `pnpm lint` and `pnpm build` -- zero errors.
 - `pnpm test` -- all pass, row-count ratchet included.
+
+## Suggested Review Order
+
+**The two ports**
+
+- The only path to the production prompts, schemas and output caps.
+  [`extraction.ts`](../../apps/backend/src/lib/ports/extraction.ts#L1)
+
+- Pair decisions, rule M, stub repeat and the within-post tier merge.
+  [`dedup.ts`](../../apps/backend/src/lib/ports/dedup.ts#L1)
+
+**Callers**
+
+- Matching awaits the port; rule M sends ids, dates and decisions.
+  [`match-event-to-existing.ts`](../../apps/backend/src/lib/events/match-event-to-existing.ts#L1)
+
+- The tier merge step is now async.
+  [`tier-merge-step.ts`](../../apps/backend/src/lib/ai-processor/tier-merge-step.ts#L1)
+
+**Guards**
+
+- No pipeline file may bypass the ports.
+  [`ports-single-import.ratchet.test.ts`](../../apps/backend/src/lib/ports/ports-single-import.ratchet.test.ts#L1)
+
+- The port's answers equal the production prompts and schemas.
+  [`extraction.test.ts`](../../apps/backend/src/lib/ports/extraction.test.ts#L1)

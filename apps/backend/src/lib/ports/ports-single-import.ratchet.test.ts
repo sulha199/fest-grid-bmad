@@ -19,7 +19,8 @@ const PROMPT_IMPORTERS = [
 ];
 const DECISION_CALLERS = ['lib/ports/dedup.ts'];
 
-const PROMPT_IMPORT = /(?:from\s*|import\s*\(\s*)['"][^'"]*\/(production-extraction-variant|post-extraction-prompts)(?:\.js)?['"]/;
+// `from`, a side-effect `import`, a dynamic `import()` or a `require()`, with any kind of quote.
+const PROMPT_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"`][^'"`]*\/(production-extraction-variant|post-extraction-prompts)(?:\.js)?['"`]/;
 const DECISION = /\b(decideMatchTierWithCoreName|decideMonthPlaceholderMatch|pickMonthPlaceholderCandidate|evaluateStubRepeat|decideTierMerge|applyTierMerge)\b/;
 
 function productionFiles(dir: string): string[] {
@@ -48,12 +49,16 @@ test('only the extraction port and offline tooling import the prompt modules', (
 
 test('only the dedup port names the decision functions', () => {
   assert.deepStrictEqual(offenders(DECISION, DECISION_CALLERS), []);
+  for (const file of DECISION_CALLERS) assert.ok(DECISION.test(stripComments(readFileSync(join(SRC, file), 'utf8'))), `${file} is still a caller`);
 });
 
 test('negative control: the scans fail on an import, a dynamic import, a re-export and a call, and pass on comments and port calls', () => {
   assert.ok(PROMPT_IMPORT.test("import { PRODUCTION_EXTRACTION_VARIANT } from './production-extraction-variant.js';"));
   assert.ok(PROMPT_IMPORT.test("const m = await import('../ai-processor/post-extraction-prompts.js');"));
   assert.ok(PROMPT_IMPORT.test("export { geminiExtractionResponseSchema } from './production-extraction-variant.js';"));
+  assert.ok(PROMPT_IMPORT.test("import './post-extraction-prompts.js';"));
+  assert.ok(PROMPT_IMPORT.test("const m = require('./post-extraction-prompts');"));
+  assert.ok(PROMPT_IMPORT.test('await import(`../ai-processor/production-extraction-variant.js`);'));
   assert.strictEqual(PROMPT_IMPORT.test(stripComments("// from './post-extraction-prompts.js'\nimport { extractionPort } from '../ports/extraction.js';")), false);
   assert.ok(DECISION.test('const d = decideMatchTierWithCoreName(input);'));
   assert.ok(DECISION.test("import { applyTierMerge } from '@festgrid/domain';"));

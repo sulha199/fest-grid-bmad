@@ -1,5 +1,6 @@
 /*
- * The extraction port: the only path by which the production pipeline gets the prompt, response schema and output cap of a model request.
+ * The extraction port: the only path by which the event-extraction pipeline gets the system prompt, response schema and output cap of a
+ * model request. The user-turn text around the caption, the images, and the validation and reading of the answer stay with the callers.
  *
  * Data in, data out, and async, so another implementation can be put behind it (also one across a network) without touching the callers.
  * The in-process implementation holds no text of its own: the prompts stay in production-extraction-variant.ts and post-extraction-prompts.ts
