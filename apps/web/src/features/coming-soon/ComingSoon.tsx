@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import { ComingSoonDialog } from '@festgrid/ui';
 import type { ComingSoonFeatureId, ComingSoonSurface } from '@festgrid/shared-types';
@@ -24,6 +24,8 @@ export interface ComingSoonProps {
   showProBadge?: boolean;
   /** The bell of Story 16.11 brings its own source: the switch shows that filter's bell and the wrapper does not touch the network. */
   interest?: FeatureInterestSource;
+  /** Where focus goes on close, read AT CLOSE, when the caller knows a better place than the element focused at opening (the bell of a row that was drawn anew). */
+  restoreFocusTo?: RefObject<HTMLElement | null>;
 }
 
 /** The title and the description of an announced feature (`ComingSoon.features.<id>`), for the caller to pass in. */
@@ -36,7 +38,7 @@ export function useComingSoonFeatureText(featureId: ComingSoonFeatureId): { titl
  * The web side of the shared coming-soon popup (Story 16.5, AD-74). It alone sends the three analytics events. A signed-out caller gets
  * the shared sign-in popup and nothing is sent; a refused sign-in closes the popup.
  */
-export function ComingSoon({ featureId, surface, open, onOpenChange, title, description, showProBadge, interest }: ComingSoonProps) {
+export function ComingSoon({ featureId, surface, open, onOpenChange, title, description, showProBadge, interest, restoreFocusTo }: ComingSoonProps) {
   const t = useTranslations('ComingSoon');
   const { session, isLoading } = useAuthSession();
   const { requestLogin } = useLoginPrompt();
@@ -96,6 +98,19 @@ export function ComingSoon({ featureId, surface, open, onOpenChange, title, desc
     trackComingSoonOpened(idsRef.current);
   }, [shown]);
 
+  // The caller's place first; when it finds none, the element that had focus at opening (a getter, read at close).
+  const returnFocusTo = useMemo<RefObject<HTMLElement | null>>(
+    () => ({
+      get current(): HTMLElement | null {
+        const own = restoreFocusTo?.current;
+        if (own?.isConnected) return own;
+        const opener = openerRef.current;
+        return opener?.isConnected ? opener : null;
+      },
+    }),
+    [restoreFocusTo],
+  );
+
   const inFlight = useRef(false);
   const sourceRef = useRef(source);
   sourceRef.current = source;
@@ -123,7 +138,7 @@ export function ComingSoon({ featureId, surface, open, onOpenChange, title, desc
       interested={source.interested}
       interestStatus={source.status}
       onInterestedChange={(next) => void handleChange(next)}
-      returnFocusTo={openerRef}
+      returnFocusTo={returnFocusTo}
       labels={{
         proBadge: t('proBadge'),
         switchLabel: t('switchLabel'),

@@ -3,6 +3,8 @@ import { FIXTURE_JOB_IDS } from '../../../packages/database/seed';
 import { describeOverflow, detectPageOverflow, isOverflowing, settleLayout } from '@festgrid/visual-audit/page-overflow';
 import { profileMenuTrigger } from './helpers/profile-menu';
 import { mockGraphqlOperations } from './helpers/link-blocks';
+import { mockScoutPageApi } from './helpers/scout-page';
+import { madeUpFilter } from './helpers/scout-editor';
 import {
   EVENT_ROUTE,
   OVERFLOW_TEST_TIMEOUT_MS,
@@ -76,6 +78,20 @@ test.describe('signed in', () => {
     `/en/jobs/${FIXTURE_JOB_IDS.userRunning}`,
     `/en/jobs/${FIXTURE_JOB_IDS.userFailed}`,
   ], { signedIn: true });
+
+  // Story 16.11 (B3, B7): the Scout rows with an off and an on bell (and its waiting line) at every width: the bell and the PRO mark never push the page wider.
+  test('user: the Scout rows with an off and an on bell have no page-level horizontal overflow', async ({ page }) => {
+    const pageErrors = trackPageErrors(page);
+    await mockScoutPageApi(page, [madeUpFilter('made-up-filter-1', 1, 'Fictional Parade with a very long made-up keyword to wrap', false), madeUpFilter('made-up-filter-2', 2, 'Fictional Market', true)]);
+    await gotoRoute(page, '/en/scout');
+    await settleLayout(page);
+    await expectSignedIn(page);
+    await expect(page.getByRole('button', { name: 'Notifications for filter 2, PRO' })).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
+    await expectHealthyPage(page, pageErrors);
+    const failures = await overflowAtEveryWidth(page, '/en/scout (with bells)');
+    await expectHealthyPage(page, pageErrors);
+    expect(failures, 'overflowing widths').toEqual([]);
+  });
 
   // Story 10.13 (notify when a job finishes): the profile menu open with the Jobs badge (count routed to 99: "9+" and the longest sentence).
   test('user: the profile menu with a Jobs badge has no page-level horizontal overflow', async ({ page }) => {

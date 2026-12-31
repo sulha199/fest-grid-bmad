@@ -73,3 +73,13 @@ export const scoutFilterEditorLabels: ScoutFilterEditorLabels = {
     LOCATION_NOT_FOUND: 'That saved place no longer exists. Choose another place.',
   },
 };
+
+// Story 16.11: the bell of a filter (fictional wording; the real texts live in the web locale files).
+export const scoutBellProps = (over: Partial<import('./ScoutBellButton.types').ScoutBellProps> = {}): import('./ScoutBellButton.types').ScoutBellProps => ({
+  requested: false,
+  name: 'Notifications for filter 2, PRO',
+  waitingText: 'Notifications are waiting for the feature',
+  proLabel: 'PRO',
+  onPress: () => undefined,
+  ...over,
+});

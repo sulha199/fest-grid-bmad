@@ -1,8 +1,9 @@
 import type * as React from 'react';
+import type { ScoutBellProps } from './ScoutBellButton.types';
 
 /**
  * Story 16.10 (contracts 8.4): one row of the Scout filter list. Presentational: labels come in as props; no data access, no analytics.
- * Story 16.11 adds the optional `bell` (a separate control beside the edit button); it is not part of this story.
+ * Story 16.11 adds the optional `bell` (a separate control beside the edit button).
  */
 export interface ScoutFilterRowProps {
   /** The index of the row in the list + 1 (never the stored `position`). */
@@ -18,6 +19,8 @@ export interface ScoutFilterRowProps {
   /** Called with the click event: the caller focuses `event.currentTarget` before it opens a popup (Safari and Firefox on macOS do not focus a button on click). */
   onEdit?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onDelete?: (event: React.MouseEvent<HTMLButtonElement>) => void;
+  /** The bell of a saved filter (Story 16.11): a separate control beside the edit button. Absent: no bell. Never drawn for the unreadable variant. */
+  bell?: ScoutBellProps;
   /** Draw the word "or" above the row (every row after the first). It is text, read by a screen reader. */
   showOr?: boolean;
   labels: {

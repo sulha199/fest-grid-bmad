@@ -4,7 +4,7 @@ import type { EventCategory, EventType, ScoutFilterParts } from '@festgrid/share
 import type { ScoutFilterIssue } from '@festgrid/domain/scout';
 import { ScoutFilterEditor } from '../features/scout/ScoutFilterEditor';
 import type { ScoutFilterEditorProps } from '../features/scout/ScoutFilterEditor.types';
-import { scoutFilterEditorLabels } from '../features/scout/test-labels';
+import { scoutFilterEditorLabels, scoutBellProps } from '../features/scout/test-labels';
 
 // Story 16.8: shared fixtures of the three accessibility suites for the Scout filter editor (fictional data only).
 export const emptyParts: ScoutFilterParts = { types: [], categories: [], keyword: null, time: null, location: null };
@@ -41,6 +41,8 @@ export function editorProps(over: Partial<ScoutFilterEditorProps> = {}): ScoutFi
 export const editorStates: Array<[string, Partial<ScoutFilterEditorProps>]> = [
   ['new and empty (reason shown)', { issues: ['EMPTY_FILTER'] as ScoutFilterIssue[] }],
   ['existing and ready', { onDelete: () => {}, value: { ...emptyParts, keyword: 'jazz', time: 'TODAY', types: ['FESTIVAL' as EventType] } }],
+  ['existing with the bell off', { onDelete: () => {}, bell: scoutBellProps(), value: { ...emptyParts, keyword: 'jazz' } }],
+  ['existing with the bell on', { onDelete: () => {}, bell: scoutBellProps({ requested: true }), value: { ...emptyParts, keyword: 'jazz' } }],
   ['keyword issue', { issues: ['KEYWORD_INVALID'], value: { ...emptyParts, keyword: '#' } }],
   [
     'saved place gone',
@@ -108,5 +110,7 @@ export const rowStates: Array<[string, Partial<ScoutFilterRowProps>]> = [
   ['normal', {}],
   ['with the word or', { number: 2, showOr: true, labels: { edit: 'Edit filter 2: "jazz", Music', or: 'or' } }],
   ['with a problem line', { problem: 'Turn on your location to use this filter.' }],
+  ['with the bell off', { bell: scoutBellProps() }],
+  ['with the bell on (waiting line shown)', { bell: scoutBellProps({ requested: true }) }],
   ['delete-only', { variant: 'unreadable', title: 'This filter cannot be shown', detail: 'It uses a setting this version does not know.' }],
 ];

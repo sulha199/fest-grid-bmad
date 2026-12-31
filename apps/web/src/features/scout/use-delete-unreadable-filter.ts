@@ -8,6 +8,7 @@ import { useSoftDeleteWithUndo } from '@festgrid/ui';
 import { graphqlClient } from '@/lib/graphql-client';
 import { SoftDeleteAction, useDeleteScoutFilterMutation, type GetMyScoutFiltersQuery } from '@/generated/graphql';
 import { readScoutFilterError } from './scout-filter-error';
+import { followBellEntryChange, useSessionGuard } from './scout-bell-cache';
 import { SCOUT_FILTERS_QUERY_KEY } from './use-scout-filters';
 
 /**
@@ -20,6 +21,7 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string) =>
   const queryClient = useQueryClient();
   const { mutateAsync } = useDeleteScoutFilterMutation(graphqlClient);
   const { markPending } = useSoftDeleteWithUndo<string>();
+  const startSession = useSessionGuard();
   // How many deletes are under way (review round 2): one boolean let the Blocking loader go while another delete still ran.
   const [deleting, setDeleting] = useState(0);
   // Ids with a delete under way: a second press on the same row (a double click, Enter held) must not start a second delete.
@@ -34,8 +36,11 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string) =>
       if (inFlight.current.has(id)) return;
       inFlight.current.add(id);
       setDeleting((count) => count + 1);
+      const sameSession = startSession();
+      let readChange: () => string;
       try {
-        await mutateAsync({ id, action: SoftDeleteAction.Delete });
+        const deleted = await mutateAsync({ id, action: SoftDeleteAction.Delete });
+        readChange = () => deleted.deleteScoutFilter.interestChange;
       } catch (err) {
         const failure = readScoutFilterError(err);
         // Already gone elsewhere: nothing to undo, the refreshed list drops the row. Any other failure says so.
@@ -57,12 +62,16 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string) =>
       invalidate();
       inFlight.current.delete(id);
       setDeleting((count) => Math.max(0, count - 1));
+      // After the UI steps and not awaited: a slow running fetch must not delay the Undo toast.
+      void followBellEntryChange(queryClient, readChange, sameSession);
       try {
         markPending(
           id,
           async () => {
+            if (!sameSession()) return;
             try {
-              await mutateAsync({ id, action: SoftDeleteAction.Restore });
+              const restored = await mutateAsync({ id, action: SoftDeleteAction.Restore });
+              void followBellEntryChange(queryClient, () => restored.deleteScoutFilter.interestChange, sameSession);
               invalidate();
             } catch (err) {
               const failure = readScoutFilterError(err);
@@ -78,7 +87,7 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string) =>
         // the toast is the only thing that failed; the filter is deleted
       }
     },
-    [mutateAsync, queryClient, invalidate, markPending, t],
+    [mutateAsync, queryClient, invalidate, markPending, startSession, t],
   );
 
   return { deleteUnreadable, isDeleting: deleting > 0 };

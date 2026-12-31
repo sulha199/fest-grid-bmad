@@ -1,5 +1,5 @@
 # Story 16.8 (contracts 8.1): the signed-in user's Scout filters. The query key is ['scout-filters'].
-# `setScoutFilterNotification` is added by Story 16.11 in this file.
+# Story 16.11: `setScoutFilterNotification` (the bell of one filter) is at the end of this file.
 fragment ScoutFilterFields on ScoutFilter {
   id
   position
@@ -45,6 +45,15 @@ mutation updateScoutFilter($id: ID!, $input: ScoutFilterInput!) {
 
 mutation deleteScoutFilter($id: ID!, $action: SoftDeleteAction!) {
   deleteScoutFilter(id: $id, action: $action) {
+    filter {
+      ...ScoutFilterFields
+    }
+    interestChange
+  }
+}
+
+mutation setScoutFilterNotification($id: ID!, $requested: Boolean!) {
+  setScoutFilterNotification(id: $id, requested: $requested) {
     filter {
       ...ScoutFilterFields
     }

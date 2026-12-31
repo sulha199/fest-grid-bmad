@@ -7,7 +7,7 @@ import type { EventCategory, EventType, ScoutFilterParts } from '@festgrid/share
 import type { ScoutFilterIssue } from '@festgrid/domain/scout';
 import { ScoutFilterEditor } from './ScoutFilterEditor';
 import type { ScoutFilterEditorProps } from './ScoutFilterEditor.types';
-import { scoutFilterEditorLabels } from './test-labels';
+import { scoutFilterEditorLabels, scoutBellProps } from './test-labels';
 
 afterEach(cleanup);
 
@@ -308,5 +308,26 @@ describe('ScoutFilterEditor controlled', () => {
     expect(save()).toHaveAttribute('aria-disabled', 'true');
     await user.type(screen.getByLabelText('Keyword'), 'jazz');
     expect(save()).not.toHaveAttribute('aria-disabled');
+  });
+});
+
+describe('ScoutFilterEditor bell (Story 16.11, B3)', () => {
+  it('shows the bell in the header only when `bell` is given (a new filter has none)', () => {
+    const { rerender } = render(<ScoutFilterEditor {...props()} />);
+    expect(screen.queryByRole('button', { name: /Notifications/ })).toBeNull();
+    rerender(<ScoutFilterEditor {...props({ bell: scoutBellProps() })} />);
+    const bell = screen.getByRole('button', { name: 'Notifications for filter 2, PRO' });
+    expect(bell.closest('[data-sheet-header]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Close' }).closest('[data-sheet-header]')).not.toBeNull();
+  });
+
+  it('presses through onPress and shows the waiting line only while on', async () => {
+    const onPress = vi.fn();
+    const { rerender } = render(<ScoutFilterEditor {...props({ bell: scoutBellProps({ onPress }) })} />);
+    expect(screen.queryByText('Notifications are waiting for the feature')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /Notifications/ }));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    rerender(<ScoutFilterEditor {...props({ bell: scoutBellProps({ requested: true }) })} />);
+    expect(screen.getByRole('button', { name: /Notifications/ })).toHaveAccessibleDescription('Notifications are waiting for the feature');
   });
 });

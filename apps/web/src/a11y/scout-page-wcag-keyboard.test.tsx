@@ -37,8 +37,9 @@ describe('keyboard: the real Scout page (Story 16.10)', () => {
     const list = screen.getByTestId('scout-list');
     const order = Array.from(document.body.querySelectorAll<HTMLElement>('button, a[href]')).filter((el) => block.contains(el) || list.contains(el));
     const names = order.map((el) => el.getAttribute('aria-label') ?? el.textContent ?? '');
-    expect(names.slice(0, 4)).toEqual(['Filters', expect.stringMatching(/^Edit filter 1/), expect.stringMatching(/^Edit filter 2/), 'Add a filter']);
-    expect(order.findIndex((el) => list.contains(el))).toBeGreaterThan(3);
+    // Story 16.11: each row is its edit button, then its bell (a sibling control, never inside the edit button).
+    expect(names.slice(0, 6)).toEqual(['Filters', expect.stringMatching(/^Edit filter 1/), 'Notifications for filter 1, PRO', expect.stringMatching(/^Edit filter 2/), 'Notifications for filter 2, PRO', 'Add a filter']);
+    expect(order.findIndex((el) => list.contains(el))).toBeGreaterThan(5);
 
     const second = screen.getByRole('button', { name: /^Edit filter 2/ });
     second.focus();
@@ -82,6 +83,29 @@ describe('keyboard: the real Scout page (Story 16.10)', () => {
     await waitFor(() => expect(add).toHaveFocus());
   });
 
+  it('the bell popup: Enter on the bell opens it with focus inside, Escape gives focus back to that bell, and a bell that is on shows its switch on', async () => {
+    arrange('bell-on');
+    const user = userEvent.setup();
+    renderScoutPage();
+    const bell = await screen.findByRole('button', { name: 'Notifications for filter 2, PRO' });
+    expect(bell).toHaveAttribute('aria-pressed', 'true');
+    bell.focus();
+    await user.keyboard('{Enter}');
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(within(dialog).getByRole('switch')).toBeChecked();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(bell).toHaveFocus());
+    // The bell that is off, opened with Space.
+    const off = screen.getByRole('button', { name: 'Notifications for filter 1, PRO' });
+    off.focus();
+    await user.keyboard(' ');
+    expect(within(await screen.findByRole('dialog')).getByRole('switch')).not.toBeChecked();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(off).toHaveFocus());
+  });
+
   it('the delete-only row is reached by Tab and has a Delete button, no edit stop', async () => {
     arrange('unreadable');
     const user = userEvent.setup();
@@ -91,11 +115,13 @@ describe('keyboard: the real Scout page (Story 16.10)', () => {
     expect(within(row).getAllByRole('button')).toHaveLength(1);
     del.focus();
     expect(del).toHaveFocus();
-    // Tab order: rows (filter 1's edit button, then this Delete), then the add button. Forward goes to the add button, back to the edit button.
+    // Tab order: rows (filter 1's edit button and bell, then this Delete), then the add button. Forward goes to the add button, back to filter 1's bell.
     await user.tab();
     expect(screen.getByRole('button', { name: /^Add a filter/ })).toHaveFocus();
     await user.tab({ shift: true });
     expect(del).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'Notifications for filter 1, PRO' })).toHaveFocus();
     await user.tab({ shift: true });
     expect(screen.getByRole('button', { name: /^Edit filter 1/ })).toHaveFocus();
   });

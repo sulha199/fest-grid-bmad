@@ -19,7 +19,7 @@ export interface FeatureInterestSource {
 }
 
 /** The generated enum is not assignable to the shared union: this is the one place that maps it. */
-function toChange(value: string): FeatureInterestChange {
+export function toChange(value: string): FeatureInterestChange {
   return (FEATURE_INTEREST_CHANGES as readonly string[]).includes(value) ? (value as FeatureInterestChange) : 'UNCHANGED';
 }
 

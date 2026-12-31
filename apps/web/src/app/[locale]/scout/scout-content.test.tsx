@@ -33,6 +33,8 @@ vi.mock('@/features/scout/ScoutFilterEditorConnected', () => ({
     <div data-testid="editor" data-open={String(props.open)} data-filter-id={props.filter?.id ?? ''} data-number={props.filterNumber} data-has-restore={String(!!props.restoreFocusTo)} />
   ),
 }))
+// Every filter's bell carries its own PRO mark (owner 2026-12-30); the add rules below are about the PRO mark of the add control.
+const proMarksOutsideBells = () => screen.queryAllByText('PRO').filter((el) => !el.closest('[data-scout-bell-id]'))
 vi.mock('@/features/coming-soon/ComingSoon', () => ({
   useComingSoonFeatureText: (id: string) => ({ title: `title:${id}`, description: `description:${id}` }),
   ComingSoon: (props: any) => (
@@ -138,7 +140,7 @@ describe('Scout page: states of the body (AC 9)', () => {
     expect(screen.getAllByRole('button')).toHaveLength(1)
     expect(screen.queryByTestId('scout-filters')).toBeNull()
     expect(screen.queryByRole('button', { name: /^Add a filter/ })).toBeNull()
-    expect(screen.queryByText('PRO')).toBeNull()
+    expect(proMarksOutsideBells()).toHaveLength(0)
     expect(screen.queryByRole('list')).toBeNull()
   })
 
@@ -342,7 +344,8 @@ describe('Scout page: the filter rows (AC 4, 7)', () => {
 })
 
 describe('Scout page: add rules (AC 5, 6)', () => {
-  const popup = () => screen.getByTestId('coming-soon')
+  // Two popups are mounted (Story 16.11): the add-filter popup and the bell's. These rules are about the first.
+  const popup = () => screen.getAllByTestId('coming-soon').find((el) => el.getAttribute('data-feature') === 'scout_extra_filter')!
   // The one add button: below the rows on a phone, at the top right on desktop (the desktop slots are "Fill filter N").
   const addButton = () => screen.queryAllByRole('button', { name: /^Add a filter( PRO)?$/ }).at(-1) ?? null
 
@@ -350,7 +353,7 @@ describe('Scout page: add rules (AC 5, 6)', () => {
     api.filters = [{ id: 'a', position: 1 }]
     renderPage()
     await screen.findAllByRole('button', { name: /^Edit filter/ })
-    expect(screen.queryByText('PRO')).toBeNull()
+    expect(proMarksOutsideBells()).toHaveLength(0)
     await userEvent.click(screen.getByRole('button', { name: 'Add a filter' }))
     expect(screen.getByTestId('editor')).toHaveAttribute('data-open', 'true')
     expect(screen.getByTestId('editor')).toHaveAttribute('data-number', '2')
@@ -425,7 +428,7 @@ describe('Scout page: add rules (AC 5, 6)', () => {
     api.filters = [{ id: 'a', position: 1 }]
     renderPage()
     await screen.findAllByRole('button', { name: /^Edit filter/ })
-    expect(screen.queryByText('PRO')).toBeNull()
+    expect(proMarksOutsideBells()).toHaveLength(0)
     expect(screen.getAllByRole('button', { name: /^Fill filter/ })).toHaveLength(2) // two empty slots (three minus one filter)
     expect(screen.getAllByRole('button', { name: 'Add a filter' })).toHaveLength(1)
     cleanup()

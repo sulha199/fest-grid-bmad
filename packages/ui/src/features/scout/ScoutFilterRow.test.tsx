@@ -4,6 +4,7 @@ import { render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ScoutFilterRow } from './ScoutFilterRow';
+import { scoutBellProps } from './test-labels';
 import type { ScoutFilterRowProps } from './ScoutFilterRow.types';
 
 // Story 16.10 (AC 4, 8, 17). Fictional text only.
@@ -63,5 +64,43 @@ describe('ScoutFilterRow', () => {
     expect(container.firstElementChild).toHaveClass('ph-no-capture');
     rerender(<ScoutFilterRow {...props({ variant: 'unreadable' })} />);
     expect(container.firstElementChild).toHaveClass('ph-no-capture');
+  });
+
+  describe('the bell (Story 16.11, B3)', () => {
+    it('is a separate control after the edit button, not inside it; pressing it does not open the editor', async () => {
+      const onEdit = vi.fn();
+      const onPress = vi.fn();
+      render(<ScoutFilterRow {...props({ onEdit, bell: scoutBellProps({ onPress }) })} />);
+      const edit = screen.getByRole('button', { name: /Edit filter 2/ });
+      const bell = screen.getByRole('button', { name: 'Notifications for filter 2, PRO' });
+      expect(edit.contains(bell)).toBe(false);
+      expect(edit.compareDocumentPosition(bell) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(screen.getAllByRole('button')).toHaveLength(2);
+      await userEvent.click(bell);
+      expect(onPress).toHaveBeenCalledTimes(1);
+      expect(onEdit).not.toHaveBeenCalled();
+    });
+
+    it('tab order is edit, then bell', async () => {
+      render(<ScoutFilterRow {...props({ bell: scoutBellProps() })} />);
+      await userEvent.tab();
+      expect(screen.getByRole('button', { name: /Edit filter 2/ })).toHaveFocus();
+      await userEvent.tab();
+      expect(screen.getByRole('button', { name: 'Notifications for filter 2, PRO' })).toHaveFocus();
+    });
+
+    it('shows the waiting line below the filter row only while on, and the bell points at it', () => {
+      const { rerender } = render(<ScoutFilterRow {...props({ bell: scoutBellProps() })} />);
+      expect(screen.queryByText('Notifications are waiting for the feature')).toBeNull();
+      rerender(<ScoutFilterRow {...props({ bell: scoutBellProps({ requested: true }) })} />);
+      expect(screen.getByRole('button', { name: 'Notifications for filter 2, PRO' })).toHaveAccessibleDescription('Notifications are waiting for the feature');
+    });
+
+    it('draws no bell without the prop, and none on the unreadable row', () => {
+      const { rerender } = render(<ScoutFilterRow {...props()} />);
+      expect(screen.queryByRole('button', { name: /Notifications/ })).toBeNull();
+      rerender(<ScoutFilterRow {...props({ variant: 'unreadable', bell: scoutBellProps() })} />);
+      expect(screen.queryByRole('button', { name: /Notifications/ })).toBeNull();
+    });
   });
 });

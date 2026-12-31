@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { useTranslations } from 'next-intl';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { BlockingLoader, ScoutFilterEditor, useSoftDeleteWithUndo, ConfirmActionDialog, type ScoutFilterEditorLabels } from '@festgrid/ui';
+import { BlockingLoader, ScoutFilterEditor, useSoftDeleteWithUndo, ConfirmActionDialog, type ScoutBellProps, type ScoutFilterEditorLabels } from '@festgrid/ui';
 import { EventCategory, EventType, withoutHeldInputValues, type ScoutFilter, type ScoutFilterParts } from '@festgrid/shared-types';
 import { normalizeScoutFilterParts, validateScoutFilterParts, SCOUT_KEYWORD_MAX_LENGTH, type ScoutFilterIssue } from '@festgrid/domain/scout';
 import { useAuthSession } from '@/components/providers/auth-session-provider';
@@ -18,6 +18,8 @@ import {
   type GetMyScoutFiltersQuery,
 } from '@/generated/graphql';
 import { ComingSoon, useComingSoonFeatureText } from '@/features/coming-soon/ComingSoon';
+import { followBellEntryChange, useSessionGuard } from './scout-bell-cache';
+import { focusRestoredBell } from './find-scout-bell';
 import { ScoutLocationDialogConnected } from './ScoutLocationDialogConnected';
 import { describeScoutLocation, isScoutSavedLocationGone } from './describe-scout-location';
 import { mapScoutFilter, toScoutFilterInput } from './map-scout-filter';
@@ -34,6 +36,8 @@ export interface ScoutFilterEditorConnectedProps {
   filterNumber: number;
   /** The control that opened the sheet: focus goes back to it on close (also on the cap path, where the popup opens). */
   restoreFocusTo?: RefObject<HTMLElement | null>;
+  /** Story 16.11: the bell of the filter being edited, shown in the header; absent for a new filter. The page builds it (the popup is the page's). */
+  bell?: ScoutBellProps;
 }
 
 const EMPTY_PARTS: ScoutFilterParts = { types: [], categories: [], keyword: null, time: null, location: null };
@@ -57,15 +61,16 @@ function upsertCached(old: CachedList | undefined, item: CachedFilter): CachedLi
 
 /**
  * Wires `ScoutFilterEditor` to the app (Story 16.8, AD-73): the draft is local state, applied on Save (a form, not a list
- * filter: AD-18 does not apply). It sends no analytics of its own; the only events of its flow come from `ComingSoon` on a
- * cap refusal. No message, toast or log line holds a keyword, place, coordinate or id.
+ * filter: AD-18 does not apply). Its only analytics: a Delete or an Undo sends `coming_soon_unsubscribed` / `coming_soon_subscribed`
+ * when the answer says the stored bell entry was removed or made (AD-74 rule 3, Story 16.11); the other events of its flow come from `ComingSoon`. No message, toast or log line holds a keyword, place, coordinate or id.
  */
-export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterNumber, restoreFocusTo }: ScoutFilterEditorConnectedProps) {
+export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterNumber, restoreFocusTo, bell }: ScoutFilterEditorConnectedProps) {
   const t = useTranslations('ScoutFilterEditor');
   const tType = useTranslations('EventType');
   const tCategory = useTranslations('EventCategory');
   const queryClient = useQueryClient();
   const { session } = useAuthSession();
+  const startSession = useSessionGuard();
 
   // The filter this opening edits, frozen at open: a refetched or swapped `filter` prop never changes what Save, Delete or Undo act on.
   const [target, setTarget] = useState<ScoutFilter | null>(filter);
@@ -233,8 +238,11 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
     setIsSaving(true);
     setSaveError(null);
     const doomed = target;
+    const sameSession = startSession();
+    let readChange: () => string;
     try {
-      await deleteFilter({ id: doomed.id, action: SoftDeleteAction.Delete });
+      const deleted = await deleteFilter({ id: doomed.id, action: SoftDeleteAction.Delete });
+      readChange = () => deleted.deleteScoutFilter.interestChange;
     } catch (err) {
       const failure = readScoutFilterError(err);
       if (failure.kind === 'not-found' || failure.kind === 'invalid-state') {
@@ -256,18 +264,24 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
     invalidateList();
     onOpenChange(false);
     setIsSaving(false);
+    // After the UI steps and not awaited: a slow running fetch must not hold the editor open or delay the Undo toast.
+    void followBellEntryChange(queryClient, readChange, sameSession);
     try {
       markPending(
         doomed.id,
         async () => {
+          // The user who deleted is the only one who can undo: after a sign-out or a switch nothing is sent.
+          if (!sameSession()) return;
           try {
             const restored = await deleteFilter({ id: doomed.id, action: SoftDeleteAction.Restore });
+            void followBellEntryChange(queryClient, () => restored.deleteScoutFilter.interestChange, sameSession);
             try {
-              if (restored.deleteScoutFilter.filter) await writeToList(restored.deleteScoutFilter.filter);
+              if (restored.deleteScoutFilter.filter && sameSession()) await writeToList(restored.deleteScoutFilter.filter);
             } catch {
               // best effort: the invalidate below refreshes the list
             }
             invalidateList();
+            if (sameSession()) focusRestoredBell(doomed.id, () => restoreFocusTo?.current ?? null);
           } catch (err) {
             const failure = readScoutFilterError(err);
             // The cache may lack a filter that was restored elsewhere: refresh, so a retry is judged on the truth.
@@ -359,6 +373,7 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
         categoryOptions={categoryOptions}
         onSave={() => void handleSave()}
         onDelete={target ? () => void handleDelete() : undefined}
+        bell={target ? bell : undefined}
         locationRowRef={locationRowRef}
         onCloseAutoFocus={(event) => {
           // Radix would focus the trigger it knows (none here): put focus on the opener, or on the page's heading when the opener is gone.

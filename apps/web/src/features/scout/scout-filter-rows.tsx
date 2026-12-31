@@ -3,7 +3,7 @@
 import { useId, useState, type MouseEvent, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import { Plus } from 'lucide-react';
-import { BUTTON_PRESS_CLASS, ScoutFilterRow } from '@festgrid/ui';
+import { BUTTON_PRESS_CLASS, ScoutFilterRow, type ScoutBellProps } from '@festgrid/ui';
 import type { ScoutFilter } from '@festgrid/shared-types';
 
 /** Moderators have no cap: on desktop the block shows this many slots, and one more empty slot after the last filter (contracts 13.2). */
@@ -24,6 +24,8 @@ export interface ScoutFilterRowsProps {
   onNew: (event: MouseEvent<HTMLButtonElement>) => void;
   onCapAdd: (event: MouseEvent<HTMLButtonElement>) => void;
   onDeleteUnreadable: (event: MouseEvent<HTMLButtonElement>, id: string, number: number) => void;
+  /** Story 16.11: the bell of a saved filter. Absent = no bell on the rows. */
+  bellFor?: (filter: ScoutFilter, number: number) => ScoutBellProps;
   /** Where the page puts focus when the control that opened a dialog or started a delete has left the page. The phone heading takes it;
    *  on desktop the header's add button does (`ScoutDesktopAddButton`). */
   headingRef?: RefObject<HTMLElement | null>;
@@ -67,9 +69,9 @@ export function ScoutDesktopAddButton({ limit, onNew, onCapAdd, buttonRef }: {
 
 /**
  * Story 16.10 (AC 4 to 8): the filter rows of the Scout page, with the hide/show button, the desktop slots and the add button. State here is
- * only the hide/show choice (local, not URL, not storage, shown by default). It sends no request and no analytics. `ph-no-capture`.
+ * only the hide/show choice (local, not URL, not storage, shown by default). It sends no request and no analytics (the bell's popup does, through `ComingSoon`). `ph-no-capture`.
  */
-export function ScoutFilterRows({ status, rows, limit, isDesktop, onEdit, onNew, onCapAdd, onDeleteUnreadable, headingRef }: ScoutFilterRowsProps) {
+export function ScoutFilterRows({ status, rows, limit, isDesktop, onEdit, onNew, onCapAdd, onDeleteUnreadable, bellFor, headingRef }: ScoutFilterRowsProps) {
   const t = useTranslations('ScoutPage');
   const tComingSoon = useTranslations('ComingSoon');
   const [expanded, setExpanded] = useState(true);
@@ -127,6 +129,7 @@ export function ScoutFilterRows({ status, rows, limit, isDesktop, onEdit, onNew,
                     layout={isDesktop ? 'card' : 'row'}
                     orPlacement={orPlacement(index)}
                     onEdit={(event) => onEdit(event, row.filter, row.number)}
+                    bell={bellFor?.(row.filter, row.number)}
                     labels={{ edit: t('rowEdit', { number: row.number, summary: row.summary }), or: t('rowOr') }}
                   />
                 ) : (

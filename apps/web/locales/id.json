@@ -2040,7 +2040,10 @@
     "loadingMore": "Memuat acara lainnya...",
     "endOfList": "Kamu sudah sampai di akhir daftar.",
     "favoriteError": "Favorit tidak bisa diperbarui. Coba lagi.",
-    "priceFrom": "Mulai"
+    "priceFrom": "Mulai",
+    "bellName": "Notifikasi untuk filter {number}, PRO",
+    "bellPro": "PRO",
+    "bellWaiting": "Notifikasi menunggu fitur"
   },
   "AnalyticsConsent": {
     "title": "Bantu kami memperbaiki FestDaily?",
