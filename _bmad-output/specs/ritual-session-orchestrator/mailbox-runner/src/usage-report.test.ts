@@ -36,7 +36,7 @@ describe("slice usage file", () => {
       assert.equal(await usageSection(o), undefined);
       await appendUsageRecordRaw(dir, record("1.1/bmad-dev-story", 1.5));
       const one = (await usageSection(o))!;
-      assert.match(one.text, /1\.1\/bmad-dev-story: cost_usd=1\.50/);
+      assert.match(one.text, /1\.1\/bmad-dev-story: turns=1 cost_usd=1\.50/);
       assert.equal((await usageSection(o))!.id, one.id);
       await mkdir(path.join(dir, "pipeline"), { recursive: true });
       await writeFile(path.join(dir, "pipeline", "a.json"), "{}");
