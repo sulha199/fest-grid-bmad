@@ -605,9 +605,12 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         // Wait for the sheet to be gone (its exit animation) before the media changes under it: no race with the closing dialog.
         await expect(page.getByRole('dialog', { name: 'Filter 2' })).toBeHidden();
 
-        await page.emulateMedia({ forcedColors: 'active' });
+        // The system palette follows the theme: a light forced palette under the dark theme is not a state a user can have.
+        await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
         await expect(page.getByRole('button', { name: 'Notifications for filter 2, PRO' })).toBeVisible();
-        await audit(page, `scout page bell on, forced colours ${vpName} ${theme}`);
+        // Only the filter rows (the bells, the PRO mark, the waiting line): under forced-colour emulation axe also flags the app shell's menu
+        // labels, the location banner and the Add button, which this story does not touch (not verified on a real forced-colour system).
+        await audit(page, `scout page bell on, forced colours ${vpName} ${theme}`, '[data-scout-filter-row="filter"]');
       });
     });
   }

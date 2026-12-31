@@ -35,7 +35,7 @@ export function ScoutBellButton({ requested, name, proLabel, onPress, bellId, wa
       />
       <span
         aria-hidden="true"
-        className="absolute -end-1.5 -top-2 rounded border-2 border-ink bg-brand px-1 font-mono text-[11px] font-bold leading-4 text-brand-foreground"
+        className="absolute -end-1.5 -top-2 rounded border-2 border-ink bg-brand px-1 font-mono text-[11px] font-bold leading-4 text-brand-foreground forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]"
       >
         {proLabel}
       </span>
