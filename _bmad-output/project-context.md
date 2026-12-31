@@ -23,7 +23,7 @@ _This file contains critical rules and patterns that AI agents must follow when 
 
 ## Project Rules Index (read first)
 
-This file is the core and the index. The rules for each area live in `_bmad-output/project-rules/`. The files listed for the paths in scope are **mandatory reading** before you edit, review or write a story about those paths. Original section headings are kept in the area files (for example `Accessibility (WCAG 2.2 AA)` is in `frontend-ui.md`, under `UI Patterns & UX Invariants`; `Testing Rules` is in `testing.md`).
+This file is the core and the index. The rules for each area live in `_bmad-output/project-rules/`. The files listed for the paths in scope are **mandatory reading** before you edit, review or write a story about those paths. The area files hold each rule in short form with an ID (`[BD-15]`, `[FE-26]`); the full text is in `_bmad-output/project-rules/detail/` under the same ID (accessibility is `[FE-26]` in `frontend-ui.md`, testing rules are in `testing.md`). Detail files are **not** mandatory reading: `grep` the ID and read that line before you change the code the rule covers. A new or changed rule goes into both: at most two sentences in the area file, everything else (reasons, dates, limits, edge cases) in the detail file. `scripts/project-rules-check.py` fails when an area file grows past its limit or an ID has no detail entry.
 
 | Touched path | Read before editing or reviewing |
 | --- | --- |
