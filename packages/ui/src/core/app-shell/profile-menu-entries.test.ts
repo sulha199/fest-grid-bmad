@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { History, ListChecks } from 'lucide-react';
+import { History, ListChecks, Radar, Rss } from 'lucide-react';
 import { legalMenuEntries, profileMenuEntries } from './profile-menu-entries';
 import { navEntries } from './nav-entries';
 
@@ -49,5 +49,31 @@ describe('profileMenuEntries: privacy settings (Story 15.3, AC 11 and 13)', () =
 
   it('is not the legal Privacy Policy entry', () => {
     expect(legalMenuEntries.find((e) => e.id === 'privacy')).toMatchObject({ href: '/privacy' });
+  });
+});
+
+describe('navEntries and the Feed (Story 16.12)', () => {
+  it('holds Discover, Scout, Favorites and Calendar in that order, and no /feed', () => {
+    expect(navEntries.map((e) => e.href)).toEqual(['/', '/scout', '/favorites', '/my-calendar']);
+    expect(navEntries[1]).toMatchObject({ labelKey: 'scout', icon: Radar });
+    expect(navEntries.some((e) => e.href.startsWith('/feed'))).toBe(false);
+  });
+
+  it('has a moderator-only Feed entry right before Moderator Items, with the moderator mark', () => {
+    const ids = profileMenuEntries.map((e) => e.id);
+    expect(ids.indexOf('feed')).toBe(ids.indexOf('moderator-items') - 1);
+    expect(profileMenuEntries.find((e) => e.id === 'feed')).toMatchObject({
+      labelKey: 'feed',
+      href: '/feed',
+      icon: Rss,
+      requiresModerator: true,
+      markLabelKey: 'moderatorMark',
+    });
+  });
+
+  it('keeps every /feed entry of the profile menu moderator-only', () => {
+    for (const entry of profileMenuEntries.filter((e) => e.href === '/feed')) {
+      expect(entry.requiresModerator).toBe(true);
+    }
   });
 });

@@ -105,7 +105,7 @@ const menuLink = ({ href, className, children, onClick }: { href: string; classN
 const menuProps = {
   isOpen: true, onClose: vi.fn(), triggerRef: { current: document.createElement('button') }, avatarUrl: 'https://example.com/avatar.jpg', displayName: 'Ahmad Shulhan',
   onSignOut: vi.fn(), renderLink: menuLink,
-  labels: { profile: 'Profile', locations: 'Locations', accountSettings: 'Account Settings', history: 'History', reports: 'Reports', moderatorItems: 'Moderator Items', logout: 'Log Out', close: 'Close' },
+  labels: { profile: 'Profile', locations: 'Locations', accountSettings: 'Account Settings', history: 'History', reports: 'Reports', moderatorItems: 'Moderator Items', feed: 'Feed', moderatorMark: 'Moderator', logout: 'Log Out', close: 'Close' },
 };
 
 describe('WCAG automated ratchet, shared components', () => {
@@ -113,7 +113,7 @@ describe('WCAG automated ratchet, shared components', () => {
 
   describe('app shell bottom-bar slot (Story 12.5b)', () => {
     const link = ({ href, children, className }: { href: string; className?: string; children: React.ReactNode }) => <a href={href} className={className}>{children}</a>;
-    const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login', menu: 'Menu' };
+    const navLabels = { discover: 'Discover', scout: 'Scout', favorites: 'Favorites', calendar: 'Calendar', login: 'Login', menu: 'Menu' };
     it('claimed, then released: axe is clean in both states and the claim leaves one Main landmark', async () => {
       const Page = ({ on }: { on: boolean }) => (
         <AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={link} labels={navLabels}>
@@ -212,11 +212,15 @@ describe('WCAG automated ratchet, shared components', () => {
       expect(screen.getByRole('link', { name: 'History' })).toHaveAttribute('href', '/history');
       // Account Settings is for moderators only.
       expect(screen.queryByText('Account Settings')).toBeNull();
+      // Story 16.12: no Feed row for a user.
+      expect(screen.queryByRole('link', { name: /^Feed/ })).toBeNull();
       await expectNoViolations(document.body);
     });
     it('moderator with pending items and a jobs badge', async () => {
       render(<UserMenu {...({ ...menuProps, role: 'moderator', moderatorPendingItemCount: 5, jobsBadgeCount: 2, jobsBadgeLabel: '2 jobs finished' } as unknown as React.ComponentProps<typeof UserMenu>)} />);
       expect(screen.getByText('Account Settings')).toBeInTheDocument();
+      // Story 16.12: the Feed row with its visible mark, for a moderator only.
+      expect(screen.getByRole('link', { name: 'Feed Moderator' })).toHaveAttribute('href', '/feed');
       await expectNoViolations(document.body);
     });
     it('signed out, with the analytics choice entry (FIND-261227-9k2)', async () => {

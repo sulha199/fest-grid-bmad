@@ -690,7 +690,7 @@ Three events, sent only by the wrapper of 8.4, each with exactly these three pro
 | `ScoutFilterEditor` (time windows as `time.<VALUE>`) | 16.8 |
 | `ScoutPage` (keys listed in the story file of 16.10); `Metadata.scoutTitle`, `Metadata.scoutDescription` | 16.10 |
 | `ScoutPage.bellName` (with `{number}`, holds the PRO fact), `ScoutPage.bellPro` ("PRO"), `ScoutPage.bellWaiting` ("Notifikasi menunggu fitur" in `id`) | 16.11 (built; no `bellOnHint`: the design needs none; the popup texts are `ComingSoon.features.scout_filter_notification`, reused) |
-| `Nav.scout`; `UserMenu.feed` (`Nav.feed` is removed) | 16.12 |
+| `Nav.scout`; `UserMenu.feed` (`Nav.feed` is removed) | 16.12 (built, 2026-12-31; `UserMenu.moderatorMark` added) |
 
 Types and categories use the existing `EventType` and `EventCategory`.
 

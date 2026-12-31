@@ -371,16 +371,16 @@ This document provides the complete epic and story breakdown for festgrid, decom
 - FR154: Epic 15 - Personalized Discovery (Stories 15.6; PRD 3.21 and 3.22, added 2026-12-24, planned)
 - FR155: Epic 15 - Personalized Discovery (Stories 15.7, 15.10; PRD 3.21 and 3.22, added 2026-12-24, planned)
 - FR156: Epic 15 - Personalized Discovery (Stories 15.3; PRD 3.21 and 3.22, added 2026-12-24, planned)
-- FR157: Epic 16 - Scout (Stories 16.10, 16.12; PRD 3.23, added 2026-12-25, planned)
-- FR158: Epic 16 - Scout (Stories 16.1, 16.4, 16.6, 16.8; PRD 3.23 and 4.25, added 2026-12-25, planned)
-- FR159: Epic 16 - Scout (Stories 16.1, 16.4, 16.7, 16.8; PRD 3.23 and 4.25, added 2026-12-25, planned)
-- FR160: Epic 16 - Scout (Stories 16.4, 16.6, 16.10; PRD 3.23 and 6, added 2026-12-25, planned)
-- FR161: Epic 16 - Scout (Stories 16.9, 16.10; PRD 3.23, added 2026-12-25, planned)
-- FR162: Epic 16 - Scout (Story 16.2; PRD 3.1 and 3.23, added 2026-12-25, planned)
-- FR163: Epic 16 - Scout (Stories 16.3, 16.4, 16.9; PRD 3.23, added 2026-12-25, planned)
-- FR164: Epic 16 - Scout (Stories 16.1, 16.11; PRD 3.23, added 2026-12-25, planned)
-- FR165: Epic 16 - Scout (Stories 16.1, 16.5, 16.11; PRD 3.23 and 4.26, added 2026-12-25, planned)
-- FR166: Epic 16 - Scout (Story 16.12; PRD 3.7, 3.11, 3.12 and 3.23, added 2026-12-25, planned)
+- FR157: Epic 16 - Scout (Stories 16.10, 16.12; PRD 3.23, added 2026-12-25, built)
+- FR158: Epic 16 - Scout (Stories 16.1, 16.4, 16.6, 16.8; PRD 3.23 and 4.25, added 2026-12-25, built)
+- FR159: Epic 16 - Scout (Stories 16.1, 16.4, 16.7, 16.8; PRD 3.23 and 4.25, added 2026-12-25, built)
+- FR160: Epic 16 - Scout (Stories 16.4, 16.6, 16.10; PRD 3.23 and 6, added 2026-12-25, built)
+- FR161: Epic 16 - Scout (Stories 16.9, 16.10; PRD 3.23, added 2026-12-25, built)
+- FR162: Epic 16 - Scout (Story 16.2; PRD 3.1 and 3.23, added 2026-12-25, built)
+- FR163: Epic 16 - Scout (Stories 16.3, 16.4, 16.9; PRD 3.23, added 2026-12-25, built)
+- FR164: Epic 16 - Scout (Stories 16.1, 16.11; PRD 3.23, added 2026-12-25, built)
+- FR165: Epic 16 - Scout (Stories 16.1, 16.5, 16.11; PRD 3.23 and 4.26, added 2026-12-25, built)
+- FR166: Epic 16 - Scout (Story 16.12; PRD 3.7, 3.11, 3.12 and 3.23, added 2026-12-25, built)
 - FR167: Epic 17 - Public Launch Readiness (Stories 17.1 and 17.1a; PRD 3.24, added 2026-12-27, planned)
 - FR168: Epic 17 - Public Launch Readiness (Stories 17.1 and 17.1a; PRD 3.21 and 3.24, added 2026-12-27, planned)
 - FR169: Epic 17 - Public Launch Readiness (Story 17.2; PRD 3.24, added 2026-12-27, planned)
@@ -7935,7 +7935,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 ## Epic 16 (Scout) — feature epic
 
-**Source:** PRD Section 3.23 (FR157 to FR166), 4.25, 4.26 and the amendments in Sections 3.7, 3.11, 3.12, 5 and 6; spine AD-70 to AD-75; owner decisions of 2026-12-25. **Planned, not yet built.**
+**Source:** PRD Section 3.23 (FR157 to FR166), 4.25, 4.26 and the amendments in Sections 3.7, 3.11, 3.12, 5 and 6; spine AD-70 to AD-75; owner decisions of 2026-12-25. **Built (Stories 16.1 to 16.12), 2026-12-31.**
 
 ### Epic 16: Scout
 

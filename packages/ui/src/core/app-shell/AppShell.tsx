@@ -9,7 +9,7 @@ import { NavRailItem } from './NavRailItem';
 import { SidebarHoverLabel } from './SidebarHoverLabel';
 
 /** `menu` names the signed-out trigger, `login` the "Log in" entry inside the menu it opens. */
-export type NavKey = 'discover' | 'feed' | 'favorites' | 'calendar' | 'login' | 'menu';
+export type NavKey = 'discover' | 'scout' | 'favorites' | 'calendar' | 'login' | 'menu';
 
 import { UserMenu, type LanguageOption } from './UserMenu';
 import { BottomBarSlotContext, useIsomorphicLayoutEffect, type BottomBarSlotContextValue } from './bottom-bar-slot';

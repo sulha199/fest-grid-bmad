@@ -2089,3 +2089,15 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - source_spec: `_bmad-output/implementation-artifacts/13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions.md`
   summary: Low items of the Event groups tab: browser Back from an open group leaves the page (nuqs `history: 'replace'`); a wasted detail refetch and a double list fetch after Dissolve; the rename input stays editable during an action and a second Confirm click closes the dissolve dialog; unchanged rename gives no message; member links are not 44 px targets; the e2e scenario takes the first dialog.
   evidence: `apps/web/src/app/[locale]/moderator/tools/event-groups-content.tsx`, `event-groups-members.tsx`, `apps/web/e2e/responsive-popups.spec.ts`. None breaks AC 16 or loses data.
+
+## Deferred from: bmad-code-review Story 16.12 (2026-12-31)
+
+- source_spec: `_bmad-output/implementation-artifacts/16-12-put-scout-in-the-navigation-and-give-the-feed-to-moderators.md`
+  summary: Pre-existing gaps of `useRequireModerator` that the new `/feed` gate now exposes: a moderator whose first `me` read fails (network blip, 5xx) with no cached role is sent to Discovery by `router.replace('/')`; an offline signed-in visitor (the `me` query is paused, status stays `pending`) sees the `RouteLoader` with no message. Also stale text in `design-artifacts/UX-festgrid-run-1/EXPERIENCE.md` (rail tier section: "no manual collapse/expand control", a 768-1279 rail) that contradicts the shipped sidebar.
+  evidence: `apps/web/src/features/auth/use-require-moderator.ts` (not in the diff), `design-artifacts/UX-festgrid-run-1/EXPERIENCE.md`. None breaks an AC of 16.12.
+
+## Deferred from: bmad-code-review Story 16.12, round 3 (2026-12-31)
+
+- source_spec: `_bmad-output/implementation-artifacts/16-12-put-scout-in-the-navigation-and-give-the-feed-to-moderators.md`
+  summary: Residual gaps of the `/feed` and `/scout` route ratchet and weak assertions in the new tests: `routeLink` misses a template with a variable before the locale (`${origin}/${locale}/feed`), a `new URL('feed', base)` without a leading slash and concatenated routes; the scan covers `.ts/.tsx/.js/.mjs` in five roots only (not `apps/web/locales`, `next.config.ts`, `.json`); the scanned-file floor is one combined count; `feed-gate.test.tsx` asserts `mockRequest` not called although `FeedContent` and the generated hooks are mocked (the real proof is `mockFeedMounted`); `wcag-screen-reader.test.tsx` asserts `has(log, 'link, feed')` is false (lower case, cannot fail); `feed.spec.ts` skips silently when only the old `E2E_AUTH_STORAGE_STATE` is set. No such link exists today.
+  evidence: `apps/web/src/features/scout/scout-card-mapping.ratchet.test.ts`, `apps/web/src/app/[locale]/feed/feed-gate.test.tsx`, `packages/ui/src/a11y/wcag-screen-reader.test.tsx`, `apps/web/e2e/feed.spec.ts`. None breaks an AC of 16.12.

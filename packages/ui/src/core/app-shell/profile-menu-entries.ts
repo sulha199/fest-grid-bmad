@@ -1,4 +1,4 @@
-import { LucideIcon, User, MapPin, Radio, FileText, ShieldAlert, Archive, Sparkles, Activity, Puzzle, ListChecks, ScrollText, ShieldCheck, History, Lock } from 'lucide-react';
+import { LucideIcon, User, MapPin, Radio, FileText, ShieldAlert, Archive, Sparkles, Activity, Puzzle, ListChecks, ScrollText, ShieldCheck, History, Lock, Rss } from 'lucide-react';
 
 export interface ProfileMenuEntry {
   id: string;
@@ -9,6 +9,8 @@ export interface ProfileMenuEntry {
   requiresApiKey?: boolean;
   /** Draws a rule above the entry: the moderator tools section. Not every moderator-only entry starts a section. */
   dividerBefore?: boolean;
+  /** A short visible tag after the label (a key of the menu labels), read as part of the entry's name: "Feed Moderator" (the CSS draws it upper case). */
+  markLabelKey?: string;
 }
 
 export const profileMenuEntries: ProfileMenuEntry[] = [
@@ -83,6 +85,15 @@ export const profileMenuEntries: ProfileMenuEntry[] = [
     labelKey: 'widgets',
     href: '/settings/widgets',
     icon: Puzzle,
+  },
+  {
+    // Story 16.12: the Feed left the main navigation (Scout took its place) and is kept for moderators here.
+    id: 'feed',
+    labelKey: 'feed',
+    href: '/feed',
+    icon: Rss,
+    requiresModerator: true,
+    markLabelKey: 'moderatorMark',
   },
   {
     id: 'moderator-items',

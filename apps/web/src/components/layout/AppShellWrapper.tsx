@@ -221,7 +221,7 @@ export function AppShellWrapper({ children }: { children: ReactNode }) {
 
   const labels: Record<NavKey, string> = {
     discover: t('discover'),
-    feed: t('feed'),
+    scout: t('scout'),
     favorites: t('favorites'),
     calendar: t('calendar'),
     login: t('login'),
@@ -240,6 +240,9 @@ export function AppShellWrapper({ children }: { children: ReactNode }) {
     manualPostSelection: tUserMenu('manualPostSelection'),
     reports: tUserMenu('reports'),
     archive: tUserMenu('archive'),
+    // Story 16.12: the Feed is a moderator entry of the user menu, with a visible tag.
+    feed: tUserMenu('feed'),
+    moderatorMark: tUserMenu('moderatorMark'),
     // Story 15.3: the entry text lives in the HistoryPage namespace (one owner for the history strings).
     history: tHistory('menuLabel'),
     moderatorItems: tUserMenu('moderatorItems'),

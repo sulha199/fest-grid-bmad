@@ -1,13 +1,15 @@
 import { test, expect } from '@playwright/test';
 
-const storageStatePath = process.env.E2E_AUTH_STORAGE_STATE;
+// Story 16.12: the Feed is for moderators only, so the Feed flows sign in as a moderator.
+const storageStatePath = process.env.E2E_AUTH_MODERATOR_STORAGE_STATE;
+const userStatePath = process.env.E2E_AUTH_USER_STORAGE_STATE;
 if (storageStatePath) {
   test.use({ storageState: storageStatePath });
 }
 
 test.describe('Feed page', () => {
   test('authenticated happy path: renders feed, toggles to calendar view and back', async ({ page }) => {
-    test.skip(!storageStatePath, 'Set E2E_AUTH_STORAGE_STATE to run authenticated feed flow.');
+    test.skip(!storageStatePath, 'Set E2E_FAKE_AUTH=1 (or E2E_AUTH_MODERATOR_STORAGE_STATE) to run the moderator Feed flow.');
 
     await page.goto('/en/feed');
 
@@ -27,7 +29,7 @@ test.describe('Feed page', () => {
   });
 
   test('authenticated subscription picker: filters feed by subscription', async ({ page }) => {
-    test.skip(!storageStatePath, 'Set E2E_AUTH_STORAGE_STATE to run authenticated feed flow.');
+    test.skip(!storageStatePath, 'Set E2E_FAKE_AUTH=1 (or E2E_AUTH_MODERATOR_STORAGE_STATE) to run the moderator Feed flow.');
 
     await page.goto('/en/feed');
 
@@ -55,5 +57,15 @@ test.describe('Feed page', () => {
         }
       }
     }
+  });
+
+  test.describe('an ordinary user', () => {
+    test.skip(!userStatePath, 'Set E2E_FAKE_AUTH=1 (or E2E_AUTH_USER_STORAGE_STATE) to run the user redirect.');
+    if (userStatePath) test.use({ storageState: userStatePath });
+
+    test('who opens /en/feed lands on Discovery', async ({ page }) => {
+      await page.goto('/en/feed');
+      await expect(page).toHaveURL(/\/en\/?$/, { timeout: 30_000 });
+    });
   });
 });

@@ -257,13 +257,15 @@ function renderWithProviders() {
 }
 
 describe('FeedContent', () => {
-  it('asks signed-out visitors to sign in, without leaving the page', async () => {
+  it('makes no request and draws nothing without a session (the sign-in popup is the page gate\'s, feed-gate.test.tsx)', async () => {
     mockSession = null;
 
     const { container } = renderWithProviders();
 
+    // Settled state, not a wall-clock wait: the queries are disabled without a session, so none is loading or fetching.
     await waitFor(() => {
-      expect(mockRequestLogin).toHaveBeenCalled();
+      expect(lastQueryClient!.isFetching()).toBe(0);
+      expect(lastQueryClient!.getQueryCache().findAll().every((query) => query.state.fetchStatus === 'idle')).toBe(true);
     });
 
     expect(mockRequestSpy).not.toHaveBeenCalled();

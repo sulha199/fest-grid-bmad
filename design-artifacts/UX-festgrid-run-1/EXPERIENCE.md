@@ -24,7 +24,8 @@ The application's structure is as follows:
 *   **/ (Event Discovery):** The main landing page for authenticated users.
 *   **/favorites:** A dedicated page showing the user's favorited events.
 *   **/my-calendar:** A dedicated page showing events the user has added to their calendar.
-*   **/feed:** The page where a user views events from their subscribed accounts.
+*   **/feed:** The page where a moderator views events from their subscribed accounts. *(Story 16.12, 2026-12-31)* Not in the main navigation: a moderator reaches it from the user menu (entry marked MODERATOR); any other user is sent to Discovery.
+*   **/scout:** *(Epic 16)* The Scout page: saved filters in one list. The second item of the main navigation.
 *   **/settings:** A parent page for all user settings.
 *   **/settings/account:** *(rewritten 2026-08-25, `sprint-change-proposal-2026-08-24-ux-rework-batch.md` Section 4.2 — see Component Patterns § Account Settings & Moderator Tools Shells)* The "Account Settings" tabbed shell — collapses the four routes below into tabs of one page: **API Keys**, **Subscribed Accounts**, **Posts** (manual post selection, Story 5.1), **Notifications**. Replaces the four former standalone routes `/settings/api-keys`, `/settings/subscriptions`, `/settings/notifications`, and `/settings/queue-status` (dissolved — its pending-extraction count moves into the Subscribed Accounts tab, its API-key-health banner moves into the API Keys tab).
 *   **/settings/locations:** The "Manage Locations" screen. Stays a standalone route — not part of the Account Settings shell.
@@ -36,17 +37,17 @@ The application's structure is as follows:
 
 ### Global Navigation
 
-The five top-level destinations, always reachable from the app shell (see Component Patterns and Responsive & Platform below):
+The top-level destinations (four navigation items plus Profile; *Story 16.12, 2026-12-31: Scout replaced Feed*), always reachable from the app shell (see Component Patterns and Responsive & Platform below):
 
 | Label | Route | Icon (Lucide) |
 |---|---|---|
 | Discover | `/` | `Compass` |
-| Feed | `/feed` | `Rss` |
+| Scout | `/scout` | `Radar` |
 | Favorites | `/favorites` | `Heart` |
 | Calendar | `/my-calendar` | `CalendarDays` |
 | Profile | see below (auth-dependent) | `UserCircle` / `LogIn` |
 
-"Feed" (not "Following") to stay consistent with the `/feed` route name above.
+The Feed (`/feed`) is no longer a navigation item: it is an entry of the user menu for moderators, with the visible tag MODERATOR (Story 16.12).
 
 #### Profile item — authentication states
 
@@ -114,7 +115,7 @@ The feeling of using FestDaily should be one of exciting discovery. Microcopy sh
 - **Motion & Animation:** Subtle animations will be used on interactive elements (like button presses or card selection) to provide feedback and enhance the sense of discovery.
 - **Content Density:** Components will adjust their information density based on the screen size, showing more detailed information on larger screens and a more concise version on smaller screens.
 - **In-Table Add Form:** For managing lists of items (e.g., API Keys, Subscriptions), the mechanism for adding a new item is an always-present, editable row at the bottom of the table. This row contains the necessary input fields and an "Add" (`+`) action button.
-- **Global Navigation:** A single, persistent nav element (never remounted across route changes, never duplicated in the DOM) renders the five items from Information Architecture § Global Navigation, laid out per the breakpoint rules in Responsive & Platform below.
+- **Global Navigation:** A single, persistent nav element (never remounted across route changes, never duplicated in the DOM) renders the items (Discover, Scout, Favorites, Calendar and Profile) from Information Architecture § Global Navigation, laid out per the breakpoint rules in Responsive & Platform below.
   - **Active item:** indicated by `{colors.nav_active_indicator}` as a leading bar (vertical on the rail, top edge on the mobile tab bar) *and* a filled-vs-outline icon-style swap, so the cue survives even where the bar's contrast is hard to perceive. `aria-current="page"` is set on the active item independent of any visual styling.
   - **Icon-only rail (768–1279px):** every item carries an explicit `aria-label` matching its ≥1280px visible label — this is the accessible name, not the tooltip. The label tooltip appears on `:hover` **and** `:focus-visible` alike, stays visible while focus remains on the item, and dismisses on `Escape` or focus-out.
   - **Touch on the icon-only rail:** a single tap both navigates *and* flashes the item's label for ≥2000ms before it fades (never shortened, only extended, under `prefers-reduced-motion`) — not a two-step reveal-then-navigate.
@@ -548,7 +549,7 @@ Global Navigation is the app's original 3-tier responsive component (Tailwind de
 | `768–1279px` | Left sidenav rail, icon-only | Label on hover/focus tooltip; tap-to-flash on touch |
 | `≥ 1280px` | Same rail, permanently expanded | Icon + label always visible |
 
-At the rail tiers (≥768px), the app logo is pinned to the top of the rail; Profile is pinned to the bottom (`mt-auto`); Discover/Feed/Favorites/Calendar sit between them in that order. There is no manual collapse/expand control — the tier is purely a function of viewport width. Only one layout variant is ever present in the accessibility tree at a time (see Accessibility Floor).
+At the rail tiers (≥768px), the app logo is pinned to the top of the rail; Profile is pinned to the bottom (`mt-auto`); Discover/Scout/Favorites/Calendar sit between them in that order. There is no manual collapse/expand control — the tier is purely a function of viewport width. Only one layout variant is ever present in the accessibility tree at a time (see Accessibility Floor).
 
 ## Accessibility Floor
 

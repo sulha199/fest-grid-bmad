@@ -1,4 +1,4 @@
-import { LucideIcon, Compass, Rss, Heart, CalendarDays } from 'lucide-react';
+import { LucideIcon, Compass, Radar, Heart, CalendarDays } from 'lucide-react';
 
 export interface NavEntry {
   labelKey: string;
@@ -19,9 +19,9 @@ export const navEntries: NavEntry[] = [
     icon: Compass,
   },
   {
-    labelKey: 'feed',
-    href: '/feed',
-    icon: Rss,
+    labelKey: 'scout',
+    href: '/scout',
+    icon: Radar,
   },
   {
     labelKey: 'favorites',

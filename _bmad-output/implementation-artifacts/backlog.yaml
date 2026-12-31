@@ -5267,6 +5267,20 @@ items:
      touches: [web:moderation],
      note: "Deferred from: bmad-code-review Story 13.1 part B, round 3 (2026-12-30). 1 batch of related findings, all low."}
 
+  FIND-261231-xsu:
+    {type: finding, status: backlog, created: 2026-12-31, impact: latent, effort: s,
+     title: "useRequireModerator: a failed or paused me read sends a moderator home or loads forever; UX rail text stale",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:auth],
+     note: "Deferred from: bmad-code-review Story 16.12 (2026-12-31). 1 batch of related findings, all low."}
+
+  FIND-261231-4cb:
+    {type: finding, status: backlog, created: 2026-12-31, impact: latent, effort: s,
+     title: "Route ratchet for /feed and /scout: residual pattern and scan gaps; a few weak assertions in the 16.12 tests",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:auth],
+     note: "Deferred from: bmad-code-review Story 16.12, round 3 (2026-12-31). 1 batch of related findings, all low."}
+
   CC-261231-v6j:
     {type: proposal, status: triaged, created: 2026-12-31, impact: internal, effort: xs,
      title: "Merge Epic 18 stories 18.3 and 18.6 into neighbours; add a story merge check",

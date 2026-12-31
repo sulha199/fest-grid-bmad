@@ -13,7 +13,6 @@ import { usePostHog } from "@festgrid/analytics";
 import { useRouter, Link } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
 import { useAuthSession } from "@/components/providers/auth-session-provider";
-import { useRequireSession } from "@/features/auth/use-require-session";
 import { useTemporalFilter } from "@/features/events/use-temporal-filter";
 import { useViewerTimezoneState } from "@/features/events/use-viewer-timezone";
 import { buildFeedQueryCondition } from "@festgrid/domain/events";
@@ -76,12 +75,13 @@ export function FeedContent() {
   const showSubscriptionPicker = (subData?.mySubscriptions?.length ?? 0) > 1;
 
   // Only moderators follow accounts, so only they are asked to when the feed is empty.
+  // Not dead since Story 16.12: these reads pick the empty-state text and link. The moderator-only guarantee is NOT here, it is the
+  // page's `ModeratorGate` (page.tsx, AD-75 rule 2); the viewer branches stay for a direct mount and are covered by feed-content.test.tsx.
   const { data: meData } = useMeQuery(graphqlClient, undefined, { enabled: !!session && !isLoading });
   const isModerator = meData?.me?.role === "moderator";
   const isRoleKnown = !!meData?.me;
 
-  // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
-  useRequireSession()
+  // The page's ModeratorGate (Story 16.12) owns the sign-in popup and the redirect; this content mounts for a moderator only.
 
   const categoryLabels = useMemo(
     () => buildEnumLabels(Object.values(EventCategory), tCategory),

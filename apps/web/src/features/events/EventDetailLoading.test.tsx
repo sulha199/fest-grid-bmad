@@ -53,7 +53,7 @@ describe("EventDetailLoading", () => {
 
   describe("claimBottomBar (Story 12.5)", () => {
     afterEach(cleanup)
-    const labels = { discover: "Discover", feed: "Feed", favorites: "Favorites", calendar: "Calendar", login: "Login", menu: "Menu" }
+    const labels = { discover: "Discover", scout: "Scout", favorites: "Favorites", calendar: "Calendar", login: "Login", menu: "Menu" }
     const Link = ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => (
       <a href={href} className={className}>{children}</a>
     )

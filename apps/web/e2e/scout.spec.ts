@@ -14,6 +14,17 @@ test.describe('Scout page', () => {
   test.skip(!userState, 'Set E2E_FAKE_AUTH=1 (or E2E_AUTH_USER_STORAGE_STATE) to run the signed-in flow.');
   if (userState) test.use({ storageState: userState });
 
+  // Story 16.12 (AC 1): Scout is in the main navigation, Feed is not.
+  test('the navigation takes the user to Scout, marks it current and has no Feed', async ({ page }) => {
+    await mockScoutPageApi(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/en');
+    await expect(page.getByRole('link', { name: 'Feed', exact: true })).toHaveCount(0);
+    await page.getByRole('link', { name: 'Scout', exact: true }).filter({ visible: true }).first().click();
+    await expect(page).toHaveURL(/\/en\/scout$/);
+    await expect(page.getByRole('link', { name: 'Scout', exact: true }).filter({ visible: true }).first()).toHaveAttribute('aria-current', 'page');
+  });
+
   test('create a filter, see its event, open it, go back', async ({ page }) => {
     await mockScoutPageApi(page);
     await page.goto('/en/scout');
