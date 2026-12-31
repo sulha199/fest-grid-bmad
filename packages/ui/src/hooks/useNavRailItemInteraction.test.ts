@@ -28,12 +28,13 @@ describe('useNavRailItemInteraction', () => {
       expect(result.current.isActive).toBe(true);
     });
 
-    it('marks /scout current on /scout and on a sub-path, and not on / (Story 16.12)', () => {
+    it('marks /scout current on /scout exactly (AC4: exact match, a sub-path is not current), and not on / (Story 16.12)', () => {
       const on = (href: string, currentPath: string) =>
         renderHook(() => useNavRailItemInteraction({ variant: 'link', href, currentPath })).result.current.isActive;
       expect(on('/scout', '/scout')).toBe(true);
       expect(on('/', '/scout')).toBe(false);
       expect(on('/scout', '/')).toBe(false);
+      expect(on('/scout', '/scout/filters')).toBe(false);
     });
 
     it('returns false when link variant path is a prefix but not exact match (especially "/" vs "/feed")', () => {

@@ -216,7 +216,7 @@ export function UserMenu({
                       <>
                       {/* A flex row draws no whitespace, but the accessible name keeps it: "Feed Moderator", not "FeedModerator". */}
                       {' '}
-                      <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      <span className="shrink-0 whitespace-nowrap font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                         {labels[entry.markLabelKey]}
                       </span>
                       </>

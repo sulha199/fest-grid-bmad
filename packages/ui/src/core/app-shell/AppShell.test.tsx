@@ -179,6 +179,19 @@ describe('AppShell collapsible sidebar', () => {
     expect(window.localStorage.getItem('festgrid_sidebar_collapsed')).toBe('1');
   });
 
+  it('shows the collapsed rail label of Scout on keyboard focus as well as hover, and the item is the current page on /scout (Story 16.12, AC 9)', () => {
+    const { container } = renderAppShell({ currentPath: '/scout' });
+    fireEvent.click(screen.getByTestId('sidebar-toggle'));
+    const scout = within(sidebarOf(container)).getByRole('link', { name: 'Scout' });
+    expect(scout).toHaveAttribute('aria-current', 'page');
+    expect(scout).toHaveClass('group', 'focus-visible:outline');
+    scout.focus();
+    expect(scout).toHaveFocus();
+    const label = within(scout).getByTestId('sidebar-hover-label');
+    expect(label).toHaveTextContent('Scout');
+    expect(label).toHaveClass('group-hover:opacity-100', 'group-focus-visible:opacity-100');
+  });
+
   it('expands again and stores that', () => {
     const { container } = renderAppShell();
     fireEvent.click(screen.getByTestId('sidebar-toggle'));

@@ -262,7 +262,11 @@ describe('FeedContent', () => {
 
     const { container } = renderWithProviders();
 
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // Settled state, not a wall-clock wait: the queries are disabled without a session, so none is loading or fetching.
+    await waitFor(() => {
+      expect(lastQueryClient!.isFetching()).toBe(0);
+      expect(lastQueryClient!.getQueryCache().findAll().every((query) => query.state.fetchStatus === 'idle')).toBe(true);
+    });
 
     expect(mockRequestSpy).not.toHaveBeenCalled();
     expect(container.firstChild).toBeNull();

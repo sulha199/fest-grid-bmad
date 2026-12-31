@@ -85,10 +85,20 @@ describe('the /feed page gate', () => {
     expect(mockRequest).not.toHaveBeenCalled();
   });
 
-  it('never opens the Feed when the role query failed', async () => {
+  it('sends a visitor whose role could not be read home, and never opens the Feed', async () => {
     mockMe = { status: 'error' };
     render(<FeedPage />);
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
     expect(mockFeedMounted).not.toHaveBeenCalled();
+  });
+
+  it('keeps a moderator whose role was already read when a refetch fails (useRequireModerator checks the role first)', () => {
+    mockMe = { status: 'success', data: { me: { role: 'moderator' } } };
+    const { rerender } = render(<FeedPage />);
+    expect(screen.getByText('Feed content')).toBeInTheDocument();
+    mockMe = { status: 'error', data: { me: { role: 'moderator' } } };
+    rerender(<FeedPage />);
+    expect(screen.getByText('Feed content')).toBeInTheDocument();
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 });

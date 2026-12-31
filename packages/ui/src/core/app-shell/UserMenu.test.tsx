@@ -96,6 +96,10 @@ describe('UserMenu component', () => {
     const mark = screen.getByText('Moderator', { selector: 'span' });
     expect(mark).toHaveClass('uppercase', 'font-mono');
     expect(mark).not.toHaveAttribute('aria-hidden');
+    // A long label (Indonesian) wraps inside its own span; the mark never wraps, shrinks or leaves the row (the row keeps min-h-11, not a fixed height).
+    expect(mark).toHaveClass('shrink-0', 'whitespace-nowrap');
+    expect(feed.className).toContain('min-h-11');
+    expect(feed.className).not.toMatch(/(^|\s)h-\d/);
     expect(feed.compareDocumentPosition(screen.getByTestId('menu-link-/moderator/items')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 

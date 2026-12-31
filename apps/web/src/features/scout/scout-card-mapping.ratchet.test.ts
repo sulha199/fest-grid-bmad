@@ -36,15 +36,40 @@ describe('the card mapping exists once (AC 13)', () => {
   });
 });
 
+// One scan for both routes (Story 16.12, AC 5 and 10). It reads the app, the shared UI, the public folder (the service worker),
+// the backend (push notification and email builders) and the domain package.
+const ROUTE_ROOTS = [webSrc, join(repo, 'packages/ui/src'), join(repo, 'apps/web/public'), join(repo, 'apps/backend/src'), join(repo, 'packages/domain/src')];
+const routeLink = (route: string) =>
+  new RegExp(`(?:href|push|replace|path|url|\\w*Path|\\w*Url)\\s*[=(:]\\s*[{]?\\s*[\`"']\\/?(?:\\$\\{[^}]*\\}\\/|en\\/|id\\/)?${route}[\`"'?/]`, 'i');
+const scanForRoute = (route: string) => {
+  const LINK = routeLink(route);
+  const scanned = ROUTE_ROOTS.filter((root) => statSync(root, { throwIfNoEntry: false })?.isDirectory())
+    .flatMap(walk)
+    .filter((path) => /\.(tsx?|m?js)$/.test(path) && !/\.test\.|\/e2e\/|scout-card-mapping\.ratchet/.test(path));
+  // A floor, so a moved directory cannot make the walk scan nothing and pass.
+  expect(scanned.length).toBeGreaterThan(500);
+  return scanned.filter((path) => LINK.test(read(path))).map((path) => path.slice(repo.length + 1));
+};
+
 describe('only the navigation links to /scout (Story 16.12, AC 10)', () => {
   it('no source file but the navigation entries points at the Scout route', () => {
-    const LINK = /(href|push|replace)\s*[=(:]\s*[{]?\s*[`"']\/?(?:\$\{[^}]*\}\/|en\/|id\/)?scout[`"'?/]/;
-    const scanned = [...walk(webSrc), ...walk(join(repo, 'packages/ui/src'))].filter(
-      (path) => /\.tsx?$/.test(path) && !/\.test\.|\/e2e\/|scout-card-mapping\.ratchet/.test(path),
-    );
-    // A floor, so a moved directory cannot make the walk scan nothing and pass.
-    expect(scanned.length).toBeGreaterThan(500);
-    const offenders = scanned.filter((path) => LINK.test(read(path))).map((path) => path.slice(repo.length + 1));
-    expect(offenders).toEqual(['packages/ui/src/core/app-shell/nav-entries.ts']);
+    expect(scanForRoute('scout')).toEqual(['packages/ui/src/core/app-shell/nav-entries.ts']);
+  });
+});
+
+describe('only the moderator-only places point at /feed (Story 16.12, AC 5)', () => {
+  it('the Feed page, the moderator-only menu entry and the wizard moderator exit are the only sources', () => {
+    // The Feed page (app/[locale]/feed) names no route of its own; its in-page hand-off is `fromList=feed`, not a path.
+    expect(scanForRoute('feed')).toEqual(['apps/web/src/features/wizard/wizard-registry.ts', 'packages/ui/src/core/app-shell/profile-menu-entries.ts']);
+  });
+
+  it('the pattern really matches the shapes it guards (a push, a replace, an href, a locale prefix, a path key)', () => {
+    const feed = routeLink('feed');
+    for (const line of ["router.push('/feed')", 'router.replace(`/${locale}/feed`)', "<Link href='/feed'>", "href: '/en/feed'", "moderatorExitPath: '/feed'", "path: '/feed?x=1'"]) {
+      expect(feed.test(line), line).toBe(true);
+    }
+    for (const line of ['params.set("fromList", "feed")', 'queryKey: ["events", "feed"]', "href: '/feedback'"]) {
+      expect(feed.test(line), line).toBe(false);
+    }
   });
 });
