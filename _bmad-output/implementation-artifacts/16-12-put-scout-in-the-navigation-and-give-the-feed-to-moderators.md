@@ -9,7 +9,7 @@ baseline_commit: e94f8fa943ef7c347de6b02e12a6fe451b783c7e
 - Epic: 16 (Scout)
 - Story ID: 16.12
 - Story key: `16-12-put-scout-in-the-navigation-and-give-the-feed-to-moderators`
-- Status: review
+- Status: in-progress
 - Process tier: Full (page gate by role), as in `epics.md`
 - Slice: C26 (batch `s-C26`), **Story 16.12 only**, working branch `claude/s-C26-preview` (the story changes what the web renders: `CLAUDE.md` section 7). A child never merges and the script runs without `--merge`. After dev the story goes to `review` (`decisions/s-C26.md`).
 - Merge condition (owner, 2026-12-30, `decisions/s-C26.md`): the pull request is merged "when the Scout page works in production" (`epics.md`, "Story 16.12"; AD-75 rule 3). The root session confirms that with the owner before merging, unless it can verify it itself.
@@ -350,3 +350,20 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), story creation and development 2026-12-
 - `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`, `festgrid-architecture-spine.md`, `epics.md`, `scout-shared-contracts.md`
 - `design-artifacts/UX-festgrid-run-1/EXPERIENCE.md`
 - `_bmad-output/implementation-artifacts/16-12-put-scout-in-the-navigation-and-give-the-feed-to-moderators.md`, `sprint-status.yaml` (status only)
+
+### Review Findings
+
+Code review 2026-12-31 (Blind Hunter, Edge Case Hunter, Acceptance Auditor all ran; each read the four rule files). 0 decision-needed, 7 patch, 1 defer batch, 12 dismissed. The owner's recorded answer for patch findings: "Leave as action items".
+
+- [ ] [Review][Patch] The `/feed` ratchet is narrower than AC 5: add a source scan that fails on a new `/feed` href, push or replace in `apps/web/src` outside the Feed page, the moderator-only menu entry and the wizard's `moderatorExitPath` (as the `/scout` scan does) [apps/web/src/features/scout/scout-card-mapping.ratchet.test.ts]
+- [ ] [Review][Patch] Test "never opens the Feed when the role query failed" asserts a redirect to `/`, while the Testing Requirements and the Completion Notes say "keeps the loader". Align the wording (behaviour follows `useRequireModerator`; a moderator whose role was already read is kept) [apps/web/src/app/[locale]/feed/feed-gate.test.tsx]
+- [ ] [Review][Patch] PRD Section 7 metric line "Scout (Section 3.23)" lost its PLANNED mark and reads as built, but no report or analytics for the weekly share and the return rate exists (only the three coming-soon events). Reword as "to be measured" [prd.md, Section 7 metrics]
+- [ ] [Review][Patch] AC 9 gaps in tests: no check that a long Indonesian label plus the mark does not wrap or overflow (the mark span has no `shrink-0` / `whitespace-nowrap`), and no assertion that Scout's collapsed-rail hover label also shows on keyboard focus [packages/ui/src/core/app-shell/UserMenu.tsx, AppShell.test.tsx]
+- [ ] [Review][Patch] `feed-content.test.tsx` waits `setTimeout(resolve, 50)` to assert "nothing drawn": a wall-clock wait (testing.md, "Time in Tests"). Replace with a deterministic wait or `waitFor` on a settled state [apps/web/src/app/[locale]/feed/feed-content.test.tsx]
+- [ ] [Review][Patch] `useNavRailItemInteraction.test.ts`: the `/scout` case is named "and on a sub-path" but has no sub-path case; add one (`/scout/...`) or rename [packages/ui/src/hooks/useNavRailItemInteraction.test.ts]
+- [ ] [Review][Patch] `FeedContent` still reads `meData`, `isModerator` and `isRoleKnown` after losing `useRequireSession()`; the moderator-only guarantee lives only in `page.tsx`. Remove the now dead role reads or note in a comment that the gate owns it [apps/web/src/app/[locale]/feed/feed-content.tsx]
+- [x] [Review][Defer] `useRequireModerator`: a failed first `me` read sends a moderator home; an offline (paused) read shows the loader with no message; stale rail text in the UX `EXPERIENCE.md` [apps/web/src/features/auth/use-require-moderator.ts] — deferred, pre-existing
+
+Dismissed as noise or by design (12): legal docs not recorded (the Completion Notes carry `Legal docs: no change`); `Umpan` to `Feed` (owner choice 4); mixed-case "Moderator" mark vs "MODERATOR" (CSS, recorded); wizard exit with an unknown role is `/` (AC 4); role compared case-sensitively (the API role is the lowercase string); missing menu label falls back to the key (typed labels, same as every entry); `design-artifacts` edit (required by Task 9.2); contrast pair coverage (registry covers both themes, hover pair already there); the `500` scan floor (the established pattern of the 16.10 ratchet); E2E skips without fake auth (existing convention, reported "not run"); fragment indentation; shared label fixtures.
+
+Rules read: this session (core + frontend-ui, security, testing); Blind Hunter, Edge Case Hunter and Acceptance Auditor each reported all four files.
