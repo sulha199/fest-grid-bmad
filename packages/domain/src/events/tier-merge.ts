@@ -7,6 +7,12 @@ import { normalizeLocationText } from './normalize-location-keywords.js';
 import type { GeminiEventPayload } from './types.js';
 import type { TierMergeCondition, TierMergeDecision, TierMergeGroupDecision } from './match-types.js';
 
+/**
+ * Story 11.23 (AD-62, PRD 3.7 round 4): the tier merge, decided in code after the post-extraction call. Pure and dependency-free (other
+ * domain modules only). It sees ONLY the events of the new extraction (existing events are never merged, FR142) and never mutates them.
+ * A wrong merge hides an event, so when in doubt it does not merge.
+ */
+
 /** AD-62 rule 2: an event whose name holds one of these as a whole word never joins a merge. `race` is not one of them. */
 export const TIER_MERGE_CONTEST_WORDS = [
   'lomba',

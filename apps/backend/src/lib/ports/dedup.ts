@@ -5,7 +5,7 @@
  * Data in, data out, and async, so another implementation can be put behind it (also one across a network) without touching the callers.
  * The in-process implementation is the pure functions of `@festgrid/domain`; the rules themselves live there. The database queries that find
  * the candidates stay with the callers. The pair decisions are asked inside the ingestion transaction, so they take arrays: one call per
- * loop, not one per candidate. Each answer is at the index of its input. Guarded by ports-single-import.ratchet.test.ts.
+ * loop, not one per candidate. Each answer is at the index of its input, and an implementation throws rather than answer only some. Guarded by ports-single-import.ratchet.test.ts.
  */
 import {
   applyTierMerge,

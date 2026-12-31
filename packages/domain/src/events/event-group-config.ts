@@ -3,14 +3,6 @@
  * This file must not import a decision module.
  */
 
-/**
- * Story 13.1 part A (AD-63 Rules 2 to 5, constants measured 2026-12-28): the pure half of event-group detection. The SQL (candidate
- * queries, `pg_trgm` similarity, the writer, the lock, the daily cap) stays in `apps/backend`; this file only decides, from facts it is
- * given, whether an event joins a group, opens one or is left alone. No model call, no database, no clock.
- *
- * Names kept apart (AD-63 Rule 14): the group kind `ACTIVITY` is not `EventType.ACTIVITY` nor `events.activity_type`.
- */
-
 export const EVENT_GROUP_KINDS = ['SERIES', 'PROGRAMME', 'ACTIVITY'] as const;
 
 export type EventGroupKind = (typeof EVENT_GROUP_KINDS)[number];
@@ -29,6 +21,7 @@ export const EVENT_GROUP_DETECTION_STATES = ['EVALUATED', 'DETACHED'] as const;
 
 export type EventGroupDetectionState = (typeof EVENT_GROUP_DETECTION_STATES)[number];
 
+/** Measured 2026-12-28 (AD-63). Do not change without the owner. */
 export const EVENT_GROUP_CROSS_ACCOUNT_SIMILARITY_SAME_ORGANIZER = 0.75;
 
 export const EVENT_GROUP_SERIES_GAP_DAYS_SAME_ACCOUNT = 120;

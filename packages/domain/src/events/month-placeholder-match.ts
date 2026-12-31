@@ -1,13 +1,29 @@
-
 import { isCityOnlyPlaceText } from '../geolocation/city-matches-keywords.js';
 import { areActivityTypesCompatible, CORE_NAME_MIN_TOKENS } from './core-name-match.js';
 import { hasVenueConflict, hasVenueMatch, namesContradict, normalizeEventNameForMatch } from './match-scoring.js';
-import { DATE_WINDOW_DAYS } from './match-signals.js';
-import type { MatchTier, MatchVenueLike } from './match-types.js';
+import { DATE_WINDOW_DAYS, isMonthOnlySchedules } from './match-signals.js';
+import type {
+  MatchTier,
+  MatchVenueLike,
+  MonthNameStrength,
+  MonthPlaceholderCandidate,
+  MonthPlaceholderDecision,
+  MonthPlaceholderInput,
+  MonthRuleCase,
+  MonthRuleGate,
+  MonthRuleSchedule,
+} from './match-types.js';
 import { selectRacePackNameInput } from './race-pack-match.js';
 import { venueTextsSamePlace } from './venue-text-match.js';
-import { isMonthOnlySchedules } from './match-signals.js';
-import type { MonthNameStrength, MonthPlaceholderCandidate, MonthPlaceholderDecision, MonthPlaceholderInput, MonthRuleCase, MonthRuleGate, MonthRuleSchedule } from './match-types.js';
+
+/**
+ * Story 11.35 (AD-30 Rule 7, planned rule M, change proposal CC-261223-j4n section 4.1): the month-placeholder match.
+ * A calendar item "May 2027" (a `month` schedule row) and the organizer's later post with the real date are one event.
+ * One pure helper returns today's decision unchanged and the rule-M decision; the caller (the switch
+ * `DEDUP_MONTH_PLACEHOLDER`) picks which one it acts on. Rule M lifts a pair at most to `mid`, never to `high`, and the
+ * mid-to-high promotion and the stub repeat read today's inputs only (they live inside `today`).
+ * Matching inputs only: nothing here is displayed (AD-60 Rule 5).
+ */
 
 /** Core name similarity (pg_trgm) at or above which two names are "similar" (needs a place anchor to lift). */
 export const MONTH_RULE_SIMILAR_NAME_MIN = 0.5;

@@ -1,8 +1,14 @@
 import { ACTIVITY_TYPE_NONE } from './extraction-facts.js';
 import { selectRacePackNameInput } from './race-pack-match.js';
 import { computeMatchScore, decideMatchTier, namesContradict, normalizeEventNameForMatch } from './match-scoring.js';
-import type { MatchDecision, MatchTier } from './match-types.js';
-import type { CoreNameClueDecision, CoreNameGate, CoreNameMatchDecision, CoreNameMatchInput } from './match-types.js';
+import type { CoreNameClueDecision, CoreNameGate, CoreNameMatchDecision, CoreNameMatchInput, MatchDecision, MatchTier } from './match-types.js';
+
+/**
+ * Story 11.30 (AD-30 Rule 7, planned rule B, owner decision D1 of 2026-12-23): the core event name as a dedup name clue.
+ * One pure helper: it returns today's `decideMatchTier` decision unchanged and the decision with the clue. The caller (the
+ * switch `DEDUP_CORE_NAME_CLUE`) picks which one it acts on. The clue lifts a pair at most to `mid`, never to `high`.
+ * Matching inputs only: nothing here is displayed (AD-60 Rule 5).
+ */
 
 /** A core name needs this many tokens (after normalising) on both sides, or it is too generic to say anything. */
 export const CORE_NAME_MIN_TOKENS = 2;

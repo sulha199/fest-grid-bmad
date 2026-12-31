@@ -2,8 +2,24 @@ import { cutText } from './cut-text.js';
 import { ACTIVITY_TYPE_NONE } from './extraction-facts.js';
 import { organizersMatch, seriesKeysLink, type SeriesKeyLink } from './series-key.js';
 import { venuePlaceTokens, venueTextsSamePlace } from './venue-text-match.js';
-import { EVENT_GROUP_ACTIVITY_WINDOW_DAYS_BEFORE, EVENT_GROUP_CROSS_ACCOUNT_SIMILARITY_SAME_ORGANIZER, EVENT_GROUP_NAME_MAX_LENGTH, EVENT_GROUP_SERIES_GAP_DAYS_CROSS_ACCOUNT, EVENT_GROUP_SERIES_GAP_DAYS_SAME_ACCOUNT, type EventGroupSource, createdAfterSwitch } from './event-group-config.js';
+import {
+  createdAfterSwitch,
+  EVENT_GROUP_ACTIVITY_WINDOW_DAYS_BEFORE,
+  EVENT_GROUP_CROSS_ACCOUNT_SIMILARITY_SAME_ORGANIZER,
+  EVENT_GROUP_NAME_MAX_LENGTH,
+  EVENT_GROUP_SERIES_GAP_DAYS_CROSS_ACCOUNT,
+  EVENT_GROUP_SERIES_GAP_DAYS_SAME_ACCOUNT,
+  type EventGroupSource,
+} from './event-group-config.js';
 import type { EventGroupDetectorInstants, GroupCandidate, GroupEventFacts, GroupPlan, GroupPlanNoneReason } from './event-group-types.js';
+
+/**
+ * Story 13.1 part A (AD-63 Rules 2 to 5, constants measured 2026-12-28): the pure half of event-group detection. The SQL (candidate
+ * queries, `pg_trgm` similarity, the writer, the lock, the daily cap) stays in `apps/backend`; this file only decides, from facts it is
+ * given, whether an event joins a group, opens one or is left alone. No model call, no database, no clock.
+ *
+ * Names kept apart (AD-63 Rule 14): the group kind `ACTIVITY` is not `EventType.ACTIVITY` nor `events.activity_type`.
+ */
 
 /** Measured 2026-12-28 (AD-63). Do not change without the owner. */
 export const EVENT_GROUP_CROSS_ACCOUNT_SIMILARITY = 0.8;

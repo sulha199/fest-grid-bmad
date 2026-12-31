@@ -84,13 +84,6 @@ export interface MatchDecision {
   venueConflict: boolean;
 }
 
-/**
- * Story 11.30 (AD-30 Rule 7, planned rule B, owner decision D1 of 2026-12-23): the core event name as a dedup name clue.
- * One pure helper: it returns today's `decideMatchTier` decision unchanged and the decision with the clue. The caller (the
- * switch `DEDUP_CORE_NAME_CLUE`) picks which one it acts on. The clue lifts a pair at most to `mid`, never to `high`.
- * Matching inputs only: nothing here is displayed (AD-60 Rule 5).
- */
-
 /** The first gate a pair fails before the clue may lift it, in the order they are checked. */
 export type CoreNameGate = 'short-core' | 'contradiction' | 'activity-mismatch' | 'no-anchor' | 'outside-window';
 
@@ -122,15 +115,6 @@ export interface CoreNameMatchDecision {
   /** True when `withClue.tier` is above `today.tier`. */
   coreLift: boolean;
 }
-
-/**
- * Story 11.35 (AD-30 Rule 7, planned rule M, change proposal CC-261223-j4n section 4.1): the month-placeholder match.
- * A calendar item "May 2027" (a `month` schedule row) and the organizer's later post with the real date are one event.
- * One pure helper returns today's decision unchanged and the rule-M decision; the caller (the switch
- * `DEDUP_MONTH_PLACEHOLDER`) picks which one it acts on. Rule M lifts a pair at most to `mid`, never to `high`, and the
- * mid-to-high promotion and the stub repeat read today's inputs only (they live inside `today`).
- * Matching inputs only: nothing here is displayed (AD-60 Rule 5).
- */
 
 /** M1: a new day event against a stored month-only event. M2: a new month-only item against a stored event with a day row. M3: two month-only events. */
 export type MonthRuleCase = 'm1' | 'm2' | 'm3';
@@ -220,12 +204,6 @@ export const TIER_MERGE_CONDITIONS = [
   'half_rule',
   'too_few_mergeable',
 ] as const;
-
-/**
- * Story 11.23 (AD-62, PRD 3.7 round 4): the tier merge, decided in code after the post-extraction call. Pure and dependency-free (other
- * domain modules only). It sees ONLY the events of the new extraction (existing events are never merged, FR142) and never mutates them.
- * A wrong merge hides an event, so when in doubt it does not merge.
- */
 
 export type TierMergeCondition = (typeof TIER_MERGE_CONDITIONS)[number];
 

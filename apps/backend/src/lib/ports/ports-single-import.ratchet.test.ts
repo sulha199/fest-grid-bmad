@@ -23,10 +23,14 @@ const DECISION_CALLERS = ['lib/ports/dedup.ts', 'lib/ports/event-groups.ts'];
 const PROMPT_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"`][^'"`]*\/(production-extraction-variant|post-extraction-prompts)(?:\.js)?['"`]/;
 
 // Every value the decision modules of packages/domain export: read from the sources, so a new export is covered without editing this file.
-const DECISION_MODULES = ['match-scoring', 'core-name-match', 'month-placeholder-match', 'tier-merge', 'event-group-detectors', 'series-key', 'venue-text-match'];
-const DECISION_NAMES = DECISION_MODULES.flatMap((name) =>
-  [...readFileSync(resolve(process.cwd(), `../../packages/domain/src/events/${name}.ts`), 'utf8').matchAll(/^export (?:async )?(?:function|const|class) (\w+)/gm)].map((match) => match[1])
-);
+// One list for both ratchets: it is kept in packages/domain's decision-modules.ratchet.test.ts.
+const DECISION_MODULES = [
+  ...(/^const DECISION_MODULES = \[(.+)\];$/m.exec(readFileSync(resolve(process.cwd(), '../../packages/domain/src/events/decision-modules.ratchet.test.ts'), 'utf8'))?.[1] ?? '').matchAll(/'([^']+)'/g),
+].map((match) => match[1]);
+const DECISION_SOURCES = DECISION_MODULES.map((name) => readFileSync(resolve(process.cwd(), `../../packages/domain/src/events/${name}.ts`), 'utf8'));
+const DECISION_NAMES = DECISION_SOURCES.flatMap((source) => [...source.matchAll(/^export (?:async )?(?:function|const|class) (\w+)/gm)].map((match) => match[1]));
+/** Value exports the name scan above would not collect. */
+const UNSCANNED_EXPORT = /^export\s+(\{|\*|let\b|var\b|enum\b|default\b|(async\s+)?function\s*\*)/m;
 const DECISION = new RegExp(`\\b(${DECISION_NAMES.join('|')})\\b`);
 
 function productionFiles(dir: string): string[] {
@@ -54,6 +58,7 @@ test('only the extraction port and offline tooling import the prompt modules', (
 });
 
 test('only the dedup and event group ports name the decision functions', () => {
+  assert.ok(DECISION_SOURCES.every((source) => !UNSCANNED_EXPORT.test(source)), 'a decision module uses an export form the name scan misses');
   assert.ok(['decideMatchTierWithCoreName', 'decideTierMerge', 'planGroupAssignment', 'buildSeriesKey'].every((name) => DECISION_NAMES.includes(name)));
   assert.deepStrictEqual(offenders(DECISION, DECISION_CALLERS), []);
   for (const file of DECISION_CALLERS) assert.ok(DECISION.test(stripComments(readFileSync(join(SRC, file), 'utf8'))), `${file} is still a caller`);
