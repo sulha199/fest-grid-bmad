@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-31T00:09:39Z
+last_updated: 2026-12-31T01:24:16Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2685,7 +2685,7 @@ development_status:
   16-8-create-and-edit-a-filter: done
   16-9-keep-the-list-on-the-device-and-re-check-it: done
   16-10-show-the-scout-page: done
-  16-11-ask-for-notifications-per-filter-with-a-bell: in-progress
+  16-11-ask-for-notifications-per-filter-with-a-bell: review
   16-12-put-scout-in-the-navigation-and-give-the-feed-to-moderators: backlog
   epic-16-retrospective: optional
 

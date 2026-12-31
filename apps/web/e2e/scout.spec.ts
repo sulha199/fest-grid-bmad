@@ -105,6 +105,54 @@ test.describe('Scout page', () => {
         });
         expect(clipped, `PRO mark of bell ${index + 1}`).toEqual([]);
       }
+      // B3: the bell and the PRO mark must not shrink the summary or the edit target: the edit button keeps a 44 px target, most of the
+      // row's width, and its text does not spill out of it.
+      const edits = page.getByRole('button', { name: /^Edit filter/ });
+      await expect(edits).toHaveCount(2);
+      for (const index of [0, 1]) {
+        const measured = await edits.nth(index).evaluate((edit) => {
+          const box = edit.getBoundingClientRect();
+          return { width: box.width, height: box.height, spills: edit.scrollWidth > edit.clientWidth + 1 };
+        });
+        expect(measured.height, `edit target ${index + 1} height`).toBeGreaterThanOrEqual(44);
+        expect(measured.width, `edit target ${index + 1} width`).toBeGreaterThanOrEqual(width * 0.5);
+        expect(measured.spills, `summary ${index + 1} spills out of its button`).toBe(false);
+      }
+    });
+
+    // The editor header holds the bell next to Close: both stay inside the header and the viewport, and do not overlap.
+    test(`the editor header with the bell is not clipped at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await mockScoutPageApi(page, [madeUpFilter('made-up-filter-1', 1, 'Fictional Parade with a very long made-up keyword to wrap')]);
+      await page.goto('/en/scout');
+      await page.getByRole('button', { name: /^Edit filter 1/ }).click({ timeout: 15000 });
+      const sheet = page.getByRole('dialog', { name: 'Filter 1' });
+      await expect(sheet).toBeVisible();
+      const bell = sheet.getByRole('button', { name: 'Notifications for filter 1, PRO' });
+      const close = sheet.getByRole('button', { name: 'Close' });
+      await expect(bell).toBeVisible();
+      const problems = await sheet.evaluate((root) => {
+        const header = root.querySelector('[data-sheet-header]') as HTMLElement;
+        const out: string[] = [];
+        const h = header.getBoundingClientRect();
+        const boxes: Array<[string, DOMRect]> = [];
+        header.querySelectorAll('button').forEach((b, i) => boxes.push([`button ${i + 1}`, b.getBoundingClientRect()]));
+        const mark = header.querySelector('[data-scout-bell-id] [aria-hidden="true"]:not(svg)') as HTMLElement | null;
+        if (mark) boxes.push(['PRO mark', mark.getBoundingClientRect()]);
+        for (const [name, b] of boxes) {
+          if (b.left < 0 || b.right > window.innerWidth) out.push(`${name} outside the viewport`);
+          if (b.left < h.left - 0.5 || b.right > h.right + 0.5 || b.top < h.top - 0.5 || b.bottom > h.bottom + 0.5) out.push(`${name} outside the header`);
+        }
+        const [first, second] = header.querySelectorAll('button');
+        if (first && second) {
+          const a = first.getBoundingClientRect();
+          const b = second.getBoundingClientRect();
+          if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push('bell and Close overlap');
+        }
+        return out;
+      });
+      expect(problems).toEqual([]);
+      await expect(close).toBeVisible();
     });
   }
 

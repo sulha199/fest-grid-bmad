@@ -508,7 +508,10 @@ export function ScoutContent() {
     )
   }
 
-  const editorBellFilter = editor.filter ? (readableFilters.find((f) => f.id === editor.filter?.id) ?? null) : null
+  // The number is read from the current rows, not from `editor.number` (captured when the editor opened): after a reorder from another tab
+  // the bell must name the filter's number now.
+  const editorBellRow = editor.filter ? rows.find((row) => row.kind === "filter" && row.filter.id === editor.filter?.id) : undefined
+  const editorBellFilter = editorBellRow && editorBellRow.kind === "filter" ? editorBellRow.filter : null
 
   return (
     <PageContainer>
@@ -546,7 +549,7 @@ export function ScoutContent() {
         restoreFocusTo={restoreFocusRef}
         bell={
           // Only while the filter is still in the readable list: a deleted or unreadable one has no bell (a press would be NOT_FOUND).
-          editorBellFilter ? bell.bellFor(editorBellFilter, editor.number, "scout_filter_editor") : undefined
+          editorBellRow && editorBellFilter ? bell.bellFor(editorBellFilter, editorBellRow.number, "scout_filter_editor") : undefined
         }
       />
       {/* The bell's popup (Story 16.11): ONE per page, a sibling of the editor sheet, for the filter whose bell was pressed. Nothing is sent to anyone. */}

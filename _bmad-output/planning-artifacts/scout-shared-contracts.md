@@ -628,7 +628,7 @@ interface ScoutFilterRowProps {
   variant?: 'filter' | 'unreadable';              // 16.10 (owner 2026-12-30): 'unreadable' is the delete-only row, no edit button
   onEdit?(event: React.MouseEvent<HTMLButtonElement>): void; onDelete?(event: React.MouseEvent<HTMLButtonElement>): void;   // onEdit: variant 'filter'; onDelete: variant 'unreadable'; the event lets the caller focus the opener first
   showOr?: boolean;                               // 16.10: the word "or" above the row (every row after the first); text, not decoration
-  bell?: ScoutBellProps;                          // 16.11 (built): a separate control beside the edit button (a sibling, never inside it), with its waiting line under the row; never drawn for the 'unreadable' variant
+  bell?: ScoutBellProps;                          // 16.11 (built): a separate control beside the edit button (a sibling, never inside it), with its waiting line below the whole filter row (under its bordered box); never drawn for the 'unreadable' variant
   labels: { edit: string; or: string; delete?: string };   // `edit`: the accessible name "Edit filter {number}: {summary}", built by the caller; `delete`: unreadable variant only
   className?: string;
 }

@@ -150,10 +150,11 @@ describe('Scout page: the bell of a filter', () => {
     api.filters = [{ id: 'a', position: 1, keyword: 'jazz' }, { id: 'b', position: 2, keyword: 'rock' }]
     const user = userEvent.setup()
     renderPage()
-    await user.click(await screen.findByRole('button', { name: bellName(2) }))
+    const bell2 = await screen.findByRole('button', { name: bellName(2) })
+    await user.click(bell2)
     await popup()
     await user.keyboard('{Escape}')
-    await waitFor(() => expect(screen.getByRole('button', { name: bellName(2) })).toHaveFocus())
+    await waitFor(() => expect(document.activeElement).toBe(bell2))
     await user.click(screen.getByRole('button', { name: bellName(1) }))
     const dialog = await popup()
     await user.click(within(dialog).getByRole('button', { name: 'Close' }))
@@ -187,11 +188,10 @@ describe('Scout page: focus return of the bell popup (B3, accessibility rule 7)'
     await waitFor(() => expect(screen.queryByRole('button', { name: bellName(2), hidden: true })).toBeNull())
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    await waitFor(() => expect(document.body).not.toHaveFocus())
-    expect(document.activeElement).not.toBe(document.body)
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body))
   })
 
-  it('after a delete from the editor and Undo, focus is not left on the page body', async () => {
+  it('after a delete from the editor and Undo, focus stays on a real control, not the body or another filter bell', async () => {
     api.filters = [{ id: 'a', position: 1, keyword: 'jazz' }, { id: 'b', position: 2, keyword: 'rock' }]
     const user = userEvent.setup()
     renderPage()
@@ -200,7 +200,25 @@ describe('Scout page: focus return of the bell popup (B3, accessibility rule 7)'
     await user.click(within(sheet).getByRole('button', { name: 'Delete' }))
     await user.click(await screen.findByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(countOps(api, 'deleteScoutFilter')).toBe(2))
+    // The deleted row (and its bell) left the page before the editor gave focus back, and Undo does not move focus to the restored row:
+    // focus stays on a real control (the Undo toast button, or the page's own place), never on the body and never on another filter's bell.
+    await waitFor(() => expect(screen.getByRole('button', { name: bellName(1) })).toBeInTheDocument())
     expect(document.activeElement).not.toBe(document.body)
+    expect(document.activeElement?.hasAttribute('data-scout-bell-id')).toBe(false)
+  })
+})
+
+describe('Scout page: a popup whose filter leaves the list', () => {
+  it('closes, and focus goes to the page\'s own place, not the body', async () => {
+    api.filters = [{ id: 'a', position: 1, keyword: 'jazz' }, { id: 'b', position: 2, keyword: 'rock' }]
+    const user = userEvent.setup()
+    const { client } = renderPage()
+    await user.click(await screen.findByRole('button', { name: bellName(2) }))
+    await popup()
+    api.filters = [api.filters[0]]
+    await client.invalidateQueries({ queryKey: ['scout-filters'] })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Filter notifications are coming soon' })).toBeNull())
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body))
   })
 })
 

@@ -1,5 +1,7 @@
+import { useCallback, useRef } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import type { FeatureInterestChange } from '@festgrid/shared-types';
+import { useAuthSession } from '@/components/providers/auth-session-provider';
 import { trackComingSoonChange } from '@/features/coming-soon/coming-soon-analytics';
 import { FEATURE_INTERESTS_QUERY_KEY, toChange } from '@/features/coming-soon/use-feature-interest';
 import type { GetMyFeatureInterestsQuery } from '@/generated/graphql';
@@ -30,14 +32,34 @@ export function applyBellInterestChange(queryClient: QueryClient, change: Featur
  * a delete that has completed never turns into a reported failure. A running `['feature-interests']` fetch is cancelled first, like the
  * bell path does, so it cannot overwrite the answer. One analytics event per entry change; `UNCHANGED` sends none. Never throws.
  */
-export async function followBellEntryChange(queryClient: QueryClient, readAnswer: () => string): Promise<void> {
+export async function followBellEntryChange(queryClient: QueryClient, readAnswer: () => string, sameSession: () => boolean = () => true): Promise<void> {
   try {
     const change = toChange(readAnswer());
     if (change === 'UNCHANGED') return;
     await queryClient.cancelQueries({ queryKey: FEATURE_INTERESTS_QUERY_KEY });
+    // The session changed while the delete or restore was in flight: the answer belongs to the earlier user, so it is neither written
+    // into the new user's cache nor sent as an event under the new identity. The new user's list is read again.
+    if (!sameSession()) {
+      void queryClient.invalidateQueries({ queryKey: FEATURE_INTERESTS_QUERY_KEY });
+      return;
+    }
     applyBellInterestChange(queryClient, change);
     trackComingSoonChange(change, { featureId: SCOUT_BELL_FEATURE_ID, surface: 'scout_filter_row' });
   } catch {
     // best effort: the delete or restore is already done
   }
+}
+
+/**
+ * `const sameSession = useSessionGuard()`: call `sameSession()` BEFORE a mutation to get a check; the check says whether the signed-in
+ * user is still the one who started it (a sign-out or a switch in between gives `false`). Review round 3 (16.11).
+ */
+export function useSessionGuard(): () => () => boolean {
+  const { session } = useAuthSession();
+  const userIdRef = useRef(session?.user?.id ?? null);
+  userIdRef.current = session?.user?.id ?? null;
+  return useCallback(() => {
+    const startedFor = userIdRef.current;
+    return () => userIdRef.current === startedFor;
+  }, []);
 }

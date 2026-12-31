@@ -1,9 +1,14 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 import { applyBellInterestChange, followBellEntryChange } from './scout-bell-cache'
 
 // Story 16.11, review of part B: the cache follows the answer, and never loses a cancelled refetch or reports a completed delete as failed.
+const capture = vi.hoisted(() => vi.fn())
+vi.mock('@festgrid/analytics', () => ({ usePostHog: () => ({ capture: vi.fn() }), capturePostHogEvent: (...args: unknown[]) => capture(...args) }))
+vi.mock('@/components/providers/auth-session-provider', () => ({ useAuthSession: () => ({ session: { user: { id: 'user-1' } }, isLoading: false }) }))
 const KEY = ['feature-interests']
+
+beforeEach(() => capture.mockClear())
 
 describe('applyBellInterestChange', () => {
   it('without a cached list it reads the list again instead of dropping the cancelled refetch', () => {
@@ -53,5 +58,23 @@ describe('followBellEntryChange (delete and restore of a filter)', () => {
     const cancel = vi.spyOn(client, 'cancelQueries')
     await followBellEntryChange(client, () => 'UNCHANGED')
     expect(cancel).not.toHaveBeenCalled()
+  })
+
+  it('a session that changed during the delete writes nothing, sends no event and reads the new user\'s list again', async () => {
+    const client = new QueryClient()
+    client.setQueryData(KEY, { myFeatureInterests: ['scout_filter_notification'] })
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    await followBellEntryChange(client, () => 'REMOVED', () => false)
+    expect(client.getQueryData(KEY)).toEqual({ myFeatureInterests: ['scout_filter_notification'] })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: KEY })
+    expect(capture).not.toHaveBeenCalled()
+  })
+
+  it('the same session writes and sends one event', async () => {
+    const client = new QueryClient()
+    client.setQueryData(KEY, { myFeatureInterests: ['scout_filter_notification'] })
+    await followBellEntryChange(client, () => 'REMOVED', () => true)
+    expect(client.getQueryData(KEY)).toEqual({ myFeatureInterests: [] })
+    expect(capture).toHaveBeenCalledTimes(1)
   })
 })

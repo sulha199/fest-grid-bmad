@@ -18,9 +18,7 @@ import {
   type GetMyScoutFiltersQuery,
 } from '@/generated/graphql';
 import { ComingSoon, useComingSoonFeatureText } from '@/features/coming-soon/ComingSoon';
-import { trackComingSoonChange } from '@/features/coming-soon/coming-soon-analytics';
-import { toChange } from '@/features/coming-soon/use-feature-interest';
-import { followBellEntryChange } from './scout-bell-cache';
+import { followBellEntryChange, useSessionGuard } from './scout-bell-cache';
 import { ScoutLocationDialogConnected } from './ScoutLocationDialogConnected';
 import { describeScoutLocation, isScoutSavedLocationGone } from './describe-scout-location';
 import { mapScoutFilter, toScoutFilterInput } from './map-scout-filter';
@@ -71,6 +69,7 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
   const tCategory = useTranslations('EventCategory');
   const queryClient = useQueryClient();
   const { session } = useAuthSession();
+  const startSession = useSessionGuard();
 
   // The filter this opening edits, frozen at open: a refetched or swapped `filter` prop never changes what Save, Delete or Undo act on.
   const [target, setTarget] = useState<ScoutFilter | null>(filter);
@@ -238,9 +237,10 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
     setIsSaving(true);
     setSaveError(null);
     const doomed = target;
+    const sameSession = startSession();
     try {
       const deleted = await deleteFilter({ id: doomed.id, action: SoftDeleteAction.Delete });
-      await followBellEntryChange(queryClient, () => deleted.deleteScoutFilter.interestChange);
+      await followBellEntryChange(queryClient, () => deleted.deleteScoutFilter.interestChange, sameSession);
     } catch (err) {
       const failure = readScoutFilterError(err);
       if (failure.kind === 'not-found' || failure.kind === 'invalid-state') {
@@ -266,11 +266,12 @@ export function ScoutFilterEditorConnected({ open, onOpenChange, filter, filterN
       markPending(
         doomed.id,
         async () => {
+          const sameSessionUndo = startSession();
           try {
             const restored = await deleteFilter({ id: doomed.id, action: SoftDeleteAction.Restore });
-            await followBellEntryChange(queryClient, () => restored.deleteScoutFilter.interestChange);
+            await followBellEntryChange(queryClient, () => restored.deleteScoutFilter.interestChange, sameSessionUndo);
             try {
-              if (restored.deleteScoutFilter.filter) await writeToList(restored.deleteScoutFilter.filter);
+              if (restored.deleteScoutFilter.filter && sameSessionUndo()) await writeToList(restored.deleteScoutFilter.filter);
             } catch {
               // best effort: the invalidate below refreshes the list
             }

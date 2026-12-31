@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ComingSoonSurface, FeatureInterestChange, ScoutFilter } from '@festgrid/shared-types';
@@ -17,7 +17,15 @@ type BellSurface = Extract<ComingSoonSurface, 'scout_filter_row' | 'scout_filter
 /** A bell can take focus only when it is on the page and shown: `[hidden]` and CSS (`display: none`, `hidden lg:block`) both count. */
 function isShown(el: HTMLElement): boolean {
   if (!el.isConnected) return false;
-  return typeof el.checkVisibility === 'function' ? el.checkVisibility() : !el.closest('[hidden]');
+  // `checkVisibilityCSS` makes `visibility: hidden` (a closing sheet) count as not shown. The fallback (no `checkVisibility`) reads the
+  // computed style: `display: none` on the bell or an ancestor, `[hidden]`, or `visibility: hidden`. (`getClientRects` would be empty for
+  // every element in jsdom, which has no layout.)
+  if (typeof el.checkVisibility === 'function') return el.checkVisibility({ checkVisibilityCSS: true });
+  if (getComputedStyle(el).visibility === 'hidden') return false;
+  for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+    if (node.hidden || getComputedStyle(node).display === 'none') return false;
+  }
+  return true;
 }
 
 function findBell(target: { filterId: string; surface: BellSurface }): HTMLElement | null {
@@ -71,6 +79,13 @@ export function useScoutBell(filters: ScoutFilter[], fallbackFocus?: () => HTMLE
   const surface: BellSurface = shownFor?.surface ?? 'scout_filter_row';
   const requestedNow = openFilterId ? (filters.find((f) => f.id === openFilterId)?.notificationRequested ?? false) : false;
 
+  // The filter of an open popup left the list (deleted or unreadable after a refetch, another tab): its switch would show off and a press
+  // would be NOT_FOUND, so the popup closes.
+  const openGone = open !== null && !filters.some((f) => f.id === open.filterId);
+  useEffect(() => {
+    if (openGone) setOpenState(null);
+  }, [openGone]);
+
   const setOpen = useCallback((next: boolean) => {
     if (!next) setOpenState(null);
   }, []);
@@ -116,14 +131,13 @@ export function useScoutBell(filters: ScoutFilter[], fallbackFocus?: () => HTMLE
           void queryClient.invalidateQueries({ queryKey: FEATURE_INTERESTS_QUERY_KEY });
           return 'UNCHANGED';
         }
-        // `setQueryData` does nothing without a cached list or without the item: the cancelled refetch is then lost, so read again.
-        let listWritten = false;
         queryClient.setQueryData<GetMyScoutFiltersQuery>(SCOUT_FILTERS_QUERY_KEY, (old) => {
           if (!old || !old.myScoutFilters.items.some((item) => item.id === result.filter.id)) return old;
-          listWritten = true;
           return { ...old, myScoutFilters: { ...old.myScoutFilters, items: old.myScoutFilters.items.map((item) => (item.id === result.filter.id ? result.filter : item)) } };
         });
-        if (!listWritten) void queryClient.invalidateQueries({ queryKey: SCOUT_FILTERS_QUERY_KEY });
+        // Always read again after the targeted write: the cancelled refetch may have carried a change from another tab (or the write found
+        // no list or no item), and only the pressed filter was written.
+        void queryClient.invalidateQueries({ queryKey: SCOUT_FILTERS_QUERY_KEY });
         const change = toChange(result.interestChange);
         applyBellInterestChange(queryClient, change);
         return change;

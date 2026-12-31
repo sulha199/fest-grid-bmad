@@ -8,9 +8,7 @@ import { useSoftDeleteWithUndo } from '@festgrid/ui';
 import { graphqlClient } from '@/lib/graphql-client';
 import { SoftDeleteAction, useDeleteScoutFilterMutation, type GetMyScoutFiltersQuery } from '@/generated/graphql';
 import { readScoutFilterError } from './scout-filter-error';
-import { trackComingSoonChange } from '@/features/coming-soon/coming-soon-analytics';
-import { toChange } from '@/features/coming-soon/use-feature-interest';
-import { followBellEntryChange } from './scout-bell-cache';
+import { followBellEntryChange, useSessionGuard } from './scout-bell-cache';
 import { SCOUT_FILTERS_QUERY_KEY } from './use-scout-filters';
 
 /**
@@ -23,6 +21,7 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string) =>
   const queryClient = useQueryClient();
   const { mutateAsync } = useDeleteScoutFilterMutation(graphqlClient);
   const { markPending } = useSoftDeleteWithUndo<string>();
+  const startSession = useSessionGuard();
   // How many deletes are under way (review round 2): one boolean let the Blocking loader go while another delete still ran.
   const [deleting, setDeleting] = useState(0);
   // Ids with a delete under way: a second press on the same row (a double click, Enter held) must not start a second delete.
@@ -37,9 +36,10 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string) =>
       if (inFlight.current.has(id)) return;
       inFlight.current.add(id);
       setDeleting((count) => count + 1);
+      const sameSession = startSession();
       try {
         const deleted = await mutateAsync({ id, action: SoftDeleteAction.Delete });
-        await followBellEntryChange(queryClient, () => deleted.deleteScoutFilter.interestChange);
+        await followBellEntryChange(queryClient, () => deleted.deleteScoutFilter.interestChange, sameSession);
       } catch (err) {
         const failure = readScoutFilterError(err);
         // Already gone elsewhere: nothing to undo, the refreshed list drops the row. Any other failure says so.
@@ -65,9 +65,10 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string) =>
         markPending(
           id,
           async () => {
+            const sameSessionUndo = startSession();
             try {
               const restored = await mutateAsync({ id, action: SoftDeleteAction.Restore });
-              await followBellEntryChange(queryClient, () => restored.deleteScoutFilter.interestChange);
+              await followBellEntryChange(queryClient, () => restored.deleteScoutFilter.interestChange, sameSessionUndo);
               invalidate();
             } catch (err) {
               const failure = readScoutFilterError(err);
@@ -83,7 +84,7 @@ export function useDeleteUnreadableFilter(): { deleteUnreadable: (id: string) =>
         // the toast is the only thing that failed; the filter is deleted
       }
     },
-    [mutateAsync, queryClient, invalidate, markPending, t],
+    [mutateAsync, queryClient, invalidate, markPending, startSession, t],
   );
 
   return { deleteUnreadable, isDeleting: deleting > 0 };

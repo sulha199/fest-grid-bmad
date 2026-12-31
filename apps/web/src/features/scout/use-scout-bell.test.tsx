@@ -78,6 +78,39 @@ describe('useScoutBell: where focus returns', () => {
     expect(result.current.restoreFocusTo.current).toBe(shown)
   })
 
+  it('asks checkVisibility to count CSS visibility, so a closing sheet\'s bell (visibility: hidden) is skipped', () => {
+    const seen: unknown[] = []
+    Element.prototype.checkVisibility = function (this: HTMLElement, options?: unknown) {
+      seen.push(options)
+      return !(options && (options as { checkVisibilityCSS?: boolean }).checkVisibilityCSS && this.style.visibility === 'hidden')
+    }
+    const hidden = addBell('a', false)
+    hidden.style.visibility = 'hidden'
+    const shown = addBell('a', false)
+    const filter = asFilter('a', false)
+    const { Providers } = makeProviders()
+    const { result } = renderHook(() => useScoutBell([filter]), { wrapper: Providers })
+    press(result, filter, 'scout_filter_row')
+    expect(result.current.restoreFocusTo.current).toBe(shown)
+    expect(seen.every((o) => (o as { checkVisibilityCSS?: boolean })?.checkVisibilityCSS === true)).toBe(true)
+  })
+
+  it('without checkVisibility a bell hidden by CSS (itself or an ancestor, display or visibility) is skipped', () => {
+    expect(Element.prototype.checkVisibility).toBeUndefined()
+    const selfNone = addBell('a', false, true)
+    const ancestorNone = addBell('a', false)
+    ;(ancestorNone.parentElement as HTMLElement).style.display = 'none'
+    const invisible = addBell('a', false)
+    invisible.style.visibility = 'hidden'
+    const shown = addBell('a', false)
+    expect([selfNone, ancestorNone, invisible]).not.toContain(shown)
+    const filter = asFilter('a', false)
+    const { Providers } = makeProviders()
+    const { result } = renderHook(() => useScoutBell([filter]), { wrapper: Providers })
+    press(result, filter, 'scout_filter_row')
+    expect(result.current.restoreFocusTo.current).toBe(shown)
+  })
+
   it('falls back to the page place when the filter has no bell that can take focus', () => {
     const fallback = document.createElement('h1')
     document.body.appendChild(fallback)
@@ -127,5 +160,41 @@ describe('useScoutBell: the cache after a save', () => {
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['scout-filters'] }))
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['feature-interests'] })
     expect((client.getQueryData(['scout-filters']) as { myScoutFilters: { items: Array<{ notificationRequested: boolean }> } }).myScoutFilters.items[0].notificationRequested).toBe(false)
+  })
+
+  it('a save always reads the filters again after the targeted write (a change from another tab is not lost)', async () => {
+    api.filters = [{ id: 'a', position: 1, keyword: 'jazz' }]
+    const filter = asFilter('a', false)
+    const { Providers, client } = makeProviders()
+    client.setQueryData(['scout-filters'], { myScoutFilters: { items: [filter], limit: 3 } })
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    const { result } = renderHook(() => useScoutBell([filter]), { wrapper: Providers })
+    press(result, filter, 'scout_filter_row')
+    await act(async () => {
+      await result.current.interest.set(true)
+    })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['scout-filters'] })
+  })
+})
+
+describe('useScoutBell: a filter that leaves the list', () => {
+  it('closes the popup open for it', () => {
+    const filter = asFilter('a', true)
+    const { Providers } = makeProviders()
+    const { result, rerender } = renderHook(({ list }) => useScoutBell(list), { wrapper: Providers, initialProps: { list: [filter] } })
+    press(result, filter, 'scout_filter_row')
+    expect(result.current.open).not.toBeNull()
+    rerender({ list: [] })
+    expect(result.current.open).toBeNull()
+  })
+
+  it('leaves the popup alone while its filter is still there', () => {
+    const filter = asFilter('a', true)
+    const other = asFilter('b', false)
+    const { Providers } = makeProviders()
+    const { result, rerender } = renderHook(({ list }) => useScoutBell(list), { wrapper: Providers, initialProps: { list: [filter, other] } })
+    press(result, filter, 'scout_filter_row')
+    rerender({ list: [filter] })
+    expect(result.current.open).not.toBeNull()
   })
 })
