@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-// The production pipeline reaches the model prompts and the dedup decision functions only through lib/ports. A source scan with comments
+// The production pipeline reaches the model prompts and the decision functions (dedup and event grouping) only through lib/ports. A source scan with comments
 // stripped, not a full guarantee. The backend tests run with `apps/backend` as the working directory.
 const SRC = resolve(process.cwd(), 'src');
 
@@ -17,11 +17,17 @@ const PROMPT_IMPORTERS = [
   'lib/ai-gateway/extraction-replay-gate-commands.ts',
   'lib/ai-gateway/gate-second-call-baseline.ts',
 ];
-const DECISION_CALLERS = ['lib/ports/dedup.ts'];
+const DECISION_CALLERS = ['lib/ports/dedup.ts', 'lib/ports/event-groups.ts'];
 
 // `from`, a side-effect `import`, a dynamic `import()` or a `require()`, with any kind of quote.
 const PROMPT_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"`][^'"`]*\/(production-extraction-variant|post-extraction-prompts)(?:\.js)?['"`]/;
-const DECISION = /\b(decideMatchTierWithCoreName|decideMonthPlaceholderMatch|pickMonthPlaceholderCandidate|evaluateStubRepeat|decideTierMerge|applyTierMerge)\b/;
+
+// Every value the decision modules of packages/domain export: read from the sources, so a new export is covered without editing this file.
+const DECISION_MODULES = ['match-scoring', 'core-name-match', 'month-placeholder-match', 'tier-merge', 'event-group-detectors', 'series-key', 'venue-text-match'];
+const DECISION_NAMES = DECISION_MODULES.flatMap((name) =>
+  [...readFileSync(resolve(process.cwd(), `../../packages/domain/src/events/${name}.ts`), 'utf8').matchAll(/^export (?:async )?(?:function|const|class) (\w+)/gm)].map((match) => match[1])
+);
+const DECISION = new RegExp(`\\b(${DECISION_NAMES.join('|')})\\b`);
 
 function productionFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {
@@ -47,7 +53,8 @@ test('only the extraction port and offline tooling import the prompt modules', (
   for (const file of PROMPT_IMPORTERS) assert.ok(PROMPT_IMPORT.test(stripComments(readFileSync(join(SRC, file), 'utf8'))), `${file} is still an importer`);
 });
 
-test('only the dedup port names the decision functions', () => {
+test('only the dedup and event group ports name the decision functions', () => {
+  assert.ok(['decideMatchTierWithCoreName', 'decideTierMerge', 'planGroupAssignment', 'buildSeriesKey'].every((name) => DECISION_NAMES.includes(name)));
   assert.deepStrictEqual(offenders(DECISION, DECISION_CALLERS), []);
   for (const file of DECISION_CALLERS) assert.ok(DECISION.test(stripComments(readFileSync(join(SRC, file), 'utf8'))), `${file} is still a caller`);
 });
@@ -62,5 +69,5 @@ test('negative control: the scans fail on an import, a dynamic import, a re-expo
   assert.strictEqual(PROMPT_IMPORT.test(stripComments("// from './post-extraction-prompts.js'\nimport { extractionPort } from '../ports/extraction.js';")), false);
   assert.ok(DECISION.test('const d = decideMatchTierWithCoreName(input);'));
   assert.ok(DECISION.test("import { applyTierMerge } from '@festgrid/domain';"));
-  assert.strictEqual(DECISION.test(stripComments('/* decideTierMerge */ await dedupPort.decidePair(input); await dedupPort.decideStubRepeat(x);')), false);
+  assert.strictEqual(DECISION.test(stripComments('/* decideTierMerge */ await dedupPort.decidePairs(inputs); await eventGroupsPort.seriesKeys(names);')), false);
 });

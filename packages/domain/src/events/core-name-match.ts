@@ -1,24 +1,8 @@
 import { ACTIVITY_TYPE_NONE } from './extraction-facts.js';
 import { selectRacePackNameInput } from './race-pack-match.js';
-import {
-  computeMatchScore,
-  decideMatchTier,
-  namesContradict,
-  normalizeEventNameForMatch,
-  type MatchDecision,
-  type MatchDecisionInput,
-  type MatchTier,
-} from './match-scoring.js';
-
-/**
- * Story 11.30 (AD-30 Rule 7, planned rule B, owner decision D1 of 2026-12-23): the core event name as a dedup name clue.
- * One pure helper: it returns today's `decideMatchTier` decision unchanged and the decision with the clue. The caller (the
- * switch `DEDUP_CORE_NAME_CLUE`) picks which one it acts on. The clue lifts a pair at most to `mid`, never to `high`.
- * Matching inputs only: nothing here is displayed (AD-60 Rule 5).
- */
-
-/** The first gate a pair fails before the clue may lift it, in the order they are checked. */
-export type CoreNameGate = 'short-core' | 'contradiction' | 'activity-mismatch' | 'no-anchor' | 'outside-window';
+import { computeMatchScore, decideMatchTier, namesContradict, normalizeEventNameForMatch } from './match-scoring.js';
+import type { MatchDecision, MatchTier } from './match-types.js';
+import type { CoreNameClueDecision, CoreNameGate, CoreNameMatchDecision, CoreNameMatchInput } from './match-types.js';
 
 /** A core name needs this many tokens (after normalising) on both sides, or it is too generic to say anything. */
 export const CORE_NAME_MIN_TOKENS = 2;
@@ -36,35 +20,6 @@ function normalizeActivityType(type: string | null | undefined): string {
  */
 export function areActivityTypesCompatible(a: string | null | undefined, b: string | null | undefined): boolean {
   return normalizeActivityType(a) === normalizeActivityType(b);
-}
-
-export interface CoreNameMatchInput extends MatchDecisionInput {
-  /** The stored core names; null, undefined or blank falls back to the raw name (`newEventName`, `candidateEventName`). */
-  newCoreName: string | null | undefined;
-  candidateCoreName: string | null | undefined;
-  newActivityType: string | null | undefined;
-  candidateActivityType: string | null | undefined;
-  /**
-   * The trigram similarity of the two core inputs. `null` means the clue is not evaluated: `withClue` equals `today`.
-   * (`nameSimilarity` of the base input stays the raw similarity.)
-   */
-  coreNameSimilarity: number | null;
-}
-
-export interface CoreNameClueDecision {
-  tier: MatchTier;
-  score: number;
-}
-
-export interface CoreNameMatchDecision {
-  /** Exactly what `decideMatchTier` returns for the input. */
-  today: MatchDecision;
-  /** The final tier after the D1 cap. The score is the clue's only when the final tier is above today's; otherwise it is today's score. */
-  withClue: CoreNameClueDecision;
-  /** The first failing gate, `null` when every gate holds (or the clue is not evaluated). */
-  coreGate: CoreNameGate | null;
-  /** True when `withClue.tier` is above `today.tier`. */
-  coreLift: boolean;
 }
 
 function coreTokenCount(core: string): number {

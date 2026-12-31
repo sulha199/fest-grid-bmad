@@ -1,14 +1,7 @@
 import test from 'node:test';
 import * as assert from 'node:assert';
-import {
-  decideMatchTier,
-  evaluateStubRepeat,
-  matchesStubRepeat,
-  normalizeEventNameStrict,
-  type MatchDecisionInput,
-  type StubRepeatInput,
-  type StubRepeatSchedule,
-} from './match-scoring.js';
+import { decideMatchTier, evaluateStubRepeat, matchesStubRepeat, normalizeEventNameStrict } from './match-scoring.js';
+import type { MatchDecisionInput, StubRepeatInput, StubRepeatSchedule } from './match-types.js';
 
 // The prod case (2026-10-25): 11 stub events "Yonex French Open 2026" from one curator account, all
 // 20-25 Oct, one with the venue text, two with only the coordinates.

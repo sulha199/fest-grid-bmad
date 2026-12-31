@@ -1,42 +1,13 @@
-import type { DatePrecision } from '@festgrid/shared-types';
+
 import { isCityOnlyPlaceText } from '../geolocation/city-matches-keywords.js';
 import { areActivityTypesCompatible, CORE_NAME_MIN_TOKENS } from './core-name-match.js';
-import {
-  DATE_WINDOW_DAYS,
-  hasVenueConflict,
-  hasVenueMatch,
-  namesContradict,
-  normalizeEventNameForMatch,
-  type MatchScheduleLike,
-  type MatchTier,
-  type MatchVenueLike,
-} from './match-scoring.js';
+import { hasVenueConflict, hasVenueMatch, namesContradict, normalizeEventNameForMatch } from './match-scoring.js';
+import { DATE_WINDOW_DAYS } from './match-signals.js';
+import type { MatchTier, MatchVenueLike } from './match-types.js';
 import { selectRacePackNameInput } from './race-pack-match.js';
 import { venueTextsSamePlace } from './venue-text-match.js';
-
-/**
- * Story 11.35 (AD-30 Rule 7, planned rule M, change proposal CC-261223-j4n section 4.1): the month-placeholder match.
- * A calendar item "May 2027" (a `month` schedule row) and the organizer's later post with the real date are one event.
- * One pure helper returns today's decision unchanged and the rule-M decision; the caller (the switch
- * `DEDUP_MONTH_PLACEHOLDER`) picks which one it acts on. Rule M lifts a pair at most to `mid`, never to `high`, and the
- * mid-to-high promotion and the stub repeat read today's inputs only (they live inside `today`).
- * Matching inputs only: nothing here is displayed (AD-60 Rule 5).
- */
-
-/** M1: a new day event against a stored month-only event. M2: a new month-only item against a stored event with a day row. M3: two month-only events. */
-export type MonthRuleCase = 'm1' | 'm2' | 'm3';
-
-/** The first gate a pair fails before rule M may lift it, in the order they are checked; `name-weak` comes after the gates (not a gate). `shadow-error` is the backend's. */
-export type MonthRuleGate =
-  | 'short-core'
-  | 'contradiction'
-  | 'activity-mismatch'
-  | 'venue-conflict'
-  | 'country-conflict'
-  | 'no-containment'
-  | 'name-weak';
-
-export type MonthNameStrength = 'strong' | 'similar' | 'none';
+import { isMonthOnlySchedules } from './match-signals.js';
+import type { MonthNameStrength, MonthPlaceholderCandidate, MonthPlaceholderDecision, MonthPlaceholderInput, MonthRuleCase, MonthRuleGate, MonthRuleSchedule } from './match-types.js';
 
 /** Core name similarity (pg_trgm) at or above which two names are "similar" (needs a place anchor to lift). */
 export const MONTH_RULE_SIMILAR_NAME_MIN = 0.5;
@@ -49,67 +20,6 @@ const NAME_RANK: Record<MonthNameStrength, number> = { strong: 2, similar: 1, no
 
 /** `location_resolution` values that say nothing about where the event is (no settled place). */
 const UNSETTLED_RESOLUTIONS = new Set(['online', 'account_default', 'none', 'skipped']);
-
-/** The parts of the stored `location_details` that rule M reads: the country, the geocoder's own city, province and admin area, and its match type. */
-export interface MonthRuleLocationDetails {
-  countryCode?: string | null;
-  city?: string | null;
-  province?: string | null;
-  adminArea?: string | null;
-  matchType?: string | null;
-}
-
-export interface MonthRuleSchedule extends MatchVenueLike, MatchScheduleLike {
-  eventEndDate?: string | null;
-  datePrecision?: DatePrecision;
-  locationDetails?: MonthRuleLocationDetails | null;
-  locationResolution?: string | null;
-}
-
-export interface MonthRuleSide {
-  id: string;
-  /** The raw event name and the stored core name (null, undefined or blank falls back to the raw name). */
-  eventName: string;
-  coreEventName: string | null | undefined;
-  activityType: string | null | undefined;
-  schedules: MonthRuleSchedule[];
-  createdAt: Date | string | number;
-}
-
-export interface MonthRuleToday {
-  tier: MatchTier;
-  score: number;
-}
-
-export interface MonthPlaceholderInput {
-  /** The decision the matcher uses today (the core-name clue in whatever mode it runs): returned unchanged. */
-  today: MonthRuleToday;
-  /** The new event (the one being ingested, or the newer of a stored pair). */
-  newSide: MonthRuleSide;
-  candidate: MonthRuleSide;
-  /** The core similarity of the two name inputs; `null` means "not measured": similar-name cannot hold, strong name still can. */
-  coreNameSimilarity: number | null;
-}
-
-export interface MonthPlaceholderDecision {
-  today: MonthRuleToday;
-  /** `null` when no month case applies: the result is `today` and nothing else. */
-  case: MonthRuleCase | null;
-  gate: MonthRuleGate | null;
-  nameStrength: MonthNameStrength;
-  placeAnchor: boolean;
-  /** Lifted without a place anchor (a strong name alone). */
-  nameOnly: boolean;
-  /** Rule M lifts the pair to `mid` (all gates hold and the name is strong, or similar with a place anchor). */
-  lift: boolean;
-  /** The tier after the cap: `max(today, min(rule M, mid))`. The score of a pair stays today's. */
-  final: MatchTier;
-}
-
-/** True when the event has at least one row and every row is a `month` row. */
-export function isMonthOnlySchedules(schedules: ReadonlyArray<{ datePrecision?: DatePrecision }>): boolean {
-  return schedules.length > 0 && schedules.every((row) => row.datePrecision === 'month');
-}
 
 function monthOf(row: MonthRuleSchedule): string | null {
   return row.eventStartDate ? row.eventStartDate.slice(0, 7) : null;
@@ -266,12 +176,6 @@ export function decideMonthPlaceholderMatch(input: MonthPlaceholderInput): Month
     lift,
     final: maxTier(today.tier, lift ? 'mid' : 'low'),
   };
-}
-
-export interface MonthPlaceholderCandidate {
-  id: string;
-  createdAt: Date | string | number;
-  decision: MonthPlaceholderDecision;
 }
 
 function timeOf(value: Date | string | number): number {

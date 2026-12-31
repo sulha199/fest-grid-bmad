@@ -1,6 +1,6 @@
 import type { EventLink, RegistrationOptionSource, RegistrationOptionType } from '@festgrid/shared-types';
 import { sanitizeEventLinks } from './sanitize-event-links.js';
-import { normalizeEventLinkUrl } from './match-scoring.js';
+import { normalizeEventLinkUrl } from './match-signals.js';
 import { maskPhoneE164 } from './registration-phone-mask.js';
 import { carriesPhoneNumber, decodeUrlPart, isHostOrSubdomain } from './phone-number-link.js';
 
