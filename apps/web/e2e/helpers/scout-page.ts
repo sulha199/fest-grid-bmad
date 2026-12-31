@@ -19,10 +19,14 @@ const card = {
 
 export async function mockScoutPageApi(page: Page, initial: ReturnType<typeof madeUpFilter>[] = []) {
   let items = initial;
+  let deleted: (typeof initial)[number] | null = null;
+  // Story 16.11: the stored entry exists exactly while an active filter has its bell on (the made-up server follows the same rule).
+  const entry = () => items.some((f) => f.notificationRequested);
+  const changeOf = (before: boolean) => (before === entry() ? 'UNCHANGED' : entry() ? 'CREATED' : 'REMOVED');
   await page.route(GRAPHQL_URL, async (route) => {
     const names = operationNamesOf(route);
     const name = names?.[0] ?? '';
-    const known = ['getMyScoutFilters', 'getMyLocations', 'getMyFeatureInterests', 'createScoutFilter', 'getScoutEventIds', 'getScoutEvents'];
+    const known = ['getMyScoutFilters', 'getMyLocations', 'getMyFeatureInterests', 'createScoutFilter', 'deleteScoutFilter', 'setScoutFilterNotification', 'getScoutEventIds', 'getScoutEvents'];
     if (names === null || names.length !== 1 || !known.includes(name)) return route.fallback();
     const body = route.request().postDataJSON() as { variables?: Record<string, unknown> };
     const reply = (payload: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payload) });
@@ -32,7 +36,23 @@ export async function mockScoutPageApi(page: Page, initial: ReturnType<typeof ma
       case 'getMyLocations':
         return reply({ data: { myLocations: [] } });
       case 'getMyFeatureInterests':
-        return reply({ data: { myFeatureInterests: [] } });
+        return reply({ data: { myFeatureInterests: entry() ? ['scout_filter_notification'] : [] } });
+      case 'setScoutFilterNotification': {
+        const before = entry();
+        items = items.map((f) => (f.id === body.variables?.id ? { ...f, notificationRequested: body.variables?.requested === true } : f));
+        const filter = items.find((f) => f.id === body.variables?.id);
+        return reply({ data: { setScoutFilterNotification: { filter, interestChange: changeOf(before) } } });
+      }
+      case 'deleteScoutFilter': {
+        const before = entry();
+        if (body.variables?.action === 'DELETE') {
+          deleted = items.find((f) => f.id === body.variables?.id) ?? null;
+          items = items.filter((f) => f.id !== body.variables?.id);
+        } else if (deleted) {
+          items = [...items, deleted].sort((a, b) => a.position - b.position);
+        }
+        return reply({ data: { deleteScoutFilter: { filter: body.variables?.action === 'DELETE' ? deleted : items.find((f) => f.id === body.variables?.id) ?? null, interestChange: changeOf(before) } } });
+      }
       case 'createScoutFilter': {
         const input = (body.variables?.input ?? {}) as { keyword?: string | null };
         const created = madeUpFilter('made-up-filter-1', 1, input.keyword ?? '');

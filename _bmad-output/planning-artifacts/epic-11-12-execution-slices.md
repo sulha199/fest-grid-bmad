@@ -106,7 +106,7 @@ Added 2026-12-25. Stories and waves: `epics.md`; every shared shape: `scout-shar
 | C22 Stored filters and editor | cloud | 16.6, 16.8 | C20 | done: Stories 16.6 (API, PR #552) and 16.8 (web, PR #563), both merged 2026-12-29 |
 | C23 Cached list | cloud | 16.9 | C20, C21 | running: Story 16.9 `in-progress` on branch `claude/s-C23`; no pull request yet |
 | C24 Scout page | cloud | 16.10 | C19, C22, C23 | not started; waits for C23 (C19 and C22 are done) |
-| C25 Bells | cloud | 16.11 | C24 | not started; waits for C24 |
+| C25 Bells | cloud | 16.11 | C24 | done: Story 16.11 (API PR #601, merged 2026-12-30; web in the part B pull request, 2026-12-31) |
 | C26 Navigation and Feed | cloud | 16.12 | C25 | not started; waits for C25; the owner merges it when the Scout page works in production |
 
 Notes for Epic 16:

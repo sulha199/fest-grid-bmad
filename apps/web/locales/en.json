@@ -2040,7 +2040,10 @@
     "loadingMore": "Loading more events...",
     "endOfList": "You have reached the end of the list.",
     "favoriteError": "Could not update your favorite. Try again.",
-    "priceFrom": "From"
+    "priceFrom": "From",
+    "bellName": "Notifications for filter {number}, PRO",
+    "bellPro": "PRO",
+    "bellWaiting": "Notifications are waiting for the feature"
   },
   "AnalyticsConsent": {
     "title": "Help us improve FestDaily?",

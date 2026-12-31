@@ -1,6 +1,7 @@
 import type * as React from 'react';
 import type { EventCategory, EventType, ScoutFilterParts, ScoutTimeWindow } from '@festgrid/shared-types';
 import type { ScoutFilterIssue } from '@festgrid/domain/scout';
+import type { ScoutBellProps } from './ScoutBellButton.types';
 
 /** One required string per text the editor shows: a missing label is a type error. Localized by the caller. */
 export interface ScoutFilterEditorLabels {
@@ -55,6 +56,8 @@ export interface ScoutFilterEditorProps {
   onSave: () => void;
   /** Only for an existing filter. */
   onDelete?: () => void;
+  /** Story 16.11: the bell of a saved filter, in the header. Absent for a new filter (no bell until it is saved). */
+  bell?: ScoutBellProps;
   /** The wrapper returns focus here after the location dialog closes. */
   locationRowRef?: React.RefObject<HTMLButtonElement | null>;
   /** Passed on to the sheet (Radix): the host decides where focus goes. */

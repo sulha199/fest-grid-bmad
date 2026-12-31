@@ -132,6 +132,15 @@ const config = {
           "12%": { transform: "translate(1px, 1px)", boxShadow: "1px 1px 0 0 hsl(var(--ink))" },
           "18%": { transform: "translate(0, 0)", boxShadow: "4px 4px 0 0 hsl(var(--ink))" },
         },
+        // Story 16.11: the bell of a Scout filter rings twice, 3.2 s in all, when it is drawn on (WCAG 2.2.2: not endless; used with `motion-safe:` only).
+        "bell-ring": {
+          "0%, 100%": { transform: "rotate(0deg)" },
+          "15%": { transform: "rotate(14deg)" },
+          "30%": { transform: "rotate(-12deg)" },
+          "45%": { transform: "rotate(8deg)" },
+          "60%": { transform: "rotate(-6deg)" },
+          "75%": { transform: "rotate(0deg)" },
+        },
         "cta-wiggle": {
           "0%, 100%": { transform: "rotate(0deg) scale(1)" },
           "25%": { transform: "rotate(-2.5deg) scale(1.03)" },
@@ -145,6 +154,7 @@ const config = {
         "heartbeat": "heartbeat 1.2s ease-in-out infinite",
         "cta-stamp": "cta-stamp 4.2s ease-in-out infinite",
         "cta-wiggle": "cta-wiggle 0.38s ease-in-out",
+        "bell-ring": "bell-ring 1.6s ease-in-out 2",
       },
     },
   },

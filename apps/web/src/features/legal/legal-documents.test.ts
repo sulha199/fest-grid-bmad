@@ -31,6 +31,20 @@ describe('legal documents', () => {
     }
   });
 
+  it.each(DOCUMENTS)('%s: the Scout bell clauses say what is built, never a planned feature (CLAUDE.md section 8)', async (name) => {
+    for (const locale of routing.locales) {
+      const { body } = await loadLegalDocument(name, locale);
+      const bellLines = body.split('\n').filter((line) => /\bbell\b|lonceng/i.test(line));
+      expect(bellLines.length).toBeGreaterThan(0);
+      for (const line of bellLines) expect(line).not.toMatch(/planned|direncanakan|will be sent|akan dikirim/i);
+    }
+  });
+
+  it('the Terms say a SAVED filter has the bell (a new, unsaved filter has none)', async () => {
+    expect((await loadLegalDocument('terms', 'en')).body).toContain('Each saved Scout filter has a bell');
+    expect((await loadLegalDocument('terms', 'id')).body).toContain('Setiap filter Scout yang tersimpan memiliki lonceng');
+  });
+
   it('reads the frontmatter, also with Windows line endings', () => {
     const source = '---\r\ntitle: Terms\r\nlastUpdated: 2026-12-25\r\n---\r\n\r\nBody.\r\n';
     expect(parseLegalDocument(source)).toEqual({ title: 'Terms', lastUpdated: '2026-12-25', body: 'Body.' });

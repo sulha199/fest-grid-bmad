@@ -26,7 +26,7 @@ export let api: FakeApi = newApi();
 export const server = makeServer(() => api);
 server.use(graphql.query('getMyFeatureInterests', () => HttpResponse.json({ data: { myFeatureInterests: [] } })));
 
-type State = 'empty' | 'filled' | 'problem' | 'unreadable' | 'none-usable' | 'error' | 'at-limit';
+type State = 'empty' | 'filled' | 'problem' | 'unreadable' | 'none-usable' | 'error' | 'at-limit' | 'bell-on';
 
 const unreadable = { id: 'u1', position: 3, types: [], categories: [], keyword: 'x', time: 'NEXT_CENTURY', location: null, notificationRequested: false, createdAt: 'x', updatedAt: 'x' };
 
@@ -50,6 +50,10 @@ export function arrange(state: State) {
       break;
     case 'unreadable':
       api.filters = [{ id: 'a', position: 1, keyword: 'jazz' }, { id: 'u1', position: 3, raw: unreadable }];
+      api.events = events;
+      break;
+    case 'bell-on':
+      api.filters = [{ id: 'a', position: 1, keyword: 'jazz', time: 'TODAY', location: pickedPlace(5000) }, { id: 'b', position: 2, keyword: 'zine', types: ['WORKSHOP'], notificationRequested: true }];
       api.events = events;
       break;
     case 'at-limit':

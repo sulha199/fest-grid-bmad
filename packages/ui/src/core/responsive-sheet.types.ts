@@ -14,6 +14,8 @@ export interface ResponsiveSheetProps {
   closeLabel: string;
   /** An optional line under the title (Story 12.6 Part B: the "from" price). */
   subtitle?: React.ReactNode;
+  /** Story 16.11: an optional control between the title and the close button (the bell of a Scout filter). Absent = nothing is drawn. */
+  headerAction?: React.ReactNode;
   headerTone?: ResponsiveSheetHeaderTone;
   /** Radix passes the event: the host decides where focus goes (it should prevent the default). */
   onCloseAutoFocus?: (event: Event) => void;

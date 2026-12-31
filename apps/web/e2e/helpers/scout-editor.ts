@@ -8,7 +8,7 @@ import { GRAPHQL_URL, operationNamesOf } from './link-blocks';
 export const SCOUT_EDITOR_ROUTE = '/en/test-scout-editor';
 
 const STAMP = '2026-12-29T10:00:00.000Z';
-export const madeUpFilter = (id: string, position: number, keyword: string | null) => ({
+export const madeUpFilter = (id: string, position: number, keyword: string | null, notificationRequested = false) => ({
   id,
   position,
   types: [],
@@ -16,7 +16,7 @@ export const madeUpFilter = (id: string, position: number, keyword: string | nul
   keyword,
   time: 'NEXT_7_DAYS',
   location: null,
-  notificationRequested: false,
+  notificationRequested,
   createdAt: STAMP,
   updatedAt: STAMP,
 });
