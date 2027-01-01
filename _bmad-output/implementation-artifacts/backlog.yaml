@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-31"
+last_updated: "2027-01-01"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -5286,3 +5286,10 @@ items:
      title: "Merge Epic 18 stories 18.3 and 18.6 into neighbours; add a story merge check",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-31-merge-epic-18-stories.md],
      touches: [cross:process]}
+
+  FIND-270101-smx:
+    {type: finding, status: backlog, created: 2027-01-01, impact: user-visible, effort: s,
+     title: "A timed-out second extraction call is never retried: the event keeps no core name, activity type or participation mode",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, cross:ai-extraction],
+     note: "Deferred from: production verification of the port refactor (2027-01-01). Since 2026-12-22, 7 of 1,055 second calls ended with failed naming (timeout, 20 s). No retry, no backfill."}

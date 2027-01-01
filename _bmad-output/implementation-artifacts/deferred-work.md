@@ -2101,3 +2101,9 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - source_spec: `_bmad-output/implementation-artifacts/16-12-put-scout-in-the-navigation-and-give-the-feed-to-moderators.md`
   summary: Residual gaps of the `/feed` and `/scout` route ratchet and weak assertions in the new tests: `routeLink` misses a template with a variable before the locale (`${origin}/${locale}/feed`), a `new URL('feed', base)` without a leading slash and concatenated routes; the scan covers `.ts/.tsx/.js/.mjs` in five roots only (not `apps/web/locales`, `next.config.ts`, `.json`); the scanned-file floor is one combined count; `feed-gate.test.tsx` asserts `mockRequest` not called although `FeedContent` and the generated hooks are mocked (the real proof is `mockFeedMounted`); `wcag-screen-reader.test.tsx` asserts `has(log, 'link, feed')` is false (lower case, cannot fail); `feed.spec.ts` skips silently when only the old `E2E_AUTH_STORAGE_STATE` is set. No such link exists today.
   evidence: `apps/web/src/features/scout/scout-card-mapping.ratchet.test.ts`, `apps/web/src/app/[locale]/feed/feed-gate.test.tsx`, `packages/ui/src/a11y/wcag-screen-reader.test.tsx`, `apps/web/e2e/feed.spec.ts`. None breaks an AC of 16.12.
+
+## Deferred from: production verification of the port refactor (2027-01-01)
+
+- summary: A second (post-extraction) call that times out is not retried and the fields are never filled later: the event keeps no core event name, activity type, registration audience, participation mode or location keywords.
+  evidence: Prod AI processor logs from 2026-12-22 to 2027-01-01: 1,055 second calls, 7 with failed naming, every logged failure a `TimeoutError` (`POST_EXTRACTION_CALL_TIMEOUT_MS`, 20 s). Extraction itself still succeeds, so nothing flags the row. The same gap for Claude re-reads is a separate item above.
+
