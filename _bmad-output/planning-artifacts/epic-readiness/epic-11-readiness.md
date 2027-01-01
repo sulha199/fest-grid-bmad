@@ -90,8 +90,8 @@ Stories 0.52 to 0.54 have no section in `epics.md` (they are standalone, see `sp
   - Today the event detail renders an ungated `LocationLink` (`packages/ui/src/core/LocationLink.tsx`, `EventDetailView.tsx` around line 579). The "0.i7c map-link gate" the AC names is not in this code (Story 0.i7c is `review`). The hide goes there.
   - Adding `online` and `account_default` to `LocationResolution` (`packages/shared-types`) must not widen `LocationLadderStepName` (`build-location-queries.ts`).
 - **AC-4, 11.3 (new columns) and 11.10 (race-pack matching).**
-  - The 11.3 migration adds a GIN trigram index on `core_event_name`. The dedup candidate search uses trigram `%` (`match-event-to-existing.ts`, index `idx_events_event_name_trgm`, migration 0065).
-  - A wider race-pack window does not change the shared `DATE_WINDOW_DAYS = 2` (`match-scoring.ts`, also read by `drain-match-backlog.ts`).
+  - The 11.3 migration adds a GIN trigram index on `core_event_name`, next to the existing `idx_events_event_name_trgm` (migration 0065) that the dedup candidate search uses (`match-event-to-existing.ts`).
+  - A wider race-pack window does not change the shared dedup date window (`match-scoring.ts`, also read by `drain-match-backlog.ts`).
 - **AC-5, 11.6 (prizes, promos, free flag).**
   - A request-level `maxOutputTokens` already exists (`build-gemini-request.ts`), so the AC reads "re-size", not "add".
   - The story says whether `events.is_free` replaces the `ticketPrice ILIKE` free filter (`resolvers.ts`, around line 3752).

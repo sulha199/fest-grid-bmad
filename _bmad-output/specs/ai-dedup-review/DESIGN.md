@@ -16,9 +16,7 @@ that date). The text below is the design as it was agreed.
 ## 1. Goal
 
 A repo skill, invoked daily from a Claude **cloud** session (no DB credentials), reviews the pending
-`event_match_candidates` queue. It covers cases the deterministic dedup (`decideMatchTier`) leaves at mid but a
-reader would call obvious: bilingual or abbreviated names, venue aliases, a registration-deadline post vs a
-race-day post, small date drift. It auto-accepts the pairs that read as one occurrence and pass the floor (the rubric is step 3 of the skill), escalates the rest as GitHub issues, and
+`event_match_candidates` queue: the pairs the deterministic dedup (`decideMatchTier`) leaves for a moderator. It auto-accepts the pairs that read as one occurrence and pass the floor (the rubric is step 3 of the skill), escalates the rest as GitHub issues, and
 records an insight per pair so the deterministic rules and the rubric can improve.
 
 GitHub Actions is only the DB bridge (it already holds the DB secrets); the cloud session is the decider.
@@ -101,15 +99,10 @@ merge (the skill dispatches both workflows, which must exist on `master`).
    every field the reviewer sees; `deletedAt` and `mergedIntoEventId` are not in it because a pair with either set is
    dropped as stale before export, so they are constant for every exported pair, and B2 must re-check them itself when it
    re-reads the pair. Under `REPEATABLE READ` the export hashes one consistent snapshot.
-3. **Deterministic floor at apply** (apply recomputes `evaluateBacklogRow`). *Open design question for B's spec:* the
-   floor must be weaker than the tier thresholds (otherwise the LLM adds nothing) yet bound the blast radius.
-   Candidate: at least one hard anchor (same account, shared link, or venue match) AND a schedule date inside the
-   existing ±90-day window AND not already a high-tier pair (the drain script owns that case). Threshold values must
-   be read from the domain constants, not copied.
-   *As built in B2b-1 (2026-10-31, after an architecture and code review of the spec):* tier `mid`; no earlier undo; anchor `organizerMatch`
-   or a shared link plus a venue match (not `sameAccount`); no venue conflict; day gap 0, or up to 90 with a shared link; every
-   schedule of the new event covered inside that window; names do not contradict (`namesContradict`; since 2026-11-11 the floor uses `namesContradictForReview`, which forgives a title against the same title plus a subtitle with an incidental number, AD-45 Rule 3). The 0.3 name floor of
-   the first draft was dropped: it equals the ingestion admission floor, so it rejected nothing. Live runs are `READ COMMITTED`
+3. **Deterministic floor at apply** (apply recomputes `evaluateBacklogRow`). The floor bounds the blast radius of a wrong
+   decision; a high-tier pair stays with the drain script. Threshold values must be read from the domain constants, not copied.
+   *As built in B2b-1 (2026-10-31, after an architecture and code review of the spec):* the floor is a pure function in
+   `packages/domain` (AD-45 Rule 3); a pair it refuses carries a code (listed under "As built in FIND-121"). Live runs are `READ COMMITTED`
    with row locks and a savepoint per decision, not `REPEATABLE READ` (a long snapshot hides rows other writers add to a loser).
 4. **Starvation**: export drops `kind: 'stale'` rows before applying its limit, takes a `skip_ids` input fed from open
    `dedup-escalate` issues, and emits `totalPending` and `skippedCount`.
@@ -150,8 +143,7 @@ merge (the skill dispatches both workflows, which must exist on `master`).
 11. **Ratchet extension**: the apply script must contain a call `resolveSuggestedMatch(` (an unused import does not
     count), plus a raw-SQL pattern for `UPDATE event_match_candidates` and an aliased-import check.
 12. Evidence must flag a pair already at high tier; add a test that the evidence tier equals `decideMatchTier`'s
-    output. `evaluateBacklogRow` omits the tagged-handle leg (documented in its comment); note that in the rubric.
-    Evidence also needs fields it does not return today: location, links, schedules, categories, detail level,
+    output. Evidence also needs fields it does not return today: location, links, schedules, categories, detail level,
     account type, source-post count.
 
 ## 6. Requirements carried into C

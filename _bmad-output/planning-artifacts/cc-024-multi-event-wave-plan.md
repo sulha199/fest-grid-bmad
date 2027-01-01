@@ -435,10 +435,8 @@ fix is `pnpm --filter @festgrid/database seed`, then re-run.
 - [x] **3.6v** Match new posts to existing events and enrich them in place — *needs 3.6t, 3.13–3.15, 3.4n, 3.7g,
       3.7h; sweep correction: the alias redirect is wired into both Next.js slug routes and
       `getEventBySlugCached` must not swallow a redirect signal*
-      **Note from 3.6s:** the extraction prompt sets `organizerHandle` to the *posting* account when no handle is tagged
-      for an item (by design, so the handle survives the curator caption being nulled). For roundup-sourced events that is the
-      curator, not the organizer: matching must discount `organizerHandle` when the post's grouping reason is `roundup`
-      or its account type is `CURATOR_GUIDE`.
+      **Note from 3.6s:** for roundup-sourced events `organizerHandle` can be the curator's account, not the organizer's;
+      matching takes that into account.
   - [x] create  - [x] dev (`review`; commits `9e01109`..`fb497ba`, merged with master in `9c3eb86`)  - [ ] review
   - [x] promotion keeps favorites/calendar entries (AC9; dedicated regression test in `set-event-primary-post.test.ts`,
         re-fetched through the normal resolvers, passing)
@@ -450,7 +448,7 @@ enriches in place, a `mid` branch that queues one suggestion row, and `low` unch
 primary-post selection, field-level enrichment, re-slug and permanent alias (Task 5); the `eventBySlug` alias fallback
 (Task 6); the redirect in both Next.js slug routes (Task 7).
 
-**Found while validating the weights against the four CC-024 reference posts:** events extracted from one post (Story 3.6s)
+**Found while checking the four CC-024 reference posts:** events extracted from one post (Story 3.6s)
 could match each other (Vifation 2026's three sub-events), which would merge events that 3.6s split on purpose. Fixed by
 excluding candidates already linked to the new item's own post. The first version of that fix used a non-uuid placeholder in its
 test fixtures, so 8 of its 10 tests failed against Postgres; it was caught and fixed at the orchestrator step (10/10 now).

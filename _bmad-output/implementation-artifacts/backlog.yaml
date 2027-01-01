@@ -2129,7 +2129,7 @@ items:
      title: "Primary-post ordering: let an organizer's own post beat a venue's post of the same event",
      ref: [planning-artifacts/festgrid-architecture-spine.md, apps/backend/src/lib/events/set-event-primary-post.ts, apps/backend/src/lib/posts/is-organizer-authored-post.ts, packages/database/schema.ts, backlog/IDEA-066-organizer-beats-venue-primary.md],
      touches: [app:backend, pkg:database, cross:ai-extraction, cross:architecture],
-     note: "Venue and organizer posts tie at primary-post step 1; prefer per-event handles. Detail in backlog/IDEA-066-organizer-beats-venue-primary.md."}
+     note: "Detail in backlog/IDEA-066-organizer-beats-venue-primary.md."}
 
   IDEA-067:
     {type: idea, status: backlog, created: 2026-10-12, parent: BUG-052,
@@ -2137,7 +2137,7 @@ items:
      title: "Matching organizer signal: count the new post's own co-author/publisher associations, not only posts.accountId",
      ref: [planning-artifacts/festgrid-architecture-spine.md, apps/backend/src/lib/events/match-event-to-existing.ts, apps/backend/src/lib/events/event-account-match.ts, backlog/IDEA-067-new-post-coauthor-organizer-signal.md],
      touches: [app:backend, cross:architecture],
-     note: "Organizer signal ignores the new post's COAUTHOR/PUBLISHER associations. Detail in backlog/IDEA-067-new-post-coauthor-organizer-signal.md."}
+     note: "Detail in backlog/IDEA-067-new-post-coauthor-organizer-signal.md."}
 
   BUG-058:
     {type: bug, status: done, created: 2026-10-12, parent: BUG-052, blocks: [IDEA-067],
@@ -2145,7 +2145,7 @@ items:
      title: "Matching still gives a roundup/curator posting account the 0.40 organizer weight; only organizerHandle is discounted",
      ref: [implementation-artifacts/3-6v-match-new-posts-to-existing-events-and-enrich-them-in-place.md, apps/backend/src/lib/events/match-event-to-existing.ts, apps/backend/src/lib/ingestor/process-ingestion-job.ts, backlog/BUG-058-roundup-posting-account-organizer-weight.md],
      touches: [app:backend],
-     note: "Done 2026-10-12: posting account is discounted for roundup/curator items like organizerHandle. Detail in backlog/BUG-058-roundup-posting-account-organizer-weight.md."}
+     note: "Done 2026-10-12. Detail in backlog/BUG-058-roundup-posting-account-organizer-weight.md."}
 
   IDEA-068:
     {type: idea, status: done, created: 2026-10-12, parent: BUG-052, blocks: [IDEA-066],
@@ -2153,7 +2153,7 @@ items:
      title: "Extraction prompt: return organizerHandle only when the caption tags or names an organizer, not the posting account",
      ref: [apps/backend/src/lib/ai-processor/build-gemini-request.ts, apps/backend/src/validation/extracted-event.schema.ts, implementation-artifacts/3-6s-extract-multiple-events-per-post-with-grouping-rules.md, backlog/IDEA-068-organizer-handle-explicit-only.md],
      touches: [app:backend, cross:ai-extraction],
-     note: "Done 2026-10-12: prompt returns organizerHandle only for an explicit organizer. Detail in backlog/IDEA-068-organizer-handle-explicit-only.md."}
+     note: "Done 2026-10-12. Detail in backlog/IDEA-068-organizer-handle-explicit-only.md."}
 
   # ── 2026-10-14 (AI filter boolean/nested query upgrade) ──────────────────────
   IDEA-069:
@@ -2286,7 +2286,7 @@ items:
      title: "Event dedup missed a registration-deadline post and the race-day post of one event (candidate query only looked ±2 days)",
      ref: [apps/backend/src/lib/events/match-event-to-existing.ts, packages/domain/src/events/match-scoring.ts, apps/backend/src/merge-events-by-slug.ts],
      touches: [app:backend, pkg:domain, cross:architecture],
-     note: "Fixed 2026-10-18: a shared-link candidate within ±90 days is now admitted and capped at mid (moderator queue). AD-30 Rule 7 amended. The three live GembiRun Loka 2026 events (ig_p_DeZE84tha0E winner; ig_p_Deg9VTFFC90, ig_p_DekqyPtTpVe losers) still need merging on PROD with merge-events-by-slug.ts."}
+     note: "Fixed 2026-10-18: such a pair now reaches the moderator queue. AD-30 Rule 7 amended. The three live events (ig_p_DeZE84tha0E winner; ig_p_Deg9VTFFC90, ig_p_DekqyPtTpVe losers) still need merging on PROD with merge-events-by-slug.ts."}
 
   BUG-064:
     {type: bug, status: backlog, created: 2026-10-18,
@@ -2463,7 +2463,7 @@ items:
            implementation-artifacts/0-54-amend-event-category-cardinality-and-add-science-and-engineering.md],
      stories: [0-54-amend-event-category-cardinality-and-add-science-and-engineering],
      touches: [cross:ai-extraction, pkg:shared-types, app:backend],
-     note: "Resolved by Story 0.54 (2026-10-24): Rule 5.4 rewritten to non-collapse (safety cap 6, no OTHER-for-several-subjects); UMKM exclusion admits entrepreneurship framing; fixtures 3/5/9/10/11 re-derived. CC-024 regression blocker NOT covered here -- carved into FIND-099."}
+     note: "Resolved by Story 0.54 (2026-10-24): category rules and fixtures 3/5/9/10/11 revised. CC-024 regression blocker NOT covered here -- carved into FIND-099."}
 
   FIND-099:
     {type: finding, parent: FIND-098, status: done, created: 2026-10-24,
@@ -2490,7 +2490,7 @@ items:
      ref: [implementation-artifacts/0-54-amend-event-category-cardinality-and-add-science-and-engineering.md,
            implementation-artifacts/cc-024-reference-posts/README.md],
      touches: [cross:ai-extraction, app:backend],
-     note: "Done 2026-10-25: groupingReason now required in the model-facing schema (omitted 4 of 9 runs before, 0 of 15 after); side effect tracked in FIND-102. Option 2 chosen by the owner."}
+     note: "Done 2026-10-25: groupingReason now required in the model-facing schema; side effect tracked in FIND-102. Option 2 chosen by the owner."}
 
   FIND-102:
     {type: finding, status: backlog, created: 2026-10-25,
@@ -2499,7 +2499,7 @@ items:
      ref: [implementation-artifacts/0-54-amend-event-category-cardinality-and-add-science-and-engineering.md,
            planning-artifacts/festgrid-architecture-spine.md],
      touches: [cross:ai-extraction, app:backend],
-     note: "Cost is wasted output tokens and which 10 survive truncation. Try restating the cap beside the groupingReason line; re-measure post 3 with CC024_LIVE_POSTS=3 (6 runs, about 6 calls)."}
+     note: "Cost is wasted output tokens and which events survive truncation. Fix not chosen; re-measure post 3 with CC024_LIVE_POSTS=3 (6 runs, about 6 calls)."}
 
   # ── 2026-10-26 (prod: batch scraping the wrong accounts after the profile backfill relabelled usernames) ──
   BUG-081:
@@ -2543,7 +2543,7 @@ items:
      title: "Read one venue spelled two ways (\"Ground Floor\" / \"Lantai GF\") as one place in dedup matching",
      ref: [packages/domain/src/events/venue-text-match.ts, planning-artifacts/festgrid-architecture-spine.md],
      touches: [app:backend, pkg:domain, cross:architecture],
-     note: "Shipped in PR 116 (2026-10-30): venueTextsSamePlace ignores floor words and abbreviations for the promotion's venue-conflict test and the stub-repeat venue match. Evaluated on prod data the same day."}
+     note: "Shipped in PR 116 (2026-10-30): venueTextsSamePlace reads both spellings as one place in dedup matching. Evaluated on prod data the same day."}
 
   IDEA-107:
     {type: idea, status: done, created: 2026-10-30,
@@ -3141,7 +3141,7 @@ items:
      title: "Do not auto-promote a repost that matches an event from a multi-event post unless the strict names are equal",
      ref: [planning-artifacts/event-registration-cta-handoff-2026-11-20.md, apps/backend/src/lib/events/match-event-to-existing.ts, packages/domain/src/events/match-scoring.ts],
      touches: [app:backend, pkg:domain, web:events],
-     note: "Raised 2026-11-21 from the Kopi Kenangan post (4 sibling events, slugs ~1..~3). The same-post guard stops siblings merging with each other, but a later single-event repost with a generic title ('Kopi Kenangan Payday Promo') scores 0.86 trigram similarity against the BCA sibling, above the 0.85 auto-link floor. With a matching organizer or shared link and the same start date it is promoted to the high tier and merges into BCA. Proposal: when the candidate event belongs to a post with grouping_reason SEPARATE_EVENTS, skip the mid-to-high promotion unless the strict normalised names are equal, so it stays a moderator suggestion. Similarity numbers are pg_trgm emulations, not prod measurements: check against prod before building. Detail: handoff section 10."}
+     note: "Raised 2026-11-21 from a multi-event post (4 sibling events): a later single-event repost with a generic title could merge automatically into one sibling. Proposal: keep such a pair a moderator suggestion. Check against prod before building. Detail: handoff section 10."}
 
   # ── 2026-11-24 (bmad-correct-course: registration, highlight and extraction update) ──
   CC-261124-vjh:
@@ -3167,7 +3167,7 @@ items:
      title: "Merge the slide map into the per-event tier call to keep multi-event carousels at 3 requests",
      ref: [planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md, _bmad-output/poc/registration-extraction/findings.md],
      touches: [cross:ai-extraction, app:backend],
-     note: "value: dropped on POC evidence (findings 11.23, 2026-12-13): the merged call read promo price lists as options, and two sentences against that lost real options or split a fee into 11 variants. The slide map stays a separate call; tier call v3 stays frozen."}
+     note: "value: dropped on POC evidence (findings 11.23, 2026-12-13). The slide map stays a separate call; tier call v3 stays frozen."}
 
   IDEA-261124-wk6:
     {type: idea, status: backlog, created: 2026-11-24, parent: CC-261124-vjh,
@@ -3175,7 +3175,7 @@ items:
      title: "Image-aware tier call on the stepped (cursor) extraction path, with a gate against promo price lists",
      ref: [planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
      touches: [cross:ai-extraction, app:backend],
-     note: "Open decision 6 decided 2026-11-25 (option A): no tier call on the stepped path, location per step (AD-60). Findings 11.18: images call found one real tier list in 32 long carousels and read promo price lists as tiers on 3; kept as a possible later story."}
+     note: "Open decision 6 decided 2026-11-25 (option A): no tier call on the stepped path, location per step (AD-60). Findings 11.18; kept as a possible later story."}
 
   IDEA-261124-15a:
     {type: idea, status: backlog, created: 2026-11-24, parent: CC-261124-vjh,
@@ -3206,14 +3206,14 @@ items:
      title: "Ask the model for registration windows or trust its main-schedule flag",
      ref: [planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
      touches: [cross:ai-extraction],
-     note: "value: dropped on POC evidence: windows returned in 0 of 36 runs; main flag wrong on 11% of main rows. Stage per row plus code instead."}
+     note: "value: dropped on POC evidence. Stage per row plus code instead."}
 
   IDEA-261124-ibh:
     {type: idea, status: skipped, created: 2026-11-24, parent: CC-261124-vjh,
      title: "Required evidence copy field on free-text extraction fields",
      ref: [planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
      touches: [cross:ai-extraction],
-     note: "value: dropped on POC evidence: caused runaway output on 2.2% of calls and glued-on text; bounded shapes and an output cap instead."}
+     note: "value: dropped on POC evidence; bounded shapes and an output cap instead."}
 
   IDEA-261124-ofm:
     {type: idea, status: backlog, created: 2026-11-24, parent: CC-261124-vjh,
@@ -3221,7 +3221,7 @@ items:
      title: "Let the tier call read the post images (option B) if the gate finds missed poster prices",
      ref: [_bmad-output/poc/registration-extraction/findings.md, planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
      touches: [cross:ai-extraction, app:backend],
-     note: "Built only if the release gate finds two or more missed image ticket prices in 40 fresh posts read by eye (owner answer Q4); first reading 2026-11-26: 0 of 40. Detail in the proposal, Story 11.2."}
+     note: "Built only if the release gate finds missed poster prices (owner answer Q4). Detail in the proposal, Story 11.2."}
 
   IDEA-261124-xdv:
     {type: idea, status: backlog, created: 2026-11-24, parent: CC-261124-vjh,
@@ -3229,7 +3229,7 @@ items:
      title: "Optional reference from a registration button to the price tier it sells",
      ref: [_bmad-output/poc/registration-extraction/findings.md, planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
      touches: [cross:ai-extraction, web:events, pkg:database],
-     note: "Open decision 10 (option C): tiers belong to the event, buttons carry no price. Findings 11.19: no caption in 2,992 states which channel sells which tier, so nothing to measure yet."}
+     note: "Open decision 10 (option C): tiers belong to the event, buttons carry no price. Nothing to measure yet (findings 11.19)."}
 
   IDEA-261124-gj0:
     {type: idea, status: backlog, created: 2026-11-24, parent: CC-261124-vjh,
@@ -3237,21 +3237,21 @@ items:
      title: "Treat a price stated for all events of a multi-event post as GENERAL in the tier call",
      ref: [_bmad-output/poc/registration-extraction/findings.md, planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
      touches: [cross:ai-extraction, pkg:domain],
-     note: "Untested rule (input section 11). Multi-event posts with one fee for many events stay weak; the release gate counts events with a missing or extra tier first."}
+     note: "Untested (input section 11); decide after the release gate results."}
 
   IDEA-261124-dtk:
     {type: idea, status: skipped, created: 2026-11-24, parent: CC-261124-vjh,
      title: "Deterministic OCR instead of the slide-map model call for the cover per event",
      ref: [_bmad-output/poc/registration-extraction/findings.md],
      touches: [cross:ai-extraction, app:backend],
-     note: "value: dropped on POC evidence (findings 11.20): OCR found 1 of 5 dedicated slides, the model 5; stylised type and abbreviations not read. Retested 2026-12-13 with fuzzy matching (findings 11.24): 7 of 27 dedicated slides (26%) and 6 false matches, so the skip stands."}
+     note: "value: dropped on POC evidence (findings 11.20; retested 2026-12-13, findings 11.24), so the skip stands."}
 
   IDEA-261213-bbn:
     {type: idea, status: skipped, created: 2026-12-13,
      title: "Read registration phone numbers from the slide images with OCR",
      ref: [_bmad-output/poc/registration-extraction/findings.md],
      touches: [cross:ai-extraction, app:backend],
-     note: "cost: owner decision 2026-12-13, no story (findings 11.24). OCR adds a phone on 1.1% of live posts with a cue; recall 35% (62% best, full-res, 3 passes, under the 70% line); 14 s per image, +19% memory. Caption detector stays the only source (AD-56). Reopen if a cheaper reader gets 70%."}
+     note: "cost: owner decision 2026-12-13, no story (findings 11.24): too slow and too little gain for its memory cost. The caption stays the only source (AD-56). Reopen if a cheaper reader does much better."}
 
   IDEA-261124-jz4:
     {type: idea, status: skipped, created: 2026-11-24, parent: CC-261124-vjh,
@@ -3699,7 +3699,7 @@ items:
      title: "One event with unit tiers for promo posts that split one offer per unit (main-prompt change)",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md],
      touches: [cross:ai-extraction, app:backend],
-     note: "Accepted gap (PRD 3.7, owner 2026-12-12): the tier merge does not cover promo units without a closed-class token; about 4 posts in 6,700. Out of scope for Epics 11 to 13; a main-prompt change needs the replay gate (FR141) and Story 11.2."}
+     note: "Accepted gap (PRD 3.7, owner 2026-12-12): some promo posts stay split per unit. Out of scope for Epics 11 to 13; a main-prompt change needs the replay gate (FR141) and Story 11.2."}
 
   IDEA-261212-9e7:
     {type: idea, status: backlog, created: 2026-12-12, parent: CC-261212-ntt,
@@ -3916,7 +3916,7 @@ items:
      title: "Host-wide platform hints for general shops, portals, clubs, promoters and course sites",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-17-registration-link-rule.md],
      touches: [pkg:domain],
-     note: "value: a shop or portal link would become a Register button by host alone; their registration links are caught by the label and path signals."}
+     note: "value: shop and portal links would become Register buttons."}
 
   IDEA-261217-msz:
     {type: idea, status: skipped, created: 2026-12-17, parent: CC-261217-njt,
@@ -4116,7 +4116,7 @@ items:
      title: "Stage 2 of the core-name clue: promote an exact same core name to high under extra conditions",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md],
      touches: [pkg:domain, app:backend],
-     note: "Only if at least 10 real duplicates stay stuck at mid after Story 11.31. Extra conditions: same start date, positive venue match, same account or link, same activity type, raw name not an Umbrella - Activity title with another subtitle, additive link."}
+     note: "Decide after Story 11.31."}
 
   IDEA-261223-7pt:
     {type: idea, status: backlog, created: 2026-12-23, parent: CC-261223-ed3,
@@ -4124,21 +4124,21 @@ items:
      title: "Correct wrong code-rule core names of old events (layer 2 fills only empty ones)",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md],
      touches: [app:backend, pkg:domain],
-     note: "Decide after Story 11.32's M1 counts (share of cores equal to the raw name, cores under two tokens)."}
+     note: "Decide after Story 11.32's M1 counts."}
 
   IDEA-261223-yll:
     {type: idea, status: skipped, created: 2026-12-23, parent: CC-261223-ed3,
      title: "Replace the raw event name with the core name everywhere in dedup",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md],
      touches: [pkg:domain],
-     note: "value: loses the raw discriminator of programme siblings and the digit and bracket rules; the model rewrote plain names in 6 of 13 POC controls (2026-12-23)."}
+     note: "value: dropped on POC evidence (2026-12-23)."}
 
   IDEA-261223-7d6:
     {type: idea, status: skipped, created: 2026-12-23, parent: CC-261223-ed3,
      title: "An exact-core-name auto-merge rule like the stub repeat",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md],
      touches: [pkg:domain],
-     note: "value: an exact core across editions, a series or a programme is a link signal, not a duplicate proof; the guarded form is IDEA-261223-roc (2026-12-23)."}
+     note: "value: dropped (2026-12-23); the guarded form is IDEA-261223-roc."}
 
   FIND-261223-53x:
     {type: finding, status: backlog, created: 2026-12-23,
@@ -4179,7 +4179,7 @@ items:
      title: "Moderator duplicate-events dialog: say which event survives when a month placeholder is merged",
      ref: [implementation-artifacts/11-35-match-month-placeholders-and-real-dates-in-shadow-mode-rule-m.md],
      touches: [web:moderation, pkg:ui],
-     note: "Found at Story 11.35 creation. DuplicateEventsPage.mergeConfirmDescription (en, id) says the new extraction merges into the existing event; wrong only for M1 pairs with a month-only stub candidate (organizer-authored candidate stays winner). Copy only."}
+     note: "Found at Story 11.35 creation. DuplicateEventsPage.mergeConfirmDescription (en, id) says the new extraction merges into the existing event, which is not always the survivor for a month placeholder pair. Copy only."}
 
   IDEA-261223-mmq:
     {type: idea, status: backlog, created: 2026-12-23, parent: CC-261223-j4n,
@@ -4211,7 +4211,7 @@ items:
      title: "Rule M stage 2: attach a later roundup month item to the dated event as a link only, at high",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
      touches: [pkg:domain, app:backend],
-     note: "No placeholder would be created. Only after Story 11.37's labels show at least 10 M2 pairs with zero wrong ones."}
+     note: "Decide after Story 11.37's labels."}
 
   IDEA-261223-rkx:
     {type: idea, status: skipped, created: 2026-12-23, parent: CC-261223-j4n,
@@ -4248,7 +4248,7 @@ items:
      ref: [implementation-artifacts/11-34-extract-month-only-dates-as-month-precision-through-the-replay-gate.md],
      touches: [app:backend, pkg:domain],
      impact: internal, effort: s,
-     note: "Story 11.34 gate answer (b), path D: pairing needs name similarity 0.4; a renamed item is a new stub (at most 10 per Apply), the old event is left as an orphan. Exists for day rows too; month rows make it likelier."}
+     note: "Story 11.34 gate answer (b), path D: a renamed item can become a new stub and leave the old event as an orphan. Exists for day rows too; month rows make it likelier."}
 
   FIND-261225-5m3:
     {type: finding, status: backlog, created: 2026-12-25, parent: CC-261223-j4n,
@@ -4373,7 +4373,7 @@ items:
      title: "Main extraction can repeat one slideRoles value until the output cap, losing the whole answer",
      ref: [implementation-artifacts/11-27-add-the-activity-type-and-the-parenting-and-nature-and-adventure-categories-through-the-replay-gate.md],
      touches: [app:backend],
-     note: "11.27 gates, production prompt too. A maxItems limit collapsed a multi-event post; changes need the replay gate. 2026-12-28: 14 of 16 cut-off prod answers were repeats; reruns added, cause not fixed."}
+     note: "11.27 gates, production prompt too; changes need the replay gate. 2026-12-28: reruns added, cause not fixed."}
 
   IDEA-261224-td8:
     {type: idea, status: backlog, created: 2026-12-24,

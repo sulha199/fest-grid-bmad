@@ -8,7 +8,7 @@ This file tracks work deferred from development stories, code reviews, and plann
   summary: Golden-corpus fixture `11-wedding-expo`'s `mustNotInclude: []` gives it no negative-boundary coverage, unlike its sibling amended fixtures (3, 5, 9, 10), which each keep at least one exclusion — a live run returning the 4 expected categories plus an unrelated one would still pass.
   evidence: Surfaced by the Edge Case Hunter review pass. The story's own re-derivation table didn't specify `mustNotInclude` for this row and already flags fixture 11 "confirm on next live run" for the same wedding-expo boundary — best strengthened together once live-run evidence lands.
 - source_spec: `_bmad-output/implementation-artifacts/0-54-amend-event-category-cardinality-and-add-science-and-engineering.md`
-  summary: Ratchet Check D's "<3 distinct `EventCategory` names outside the glossary block" margin in the extraction prompt is now 1 of 3 (from this story's new `build-gemini-request.ts` item-3 prose naming `OTHER`), with no dedicated test pinned to this specific sentence's consumption of that margin.
+  summary: Ratchet Check D's margin on category names in the extraction prompt is now nearly used up by this story's new `build-gemini-request.ts` prose, with no dedicated test pinned to this sentence.
   evidence: Surfaced by the Edge Case Hunter review pass. Check D passes today (no violation) — this is a forward-looking margin observation for whoever next edits that prose, not a current defect.
 
 ## Deferred from: bmad-quick-dev IDEA-015 review (2026-09-18)
@@ -728,8 +728,8 @@ Not implemented here per this investigation's explicit scope (investigation only
   summary: `findMatchingEvent`'s shared-link candidate SQL casts `(events.links #>> '{}')::jsonb`, which throws on a stored string that starts with `[` but is not valid JSON, aborting the whole candidate query and so all matching for any new event that has links.
   evidence: Surfaced by Edge Case Hunter. Rows are written from sanitized arrays so none exist today, but one bad row would degrade dedup everywhere. Needs a savepoint or `pg_input_is_valid` (PG16+).
 - source_spec: `_bmad-output/implementation-artifacts/spec-moderator-reextract-post-preview.md`
-  summary: The candidate query's `LIMIT 20` counts (event, schedule) rows ordered by name similarity only, so the widened shared-link pool can push an in-window candidate out of the top 20 for events with many schedules.
-  evidence: Surfaced by Edge Case Hunter. Ordering in-window candidates first would remove the risk.
+  summary: The candidate query's `LIMIT 20` counts (event, schedule) rows, so for events with many schedules a relevant candidate can fall outside the limit.
+  evidence: Surfaced by Edge Case Hunter. A different ordering would remove the risk.
 - source_spec: `_bmad-output/implementation-artifacts/spec-moderator-reextract-post-preview.md`
   summary: Post lookup by URL is exact equality, so a trailing slash, tracking query string or `/reel/` versus `/p/` variant of a stored post is treated as an unknown post (scraped again, no account signal) and bypasses the per-URL rescrape cooldown.
   evidence: Surfaced by Blind Hunter and Edge Case Hunter. Same behavior as the existing `extractEventDataFromUrl`; normalizing via the platform identity parser is the fix.
@@ -993,12 +993,12 @@ Not implemented here per this investigation's explicit scope (investigation only
   evidence: `schema/resolvers.ts` CASE expressions vs `set-event-primary-post.ts` `resolveKeywordsPatch`; the cost is only that slice 2 falls back to the text ladder for that row.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-location-keywords-extraction.md`
-  summary: The prompt rule against "various locations" as an event `location` is the only guard; a stored `events.location` of "Berbagai lokasi ..." is not checked in code (only keywords are).
-  evidence: `SUMMARY_OF_PLACES` in `normalize-location-keywords.ts` is applied to keywords only; the Samsat failure came from exactly this string in `location`.
+  summary: A stored `events.location` that only summarises several places is not checked in code (only keywords are).
+  evidence: `SUMMARY_OF_PLACES` in `normalize-location-keywords.ts` is applied to keywords only; one observed failure came from such a string in `location`.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-location-keywords-extraction.md`
-  summary: Prompt rule 5 says the event-level `location` is left absent when the schedules share no common area; the transform then falls back to the account's default location, so a multi-city single event from a Jakarta account stores "Jakarta" as its location.
-  evidence: `build-gemini-request.ts` rule 5; `transform-gemini-response-to-event-info.ts:52-54` (`payload.location || defaultLocation`). Rare after rule a2 (parallel venues are separate events); changing the wording needs a live A/B on a multi-city single-event post first.
+  summary: When the extraction leaves the event-level `location` absent, the transform falls back to the account's default location, so a multi-city single event stores the account's city as its location.
+  evidence: `transform-gemini-response-to-event-info.ts:52-54` (`payload.location || defaultLocation`). Rare; changing the prompt needs a live A/B on a multi-city single-event post first.
 
 ## Deferred from: code review of 11-9-skip-geocoding-for-online-only-locations (2026-11-28)
 
@@ -1006,7 +1006,7 @@ Not implemented here per this investigation's explicit scope (investigation only
   summary: EXPERIENCE.md's Story 11.9 online-only exception sentence was added to the "Related Events Area" paragraph, which (unchanged) says every item there renders via `{components.event_card_compact}` — but `EventCardCompact.tsx` renders its `locationName` prop as a plain clamped text line, never a map link. The actual `LocationLink`/`isOnlineOnlyLocation` code this diff touches lives in `EventDetailView.tsx`'s own "Schedules" block (the primary event's own schedule address), a different section this paragraph doesn't describe.
   evidence: AC 9 named this exact sentence to edit, so the diff did what was asked; read `EventCardCompact.tsx` (locationName renders as plain text, no `<a>`/`LocationLink`) against the "always renders as a map link" premise of the paragraph it sits in — the mismatch predates this story.
 - source_spec: `_bmad-output/implementation-artifacts/11-9-skip-geocoding-for-online-only-locations.md`
-  summary: `GENERIC_KEYWORDS` (the filter `normalizeLocationKeywords` applies to a `locationKeywords` entry before the geocoder's keyword ladder runs) recognizes only `zoom, online, daring, virtual, via zoom, google meet` as online-sounding — it was not extended alongside this story's much richer `ONLINE_WORDS` (23 entries, including `instagram, youtube, live, teams, microsoft, webinar, meeting/meetings, link, privat/private`). A `locationKeywords` entry such as "Instagram Live" or "Teams Meeting" survives `normalizeLocationKeywords` untouched and is geocoded via the keyword ladder, the same wrong-pin outcome this story prevents for free text.
+  summary: `GENERIC_KEYWORDS` (the filter `normalizeLocationKeywords` applies to a `locationKeywords` entry before the geocoder's keyword ladder runs) was not extended alongside this story's `ONLINE_WORDS`, so a `locationKeywords` entry naming an online platform can survive `normalizeLocationKeywords` and be geocoded via the keyword ladder, the same wrong-pin outcome this story prevents for free text.
   evidence: Raised by the Blind Hunter review. Read `normalize-location-keywords.ts:7-31` (the two word lists) and `buildKeywordQueries`'s consumption of `normalizeLocationKeywords`'s output; this path predates Story 11.9 and is unchanged by it.
 
 
@@ -1023,19 +1023,19 @@ Not implemented here per this investigation's explicit scope (investigation only
 ## Deferred from: code review (2026-11-30)
 
 - source_spec: `_bmad-output/implementation-artifacts/11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package.md`
-  summary: Unanchored POC substrings (`check-?in`, `load[- ]?in`, `gladi`, `konser`, `congress`, `redeem`, `pengambilan`, `grand final`, `day \d+ (main|music|stage)`) match longer words ("Checking", "Download instructions", "Konservasi").
-  evidence: Inherited verbatim from the POC, which the story says to port unchanged (`classify-stage.ts`, `MAIN_DAY_RE` and `PREPARATION_RE`). Pre-existing.
+  summary: Some unanchored patterns of the POC title rule also match longer, unrelated words.
+  evidence: Inherited verbatim from the POC, which the story says to port unchanged (`classify-stage.ts`). Pre-existing.
 - source_spec: `_bmad-output/implementation-artifacts/11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package.md`
-  summary: Separator variants fall to the default `event` ("Check In", "Early-Bird", "Pre Sale", "Race-Pack", "Ticket-Sale", "Re registration", double spaces or NBSP in literal-space phrases); "Announced" is not matched.
-  evidence: POC behaviour (`classify-stage.ts`, the word lists). Pre-existing.
+  summary: Some spelling and separator variants of stage words fall to the default `event`.
+  evidence: POC behaviour (`classify-stage.ts`). Pre-existing.
 - source_spec: `_bmad-output/implementation-artifacts/11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package.md`
-  summary: Rule order is the POC's: a main-day word beats ticket-sale ("Presale Tiket Konser" is `event` by title, so it also counts as an event row for `classifyEventStages` and blocks the promotion of the event's other ticket-sale rows) and `REGISTRATION_RE` beats `SUBMISSION_RE` ("Last Call for Papers" is `registration`).
+  summary: The POC rule order gives some titles a different stage than a reader would, which can also affect the stages of the event's other rows in `classifyEventStages`.
   evidence: POC rule order (`classifyByTitle` in `classify-stage.ts`). Pre-existing.
 - source_spec: `_bmad-output/implementation-artifacts/11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package.md`
-  summary: `congress` and `pengambilan` in the preparation list win over registration and submission rows ("Call for Papers - Congress", "Pengambilan Keputusan").
-  evidence: POC word list (`PREPARATION_RE` in `classify-stage.ts`). Pre-existing.
+  summary: Two words of the preparation list win over registration and submission rows.
+  evidence: POC word list (`classify-stage.ts`). Pre-existing.
 - source_spec: `_bmad-output/implementation-artifacts/11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package.md`
-  summary: Test strength: "Registration Batch 2" and "Pendaftaran Gelombang 3" also match the plain `registration` / `pendaftaran` words, so they do not isolate the `batch|gelombang` alternatives (AC 3, minor).
+  summary: Test strength: the two batch fixtures also match the plain registration words, so they do not isolate the batch alternatives (AC 3, minor).
   evidence: `classify-stage.test.ts`, the POC parity test for batch and gelombang. Pre-existing.
 
 ## Deferred from: code review of 11-22-replace-the-temporal-toggle-with-a-time-dropdown-with-the-next-7-days-and-use-the-viewers-date (2026-12-01)
@@ -1140,8 +1140,8 @@ Not implemented here per this investigation's explicit scope (investigation only
 - Fact columns (`types`, `prizes`, `promos`, `inclusions`, `is_free`) written without a schedule write (`submitCorrection` event fields, moderator edits, data scripts) leave `events.highlight` stale until a rules-version bump; no ratchet covers them (`resolvers.ts:1972,2045,2080`).
 - The write-path ratchets (`schedule-write-paths-refresh`, `derived-fields-writers`, `schedule-display-columns-write`) match by file and allowlist whole files; `onConflictDoUpdate`, `schema.events` and raw SQL are not seen.
 - `highlightItems` is recomputed live while stored `highlight` can be stale; events returned by other paths get `[]`.
-- `backfill-overnight-end-dates` is allowlisted from the refresh although competition rule 3 reads end dates.
-- A stored `OTHER`-kind prize can never headline (to Story 11.4).
+- `backfill-overnight-end-dates` is allowlisted from the refresh although the highlight derivation reads end dates.
+- Some stored prize kinds can never appear in the highlight (to Story 11.4).
 - `buildEventInsertValues` no longer forces a main row; `scripts/poc-ingestion-preview.ts` and future callers must call the refresh.
 - No length cap on highlight text; no highlight test for `submitCorrection` childrensData suppression; Story 11.13 tests depend on shared-database state (`limit: 1000`).
 - `drizzle-where.ts` coarse bound can build an inverted daterange for a past `to` (the existing `fromSql` has the same exposure).
@@ -1172,8 +1172,8 @@ Not implemented here per this investigation's explicit scope (investigation only
 ## Deferred from: code review of story-11-4 round 2 (2026-12-14)
 
 - `mergeSchedules` pairs an incoming row with a stored row by start date only (`findScheduleByStartDate`); when two stored rows share a date (event day and an announcement) the incoming stage can land on the wrong one, and `mergeEvents` does not copy a loser's `moderator` stage onto a winner row of the same date. Nothing writes `moderator` yet, so it bites with its first writer. (`set-event-primary-post.ts`, `merge-events.ts`)
-- Tier union: the stored tier always wins a label collision, so a tier stored as `lowConfidence` (price only on the poster) never becomes confident when a later caption states the same label and amount. (`event-tiers.ts` `unionEventTiers`)
-- Two events with the same name each take every tier option carrying that name, and an option whose event name is not in the list counts as `GENERAL` for every event; same root as the round 1 duplicate-name deferral. (`event-tiers.ts` `decideEventTiers`)
+- Tier union: a tier stored as `lowConfidence` never becomes confident when a later caption states the same tier. (`event-tiers.ts` `unionEventTiers`)
+- Two events with the same name can take each other's tier options, and an option naming an unknown event can land on every event; same root as the round 1 duplicate-name deferral. (`event-tiers.ts` `decideEventTiers`)
 
 ## Deferred from: slice review 1 of C6a (story 12.5 with 12.5b), 2026-12-16
 
@@ -1194,14 +1194,14 @@ Not implemented here per this investigation's explicit scope (investigation only
 
 ## Deferred from: code review of story-11-23 (2026-12-16)
 
-- `splitUmbrella` (`packages/domain/src/events/tier-merge.ts`) splits only on a spaced ASCII ` - ` and on any `:`: en and em dashes never split, and a time such as `Run 10:30` splits at the colon. It prefers a miss; Story 11.24 should read `no_shared_umbrella` with this in mind.
+- `splitUmbrella` (`packages/domain/src/events/tier-merge.ts`) misses some separators and can split inside a time. It prefers a miss; Story 11.24 should read `no_shared_umbrella` with this in mind.
 - An AI job redelivered after a partial enqueue, with `TIER_MERGE_ENABLED` flipped or the model grouping different between attempts, can enqueue a merged event next to already ingested unmerged ones (`process-ai-job.ts`). Matters only once the switch is on.
 - `TIER_MERGE_ENABLED` is forwarded only by the prod `cdk deploy` step of `ci.yml` and read as the exact string `true`; a dev deploy or `TRUE` stays off (same pattern as `STAGE_WRITES_ENABLED`).
 - No `processAiJob` test pins that the audit and `extracted_event_count` values use the pre-merge count with the switch on; the test post has no stored row, so the audit insert fails its foreign key.
 
 ## Deferred from: slice review of C4a (Story 11.23) (2026-12-16)
 
-- `applyTierMerge` builds the merged event with `...base` (the first non-vendor member), so facts the post-extraction call set per member (`coreEventName`, `activityType`, `isFree`) come from one variant while `eventName` becomes the umbrella; with the switch on, the highlight core name could name one tier only. Shadow mode hides it (the merged result is not used). Decide which of these the merged event keeps, drops or recomputes before Story 11.24 switches the merge on. (`packages/domain/src/events/tier-merge.ts` `applyTierMerge`)
+- `applyTierMerge`: some facts the post-extraction call set per member (`coreEventName`, `activityType`, `isFree`) are taken from one member while the merged event gets a new name; with the switch on, the highlight could describe only part of the merged event. Shadow mode hides it (the merged result is not used). Decide which of these the merged event keeps, drops or recomputes before Story 11.24 switches the merge on. (`packages/domain/src/events/tier-merge.ts` `applyTierMerge`)
 
 ## Deferred from: code review of story-12-5 (2026-12-17)
 
@@ -1229,14 +1229,14 @@ Not implemented here per this investigation's explicit scope (investigation only
 ## Deferred from: code review of story-11-10 (2026-12-16)
 
 - Redelivery or moderator Apply of an already linked race-pack pickup finds no `events` row for its (post, ordinal), and `buildSameSourcePostGuard` excludes the main event it linked, so a third event can be inserted; every `high` enrich has the same shape today.
-- The race-pack and ordinary candidate queries join `schedules`, so `CANDIDATE_LIMIT` caps event-schedule rows, not events; the wider race-pack window makes multi-schedule main events crowd the limit.
+- The race-pack and ordinary candidate queries join `schedules`, so `CANDIDATE_LIMIT` caps event-schedule rows, not events; multi-schedule main events can crowd the limit.
 - `activityType` helpers (`isRacePackEvent`, `isRacePackMainCandidate`) compare exact-case; a stored empty or differently cased value is never a pickup target.
 
 ## Deferred from: slice review of C4 (Story 11.10) (2026-12-17)
 
 - The re-extract Apply path (`applyPostReextraction`) calls `enrichAndPromoteEvent` without `racePackLink`, and logs no `racePack` field, so re-applying a pickup post that reuses its stored event gets the ordinary write and no race-pack log. (`apps/backend/src/lib/extraction/apply-post-reextraction.ts`)
 - Schedules a race-pack link inserts as non-main rows bypass correction protection: a pickup schedule a moderator removed comes back with the next pickup post. (`apps/backend/src/lib/events/set-event-primary-post.ts` `mergeSchedules`)
-- A main post that arrives after its pickup is matched on the ordinary path (2-day window, standard overwrite write); a `high` there writes main-event fields onto a row typed as a pickup. Accepted at gate item 5; Story 11.11's race-pack step is the planned home. No test covers the reversed order. (`apps/backend/src/lib/events/match-event-to-existing.ts`)
+- A main post that arrives after its pickup is matched on the ordinary path; a `high` there writes main-event fields onto a row typed as a pickup. Accepted at gate item 5; Story 11.11's race-pack step is the planned home. No test covers the reversed order. (`apps/backend/src/lib/events/match-event-to-existing.ts`)
 - The window-isolation ratchet is a source-string grep: it does not prove the drain or the AI reviewer never pass a pickup through `findMatchingEvent`, and a comment naming `activityType` in an evidence file fails it. (`race-pack-window-isolation.ratchet.test.ts`)
 
 ## Deferred from: code review of story-11-15 (2026-12-18)
@@ -1331,13 +1331,13 @@ Not implemented here per this investigation's explicit scope (investigation only
 
 ## Deferred from: code review of story-11.33, round 2 (2026-12-24)
 
-- Latent edge cases for Story 11.34 (no `month` row exists until it writes one): `normalizeMonthSchedule` / `isWholeMonthRange` accept malformed dates; `compareRows` ranks a month row by its first day (can become the main row over a precise day row); a blocked vendor-registration day row supersedes a public month row in rule 0; `readIsMonthOnly` blocks a new event with a month row and an undisplayed day row that notified before; `compose-highlight.ts` programme places a titled month row at the 1st; the calendar toggle also refuses removing an existing addition of a month row; the drain, the stub scan and `merge-events-by-slug` never notify an organizer teaser that gains its first day row; a merge undone after a notification keeps the copied month row (undo clause is Story 11.35).
+- Latent edge cases for Story 11.34 (no `month` row exists until it writes one): `normalizeMonthSchedule` / `isWholeMonthRange` accept malformed dates; `compareRows` ranks a month row by its first day (can become the main row over a precise day row); a blocked vendor-registration day row can supersede a public month row; `readIsMonthOnly` blocks a new event with a month row and an undisplayed day row that notified before; `compose-highlight.ts` programme places a titled month row at the 1st; the calendar toggle also refuses removing an existing addition of a month row; the drain, the stub scan and `merge-events-by-slug` never notify an organizer teaser that gains its first day row; a merge undone after a notification keeps the copied month row (undo clause is Story 11.35).
 
 ## Deferred from: code review of story-11.33, round 3 (2026-12-24)
 
 - Registration-stage month row passes the whole-month containment on its last day alone (`display_start_date` of a `registration` row is its end date): Differences item 3 of the story, Story 11.34 (read `event_start_date`/`event_end_date` for a month row).
 - Notification is transition-only: a month teaser whose first day row comes from a non-organizer post, `submitCorrection`, the re-extract apply, the drain, the stub scan or the AI-review apply is never announced later; the moderator-accept send after commit swallows errors. Assumption 1 and the owner's AI-review decision; Stories 11.34 / 11.35.
-- Month rows in scoring and primary selection, latent until 11.34 writes them: two month rows of one month score 0 days (a full date-proximity weight; AC 8 text, a 11.35 scoring question); `hasCompleteDateAndLocation` counts a month row as a complete date; a month-only post inserts month rows beside a stored same-month day row on every enrich; `normalizeMonthSchedule` accepts `2027-13-05`.
+- Month rows in scoring and primary selection, latent until 11.34 writes them: two month rows of one month read as the same date in matching (a 11.35 scoring question); `hasCompleteDateAndLocation` counts a month row as a complete date; a month-only post inserts month rows beside a stored same-month day row on every enrich; `normalizeMonthSchedule` accepts `2027-13-05`.
 
 ## Deferred from: code review of story 12-6 Part A (2026-12-24)
 
@@ -1360,19 +1360,19 @@ Not implemented here per this investigation's explicit scope (investigation only
 
 ## Deferred from: code review of story-11.30 (2026-12-24)
 
-- Clue gate list has no venue-conflict gate (organizer match at a different venue queues a `mid`); promotion and the AI floor both refuse venue conflicts. Spec question for the Story 11.31 sample.
+- The core-name clue treats a venue conflict differently from the other decision paths. Spec question for the Story 11.31 sample.
 - Evaluation mode (`core-name-shadow-evaluation.ts` `listPairs`) self-joins `events` with `similarity()` as a function (no trigram index) and its cap keeps the oldest pairs; fix before the first production run.
-- `evaluateStoredPair` reads `DEDUP_CORE_NAME_CLUE` from the script's own environment; once Story 11.31 switches the Lambdas on, a clue-queued pair exports as `tier: low` and the floor answers `low-tier` before `core-name-only`.
+- `evaluateStoredPair` reads `DEDUP_CORE_NAME_CLUE` from the script's own environment; once Story 11.31 switches the Lambdas on, a clue-queued pair exports with the wrong tier and the floor gives the wrong refusal reason.
 - Core input trimmed three ways (SQL `btrim`, the `%` leg's `= ''`, JS `.trim()`): a whitespace-only core can differ between admission and scoring.
 - `dedup-tier-single-derivation.ratchet.test.ts` is shallow (regex comment strip, `process.cwd()`, only `apps/backend/src`, misses a destructured env read).
 - Spine AD-30 amended paragraph still names `buildRacePackNameCondition` (now `buildCoreNameCondition`).
 
 ## Deferred from: slice review 1 of C10 (Story 11.30) (2026-12-24)
 
-- `match-event-to-existing.ts` `runCoreNameShadow`: with the switch off every ingest opens a nested transaction and evaluates every core-only candidate (about 4 round trips each, up to 20); bound or batch before the shadow runs at volume.
-- `core-name-match.ts` `coreTokenCount`: a core in a script without spaces, or one normalising to one token, is always `short-core`; measure in the Story 11.31 sample.
-- `coreNameSimilarity` (a float) sits in `evidenceHash`: a core-name backfill between export and apply makes a pair `stale-evidence`; `coreLift` alone would serve the floor.
-- `core-name-shadow-evaluation.ts`: `NAME_SIMILARITY_FLOOR`, the core expression, the organizer and stub logic and `TIER_RANK` are written a second time; one derivation, one constant.
+- `match-event-to-existing.ts` `runCoreNameShadow`: with the switch off every ingest runs extra shadow queries; bound or batch before the shadow runs at volume.
+- `core-name-match.ts` `coreTokenCount`: names in scripts without spaces may never match through this path; measure in the Story 11.31 sample.
+- `coreNameSimilarity` (a float) sits in `evidenceHash`: a core-name backfill between export and apply makes a pair `stale-evidence`.
+- `core-name-shadow-evaluation.ts`: constants and logic of `match-event-to-existing.ts` are written a second time; one derivation, one constant.
 - `core-name-shadow-evaluation.test.ts`: `listPairs` cap (`LIMIT 5001`, oldest first) makes the test environment-dependent; add a `statement_timeout` before the first owner run.
 - The shadow error goes to `console.error` with the error class name only, not to the decision line; a SQLSTATE code would tell failures apart; document the line.
 - `dedup_report.py` `validate_signals`: `coreNameSimilarity` has no 0..1 or finiteness check.
@@ -1470,14 +1470,14 @@ Not implemented here per this investigation's explicit scope (investigation only
 ## Deferred from: code review of story-11.34 (2026-12-25)
 
 - Two `month` rows of one event in the same month (for example two stages) become identical whole-month rows; `mergeSchedules` matches only one (`apply-month-precision.ts`). Rare model answer.
-- A re-extract of an event stored earlier with an invented day does not pair on date with the new first-of-month row (date score 0) and may become an orphan plus a new stub (`pair-post-events.ts`). Same class as duplicate paths D and E.
+- A re-extract of an event stored earlier with an invented day does not pair on date with the new first-of-month row and may become an orphan plus a new stub (`pair-post-events.ts`). Same class as duplicate paths D and E.
 - Local-only readers (`layer2/read-post.ts`, `poc-ingestion-preview.ts`, `gate-highlight.ts`) call the transform without `applyMonthPrecision`; none writes schedules to a database. Add the call if one ever does.
 - Deploy skew: an AI processor deployed before the ingestor sends a `month` row that an old ingestor stores as a plain first-to-last-day range. Name the deploy order in the pull request.
 - Stepped path: a month item is one event only when every step returns it as `month`; a `day` row with an invented day in one step gives a second key. Known limit.
 
 ## Deferred from: code review of story-11.34, round 3 (2026-12-25)
 
-- The month scorer pairs through the shared `matchEvents`, whose pass 3 pairs by earliest start date alone, so an unrelated month-only event on the same day can lend its precision to an exact-day item; an item split into two model events matches only one (`month-recording-score.ts`, `match-events.ts`). AC 9 forbids a second matcher and an edit of the gate modules.
+- The month scorer pairs through the shared `matchEvents`, so an unrelated month-only event on the same day can lend its precision to an exact-day item; an item split into two model events matches only one (`month-recording-score.ts`, `match-events.ts`). AC 9 forbids a second matcher and an edit of the gate modules.
 - `applyMonthPrecision` reads `applicableDaysOfWeek` with `days.length > 0`, so a non-array with a length (a hand-made recording) takes the weekdays branch; `Array.isArray` closes it. Unreachable in production (AJV).
 - The scorer drops a schedule whose `eventStartDate` is not a string and counts a duplicate `runIndex` as two runs; both read a recording the gate tool wrote.
 - An end date in an earlier month than the start is neither counted nor logged; the row becomes the start month (`apply-month-precision.ts`).
@@ -2008,7 +2008,7 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - Unsettled, capped, no-day-row and activity events without a main event yet are marked or left unevaluated and never retried; cross-account SQL sees only events with a stored `series_key`; `series_key` and the window are not refreshed on name or schedule change (Story 13.3 backfill).
 - The same-group guard leaves an already pending `mid` suggestion for two siblings in the dedup queue.
 - `moderatorEventGroups` offset cursor skips groups while a moderator reviews with `needsReview` (part B).
-- Small: NBSP around the dash, edition markers `5th`/`#5`/`ke 5`/`2026/27`, evidence `organizerName` and `sameAccount` basis, invalid-JSON `location_details` aborting the evidence page, ingestion hook awaited with no lock timeout, migration 0120 (`0120_event_groups`) `ADD COLUMN` without `IF NOT EXISTS`, regex-scan ratchet limits.
+- Small: some title spellings and edition markers, evidence `organizerName` and `sameAccount` basis, invalid-JSON `location_details` aborting the evidence page, ingestion hook awaited with no lock timeout, migration 0120 (`0120_event_groups`) `ADD COLUMN` without `IF NOT EXISTS`, regex-scan ratchet limits.
 ## Deferred from: slice review C23 (round 1, Story 16.9) (2026-12-29)
 
 - An ID block after the first sends `id notIn <every held id>`, growing by up to 1,000 per block (block 6: 5,000 ids), with no cap and no test against the server's GraphQL limits (`use-scout-list-pages.ts`, `scout-list-requests.ts`). Decide a block cap.
@@ -2059,7 +2059,7 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 ## Deferred from: bmad-code-review Story 13.1 part A, round 3 (2026-12-30)
 
 - source_spec: `_bmad-output/implementation-artifacts/13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions.md`
-  summary: Event-group repair and retry work for Story 13.3 (backfill) or part B: events left unevaluated or marked evaluated are never re-driven; a group keeps a stale window, a dead anchor or one member after a merge or soft delete; the same-account candidate query cuts at 200 rows by date distance with no key filter, so a prolific account can miss its sibling; no unique index stops two ACTIVE ACTIVITY groups on one anchor; a one-sided missing place lets two same-day same-title events of one account form a series (which then blocks their automatic merge); `series_key` is written once and not refreshed; a group counts toward the daily cap even when dissolved; `sameAccount` in the bridge evidence is relative to the first member by random id.
+  summary: Event-group repair and retry work for Story 13.3 (backfill) or part B: events left unevaluated or marked evaluated are never re-driven; a group keeps a stale window, a dead anchor or one member after a merge or soft delete; the same-account candidate query has a row limit, so a prolific account can miss its sibling; no unique index stops two ACTIVE ACTIVITY groups on one anchor; a place missing on one side can let two events of one account form a series (which then blocks their automatic merge); `series_key` is written once and not refreshed; a group counts toward the daily cap even when dissolved; `sameAccount` in the bridge evidence is relative to the first member by random id.
   evidence: `detect-event-groups.ts` (`fetchCandidates` limit, `markEventEvaluated` for every non-off reason), `event-group-writer.ts` (`releaseMembershipForMerge`, cap count), `event-group-detectors.ts` (`samePlace`, `bothPlacesMissing`), `read-event-groups.ts` (`sameAccount`). Off by default; no switch is on.
 
 ## Deferred from: deploy of Story 13.1 part A (2026-12-30)
