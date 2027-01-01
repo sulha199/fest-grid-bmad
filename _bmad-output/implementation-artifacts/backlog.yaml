@@ -5293,3 +5293,9 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, cross:ai-extraction],
      note: "Deferred from: production verification of the port refactor (2027-01-01). Since 2026-12-22, 7 of 1,055 second calls ended with failed naming (timeout, 20 s). No retry, no backfill."}
+  FIND-270101-deh:
+    {type: finding, status: backlog, created: 2027-01-01, impact: internal, effort: m,
+     title: "Tracked files still hold real post links and sample data that the public-repository rule keeps out",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [cross:process],
+     note: "Deferred from: sample data in tracked files (2027-01-01). 1 finding."}
