@@ -1,6 +1,7 @@
 import type { GeminiEventPayload } from '@festgrid/domain';
 import { loadBackendEnv } from '../../env.js';
 import { dedupPort } from '../ports/dedup.js';
+import { RemotePortError } from '../ports/remote.js';
 
 /*
  * Story 11.23 (AD-62, PRD 3.7 round 4) -- the tier merge step of the AI-processor path. It runs right after the post-extraction call, on the
@@ -11,7 +12,8 @@ import { dedupPort } from '../ports/dedup.js';
  * Switch off (the default, `TIER_MERGE_ENABLED`): the decision is made and logged, and the events are returned UNCHANGED (the same array).
  * Switch on: the events are replaced by the merged result. No model request, no database call, no geocode call in either case.
  *
- * Contract (AD-52): it never throws; an error leaves the events unchanged and logs one `outcome=failed reason=<error class name>` line (the class
+ * Contract (AD-52): it never throws, except a `RemotePortError` with the switch on (the job fails and is retried, and no event is
+ * written unmerged); any other error leaves the events unchanged and logs one `outcome=failed reason=<error class name>` line (the class
  * name only, never the message). One `console.info` line per multi-event post, counts and condition names only: no caption, account, event or
  * place name, no schedule text. The post id is in the runtime line only (never in a committed example). Story 11.24 reads these lines with a
  * CloudWatch Logs Insights query.
@@ -28,7 +30,7 @@ export interface TierMergeStepContext {
 /**
  * Story 12.8 (review round 1): how many events the ingest path would hold after this step, for the moderator preview, which never merges and
  * only needs the count to decide whether a post is a one-event post (registration phones). Same decision and switch as `runTierMergeStep`,
- * no log line, never throws (an error counts the events as they are).
+ * no log line, throws only a `RemotePortError` (any other error counts the events as they are).
  */
 export async function countEventsAfterTierMerge(events: GeminiEventPayload[], context: { sourceText?: string | null; tierMergeEnabled?: boolean }): Promise<number> {
   if (events.length < 2) return events.length;
@@ -37,7 +39,8 @@ export async function countEventsAfterTierMerge(events: GeminiEventPayload[], co
     if (!enabled) return events.length;
     const { merged } = await dedupPort.mergePostTiers(events, context.sourceText);
     return merged?.length ?? events.length;
-  } catch {
+  } catch (error) {
+    if (error instanceof RemotePortError) throw error;
     return events.length;
   }
 }
@@ -49,8 +52,9 @@ function failureReason(error: unknown): string {
 /** The events to use for the rest of the run: the input itself unless the switch is on and a group merged. */
 export async function runTierMergeStep(events: GeminiEventPayload[], context: TierMergeStepContext): Promise<GeminiEventPayload[]> {
   if (events.length < 2) return events;
+  let enabled = false;
   try {
-    const enabled = context.tierMergeEnabled ?? loadBackendEnv().tierMergeEnabled;
+    enabled = context.tierMergeEnabled ?? loadBackendEnv().tierMergeEnabled;
     const { decision, merged, builtTiers: built } = await dedupPort.mergePostTiers(events, context.sourceText);
     const modes = decision.modeCounts.map(({ mode, count }) => `${mode}:${count}`).join(',');
     console.info(
@@ -62,6 +66,7 @@ export async function runTierMergeStep(events: GeminiEventPayload[], context: Ti
     );
     return enabled ? (merged ?? events) : events;
   } catch (error) {
+    if (enabled && error instanceof RemotePortError) throw error;
     console.warn(`[tierMerge] post=${context.postId} outcome=failed reason=${failureReason(error)}`);
     return events;
   }

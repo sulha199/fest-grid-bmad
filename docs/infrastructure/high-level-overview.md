@@ -26,6 +26,7 @@ graph TD
             L_BDWebhook[Lambda: Bright Data Webhook]
             L_AI[Lambda: AI Processor, also decodes QR codes in post images behind a switch]
             L_Ingest[Lambda: Ingestor]
+            L_Internal[Lambda: internal processing function]
             L_Notify[Lambda: Notifier]
         end
 
@@ -109,6 +110,9 @@ graph TD
 
     SQS_Ingest -- triggers --> L_Ingest
     L_Ingest -- writes to --> Supabase
+    L_API -. sync invoke, off by default .-> L_Internal
+    L_AI -. sync invoke, off by default .-> L_Internal
+    L_Ingest -. sync invoke, off by default .-> L_Internal
 
     L_API -- interacts with --> Supabase
     L_API -- sends to --> FCM

@@ -25,6 +25,7 @@ graph TD
         L_HookB["Lambda: Bright Data webhook"]
         L_AI["Lambda: AI processor (extraction, face blur, QR decode behind a switch)"]
         L_Ingest["Lambda: Ingestor, dedup and matching"]
+        L_Internal["Lambda: internal processing function"]
         L_Notify["Lambda: Notifier, quota-warning emails, the daily discovery rebuild, the 90-day delete of view history and the 30-day delete of Scout filters, 1024 MB"]
         Q1["SQS: ScrapingQueue and DLQ"]
         Q2["SQS: AIProcessingQueue and DLQ"]
@@ -97,6 +98,9 @@ graph TD
     L_AI -- extracted events --> Q3
     Q3 --> L_Ingest
     L_Ingest --> DB
+    L_API -. "sync invoke, off by default" .-> L_Internal
+    L_AI -. "sync invoke, off by default" .-> L_Internal
+    L_Ingest -. "sync invoke, off by default" .-> L_Internal
 
     EB -- daily sweep --> L_Notify
     EB -- prod only, every 5 minutes 04:30 to 05:55 UTC, no retry --> L_Notify
@@ -141,7 +145,8 @@ graph TD
 | Frontend | Next.js 15, React 19, TypeScript, MapLibre GL JS; PWA; hosted on Vercel | package.json, docs/infrastructure/1-frontend.md |
 | API | GraphQL (graphql-yoga) on AWS Lambda behind Amazon API Gateway | package.json, docs/infrastructure/2-backend.md |
 | Pipeline | Amazon SQS: ScrapingQueue, AIProcessingQueue, DataIngestionQueue, each with a dead-letter queue; Amazon EventBridge schedules (the scraper's daily rule is `cron(15 3 * * ? *)` since Story 15.11; two prod-only rules tick the Notifier every 5 minutes from 04:30 to 05:55 UTC) | docs/infrastructure/2-backend.md, CDK stack |
-| Workers | AWS Lambda (Node.js 24): API, scraper, AI processor, ingestor, notifier | CDK stack |
+| Workers | AWS Lambda (Node.js 24): API, scraper, AI processor, ingestor (256 MB), notifier | CDK stack |
+| Internal processing function | The API, AI-processor and Ingestor Lambdas can invoke one internal processing function in the same account, synchronously, for the answers of the backend ports. The repository variable `PORTS_MODE` picks `off` (default: answered in process, no call), `compare` (the in-process answer is used, the function is asked too, and `[portCompare]` lines log counts only) or `remote` (its answer is used). `PORTS_FN` names the function; the grant covers that one function. It is not part of this CDK stack | CDK stack, apps/backend/src/lib/ports/remote.ts |
 | Background jobs | One `jobs` record (with `job_attempts`) for every long vendor-backed action, a handler registry, and one worker that runs in the scraper or AI-processor Lambda. Started and handed off by async Lambda invoke carrying only the job id; ended by a database-only sweep every 5 minutes (a second EventBridge rule beside the hourly vendor sweep). Since Story 10.3 a job holds one of its owner's places (3 at once) from admission, the rest wait in a per-user queue, a due WAITING job is re-admitted through the same queue, the same work started twice is one job, and the same sweep also expires over-waited queued jobs and promotes queued jobs into free places. The subscription cap (5 for every non-moderator, counting reserved slots) uses the same per-user row lock. The same sweep ends with one step that tells each job owner (in-app count, push, and for a moderator one mail), reading the job rows, never hooked into the ending writes; no new Lambda, queue or secret | CDK stack, Architecture Spine AD-53, apps/backend/src/lib/job-engine |
 | Database | Supabase PostgreSQL via the transaction-mode pooler; Drizzle ORM; postgres.js client | docs/infrastructure/3-database.md, package.json |
 | Scraping | Apify and Bright Data (Instagram), with webhook callbacks. Profile lookups go through swappable profile scraper adapters (`PROFILE_SCRAPER_PROVIDER_ORDER`) | CDK stack, docs/infrastructure/testing-brightdata-webhook-locally.md |

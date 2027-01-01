@@ -6,6 +6,7 @@
  * The system prompts stay in production-extraction-variant.ts and post-extraction-prompts.ts (frozen, fingerprint ratchet); the user text
  * around the caption and the event list is here. Offline tooling (eval, replay gate, fingerprint check) reads those files directly; see
  * ports-single-import.ratchet.test.ts for the list.
+ * `PORTS_MODE` can ask a remote function instead, or as well (remote.ts).
  */
 import type { ExtractionPort, LocationItem } from '@festgrid/domain/port-contract';
 import { buildExtractionRequestParts } from '../ai-processor/extraction-variant.js';
@@ -19,6 +20,7 @@ import {
   buildPostCallSchemaX,
   postCallMaxOutputTokens,
 } from '../ai-processor/post-extraction-prompts.js';
+import { wrapPort } from './remote.js';
 
 export type { ExtractionPort, LocationItem, PostCallRequest, PostCallRequestInput } from '@festgrid/domain/port-contract';
 
@@ -34,7 +36,7 @@ function locationBlock(items: readonly LocationItem[]): string {
   return `Location items (one JSON per line):${NL}${lines.join(NL) || '(none)'}`;
 }
 
-export const extractionPort: ExtractionPort = {
+export const extractionPort: ExtractionPort = wrapPort<ExtractionPort>('extraction', {
   async mainRequestParts(context, limits) {
     return buildExtractionRequestParts(PRODUCTION_EXTRACTION_VARIANT, context, limits);
   },
@@ -70,4 +72,4 @@ export const extractionPort: ExtractionPort = {
         };
     }
   },
-};
+});

@@ -29,6 +29,7 @@ import { buildSameSourcePostGuard } from './same-source-post-guard.js';
 import { neutralMonthRuleData, selectMonthAdmissionRows, type MonthRuleData, type MonthRuleSwitch } from './month-placeholder-admission.js';
 import { getDedupMonthPlaceholderMode, isDedupCoreNameClueOn } from '../../env.js';
 import { dedupPort } from '../ports/dedup.js';
+import { RemotePortError } from '../ports/remote.js';
 
 type EventRow = typeof events.$inferSelect;
 type ScheduleRow = typeof schedules.$inferSelect;
@@ -303,7 +304,8 @@ function dataOf(best: MonthRuleEntry | null, monthMode: MonthRuleSwitch): MonthR
  * Story 11.35 (AD-30 Rule 7 rule M): after today's decision, evaluate the month-placeholder rule for today's evaluated candidates (M3,
  * and any pair a shared link admitted) and for the candidates only the M1/M2 admission query finds. Everything runs in a nested
  * transaction (a savepoint under postgres.js, as the core-name shadow does) and a failure is caught, logged as `monthGate: 'shadow-error'`
- * and never changes or aborts the ingestion. With the switch off the returned match is `usedMatch` untouched. With it acting
+ * and never changes or aborts the ingestion
+ * (except a `RemotePortError` with the rule acting, which is thrown on). With the switch off the returned match is `usedMatch` untouched. With it acting
  * (`place`: only pairs with a place anchor; `all`: the name-only branch too) a lifted candidate replaces the used match only when the
  * used tier is `low` or there is none, and then it is used at `mid` with today's score: rule M never makes a `high`.
  */
@@ -386,6 +388,8 @@ async function runMonthRule(
       return { match: { ...base, tier: 'mid' as MatchTier, score: chosen.decision.today.score }, data };
     });
   } catch (error) {
+    // With the rule acting, a remote answer that never came must fail the job: going on as "no match" would duplicate the event.
+    if (error instanceof RemotePortError && monthMode !== 'off') throw error;
     // The error class name only: a message can carry text (AD-60 Rule 5).
     console.error('month_rule_shadow_error', error instanceof Error ? error.name : 'unknown');
     return { match: usedMatch, data: { ...neutralMonthRuleData(monthMode), monthGate: 'shadow-error' } };
