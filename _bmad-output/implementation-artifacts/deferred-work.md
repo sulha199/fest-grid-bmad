@@ -2107,3 +2107,8 @@ Full list with file:line in `slice-ledgers/C17-review-2.md`, section Deferred. S
 - summary: A second (post-extraction) call that times out is not retried and the fields are never filled later: the event keeps no core event name, activity type, registration audience, participation mode or location keywords.
   evidence: Prod AI processor logs from 2026-12-22 to 2027-01-01: 1,055 second calls, 7 with failed naming, every logged failure a `TimeoutError` (`POST_EXTRACTION_CALL_TIMEOUT_MS`, 20 s). Extraction itself still succeeds, so nothing flags the row. The same gap for Claude re-reads is a separate item above.
 
+
+## Deferred from: sample data in tracked files (2027-01-01)
+
+- summary: Tracked files still hold real social post links, some with raw scraper output and real account or event names, against the rule that such data stays out of this public repository. Replace them with made-up placeholders, and add a check that keeps new ones out.
+  evidence: Count on `master` at 909ca508e with `git grep` for post-link patterns: 47 files outside tests and fixtures hold 244 distinct links, 30 of those files being raw vendor output or reference posts. 57 test and fixture files hold links too, partly made up. Names written without a link are not counted. Removing the data from the tree does not remove it from git history.
