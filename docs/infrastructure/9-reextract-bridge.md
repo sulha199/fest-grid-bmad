@@ -52,12 +52,15 @@ The job runs in `moderation`, the one environment of every moderator workflow (`
 CREATE ROLE reextract LOGIN BYPASSRLS PASSWORD '...' CONNECTION LIMIT 4;
 ALTER ROLE reextract SET search_path = public, extensions;
 GRANT USAGE ON SCHEMA public TO reextract;
+GRANT USAGE ON SCHEMA extensions TO reextract;
 GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO reextract;
 REVOKE ALL ON api_keys, fcm_tokens FROM reextract;
 REVOKE INSERT, UPDATE ON users FROM reextract;
 GRANT DELETE ON schedules, event_posts, event_slug_aliases, event_match_candidates, registration_options,
   geolocation_cache, vendor_call_locks TO reextract;
 ```
+
+On Supabase `pg_trgm` is installed in `extensions`. Without `USAGE` on that schema Postgres skips it on the `search_path` without an error, and `validate` and `apply` fail with error 42883 (`similarity()` not found) while `export` works.
 
 The grants were checked on a local database with an export, a validate and an apply that reused one event and created another. A grant run on `ALL TABLES` does not cover tables made later: run it again after a migration that adds a table Apply writes.
 
