@@ -14,10 +14,8 @@ block marked PLANNED; no MVP change).
 The taxonomy has no home for three kinds of events that the extraction meets every week:
 
 1. **Participatory sport and outdoor activity.** A fun run, fun bike, mass workout (senam massal), hiking trip, camping weekend or
-   beach clean-up is something people *do*, with no ranking of winners. `EventType` has no such form, so the model picks the nearest
-   one, `COMPETITION`. A visitor who filters on Competition gets fun runs; the card highlight uses the competition ladder (prize
-   first, "Juri" as the people label); and the display-flag rule for competitions (AD-58: a competition without a competition day
-   counts its submission rows) applies to events that are not competitions.
+   one, `COMPETITION`. A visitor who filters on Competition gets fun runs, and the competition rules for the card highlight and the
+   display flags (AD-58, AD-59) apply to events that are not competitions.
 2. **Content for parents.** Parenting seminars, pregnancy and baby classes, infant feeding (MPASI), child development (tumbuh
    kembang) and motherhood communities are filed under `FAMILY_AND_KIDS`, whose definition even names "parenting workshops". A
    parent looking for a parenting class and a family looking for a kids' play day are different visitors.
@@ -37,11 +35,9 @@ target groups before anything is read or written.
    or mass class with no ranking is `ACTIVITY`; an event may carry several types.
 2. **New `EventCategory` `PARENTING`** (EN "Parenting", ID "Parenting"): content aimed at parents. Events for children stay
    `FAMILY_AND_KIDS`; a family event with a parent talk may carry both. "Parenting workshops" leaves the `FAMILY_AND_KIDS` definition.
-   Aliases: parenting, pengasuhan, ibu hamil, MPASI, tumbuh kembang, ibu dan bayi.
 3. **New `EventCategory` `NATURE_AND_ADVENTURE`** (EN "Nature & Adventure", ID "Alam & Petualangan"): hiking, camping, caving, bird
    watching, nature walks, stargazing, environment and nature education. Competitive or scheduled sport keeps `SPORTS_AND_FITNESS`
-   (co-tag allowed); commercial tours stay `TRAVEL_AND_TOURISM`; a clean-up as a cause may co-tag `CHARITY_AND_CAUSES`. Aliases:
-   alam, petualangan, outdoor, pendakian, camping, wisata alam.
+   (co-tag allowed); commercial tours stay `TRAVEL_AND_TOURISM`; a clean-up as a cause may co-tag `CHARITY_AND_CAUSES`.
 4. **Existing events are backfilled** by re-reading a narrow target set, locally, with the owner's go-ahead per apply, in the pattern
    of Story 11.15.
 5. **Order:** the prompt and schema change waits for slice L2 (Story 11.2, the replay gate; Story 12.2); it ships only after a live
@@ -89,12 +85,10 @@ was in before Story 0.53 retired it (AD-44 Rule 6). So:
 
 ### 2.3 Code facts the stories rely on (verified in this run)
 
-- **Both enums reach the main prompt by derivation.** `production-extraction-variant.ts` builds the main response schema with
-  `enum: Object.values(EventType)` and `enum: Object.values(EventCategory)`, the types line of the system text from
-  `Object.values(EventType).join(', ')`, and embeds the category glossary rendered from `EVENT_CATEGORY_DEFINITIONS` and
-  `CATEGORY_BOUNDARIES`. **Adding an enum member or a definition therefore changes the main call's system text and schema, and the
-  fingerprint ratchet (`extraction-fingerprint.ratchet.test.ts`, main `85f1129049f7bb5d+7df66da1030dea3f`) fails** until the gate's
-  new fingerprint is recorded. The enum change *is* the prompt change: it cannot ship ahead of the gate in a separate pull request.
+- **Both enums reach the main prompt by derivation** (`production-extraction-variant.ts`). **Adding an enum member or a definition
+  therefore changes the main call's system text and schema, and the fingerprint ratchet (`extraction-fingerprint.ratchet.test.ts`)
+  fails** until the gate's new fingerprint is recorded. The enum change *is* the prompt change: it cannot ship ahead of the gate in a
+  separate pull request.
 - **The second call (arms S and X) and the tier call** are not expected to move (they do not list types or categories); Story 11.27
   proves it by their unchanged fingerprints.
 - **A prompt change must update, in the same pull request:** `extraction-fingerprints.ts` (`EXTRACTION_FINGERPRINTS.main` and
@@ -110,17 +104,15 @@ was in before Story 0.53 retired it (AD-44 Rule 6). So:
   about 226, under the ceiling; Story 11.27 records the measured number. If it is over, `types` leaves the enum the way `categories`
   did, never by raising the ceiling.
 - **The highlight ladder.** `compose-highlight.ts` has one `TYPE_RULES` row per type and `TYPE_PRECEDENCE`; a type with no row falls
-  back to `OTHER` (prize first). `ACTIVITY` gets its own row (section 4.1, Story 11.27 AC 9).
-- **Display flags.** `compute-display-flags.ts` only special-cases `COMPETITION` (`isCompetition`). `ACTIVITY` follows the default
-  rule; nothing to change, one test pins it. The backfill's removal of `COMPETITION` from a fun run changes that event's flags, so the
-  backfill recomputes them (Story 11.29).
+  back to `OTHER`. `ACTIVITY` gets its own row (section 4.1, Story 11.27 AC 9).
+- **Display flags.** `compute-display-flags.ts` needs no change for `ACTIVITY`; one test pins it. The backfill's removal of
+  `COMPETITION` from a fun run changes that event's flags, so the backfill recomputes them (Story 11.29).
 - **The web offers enum values from `@festgrid/shared-types`**, not from the generated GraphQL types: the filter lists on the home,
   feed, favorites, archive and account pages (`Object.values(EventType)`, `Object.values(EventCategory)`), the correction dialog and
   `CorrectionForm` (`packages/ui`). See risk R5 for why this matters.
 - **Two axes with similar names.** `events.activity_type` (Story 11.4, for example `RACE_PACK_COLLECTION`) and
-  `events.participation_mode` (`compete | move | enjoy | learn | spend | other`, AD-60/AD-62) are separate from `EventType`. A timed
-  fun run with a podium per category is `move` for the tier merge (PRD 3.7) and may be typed `COMPETITION` and `ACTIVITY` together.
-  Neither column changes.
+  `events.participation_mode` (`compete | move | enjoy | learn | spend | other`, AD-60/AD-62) are separate from `EventType`. Neither
+  column changes.
 - **Ratchet Check B** scans only underscored ALL-CAPS tokens, so `MPASI`, `PARENTING` and `ACTIVITY` in prose are fine; any
   underscored token must be a real member (so the new rules can only be written in the same change that adds the members).
 
@@ -170,71 +162,22 @@ before L2 (Story 11.2 is `backlog`), so this change lands after the gate tool ex
 
 ### 4.1 Definitions and boundaries (the text Story 11.27 writes; recorded here so the gate tests exactly this)
 
-`packages/shared-types/src/event-category-definitions.ts`:
+Story 11.27 writes, in `packages/shared-types/src/event-category-definitions.ts`: a narrower `FAMILY_AND_KIDS` definition (events for
+children themselves; "parenting workshops" leaves it); new `PARENTING` and `NATURE_AND_ADVENTURE` entries with a definition and
+aliases (Indonesian included); three new boundaries appended to `CATEGORY_BOUNDARIES`: `parenting-vs-family`,
+`nature-and-adventure` and `nature-vs-science`; and a new export `EVENT_TYPE_BOUNDARIES` (covered by ratchet Check B, rendered into the
+types line of both prompts, see 4.2) that separates `ACTIVITY` from `COMPETITION`. The shipped text is the one in that file.
+`SCIENCE_AND_ENGINEERING`'s own definition and boundary do not change. The file header comment changes from "the 23-value taxonomy" to
+the 25-value taxonomy and names Story 11.27's two additions and the type boundaries export.
 
-**`FAMILY_AND_KIDS` definition**
-
-OLD: `Activities and events for families and children, such as kids' play areas, parenting workshops, and family-friendly festivals.`
-
-NEW: `Activities and events for families and children themselves, such as kids' play areas, kids' workshops and classes, and family-friendly festivals.`
-
-**New `PARENTING` entry** (inserted after `SCIENCE_AND_ENGINEERING`, before `OTHER`)
-
-> definition: `Content for parents and parents-to-be: parenting seminars and classes, pregnancy, birth and baby-care classes, infant feeding (MPASI), child development (tumbuh kembang), and motherhood or fatherhood communities.`
-> aliases: `parenting`, `pengasuhan`, `ibu hamil`, `MPASI`, `tumbuh kembang`, `ibu dan bayi`
-
-**New `NATURE_AND_ADVENTURE` entry** (after `PARENTING`, before `OTHER`)
-
-> definition: `Outdoor nature and adventure experiences: hiking, camping, caving, bird watching, nature walks, stargazing, and nature or environment education.`
-> aliases: `alam`, `petualangan`, `outdoor`, `pendakian`, `camping`, `wisata alam`
-
-**New boundary `parenting-vs-family`** (appended to `CATEGORY_BOUNDARIES`)
-
-> `Content aimed at parents or parents-to-be (parenting seminars, pregnancy, birth and baby-care classes, MPASI, tumbuh kembang, motherhood or fatherhood communities) routes to PARENTING; events for children themselves (play areas, kids' workshops, family festivals) stay FAMILY_AND_KIDS; a family event that also holds a talk for parents may carry both, headline first.`
-
-**New boundary `nature-and-adventure`** (appended)
-
-> `Hiking, camping, caving, bird watching, nature walks, stargazing, and nature or environment education route to NATURE_AND_ADVENTURE. A competitive or scheduled sport event (a trail run race, an MTB race) keeps SPORTS_AND_FITNESS as the headline and may add NATURE_AND_ADVENTURE; a commercial tour or travel package stays TRAVEL_AND_TOURISM; a beach or river clean-up held as a cause may add CHARITY_AND_CAUSES.`
-
-**New boundary `nature-vs-science`** (appended; the decision the brief asked for)
-
-> `A scientific research seminar or conference, or a science expo, stays SCIENCE_AND_ENGINEERING even when its subject is ecology, biology or astronomy; a public nature walk, stargazing night, outdoor trip or environment class for the public is NATURE_AND_ADVENTURE and not SCIENCE_AND_ENGINEERING; an event that is both (a field research trip open to the public) may carry both, headline first.`
-
-Rationale for the science boundary: `SCIENCE_AND_ENGINEERING` is defined by research, engineering and maker content (AD-44 Rule 3, Story
-0.54); the existing `science-and-engineering` boundary does not mention nature at all, so nature events landed there only because
-nothing else fit. The line is drawn by *form of engagement with the subject*: studying or presenting research stays science; going
-outdoors or learning about nature as a member of the public is nature. `SCIENCE_AND_ENGINEERING`'s own definition and boundary do not
-change.
-
-**New `EVENT_TYPE_BOUNDARIES`** (new export in the same file, so ratchet Check B covers it; rendered into the types line of both
-prompts, see 4.2)
-
-> `ACTIVITY: participants take part in the activity itself and no winners are ranked (a fun run, fun bike or fun walk, a mass workout or senam, hiking, camping, a clean-up). COMPETITION: a race or contest with ranked results, prizes for winners, or race categories. An event that has both (a fun run beside a ranked race) may carry both types.`
-
-*Superseded 2026-12-23 (owner, Story 11.27): the gate showed this wording collapsed a multi-event post; the shipped sentence is the one in `EVENT_TYPE_BOUNDARIES` in `event-category-definitions.ts`. Do not copy the text above.*
-
-The file header comment changes from "the 23-value taxonomy" to the 25-value taxonomy and names Story 11.27's two additions and the
-type boundaries export.
-
-**Highlight row for `ACTIVITY`** (`packages/domain/src/events/compose-highlight.ts`):
-
-```ts
-ACTIVITY: { ladder: ['inclusions', 'prize', 'free', 'promo', 'performers'], people: 'Bersama', free: 'Gratis', includes: 'Peserta dapat', prizeRank: { DOORPRIZE: 4, ITEM: 3, MONEY: 2 } },
-```
-
-`TYPE_PRECEDENCE`: `['PROMOTION', 'COMPETITION', 'ACTIVITY', 'PERFORMANCE', 'SEMINAR', 'WORKSHOP', 'FUNDRAISER', 'FESTIVAL', 'EXHIBITION', 'MARKET', 'CIVIC', 'GATHERING', 'OTHER']`.
-
-Rationale: what makes a fun run, fun bike or mass workout worth joining is what participants receive (the race pack: jersey, medal),
-then doorprizes (the common prize kind at these events, ranked first), then whether it is free; performers (a guest star, an
-instructor) come last. `COMPETITION` stays ahead of `ACTIVITY` so an event typed both keeps the competition ladder; `ACTIVITY` sits ahead
-of `PERFORMANCE`, `WORKSHOP` and `FESTIVAL` because people come to take part, not to watch.
+**Highlight row for `ACTIVITY`** (`packages/domain/src/events/compose-highlight.ts`): `ACTIVITY` gets its own `TYPE_RULES` row and a
+place in `TYPE_PRECEDENCE`; an event typed both `COMPETITION` and `ACTIVITY` keeps the competition row.
 
 ### 4.2 Prompts
 
-- **Main extraction prompt** (`production-extraction-variant.ts`, through the variant and the gate only): item 2 becomes
-  `types: select appropriate values from this allowed list: ${allowedTypes}. ${renderedEventTypeBoundaries}` (one rendered line from
-  `EVENT_TYPE_BOUNDARIES`); the categories glossary changes only through the definitions and boundaries above. Nothing else in the
-  frozen text changes.
+- **Main extraction prompt** (`production-extraction-variant.ts`, through the variant and the gate only): the types line gains the
+  rendered `EVENT_TYPE_BOUNDARIES`; the categories glossary changes only through the definitions and boundaries above. Nothing else
+  in the frozen text changes.
 - **AI-filter prompt** (`build-filter-extraction-request.ts`): the `types` line gains the same rendered sentence; the glossary changes
   through the renderer. No fingerprint guards this prompt; the nightly filter eval and the schema size test do.
 - **Second call and tier call:** unchanged; their fingerprints must not move.
@@ -260,14 +203,14 @@ epic's own style (the SDL and locale criteria joined into one bullet), so "AC n"
 > 1. `EventCategory` (`packages/shared-types/src/index.ts`) gains `PARENTING` and `NATURE_AND_ADVENTURE`, in that order, after
 >    `SCIENCE_AND_ENGINEERING` and before `OTHER` (declaration order is facet order; `OTHER` stays last); `Object.values(EventCategory)`
 >    is exactly the 25 values. [AD-44 Rule 3, sixth and seventh additions]
-> 2. `EVENT_CATEGORY_DEFINITIONS` gains both entries and `FAMILY_AND_KIDS` loses "parenting workshops", with the exact text of the
->    proposal's section 4.1 (each definition non-empty, at most 280 characters, single line; aliases as listed, Indonesian included).
+> 2. `EVENT_CATEGORY_DEFINITIONS` gains both entries and `FAMILY_AND_KIDS` loses "parenting workshops" (each definition non-empty,
+>    at most 280 characters, single line; aliases, Indonesian included).
 >    The labels are EN "Parenting" / ID "Parenting" and EN "Nature & Adventure" / ID "Alam & Petualangan". [AD-44 Rules 3, 4]
-> 3. `CATEGORY_BOUNDARIES` gains `parenting-vs-family`, `nature-and-adventure` and `nature-vs-science` with the exact text of section
->    4.1, appended after `science-and-engineering`; no existing rule changes. [AD-44 Rule 5]
+> 3. `CATEGORY_BOUNDARIES` gains `parenting-vs-family`, `nature-and-adventure` and `nature-vs-science`, appended after
+>    `science-and-engineering`; no existing rule changes. [AD-44 Rule 5]
 >
 > *(Type)*
-> 4. `EventType` gains `ACTIVITY` before `OTHER` (13 values). The same file exports `EVENT_TYPE_BOUNDARIES` (section 4.1 text), and
+> 4. `EventType` gains `ACTIVITY` before `OTHER` (13 values). The same file exports `EVENT_TYPE_BOUNDARIES`, and
 >    the definitions ratchet's Check B also scans it (with a negative control). [AD-44 Rule 11]
 > 5. **No migration.** `events.types` is `text[]` and the `event_type` Postgres type is used by no column: `eventTypeEnum` in
 >    `packages/database/schema.ts` is not edited (an edit would make `drizzle-kit generate` emit an `ALTER TYPE ... ADD VALUE`); the
@@ -289,10 +232,10 @@ epic's own style (the SDL and locale criteria joined into one bullet), so "AC n"
 >    `ACTIVITY` type rule; AD-44's `[PLANNED: Story 11.27]` marks become `[BUILT]`.
 >
 > *(Readers of the type)*
-> 9. `compose-highlight.ts` gains the `ACTIVITY` row and the precedence of section 4.1. A test pins the output of every existing type
->    as unchanged on the existing fixtures; new tests (fictional fixtures) cover an `ACTIVITY` event with inclusions, with only a
->    doorprize, free, and typed both `ACTIVITY` and `COMPETITION` (the competition row wins). `HIGHLIGHT_RULES_VERSION` stays 1
->    (no stored event carries `ACTIVITY` yet; see the proposal's assumptions). `packages/domain` stays at 100% coverage.
+> 9. `compose-highlight.ts` gains the `ACTIVITY` row and its precedence. A test pins the output of every existing type as unchanged
+>    on the existing fixtures; new tests (fictional fixtures) cover `ACTIVITY` events, including one typed both `ACTIVITY` and
+>    `COMPETITION` (the competition row wins). `HIGHLIGHT_RULES_VERSION` stays 1 (no stored event carries `ACTIVITY` yet; see the
+>    proposal's assumptions). `packages/domain` stays at 100% coverage.
 > 10. `compute-display-flags.ts` is unchanged; a test pins that an `ACTIVITY` event (with and without a race-pack row) follows the
 >    default rule, and that an event typed `ACTIVITY` and `COMPETITION` follows the competition rule.
 > 11. The AI-filter prompt's `types` line renders `EVENT_TYPE_BOUNDARIES`; `build-filter-extraction-request.test.ts` passes with the
@@ -301,14 +244,10 @@ epic's own style (the SDL and locale criteria joined into one bullet), so "AC n"
 >    ceiling is never raised.
 >
 > *(The gate)*
-> 12. The main prompt changes only through `production-extraction-variant.ts`: item 2 renders `EVENT_TYPE_BOUNDARIES` after the
->    allowed list; nothing else in the frozen text changes. The candidate passes the Story 11.2 replay gate (AD-61): interleaved A/B
->    against production, six or more runs, on a fresh, never-read caption set whose labels are written first; the set includes
->    multi-event posts (the collapse risk, project rule of 2026-11-10) and posts of each new kind (fun run or fun bike, mass workout,
->    hike or camp, parenting class, nature walk or stargazing), labelled with the expected types and categories. Gated: no lost events
->    or schedules, zero output-cap hits, no Gemini 400. Reported, not gated: the type and category assignment on the new-kind posts
->    against the labels; `COMPETITION`, `FAMILY_AND_KIDS` and `SCIENCE_AND_ENGINEERING` on posts that are not those kinds (no new
->    false moves).
+> 12. The main prompt changes only through `production-extraction-variant.ts`: the types line renders `EVENT_TYPE_BOUNDARIES`;
+>    nothing else in the frozen text changes. The candidate passes the Story 11.2 replay gate (AD-61) on a fresh, never-read caption
+>    set whose labels are written first; the set includes multi-event posts (the collapse risk, project rule of 2026-11-10) and posts
+>    of each new kind. The gated and reported items are those of AD-61 and the story.
 > 13. If the combined candidate fails the gate, the story stops and asks the owner; the fallback is to gate the categories half and the
 >    type half separately. No text or schema is edited to make a hash fit.
 > 14. In the same pull request: `EXTRACTION_FINGERPRINTS.main` and `EXTRACTION_FINGERPRINT_GATE_REFERENCE` (naming the gate report),
@@ -316,13 +255,9 @@ epic's own style (the SDL and locale criteria joined into one bullet), so "AC n"
 >    `production-extraction-variant.ts`, and the request-lock fixtures (`instruction-default.txt`, `instruction-L2.txt`,
 >    `response-schema.json`, and any `request-L*.json` that moves) change together, with the gate report attached. The second-call
 >    (arms S and X) and tier-call fingerprints do not change; if one moves, stop and ask.
-> 15. The golden category corpus (`event-category-golden-corpus.fixtures.ts`) gains fictional fixtures: a parenting seminar
->    (`expected: [PARENTING]`, `mustNotInclude: [FAMILY_AND_KIDS, OTHER]`); a kids' play day with a parent talk (`expected:
->    [FAMILY_AND_KIDS, PARENTING]`); a guided hike (`expected: [NATURE_AND_ADVENTURE]`, `mustNotInclude: [SCIENCE_AND_ENGINEERING]`);
->    a trail run race (`expected: [SPORTS_AND_FITNESS]`, `NATURE_AND_ADVENTURE` optional); an ecology research seminar (`expected:
->    [SCIENCE_AND_ENGINEERING]`, `mustNotInclude: [NATURE_AND_ADVENTURE]`). Its header describes the 25-value taxonomy. The ratchet
->    gains a positive confirmation that the two new names appear, unflagged, in the definitions and boundaries. The live corpus run
->    is reported in the story and never gates CI (AD-44 Rule 10).
+> 15. The golden category corpus (`event-category-golden-corpus.fixtures.ts`) gains fictional fixtures for the new routings. Its header
+>    describes the 25-value taxonomy. The ratchet gains a positive confirmation that the two new names appear, unflagged, in the
+>    definitions and boundaries. The live corpus run is reported in the story and never gates CI (AD-44 Rule 10).
 >
 > *(Deploy order)*
 > 16. **The web does not offer the new values as inputs in this pull request.** One exported constant (proposed:
@@ -363,15 +298,11 @@ epic's own style (the SDL and locale criteria joined into one bullet), so "AC n"
 > **So that** the filters are right for events that exist now, not only for new posts.
 >
 > **Acceptance Criteria:**
-> 1. **Targets (narrow, active events only).** A pure function in `packages/domain` with one exported cue list picks an ACTIVE event
->    (`selectActiveEventIds`, the AD-58 / Story 0.55 definition) into one of three groups from its stored fields only (event name,
->    description, schedule titles; no caption): (G1) `types` has `COMPETITION` and the text has a participatory cue (fun run, fun walk,
->    fun bike, funbike, gowes, jalan sehat, senam, zumba, aerobik, yoga bersama, hiking, pendakian, trekking, camping, kemah, bersih
->    pantai, clean up); (G2) `categories` has `FAMILY_AND_KIDS` and the text has a parenting cue (parenting, pengasuhan, ibu hamil,
->    kehamilan, MPASI, tumbuh kembang, ibu dan bayi, menyusui, ayah bunda, prenatal, newborn); (G3) `categories` has
->    `SCIENCE_AND_ENGINEERING` and the text has a nature cue (alam, hiking, pendakian, camping, kemah, gua, caving, pengamatan burung,
->    bird watching, stargazing, mangrove, hutan, konservasi, lingkungan, outdoor). Matching is whole-word, case-insensitive; tests use
->    fictional names only. An event with an accepted moderator correction is excluded and counted.
+> 1. **Targets (narrow, active events only).** A pure function in `packages/domain` picks an ACTIVE event (`selectActiveEventIds`, the
+>    AD-58 / Story 0.55 definition) into one of three groups from its stored fields only (event name, description, schedule titles; no
+>    caption): (G1) `types` has `COMPETITION` and the text points to a participatory activity; (G2) `categories` has `FAMILY_AND_KIDS`
+>    and the text points to parenting content; (G3) `categories` has `SCIENCE_AND_ENGINEERING` and the text points to a nature event.
+>    Tests use fictional names only. An event with an accepted moderator correction is excluded and counted.
 > 2. **The read** reuses Story 11.15's reader (`apps/backend/scripts/layer2-reread.ts`, local `claude -p`, the production request
 >    builder, blurred full-resolution images where a link still works, the curator-caption rule, `--max-total-usd`, resumable) in a new
 >    targets mode that reads only the source posts of the target events and writes to a **new** answers folder. The answer files gain
@@ -497,17 +428,16 @@ value the API rejects; nothing is written to production without the owner's go-a
 ## 6. Risks
 
 - **R1 Multi-event collapse after a prompt change (high impact, the main risk).** A schema field or rule added to the one-call
-  extraction once collapsed a multi-event flyer to one event in 17 to 50% of runs (2026-11-10). Here the schema grows by three enum
-  values and the system text by one type sentence and three boundary lines. Mitigation: the gate (AC 12) with multi-event posts in
-  the set and six or more interleaved runs; fall back to gating the halves separately (AC 13).
+  extraction once collapsed multi-event flyers (2026-11-10). Here the schema grows by three enum values and the system text by the
+  new definitions and boundaries. Mitigation: the gate (AC 12) with multi-event posts in the set; fall back to gating the halves
+  separately (AC 13).
 - **R2 Tag drift on existing kinds.** New boundaries could pull ordinary sport or family events away from `COMPETITION`,
   `SPORTS_AND_FITNESS` or `FAMILY_AND_KIDS`. Mitigation: the gate reports false moves (AC 12); the golden corpus keeps its existing
   fixtures green.
 - **R3 The first Postgres enum migration: retired.** Not needed (2.2). Residual risk: a later developer edits `eventTypeEnum`
   believing it backs the column; the comment (AC 5) and IDEA-261221-4o1 cover it.
-- **R4 The highlight ladder.** A wrong ladder for `ACTIVITY` would headline a doorprize over the race pack. Mitigation: the row is
-  decided here (4.1) and pinned by tests; existing types are pinned unchanged. A later ladder change bumps `HIGHLIGHT_RULES_VERSION`
-  as AD-59 requires.
+- **R4 The highlight ladder.** A wrong ladder for `ACTIVITY` would headline the wrong item. Mitigation: the row is pinned by tests;
+  existing types are pinned unchanged. A later ladder change bumps `HIGHLIGHT_RULES_VERSION` as AD-59 requires.
 - **R5 Deploy skew (web before API).** Without the hold, the web offers the new values as filter and correction inputs for about 3
   minutes before the API accepts them, and `check:graphql-skew` does not see enum values in variables. Mitigation: AC 16 of 11.27 and
   Story 11.28 after the deploy. The reverse direction (API returns a value the web cannot label) cannot happen: the labels ship in the
@@ -559,12 +489,10 @@ Assumptions 3, 4, 6, 8 and 12 were not put to the owner one by one and stay open
    (QR), so the taxonomy no longer waits for the QR memory gate.
 4. **The web hold** (`HELD_INPUT_ENUM_VALUES`) in 11.27 and its removal in 11.28, as the way to honour "web after API" when one
    shared enum feeds both. The alternative is to accept a 3-minute window in which a visitor who picks a new chip gets an error once.
-5. **The `ACTIVITY` highlight row and precedence** (section 4.1): ladder inclusions, prize, free, promo, performers; people label
-   "Bersama"; doorprize ranked first; precedence after `COMPETITION`, before `PERFORMANCE`.
+5. **The `ACTIVITY` highlight row and precedence** (section 4.1): its own row, after `COMPETITION` in precedence.
 6. **No `HIGHLIGHT_RULES_VERSION` bump** in 11.27 (no stored event carries `ACTIVITY` before the deploy; a bump would rewrite every
    active event's version for no visible change). The backfill composes the new highlight for the events it retypes.
-7. **The science boundary** (`nature-vs-science`): research seminars, conferences and science expos stay `SCIENCE_AND_ENGINEERING`
-   even on ecology or astronomy; public nature walks, stargazing nights and environment classes are `NATURE_AND_ADVENTURE` only.
+7. **The science boundary** (`nature-vs-science`) between research events and public nature events.
 8. **The type sentence lives in `EVENT_TYPE_BOUNDARIES`** in the definitions file and is rendered into the types line of both
    prompts (not into the category glossary, so the model does not read a type rule among categories).
 9. **Backfill reader = Claude via Story 11.15's reader** (the brief's "same mechanism"), not a Gemini re-run. A Gemini reader would be

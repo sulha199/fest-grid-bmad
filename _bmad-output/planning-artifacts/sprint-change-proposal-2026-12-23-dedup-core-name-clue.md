@@ -12,35 +12,27 @@ report; no MVP change, no migration, no prompt change).
 
 ## 1. Issue summary
 
-The post-extraction call (AD-60, Story 11.4) returns a **core event name** per event: the name without activity words ("registration",
-"race pack", "announcement"), side activities and "Day N", keeping the year, edition, series name and distance class. Older events got
+The post-extraction call (AD-60, Story 11.4) returns a **core event name** per event (a matching input, never shown). Older events got
 one from the code rule of Story 11.11 (`deriveCoreEventName`). The owner reads it as a stronger "is this the same event" clue than the
-raw name, which carries the post's framing ("Pendaftaran ...", "Last call ...", "Day 2 ...").
+raw name, which carries the post's framing.
 
 Checked in this run (file references re-verified on `fe18827a`):
 
-1. **The ordinary dedup path reads only the raw `event_name`.** `apps/backend/src/lib/events/match-event-to-existing.ts`,
-   `findMatchingEvent` (lines 131 to 152): `event_name % :raw`, `similarity > 0.3` (`NAME_SIMILARITY_FLOOR`), the ±2-day window
-   (`DATE_WINDOW_DAYS`) or a shared link within ±90 days, the same-source-post guard, `LIMIT 20` (`CANDIDATE_LIMIT`, which counts
-   event×schedule rows, not events).
-2. **The core name is read only on the race-pack path** (Story 11.10): `findRacePackMatch` (lines 167 to 202) with
-   `buildRacePackNameCondition` (209 to 211) and `selectRacePackNameInput` (`packages/domain/src/events/race-pack-match.ts`); the
-   candidate name is `COALESCE(NULLIF(core_event_name, ''), event_name)`; `decideMatchTier` still gets the raw names for the
-   contradiction and promotion checks (the precedent this proposal follows).
+1. **The ordinary dedup path reads only the raw `event_name`** (`apps/backend/src/lib/events/match-event-to-existing.ts`,
+   `findMatchingEvent`).
+2. **The core name is read only on the race-pack path** (Story 11.10): `findRacePackMatch` with `buildRacePackNameCondition` and
+   `selectRacePackNameInput` (`packages/domain/src/events/race-pack-match.ts`).
 3. **The Epic 13 readiness report states the opposite.** `epic-readiness/epic-13-readiness.md` ("What exists today", row "Dedup
    matcher") says the matcher "already uses `COALESCE(NULLIF(core_event_name, ''), event_name)` as the name input". That holds for the
    race-pack search only. A correction note is added to the report (section 4.6).
-4. **Score and tiers** (`packages/domain/src/events/match-scoring.ts`): organizer 0.40 + shared link 0.20 + mean(name similarity, date
-   closeness) × 0.25 + venue 0.15; `high` ≥ 0.75, `mid` ≥ 0.45; `decideMatchTier` (596 to 637) adds the mid-to-high promotion (same start
-   date, organizer or link, no venue conflict, `areNamesAutoLinkable`) and the stub repeat; outside the date window a `high` is capped to
-   `mid`.
+4. **Tiers** (`packages/domain/src/events/match-scoring.ts`, `decideMatchTier`): each pair gets `high`, `mid` or `low`.
 5. **Effects** (`write-ingestion-decision.ts`): `high` = enrich in place (overwrite and prune, not undoable, no `event_merges` row);
    `mid` = a new event plus one `event_match_candidates` row for a moderator or the AI reviewer (AD-45); `low` = a new event. The
    `event_dedup_decision` line carries numbers only (`build-dedup-decision-log.ts`).
-6. **Other readers of the raw name:** the backlog drain and `evaluateBacklogRow` (`apps/backend/src/lib/events/drain-match-backlog.ts`,
-   lines 60 to 62: `similarity(new.event_name, candidate.event_name)`), the AI review export (`dedup-review-export.ts`, through
-   `evaluateBacklogRow`), the AI floor (`namesContradictForReview`), and the moderator re-extract preview and Apply
-   (`build-reextraction-preview.ts`, `apply-post-reextraction.ts`, through `evaluateIngestionMatch` / `findMatchingEvent`).
+6. **Other readers of the raw name:** the backlog drain and `evaluateBacklogRow` (`apps/backend/src/lib/events/drain-match-backlog.ts`),
+   the AI review export (`dedup-review-export.ts`, through `evaluateBacklogRow`), the AI floor (`namesContradictForReview`), and the
+   moderator re-extract preview and Apply (`build-reextraction-preview.ts`, `apply-post-reextraction.ts`, through
+   `evaluateIngestionMatch` / `findMatchingEvent`).
 7. **The index exists:** `idx_events_core_event_name_trgm` (partial GIN trigram, `deleted_at IS NULL`, migration 0106). Admission through
    the core name needs **no migration**.
 8. **Real `activity_type` values** (`packages/domain/src/events/extraction-facts.ts`, `ACTIVITY_TYPES`, the frozen post-extraction
@@ -48,17 +40,16 @@ Checked in this run (file references re-verified on `fe18827a`):
    The column is plain `text` (no CHECK); the Story 11.11 code rule never writes `NONE` and writes `null` when no cue word matched, so
    stored values are `null` (old events without a cue), a code-rule type (old events with a cue), or a model value (new posts).
 9. **Coverage** (story files 11.11 and 11.15): of 1,233 active events, 257 had a core name before Story 11.11 and all had one after
-   (about 976 from the code rule, so most old cores equal the raw name); layer 2 (11.15) filled 0 (it fills only empty ones; a wrong
-   code-rule core is never corrected); the code rule is about 73% right on its test set. The fill rate of the model's core on new posts
-   since 2026-12-16 is **unknown**.
+   (about 976 from the code rule); layer 2 (11.15) filled 0 (it fills only empty ones; a wrong code-rule core is never corrected). The
+   fill rate of the model's core on new posts since 2026-12-16 is **unknown**.
 10. **Rule 7 governs every value here:** AD-30 Rule 7's 2026-10-12 amendment says "changing any value below is a spine amendment, not a
     code-only edit". This change needs a spine amendment (section 4.4).
 
 ### Owner decisions (2026-12-23, recorded as given)
 
 - **D1: the core-name lift is capped at `mid` in stage 1.** The core name adds recall into the moderator and AI-review queue; it never
-  alone lifts a pair to `high` (auto-link, enrich in place, not undoable). Reason: in the POC (findings 12.16) the same core name linked
-  4 of 9 programme siblings (same account, same date, same place); without the cap such a pair scores 0.40 + 0.15 + 0.25 = 0.80, `high`.
+  alone lifts a pair to `high` (auto-link, enrich in place, not undoable). Reason: in the POC (findings 12.16) the same core name also
+  joined programme siblings that are separate events.
 - **D2: a registration or announcement post versus its main event: ideally ONE event (merged), but the data is checked before the rule
   is fixed.** This is the open contradiction between the AD-30 deadline-post rule (BUG-063: a deadline post and a race-day post of one
   event are expected weeks apart and should become one event) and PRD 3.20 / AD-63 (an activity type other than `NONE` puts that event
@@ -90,19 +81,10 @@ Checked in this run (file references re-verified on `fe18827a`):
 
 ### 2.2 What the core clue can and cannot change (arithmetic from the code)
 
-The name enters the score only through `mean(nameSimilarity, dateCloseness) × 0.25`, so a perfect name adds at most 0.125 over a
-name at similarity 0. Two consequences decide the design:
-
-- **The main effect is admission, not score.** Today a pair whose raw names have trigram similarity at or below 0.3 is never a
-  candidate. Same account and same day give 0.40 + 0.125 × (1 + s) ≥ 0.525, so any such pair admitted by the core name lands in
-  `mid`. The shadow log therefore records `coreAdmitted` separately from a tier change.
-- **For pairs already admitted, the core rarely moves the tier**: same account, same day and a venue match is `high` from a raw
-  similarity of 0.6 (0.675 + 0.125 × s ≥ 0.75), and `mid` below it. A core lift from `mid` to `high` is exactly what D1 forbids.
-
-So the benefit of stage 1 is concentrated in pairs whose raw names differ a lot. Many of those differ *because* one side is a
-registration, announcement or pickup post, which is the activity-mismatched class that stage 1 excludes (D2). The expected stage-1
-benefit is therefore modest until Story 11.32 routes that class; the shadow log counts how many would-lift pairs each gate refused
-(`coreGate`), which measures it.
+The clue mainly changes which existing events are considered for a new event, and rarely the tier of a pair that is already
+considered; a lift from `mid` to `high` is exactly what D1 forbids. Much of the possible gain sits in the activity-mismatched class
+that stage 1 excludes (D2), so the expected stage-1 benefit is modest until Story 11.32 routes that class; the shadow log
+(`coreAdmitted`, `coreGate`) measures it.
 
 ### 2.3 Artifact conflicts
 
@@ -129,12 +111,11 @@ approval, per-step go-ahead); (5) the D2 route of Story 11.32 is applied by the 
 
 **Alternatives weighed and rejected:**
 
-1. *Replace the raw name with the core everywhere.* Loses the raw discriminator for programme siblings ("Umbrella – Workshop" vs
-   "Umbrella – Concert" share the core); POC finding 11.21 (`poc/registration-extraction/findings.md`) showed the model rewrote plain names in 6 of 13 controls; and the
-   promotion's digit and bracket rules work on the raw text.
-2. *An exact-core auto-merge rule like the stub repeat.* POC finding 11.21 concluded an exact key is not enough (2 of 15 activity items missed their main event on near names); the same core across
+1. *Replace the raw name with the core everywhere.* Loses what the raw name tells apart (programme siblings share a core); POC finding
+   11.21 (`poc/registration-extraction/findings.md`) argued against it.
+2. *An exact-core auto-merge rule like the stub repeat.* POC finding 11.21 concluded an exact key is not enough; the same core across
    editions of a series or across a programme is a LINK signal for Epic 13, not a duplicate proof. Kept as an optional stage 2 backlog
-   idea (`IDEA-261223-roc`) that needs data first (at least 10 real duplicates stuck at `mid`).
+   idea (`IDEA-261223-roc`) that needs data first.
 3. *Decide D2 in code now* (merge or link activity-mismatched pairs). Rejected by the owner (D2): data first.
 4. *Fold the measurement into Story 11.31.* Rejected: 11.31 waits weeks for the shadow log, while the D2 answer is needed before Story
    13.1 is created (AD-63 Q1) and costs one read-only run. Hence its own slice L11 (OPEN Q-i).
@@ -148,45 +129,21 @@ measurement (section 5).
 ### 4.1 The rule (what Story 11.30 builds; recorded here so the shadow tests exactly this)
 
 One pure helper in `packages/domain` (proposed `decideMatchTierWithCoreName`, in or beside `match-scoring.ts`) takes today's
-`MatchDecisionInput` plus the two core names, the two activity types and `coreNameSimilarity`, and returns today's decision (unchanged)
-and the with-clue decision.
+`MatchDecisionInput` plus the two core names and the two activity types, and returns today's decision (unchanged) and the with-clue
+decision (AD-30 Rule 7, planned rule B).
 
-- **Core input per side:** `trim(core)`; when null or empty, the raw name (as Story 11.10).
-- **`coreNameSimilarity`:** `similarity(COALESCE(NULLIF(cand.core_event_name, ''), cand.event_name), COALESCE(NULLIF(trim(new.core), ''), new.event_name))` (pg_trgm, the same function as today's name signal).
-- **Gates (all must hold, else the with-clue decision equals today's; the first failing gate is logged as a code):**
-  - (a) `short-core`: `normalizeEventNameForMatch(core)` has at least 2 tokens on both sides (rejects a bare city, a bare year, one word);
-  - (b) `contradiction`: `namesContradict` is false on the raw pair **and** on the core pair (digits such as 5K vs 10K, "Day 1" vs
-    "Day 2" in the raw name, contradicting bracket qualifiers);
-  - (c) `activity-mismatch`: both activity types are null, empty or `NONE`, or both are equal after trim and upper case (this also closes
-    the Story 11.10 deferred finding about exact-case compares, `deferred-work.md`); `REGISTRATION` or `ANNOUNCEMENT` (or any other
-    non-`NONE` type) against null or `NONE` fails in stage 1 (D2);
-  - (d) `no-anchor`: `organizerMatch || sharedLink || venueMatch`;
-  - (e) `outside-window`: the pair has a schedule inside `DATE_WINDOW_DAYS` (a candidate admitted only by the 90-day shared-link path
-    keeps today's decision and its `mid` cap).
-- **Score with the clue:** name input = `max(rawSimilarity, coreNameSimilarity)`; everything else as today. The mid-to-high promotion
-  and the stub repeat read the **raw names and the raw similarity**, exactly as today.
-- **Cap (D1):** `final tier = max(todayTier, min(withClueTier, mid))`. It never lowers today's tier and the clue can never make, or help
-  make, a `high`: this also covers the indirect path where the clue lifts a `low` to `mid` and the raw names would then pass the
-  mid-to-high promotion. (The analyst's wording "recompute with the raw similarity: not high, then cap" is the same rule for the direct
-  path; the formula closes the indirect one.)
-- **Candidate search with the clue:** the raw leg stays (`event_name % :raw`, floor 0.3), plus the core leg built by the existing
-  `buildRacePackNameCondition(:newCore)` (bare indexed columns left of `%`; an empty candidate core falls back to its raw name), floor
-  0.3 on `coreNameSimilarity`; same date and link admission, same exclusions; ordered by the greater of the two similarities, then
-  `created_at`, then `id`; **the limit of 20 counts events, not event×schedule rows** (closes the Story 11.10 deferred finding for this
-  query).
-- **Switch off = today, byte for byte.** With `DEDUP_CORE_NAME_CLUE` off, today's query (its row-based limit included) and today's
-  `decideMatchTier` call produce the decision that is used. The core leg runs as a **separate read-only query inside a savepoint**
-  (a failed statement aborts a whole Postgres transaction; the savepoint keeps a shadow failure from aborting the ingestion), and any
-  shadow error is caught and logged as `coreGate: 'shadow-error'`. Changes to the analyst's design, both needed for byte identity: the
-  per-event limit applies only to the with-clue query, and the shadow query is separate rather than an `OR` leg on today's query.
-- **Never changes:** weights, thresholds, `MID_PROMOTION_MAX_DAY_DIFF = 0`, `MID_PROMOTION_NAME_SIMILARITY`, stub repeat, the
-  same-source-post guard, `DATE_WINDOW_DAYS`, `SHARED_LINK_DATE_WINDOW_DAYS`, the race-pack path (`findRacePackMatch`, which already
-  reads the core).
+- **Cap (D1):** the with-clue decision never lowers today's tier and the clue can never make, or help make, a `high`, directly or
+  through another rule.
+- **Switch off = today, byte for byte.** With `DEDUP_CORE_NAME_CLUE` off, today's query and today's `decideMatchTier` call produce the
+  decision that is used. The with-clue search runs as a **separate read-only query inside a savepoint** (a failed statement aborts a
+  whole Postgres transaction; the savepoint keeps a shadow failure from aborting the ingestion), and any shadow error is caught and
+  logged as `coreGate: 'shadow-error'`.
+- **Never changes:** the race-pack path (`findRacePackMatch`, which already reads the core) and the same-source-post guard.
 - **Log (numbers and codes only, AD-60 Rule 5, AD-30 Rule 7 observability):** the `event_dedup_decision` line gains `shadowTier`
   (`high | mid | low | none`), `shadowCandidateEventId` (an id; set when the clue would pick another candidate), `coreNameSimilarity`
-  (number or null), `coreAdmitted` (the candidate was admitted only by the core leg), `coreLift` (the with-clue tier is above the used
-  tier, or the candidate differs), `coreGate` (`short-core | contradiction | activity-mismatch | no-anchor | outside-window |
-  shadow-error | null`), `coreNameClue` (`off | on`). No name, core name or account id.
+  (number or null), `coreAdmitted` (the candidate was found only through the core name), `coreLift` (the with-clue tier is above the
+  used tier, or the candidate differs), `coreGate` (a reason code, `shadow-error` or null), `coreNameClue` (`off | on`). No name, core
+  name or account id.
 
 ### 4.2 Stories (applied to `epics.md`)
 
@@ -205,22 +162,19 @@ text below is what `epics.md` carries.
 > **Acceptance Criteria:**
 >
 > 1. **Given** one pure helper in `packages/domain` (proposed `decideMatchTierWithCoreName`), **then** it returns today's
->    `decideMatchTier` decision unchanged and the with-clue decision of the proposal's section 4.1: core input `trim(core)` else raw;
->    gates (a) to (e) with the first failing gate as a code; name input `max(raw, core)` similarity; promotion and stub repeat on the
->    raw names and raw similarity; final tier `max(todayTier, min(withClueTier, mid))`. Weights, thresholds,
->    `MID_PROMOTION_MAX_DAY_DIFF`, stub repeat, the windows and the race-pack path are unchanged. [AD-30 Rule 7, planned rule B]
+>    `decideMatchTier` decision unchanged and the with-clue decision of the proposal's section 4.1, with the first failing check as a
+>    code; the race-pack path is unchanged. [AD-30 Rule 7, planned rule B]
 > 2. **Given** `DEDUP_CORE_NAME_CLUE` is off (the default), **when** an event is ingested, **then** the decision used (tier, candidate,
 >    score, every signal and the write) is identical to today's: a ratchet test runs the fixture set through today's code path and the
 >    new one and compares the used decision field by field; today's candidate query, including its row-based limit, is not edited.
 > 3. **And** with the switch off, the with-clue decision is still computed (a separate read-only core-leg query in a savepoint) and
 >    logged; a failure there is caught, logged as `coreGate: 'shadow-error'`, and never aborts or changes the ingestion (test: a forced
 >    shadow failure leaves the ingestion result and its transaction intact).
-> 4. **Given** the switch is on, **then** the candidate query has the raw leg and the core leg (`buildRacePackNameCondition`, moved to a
->    shared name and reused; bare columns left of `%`), counts candidates per event before the limit of 20, and the with-clue decision is
->    the one used. A test reads the SQL the query runs and proves both legs keep bare indexed columns left of `%`.
+> 4. **Given** the switch is on, **then** the candidate query also finds events through the core name (`buildRacePackNameCondition`,
+>    moved to a shared name and reused), and the with-clue decision is the one used. A test reads the SQL the query runs and proves it
+>    keeps bare indexed columns left of `%`.
 > 5. **And** the clue never produces `high`: a property test over generated inputs asserts `final tier ≤ max(todayTier, mid)`; named
->    tests cover the D1 case (same account, same day, same place, same core, different raw names: `mid`, not `high`) and the indirect
->    case (the clue lifts `low` to `mid` and the raw names pass `areNamesAutoLinkable`: still `mid`).
+>    tests cover the D1 case (programme siblings: `mid`, not `high`) and the indirect case (still `mid`).
 > 6. **And** the `event_dedup_decision` line gains `shadowTier`, `shadowCandidateEventId`, `coreNameSimilarity`, `coreAdmitted`,
 >    `coreLift`, `coreGate` and `coreNameClue`, numbers, ids and codes only; a test fails if a name, a core name or an account id
 >    appears in the line. [AD-60 Rule 5]
@@ -237,12 +191,9 @@ text below is what `epics.md` carries.
 >    runs the matcher (the Ingestor and the Lambdas that run the re-extract preview and Apply, found by a search and listed in the
 >    story), defaults to `'false'` (`process.env.DEDUP_CORE_NAME_CLUE || 'false'`, the `TIER_MERGE_ENABLED` pattern), and the deploy job
 >    passes the repository variable (`ci.yml`); an infrastructure test pins each Lambda's default.
-> 10. **And** local-Postgres integration tests with fictional fixtures cover: programme siblings (same account, date and place, same core,
->     different raw activity words: at most `mid`); a daily series ("Day 1" vs "Day 2" raw, same core: no lift, contradiction); morning
->     and evening sessions (bracket qualifiers: no lift); a generic one-word core (no lift); an activity mismatch (`REGISTRATION` vs
->     `NONE`: no lift, code `activity-mismatch`); null and empty cores (raw fallback, identical to today when core equals raw on both
->     sides); a shared-link candidate 30 days away (no lift, code `outside-window`); a case-variant activity type (`registration` vs
->     `REGISTRATION`: compatible).
+> 10. **And** local-Postgres integration tests with fictional fixtures cover the cases named in the story, including programme siblings
+>     (at most `mid`), an activity mismatch (no lift, code `activity-mismatch`) and null and empty cores (identical to today when core
+>     equals raw on both sides).
 > 11. **And** `packages/domain` stays at 100% coverage; `docs/infrastructure/7-event-dedup.md` (the clue, the switch, the new log fields,
 >     a Logs Insights query for `coreLift` and `coreGate` counts, the evaluation mode), `diagrams/event-dedup-flow.html` and its status
 >     section, and `project-rules/backend-database.md`'s dedup note are updated; AD-30's `[PLANNED: Story 11.30]` marks become `[BUILT,
@@ -258,17 +209,16 @@ text below is what `epics.md` carries.
 >
 > **Acceptance Criteria:**
 >
-> 1. **Given** the shadow log of Story 11.30 after one to two weeks and the evaluation-mode list, **then** a sample of up to **30** pairs
->    with `coreLift: true` plus up to **10** controls (pairs the gates refused, programme- and series-shaped) is drawn with a fixed seed
->    and labelled by the owner **before** any tier, score or gate code is read: SAME EVENT, DIFFERENT EVENT, UNSURE. The labels file
->    lives in a gitignored `private/` folder with the post URLs; its sha256 is written in the story file before the scores are opened.
-> 2. **And** the switch may go on only when: at least 2 of 3 labelled lifted pairs are SAME EVENT; zero lifted pairs could reach `high`
->    (guaranteed by design, still checked in the log: no `tier = high` with `coreLift: true`); the projected added `mid` suggestions are
->    at most 5 a day on average over the shadow period; Story 11.32's fill-rate gate passed; and the owner gives the go-ahead (OPEN Q-b).
->    The result and the counts (never URLs, captions or names) are recorded in the story file.
+> 1. **Given** the shadow log of Story 11.30 after one to two weeks and the evaluation-mode list, **then** a sample of pairs with
+>    `coreLift: true` plus controls is drawn with a fixed seed and labelled by the owner **before** any tier, score or gate code is read:
+>    SAME EVENT, DIFFERENT EVENT, UNSURE. The labels file lives in a gitignored `private/` folder with the post URLs; its sha256 is written
+>    in the story file before the scores are opened.
+> 2. **And** the switch may go on only when the labelled sample meets the pass bar, no lifted pair reached `high` in the log, the
+>    projected added `mid` suggestions stay within the bar, Story 11.32's fill-rate check passed, and the owner gives the go-ahead (OPEN
+>    Q-b). The result and the counts (never URLs, captions or names) are recorded in the story file.
 > 3. **And** the switch goes on by the owner setting the repository variable `DEDUP_CORE_NAME_CLUE=true` and redeploying (no code change,
 >    the `STAGE_WRITES_ENABLED` precedent); a status pull request records it. The AI floor clause of Story 11.30 AC 7 stays until
->    moderators have accepted at least 10 core-lifted pairs (OPEN Q-f).
+>    moderators have accepted enough core-lifted pairs (OPEN Q-f).
 > 4. **And** after the switch is on, a backlog scan of old pairs (a write mode beside 11.30's evaluation mode) writes one
 >    `event_match_candidates` suggestion per newly `mid` pair, never a merge: dry run first, `--apply --expect-plan <fingerprint>` bounds
 >    approval, a per-step go-ahead from the owner after the counts are shown, the writer credential from the Lambda environment, a
@@ -288,15 +238,14 @@ text below is what `epics.md` carries.
 >
 > 1. **Given** a read-only script (proposed `apps/backend/scripts/measure-core-name-dedup.ts`) that runs in `runInReadOnlyTransaction`,
 >    refuses a role that cannot bypass row level security (`assertRoleBypassesRls`), selects active events with
->    `buildActiveEventCondition`, and compares names only through the domain functions (`normalizeEventNameForMatch`, `namesContradict`,
->    `minScheduleDayDifference`, `hasVenueMatch`, `hasSharedEventLink`), **then** it prints the measurements M1 and M2 of the proposal's
->    section 7 as counts only.
+>    `buildActiveEventCondition`, and compares names only through the domain functions, **then** it prints the measurements M1 and M2 of
+>    the proposal's section 7 as counts only.
 > 2. **And** the sample step writes two files outside the repository or in a gitignored `private/` folder: a labels file (index, both
 >    post URLs, both event names; no score, relationship or tier) and a scores file (index plus the relationship columns); the owner
 >    labels SAME, ACTIVITY, UNRELATED or UNSURE in the labels file first, the story records its sha256, then the scores file is opened.
 > 3. **And** the decision rule of section 7 is applied as written; the story records the route (NOT MATERIAL, LEAVE SEPARATE, MERGE, LINK
->    or BOTH with its class), the counts and the fill-rate gate (core filled on at least 90% of events created in the last 7 days), and
->    names the document changes the route requires (section 7); it does not edit them.
+>    or BOTH with its class), the counts and the fill-rate check, and names the document changes the route requires (section 7); it
+>    does not edit them.
 > 4. **And** the owner runs the script through the approved read-only route (`backup_ro` through the GitHub runner, or a local read-only
 >    role with BYPASSRLS) with a per-step go-ahead; the pipeline session never connects to production. Tests on local Postgres with
 >    fictional fixtures cover every count and every relationship class; no file under `apps/` other than the script and its test changes.
@@ -307,40 +256,29 @@ text below is what `epics.md` carries.
 
 Appended to the end of the **Matching** bullet (after "An event absorbs at most one item per post."):
 
-> **(Amended 2026-12-23, CC-261223-ed3) [PLANNED: Epic 11, Stories 11.30 to 11.32; not yet built]** The core event name (the name
-> without activity words such as "registration" or "Day 2", Section 3.8; a matching input, never shown) also counts as a name clue: an
-> existing event is also considered when its core name is similar to the new event's, and the score uses the better of the two name
-> similarities. The core name can lift a pair at most to a suggested match for a moderator (mid), never to an automatic link; it counts
-> only when the core name has at least two words, neither name contradicts the other (different numbers or bracketed qualifiers), both
-> events have the same activity type, the account, a link or the venue also match, and the dates are within the 2-day window. It ships
-> switched off with its decisions logged, and is switched on only after the owner has labelled a sample. Whether a registration or
-> announcement post and its main event are one event (merged) or an activity group (Section 3.20) is decided by a read-only data check
-> before this clue covers such pairs.
+> **(Amended 2026-12-23, CC-261223-ed3) [PLANNED: Epic 11, Stories 11.30 to 11.32; not yet built]** The core event name (Section 3.8;
+> a matching input, never shown) also counts as a name clue. The core name can lift a pair at most to a suggested match for a moderator
+> (mid), never to an automatic link. It ships switched off with its decisions logged, and is switched on only after the owner has
+> labelled a sample. Whether a registration or announcement post and its main event are one event (merged) or an activity group
+> (Section 3.20) is decided by a read-only data check before this clue covers such pairs.
 
 ### 4.4 Architecture spine, AD-30 Rule 7 (applied, marked PLANNED)
 
 A new bullet after the CC-261124-vjh planned amendment of AD-30:
 
 > *   **Planned amendment, CC-261223-ed3 (2026-12-23; owner decisions D1 and D2), Epic 11 (Stories 11.30, 11.31, 11.32); NOT YET
->     BUILT. Rule 7, rule B "core-name clue" `[PLANNED: Story 11.30, switch decided by Story 11.31]`:** (1) *Admission:* with the clue
->     on (or computed in shadow), the candidate query also admits an event whose core name, else raw name, is trigram-similar to the new
->     event's core name, else raw name, through the race-pack name leg (bare columns left of `%`), floor 0.3, the same date and link
->     admission and exclusions; candidates are counted per event before the limit of 20. With the switch off, the query and its
->     row-based limit are today's. (2) *Name signal:* the score's name input is `max(raw similarity, core similarity)` when the gates
->     hold. (3) *Gates (all):* normalised core of at least two tokens on both sides; `namesContradict` false on the raw and the core
->     pair; activity types compatible (both null, empty or `NONE`, or equal after trim and upper case); `organizerMatch || sharedLink ||
->     venueMatch`; inside `DATE_WINDOW_DAYS`. (4) *Cap (D1):* final tier = `max(today's tier, min(tier with the clue, mid))`; the
->     mid-to-high promotion and the stub repeat read the raw names and raw similarity as today; the clue never makes or helps make a
->     `high`. (5) *Unchanged:* weights, thresholds, `MID_PROMOTION_MAX_DAY_DIFF = 0`, stub repeat, the same-post guard, both windows, the
->     race-pack path. (6) *One helper* in `packages/domain` serves ingestion, the drain and `evaluateBacklogRow`, the AI review export and
->     the re-extract preview and Apply. (7) *Switch* `DEDUP_CORE_NAME_CLUE`, default off; off = the decision used is identical to today
->     (ratchet test); the with-clue result is logged as numbers and codes on `event_dedup_decision` (`shadowTier`, `coreNameSimilarity`,
->     `coreAdmitted`, `coreLift`, `coreGate`); on only after Story 11.31's blind sample and the owner's go-ahead. (8) *Activity-mismatched
->     pairs* (a `REGISTRATION` or `ANNOUNCEMENT` event against its main event): no lift until Story 11.32's read-only data check routes
->     them (merge, link, or both by class); that route amends this rule, AD-63 Rules 2 and 6 and PRD Sections 3.7 and 3.20 as the
->     proposal's section 7 says. (9) *A same core name is not a duplicate proof:* across editions, a series or a programme it is a link
->     signal (AD-63), never an automatic merge on its own; an exact-core promotion to `high` is backlog idea IDEA-261223-roc and needs at
->     least 10 real duplicates stuck at `mid` first.
+>     BUILT. Rule 7, rule B "core-name clue" `[PLANNED: Story 11.30, switch decided by Story 11.31]`:** (1) *Admission and name signal:*
+>     with the clue on (or computed in shadow), the pipeline also considers existing events through the core name and uses it in the
+>     decision when its checks hold. With the switch off, the query is today's. (2) *Cap (D1):* the clue never makes or helps make a
+>     `high`. (3) *Unchanged:* the same-post guard and the race-pack path. (4) *One helper* in `packages/domain` serves ingestion, the drain
+>     and `evaluateBacklogRow`, the AI review export and the re-extract preview and Apply. (5) *Switch* `DEDUP_CORE_NAME_CLUE`, default
+>     off; off = the decision used is identical to today (ratchet test); the with-clue result is logged as numbers and codes on
+>     `event_dedup_decision` (`shadowTier`, `coreNameSimilarity`, `coreAdmitted`, `coreLift`, `coreGate`); on only after Story 11.31's
+>     blind sample and the owner's go-ahead. (6) *Activity-mismatched pairs* (a `REGISTRATION` or `ANNOUNCEMENT` event against its main
+>     event): no lift until Story 11.32's read-only data check routes them (merge, link, or both by class); that route amends this rule,
+>     AD-63 Rules 2 and 6 and PRD Sections 3.7 and 3.20 as the proposal's section 7 says. (7) *A same core name is not a duplicate
+>     proof:* across editions, a series or a programme it is a link signal (AD-63), never an automatic merge on its own; an exact-core
+>     promotion to `high` is backlog idea IDEA-261223-roc.
 
 ### 4.5 AD-63 (applied, a dated note)
 
@@ -358,10 +296,9 @@ A bullet after AD-63's Status:
 
 Under "What exists today", a note after the table:
 
-> **Correction (2026-12-23, CC-261223-ed3):** the row "Dedup matcher" overstates the code. `COALESCE(NULLIF(core_event_name, ''),
-> event_name)` and the core-name trigram index are used by the race-pack search (`findRacePackMatch`, Story 11.10) only; the ordinary
-> search (`findMatchingEvent`), the drain, the AI review export and the AI floor read the raw `event_name`. Planned Story 11.30 adds the
-> core name as a capped clue. Q1 for `REGISTRATION` and `ANNOUNCEMENT` events waits for Story 11.32's data check.
+> **Correction (2026-12-23, CC-261223-ed3):** the row "Dedup matcher" overstates where the core name is read today: only the race-pack
+> search (Story 11.10) uses it. Planned Story 11.30 adds the core name to the dedup decision (AD-30 Rule 7). Q1 for `REGISTRATION` and
+> `ANNOUNCEMENT` events waits for Story 11.32's data check.
 
 The table row itself is not rewritten (the report is a dated record).
 
@@ -403,16 +340,13 @@ switch; D2 is decided on data, and AD-63 Q1 is answered for registration and ann
 ## 6. Risks
 
 - **R1 Auto-merge of programme siblings (high impact).** Guard: the `mid` cap by formula (D1), the activity gate, the property test.
-- **R2 Daily series and morning or evening sessions within ±2 days** (the core drops "Day N"). Guard: the cap and `namesContradict` on
-  the raw and the core names (the raw "Day 1"/"Day 2" digits contradict).
-- **R3 Generic cores flooding the mid queue.** Guard: two tokens and a non-name anchor; volume measured in shadow; the pass bar caps the
-  added suggestions (precedent: 218 pending on 2026-10-24).
-- **R4 The AI reviewer accepting a core-lifted sibling pair.** The floor checks names for contradiction only, not similarity, so a
-  same-account, same-day programme pair with different raw names can pass it. Guard: the floor refuses `coreLift` pairs until moderators
-  have accepted 10 of them (OPEN Q-f).
-- **R5 Smaller benefit than hoped.** Old cores mostly equal the raw name, a wrong code-rule core is never corrected, and the score moves
-  little (section 2.2); the main gain is admission, and much of it sits in the D2 class. Measured by M1 and the shadow `coreGate` counts;
-  correcting old cores is a separate idea (`IDEA-261223-7pt`).
+- **R2 Daily series and morning or evening sessions** (their core names can match). Guard: the cap and the contradiction check.
+- **R3 Generic cores flooding the mid queue.** Guard: the rule's checks; volume measured in shadow; the pass bar limits the added
+  suggestions.
+- **R4 The AI reviewer accepting a core-lifted sibling pair.** Guard: the AI floor refuses `coreLift` pairs at first (OPEN Q-f).
+- **R5 Smaller benefit than hoped.** Old cores mostly equal the raw name and a wrong code-rule core is never corrected (section 2.2);
+  much of the gain sits in the D2 class. Measured by M1 and the shadow `coreGate` counts; correcting old cores is a separate idea
+  (`IDEA-261223-7pt`).
 - **R6 Lockstep drift** between ingestion, drain, export, AI floor, re-extract preview and the race-pack path. Guard: one helper, a
   source-scan test, the switch-off ratchet; pending pairs become `stale-evidence` once when `evidenceHash` changes with the reader.
 - **R7 A shadow query that breaks ingestion.** Guard: a savepoint and a caught error (AC 3 of Story 11.30); latency watched through the
@@ -434,65 +368,30 @@ names go only to the gitignored `private/` files.
 
 ### M1. Core-name content (feeds the expected benefit and the fill-rate gate)
 
-1. Active events: count.
-2. `core_event_name` null or blank.
-3. Core equal to the raw name: (E1) exact after lower case, trim and whitespace collapse; (E2) equal after `normalizeEventNameForMatch`.
-4. Core with fewer than 2 tokens after `normalizeEventNameForMatch`, blank ones excluded.
-5. Events created since 2026-12-16 and in the last 7 days, and how many of each have a blank core (the fill rate of the model's core).
-6. `activity_type` distribution over active events and over the last 7 days: null, blank, each of the eight values, and any other
-   value (a case variant or an unknown string).
-7. Ground-truth volume: `event_match_candidates` by status and `resolved_via` over the last 30 and 90 days; `event_merges` not undone
-   over the same periods.
+The script counts active events, empty cores, cores equal to the raw name, short cores, the fill rate of the model's core on recent
+events, the `activity_type` distribution (null, blank, each value, any other value), and the ground-truth volume of
+`event_match_candidates` by status and `resolved_via` and of `event_merges` not undone.
 
-**Gate:** the core is filled on at least 90% of events created in the last 7 days (the call is best-effort; AD-60 Rule 4). Below it,
-Story 11.31 waits for an explanation (for example the stepped path). Coverage of old events is not a gate (the raw fallback leaves
-core = raw events unchanged); if E2 is above about 80% of active events, the expected benefit on old events is low (recorded).
+**Gate:** a fill-rate check on recently created events (the call is best-effort; AD-60 Rule 4). Below it, Story 11.31 waits for an
+explanation (for example the stepped path). Coverage of old events is not a gate.
 
 ### M2. Registration and announcement events against their main event
 
-- **A (activity events):** active events whose `upper(trim(activity_type))` is `REGISTRATION` or `ANNOUNCEMENT`. Counts only, no
-  decision, for `TECHNICAL_MEETING`, `AWARDING`, `SIDE_ACTIVITY`, `OTHER` and `RACE_PACK_COLLECTION` (the last for reference: Story
-  11.10 handles it).
-- **M (main events):** events not deleted and not merged, `activity_type` null, blank or `NONE`, with a schedule within 120 days of a
-  schedule of A (M need not be active: an announcement can follow its event).
-- **Pair key:** `k(e) = normalizeEventNameForMatch(COALESCE(NULLIF(trim(core), ''), event_name))`. Class **EXACT**: `k(A) = k(M)` with
-  at least 2 tokens. Class **NEAR**: trigram similarity of the two `COALESCE` names above 0.5, not EXACT (counts only).
-- **Relationship columns per pair:**
-  - account: `SAME_ACCOUNT` (an account linked to both through any post, `buildEventAccountMatchCondition`), `SHARED_LINK`
-    (`hasSharedEventLink`), `BOTH`, `NEITHER`;
-  - post: `SAME_POST` (they share an `event_posts` post) or `DIFFERENT_POSTS`;
-  - date: the gap `minScheduleDayDifference` in buckets 0 to 2, 3 to 14, 15 to 90, over 90 days; and the position of A's dates against
-    M's span: `BEFORE`, `OVERLAP` (within M's span ±2 days), `AFTER`;
-  - place: `VENUE_MATCH` (`hasVenueMatch`), `DIFFERENT` (both known, not compatible), `UNKNOWN`;
-  - redundant: M already has a schedule with stage `registration` (for a `REGISTRATION` A) or `announcement` (for an `ANNOUNCEMENT` A)
-    within ±2 days of A's dates: `YES` or `NO`;
-  - today's matcher: an `event_match_candidates` row between the two (either direction) and its status; read only after labelling.
-- **Counts printed:** EXACT and NEAR pairs by A's type × account × post × date position, and by gap bucket, place and redundant.
-- **Eligible for labelling:** EXACT pairs with account not `NEITHER` and `DIFFERENT_POSTS` (`SAME_POST` pairs are an extraction issue,
-  counted and reported, not labelled).
-- **Sample:** at least 10 eligible pairs (all of them when fewer), drawn with a fixed recorded seed, up to half `REGISTRATION` and half
-  `ANNOUNCEMENT`; 20 when at least 20 are eligible.
+- The script pairs active `REGISTRATION` and `ANNOUNCEMENT` events with candidate main events and prints counts by relationship
+  (account, post, date, place, and today's matcher, read only after labelling). Other activity types are counted only.
+  `SAME_POST` pairs are an extraction issue, counted and reported, not labelled.
+- **Sample:** eligible pairs drawn with a fixed recorded seed, about half `REGISTRATION` and half `ANNOUNCEMENT`.
 - **Labelling, before any score:** the labels file holds the index, both post URLs and both event names only. The owner marks each
   pair: **SAME** (the A post only promotes the registration or announcement of M: one event, A's date belongs to M as a schedule);
   **ACTIVITY** (A is an activity of its own that people attend, with its own time, place or programme, belonging to M); **UNRELATED**
   (another edition or another event sharing the core name); **UNSURE**. The sha256 of the saved labels file goes into the story before
   the scores file is opened.
 
-**Prior evidence on size (not a substitute for the check):** in POC finding 12.16, 146 live events carried `REGISTRATION` 2 times
-and `ANNOUNCEMENT` once; PRD 3.20 counts about 21 of 6,208 live events with a logistics-style name. The NOT MATERIAL outcome below is
-therefore plausible, which is why it is the first branch of the rule.
-
 ### Decision rule (n = labels without UNSURE; evaluated in this order)
 
-1. **NOT MATERIAL:** fewer than 5 eligible pairs on production. Nothing changes; stage 1 keeps the activity gate; AD-63 Q1's
-   recommendation stands; the counts are recorded in AD-63's Status; re-run when the owner asks.
-2. **LEAVE SEPARATE:** UNRELATED ≥ 30% of n. The core name is not a reliable link between an activity event and a main event without a
-   tighter window; dedup is unchanged; AD-63 Rule 3 gains a note that the ACTIVITY window of the Story 13.1 pre-step must bound such links.
-3. **MERGE:** SAME ≥ 80% of n and UNRELATED = 0.
-4. **LINK:** ACTIVITY ≥ 50% of n.
-5. **BOTH:** otherwise. Split by one observable column (date position, place, redundant, in that order of preference): a class with at
-   least 5 labels whose SAME share is ≥ 80% with UNRELATED = 0 takes the MERGE route, the rest take the LINK route. If no column
-   separates, nothing changes and the owner decides with the table.
+The route is NOT MATERIAL (too few eligible pairs on production: nothing changes; stage 1 keeps the activity gate; AD-63 Q1's
+recommendation stands; the counts are recorded in AD-63's Status), LEAVE SEPARATE, MERGE, LINK, or BOTH (split by one observable
+column). If no column separates, nothing changes and the owner decides with the table. The rule itself is recorded in Story 11.32.
 
 ### How each route amends the documents (and what it means for Story 11.10 and the deadline-post rule)
 
@@ -510,9 +409,8 @@ that keeps the side event's date as a staged schedule of the main event.
 ## 8. Board rows (`backlog.yaml`, applied)
 
 - `CC-261223-ed3` (proposal, `triaged`, impact `internal`, effort `m`).
-- `IDEA-261223-roc` (backlog, `latent`, `s`): stage 2, promote an exact same core to `high` under extra conditions (same start date,
-  positive venue match, same account or link, same activity type, raw name not an "Umbrella – Activity" title with a different subtitle,
-  additive link), only if at least 10 real duplicates stay stuck at `mid` after Story 11.31.
+- `IDEA-261223-roc` (backlog, `latent`, `s`): stage 2, promote an exact same core to `high` under extra conditions, only if real
+  duplicates stay stuck at `mid` after Story 11.31.
 - `IDEA-261223-7pt` (backlog, `latent`, `m`): correct wrong code-rule core names of old events (Story 11.15 fills only empty ones), decided
   after Story 11.32's M1 counts.
 - `IDEA-261223-yll` (skipped): replace the raw name with the core name everywhere in dedup (alternative 1).
@@ -523,8 +421,8 @@ that keeps the side event's date as a staged schedule of the main event.
 **Assumptions (each with the reason; say if you disagree):**
 
 1. **Change ID** `CC-261223-ed3`, minted by `scripts/backlog-new-id.py` (the repo's ID tool; it guarantees no clash), not hand-picked.
-2. **The cap is a formula,** `max(today's tier, min(tier with the clue, mid))`, which also blocks the indirect path (clue lifts `low`
-   to `mid`, then the raw names pass the promotion). Changed from the analyst's wording for that reason.
+2. **The cap also blocks the indirect path** (the clue lifts a pair to `mid`, then another rule lifts it further). Changed from the
+   analyst's wording for that reason.
 3. **Byte identity with the switch off** needs today's query untouched: the per-event limit applies only to the with-clue query, and the
    shadow runs as a separate query in a savepoint. Changed from the analyst's single `OR`-leg query for that reason.
 4. **The switch reaches every Lambda that runs the matcher** (the Ingestor, and those that run the re-extract preview and Apply), not
@@ -545,24 +443,24 @@ that keeps the side event's date as a staged schedule of the main event.
 - **Q-a. Send the core name text into the AI review export?** The export already prints raw names because they are public on the event
   pages; the core name is never displayed (AD-60 Rule 5), and Actions logs are public. *Recommendation:* numbers only
   (`coreNameSimilarity`, `coreLift`).
-- **Q-b. The labelling sample and the pass bar of Story 11.31.** *Recommendation:* up to 30 lifted pairs plus up to 10 controls; pass =
-  at least 2 of 3 lifted pairs are the same event, zero `high` from the clue, at most 5 added `mid` suggestions a day on average.
+- **Q-b. The labelling sample and the pass bar of Story 11.31.** *Recommendation:* a sample of lifted pairs plus controls; a pass bar
+  on the share of same-event pairs, zero `high` from the clue, and a limit on added `mid` suggestions a day.
 - **Q-c. Scan old pairs after the switch is on?** *Recommendation:* yes, dry run, `--expect-plan` bounds approval, per-step go-ahead;
   above 50 suggestions it becomes Story 11.31b.
 - **Q-d. Stage 2 (exact core to `high`) now or later?** *Recommendation:* a backlog row only (`IDEA-261223-roc`), revisited with data.
 - **Q-e. Order before the duplicate sweep and Story 13.1?** *Recommendation:* yes: the sweep is measured after rule B is decided, and
   Story 13.1 is created after the D2 route is recorded.
 - **Q-f. Should the AI floor refuse core-lifted pairs?** *Recommendation:* yes, from Story 11.30 on (dark until the switch is on), until
-  moderators have accepted at least 10 core-lifted pairs; then a one-line removal with the owner's go-ahead.
-- **Q-g. The D2 decision rule** (thresholds of section 7: 5 pairs minimum, 30% UNRELATED, 80% SAME with no UNRELATED, 50% ACTIVITY).
-  *Recommendation:* approve as written; the sample is small, so the rule is conservative toward "no change".
-- **Q-h. The fill-rate gate** (90% over the last 7 days). *Recommendation:* approve; below it, find the cause before the switch.
+  moderators have accepted enough core-lifted pairs; then a one-line removal with the owner's go-ahead.
+- **Q-g. The D2 decision rule** (section 7). *Recommendation:* approve as written; the sample is small, so the rule is conservative
+  toward "no change".
+- **Q-h. The fill-rate gate.** *Recommendation:* approve; below it, find the cause before the switch.
 - **Q-i. Story 11.32 as its own local slice (L11)** rather than the first task of 11.31. *Recommendation:* own slice: it is one read-only
   run, needed before Story 13.1 is created, while 11.31 waits weeks.
 - **Q-j. The merge route's restage rule** (a merged registration or announcement event's copied schedules move from `event` or `other` to
   `registration` or `announcement`). *Recommendation:* if the route is MERGE, build it before any such merge is accepted (risk R8).
 
-**Owner answers (2026-12-23, chat, one reply):** "setuju semua rekomendasi A": Q-a to Q-j are all answered with the recommendation stated above. Q-i is already in effect (slice L11 was started the same day). Q-g (the D2 thresholds), Q-h (the 90% fill-rate gate) and Q-i are still put to the owner at the Pre-Coding Approval Gate of Story 11.32 as the pipeline requires; this note is their recorded answer. Stories 11.30 and 11.31 take Q-a, Q-b, Q-c, Q-d, Q-f and Q-j as decided.
+**Owner answers (2026-12-23, chat, one reply):** "setuju semua rekomendasi A": Q-a to Q-j are all answered with the recommendation stated above. Q-i is already in effect (slice L11 was started the same day). Q-g (the D2 rule), Q-h (the fill-rate gate) and Q-i are still put to the owner at the Pre-Coding Approval Gate of Story 11.32 as the pipeline requires; this note is their recorded answer. Stories 11.30 and 11.31 take Q-a, Q-b, Q-c, Q-d, Q-f and Q-j as decided.
 
 ## 10. Verification of this planning run (2026-12-23)
 

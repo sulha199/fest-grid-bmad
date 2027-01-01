@@ -84,10 +84,10 @@ Legal docs: no change (no new data, vendor or behaviour).
 - Start here: the batched contract, one answer per input at its index.
   [`dedup.ts:41`](../../apps/backend/src/lib/ports/dedup.ts#L41)
 
-- Rule M: all pairs in one call, then only the weak-name ones again.
+- Rule M: the month-placeholder pairs go through the batched port.
   [`match-event-to-existing.ts:354`](../../apps/backend/src/lib/events/match-event-to-existing.ts#L354)
 
-- Clue re-ask keeps candidate order.
+- A second ask keeps candidate order.
   [`match-event-to-existing.ts:559`](../../apps/backend/src/lib/events/match-event-to-existing.ts#L559)
 
 - Exclusions filtered first, then one call.

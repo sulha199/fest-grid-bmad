@@ -2608,11 +2608,11 @@ development_status:
   11-27-add-the-activity-type-and-the-parenting-and-nature-and-adventure-categories-through-the-replay-gate: done
   11-28-offer-the-activity-type-and-the-new-categories-in-the-web-filters-and-the-correction-form: done
   11-29-backfill-the-type-and-categories-of-active-events-by-a-targeted-re-read: done
-  # Added 2026-12-23 (CC-261223-ed3, sprint-change-proposal-2026-12-23-dedup-core-name-clue.md): the core event name as a dedup name clue, capped at mid; 11.32 measures and routes the registration and announcement pairs.
+  # Added 2026-12-23 (CC-261223-ed3, sprint-change-proposal-2026-12-23-dedup-core-name-clue.md): the core event name as a dedup name clue; 11.32 measures and routes the registration and announcement pairs.
   11-30-score-the-core-event-name-as-a-dedup-name-clue-in-shadow-mode: done
   11-31-label-a-sample-of-core-name-lifts-before-reading-the-log-decide-the-switch-then-scan-old-pairs: backlog
   11-32-measure-core-names-and-registration-and-announcement-pairs-read-only-label-a-sample-route-the-merge-or-link-decision: done
-  # Added 2026-12-23 (CC-261223-j4n, sprint-change-proposal-2026-12-23-month-only-event-dates.md): month-only dates stored with schedules.date_precision, kept out of day filters, matched later by rule M (capped at mid).
+  # Added 2026-12-23 (CC-261223-j4n, sprint-change-proposal-2026-12-23-month-only-event-dates.md): month-only dates stored with schedules.date_precision, kept out of day filters, matched later by rule M.
   11-33-store-month-only-dates-with-a-precision-marker-and-keep-them-out-of-day-filters-day-matching-and-notifications: done
   11-34-extract-month-only-dates-as-month-precision-through-the-replay-gate: done
   11-35-match-month-placeholders-and-real-dates-in-shadow-mode-rule-m: done
@@ -2630,7 +2630,7 @@ development_status:
   12-1a-show-registration-options-in-the-moderator-re-extract-preview: done
   # Added 2026-12-02 (owner answer at Story 12.1 creation): the local backfill of options for existing events.
   12-1b-backfill-registration-options-for-existing-active-events: done
-  # Added 2026-12-17 (CC-261217-njt, sprint-change-proposal-2026-12-17-registration-link-rule.md): the registration-link rule without a host gate.
+  # Added 2026-12-17 (CC-261217-njt, sprint-change-proposal-2026-12-17-registration-link-rule.md): the registration-link rule.
   12-1c-pick-registration-links-by-label-path-and-platform-hints: done
   12-2-decode-qr-codes-into-registration-links-behind-the-memory-gate: done
   12-3-read-registration-options-through-a-separate-uncached-query-that-returns-safe-descriptors-only: done

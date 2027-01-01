@@ -19,27 +19,22 @@ L9) so that the backfill does not have to be repeated.
 The owner also asked for a `Youth & Student` category in the same sitting. **Dropped by the owner on 2026-12-25** ("public
 service saja"); recorded as a skipped child row. Reasons we gave: a category by audience breaks the AD-44 convention that
 categories are audience-neutral (`FAMILY_AND_KIDS` and `PARENTING` are the existing exceptions), it overlaps `EDUCATION` and
-`CAREER`, it needs the main prompt and the replay gate, and a 26th category worsens `IDEA-261221-sqm` (25 categories already
-pass AD-44 Rule 9's 24).
+`CAREER`, it needs the main prompt and the replay gate, and it worsens `IDEA-261221-sqm`.
 
 Evidence read for this proposal (code, no production data): `packages/shared-types/src/index.ts` (`EventType`,
-`CODE_DERIVED_EVENT_TYPES`), `apps/backend/src/lib/ai-processor/production-extraction-variant.ts` (the main prompt offers only
-types that are not code-derived), `post-extraction-prompts.ts` and `post-extraction-call.ts` (the second call, arms S and X, its
-`participationMode`), `packages/domain/src/events/apply-participation-mode-to-types.ts`, `compose-highlight.ts`, and the web
+`CODE_DERIVED_EVENT_TYPES`), `apps/backend/src/lib/ai-processor/production-extraction-variant.ts`,
+`post-extraction-prompts.ts` and `post-extraction-call.ts` (the second call), `packages/domain/src/events/apply-participation-mode-to-types.ts`, `compose-highlight.ts`, and the web
 lists that read `Object.values(EventType)`.
 
 ## 2. Impact analysis
 
 - **Epics:** Epic 11 gains Stories 11.38, 11.39 and 11.40. No story of Epic 11 or 12 is removed or reordered. Story 11.29 (the
   backfill) waits for Story 11.39's deploy; Story 11.34 (month-only extraction) stays after Story 11.29.
-- **Prompts and fingerprints:** the **main** fingerprint does not move: a code-derived type is left out of the main prompt and
-  schema (`promptEventTypes`). The **second call** moves (`secondS` and `secondX` fingerprints: one new boolean field, required
-  in both arms), so it passes the AD-61 replay gate. The tier call must not move; if it does, the story stops and asks.
-- **Why a boolean and not a new `participationMode` value:** `participationMode` has one value per event, so an event is a
-  discount (`spend`) **or** a notice, never both; the owner wants a vehicle-tax discount to be `PROMOTION` and `PUBLIC_SERVICE`
-  together ("sebaiknya keduanya"). A separate boolean adds the type and removes nothing. The owner asked for a POC first so the
-  call is precise; Story 11.38 is that POC and compares the boolean (candidate A) with a seventh mode value `inform`
-  (candidate B).
+- **Prompts and fingerprints:** the **main** fingerprint does not move. The **second call** moves (one new boolean field), so it
+  passes the AD-61 replay gate. The tier call must not move; if it does, the story stops and asks.
+- **Why a boolean and not a new `participationMode` value:** the owner wants a vehicle-tax discount to be `PROMOTION` and
+  `PUBLIC_SERVICE` together ("sebaiknya keduanya"). A separate boolean adds the type and removes nothing. The owner asked for a
+  POC first; Story 11.38 is that POC.
 - **Display (owner decision 2026-12-25): mixed.** A `PUBLIC_SERVICE` event appears in the grid like any event, with the type
   label. The list query, the discovery ranking and `compute-display-flags` do not change (a test pins it). Showing these apart
   stays a possible later step (child row).
@@ -54,8 +49,7 @@ lists that read `Object.values(EventType)`.
   11.27). No migration.
 - **Backfill (owner decision 2026-12-25: one backfill):** Story 11.29 (slice L9) gains a fourth target group **G4** for
   `PUBLIC_SERVICE` and waits for Story 11.39's deploy, so one reading, one set of counts and one go-ahead per apply serve all four
-  values. G4 is a plain addition (it narrows no existing type): it is picked from stored fields by a cue list that Story 11.38's
-  read-only keyword count produces. The cost is a later L9: it now waits for the POC, the gate and the deploy.
+  values. G4 is a plain addition (it narrows no existing type); Story 11.38 settles which stored events it covers. The cost is a later L9: it now waits for the POC, the gate and the deploy.
 - **Overlap settled:** `CIVIC` stays "town halls, public forums" (events people attend); `PUBLIC_SERVICE` is a notice or
   service. They may coexist on one event. `CIVIC_AND_COMMUNITY` (category) is unchanged. The name `ANNOUNCEMENT` is not used
   (it is a schedule/activity stage in Story 11.32 and AD-63).
@@ -63,8 +57,8 @@ lists that read `Object.values(EventType)`.
 ## 3. Recommended approach
 
 **Direct adjustment** (new stories inside Epic 11). Effort: medium (Story 11.38 small, Story 11.39 the size of a second-call
-field change with a gate, Story 11.40 small). Risk: the model over-calls `publicService` on promotions that merely mention a
-government body, and under-calls on discount posts; the POC measures both before anything is built. Timeline: Story 11.38 can
+field change with a gate, Story 11.40 small). Risk: the model sets `publicService` too often or too rarely; the POC checks this
+before anything is built. Timeline: Story 11.38 can
 start now (local, read-only); the rest follows its verdict.
 
 ## 4. Detailed change proposals (all approved by the owner, 2026-12-25)
@@ -82,8 +76,7 @@ start now (local, read-only); the rest follows its verdict.
 8. **`epics.md` Story 11.29:** group G4 for `PUBLIC_SERVICE`, its write rule, and the dependency on Story 11.39's deploy.
 
 Children carved out: display apart from events (backlog); a separate backfill of `PUBLIC_SERVICE` (skipped: folded into Story
-11.29 as group G4); the `Youth & Student` category (skipped, owner 2026-12-25); a mode value `inform` instead of
-the boolean is not a row (candidate B of the POC, decided by its verdict).
+11.29 as group G4); the `Youth & Student` category (skipped, owner 2026-12-25).
 
 ## 5. Implementation handoff
 
@@ -100,5 +93,5 @@ offers the type only after the API deploy; Story 11.29 runs after 11.39 is deplo
   "Public Announcement" (the word `ANNOUNCEMENT` is already a stage).
 - **ASSUMPTION A2:** `publicService = true` adds the type and removes none (so no change to `COMPETITION` or `ACTIVITY`).
 - **Decided (owner, 2026-12-25) D6:** the `PUBLIC_SERVICE` backfill is group G4 of Story 11.29, not a separate pass (the earlier assumption that it would be skipped as too small was withdrawn).
-- **OPEN Q-a (for the POC):** the thresholds (recall at least 80% on labelled positives, false positives at most 10% of the
-  controls) are the proposal's; the owner may change them before Story 11.38 reads any result.
+- **OPEN Q-a (for the POC):** the pass criteria are the proposal's; the owner may change them before Story 11.38 reads any
+  result.
