@@ -6,6 +6,7 @@
  * The in-process implementation is the pure functions of `@festgrid/domain`; the rules themselves live there. The database queries that find
  * the candidates stay with the callers. The pair decisions are asked inside the ingestion transaction, so they take arrays: one call per
  * loop, not one per candidate. Each answer is at the index of its input, and an implementation throws rather than answer only some. Guarded by ports-single-import.ratchet.test.ts.
+ * `PORTS_MODE` can ask a remote function instead, or as well (remote.ts).
  */
 import { applyTierMerge, decideTierMerge } from '@festgrid/domain';
 import {
@@ -15,10 +16,11 @@ import {
   pickMonthPlaceholderCandidate,
 } from '@festgrid/domain/events';
 import type { DedupPort } from '@festgrid/domain/port-contract';
+import { wrapPort } from './remote.js';
 
 export type { DedupPort, PostTierMerge } from '@festgrid/domain/port-contract';
 
-export const dedupPort: DedupPort = {
+export const dedupPort: DedupPort = wrapPort<DedupPort>('dedup', {
   async decidePairs(inputs) {
     return inputs.map((input) => decideMatchTierWithCoreName(input));
   },
@@ -40,4 +42,4 @@ export const dedupPort: DedupPort = {
     const builtTiers = merged.filter((event) => !inputs.has(event)).flatMap((event) => event.eventTiers ?? []);
     return { decision, merged, builtTiers };
   },
-};
+});

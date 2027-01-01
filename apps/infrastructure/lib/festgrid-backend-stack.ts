@@ -65,6 +65,17 @@ export class FestgridBackendStack extends cdk.Stack {
     super(scope, id, props);
 
     const { stageName } = props;
+
+    // Optional remote execution of the backend ports (apps/backend/src/lib/ports/remote.ts). Both values are repository variables.
+    const portsMode = process.env.PORTS_MODE || 'off';
+    const portsFunctionName = process.env.PORTS_FN || '';
+    if (!['off', 'compare', 'remote'].includes(portsMode)) {
+      throw new Error(`PORTS_MODE must be empty, off, compare or remote, not "${portsMode}"`);
+    }
+    if (portsMode !== 'off' && !portsFunctionName) {
+      throw new Error(`PORTS_MODE=${portsMode} needs PORTS_FN`);
+    }
+
     const removalPolicy = stageName === 'prod' ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY;
 
     // These are baked into the Lambda as literal env values (unlike DATABASE_URL etc.,
@@ -728,6 +739,8 @@ export class FestgridBackendStack extends cdk.Stack {
       handler: 'handler',
       ...sharedLambdaProps,
       timeout: cdk.Duration.seconds(300),
+      // 128 MB (the default) was nearly used up: a 7-day maximum of 122 MB (2027-01-01).
+      memorySize: 256,
       environment: {
         STAGE: stageName,
         BACKEND_PORT: '4000',
@@ -844,6 +857,23 @@ export class FestgridBackendStack extends cdk.Stack {
     // (prod only, below) -- so these env vars must exist everywhere that branch could be
     // reached (e.g. a manual/ops test invocation against dev or staging), not just in prod.
     // Mirrors grantConsumeMessages' own unconditional treatment below for the same reason.
+    // The three Lambdas that use the ports may invoke that one function; the two variables are set only when they are read.
+    if (stageName === 'prod' && portsFunctionName) {
+      const portsFunctionArn = this.formatArn({
+        service: 'lambda',
+        resource: 'function',
+        resourceName: portsFunctionName,
+        arnFormat: cdk.ArnFormat.COLON_RESOURCE_NAME,
+      });
+      for (const fn of [apiLambda, aiProcessorLambda, ingestorLambda]) {
+        fn.addToRolePolicy(new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [portsFunctionArn] }));
+        if (portsMode !== 'off') {
+          fn.addEnvironment('PORTS_MODE', portsMode);
+          fn.addEnvironment('PORTS_FN', portsFunctionName);
+        }
+      }
+    }
+
     aiProcessorLambda.addEnvironment('AI_PROCESSING_QUEUE_URL', aiProcessingQueue.queueUrl);
     ingestorLambda.addEnvironment('DATA_INGESTION_QUEUE_URL', dataIngestionQueue.queueUrl);
 

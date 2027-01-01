@@ -1,7 +1,8 @@
 import test from 'node:test';
 import * as assert from 'node:assert';
 import type { GeminiEventPayload } from '@festgrid/domain';
-import { runTierMergeStep } from './tier-merge-step.js';
+import { countEventsAfterTierMerge, runTierMergeStep } from './tier-merge-step.js';
+import { RemotePortError, setPortInvoker } from '../ports/remote.js';
 import { loadBackendEnv } from '../../env.js';
 
 // Story 11.23 (AD-62): the shadow step. Fictional fixtures only: the names below are unique placeholder strings so a leak into a log line is caught.
@@ -133,4 +134,25 @@ test('the switch is read from the environment when the caller passes none: only 
     if (original === undefined) delete process.env.TIER_MERGE_ENABLED;
     else process.env.TIER_MERGE_ENABLED = original;
   }
+});
+
+test('PORTS_MODE=remote and no answer: thrown with the switch on, events unchanged with it off', async (t) => {
+  capture(t);
+  const saved = { mode: process.env.PORTS_MODE, fn: process.env.PORTS_FN };
+  t.after(() => {
+    setPortInvoker(undefined);
+    for (const [key, value] of [['PORTS_MODE', saved.mode], ['PORTS_FN', saved.fn]] as const) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  process.env.PORTS_MODE = 'remote';
+  process.env.PORTS_FN = 'fictional-worker';
+  setPortInvoker(async () => ({ FunctionError: 'Unhandled' }));
+  const events = [event(NAME_A, 'move'), event(NAME_B, 'compete')];
+
+  await assert.rejects(runTierMergeStep(events, { postId: 'post-9', tierMergeEnabled: true }), RemotePortError);
+  await assert.rejects(countEventsAfterTierMerge(events, { tierMergeEnabled: true }), RemotePortError);
+  assert.strictEqual(await runTierMergeStep(events, { postId: 'post-9', tierMergeEnabled: false }), events);
+  assert.strictEqual(await countEventsAfterTierMerge(events, { tierMergeEnabled: false }), 2);
 });

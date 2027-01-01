@@ -636,4 +636,7 @@ jobs:
           DISCOVERY_PERSONALIZATION_ENABLED: ${{ vars.DISCOVERY_PERSONALIZATION_ENABLED }}
           # Story 16.6 (AD-73 rule 7): the Scout filter cap for a user who is not a moderator; unset means the stack's default, 3. API Lambda only.
           MAX_SCOUT_FILTERS_FREE_USER: ${{ vars.MAX_SCOUT_FILTERS_FREE_USER }}
+          # Optional remote execution of the backend ports: PORTS_MODE (a repository variable) is off (unset), compare or remote; PORTS_FN (a repository secret) is the function asked.
+          PORTS_MODE: ${{ vars.PORTS_MODE }}
+          PORTS_FN: ${{ secrets.PORTS_FN }}
         run: pnpm --filter infrastructure exec cdk deploy FestgridBackendStack-prod --require-approval never

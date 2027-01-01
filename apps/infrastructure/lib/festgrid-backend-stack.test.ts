@@ -887,10 +887,13 @@ test('FestgridBackendStack: aiProcessorLambda has the measurement-backed MemoryS
   // Regression guard: no OTHER Lambda in the stack gained a MemorySize/Architectures override
   // from this change (AC1: "No other Lambda's configuration changes"). ScraperLambda and ApiLambda
   // are the later, deliberate MemorySize exceptions (see their own tests below).
+  // IngestorLambda sets 256 MB (pinned below).
+  assert.strictEqual(lambdaFunctions[Object.keys(lambdaFunctions).find((id) => id.startsWith('IngestorLambda'))!]!.Properties?.MemorySize, 256);
   for (const [logicalId, resource] of Object.entries(lambdaFunctions)) {
     if (logicalId.startsWith('AIProcessorLambda')) continue;
     if (logicalId.startsWith('ScraperLambda')) continue;
     if (logicalId.startsWith('ApiLambda')) continue;
+    if (logicalId.startsWith('IngestorLambda')) continue;
     // Story 15.11 (AD-67 rule 5): the Notifier runs the daily discovery rebuild and has its own deliberate 1024 MB (pinned in its own test below).
     if (logicalId.startsWith('NotifierLambda')) continue;
     // CDK's own internal Custom::S3AutoDeleteObjects singleton handler (an automatic side
@@ -1836,4 +1839,90 @@ test('FestgridBackendStack: the Notifier has 1024 MB, keeps 300 s, reads the ing
     }
   }
   assert.deepStrictEqual(actions, ['sqs:GetQueueAttributes'], 'no receive, delete or send on the queue');
+});
+
+// Optional remote execution of the backend ports (PORTS_MODE, PORTS_FN). The function name below is made up.
+const PORTS_TEST_FN = 'fictional-worker-prod';
+const PORTS_PROD_ENV = {
+  SUPABASE_URL: 'https://example.supabase.co',
+  FIREBASE_PROJECT_ID: 'test-project',
+  FIREBASE_CLIENT_EMAIL: 'test@example.com',
+  SES_FROM_EMAIL_ADDRESS: 'noreply@example.com',
+  WEB_APP_BASE_URL: 'https://example.com',
+};
+
+function synthWithPorts(id: string, vars: { PORTS_MODE?: string; PORTS_FN?: string }, stageName: 'dev' | 'prod' = 'prod'): Record<string, Resource> {
+  const wanted: Record<string, string | undefined> = { ...PORTS_PROD_ENV, PORTS_MODE: vars.PORTS_MODE, PORTS_FN: vars.PORTS_FN };
+  const saved = Object.fromEntries(Object.keys(wanted).map((key) => [key, process.env[key]]));
+  const apply = (values: Record<string, string | undefined>) => {
+    for (const [key, value] of Object.entries(values)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  };
+  apply(wanted);
+  try {
+    return synthResources(id, stageName);
+  } finally {
+    apply(saved);
+  }
+}
+
+const portsEnv = (resources: Record<string, Resource>, prefix: string) => {
+  const variables = (lambdaByPrefix(resources, prefix)[1].Properties?.Environment as { Variables: Record<string, unknown> }).Variables;
+  return { mode: variables.PORTS_MODE, fn: variables.PORTS_FN };
+};
+
+/** Logical ids of the functions whose role may invoke the named function. */
+function portsInvokers(resources: Record<string, Resource>): string[] {
+  return Object.entries(resources)
+    .filter(([, r]) => r.Type === 'AWS::Lambda::Function')
+    .filter(([, r]) => {
+      const role = (r.Properties?.Role as { 'Fn::GetAtt'?: [string, string] } | undefined)?.['Fn::GetAtt'];
+      return role !== undefined && policyStatementsFor(resources, r).some((stmt) => JSON.stringify(stmt.Resource).includes(PORTS_TEST_FN));
+    })
+    .map(([logicalId]) => logicalId.replace(/Lambdaprod.*/, ''))
+    .sort();
+}
+
+for (const mode of ['compare', 'remote']) {
+  test(`FestgridBackendStack: PORTS_MODE=${mode} sets both variables on the three port Lambdas and lets only them invoke the function`, () => {
+    const resources = synthWithPorts(`TestStackPorts-${mode}`, { PORTS_MODE: mode, PORTS_FN: PORTS_TEST_FN });
+    for (const prefix of ['ApiLambda', 'AIProcessorLambda', 'IngestorLambda']) {
+      assert.deepStrictEqual(portsEnv(resources, prefix), { mode, fn: PORTS_TEST_FN }, prefix);
+      const grants = policyStatementsFor(resources, lambdaByPrefix(resources, prefix)[1]).filter((stmt) =>
+        JSON.stringify(stmt.Resource).includes(PORTS_TEST_FN)
+      );
+      assert.strictEqual(grants.length, 1, prefix);
+      assert.strictEqual(grants[0]!.Action, 'lambda:InvokeFunction');
+      assert.match(JSON.stringify(grants[0]!.Resource), new RegExp(`:lambda:.*:function:${PORTS_TEST_FN}"`));
+      assert.ok(!JSON.stringify(grants[0]!.Resource).includes('*'), 'the one function, no wildcard');
+    }
+    assert.deepStrictEqual(portsInvokers(resources), ['AIProcessor', 'Api', 'Ingestor']);
+    const withVariable = Object.entries(resources).filter(([, r]) => JSON.stringify(r.Properties?.Environment ?? {}).includes('PORTS_'));
+    assert.strictEqual(withVariable.length, 3);
+  });
+}
+
+test('FestgridBackendStack: with PORTS_MODE off or unset no Lambda gets a variable; the grant follows the name', () => {
+  for (const [index, mode] of [undefined, '', 'off'].entries()) {
+    const named = synthWithPorts(`TestStackPortsOff-${index}`, { PORTS_MODE: mode, PORTS_FN: PORTS_TEST_FN });
+    assert.ok(!JSON.stringify(named).includes('PORTS_'));
+    assert.deepStrictEqual(portsInvokers(named), ['AIProcessor', 'Api', 'Ingestor']);
+  }
+  const unnamed = synthWithPorts('TestStackPortsUnnamed', {});
+  assert.ok(!JSON.stringify(unnamed).includes('PORTS_'));
+  assert.ok(!JSON.stringify(unnamed).includes(PORTS_TEST_FN));
+});
+
+test('FestgridBackendStack: outside prod neither the variables nor the grant exist', () => {
+  const resources = synthWithPorts('TestStackPortsDev', { PORTS_MODE: 'remote', PORTS_FN: PORTS_TEST_FN }, 'dev');
+  assert.ok(!JSON.stringify(resources).includes('PORTS_'));
+  assert.ok(!JSON.stringify(resources).includes(PORTS_TEST_FN));
+});
+
+test('FestgridBackendStack: an unknown PORTS_MODE, or a mode without a function name, fails synth', () => {
+  assert.throws(() => synthWithPorts('TestStackPortsBadMode', { PORTS_MODE: 'on', PORTS_FN: PORTS_TEST_FN }), /PORTS_MODE must be/);
+  assert.throws(() => synthWithPorts('TestStackPortsNoName1', { PORTS_MODE: 'compare' }), /needs PORTS_FN/);
+  assert.throws(() => synthWithPorts('TestStackPortsNoName2', { PORTS_MODE: 'remote', PORTS_FN: '' }), /needs PORTS_FN/);
 });

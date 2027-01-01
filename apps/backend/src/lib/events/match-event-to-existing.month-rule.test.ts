@@ -7,6 +7,9 @@ import { socialMediaAccountProfiles, posts, events, eventPosts, eventMatchCandid
 import type { EventInsertValues, ScheduleInsertValues } from '@festgrid/domain/events';
 import { insertEventWithPrimaryPost } from './set-event-primary-post.js';
 import { findMatchingEventWithClue, type MatchWithClue } from './match-event-to-existing.js';
+import { decideMatchTierWithCoreName, type CoreNameMatchInput } from '@festgrid/domain/events';
+import { decodeWire, encodeWire, type PortRequest } from '@festgrid/domain/port-contract';
+import { RemotePortError, setPortInvoker } from '../ports/remote.js';
 import { buildMonthAdmissionQuery, MONTH_ADMISSION_LIMIT, type MonthRuleSwitch } from './month-placeholder-admission.js';
 
 // Story 11.35 (AC 2, 3, 8): rule M (the month-placeholder match) against local Postgres. Fictional names, accounts and fixed dates only; every row a
@@ -369,5 +372,32 @@ test('findMatchingEventWithClue: rule M, the month-placeholder match (Story 11.3
     const result = await run(newEvent('Reed Marsh Hike'), dayRow('2036-04-10'), 'all', { source: { postId: link!.postId } });
     assert.strictEqual(result.month.monthRule, null);
     assert.strictEqual(result.match, null);
+  });
+
+  await t.test('PORTS_MODE=remote and no month answer: thrown when the rule acts, the shadow outcome when it is off', async (t) => {
+    await stored({ name: name('Saffron Wharf Carnival'), month: '2038-04', location: 'Wharf Hall', detailLevel: 'stub' });
+    const saved = { mode: process.env.PORTS_MODE, fn: process.env.PORTS_FN };
+    t.mock.method(console, 'error', () => {});
+    t.after(() => {
+      setPortInvoker(undefined);
+      for (const [key, value] of [['PORTS_MODE', saved.mode], ['PORTS_FN', saved.fn]] as const) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    });
+    process.env.PORTS_MODE = 'remote';
+    process.env.PORTS_FN = 'fictional-worker';
+    // Pair decisions are answered, the month calls are not.
+    setPortInvoker(async (_fn, payload) => {
+      const { method, args } = decodeWire(payload) as PortRequest;
+      if (method !== 'decidePairs') return { FunctionError: 'Unhandled' };
+      return { Payload: Buffer.from(encodeWire({ result: (args[0] as CoreNameMatchInput[]).map((input) => decideMatchTierWithCoreName(input)) })) };
+    });
+    const incoming = newEvent('Saffron Wharf Carnival');
+    for (const mode of ['place', 'all'] as const) {
+      await assert.rejects(run(incoming, dayRow('2038-04-14', 'Wharf Hall'), mode), (error) => error instanceof RemotePortError && error.method === 'decideMonthPlaceholders');
+    }
+    const off = await run(incoming, dayRow('2038-04-14', 'Wharf Hall'), 'off');
+    assert.strictEqual(off.month.monthGate, 'shadow-error');
   });
 });

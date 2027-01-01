@@ -18,6 +18,7 @@ import {
 import type { ManualExtractionRequestPayload, ReextractionPreviewResult } from '@festgrid/domain/posts';
 import { applyPostReextraction, APPLY_GEOCODE_BUDGET } from './apply-post-reextraction.js';
 import { findEventsInconsistentWithEventPosts, insertEventWithPrimaryPost } from '../events/set-event-primary-post.js';
+import { setPortInvoker } from '../ports/remote.js';
 import { resolveLocationSeam, setResolveLocationSeam } from '../ai-processor/resolve-account-and-locations.js';
 import { registrationOptions } from '@festgrid/database';
 import type { LinkRegistrationOptionDraft, RegistrationOptionDraft } from '@festgrid/domain/events';
@@ -241,6 +242,39 @@ test('applyPostReextraction (AD-40 Apply)', async (t) => {
     assert.ok('summary' in again);
     assert.deepStrictEqual(again.summary, summary);
     assert.strictEqual((await linkRows(post.id)).length, 3, 'nothing was created twice');
+  });
+
+  await t.test('PORTS_MODE=remote and no dedup answer: APPLY_FAILED, nothing written, and the preview can still be applied', async (t) => {
+    const name = `Fictional Lantern Regatta ${suffix}`;
+    await makeEvent(await makePost(), 0, name, '2027-08-07');
+    const post = await makePost();
+    const job = await makeJob(post, [rawEvent(name, '2027-08-07')]);
+    const saved = { mode: process.env.PORTS_MODE, fn: process.env.PORTS_FN };
+    const restore = () => {
+      setPortInvoker(undefined);
+      for (const [key, value] of [['PORTS_MODE', saved.mode], ['PORTS_FN', saved.fn]] as const) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    };
+    t.after(restore);
+    t.mock.method(console, 'error', () => {});
+    process.env.PORTS_MODE = 'remote';
+    process.env.PORTS_FN = 'fictional-worker';
+    let asked = 0;
+    setPortInvoker(async () => {
+      asked++;
+      return { FunctionError: 'Unhandled' };
+    });
+
+    const failed = await applyPostReextraction(moderator.id, job.id);
+    assert.ok(asked > 0, 'a decision was asked');
+    assert.ok('errorCode' in failed && failed.errorCode === 'APPLY_FAILED', JSON.stringify(failed));
+    assert.strictEqual((await linkRows(post.id)).length, 0, 'rolled back');
+
+    restore();
+    const result = await applyPostReextraction(moderator.id, job.id);
+    assert.ok('summary' in result, JSON.stringify(result));
   });
 
   // Story 11.34 (AC 7, answer to Pre-Coding Gate item (b)): re-extracting a post whose event holds a stored `month` row (written by hand, as the
