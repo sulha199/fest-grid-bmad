@@ -15,7 +15,7 @@ preview said "Only 0 of 1 images were read". Read-only prod evidence:
 
 | Fact | Evidence |
 |---|---|
-| The event has one post, `39f9168a-7390-4481-8f56-d1ab2b9bfc45` (`/p/DcntzF0mB7z/`), account `infoeventjogja` (CURATOR_GUIDE, CONFIRMED) | `events`, `event_posts`, `social_media_account_profiles` |
+| The event has one post, `39f9168a-7390-4481-8f56-d1ab2b9bfc45` (`/p/FakePost036/`), account `infoeventjogja` (CURATOR_GUIDE, CONFIRMED) | `events`, `event_posts`, `social_media_account_profiles` |
 | The post was stored 2026-08-30 18:13Z, before slide capture existed (Apify slides shipped 2026-09-12 in Story 3.3e, Bright Data slides 2026-09-18 in FIND-024; the first stored slide anywhere is 2026-09-19 03:15Z), so `additional_image_urls` is NULL | `posts`; 0 of 71 August Instagram posts have slides; 410 posts predate 2026-09-19 |
 | The stored cover link expired 2026-09-04 01:53:45Z (`oe`), so `postImagesNeedRefresh` returned true and a rescrape was attempted | `posts.image_url`, `image_url_expires_at`; cover returns 403 |
 | The rescrape threw `No scraper adapter registered for platform "instagram"` in the API Lambda at 2026-10-31 14:32:26Z, was recorded as a FAILED job (starting the 10-minute cooldown) and fell back silently to the expired links | API Lambda log; `manual_extraction_jobs` row `f14d807c`; `lambdas/api.ts` never imports `lib/scraper/register-adapters.js` (only `index.ts` and `lambdas/scraper.ts` do) |

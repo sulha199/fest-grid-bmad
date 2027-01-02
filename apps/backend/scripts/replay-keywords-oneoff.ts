@@ -19,7 +19,7 @@ async function main() {
       accountId: 'replay-account',
       content: '',
       imageUrl,
-      postUrl: 'https://www.instagram.com/p/DfWWCCIzNw1/',
+      postUrl: 'https://www.instagram.com/p/FakePost071/',
       publishedAt: '2026-10-30T00:00:00.000Z',
       ownerDisplayName: 'Samsat Sleman',
     });

@@ -11,7 +11,7 @@ const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 
 const mode = arg('mode', 'main');
 const nWorkers = Number(arg('workers', 4));
 const MAX_SLIDES = 10;
-const FRESH = ['DeeME3DAcRk', 'DfWjrm1IAc0', 'Dd8pCo4FL39', 'DfPdYDLRMUQ', 'DeeAONmFE4r', 'DftN9AjkeBX', 'DfjbOyUE37h'];
+const FRESH = ['FakePost050', 'FakePost072', 'FakePost039', 'FakePost067', 'FakePost049', 'FakePost079', 'FakePost078'];
 const readJsonl = (f) => readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
 
 export function listImages() {

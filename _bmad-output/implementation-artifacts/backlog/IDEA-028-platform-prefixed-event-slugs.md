@@ -20,7 +20,7 @@ IDEA-022 proposed a second client-side query fired only AFTER `getEventBySlug` r
 `sourcePostUrl`/`originalPostUrl` are known from its result — sequential, not parallel, just
 decoupled from the render-blocking nested-resolver shape. AD-16 removes that dependency
 entirely: `events.slug` becomes `{platformSlug}_{postType}_{platformPostId}` (e.g.
-`ig_p_Cx9uWttkSN`, `platformSlug` from the existing
+`ig_p_FakePost07`, `platformSlug` from the existing
 `packages/domain/src/scraper/platform-registry.ts` — never a new mapping), so the Instagram
 permalink is reconstructable from the URL the browser already has before ANY query starts. Both
 React Query hooks (`useGetEventBySlugQuery` with `instagramEmbed` stripped out, and a new hook
@@ -58,7 +58,7 @@ sized oEmbed change.
 Event<->Post becomes many-to-many (AD-30), so this slug design gains three rules:
 
 1. **Invariant: the slug names the primary post.** `{platformSlug}_{postType}_{platformPostId}` is built from `events.post_id` (the primary pointer); this is what keeps Rule 6's DB-free oEmbed correct.
-2. **Ordinal suffix:** `-{extraction_ordinal}` when the event's ordinal is greater than 0 (`ig_p_Ddi9wU6RCRQ`, `ig_p_Ddi9wU6RCRQ-2`) so several events from one post get distinct slugs.
+2. **Ordinal suffix:** `-{extraction_ordinal}` when the event's ordinal is greater than 0 (`ig_p_FakePost045`, `ig_p_FakePost045-2`) so several events from one post get distinct slugs.
 3. **Primary change re-slugs:** when cross-post matching (Story 3.6v) promotes a new primary post, the event takes the new post's slug and the old one is recorded in `event_slug_aliases`; `eventBySlug` resolves aliases only on a slug miss and returns a permanent redirect.
 
 **Sequencing:** this idea's stories are a hard prerequisite of Stories 3.6t (multi-event ingestion) and 3.6v (matching/enrichment), hence `blocks: [CC-024]` on the board.

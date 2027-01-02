@@ -52,7 +52,7 @@ const schemaFor = (ev: string[]) => ({ type: 'OBJECT', properties: {
 }, required: ['options', 'slides'] });
 
 // ---- data: 7 posts (T7 and T8 came back not_found from the scrape and are dropped)
-const PIDS: Record<string, string> = { T1: 'DeeME3DAcRk', T2: 'DfWjrm1IAc0', T3: 'Dd8pCo4FL39', T4: 'DfPdYDLRMUQ', T5: 'DeeAONmFE4r', T6: 'DftN9AjkeBX', T9: 'DfjbOyUE37h' };
+const PIDS: Record<string, string> = { T1: 'FakePost050', T2: 'FakePost072', T3: 'FakePost039', T4: 'FakePost067', T5: 'FakePost049', T6: 'FakePost079', T9: 'FakePost078' };
 const sample = new Map<string, any>(readJsonl('private/sample.jsonl').map((r) => [r.platform_post_id, r]));
 const sniff = (b: Buffer) => (b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP' ? 'image/webp' : b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : 'image/jpeg');
 

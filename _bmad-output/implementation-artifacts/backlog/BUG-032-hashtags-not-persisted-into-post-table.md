@@ -132,7 +132,7 @@ persistence fix plus a regression test so hashtag search / hashtag display
 ### Session 1: Hashtags gap fixed
 
 Phase 1's schema question resolved by user-supplied evidence — a real Bright
-Data record from a live scrape (`instagram.com/reel/DdS4MJ50EBV/`) confirming
+Data record from a live scrape (`instagram.com/reel/FakePost040/`) confirming
 `hashtags` **is** present in the raw payload, but **with a leading `#`**
 (e.g. `"#frcc2026"`) — unlike Apify's already-bare tags.
 
@@ -151,7 +151,7 @@ Data record from a live scrape (`instagram.com/reel/DdS4MJ50EBV/`) confirming
 
 ### Session 2: LocationName + OwnerUsername gaps fixed (continuation)
 
-Two additional user-supplied real Bright Data runs (backlog/brightdata-run-examples/) now
+Two additional user-supplied real Bright Data runs (backlog/brightdata-run-examples/ (raw output removed)) now
 confirm Bright Data's schema includes these fields:
 
 **Evidence sources:**

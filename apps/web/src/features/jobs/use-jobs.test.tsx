@@ -148,7 +148,7 @@ describe('useActiveJobs', () => {
     const { result, unmount } = renderHook(() => useActiveJobs({ subject: { type: 'REEXTRACT_REFRESH' as never, postId: 'p1' }, endedWithinMinutes: 30 }), { wrapper });
     await tick(0);
     expect(log[0].variables).toMatchObject({ subject: { postId: 'p1' }, endedWithinMinutes: 30 });
-    expect(result.current.jobs[0]).toMatchObject({ id: 'job-1', subject: { postCode: 'DcntzF0mB7z' } });
+    expect(result.current.jobs[0]).toMatchObject({ id: 'job-1', subject: { postCode: 'FakePost036' } });
     await tick(5100);
     expect(count(log, 'ActiveJobs')).toBe(2);
 

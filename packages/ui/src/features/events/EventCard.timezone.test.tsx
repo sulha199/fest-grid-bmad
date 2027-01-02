@@ -9,7 +9,7 @@ import { combineDateTime } from './format-event-date';
 
 /**
  * The rendered masonry card across app timezones, on the exact production event
- * (ig_p_Den3ZP5Bf11): single day, 18:30 start, NO end date and NO end time. Companion to
+ * (ig_p_FakePost055): single day, 18:30 start, NO end date and NO end time. Companion to
  * `WeeklyCalendarView.timezone.test.tsx` (the calendar card) -- same data, other surface.
  */
 const EVENT_DAY = '2026-10-19';
@@ -100,7 +100,7 @@ describe.each(ZONES)('masonry card of a RESOLVED Asia/Jakarta event via EventLis
           events={[
             {
               id: 'e1',
-              slug: 'ig_p_Den3ZP5Bf11',
+              slug: 'ig_p_FakePost055',
               eventName: 'GJLS Berapi-Api Meet & Greet',
               schedules: [{ isMainSchedule: true, eventStartDate: EVENT_DAY, ...schedule }],
             },

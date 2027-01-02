@@ -67,7 +67,7 @@ describe('JobProgressHost: minimize and re-open from server state', () => {
     const getItem = vi.spyOn(Storage.prototype, 'getItem');
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     render(ui());
-    const chip = await screen.findByRole('button', { name: /Show progress: .*Post DcntzF0mB7z. In progress/ });
+    const chip = await screen.findByRole('button', { name: /Show progress: .*Post FakePost036. In progress/ });
     expect(chip).toHaveTextContent('In progress: step 2 of 2');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(log.find((l) => l.operation === 'ActiveJobs')?.variables).toMatchObject({ subject: { postId: 'p1' }, endedWithinMinutes: 30 });

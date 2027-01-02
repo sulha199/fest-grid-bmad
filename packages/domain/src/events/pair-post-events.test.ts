@@ -110,8 +110,8 @@ const newItems = (n: number) => Array.from({ length: n }, () => ({ reused: false
 
 describe('slugImpliedOrdinal', () => {
   it('reads the ordinal a platform-prefixed slug was built for: none is 0, ~n is n', () => {
-    assert.equal(slugImpliedOrdinal('ig_p_Cx9uWttkSN'), 0);
-    assert.equal(slugImpliedOrdinal('ig_p_Cx9uWttkSN~2'), 2);
+    assert.equal(slugImpliedOrdinal('ig_p_FakePost07'), 0);
+    assert.equal(slugImpliedOrdinal('ig_p_FakePost07~2'), 2);
     assert.equal(slugImpliedOrdinal('ig_reel_Ab-Cd_Ef~12'), 12);
   });
 

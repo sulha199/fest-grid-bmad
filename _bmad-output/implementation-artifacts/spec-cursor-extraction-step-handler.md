@@ -12,7 +12,7 @@ context:
 
 ## Intent
 
-**Problem:** Roundup posts with more images than the first request reads lose most of their events (post `DfLcqoqj-al`: 8 of about 200).
+**Problem:** Roundup posts with more images than the first request reads lose most of their events (post `FakePost-66`: 8 of about 200).
 
 **Approach:** Slice 5 of `_bmad-output/specs/spec-cursor-extraction/build-slices.md`: with `CURSOR_EXTRACTION_ENABLED` on, the first request of a post with unread slides decides in code (AD-46, `decideNextStep`) whether to start a chain; a chain is a persisted cursor plus one queue message per step. A step takes the lease, reads its window, asks Gemini (splitting an at-risk answer in half, down to one slide), dedupes, reserves an ordinal range before enqueueing, commits the cursor and either enqueues the next step or ends the chain atomically. With the flag off (the default) nothing changes.
 

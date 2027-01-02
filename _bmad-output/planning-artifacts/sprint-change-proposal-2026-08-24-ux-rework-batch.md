@@ -45,7 +45,7 @@ The user is past MVP feature-complete (Epics 1–6 all `review`/`done` in `sprin
 - [`festgrid-architecture-spine.md`](festgrid-architecture-spine.md)
 - [`design-artifacts/UX-festgrid-run-1/EXPERIENCE.md`](../../design-artifacts/UX-festgrid-run-1/EXPERIENCE.md) + `DESIGN.md`
 - [`design-artifacts/UX-wizard-page-run-1/EXPERIENCE.md`](../../design-artifacts/UX-wizard-page-run-1/EXPERIENCE.md) + `DESIGN.md`
-- Codebase verification: `apps/backend/src/schema/resolvers.ts`, `apps/backend/src/lib/scraper/register-adapters.ts`, `packages/domain/src/subscriptions/platforms.ts`, `apps/web/src/app/[locale]/settings/**`, `apps/web/src/app/[locale]/moderator/**`, `_bmad-output/implementation-artifacts/apify-runs/run-fKvCBvXjZ7w9R9nFN.wanitatamajogja.md`, `0-13`/`3-4b` story files
+- Codebase verification: `apps/backend/src/schema/resolvers.ts`, `apps/backend/src/lib/scraper/register-adapters.ts`, `packages/domain/src/subscriptions/platforms.ts`, `apps/web/src/app/[locale]/settings/**`, `apps/web/src/app/[locale]/moderator/**`, `_bmad-output/implementation-artifacts/apify-runs/run-fKvCBvXjZ7w9R9nFN.wanitatamajogja.md` (raw output removed), `0-13`/`3-4b` story files
 
 ---
 
@@ -123,7 +123,7 @@ Rollback (Option 2) doesn't apply — nothing here reverts working code. MVP rev
 **New Story 3.3c amendment** — extend the scraper adapter's normalized post shape:
 ```
 ScrapedPost gains:
-  locationName?: string    // from Apify's raw `locationName` (confirmed present, apify-runs/run-fKvCBvXjZ7w9R9nFN...md:52)
+  locationName?: string    // from Apify's raw `locationName` (confirmed present, apify-runs/run-fKvCBvXjZ7w9R9nFN...md:52 (raw output removed))
   ownerDisplayName?: string  // from `ownerFullName`
   ownerUsername?: string     // from `ownerUsername`
 ```

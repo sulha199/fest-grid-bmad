@@ -8,7 +8,7 @@ import { type GeminiExtractionPayload, transformGeminiResponseToEventInfo } from
 import { loadBackendEnv } from '../../env.js';
 
 // Story 3.6s (AC5, AC9, Task 9.2) — fast, deterministic, CI-included regression test replaying
-// the four committed one-time-captured real Gemini responses (Task 9.1) through AJV validation
+// the four committed made-up Gemini-shaped responses (Task 9.1) through AJV validation
 // and the per-event transform pipeline. Zero network calls, zero cost, fully deterministic --
 // part of the default `pnpm --filter backend test` run. This is the first of the two-tier
 // regression-fixture strategy decided with the user (AskUserQuestion) during this story's
@@ -45,10 +45,10 @@ interface FixtureCase {
 
 // Expected values per _bmad-output/implementation-artifacts/cc-024-reference-posts/README.md.
 const FIXTURES: FixtureCase[] = [
-  { file: '1-DdV_7Jsk6pw-sleman-city-hall-reborn.gemini-response.json', expectedGroupingReason: 'program-lineup', expectedEventCount: 1 },
-  { file: '2-DdT1cgTlJ2k-smi-drum-contest.gemini-response.json', expectedGroupingReason: 'dependent-stages', expectedEventCount: 1 },
-  { file: '3-DcntzF0mB7z-laridijogja-roundup.gemini-response.json', expectedGroupingReason: 'roundup', expectedEventCount: 10 },
-  { file: '4-Ddi9wU6RCRQ-vifation-2026.gemini-response.json', expectedGroupingReason: 'separate-events', expectedEventCount: 3 },
+  { file: '1-Fak_Post042-program-lineup.gemini-response.json', expectedGroupingReason: 'program-lineup', expectedEventCount: 1 },
+  { file: '2-FakePost041-dependent-stages.gemini-response.json', expectedGroupingReason: 'dependent-stages', expectedEventCount: 1 },
+  { file: '3-FakePost036-roundup.gemini-response.json', expectedGroupingReason: 'roundup', expectedEventCount: 10 },
+  { file: '4-FakePost045-separate-events.gemini-response.json', expectedGroupingReason: 'separate-events', expectedEventCount: 3 },
 ];
 
 function loadFixture(file: string): GeminiExtractionPayload {
@@ -103,8 +103,8 @@ test('CC-024 reference-post regression fixtures (deterministic, Task 9.2)', asyn
       );
       assert.strictEqual(transformed.length, payload.events.length);
 
-      // 5. Post 4's private-contact discard: the two masked phone numbers noted in README.md
-      // must never surface in any event's contactInfo (or anywhere else in the transformed
+      // 5. Post 4's private-contact discard: no phone number
+      // must ever surface in any event's contactInfo (or anywhere else in the transformed
       // output), regardless of what hasPrivateContact the model reported.
       if (fixtureCase.file.startsWith('4-')) {
         for (const event of transformed) {

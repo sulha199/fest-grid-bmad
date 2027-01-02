@@ -80,8 +80,8 @@ const stable = (rows) => { // rows: ok runs of one post -> { events, slides:[{sl
   return { events, slides: [...slides].map(([slide, events]) => ({ slide, events })), runs: rows.length, unstablePairs: unstable };
 };
 const groupBy = (rows, key) => { const m = new Map(); for (const r of rows) m.set(r[key], [...(m.get(r[key]) ?? []), r]); return m; };
-const PIDS_S1 = { C1: 'Df9JOHkoCST', C2: 'DfzUk-8msPo', C3: 'Df7DJodEoR6', C4: 'Df6RcryoKou', K1: 'Df1Fz2AoBZb', K2: 'Df4iDb9nyWl', K3: 'Dfzv2zKGmJI', K4: 'Df6zNtvEv0b' };
-const PIDS_S2 = { T1: 'DeeME3DAcRk', T2: 'DfWjrm1IAc0', T3: 'Dd8pCo4FL39', T4: 'DfPdYDLRMUQ', T5: 'DeeAONmFE4r', T6: 'DftN9AjkeBX', T9: 'DfjbOyUE37h' };
+const PIDS_S1 = { C1: 'FakePost064', C2: 'FakeP-st080', C3: 'FakePost063', C4: 'FakePost060', K1: 'FakePost057', K2: 'FakePost058', K3: 'FakePost081', K4: 'FakePost061' };
+const PIDS_S2 = { T1: 'FakePost050', T2: 'FakePost072', T3: 'FakePost039', T4: 'FakePost067', T5: 'FakePost049', T6: 'FakePost079', T9: 'FakePost078' };
 const refs = [];
 const g11 = groupBy(readJsonl('private/slide-map-runs-prod.jsonl').filter((r) => r.ok), 'id'); // id = pid
 const order = Object.keys(JSON.parse(readFileSync('private/slide-map-names-prod.json', 'utf8'))); // file order = the "first 3 carousels"

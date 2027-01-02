@@ -71,7 +71,7 @@ describe('JobDetailContent', () => {
     render(ui());
     expect(await screen.findByTestId('job-progress-view')).toHaveAttribute('data-form', 'panel');
     expect(screen.getByTestId('job-back-link')).toHaveAttribute('href', '/jobs');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Re-extracting a post: Post DcntzF0mB7z');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Re-extracting a post: Post FakePost036');
     expect(screen.getByTestId('job-timing')).toHaveTextContent('Took 2 min');
     expect(screen.queryByTestId('job-technical-details')).not.toBeInTheDocument();
     expect(screen.queryByText(/Apify|Bright Data|HANDLER_ERROR/)).not.toBeInTheDocument();

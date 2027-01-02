@@ -2,7 +2,7 @@
 
 Live extraction-parity results comparing the ORIGINAL (unblurred) image vs. the BLURRED
 (pre-AI face-blur, `{ blurFacesBeforeAi: { isOwnerOptedIn: false } }`) image sent to Gemini,
-for six real Instagram posts: the four `cc-024-reference-posts` fixtures (reused by post URL
+for six Instagram posts (the links below are placeholders): the four `cc-024-reference-posts` fixtures (reused by post URL
 only -- this check re-scrapes fresh every run per AC7, it does not read their committed JSON)
 plus two new posts with no prior recorded expected result.
 
@@ -14,12 +14,12 @@ the already-gitignored `apps/backend/scripts/.poc-cache/`, never committed.
 
 | # | Post URL | Status |
 |---|---|---|
-| 1 | `https://www.instagram.com/p/DdV_7Jsk6pw/` (sleman-city-hall-reborn) | Established baseline (cc-024) |
-| 2 | `https://www.instagram.com/p/DdT1cgTlJ2k/` (smi-drum-contest) | Established baseline (cc-024) |
-| 3 | `https://www.instagram.com/p/DcntzF0mB7z/` (laridijogja-roundup) | Established baseline (cc-024) |
-| 4 | `https://www.instagram.com/p/Ddi9wU6RCRQ/` (vifation-2026) | Established baseline (cc-024) |
-| 5 | `https://www.instagram.com/suzurunberiman/p/Dd6SHRZzxI8/` | **New** -- no prior recorded result; baseline is this run's original-arm output, reviewed and confirmed below |
-| 6 | `https://www.instagram.com/merapiperformance/p/DdVwNyFATse/` | **New** -- no prior recorded result; baseline is this run's original-arm output, reviewed and confirmed below |
+| 1 | `https://www.instagram.com/p/Fak_Post042/` (sleman-city-hall-reborn) | Established baseline (cc-024) |
+| 2 | `https://www.instagram.com/p/FakePost041/` (smi-drum-contest) | Established baseline (cc-024) |
+| 3 | `https://www.instagram.com/p/FakePost036/` (laridijogja-roundup) | Established baseline (cc-024) |
+| 4 | `https://www.instagram.com/p/FakePost045/` (vifation-2026) | Established baseline (cc-024) |
+| 5 | `https://www.instagram.com/fake_account_1/p/FakePost038/` | **New** -- no prior recorded result; baseline is this run's original-arm output, reviewed and confirmed below |
+| 6 | `https://www.instagram.com/fake_account_2/p/FakePost044/` | **New** -- no prior recorded result; baseline is this run's original-arm output, reviewed and confirmed below |
 
 ## Method
 

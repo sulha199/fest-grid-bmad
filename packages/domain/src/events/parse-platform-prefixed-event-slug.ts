@@ -2,7 +2,7 @@ import { getPlatformByCode } from "../scraper/platform-registry.js";
 import type { ScrapablePlatform } from "../subscriptions/platforms.js";
 
 /**
- * The parsed shape of a platform-prefixed event slug (e.g. `ig_p_Cx9uWttkSN`), built exclusively
+ * The parsed shape of a platform-prefixed event slug (e.g. `ig_p_FakePost07`), built exclusively
  * from `packages/domain/src/events/build-event-insert-values.ts`'s `buildPlatformPrefixedSlug()`.
  */
 export interface ParsedPlatformPrefixedEventSlug {

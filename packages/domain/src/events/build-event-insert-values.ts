@@ -107,7 +107,7 @@ export function buildEventInsertValues(
 }
 
 /**
- * Builds the platform-prefixed event slug (e.g. `ig_p_Cx9uWttkSN`, or `ig_p_Cx9uWttkSN~2` for
+ * Builds the platform-prefixed event slug (e.g. `ig_p_FakePost07`, or `ig_p_FakePost07~2` for
  * ordinal 2) from the source post's identity, per Architecture Spine AD-16 Rules 1/3/4/8-9.
  *
  * Returns `undefined` — never a guessed/placeholder value — whenever the slug can't be derived:
@@ -120,8 +120,8 @@ export function buildEventInsertValues(
  *
  * Story 3.6t (AD-16 Rule 9, amended 2026-10-01): the ordinal suffix separator is `~`, not `-`.
  * Instagram shortcodes are base64url and can themselves contain `-`, so a `-`-suffixed slug
- * would be ambiguous between "post X, ordinal N" and "post X-N, ordinal 0" (e.g. `ig_p_Ddi9wU6RCRQ`
- * vs. `ig_p_Ddi9wU6RCRQ~2`). `.` is unusable because `apps/web/src/middleware.ts`'s matcher skips
+ * would be ambiguous between "post X, ordinal N" and "post X-N, ordinal 0" (e.g. `ig_p_FakePost045`
+ * vs. `ig_p_FakePost045~2`). `.` is unusable because `apps/web/src/middleware.ts`'s matcher skips
  * any path containing a dot.
  *
  * Story 3.22 — exported (previously private, single-caller) so the legacy-event-slugs backfill

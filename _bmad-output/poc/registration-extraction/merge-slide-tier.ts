@@ -50,7 +50,7 @@ const schemaFor = (ev: string[]) => ({ type: 'OBJECT', properties: {
 }, required: ['options', 'slides'] });
 
 // ---- data: 8 posts
-const PIDS: Record<string, string> = { C1: 'Df9JOHkoCST', C2: 'DfzUk-8msPo', C3: 'Df7DJodEoR6', C4: 'Df6RcryoKou', K1: 'Df1Fz2AoBZb', K2: 'Df4iDb9nyWl', K3: 'Dfzv2zKGmJI', K4: 'Df6zNtvEv0b' };
+const PIDS: Record<string, string> = { C1: 'FakePost064', C2: 'FakeP-st080', C3: 'FakePost063', C4: 'FakePost060', K1: 'FakePost057', K2: 'FakePost058', K3: 'FakePost081', K4: 'FakePost061' };
 const live = new Map<string, any>(readJsonl('private/live-posts.jsonl').map((r) => [r.pid, r]));
 const cNames: Record<string, string[]> = JSON.parse(readFileSync('private/slide-map-names-prod.json', 'utf8'));
 const kRows = new Map<string, any>(readJsonl('private/long-carousel-runs.jsonl').map((r) => [r.pid, r]));

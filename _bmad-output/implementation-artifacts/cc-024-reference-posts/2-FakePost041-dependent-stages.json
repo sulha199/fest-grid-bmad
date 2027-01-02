@@ -1,0 +1,14 @@
+{
+  "scrapedAt": "2030-01-01T00:00:00.000Z",
+  "imageUrlExpiresAt": null,
+  "scrapedPost": {
+    "content": "Made-up caption for the dependent-stages example. Not a real event.",
+    "postUrl": "https://www.instagram.com/p/FakePost041/",
+    "publishedAt": "2030-01-01T00:00:00.000Z",
+    "imageUrl": "https://example.com/cover.jpg",
+    "originalPostUrl": "https://www.instagram.com/p/FakePost041/",
+    "ownerDisplayName": "Example Organizer",
+    "ownerUsername": "example_organizer",
+    "ownerId": "1000000001"
+  }
+}

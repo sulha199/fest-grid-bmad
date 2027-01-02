@@ -67,7 +67,7 @@ precedent). This finding's two of three flagged gaps are now closed.
 ## Carousel multi-image capture fixed; ownerDisplayName confirmed unfixable (2026-09-18, bmad-quick-dev)
 
 **ownerDisplayName — confirmed unfixable, closing this half of the finding.** Every top-level
-field on both real run examples (`brightdata-run-examples/`, ~35 keys each) was enumerated by
+field on both real run examples (`brightdata-run-examples/` (raw output removed), ~35 keys each) was enumerated by
 hand: `user_posted` (username), `user_posted_id`, `profile_url`, `profile_image_link`,
 `followers`, `posts_count`, `is_verified`, `partnership_details` (all-null in both samples),
 `coauthor_producers`, `tagged_users[].full_name` (people/brands tagged *in* the post, not the
